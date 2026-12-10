@@ -80,6 +80,7 @@ function runRow(r) {
     P.chooseCreatures = (gg, c, n) => pickN(c, n);
     P.chooseGraveyardTargets = (gg, c, n) => pickN(c, n);
     P.chooseExileFromGraveyard = (gg, c, n) => pickN(c, n);
+    if (aims.length || decline) P.chooseGoad = (gg, c, n) => pickN(c, n);
     if (aims.length) P.chooseCounterRemoval = (gg, c) => pickN(c, 1)[0] || c[0];
     if (st.pickCard) P.chooseCards = (gg, c, n) => c.filter(x => nameIs(x, st.pickCard)).concat(c).filter((x, i, a) => a.indexOf(x) === i).slice(0, n || 1);
     if (decline) { P.chooseMay = () => false; }

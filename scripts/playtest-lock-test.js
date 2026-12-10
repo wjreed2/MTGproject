@@ -26,6 +26,13 @@ console.log('card lock');
   { const cs = (text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: 'cast_spell' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read cast trigger: trigger:cast_spell only', cs('Whenever you cast a noncreature spell, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you cast a noncreature spell, draw a card.'));
     check('an unread cast trigger head adds words:trigger:cast_spell', cs('Whenever you expend 4, draw a card.') === 'draw,trigger:cast_spell,words:trigger:cast_spell', cs('Whenever you expend 4, draw a card.')); }
+  // P31: the same for the step triggers (upkeep, draw step, combat, end step), one reader per event; a keyword's line is not a head
+  { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+    check('a read upkeep trigger: trigger:upkeep only', st('upkeep', "At the beginning of each opponent's upkeep, draw a card.") === 'draw,trigger:upkeep', st('upkeep', "At the beginning of each opponent's upkeep, draw a card."));
+    check('an unread upkeep trigger head adds words:trigger:upkeep', st('upkeep', 'At the beginning of your next upkeep, draw a card.') === 'draw,trigger:upkeep,words:trigger:upkeep', st('upkeep', 'At the beginning of your next upkeep, draw a card.'));
+    check('an unread end step trigger head adds words:trigger:end_step', st('end_step', 'At end of combat, draw a card.') === 'draw,trigger:end_step,words:trigger:end_step', st('end_step', 'At end of combat, draw a card.'));
+    check('an unread landfall head adds words:trigger:landfall', st('landfall', "Whenever one or more lands enter under an opponent's control without being played, draw a card.") === 'draw,trigger:landfall,words:trigger:landfall', st('landfall', "Whenever one or more lands enter under an opponent's control without being played, draw a card."));
+    check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
   check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');

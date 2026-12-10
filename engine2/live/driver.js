@@ -1075,6 +1075,7 @@ function makeDriver(c, port, hs) {
           if (bl.length) plan.set(a, (plan.get(a) || []).concat(bl));
         }
         if (one && [...plan.values()].reduce((n, x) => n + x.length, 0) > 1) errs.push(`only one creature can block each combat`);
+        { const w = T.blockAllWhy(g, ag, [...new Set([].concat(...[...plan.values()]))]); if (w) errs.push(w); }   // "can't block alone" … (Table#blockAllWhy)
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
         for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }
         // A creature of yours that must block and can (509.1c) must block.

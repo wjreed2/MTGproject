@@ -642,6 +642,7 @@ class Table {
     if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;   // Skrelv: "can't be blocked by creatures of that color"
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (RS.rdr(blocker.def).cantBlockSelf) return false;
+    if (this.cardBlockWhy(dg, blocker, ag, attacker)) return false;          // the cards' own blocking rules (P44b)
     if (RS.rdr(attacker.def).unblockableSelf) return false;   // (a leveler's is a level-gated keyword, k7e.js)
     if (a.has('blocked_only_by_black') && !(blocker.def.colors || []).includes('B')) return false;           // "can't be blocked except by black creatures" (Zulaport Enforcer)
     // "can't be blocked by creatures with power 2 or less / except by Walls / by creatures with flying …" (read/restriction.js blockLimit)
@@ -682,6 +683,7 @@ class Table {
     if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k)) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
     if (b.tapped) return ' (tapped)';
+    { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
     if (RS.rdr(a.def).unblockableSelf) return " (it can't be blocked)";
     for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour' }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
@@ -720,6 +722,67 @@ class Table {
    */
   blockSetWhy(ag, att, blockers) {
     if (blockers.length && blockers.length < 2 && ag.hasKw(att, 'menace')) return `${att.def.name} has menace: block it with two or more creatures`;
+    // P44b: "can't be blocked except by three or more creatures" / "by more than one creature" printed on the attacker
+    if (blockers.length) for (const { x, text } of this.cardRules(att, 'att')) {
+      if (!this.ruleOn(x, att, ag, blockers[0] && blockers[0].home)) continue;
+      if (x.min && blockers.length < x.min) return `${att.def.name}: ${text}`;
+      if (x.max && blockers.length > x.max) return `${att.def.name}: ${text}`;
+    }
+    return '';
+  }
+  /**
+   * P44b: the whole block declaration (509.1c): "can't block alone", "can't block unless at least two other creatures block",
+   * "unless a creature with greater power also blocks". `all` = every creature dg declares as a blocker. '' when legal.
+   */
+  blockAllWhy(dg, ag, all) { const x = this.blockAllBad(dg, ag, all); return x ? x.why : ''; }
+  /** The first creature in `all` whose rule the declaration breaks: { b, why }, or null. */
+  blockAllBad(dg, ag, all) {
+    for (const b of all) for (const { x, text } of this.cardRules(b, 'blk')) {
+      if (!this.ruleOn(x, b, dg, ag)) continue;
+      const others = all.filter(o => o !== b);
+      if (x.alone && !others.length) return { b, why: `${b.def.name}: ${text}` };
+      if (x.others && others.length < x.others) return { b, why: `${b.def.name}: ${text}` };
+      if (x.greater && !others.some(o => dg.chars(o).power > dg.chars(b).power)) return { b, why: `${b.def.name}: ${text}` };
+    }
+    return null;
+  }
+  /** The read card-level blocking rules (read/restriction.js blkCard / attCard) that bind `o`: its own, and its Auras'. side 'blk' | 'att'. */
+  cardRules(o, side) {
+    const out = [];
+    const take = (src, who) => {
+      if (!src || !src.def || src.neutered) return;
+      for (const r of src.def.restrictions || []) { const rd = RS.cardRead(r, src.def); const x = rd && !rd.unread && rd[side]; if (x && x.who === who) out.push({ x, src, text: String(r.text || '').replace(/\.$/, '') }); }
+    };
+    take(o, 'self');
+    for (const g of this.games) for (const a of g.bf) if (a !== o && (a.attachedTo === o || a.pacifies === o)) take(a, 'enchanted');
+    return out;
+  }
+  /** Is a rule switched on now (x.when; fields only)? `o` the creature it binds, `og` its controller, `vg` the other side's player. */
+  ruleOn(x, o, og, vg) {
+    const c = x.when; if (!c) return true;
+    let v;
+    if (c.branch) v = F.condition(og, { text: c.branch }, { src: o }) === true;
+    else if (c.defCtl) { const d = c.defCtl; v = !!vg && vg.bf.filter(p => p.def.types.has(d.type) && (!d.untapped || !p.tapped) && (!d.snow || (p.def.supertypes && p.def.supertypes.has('snow')))).length >= d.n; }
+    else if (c.more) { const n = h => h.bf.filter(p => c.more === 'creature' ? h.isCreature(p) : p.def.types.has(c.more)).length; v = !!vg && n(og) > n(vg); }
+    else if (c.enchanted || c.equipped) { const sub = c.enchanted ? 'aura' : 'equipment'; v = this.games.some(h => h.bf.some(p => (p.attachedTo === o || p.pacifies === o) && (p.def.subLc || []).includes(sub))); }
+    else if (c.powerLe != null) v = og.chars(o).power <= c.powerLe;
+    else return false;
+    return c.on ? v : !v;
+  }
+  /** Why blocker b (dg's) can't block attacker a (ag's) by the cards' own printed blocking rules: the rule's words, or ''. */
+  cardBlockWhy(dg, b, ag, a) {
+    for (const { x, text } of this.cardRules(b, 'blk')) {
+      if (!this.ruleOn(x, b, dg, ag)) continue;
+      if (x.never) return text;
+      if (x.only && !RS.fitsSpec(x.only, ag, a, dg, b)) return text;
+      if (x.not && RS.fitsSpec(x.not, ag, a, dg, b)) return text;
+    }
+    for (const { x, text } of this.cardRules(a, 'att')) {
+      if (!this.ruleOn(x, a, ag, dg)) continue;
+      if (x.never) return `${a.def.name}: ${text}`;
+      if (x.only && !RS.fitsSpec(x.only, dg, b, ag, a)) return `${a.def.name}: ${text}`;
+      if (x.not && RS.fitsSpec(x.not, dg, b, ag, a)) return `${a.def.name}: ${text}`;
+    }
     return '';
   }
   declareBlocks(ag, assignments) {
@@ -737,17 +800,29 @@ class Table {
           const att = atts.find(a => this.canBlock(dg, b, ag, a));
           if (att) { blocks.set(att, (blocks.get(att) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block`); }
         } }
-      const nBlocked = new Map();                                   // attackers each creature blocks (Table#blockCap)
+      const nBlocked = new Map(), plan = [];                        // attackers each creature blocks (Table#blockCap)
       for (const b of dg.bf) if (b.blockingAtts) b.blockingAtts = null;
       for (const [att, bl] of blocks) {
         if (one === 'used') break;
         let legal = bl.filter(b => this.canBlock(dg, b, ag, att) && (nBlocked.get(b) || 0) < this.blockCap(dg, b));
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
-        { const A = ag.chars(att).keywords; for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && legal.length > n) legal = legal.slice(0, n); if (rule === 'min_n' && legal.length < n) legal = []; } }
+        { const A = ag.chars(att).keywords; for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && legal.length > n) legal = legal.slice(0, n); if (rule === 'min_n' && legal.length < n) legal = []; }
+          for (const { x } of this.cardRules(att, 'att')) if (x.max && legal.length > x.max && this.ruleOn(x, att, ag, dg)) legal = legal.slice(0, x.max); }
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
         if (legal.length && this.blockSetWhy(ag, att, legal)) { dg.note(`  block of ${att.def.name} refused: ${this.blockSetWhy(ag, att, legal)}`); legal = []; }
-        if (legal.length) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; nBlocked.set(b, (nBlocked.get(b) || 0) + 1); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+        if (legal.length) { plan.push([att, legal]); for (const b of legal) nBlocked.set(b, (nBlocked.get(b) || 0) + 1); }
       }
+      // The whole declaration (509.1c, Table#blockAllWhy): a creature that can't block alone / without two others / without a
+      // stronger one beside it is taken out until the rest is legal (the AI never declares an illegal block).
+      for (let guard = 0; guard < 20; guard++) {
+        const all = [...new Set([].concat(...plan.map(p => p[1])))], x = this.blockAllBad(dg, ag, all);
+        if (!x) break;
+        const bad = x.b;
+        dg.note(`  ${bad.def.name} does not block: ${x.why}`);
+        for (const p of plan) p[1] = p[1].filter(o => o !== bad);
+        for (let i = plan.length - 1; i >= 0; i--) if (!plan[i][1].length || this.blockSetWhy(ag, plan[i][0], plan[i][1])) plan.splice(i, 1);
+      }
+      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
   }
