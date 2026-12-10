@@ -111,6 +111,8 @@
 
   { "card": "Ohran Frostfang", "v": "infect still deals combat damage to a player", "me": ["Plague Stinger"], "atk": [["Plague Stinger", "op"]], "want": 1, "expect": { "poison:op": 1, "life:op": 0 } },
   { "card": "Ohran Frostfang", "v": "lifelink still triggers", "me": ["Vampire Nighthawk"], "atk": [["Vampire Nighthawk", "op"]], "want": 1, "expect": { "life:me": 2 } },
-  { "card": "Hypnotic Specter", "v": "double strike: two \"deals damage to an opponent\" triggers", "me": ["Fireshrieker"], "attach": [["Fireshrieker", "Hypnotic Specter"]], "atk": [["Hypnotic Specter", "op"]], "want": 2 }
- ]
+  { "card": "Hypnotic Specter", "v": "double strike: two \"deals damage to an opponent\" triggers", "me": ["Fireshrieker"], "attach": [["Fireshrieker", "Hypnotic Specter"]], "atk": [["Hypnotic Specter", "op"]], "want": 2 },
+  {"card": "Spawning Kraken", "v": "a Kraken, Leviathan, Octopus, or Serpent you control deals combat damage to a player (a subtype list)", "atk": [["Spawning Kraken", "op"]], "want": 1},
+  {"card": "Spawning Kraken", "v": "subtype list: a creature of none of those types is not one", "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0}
+]
 }
