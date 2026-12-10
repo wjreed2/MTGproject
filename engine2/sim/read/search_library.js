@@ -38,7 +38,7 @@
 //
 // parse(def) is called from cards.js; read(e, a, def) is also called lazily for effects built at run time.
 
-const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
 const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : w === 'x' ? 'x' : null);
@@ -142,7 +142,7 @@ function qualOf(q, find) {
 // ---------------------------------------------------------------------------------------------------- the search sentence
 const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|they|he or she) )?(may )?(?:search|searches) /;
 const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
-const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|x|any number of|that many|\\d+)';
+const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|x|any number of|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
 
 function searchWords(s, rd) {

@@ -3752,6 +3752,44 @@
      "Llanowar Elves"
     ]
    }
+  },
+  {
+   "card": "Reshape the Earth",
+   "variation": "count: up to ten (a number word past seven)",
+   "text": "Search your library for up to ten land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Reshape the Earth"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Island",
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }
