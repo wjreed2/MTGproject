@@ -242,6 +242,14 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // "You may exile a nonland card from among them. If you do, it becomes plotted" (Make Your Own Luck): 'plotted', the card
+  // just exiled (Game#plot). Lilah's "exile that spell instead of putting it into your graveyard as it resolves" and
+  // Fblthp's "the top card of your library has plot" are not read.
+  if (rd.kw === 'plot') {
+    const la = String(at || '').toLowerCase();
+    if ((kind !== 'static' || (def && !def.isPermanent)) && /\bif you do, it becomes plotted\b/.test(la) && !/\binstead of putting it\b/.test(la)) { rd.form = 'plotted'; return (e.rd = rd); }
+    rd.unread = 'granted plot: ' + la.slice(0, 120); return (e.rd = rd);
+  }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
   // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
   if (rd.kw === 'unearth' && kind === 'static' && /\bcreature cards? in your graveyard ha(?:s|ve) unearth\b/i.test(at)) {
