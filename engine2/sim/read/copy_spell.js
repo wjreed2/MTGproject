@@ -206,6 +206,20 @@ function walkAbility(a, def) {
       if (main.length !== 1 || cps.length !== 1) return;
       const e = cps[0]; delete e.rd; read(e, a, def, main[0]);
       if (newT && e.rd && e.rd.form === 'copy') e.rd.newTargets = 'may';
+      // "The copy gains haste and 'At the beginning of the end step, sacrifice this token.'" (Choreographed Sparks): the
+      // copy of the creature spell keeps both as the token it becomes (rd.gains: copyStackSpell). The two grants filed
+      // beside the copy are this copy's words (by: 'copy_spell'): their handlers pass them by.
+      if (e.rd && e.rd.form === 'copy' && sents.some(z => /^the copy gains haste and "at the beginning of the end step, sacrifice this token\.?"?$/.test(z))) {
+        const sibs = [].concat(opt).filter(x => x && x !== e);
+        const kw = sibs.find(x => x.op === 'grant_keyword' && /^the copy gains haste$/.test(lc(x.text || '').replace(/\.$/, '')));
+        const tr = sibs.find(x => x.op === 'grant_ability' && x.granted && x.granted.kind === 'triggered' && x.granted.event === 'end_step' && /^at the beginning of the end step, sacrifice this token\.?$/.test(lc(x.text || '')));
+        if (kw && tr) {
+          e.rd.gains = { haste: true, sacEnd: true };
+          const by = (x, v) => Object.defineProperty(x, 'rd', { value: v, enumerable: false, writable: true, configurable: true });
+          by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell' });
+          by(tr, { key: 'by:copy_spell', standing: false, st: null, form: 'by', by: 'copy_spell', unread: null });
+        }
+      }
     });
   }
   // a lone "you may choose new targets for the copies" piece speaks for the copies beside it

@@ -836,6 +836,14 @@
      }
     },
     {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
      "skipped": false
     }
    ]

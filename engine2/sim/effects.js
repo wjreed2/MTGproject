@@ -441,7 +441,7 @@ function copyStackSpell(g, item, n, why, opts) {
     const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !tokenDef;
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
     const runIt = auraCopy ? () => { g.auraCopyResolve(shadow, cctx); }
-      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); g.createToken(tokenDef ? tokenDef(d) : d, {}); }
+      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); const t = g.createToken(tokenDef ? tokenDef(d) : d, {}); if (t && opts.gains) copyGains(g, t, opts.gains); }
       : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
     if (T) {
       if (!d.isPermanent) {
@@ -464,6 +464,18 @@ function copyStackSpell(g, item, n, why, opts) {
     }
   }
   return true;
+}
+/**
+ * What the copy of a permanent spell gained, kept by the token it becomes (Choreographed Sparks; read/copy_spell.js
+ * rd.gains): haste for good, and "At the beginning of the end step, sacrifice this token." The trigger is met as a
+ * delayed sacrifice at the next end step, which does nothing once the token has left or lost its abilities.
+ */
+function copyGains(g, t, gains) {
+  if (gains.haste) { g.addMod(t, { kw: 'haste' }); g.note(`    ${t.def.name} gains haste`); }
+  if (gains.sacEnd) {
+    const at = t.bfEntries || 0;
+    later(g, { src: t }, 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
+  }
 }
 /** Copies of an ability on the stack (707.10): same source, same effects, its targets kept or chosen again (copyTargets). */
 function copyStackAbility(g, it, n, newT) {
@@ -2841,6 +2853,7 @@ const OPS = {
     // Every wording decision is read once by engine2/sim/read/grant_keyword.js (e.rd); this handler reads fields only.
     const rd = RD_GK.read(e, { text: ctx.abilityText || '', kind: ctx.trigger ? 'triggered' : 'activated' });
     if (rd.unread) { if (!ctx.announcing) skip(g, ctx, 'grant_keyword: ' + rd.unread); return false; }
+    if (rd.by === 'copy_spell') return false;                         // "The copy gains haste" (Choreographed Sparks): copyStackSpell
     const kw = rd.kw, until = rd.until;
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);
     // "Regenerate target creature" filed as a keyword grant: a regeneration shield (701.19); its target is chosen on the stack
@@ -3581,6 +3594,7 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
+      case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
       // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
       // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
       case 'flashback': {
@@ -3979,7 +3993,7 @@ const OPS = {
     for (const it of items) {
       if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
       const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [g];
-      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims }) || any;
+      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains }) || any;
     }
     return any;
   },

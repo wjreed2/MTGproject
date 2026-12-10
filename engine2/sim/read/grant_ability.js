@@ -329,7 +329,7 @@ function read(e, a, def, where) {
   if (!e || e.op !== 'grant_ability') return null;
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
-  if (e.rd && (e.rd.key === key || !where)) return e.rd;
+  if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell')) return e.rd;   // (a copy's own words: read/copy_spell.js)
   // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
   // filed as a static ability of the card too).
   const standing = (where === 'statics' || (!where && a.kind === 'static')) && !!def && !!def.isPermanent;
