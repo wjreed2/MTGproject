@@ -476,8 +476,8 @@
       "suspect a creature returned from the graveyard"
     ],
     "cards_in_table": 5,
-    "unread_wordings": 2,
-    "unread_note": "read/grant_keyword.js leaves unread: 'if it's suspected, exile it. Otherwise, suspect it' (Agrus Kos) and 'you may suspect one of the other creatures' (Frantic Scapegoat's second ability).",
+    "unread_wordings": 0,
+    "unread_note": "Tail closed 10 Dec (38): Agrus Kos (\"if it's suspected, exile it. Otherwise, suspect it\": branch.js target_suspected) and Frantic Scapegoat (passes suspicion on: rd.passOn; branch.js self_suspected).",
     "test": "scripts/sim-part-keyword-suspect-test.js"
   },
   "keyword:melee": {
