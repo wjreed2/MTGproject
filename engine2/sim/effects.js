@@ -3507,7 +3507,7 @@ const OPS = {
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;
-        const ref = m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
+        const ref = m.ref === 'selfCounters' ? (ctx.src ? { mv: (ctx.src.counters || {})[m.kind] || 0 } : null) : m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }

@@ -107,12 +107,13 @@ function qualOf(q, find) {
   let m;
   const eat = re => { const x = re.exec(s); if (!x) return null; s = s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length); return x; };
   if ((m = eat(/\s+with mana value (\d+|x) or (less|greater)(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/))) find.mv = { op: m[2] === 'less' ? '<=' : '>=', n: m[3] ? null : (m[1] === 'x' ? 'x' : +m[1]), ref: m[3] ? 'sac' : undefined, plus: m[3] ? +m[3] : undefined };
-  else if ((m = eat(/\s+with mana value (?:less than or )?equal to (?:(\d+) plus )?(?:the sacrificed creature'?s|that (?:aura|creature|card|enchantment|artifact)'?s?|the (?:exiled|destroyed) creature'?s)(?: mana value)?/))) find.mv = { op: /less than/.test(m[0]) ? '<=' : '=', ref: /sacrificed/.test(m[0]) ? 'sac' : 'evt', plus: m[1] ? +m[1] : 0 };
+  else if ((m = eat(/\s+with mana value (?:less than or )?equal to (?:(\d+) plus )?(?:the sacrificed (?:creature|artifact|enchantment)'?s|that (?:aura|creature|card|enchantment|artifact)'?s?|the (?:exiled|destroyed) creature'?s)(?: mana value)?/))) find.mv = { op: /less than/.test(m[0]) ? '<=' : '=', ref: /sacrificed/.test(m[0]) ? 'sac' : 'evt', plus: m[1] ? +m[1] : 0 };
   else if ((m = eat(/\s+with mana value less than or equal to that (aura|creature|card)\b/))) find.mv = { op: '<=', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with (?:the same mana value as|mana value equal to) (?:this card|~|this creature)(?:'s mana value)?/))) find.mv = { op: '=', ref: 'self', plus: 0 };
   else if ((m = eat(/\s+with lesser mana value\b/))) find.mv = { op: '<', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with mana value less than ~'?s? power\b/))) find.mv = { op: '<', ref: 'selfPower', plus: 0 };
-  else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
+  else if ((m = eat(/\s+with mana value equal to the number of ([a-z]+) counters on (?:~|this [a-z]+|[a-z]+)$/))) find.mv = { op: '=', ref: 'selfCounters', kind: m[1], plus: 0 };   // Yisan, Hibernation's End
+  else if ((m = eat(/\s+(?:with|that have) mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   else if ((m = eat(/\s+with mana value (\d+) or (\d+)\b/))) find.mvIn = [+m[1], +m[2]];   // Transit Mage
   else if (eat(/\s+with mana value x\b(?! or)/)) find.mv = { op: '=', n: 'x' };   // Night Dealings: the X paid
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
@@ -126,8 +127,8 @@ function qualOf(q, find) {
   if ((m = eat(/\s+that shares? a colou?r with an? (legendary )?creature you control/))) find.shareColour = { legendary: !!m[1] };
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
-  if (eat(/\s+with different names/)) find.diffNames = true;
-  if (eat(/\s+with a basic land type/)) find.basicType = true;
+  if (eat(/\s+(?:with|that have) different names/)) find.diffNames = true;
+  if (eat(/\s+(?:with a|that each have a) basic land type/)) find.basicType = true;
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
   if (eat(/\s+with the same name as that (?:card|creature)(?=$| )/)) find.sameName = 'that';

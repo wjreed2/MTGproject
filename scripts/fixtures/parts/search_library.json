@@ -4236,6 +4236,147 @@
      "Sol Ring"
     ]
    }
+  },
+  {
+   "card": "Oswald Fiddlebender",
+   "variation": "find: mana value equal to 1 plus the sacrificed artifact's",
+   "text": "{W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Oswald Fiddlebender"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "search": {
+      "me": [
+       "Solemn Simulacrum",
+       "Mind Stone"
+      ]
+     }
+    },
+    {
+     "activate": "me:Oswald Fiddlebender"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Mind Stone": "battlefield",
+      "me:Solemn Simulacrum": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Mind Stone",
+     "Solemn Simulacrum"
+    ]
+   }
+  },
+  {
+   "card": "Yisan, the Wanderer Bard",
+   "variation": "find: mana value equal to the number of verse counters (2, the cost's counter counted)",
+   "text": "{2}{G}, {T}, Put a verse counter on Yisan: Search your library for a creature card with mana value equal to the number of verse counters on Yisan, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Yisan, the Wanderer Bard",
+     "counters": {
+      "verse": 1
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves",
+       "Ambush Viper"
+      ]
+     }
+    },
+    {
+     "activate": "me:Yisan, the Wanderer Bard"
+    },
+    {
+     "where": {
+      "me:Ambush Viper": "battlefield",
+      "me:Hill Giant": "library",
+      "me:Llanowar Elves": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Grozoth",
+   "variation": "find: any number of cards that have mana value 9",
+   "text": "When this creature enters, you may search your library for any number of cards that have mana value 9, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Grozoth"
+      ]
+     }
+    },
+    {
+     "put": "me:Grozoth"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Grozoth x2"
+    ]
+   }
+  },
+  {
+   "card": "Omenpath Journey",
+   "variation": "find: up to five land cards that have different names",
+   "text": "When this enchantment enters, search your library for up to five land cards that have different names, exile them, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "put": "me:Omenpath Journey"
+    },
+    {
+     "count": {
+      "me:exile": 2
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest x2",
+     "Island"
+    ]
+   }
   }
  ]
 }
