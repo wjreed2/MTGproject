@@ -3480,6 +3480,20 @@ const OPS = {
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
     if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);
+    // "Reveal cards from the top … until you reveal a creature card. Put that card into your hand and the rest on the bottom in
+    // a random order" (Ajani, Valiant Protector): the cards up to the first that fits are revealed; that one goes, the rest go under
+    if (rd.form === 'until') {
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, {}));
+      const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
+      if (seen.length) g.revealed(seen, 'library');
+      g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
+      if (hit) { g.move(hit, rd.to, rd.to === 'battlefield' ? { tapped: !!rd.tapped } : undefined); (ctx.last = ctx.last || []).push(hit); }
+      const rest = seen.filter(o => o !== hit && L.includes(o));
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      L.push(...g.shuffle(rest.slice()) || rest);
+      g.dirty();
+      return !!hit;
+    }
     const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
     const apnap = list => { if (!T) return list; const a = T.games.indexOf(T.active); return list.slice().sort((x, y) => ((T.games.indexOf(x) - a + T.games.length) % T.games.length) - ((T.games.indexOf(y) - a + T.games.length) % T.games.length)); };
     // whose library

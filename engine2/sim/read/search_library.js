@@ -258,6 +258,12 @@ const PICK_RE = new RegExp('^(?:then )?(?:you may )?(?:(reveal) )?' + COUNT.repl
 
 function pickWords(s, rd) {
   let m;
+  // "Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on
+  // the bottom of your library in a random order." (Ajani, Valiant Protector): form 'until' (find, to, tapped)
+  if ((m = /^reveal cards from the top of your library until you reveal an? ([a-z ]+?) card\. put that card (into your hand|onto the battlefield(?: tapped)?) and the rest on the bottom of your library in a random order$/.exec(s))) {
+    const d = descOf(m[1]);
+    if (d && !d.any) { rd.form = 'until'; rd.find = { alts: d.alts }; rd.to = /hand/.test(m[2]) ? 'hand' : 'battlefield'; rd.tapped = /tapped/.test(m[2]); return rd; }
+  }
   // "Discover 4." (701.57a) filed as a search (Hidden Courtyard, Buried Treasure): the discover code in run() does it
   // (form 'discover', n); "Discover X, where …" and "discover again for the same value" stay unread
   if ((m = /^discover (\d+)$/.exec(s))) { rd.form = 'discover'; rd.n = +m[1]; return rd; }

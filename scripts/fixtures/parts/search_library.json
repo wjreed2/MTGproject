@@ -4519,6 +4519,52 @@
      "Skyshroud Sentinel x3"
     ]
    }
+  },
+  {
+   "card": "Ajani, Valiant Protector",
+   "variation": "reveal until a creature card: it to hand, the cards before it to the bottom",
+   "text": "+1: Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Ajani, Valiant Protector"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Ajani, Valiant Protector",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Sol Ring",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
   }
  ]
 }
