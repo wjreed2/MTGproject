@@ -1,0 +1,33 @@
+{
+ "part": "keyword:level up, keyword:sunburst (P39b)",
+ "levelBands": [
+  { "card": "Student of Warfare", "cost": "{W}", "bands": [[0, "1/1", [], ["first strike", "double strike"]], [2, "3/3", ["first strike"], ["double strike"]], [6, "3/3", ["first strike"], ["double strike"]], [7, "4/4", ["double strike"], ["first strike"]]] },
+  { "card": "Joraga Treespeaker", "cost": "{1}{G}", "bands": [[0, "1/1", [], []], [1, "1/2", [], []], [4, "1/2", [], []], [5, "1/4", [], []]], "act": [[0, false], [1, true], [4, true]] },
+  { "card": "Coralhelm Commander", "cost": "{1}", "bands": [[0, "2/2", [], ["flying"]], [1, "2/2", [], ["flying"]], [2, "3/3", ["flying"], []], [3, "3/3", ["flying"], []], [4, "4/4", ["flying"], []]] },
+  { "card": "Guul Draz Assassin", "cost": "{1}{B}", "bands": [[0, "1/1", [], []], [2, "2/2", [], []], [4, "4/4", [], []]], "act": [[0, false], [2, true], [4, true]] },
+  { "card": "Kargan Dragonlord", "cost": "{R}", "bands": [[0, "2/2", [], ["flying", "trample"]], [3, "2/2", [], ["flying"]], [4, "4/4", ["flying"], ["trample"]], [8, "8/8", ["flying", "trample"], []]] },
+  { "card": "Transcendent Master", "cost": "{1}", "bands": [[5, "3/3", [], ["lifelink"]], [6, "6/6", ["lifelink"], ["indestructible"]], [11, "6/6", ["lifelink"], ["indestructible"]], [12, "9/9", ["lifelink", "indestructible"], []]] }
+ ],
+ "levelActivate": ["Joraga Treespeaker", "Coralhelm Commander", "Lighthouse Chronologist", "Student of Warfare"],
+ "levelLayers": ["Student of Warfare", "Coralhelm Commander", "Knight of Cliffhaven"],
+ "levelCounters": ["Student of Warfare", "Kargan Dragonlord", "Transcendent Master"],
+ "levelTail": { "card": "Hexdrinker", "why": "Protection from instants / from everything in a striation: the gated keyword static does not run protection" },
+ "sunburstCreature": [
+  { "card": "Etched Oracle", "lands": ["Plains", "Island", "Swamp", "Mountain"], "want": 4 },
+  { "card": "Suntouched Myr", "lands": ["Forest", "Forest", "Island"], "want": 2 },
+  { "card": "Skyreach Manta", "lands": ["Plains", "Island", "Swamp", "Mountain", "Forest"], "want": 5 },
+  { "card": "Arcbound Wanderer", "lands": ["Wastes", "Wastes", "Wastes", "Island", "Swamp", "Swamp"], "want": 2 }
+ ],
+ "sunburstCharge": [
+  { "card": "Pentad Prism", "lands": ["Island", "Mountain"], "want": 2 },
+  { "card": "Clearwater Goblet", "lands": ["Plains", "Plains", "Island", "Swamp", "Wastes"], "want": 3 },
+  { "card": "Infused Arrows", "lands": ["Wastes", "Wastes", "Wastes", "Wastes"], "want": 0 },
+  { "card": "Baton of Courage", "lands": ["Forest", "Mountain", "Forest"], "want": 2 }
+ ],
+ "sunburstFree": ["Etched Oracle", "Pentad Prism", "Suntouched Myr"],
+ "converge": [
+  { "card": "Crystalline Crawler", "lands": ["Plains", "Island", "Swamp", "Wastes"], "want": 3 },
+  { "card": "Painful Truths", "lands": ["Swamp", "Island", "Mountain"], "want": 3 },
+  { "card": "Painful Truths", "lands": ["Swamp", "Swamp", "Swamp"], "want": 1 }
+ ]
+}

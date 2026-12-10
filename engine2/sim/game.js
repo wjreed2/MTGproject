@@ -371,7 +371,7 @@ class Game {
       if (COV.COV.on && obj.zone === 'battlefield') COV.staticHit(obj, cd.rec, this);
     }
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
-    if (d.levelUp) { const lp = K7E.levelPT(obj); if (lp) { ch.power = lp.p; ch.toughness = lp.t; } }   // a leveler's striation P/T box (711.2, layer 7b)
+    // a leveler's striation P/T box (711.2a, layer 7b): a static shape of its own (k7e.js def.rdShape), applied by LAY.basePT below
     if (obj.setT != null) ch.toughness = obj.setT;
     if (obj.setP != null) ch.power = obj.setP;           // Evra, Halcyon Witness: its power exchanged with a life total
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
@@ -479,7 +479,7 @@ class Game {
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     for (const [k, w] of require('./read/keyword').unreadOf(d)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
-      if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
+      if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
       if (k === 'bloodthirst' && /\bgains? bloodthirst\b/i.test(d.text || '')) { this.skip(name, 'keyword: bloodthirst (given to a spell: not modelled)'); continue; }
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
@@ -1141,6 +1141,12 @@ class Game {
     const ent = {}, entAdd = (k, n) => { if (n > 0) ent[k] = (ent[k] || 0) + n; };
     for (const src of [opts.withCounters, obj.def.entersWith, opts.putCounters]) if (src) for (const k in src) entAdd(String(k).toLowerCase(), src[k]);   // impending / vanishing N / "return it … with a +1/+1 counter on it"
     if (obj.def.modular) entAdd('+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
+    // Sunburst (702.44a-c): a +1/+1 counter (entering as a creature) or a charge counter for each colour of mana spent to cast it,
+    // per instance; 0 when it was not cast or cast without paying mana (702.44b). The count: read/keyword.js coloursSpent.
+    if (obj.def.sunburst && !obj.neutered) {
+      const X = RKW.coloursSpent(obj) * obj.def.sunburst, kind = this.isCreature(obj) ? '+1/+1' : 'charge';
+      entAdd(kind, X); this.note(`    sunburst: ${obj.def.name} enters with ${X} ${kind} counter${X === 1 ? '' : 's'}`);
+    }
     // Ravenous (702.156a): it enters with X +1/+1 counters (X as cast; 0 otherwise, 107.3m); "When this permanent enters, if X
     // is 5 or more, draw a card" — a trigger with that X kept on the object (an intervening "if": RAVENOUS_REC).
     if (obj.def.keywords.has('ravenous') && !obj.neutered) {

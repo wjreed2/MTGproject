@@ -130,6 +130,18 @@ console.log('reading check');
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
 }
 {
+  console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };
+  const plain = { name: 'Test Student', keywords: new Map([['level up', '{W}']]), text: 'Level up {W}\nLEVEL 2-6\n3/3\nFirst strike\nLEVEL 7+\n4/4\nDouble strike', abilities: [] };
+  check('protection in a striation is words:keyword:level up', L.partsOf(odd).has('words:keyword:level up'), [...L.partsOf(odd)]);
+  check('plain striations are keyword:level up only', !L.partsOf(plain).has('words:keyword:level up') && L.partsOf(plain).has('keyword:level up'), [...L.partsOf(plain)]);
+  check('so only the plain leveler is verified', L.cleanState(odd, new Set(['keyword:level up']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:level up']), new Set(), true) === 'verified');
+  const sOdd = { name: 'Test Lux', keywords: new Map([['sunburst', null]]), text: 'Whenever you cast an artifact creature spell, it gains sunburst.', abilities: [] };
+  const sPlain = { name: 'Test Myr', keywords: new Map([['sunburst', null]]), text: 'Sunburst (This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.)', abilities: [] };
+  check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
+}
+{
   console.log('P40: a keyword whose words read/keyword.js leaves unread (plot with no plot cost, backup granting a static) gives words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Interrupter', keywords: new Map([['plot', null]]), text: 'When this creature enters, exile target spell. It becomes plotted.', abilities: [] };
