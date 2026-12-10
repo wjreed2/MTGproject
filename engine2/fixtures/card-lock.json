@@ -2257,10 +2257,6 @@
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
      "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
     ],
-    "Silverfur Partisan": [
-     "the deck check never saw this work: Whenever a Wolf or Werewolf you control becomes the target of an instant or sorcery spell, create a 2/2 green Wolf creature token.",
-     "the engine can't yet do: Whenever a Wolf or Werewolf you control becomes the target of an instant or sorcery spell, create a 2/2 green Wolf creature token."
-    ],
     "Torgal, A Fine Hound": [
      "the deck check never saw this work: Whenever you cast your first Human creature spell each turn, that creature enters with an additional +1/+1 counter on it for each Dog and/or Wolf you control."
     ],
@@ -2505,7 +2501,6 @@
     ],
     "Mila, Crafty Companion": [
      "the deck check never saw this work: +1: You may discard a card.",
-     "the deck check never saw this work: Whenever a permanent you control becomes the target of a spell or ability an opponent controls, you may draw a card.",
      "the deck check never saw this work: Whenever an opponent attacks one or more planeswalkers you control, put a loyalty counter on each planeswalker you control.",
      "the deck check never saw this work: −2: Return target creature card from your graveyard to the battlefield.",
      "the deck check never saw this work: −7: You get an emblem with \"Whenever a creature you control enters, it deals damage equal to its power to any target.\"",
@@ -4769,9 +4764,6 @@
     "Sarkhan, Soul Aflame": [
      "the deck check never saw this work: Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types.",
      "the engine can't yet do: Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
-    ],
-    "Scalelord Reckoner": [
-     "the deck check never saw this work: Whenever a Dragon you control becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player controls."
     ],
     "Scion of the Ur-Dragon": [
      "the deck check never saw this work: If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn.",
