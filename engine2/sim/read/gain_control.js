@@ -1,0 +1,140 @@
+'use strict';
+// Reader for the part gain_control (P25, 10 Dec): who gains control of what, and for how long (613.1b layer 2, 800.4a),
+// read once when the card is loaded. effects.js OPS.gain_control and Game#controlAuras read e.rd only:
+//
+//   form   'target'   "gain control of [up to N] target <permanent> [whose / qualifiers]" (targets chosen on the stack)
+//          'all'      "gain control of all <permanents> [target opponent / your opponents controls]" (no target)
+//          'it'       "gain control of it / that creature / that permanent": what an earlier effect acted on (ctx.last) or
+//                     the trigger's object (of: 'evt', Willbreaker; never a new choice)
+//          'aura'     the Aura's static "You control enchanted <permanent>" (Control Magic): for as long as it is attached
+//          'give'     this permanent (or "it") goes to another player: to 'chosen_opp' (an opponent), 'target_opp'
+//                     (target opponent), 'aimer' (the controller of the spell or ability that targeted it: Fractured
+//                     Loyalty)
+//          'exchange' "exchange control of target A and target B" (two targets, a key object each); self: "this
+//                     artifact and target …"
+//          'swap_all' "you and target opponent each gain control of all creatures the other controls" (Twist Allegiance)
+//   dur    'eot' (until end of turn) | 'source' (for as long as you control ~) | 'src_tapped' (for as long as ~ remains
+//          tapped) | 'enchanted' (form aura) | 'perm'
+//   whose  'any' | 'opp' (an opponent controls / you don't control) | 'target_opp' ("target opponent controls")
+//   untap, haste   the ability also untaps it / gives it haste (often filed as separate effects too: harmless)
+//   n, upTo        how many targets
+//   unread the words, when not understood (the handler records a gap and does nothing)
+
+const { lc, num, assign, sentences } = require('./clauses');
+
+const VERB = /\bgains? control\b|\bexchange control\b|\byou control enchanted\b|\bcontrol of\b/;
+const DUR = [
+  [/ until end of turn$/, 'eot'], [/^until end of turn, /, 'eot'],
+  [/ for as long as you control (?:~|this (?:creature|artifact|enchantment|permanent))$/, 'source'],
+  [/ for as long as (?:~|this (?:creature|artifact)) remains tapped$/, 'src_tapped'],
+  [/ for as long as (?:~|this (?:creature|artifact|enchantment|permanent)) remains on the battlefield$/, 'source_bf'],
+];
+const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle)';
+
+function durOf(s) {
+  for (const [re, d] of DUR) if (re.test(s)) return { s: s.replace(re, ''), dur: d };
+  if (/\b(?:for as long as|until|during)\b/.test(s)) return null;
+  return { s, dur: 'perm' };
+}
+
+function readWords(s0, at, def) {
+  let m;
+  let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
+  s = s.replace(/^(?:then|and) /, '');
+  const may = /^you may /.test(s); s = s.replace(/^you may /, '');
+  // (a spell's whole text: the data may file its sentences as separate abilities)
+  const spell = def && def.types && (def.types.has('instant') || def.types.has('sorcery'));
+  const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';
+  const untap = /\buntap (?:that creature|that permanent|it|those creatures|them|target creature)\b/.test(ab) || /^untap target [a-z ]+ and gain control/.test(s);
+  const haste = /\b(?:it|that creature|they|those creatures|the creature) gains? haste\b|\band it gains haste\b|gain haste\b/.test(ab);
+  // the Aura's own static
+  if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
+  // Twist Allegiance
+  if (/^you and target opponent each gain control of all creatures the other controls until end of turn$/.test(s)) return { form: 'swap_all', dur: 'eot', untap, haste };
+  // giving this permanent away
+  if ((m = /^(an opponent|target opponent|an opponent of your choice) gains control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
+  if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };
+  // exchanges
+  if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control)?(?: with power 3 or less)?)$').exec(s))) {
+    return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2], dur: 'perm' };
+  }
+  if (/^exchange control of two (?:other )?target (?:creatures|permanents|artifacts)(?: controlled by different players)?$/.test(s)) return { form: 'exchange', two: true, dur: 'perm', other: /two other/.test(s) };
+  // "until end of turn, gain control of …"
+  const d = durOf(s); if (!d) return null;
+  s = d.s;
+  // untap target creature and gain control of it
+  s = s.replace(/^untap target ([a-z ]+?) and gain control of it$/, 'gain control of target $1');
+  s = s.replace(/^gain control of target ([a-z ]+?)(?:,| and) untap (?:it|that creature)(?:, and it gains haste| and it gains haste)?$/, 'gain control of target $1');
+  // "untap all creatures and gain control of them" (Insurrection)
+  if (/^untap all creatures and gain control of them$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap: true, haste };
+  if ((m = /^gain control of (it|that creature|that permanent|that artifact|those creatures|them|the token|equipped creature)$/.exec(s))) {
+    if (m[1] === 'equipped creature') return null;
+    return { form: 'it', of: m[1] === 'that creature' || m[1] === 'that permanent' || m[1] === 'that artifact' ? 'that' : 'last', dur: d.dur, untap, haste, may };
+  }
+  // "with power 2 or less", "with mana value 3 or less": a fixed number (filter.js reads it on the data's filter)
+  let qual = null;
+  s = s.replace(/ with (power|toughness|mana value) (\d+) or (less|greater)(?= |$)/, (w, a, b, c) => { qual = { stat: a === 'mana value' ? 'mv' : a, n: +b, cmp: c }; return ''; });
+  if ((m = /^gain control of (?:(up to) )?(one|two|three|x|\d+ )?\s*(?:another )?target ([a-z ]+?)(?: (an opponent controls|you don't control|target opponent controls|that player controls|defending player controls))?$/.exec(s))) {
+    const noun = m[3].replace(/s$/, '');
+    if (!new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*' + PERM + '$').test(noun)) return null;
+    if (m[2] && m[2].trim() === 'x') return null;
+    const whose = !m[4] ? 'any' : m[4] === 'target opponent controls' ? 'target_opp' : m[4] === 'defending player controls' ? 'defending' : m[4] === 'that player controls' ? null : 'opp';
+    if (!whose) return null;
+    return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {});
+  }
+  if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control))?$/.exec(s))) {
+    const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
+    if (!new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun)) return null;
+    return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] ? 'opp' : 'any', untap, haste };
+  }
+  return null;
+}
+
+function read(e, a, def, clause) {
+  if (!e || e.op !== 'gain_control') return null;
+  const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
+  let s = lc(clause != null ? clause : e.text);
+  if (!s && a && a.kind === 'static') s = lc(a.text);
+  const at = lc(a && a.text);
+  const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t; };
+  s = sub(s);
+  const key = s + '|' + ((def && def.name) || '') + '|' + at.length;
+  if (e.rd && e.rd.key === key) return e.rd;
+  // the data's own text can be shorter than the clause: prefer whichever reads
+  let rd = s ? readWords(s, sub(at), def) : null;
+  if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
+  // "Untap target creature and gain control of it" (Threaten): the data files the target on the gain_control itself
+  if (rd && rd.form === 'it' && e.target && e.target.n_targets && /\buntap target ([a-z ]+?) and gain control of it\b/.test(at)) {
+    const nn = /\buntap target ([a-z ]+?) and gain control of it\b/.exec(at)[1];
+    rd = Object.assign({}, rd, { form: 'target', whose: 'any', n: 1, upTo: false, noun: nn, other: false });
+  }
+  // the duration the data copied into the effect's condition ("for as long as this creature remains on the battlefield"):
+  // read here, so the generic condition gate leaves it alone
+  if (rd && rd.dur && rd.dur !== 'perm' && e.condition && /^(?:for as long as|until end of turn)\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  rd = rd || { unread: s || at || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function readAbility(a, def) {
+  if (!a) return;
+  const m = assign(a, 'gain_control', VERB);
+  for (const e of require('./clauses').listOf(a.effects, [])) if (e.op === 'gain_control') { const c = m.get(e); read(e, a, def, c ? (c.clause || c.own) : null); }
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) readAbility(rec && (rec.a || rec), def);
+  // an Aura that steals what it enchants (Game#controlAuras)
+  def.rdSteal = null;
+  for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'gain_control' && e.rd && e.rd.form === 'aura') def.rdSteal = e.rd;
+  return def;
+}
+
+function of(e, ctx) {
+  if (e.rd && e.rd.key != null) return e.rd;
+  return read(e, ctx && ctx.rec && ctx.rec.a ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null, ctx && ctx.src && ctx.src.def, null) || { unread: '(no reading)' };
+}
+
+module.exports = { read, parse, readWords, readAbility, of };

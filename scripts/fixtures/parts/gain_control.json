@@ -1,0 +1,875 @@
+{
+ "part": "gain_control",
+ "ops": [
+  "gain_control"
+ ],
+ "cards": "./fixtures/parts/p25-cards.json",
+ "rows": [
+  {
+   "card": "Act of Treason",
+   "variation": "until end of turn: untapped, haste, back to its controller at end of turn",
+   "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "cast": "me:Act of Treason",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "tapped:op:Hill Giant:0": "tapped:op:Hill Giant:0",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Threaten",
+   "variation": "until end of turn: untapped, haste, back to its controller at end of turn",
+   "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "cast": "me:Threaten",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "tapped:op:Hill Giant:0": "tapped:op:Hill Giant:0",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hijack",
+   "variation": "until end of turn: untapped, haste, back to its controller at end of turn",
+   "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "cast": "me:Hijack",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "tapped:op:Hill Giant:0": "tapped:op:Hill Giant:0",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Captivating Crew",
+   "variation": "until end of turn: untapped, haste, back to its controller at end of turn",
+   "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "me:Captivating Crew"
+    },
+    {
+     "activate": "me:Captivating Crew",
+     "aim": "op:Hill Giant",
+     "pool": 12
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "tapped:op:Hill Giant:0": "tapped:op:Hill Giant:0",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zealous Conscripts",
+   "variation": "until end of turn: any permanent (enters trigger)",
+   "text": "When this creature enters, gain control of target permanent until end of turn. Untap that permanent. It gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Serra Angel",
+     "tapped": true
+    },
+    {
+     "put": "me:Zealous Conscripts"
+    },
+    {
+     "fire": "me:Zealous Conscripts",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "tapped:op:Serra Angel:0": "tapped:op:Serra Angel:0",
+      "sick:op:Serra Angel:0": "sick:op:Serra Angel:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Keiga, the Tide Star",
+   "variation": "for good: summoning sick under its new controller, still yours after end of turn",
+   "text": "Gain control of target creature / permanent.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Keiga, the Tide Star"
+    },
+    {
+     "fire": "me:Keiga, the Tide Star",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "sick:op:Serra Angel:1": "sick:op:Serra Angel:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Agent of Treachery",
+   "variation": "for good: summoning sick under its new controller, still yours after end of turn",
+   "text": "Gain control of target creature / permanent.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Agent of Treachery"
+    },
+    {
+     "fire": "me:Agent of Treachery",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "sick:op:Serra Angel:1": "sick:op:Serra Angel:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sower of Temptation",
+   "variation": "while the source stays: control ends when it leaves",
+   "text": "Gain control of target creature for as long as you control / this creature remains on the battlefield.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Sower of Temptation"
+    },
+    {
+     "fire": "me:Sower of Temptation",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    },
+    {
+     "leave": "me:Sower of Temptation"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Merieke Ri Berit",
+   "variation": "for as long as you control it: ends when it leaves (and its own trigger destroys that creature)",
+   "text": "{T}: Gain control of target creature for as long as you control Merieke Ri Berit. When Merieke Ri Berit leaves the battlefield or becomes untapped, destroy that creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Merieke Ri Berit"
+    },
+    {
+     "activate": "me:Merieke Ri Berit",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "sick:op:Hill Giant:1": "sick:op:Hill Giant:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Willbreaker",
+   "variation": "that creature (the one that became the target, never another) for as long as you control Willbreaker",
+   "text": "Whenever a creature an opponent controls becomes the target of a spell or ability you control, gain control of that creature for as long as you control this creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Willbreaker"
+    },
+    {
+     "fire": "me:Willbreaker",
+     "evtObj": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    },
+    {
+     "leave": "me:Willbreaker"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Control Magic",
+   "variation": "while enchanted: you control it while the Aura is attached; back when the Aura leaves",
+   "text": "Enchant creature. You control enchanted creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Control Magic",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:me:Control Magic:op:Hill Giant": "on:me:Control Magic:op:Hill Giant"
+     }
+    },
+    {
+     "leave": "me:Control Magic"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Control",
+   "variation": "while enchanted: you control it while the Aura is attached; back when the Aura leaves",
+   "text": "Enchant creature. You control enchanted creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Mind Control",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:me:Mind Control:op:Hill Giant": "on:me:Mind Control:op:Hill Giant"
+     }
+    },
+    {
+     "leave": "me:Mind Control"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Treachery",
+   "variation": "while enchanted: you control it while the Aura is attached; back when the Aura leaves",
+   "text": "Enchant creature. You control enchanted creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Treachery",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:me:Treachery:op:Hill Giant": "on:me:Treachery:op:Hill Giant"
+     }
+    },
+    {
+     "leave": "me:Treachery"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Act of Treason",
+   "variation": "its Auras and Equipment stay attached; their controllers do not change",
+   "text": "Gain control of …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Bonesplitter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Rancor",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Act of Treason",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:op:Bonesplitter:op:Hill Giant": "on:op:Bonesplitter:op:Hill Giant",
+      "on:op:Rancor:op:Hill Giant": "on:op:Rancor:op:Hill Giant",
+      "ctl:op:Bonesplitter:op": "ctl:op:Bonesplitter:op",
+      "ctl:op:Rancor:op": "ctl:op:Rancor:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Control Magic",
+   "variation": "its Auras and Equipment stay attached; their controllers do not change",
+   "text": "Gain control of …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Bonesplitter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Rancor",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Control Magic",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:op:Bonesplitter:op:Hill Giant": "on:op:Bonesplitter:op:Hill Giant",
+      "on:op:Rancor:op:Hill Giant": "on:op:Rancor:op:Hill Giant",
+      "ctl:op:Bonesplitter:op": "ctl:op:Bonesplitter:op",
+      "ctl:op:Rancor:op": "ctl:op:Rancor:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Agent of Treachery",
+   "variation": "its Auras and Equipment stay attached; their controllers do not change",
+   "text": "Gain control of …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Bonesplitter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Rancor",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "me:Agent of Treachery"
+    },
+    {
+     "fire": "me:Agent of Treachery",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:op:Bonesplitter:op:Hill Giant": "on:op:Bonesplitter:op:Hill Giant",
+      "on:op:Rancor:op:Hill Giant": "on:op:Rancor:op:Hill Giant",
+      "ctl:op:Bonesplitter:op": "ctl:op:Bonesplitter:op",
+      "ctl:op:Rancor:op": "ctl:op:Rancor:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Switcheroo",
+   "variation": "exchange: two target creatures, both change at once",
+   "text": "Exchange control of two target creatures.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Switcheroo",
+     "aims": [
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:op": "ctl:me:Hill Giant:op",
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vedalken Plotter",
+   "variation": "exchange: target land you control and target land an opponent controls",
+   "text": "When this creature enters, exchange control of target land you control and target land an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "me:Vedalken Plotter"
+    },
+    {
+     "fire": "me:Vedalken Plotter",
+     "aims": [
+      "me:Forest",
+      "op:Island"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Forest:op": "ctl:me:Forest:op",
+      "ctl:op:Island:me": "ctl:op:Island:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oko, Thief of Crowns",
+   "variation": "exchange: your artifact or creature and an opponent's creature with power 3 or less",
+   "text": "−5: Exchange control of target artifact or creature you control and target creature an opponent controls with power 3 or less.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Oko, Thief of Crowns",
+     "counters": {
+      "loyalty": 4
+     }
+    },
+    {
+     "activate": "me:Oko, Thief of Crowns",
+     "loyalty": 2,
+     "aims": [
+      "me:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:op": "ctl:me:Hill Giant:op",
+      "ctl:op:Llanowar Elves:me": "ctl:op:Llanowar Elves:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Switcheroo",
+   "variation": "exchange: one target gone, nothing changes (701.12b)",
+   "text": "Exchange control of two target creatures.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Switcheroo",
+     "aims": [
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ],
+     "hold": true
+    },
+    {
+     "leave": "op:Serra Angel"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Humble Defector",
+   "variation": "give: target opponent gains control of this creature",
+   "text": "{T}: Draw two cards. Target opponent gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Humble Defector"
+    },
+    {
+     "activate": "me:Humble Defector",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "ctl:me:Humble Defector:op": "ctl:me:Humble Defector:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Akroan Horse",
+   "variation": "give: an opponent gains control of it",
+   "text": "When this creature enters, an opponent gains control of it.",
+   "steps": [
+    {
+     "put": "me:Akroan Horse"
+    },
+    {
+     "fire": "me:Akroan Horse"
+    },
+    {
+     "expect": {
+      "ctl:me:Akroan Horse:op": "ctl:me:Akroan Horse:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fractured Loyalty",
+   "variation": "give: that spell or ability's controller gains control of the enchanted creature",
+   "text": "Whenever enchanted creature becomes the target of a spell or ability, that spell or ability's controller gains control of that creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Fractured Loyalty",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "run": "aimedBy:me:Fractured Loyalty:op:Hill Giant:me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Insurrection",
+   "variation": "all: untap all creatures and gain control of them until end of turn",
+   "text": "Untap all creatures and gain control of them until end of turn. They gain haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Insurrection"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "tapped:op:Hill Giant:0": "tapped:op:Hill Giant:0",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twist Allegiance",
+   "variation": "swap_all: you and target opponent exchange all creatures until end of turn",
+   "text": "You and target opponent each gain control of all creatures the other controls until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Twist Allegiance",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:me:Serra Angel:op": "ctl:me:Serra Angel:op"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:me:Serra Angel:me": "ctl:me:Serra Angel:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Keiga, the Tide Star",
+   "variation": "800.4a: the player who took it leaves the game: it goes back to its owner",
+   "text": "When Keiga dies, gain control of target creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Keiga, the Tide Star"
+    },
+    {
+     "fire": "me:Keiga, the Tide Star",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "run": "out:me"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Agent of Treachery",
+   "variation": "800.4a: the owner leaves the game: what it owned leaves with it",
+   "text": "When this creature enters, gain control of target permanent.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Agent of Treachery"
+    },
+    {
+     "fire": "me:Agent of Treachery",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "run": "out:op"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Agent of Treachery",
+   "variation": "a stolen commander: under your control; when it dies its owner may put it into the command zone (903.9a)",
+   "text": "When this creature enters, gain control of target permanent.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "me:Agent of Treachery"
+    },
+    {
+     "fire": "me:Agent of Treachery",
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "expect": {
+      "ctl:op:Grizzly Bears:me": "ctl:op:Grizzly Bears:me"
+     }
+    },
+    {
+     "leave": "op:Grizzly Bears"
+    },
+    {
+     "sba": true
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ]
+  }
+ ]
+}

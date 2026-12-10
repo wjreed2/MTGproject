@@ -1909,7 +1909,7 @@ class Game {
   sba() {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
     { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
-    for (let guard = 0; guard < 50; guard++) if (!this.sbaPass()) break;
+    for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
     this.stateTriggers();
   }
   /**
@@ -5664,14 +5664,37 @@ class Game {
     const recode = (from, to) => { const cs = h.encodedOn.call({}, from); if (!cs.length) return; for (const c of cs) c.encodedOn = { host: to, moves: to.moves || 0 }; to.encoded = cs.slice(); from.encoded = null; };
     if (o.encoded) { const was = o.zone; o.zone = 'battlefield'; try { recode(o, n); } finally { o.zone = was; } }
     if (this.table) this.table.crossDirty = true;
-    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => {   // the end of this turn, whoever's it is
+    // P25: how long it lasts (613.1b): until end of turn, or while a condition holds (the source stays / stays tapped /
+    // the Aura stays attached), checked by Game#sba (Game#controlEnds); the end gives it back (_giveBack)
+    if (opts.while) n.stolen.while = opts.while;
+    n.stolen.back = () => {
       if (n.zone !== 'battlefield' || !n.stolen) return;
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
-      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = 0; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
+      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; o.counters = n.counters; o.sick = true; o.enteredTurn = h.turn; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
       else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
-    });
+      if (this.table) this.table.crossDirty = true;
+    };
+    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => { if (n.stolen) { n.damage = 0; n.stolen.back(); } });   // the end of this turn, whoever's it is
     return n;
+  }
+  /** A control effect with a duration ends (its condition no longer holds): the permanent goes back to its owner's control. */
+  _giveBack(n) { if (n && n.stolen && n.stolen.back) n.stolen.back(); }
+  /**
+   * P25: control-changing effects whose duration is a condition (Game#takeControl opts.while), and Auras that say "You
+   * control enchanted <permanent>" (read/gain_control.js def.rdSteal): for as long as the Aura is attached.
+   */
+  controlEnds() {
+    let changed = false;
+    for (const n of this.bf.slice()) if (n.stolen && n.stolen.while && !n.stolen.while()) { this._giveBack(n); changed = true; }
+    for (const a of this.bf.slice()) {
+      if (!a.def.rdSteal || a.zone !== 'battlefield' || !a.attachedTo || a.attachedTo.zone !== 'battlefield' || a.attachedTo.kind) continue;
+      const host = a.attachedTo, hh = host.home || this;
+      if (hh === this || host.stolen) continue;
+      const n = this.takeControl(host, { while: () => a.zone === 'battlefield' && a.attachedTo === n && (a.home || this) === this });
+      if (n) changed = true;
+    }
+    return changed;
   }
 
   // ── Rooms ─────────────────────────────────────────────────────────────────
