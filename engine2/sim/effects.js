@@ -301,7 +301,8 @@ function hexFromBlocks(g, x, src) {
   const from = hexFromOf(xh, x);
   if (!from.length) return false;
   const cols = src.def.colors || [];
-  const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
+  // 'abilities' ("hexproof from activated and triggered abilities"): the source is not a spell on the stack
+  const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'abilities' ? src.zone !== 'stack' : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
   return from.some(hit);
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
@@ -309,7 +310,7 @@ function hexFromOf(h, x) {
   const out = [];
   for (const m of x.mods || []) if (m.hexFrom) out.push(m.hexFrom);
   for (const c of (h.chars ? h.chars(x).hexFrom : null) || []) out.push(c);          // a static grant (read/grant_keyword.js)
-  if (!x.neutered) for (const line of String(x.def.text || '').split('\n')) { const m = /^hexproof from (white|blue|black|red|green)\b/i.exec(line.trim()); if (m) out.push(COLOUR_OF[m[1].toLowerCase()]); }
+  if (!x.neutered) for (const q of require('./read/keyword').hexFrom(x.def)) out.push(q);   // printed "hexproof from <qualities>" (P38b: read/keyword.js)
   return out;
 }
 /**
@@ -551,6 +552,8 @@ function announce(g, list, ctx) {
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
+        // P26b: "for each opponent, … up to one target … that player controls": a target per opponent, chosen now
+        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
@@ -4037,30 +4040,81 @@ const OPS = {
     ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
   },
   repeat_for_each(g, e, ctx) {
+    // The wording was read once (engine2/sim/read/repeat_for_each.js): rd.form says what this one repeats.
+    const rd = rfeOf(e, ctx);
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each: ' + rd.unread); }
+    // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
+    if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
+    const sub0 = (e.sub || [])[0];
+    // the data gave the sub no words: it is the repeat's sentence ("put a +1/+1 counter on each …"), read by its own reader
+    if (rd.form === 'once') {
+      const list = e._once || Object.defineProperty(e, '_once', { value: (e.sub || []).map(x => { const c = Object.assign({}, x, { text: x.text || e.text }, x.target && x.target.object ? { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { all: true }) }) } : {}); COV.alias(c, x); return c; }), enumerable: false })._once;
+      return run(g, list, ctx);
+    }
+    if (rd.form === 'per_opp') {
+      let did = false; const tw = g.thatOpp;
+      try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText; did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
+      return did;
+    }
     // "each modified creature you control deals damage equal to its power to target creature" (Signature Slam): every
     // one of them deals its own power to the one target at once, so the target takes their sum, once.
-    const sub0 = (e.sub || [])[0];
-    if (e.n && e.n.kind === 'count' && e.n.of && (e.sub || []).length === 1 && sub0.op === 'damage' && sub0.n && /^its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/i.test(e.text || '')) {
+    if (rd.form === 'power_sum') {
       const dealers = F.select(g, e.n.of, ctx.src, null).filter(o => g.isCreature(o));
       if (!dealers.length) return false;
       ctx.parentText = e.text || ctx.parentText;
       ctx.itsPower = dealers.reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
-      try { return run(g, e.sub, ctx); } finally { ctx.itsPower = null; }
+      // the data's "equal to its power" (Moonlight Hunt) is the same amount: the sub is run with the plain formula filter.js reads
+      const list = rd.plain ? e.sub : (e._pwr || Object.defineProperty(e, '_pwr', { value: e.sub.map(x => { const c = Object.assign({}, x, { n: { kind: 'variable', formula: 'its power' } }); if (x.rd) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); COV.alias(c, x); return c; }), enumerable: false })._pwr);
+      try { return run(g, list, ctx); } finally { ctx.itsPower = null; }
     }
     // "For each token you control, create a token that's a copy of that permanent" (Second Harvest): the tokens you control
     // as it resolves, each copied once (the new tokens are not copied again); every kind of token, not only creatures.
-    if ((e.sub || []).length === 1 && sub0.op === 'create_token' && /^for each token you control, create a token that'?s a copy of that permanent\.?$/i.test(String(e.text || '').trim())) {
+    if (rd.form === 'copy_tokens') {
       if (ctx.announcing) return false;
-      const toks = g.bf.filter(o => o.isToken && !o.phasedOut);
+      const toks = g.bf.filter(o => o.isToken && !o.phasedOut && (!rd.type || (rd.type === 'creature' ? g.isCreature(o) : o.def.types.has(rd.type))) && (!rd.filter || F.matches(g, e.n.of, o, ctx.src)));
       if (!toks.length) return false;
       ctx.parentText = e.text;
       let did = false; const made = [];
-      try { for (const o of toks) { ctx.copyOf = o; did = run(g, e.sub, ctx) || did; made.push(...(ctx.last || [])); } } finally { ctx.copyOf = null; }
+      // the data may file the copy as copy_permanent (Rhys the Redeemed): it is the same "create a token that's a copy of that
+      // permanent", made by create_token from the permanent counted (create_token's copy.of 'copy_of')
+      const list = sub0.op === 'create_token' ? e.sub : [e._asToken || Object.defineProperty(e, '_asToken', { value: [Object.assign({ op: 'create_token', text: "create a token that's a copy of that permanent", n: { kind: 'fixed', value: 1 }, target: { who: 'you' } })], enumerable: false })._asToken][0];
+      if (list !== e.sub) COV.alias(list[0], sub0);
+      try { for (const o of toks) { ctx.copyOf = o; did = run(g, list, ctx) || did; made.push(...(ctx.last || [])); } } finally { ctx.copyOf = null; }
       ctx.last = made;
       return did;
     }
+    // Mizzix's Mastery: once per card the exile before it exiled, that card being "it"
+    if (rd.form === 'each_exiled') {
+      if (ctx.announcing) return false;
+      const cards = ((ctx.exiled && ctx.exiled.length ? ctx.exiled : ctx.last) || []).filter(o => o && o.zone === 'exile');
+      let did = false; const l0 = ctx.last, x0 = ctx.exiled;
+      // copy_spell's 'cast_copy' casts the copy itself ("copy it, and you may cast the copy"): the play_from_zone the data
+      // files for "you may cast the copy" after it is that same cast, not a second one
+      const cc = (e.sub || []).findIndex(x => x.op === 'copy_spell' && x.rd && x.rd.form === 'cast_copy');
+      const list = cc < 0 ? e.sub || [] : e.sub.filter((x, i) => !(i > cc && x.op === 'play_from_zone'));
+      try { for (const c of cards) { ctx.last = [c]; ctx.exiled = [c]; did = run(g, list, ctx) || did; } } finally { ctx.last = l0; ctx.exiled = x0; }
+      if (did && list !== e.sub) for (const x of e.sub) if (!list.includes(x)) COV.paid(x, g);     // (the deck check: done by the cast_copy)
+      return did;
+    }
+    // "Target opponent loses 2 life for each creature card in their graveyard": the chosen player's graveyard, and the sub
+    // is about that same player (ctx.tpFollow)
+    if (rd.inGy === 'target') {
+      const p = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+      if (!h) return false;
+      const n = h.you.graveyard.filter(o => rd.kinds.every(k => (/^non/.test(k) ? !o.def.types.has(k.slice(3)) : o.def.types.has(k)))).length;
+      ctx.tpFollow = ctx.tpFollow || new Map(); for (const x of e.sub || []) ctx.tpFollow.set(x, p);
+      let did = false;
+      for (let i = 0; i < Math.min(n, MAX_REPEAT) && !g.over; i++) did = run(g, e.sub || [], ctx) || did;
+      return did;
+    }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
-    let n = e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
+    let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : F.quantity(g, e.n, ctx, 1);
+    if (rd.among) {
+      const pool = ctx[rd.among] || [];     // nothing revealed / milled / discarded this way: none to count
+      n = pool.filter(o => rd.kinds.every(k => (/^non/.test(k) ? !o.def.types.has(k.slice(3)) : o.def.types.has(k) || (o.def.subLc || []).includes(k)))).length;
+    }
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
@@ -4892,6 +4946,29 @@ function exileCreatureTargets(g, src, own) {
 
 // ── exile (P10): the forms read/exile.js reads; fields only ──────────────────────────────────────────────────────────────
 const RD_EX = require('./read/exile');
+const RFE = require('./read/repeat_for_each');   // P26b: repeat_for_each wording (e.rd)
+/** The reading of a repeat_for_each (read when the card was loaded; an effect built at run time is read here). */
+const rfeOf = (e, ctx) => e.rd || RFE.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
+/**
+ * read/repeat_for_each.js 'per_opp' ("for each opponent, exile up to one target … that player controls"): the sub once per
+ * living opponent, a copy of it whose target is among that player's permanents only. The copies are kept on the effect
+ * (one per opponent's seat), so the targets chosen as it goes on the stack are found again on resolution.
+ */
+function perOppSubs(g, e) {
+  const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
+  return g.livingOpps().map(p => {
+    if (!memo.has(p.game)) memo.set(p.game, (e.sub || []).map(x => {
+      const pg = p.game, f0 = x.target.object, f1 = Object.assign({}, f0, { pred: (gg, o, s) => (o.home || gg) === pg && (!f0.pred || f0.pred(gg, o, s)) });
+      // a sub the data gave no words of its own has the repeat's sentence after "for each opponent," (rd.subText), read by its own reader
+      const c = Object.assign({}, x, { target: Object.assign({}, x.target, { object: f1 }) }, x.text ? {} : { text: e.rd.subText, rd: undefined });
+      if (x.rd && x.text) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true });
+      else delete c.rd;
+      COV.alias(c, x);
+      return c;
+    }));
+    return [p, memo.get(p.game)];
+  });
+}
 // P13: a destroy's wording, read once (read/destroy.js); an effect built at run time is read here the same way.
 const RD_DE = require('./read/destroy');
 // ── P20: bounce / tuck / tap / untap read once (read/bounce.js, read/tuck.js, read/tap.js, read/untap.js) ──
@@ -5510,6 +5587,13 @@ function peek(g, e, ctx) {
   const f = e.target && e.target.object;
   // (a look_at filed without its own words — Loot, Exuberant Explorer — reads the ability's: "Look at the top six cards of your library")
   const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '') || (!e.text && e.op === 'look_at' && /(?:^|:\s*)look at the top (?:\w+ )?cards? of your library\b/i.test(String(ctx.abilityText || '').trim()));
+  // "Each player reveals the top card of their library" (parley, Selvala): every player's top card, for "for each nonland
+  // card revealed this way"
+  if (lib && e.target && e.target.who === 'each_player' && !ctx.announcing && !e.n) {
+    ctx.revealed = (g.table ? g.table.games : [g]).filter(h => !h.eliminated).map(h => h.you.library[0]).filter(Boolean);
+    g.revealed(ctx.revealed, 'library');
+    return ctx.revealed.length > 0;
+  }
   if (!lib || side(e, ctx, 'you') !== 'you') return false;
   if (/(that player|an opponent|target opponent|each opponent)'?s library/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) return false;   // not your own library
   let n = F.quantity(g, e.n, ctx, null);
@@ -7221,6 +7305,35 @@ function runList(g, list, ctx) {
         g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
         const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
       } }
+    // Tempting offer whose offer is several effects ("Then each opponent may draw a card and create a 1/1 white Rabbit creature
+    // token. For each opponent who does, …", Tempt with Bunnies): the effects for each opponent with "may", then the repeat read
+    // as 'tempted' (read/repeat_for_each.js). Each opponent decides once for the whole offer, in turn order; those who do get
+    // it all, as themselves; ctx.tempted counts them.
+    if (ctx.temptDone && ctx.temptDone.has(e)) continue;
+    if (e.target && e.target.who === 'each_opponent' && e.condition && e.condition.rd && e.condition.rd.k === 'may' && !(e.rd && e.rd.offer)) {
+      const i0 = list.indexOf(e); let j = i0;
+      while (j < list.length && list[j] && list[j].target && list[j].target.who === 'each_opponent' && list[j].condition && list[j].condition.rd && list[j].condition.rd.k === 'may') j++;
+      const nx = list[j];
+      if (nx && nx.op === 'repeat_for_each' && rfeOf(nx, ctx).form === 'tempted') {
+        if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
+        const group = list.slice(i0, j); ctx.temptDone = new Set(group); ctx.tempted = 0;
+        const what = group.map(x => String(x.text || x.op).replace(/^(?:then |and )?(?:each opponent may )?/i, '')).join(' and ');
+        for (const p of g.livingOpps()) {
+          const h = p.game; if (!h || h.eliminated) continue;
+          const yes = h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, what) : true;
+          if (!yes) { g.note(`    ${h.name} declines`); continue; }
+          ctx.tempted++;
+          for (const x of group) {
+            const cp = Object.assign({}, x, { condition: null, target: Object.assign({}, x.target, { who: 'you' }) }); delete cp.rd; COV.alias(cp, x);
+            const c2 = { src: ctx.src, x: ctx.x, spell: ctx.spell, rec: ctx.rec, abilityText: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) || '' };
+            const frame = COV.COV.on ? COV.enter(g, x, c2) : null;     // the deck check sees the offer's effects done (credited to the caster's seat)
+            try { if (OPS[x.op]) OPS[x.op](h, cp, c2); } finally { if (frame) COV.leave(frame, c2); }
+          }
+          h.flush();
+        }
+        ctx.prevDid = ctx.tempted > 0; any = any || ctx.tempted > 0; continue;
+      }
+    }
     // Tempting offer (Tempt with Vengeance): "Each opponent may create X 1/1 red Elemental creature tokens with haste." Each
     // opponent decides in turn order (the person is asked); those who do make the tokens; ctx.tempted counts them for "For each
     // opponent who does, create X …".
@@ -7769,7 +7882,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = back.length > 0; any = any || back.length > 0; continue;
     }
     // Shared Animosity: "it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it".
-    if (e.op === 'repeat_for_each' && e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && (e.sub || []).length === 1 && e.sub[0].op === 'pump' && e.sub[0].pump) {
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'shares_type') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const it = ctx.evt && ctx.evt.obj;
       const att = (g.combat && g.combat.attackers) || [];
@@ -7833,9 +7946,9 @@ function runList(g, list, ctx) {
         ctx.prevDid = !!hit; any = any || !!hit; continue;
       } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).
-    if (e.op === 'repeat_for_each' && /for each color, put a \+1\/\+1 counter on an? (\w+) you control of that color/i.test(e.text || '')) {
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'colour_counter') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const sub = /on an? (\w+) you control of that color/i.exec(e.text)[1].toLowerCase();
+      const sub = e.rd.sub;
       const pool = g.bf.filter(o => g.isCreature(o) && F.hasSub(g, o, sub));
       const used = new Set();
       // One Dragon per colour, a different one each time where there is a choice: single-coloured ones are placed first.
@@ -7850,7 +7963,7 @@ function runList(g, list, ctx) {
     }
     if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 34) && (ctx.countedThisWay || 0) < 5) { ctx.prevDid = false; continue; }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
-    if (e.op === 'repeat_for_each' && /for each (creature|permanent) (exiled|destroyed) this way, its controller creates/i.test(e.text || '') && e.sub && e.sub[0] && e.sub[0].op === 'create_token') {
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();
       const controllers = ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);

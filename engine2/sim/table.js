@@ -1,4 +1,5 @@
 'use strict';
+const EMPTY = new Set();
 // engine2/sim — a four-player table. Each seat is a full Game of its own deck with its own
 // pilot (the same kernel and pilot the goldfish uses); the Table runs turn order and carries
 // what crosses between seats:
@@ -135,7 +136,7 @@ function turnDetail(table, g) {
     if (!g.eliminated) for (const s of g.sources()) { if (s.oneShot) saved += s.units.length; for (const u of s.units || []) for (const c of String(u)) if ('WUBRGC'.includes(c)) colours.add(c); }
   } catch (_) { mana = 0; }
   // Instants and flash cards are marked: mana kept up for them on the other players' turns is a choice, not waste.
-  const fast = o => o.def.types.has('instant') || o.def.keywords.has('flash');
+  const fast = o => o.def.types.has('instant') || require('./read/keyword').hasFlash(o.def);
   return {
     mana, saved, colours: 'WUBRGC'.split('').filter(c => colours.has(c)).join(''), lands: g.bf.filter(o => o.def.isLand).length,
     hand: g.eliminated ? [] : g.you.hand.map(o => o.def.name + (o.def.isLand ? ' (land)' : ' (' + (fast(o) ? 'instant, ' : '') + o.def.mv + ')')),
@@ -713,6 +714,14 @@ class Table {
     if (apply) { b.blockSplit = { key, map }; dg.note(`    ${b.def.name} divides its ${power} damage: ${atts.map((a, i) => a.def.name + ' ' + parts[i]).join(', ')}`); }
     return map.get(att) || 0;
   }
+  /**
+   * Why this set of blockers can't block `att` as a group (509.1b-c), '' when it can: menace (702.111b) needs two or more.
+   * The AI seat (declareBlocks) and the person's seat (driver declareBlocks) both ask here.
+   */
+  blockSetWhy(ag, att, blockers) {
+    if (blockers.length && blockers.length < 2 && ag.hasKw(att, 'menace')) return `${att.def.name} has menace: block it with two or more creatures`;
+    return '';
+  }
   declareBlocks(ag, assignments) {
     const out = new Map();
     const byDef = new Map();
@@ -736,7 +745,8 @@ class Table {
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
         { const A = ag.chars(att).keywords; for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && legal.length > n) legal = legal.slice(0, n); if (rule === 'min_n' && legal.length < n) legal = []; } }
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
-        if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; nBlocked.set(b, (nBlocked.get(b) || 0) + 1); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+        if (legal.length && this.blockSetWhy(ag, att, legal)) { dg.note(`  block of ${att.def.name} refused: ${this.blockSetWhy(ag, att, legal)}`); legal = []; }
+        if (legal.length) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; nBlocked.set(b, (nBlocked.get(b) || 0) + 1); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
       }
     }
     return out;
@@ -747,7 +757,7 @@ class Table {
    * changes and the outcome is only predicted. Returns { attDies, killed, through } — `through`
    * is trample damage that reaches the defending player.
    */
-  duel(ag, att, block, apply) {
+  duel(ag, att, block, apply, only) {
     const dg = block.dg;
     const A = ag.chars(att), ak = A.keywords;
     const strikesFirst = k => k.has('first strike') || k.has('double strike');
@@ -764,8 +774,12 @@ class Table {
     a.sh = shields(att); a.shUsed = 0; for (const x of bs) { x.sh = shields(x.b); x.shUsed = 0; }
     const step = first => {
       const st = first ? 'first' : 'regular';
-      const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
-      const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
+      // `only` (a real combat damage step, Game#combatPhase): the second step's hitters are those that had neither first nor
+      // double strike as the first step began (ag.combat.firstSet) and those with double strike now (510.4, 702.7c, 702.4d)
+      const FS = only === 'regular' && ag.combat && ag.combat.firstSet;
+      const second = (o, k) => FS ? (!FS.has(o) || k.has('double strike')) : (!strikesFirst(k) || k.has('double strike'));
+      const aHits = !a.dead && (first ? strikesFirst(ak) : second(att, ak));
+      const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : second(x.b, x.k)));
       let back = 0, backC = 0, dt = false;
       const aShield = a.sh > 0 && hitters.some(x => x.p > 0 && !preventsCombat(this, dg, x.b, ag, att));
       if (aShield) { a.sh--; a.shUsed++; }
@@ -791,8 +805,9 @@ class Table {
       for (const x of bs) if (!x.dead && (x.t <= 0 || ((x.dmg >= x.t || x.dt) && !x.k.has('indestructible')))) x.dead = true;
       if (!a.dead && (a.t <= 0 || ((a.dmg >= a.t || a.dt) && !ak.has('indestructible')))) a.dead = true;
     };
-    if (strikesFirst(ak) || bs.some(x => strikesFirst(x.k))) step(true);
-    step(false);
+    if (only === 'first') step(true);
+    else if (only === 'regular') step(false);
+    else { if (strikesFirst(ak) || bs.some(x => strikesFirst(x.k))) step(true); step(false); }
     const out = { attDies: a.dead, killed: bs.filter(x => x.dead).map(x => x.b), through, throughSteps: [[thr.first, 'first'], [thr.regular, 'regular']].filter(p => p[0] > 0) };
     if (!apply) return out;
     for (const [h, src, to, n, st] of dealt) if (to.zone === 'battlefield') h.noteDealt(src, to, null, n, true, st);
@@ -813,13 +828,13 @@ class Table {
       if (x.dt) x.b.deathtouched = true;
     }
     ag.dirty(); dg.dirty();
-    if (ak.has('lifelink') && a.dealt > 0) ag.gainLife(a.dealt);
-    for (const x of bs) if (x.dealt > 0 && x.k.has('lifelink')) dg.gainLife(x.dealt);
+    // lifelink (702.15b): per combat damage step, one gain per source (Game#linkGain joins it with damage to the player)
+    for (const [h, src, , n, st] of dealt) if (n > 0 && (src === att ? ak : (bs.find(x => x.b === src) || { k: EMPTY }).k).has('lifelink')) h.linkGain(src, n, st);
     ag.dirty(); dg.dirty();
     return out;
   }
   /** A blocked attacker: damage both ways. Returns trample damage that reaches the player. */
-  fight(ag, att, block) { const out = this.duel(ag, att, block, true); this.lastFight = out; return out.through; }   // lastFight.throughSteps: trample damage per step
+  fight(ag, att, block, only) { const out = this.duel(ag, att, block, true, only); this.lastFight = out; return out.through; }   // lastFight.throughSteps: trample damage per step
 
   // ── the game ───────────────────────────────────────────────────────────────
   /** One player's turn (and any extra turns), then the cleanup everywhere: the body of play()'s round loop. */
