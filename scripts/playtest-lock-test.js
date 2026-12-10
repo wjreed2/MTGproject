@@ -126,7 +126,7 @@ console.log('reading check');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Interrupter', keywords: new Map([['plot', null]]), text: 'When this creature enters, exile target spell. It becomes plotted.', abilities: [] };
   const plain = { name: 'Test Robber', keywords: new Map([['plot', '{1}{R}']]), text: 'Plot {1}{R} (You may pay {1}{R} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plotting is a special action.)', abilities: [] };
-  const bk = { name: 'Test Negotiator', keywords: new Map([['backup', '1']]), text: 'Backup 1\nThis creature assigns combat damage equal to its toughness rather than its power.', abilities: [], triggers: [], activated: [] };
+  const bk = { name: 'Test Negotiator', keywords: new Map([['backup', '1']]), text: 'Backup 1\nPlayers can\'t gain life.', abilities: [], triggers: [], activated: [] };
   check('plot with no cost line is words:keyword:plot', L.partsOf(odd).has('words:keyword:plot'), [...L.partsOf(odd)]);
   check('Plot {1}{R} is plain keyword:plot', !L.partsOf(plain).has('words:keyword:plot') && L.partsOf(plain).has('keyword:plot'), [...L.partsOf(plain)]);
   check('backup granting a static ability is words:keyword:backup', L.partsOf(bk).has('words:keyword:backup'), [...L.partsOf(bk)]);
