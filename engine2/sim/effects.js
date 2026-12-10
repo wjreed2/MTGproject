@@ -152,7 +152,7 @@ function isPhantom(e) {
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn', 'become_monarch', 'take_initiative', 'lose_game']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
-const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
+const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell', 'roll_die']);
 /**
  * A play-from-exile permission that lasts "this turn" / "until end of turn" (playableUntil = this player's turnSeq) ends
  * with the turn it was given in — on another player's turn too, not at this player's next end step: Game#exilePlayable
@@ -4921,6 +4921,14 @@ const OPS = {
   roll_die(g, e, ctx) {
     const rd = e.rd || RRD.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'roll_die: ' + String(rd.unread).slice(0, 80)); }
+    // P36: "Roll a d20 and choose target creature you control" (Delina): the target is chosen as it goes on the stack (601.2c /
+    // 603.3d), kept for the copy the result makes (ctx.rollTarget); gone or illegal on resolution: no copy
+    if (e.target && e.target.object && isTargeted(e)) {
+      const f = e.target.object;
+      const picks = chosen(g, e, ctx, () => { const cands = g.bf.filter(o => g.isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
+      if (ctx.announcing) return false;
+      if (ctx.announced && ctx.announced.has(e)) ctx.rollTarget = picks[0] || null;
+    }
     if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
     // Squid Fire Knight: that player's next roll this turn is one die more, and this player ignores one (rollDiceN reads it)
     if (rd.form === 'next_extra') {
@@ -6293,7 +6301,7 @@ function copyPermanent(g, e, ctx) {
   }
   if (rd.form === 'token' && rd.rollTarget) { if (ctx.announcing) return false; ctx.copyOrig = ctx.rollTarget || lastPick(ctx);
     // roll_die does not announce its "choose target creature you control" (not in ANNOUNCE_OPS): chosen here, once, as it resolves (QUEUE: P25b note)
-    if (!ctx.copyOrig) { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), die = a && (a.effects || []).find(x => x && x.op === 'roll_die' && x.target && x.target.object); const f = die ? die.target.object : { types: ['creature'], controller: 'you' }; const cands = g.bf.filter(o => g.isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyOrig = cands.length ? ((g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0]) : null; }
+    if (!ctx.copyOrig && ctx.rollTarget !== null) { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), die = a && (a.effects || []).find(x => x && x.op === 'roll_die' && x.target && x.target.object); const f = die ? die.target.object : { types: ['creature'], controller: 'you' }; const cands = g.bf.filter(o => g.isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyOrig = cands.length ? ((g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0]) : null; }
     ctx.rollTarget = ctx.copyOrig;
     return ctx.copyOrig ? tokenCopies(g, e, rd, ctx) : false; }   // Delina: the roll's target
   if (rd.form === 'token') return tokenCopies(g, e, rd, ctx);
@@ -7516,6 +7524,13 @@ function dmgAims(g, e, rd, ctx, srcs) {
   if (!T) return picks.map(p => ({ pick: p }));
   // record them, one key per target
   picks = picks.filter(Boolean).slice(0, N);
+  // P36: a target the words require (not "up to") must be chosen while one is legal (601.2c, 603.3d): Flametongue Kavu with
+  // only itself on the battlefield targets itself. The AI then takes the least bad: an opponent's, then a player, then its own.
+  if (!picks.length && min > 0 && !g.isHuman && ctx.announcing) {
+    const c = (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []);
+    const rank = p => (p.obj ? (g.isForeign(p.obj) ? 0 : 3) : p.opp ? 1 : 2);
+    if (c.length) picks = [c.sort((x, y) => rank(x) - rank(y))[0]];
+  }
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
   picks.forEach((p, i) => {
     const k = dmgSlot(e, i);
@@ -8789,4 +8804,4 @@ for (const op of Object.keys(OPS)) {
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
 }
-module.exports = { pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
