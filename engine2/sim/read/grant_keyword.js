@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -67,6 +67,9 @@ function protQuality(words) {
   if (!w) return null;
   // the colour is chosen as the ability resolves ("of your choice") or was chosen earlier ("the chosen color", "that color")
   if (/^(?:from )?(?:the )?(?:colou?r of your choice|chosen colou?r)$/.test(w)) return { protChoose: 'colour' };
+  // "protection from the chosen player" (True-Name Nemesis): the player chosen as it entered (Game#_entered obj.chosenPlayer;
+  // 702.16j: everything that player controls)
+  if (/^(?:from )?(?:the )?chosen player$/.test(w)) return { protChosenPlayer: true };
   // "from colorless or from the color of your choice" (Giver of Runes, Angelic Intervention), "from artifacts or from the
   // color of your choice" (Apostle's Blessing, Razor Barrier): one quality chosen as it resolves, among these
   { const m = /^from (colorless|artifacts) or from the colou?r of your choice$/.exec(w); if (m) return { protChoose: 'colour', protAlso: 'from ' + m[1] }; }
@@ -87,7 +90,7 @@ function protQuality(words) {
   // qualities table.protectedFrom reads: colours (any list "from X, from Y, and from Z"), each colour / all colours,
   // everything, a card type (creatures, artifacts, enchantments, instants, sorceries, planeswalkers, lands), multicolored, monocolored, and "each color that's not in your commander's color identity"
   const parts = t.replace(/\binstant spells\b/g, 'instants').replace(/\bsorcery spells\b/g, 'sorceries').split(/,?\s*(?:and\s+)?from\s+/).filter(Boolean);
-  const known = p => COLOURS[p] || /^(everything|colorless|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|battles|mana value \d+ or (?:less|greater)|each colou?r that'?s not in your commander'?s colou?r identity|non-[a-z]+ creatures|creatures your opponents control|each of your opponents|its colou?rs|the colou?rs of permanents you control|(?:odd|even) mana values|each mana value among artifacts you control)$/.test(p) || capital.has(p);
+  const known = p => COLOURS[p] || /^(noncreature permanents|creatures with two or more creature types|everything|colorless|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|battles|mana value \d+ or (?:less|greater)|each colou?r that'?s not in your commander'?s colou?r identity|non-[a-z]+ creatures|creatures your opponents control|each of your opponents|its colou?rs|the colou?rs of permanents you control|(?:odd|even) mana values|each mana value among artifacts you control)$/.test(p) || capital.has(p);
   // (the dynamic ones — "its colors", "each of your opponents", "non-Human creatures" … — are judged by table.protHits against the protected permanent)
   return parts.length && parts.every(known) ? { prot: 'from ' + parts.join(' and from ') } : null;
 }
@@ -96,9 +99,11 @@ function read(e, a, def) {
   if (!e || e.op !== 'grant_keyword') return null;
   if (e.rd) return e.rd;
   const text = norm(e.text), at = norm(a && a.text), kind = a && a.kind;
-  const raw = norm(e.keyword).toLowerCase();
+  // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
+  const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
+  const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e), form: 'plain' };
-  const param = norm(e.keyword_param);
+  const param = pq ? pq[1] : norm(e.keyword_param);
   const who = e.target && e.target.who, f = e.target && e.target.object;
   // "Enchanted creature loses all abilities and is a …" (Witness Protection) filed here with no keyword: the change of what the
   // permanent is has it (read/change_type.js marks this effect `inShape`; layers.js applies it)
@@ -221,8 +226,8 @@ function read(e, a, def) {
   // "Creature spells you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party
   // Thrasher), "Nonartifact spells you cast have improvise" (Inspiring Statuary): a grant to spells (Game#spellKw): `spell`
   // = { type, non, from }
-  if ((rd.kw === 'convoke' || rd.kw === 'improvise') && kind === 'static') {
-    const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise)\.?$/i.exec(at);
+  if ((rd.kw === 'convoke' || rd.kw === 'improvise' || rd.kw === 'delve') && kind === 'static') {
+    const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, ''));
     // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
     const m2 = !m && /^(multicolou?red|legendary creature) spells you cast have (convoke|improvise)\b/i.exec(at.replace(/\s*\(.*$/, ''));
     if (m2) { rd.form = 'spell_kw'; rd.spell = /^multi/i.test(m2[1]) ? { type: null, non: null, from: null, multi: true } : { type: 'creature', non: null, from: null, legendary: true }; return (e.rd = rd); }
@@ -298,7 +303,7 @@ function read(e, a, def) {
   // spell you cast [from exile] each turn"). An ability: form 'spell_next' ("The next [noncreature] spell you cast this turn
   // has cascade": Game#spellNext) or 'spell_turn' ("as you cast spells from your hand this turn, they gain cascade").
   // Storm granted to spells the same ways (702.40b: each instance triggers; Prismari, Storm, Force of Nature).
-  if (rd.kw === 'cascade' || rd.kw === 'storm') {
+  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'improvise' && kind !== 'static')) {
     const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;
@@ -340,14 +345,24 @@ function read(e, a, def) {
     if (spells.length && spells.every(Boolean)) { rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd); }
     rd.unread = 'spells granted undaunted: ' + la; return (e.rd = rd);
   }
+  // the card's own "Trample over planeswalkers" line filed as a grant to itself (Thrasta): the printed keyword
+  if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(blim:|extra_block:\d+$|block_any$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)
-  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'frenzy') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's
   // exception, with its number and its condition, is not read here
   if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) { rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd); }
+  // Equip [cost] granted to Equipment (Astor "Equipment you control have equip {1}"): rd.n = the cost, kept in kwParam;
+  // Game#grantedAbilities builds the ability. Making other things Equipment first (Blood / Clue tokens, The Irencrag) is not read.
+  if (rd.kw === 'equip') {
+    if (/\bequipment in addition to\b|\bbecome an? (?:legendary )?equipment\b/i.test(at)) { rd.unread = 'equip granted to what becomes Equipment: not read'; return (e.rd = rd); }
+    const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bequip\s*((?:\{[^}]+\})+)/i.exec(at);
+    if (!c) { rd.unread = 'equip cost not read: ' + (param || at); return (e.rd = rd); }
+    rd.n = c[1].toUpperCase();
+  }
   // Outlast [cost] granted (Enduring Sliver "other Sliver creatures you control have outlast {2}"): rd.n = the cost, kept
   // in kwParam; Game#grantedAbilities builds the ability. The card's own "Outlast {2}" line filed as a grant: k7c builds it.
   if (rd.kw === 'outlast') {
@@ -356,7 +371,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
+  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
   if (rd.kw === 'mobilize') {
     const n = parseInt(param, 10), fm = norm(e.n && e.n.formula).toLowerCase();
     rd.mobilize = Number.isFinite(n) ? n : /^x$/i.test(param) && fm === 'its power' ? 'power' : null;

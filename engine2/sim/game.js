@@ -94,7 +94,7 @@ function noMaxHandDef(d) {
  */
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
-const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown']);
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy']);
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
@@ -103,7 +103,8 @@ function grantStatic(ch, rd, src) {
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
     const plural = t => (/(?:f|fe)$/.test(t) ? t.replace(/fe?$/, 'ves') : /(?:s|x|ch|sh)$/.test(t) ? t + 'es' : t + 's');      // table.protHits reads "from <Type>s" as a creature type
-    const q = rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
+    const cp = rd.protChosenPlayer && src && src.chosenPlayer, cpName = cp ? (cp.game ? cp.game.name : cp.name) : null;
+    const q = rd.protChosenPlayer ? (cpName ? 'from seat:' + cpName : null) : rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
   }
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
@@ -781,6 +782,9 @@ class Game {
     if (obj.zone === 'battlefield' && this.hasKw(obj, 'outlast')) (this.chars(obj).kwParam || {}).outlast?.forEach((c, i) => { if (typeof c === 'string') out.push({ a: { kind: 'activated', cost: { mana: c, tap: true }, activation_limit: 'sorcery_only',
       effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } }, text: 'Put a +1/+1 counter on this creature' }],
       text: `Outlast ${c} (${c}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.)` }, idx: 'outlast:g' + i, outlast: true, granted: true }); });
+    // a granted equip [cost] (Astor): "attach to target creature you control; activate only as a sorcery", one per instance
+    if (obj.zone === 'battlefield' && obj.def.isEquipment && this.hasKw(obj, 'equip')) (this.chars(obj).kwParam || {}).equip?.forEach((c, i) => { if (typeof c === 'string') out.push({ a: { kind: 'activated', cost: { mana: c },
+      effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }], text: 'Equip ' + c }, idx: 'equip:g' + i, granted: true }); });
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
@@ -2843,7 +2847,7 @@ class Game {
     for (const k of KW_TRIG) {
       if (!this.hasKw(o, k)) continue;
       const own = o.def.keywords.has(k) ? 1 : 0;
-      const vals = k === 'annihilator' || k === 'renown' ? this.kwParams(o, k).slice(own) : new Array(Math.max(0, this.kwInstances(o, k) - own)).fill(null);
+      const vals = k === 'annihilator' || k === 'renown' || k === 'frenzy' ? this.kwParams(o, k).slice(own) : new Array(Math.max(0, this.kwInstances(o, k) - own)).fill(null);
       for (const v of vals) (out = out || []).push(...keywordTriggerRecs(k, v));
     }
     return out;
@@ -4128,9 +4132,9 @@ class Game {
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
-    if (d.keywords.has('delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
+    if (d.keywords.has('delve') || this.spellKw(obj, 'delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
-    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise'))) {
+    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise') || this.spellGrantsNow(obj, 'improvise', obj.zone, true))) {
       const mana = new Set(this.sources().map(s => s.obj));
       const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && !mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'));
       convoke = convoke.concat(idle.slice(0, cost.generic)); cost.generic -= Math.min(cost.generic, idle.length);
@@ -4577,7 +4581,7 @@ class Game {
     this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
-    this.spellGrantsNow(obj, 'undaunted', castFrom);   // a "next spell" undaunted grant is used up by the spell it cut (spellCost peeked)
+    this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
