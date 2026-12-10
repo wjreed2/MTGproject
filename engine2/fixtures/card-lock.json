@@ -626,9 +626,6 @@
      "the deck check never saw this work: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn.",
      "the engine can't yet do: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn."
     ],
-    "Pact of Negation": [
-     "the deck check never saw this work: At the beginning of your next upkeep, pay {3}{U}{U}."
-    ],
     "Spellskite": [
      "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature.",
      "the engine can't yet do: {U/P}: Change a target of target spell or ability to this creature."
@@ -1972,10 +1969,8 @@
     ],
     "Nicol Bolas, Dragon-God": [
      "the deck check never saw this work: +1: You draw a card.",
-     "the deck check never saw this work: −8: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
      "the engine can't yet do: Each opponent exiles a card from their hand or a permanent they control.",
-     "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.",
-     "the engine can't yet do: −8: Each opponent who doesn't control a legendary creature or planeswalker loses the game."
+     "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield."
     ],
     "Primevals' Glorious Rebirth": [
      "the deck check never saw this work: Return all legendary permanent cards from your graveyard to the battlefield."
@@ -4027,7 +4022,8 @@
     ],
     "Clay Golem": [
      "the deck check never saw this work: {6}, Roll a d8: Monstrosity X, where X is the result.",
-     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result."
+     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result.",
+     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result. Berserk — When this creature becomes monstrous, destroy target permanent."
     ],
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",
@@ -4293,8 +4289,7 @@
      "the engine can't yet do: If the player doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards."
     ],
     "Demolition Field": [
-     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
-     "the engine can't yet do: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
+     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
     ],
     "Edgar, Master Machinist": [
      "the deck check never saw this work: Tools — Whenever Edgar attacks, it gets +X/+0 until end of turn, where X is the greatest mana value among artifacts you control.",
@@ -4850,11 +4845,6 @@
     ],
     "Moraug, Fury of Akoum": [
      "the deck check never saw this work: At the beginning of that combat, untap all creatures you control."
-    ],
-    "Pact of the Titan": [
-     "the deck check never saw this work: At the beginning of your next upkeep, pay {4}{R}.",
-     "the deck check never saw this work: If you don't, you lose the game.",
-     "the engine can't yet do: At the beginning of your next upkeep, pay {4}{R}."
     ],
     "Relentless Assault": [
      "the deck check never saw this work: Untap all creatures that attacked this turn."
