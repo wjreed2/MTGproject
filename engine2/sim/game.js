@@ -764,6 +764,10 @@ class Game {
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
       out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
+    // a granted outlast [cost] (702.107a; Enduring Sliver, Arcus Acolyte): the ability k7c builds for a printed one, one per instance
+    if (obj.zone === 'battlefield' && this.hasKw(obj, 'outlast')) (this.chars(obj).kwParam || {}).outlast?.forEach((c, i) => { if (typeof c === 'string') out.push({ a: { kind: 'activated', cost: { mana: c, tap: true }, activation_limit: 'sorcery_only',
+      effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } }, text: 'Put a +1/+1 counter on this creature' }],
+      text: `Outlast ${c} (${c}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.)` }, idx: 'outlast:g' + i, outlast: true, granted: true }); });
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
