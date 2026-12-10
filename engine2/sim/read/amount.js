@@ -150,6 +150,7 @@ const OWN = [
   r => r.what === 'fixed' || (r.what === 'x' && !r.x),
   r => r.what === 'carry',
   r => r.what === 'roll',
+  r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)
   r => r.base === 'x',
   r => r.what === 'life',
   r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && r.of === 'self')),
