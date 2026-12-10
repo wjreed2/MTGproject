@@ -567,8 +567,8 @@ function legalActions(g, opts) {
     // A prepared creature's spell.
     if (obj.prepared && obj.def.prepDef) {
       const pd = obj.def.prepDef, inst = instantSpell(g, pd);
-      const plan = (inst || sorcery) ? g.planPay(pd.cost) : null;
-      if (plan) out.push({ id: 'act:' + keyOf(obj) + '#prep', type: 'activate', card: card(obj), ability: 'prepared', label: `Cast ${pd.name} (prepared on ${obj.def.name})`, cost: costText(pd.cost), speed: inst ? 'instant' : 'sorcery', _: { kind: 'prepared', obj, plan } });
+      const cost = g.preparedCost(obj), plan = (inst || sorcery) ? g.planPay(cost) : null;
+      if (plan) out.push({ id: 'act:' + keyOf(obj) + '#prep', type: 'activate', card: card(obj), ability: 'prepared', label: `Cast ${pd.name} (prepared on ${obj.def.name})`, cost: costText(cost), speed: inst ? 'instant' : 'sorcery', _: { kind: 'prepared', obj, plan } });
     }
   }
   // Rooms: unlock a door (sorcery speed).

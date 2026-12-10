@@ -3515,7 +3515,7 @@ class Game {
     const d = obj.def;
     let base = d.cost;
     if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost); }   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
-    if (mode === 'free') base = parseCost('');
+    if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
     if (mode === 'prowl') base = parseCost(this.prowlCost(obj));
@@ -4158,7 +4158,7 @@ class Game {
     // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
     obj.manaKw = null;
     for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && obj.def.types.has(gr.on)) (obj.manaKw = obj.manaKw || []).push(gr.kw); }
-    obj.spentAs = info.mode === 'free' ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
+    obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
@@ -4251,7 +4251,7 @@ class Game {
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
@@ -4559,19 +4559,30 @@ class Game {
     return true;
   }
   /** A prepared creature casts a copy of the spell it carries, and stops being prepared. */
-  castPrepared(obj, plan) {
+  castPrepared(obj) {
     const pd = obj.def.prepDef;
-    this.pay(plan); obj.prepared = false; this.dirty();
-    this.note(`cast ${pd.name} (prepared on ${obj.def.name})`);
     // A copy of the spell is CAST (a spell on the stack: its targets are chosen now, "whenever you cast" hears it, it can be
-    // countered); the copy ceases to exist when it leaves the stack (Game#move, castCopy). Its cost is the prepared spell's,
-    // paid above (`plan`).
+    // countered); the copy ceases to exist when it leaves the stack (Game#move, castCopy). Its cost is the prepared spell's
+    // with whatever raises or lowers the cost of spells (601.2f), paid as it is cast.
     const cp = this.newObj(copyFace(pd), 'gone');
-    cp.isCopy = false; cp.castCopy = true; cp.copyOf = obj; cp.preparedOn = obj;
+    cp.isCopy = false; cp.castCopy = true; cp.copyOf = obj; cp.preparedOn = obj; cp.paidAs = pd.cost;
     const info = this.castable(cp, 'free');
-    if (!info) { this.note(`    ${pd.name}: the copy cannot be cast (no legal target)`); return false; }
+    if (!info) { this.note(`    ${pd.name}: the copy cannot be cast`); return false; }
+    obj.prepared = false; this.dirty();
+    this.note(`cast ${pd.name} (prepared on ${obj.def.name})`);
     this.cast(cp, info);
     return true;
+  }
+  /**
+   * What a spell costs when it is cast for a cost the game names in place of its mana cost (a prepared spell's, a sneak
+   * cost): that cost, then cost increases and reductions as for any spell (601.2f).
+   */
+  namedCost(obj, base) { const was = obj.paidAs; obj.paidAs = base; try { return this.spellCost(obj, 'free'); } finally { obj.paidAs = was; } }
+  /** The cost to cast the spell a prepared creature carries, as it stands now. */
+  preparedCost(obj) {
+    const face = copyFace(obj.def.prepDef);
+    if (!obj._prep || obj._prep.def !== face) { obj._prep = this.newObj(face, 'gone'); obj._prep.castCopy = true; }
+    return this.namedCost(obj._prep, obj.def.prepDef.cost);
   }
   /**
    * Lands this player may play from the graveyard now: every one under a standing permission (Crucible of Worlds; one a
@@ -5493,16 +5504,19 @@ class Game {
     for (const obj of cands) {
       if (obj.def.isLegendary && this.bf.some(o => o.def.name === obj.def.name)) continue;
       const base = obj.zone === 'graveyard' ? gyS.def.gySneak.cost : obj.def.ninjutsu.cost;
-      const cost = cloneCost(base); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu'));
+      const sneak = obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak;
+      // Sneak casts the card (a spell: what taxes or cheapens spells applies); ninjutsu is an activated ability.
+      let cost;
+      if (sneak) cost = this.namedCost(obj, base); else { cost = cloneCost(base); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu')); }
       const plan = this.planPay(cost);
-      if (plan) out.push({ obj, plan, cost, sneak: obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak });
+      if (plan) out.push({ obj, plan, cost, base, sneak });
     }
     return out;
   }
   ninjutsu(ninja, returning, opt) {
     if (!this.combat || this.combat.attackers.indexOf(returning) < 0) return false;
     this.note(`${opt && opt.sneak ? 'sneak' : 'ninjutsu'}: ${ninja.def.name} swaps in for ${returning.def.name}`);
-    this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
+    if (!(opt && opt.sneak)) { this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length; }   // a sneak cost is paid as the spell is cast, below
     const at = this.attackPlan && this.attackPlan.get(returning);
     this.move(returning, 'hand');
     const arrive = () => {
@@ -5516,10 +5530,12 @@ class Game {
     // Sneak (702.190) CASTS it (its sneak cost, paid above, instead of its mana cost): a spell on the stack that can be
     // countered and that "whenever you cast" hears; it resolves onto the battlefield tapped and attacking (_resolveSpell).
     if (opt && opt.sneak) {
+      ninja.paidAs = opt.base || opt.cost;
       const info = this.castable(ninja, 'free');
-      if (!info) { this.note(`    ${ninja.def.name} cannot be cast`); this.dirty(); this.flush(); return true; }
+      if (!info) { ninja.paidAs = null; this.note(`    ${ninja.def.name} cannot be cast`); this.dirty(); this.flush(); return true; }
       ninja.sneakArrive = { at, key: this.turnKey };
       this.cast(ninja, info);
+      ninja.paidAs = null;
       this.dirty(); this.flush();
       return true;
     }

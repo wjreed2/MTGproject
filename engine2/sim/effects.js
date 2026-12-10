@@ -4886,19 +4886,32 @@ function exileBy(g, e, ctx, rd) {
         ctx.last = picks;
         return picks.length > 0;
       }
-      // Another player's graveyard: the target / named player's; "an opponent's" with none named, the fullest.
+      // Another player's graveyard: the target / named player's. With no player named ("a card from a graveyard", "from an
+      // opponent's graveyard") the cards of every graveyard it may come from are offered and the controller chooses one as
+      // the effect resolves; "each opponent's graveyard" is a choice in each.
       const worth = c => (c.def.isCreature ? 3 : 0) + c.def.mv + (c.def.alternative.some(a => a.name === 'flashback') || c.def.gyAbilities.length ? 4 : 0);
-      let hs = exilePlayers(g, e, ctx, rd.whose === 'opp' ? 'that' : rd.whose);
-      if (!hs.length && g.table) hs = [g.livingOpps().map(p => p.game).sort((a, b) => b.you.graveyard.reduce((n, c) => n + worth(c), 0) - a.you.graveyard.reduce((n, c) => n + worth(c), 0))[0]].filter(Boolean);
+      const best = (cands, k) => cands.slice().sort((x, y) => ((y.home || g) !== g) - ((x.home || g) !== g) || worth(y) - worth(x)).slice(0, k);
+      const choose = (cands, k) => { if (cands.length <= k) return cands; const dflt = best(cands, k); const got = g.pilot.chooseGraveyardExile ? (g.pilot.chooseGraveyardExile(g, cands, k, dflt) || []).filter(c => cands.includes(c)) : dflt; return got.length === k ? got : dflt; };
+      const count = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
+      let hs = rd.whose === 'any' && !(ctx.tpPick && ctx.tpPick.get(e)) ? [] : exilePlayers(g, e, ctx, rd.whose === 'opp' || rd.whose === 'any' ? 'that' : rd.whose);
       const every = rd.whose === 'each_player' || rd.whose === 'each_opponent';
       if (every) ctx.exiledEach = [];
       let did = 0; ctx.last = [];
-      for (const h of hs) {
-        const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null)).sort((a, b) => worth(b) - worth(a));
-        const take = rd.whole ? cands : cands.slice(0, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
+      const takeFrom = (h, take) => {
         for (const c of take) { exileCard(h, c, rd); did++; ctx.last.push(c); }      // "if it was a creature card" reads the card taken
         if (ctx.exiledEach) ctx.exiledEach.push({ h, cards: take.filter(c => c.zone === 'exile').map(c => ({ c, moves: c.moves || 0 })) });
         if (take.length) g.note(`    exile ${take.length === 1 ? take[0].def.name : take.length + ' cards'} from ${h.name}'s graveyard`);
+      };
+      if (!hs.length && g.table && !every) {
+        const from = g.livingOpps().map(p => p.game).concat(rd.whose === 'any' ? [g] : []);
+        const pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
+        const take = rd.whole ? pool : choose(pool, count);
+        for (const h of from) takeFrom(h, take.filter(c => h.you.graveyard.includes(c)));
+        return did > 0;
+      }
+      for (const h of hs) {
+        const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null));
+        takeFrom(h, rd.whole ? cands : choose(cands, count));
       }
       return did > 0;
     }
