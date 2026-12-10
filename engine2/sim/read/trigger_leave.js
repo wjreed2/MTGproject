@@ -176,6 +176,9 @@ function readHead(text, def, ev) {
     else if ((x = /^ during an opponent'?s turn\b/.exec(tail))) rd.during = 'opp_turn';
     else if ((x = /^ without dying\b/.exec(tail)) && rd.hear[0] === 'ltb') rd.withoutDying = true;
     else if ((x = /^ or enters\b/.exec(tail))) rd.pair = 'etb';
+    // "whenever a creature dies this turn" (Massacre Girl, Gnawing Crescendo): armed by the ability or spell before it for the
+    // rest of the turn (Game#armLater; g.untilEotWhen), never from the card's own scan
+    else if ((x = /^ this turn$/.exec(tail))) rd.later = 'turn';
     else break;
     tail = tail.slice(x[0].length);
   }
