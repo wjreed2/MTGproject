@@ -915,7 +915,7 @@ class Table {
   /** One player's turn (and any extra turns), then the cleanup everywhere: the body of play()'s round loop. */
   seatTurn(g) {
     this._beginTurn(g);
-    g.yourTurn(false);
+    if (!g.skipsTurn()) g.yourTurn(false);
     // Extra turns (500.7): each is taken right after the turn it was made in, the most recently created first. Own extra turns
     // (g.you.extraTurns) as before; another player's ("the promised opponent takes an extra turn after this one", gift
     // 702.174g) is that player's turn: the turn begins for them at the table (Table#_beginTurn), then play resumes with the
@@ -928,7 +928,10 @@ class Table {
       if (!h) break;
       h.you.extraTurns--;
       if (h !== this.active) { this.cleanup(); this._beginTurn(h); }
-      h.yourTurn(true);
+      // "If an opponent would begin an extra turn, that player skips that turn instead" (Stranglehold, Ugin's Nexus: 614.10)
+      const stop = this.games.find(x => !x.eliminated && x.bf.some(o => !o.neutered && (o.def.skipStatic || []).some(r => r.step === 'extra_turn' && (r.who === 'all' || x !== h))));
+      if (stop) { h.note(`extra turn skipped (${stop.bf.find(o => (o.def.skipStatic || []).some(r => r.step === 'extra_turn')).def.name})`); continue; }
+      if (!h.skipsTurn()) h.yourTurn(true);
     }
     this.extraOrder = [];
     // Cleanup: damage and "until end of turn" effects wear off everywhere.

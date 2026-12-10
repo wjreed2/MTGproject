@@ -147,7 +147,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /**
@@ -4523,6 +4523,32 @@ const OPS = {
     if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
   },
+  // "Target opponent skips their next combat phase", "you skip your next two turns" (500.11): the reader's form
+  // (read/skip_step.js e.rd); the player's next such step is skipped by Game#skipsStep / skipsCombat / skipsTurn.
+  skip_step(g, e, ctx) {
+    const rd = e.rd || RSK.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'skip_step: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form !== 'next') return false;                    // a permanent's rule (Game#skipsStep) or Paradox Haze (runList)
+    let hs = [];
+    if (ctx.tpNow && !ctx.announcing) { const p = ctx.tpNow, h = p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; if (h) hs = [h]; }   // runList: the player chosen on the stack
+    else if (rd.who === 'target_player' || rd.who === 'target_opponent') {
+      const p = g.table ? chosenPlayer(g, e, ctx) : { self: rd.who === 'target_player' };
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null); if (h) hs = [h];
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.who === 'you') hs = [g];
+      else if (rd.who === 'each_opponent') hs = g.livingOpps().map(p => p.game).filter(Boolean);
+      else if (rd.who === 'that_player') { const p = thatOppOf(g, ctx); if (p && !p.dead && p.game) hs = [p.game]; }
+    }
+    for (const h of hs) {
+      h.skipNext = h.skipNext || {};
+      if (rd.step === 'combat_now') h.skipNext.combat_now = g.table ? g.table.turnId() : h.turnKey;
+      else h.skipNext[rd.step] = (h.skipNext[rd.step] || 0) + (rd.n || 1);
+      g.note(`    ${h === g ? 'you skip' : h.name + ' skips'} ${rd.step === 'all_combat' ? 'every combat phase of the next turn' : rd.step === 'combat_now' ? 'the next combat phase this turn' : 'the next ' + (rd.n > 1 ? rd.n + ' ' : '') + rd.step + (rd.step === 'turn' ? '' : ' step')}`);
+    }
+    return hs.length > 0;
+  },
   become_monarch(g, e, ctx) { if (ctx.announcing || side(e, ctx, 'you') !== 'you') return false; g.becomeMonarch(); return true; },
   take_initiative(g, e, ctx) { return !ctx.announcing && side(e, ctx, 'you') === 'you' && takeInitiative(g, ctx); },
   venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
@@ -5026,7 +5052,8 @@ const RD_EX = require('./read/exile');
 const RFE = require('./read/repeat_for_each');   // P26b: repeat_for_each wording (e.rd)
 const RPR = require('./read/proliferate');   // P26b: how many times (e.rd)
 const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
-const RGO = require('./read/goad');   // P26c: what is goaded (e.rd)
+const RGO = require('./read/goad');
+const RSK = require('./read/skip_step');   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {
@@ -7854,7 +7881,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // Paradox Haze: "that player gets an additional upkeep step after this step".
-    if (e.op === 'skip_step' && /\badditional upkeep step\b/i.test(e.text || '')) {
+    if (e.op === 'skip_step' && (e.rd || RSK.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'extra_upkeep') {
       const ep = (ctx.src && ctx.src.enchantsPlayer) || g;
       if (ctx.announcing || ep !== g) { ctx.prevDid = false; continue; }
       g.note('    an additional upkeep step'); g.emit('upkeep');
