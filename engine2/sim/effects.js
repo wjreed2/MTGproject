@@ -3861,6 +3861,13 @@ const OPS = {
     }
     if (rd.amount === 'x') { const n = e.n != null ? F.quantity(g, e.n, ctx, null) : null; sh.amt = n != null ? n : (ctx.x || 0); if (!(sh.amt > 0)) return false; }
     if (rd.pool) { sh.left = sh.amt != null ? sh.amt : rd.amount; if (!(sh.left > 0)) return false; }
+    // "those permanents": one shield for each permanent of the earlier effect's group, as it stands on resolution
+    if (t.k === 'those') {
+      const those = ctx.those ? ctx.those.filter(o => o && o.zone === 'battlefield') : g.bf.filter(o => F.matches(g, t.group, o, ctx.src));
+      for (const o of those) PV.add(g, Object.assign({}, sh, { toObj: o }));
+      if (those.length) g.note(`    all damage to ${those.map(o => o.def.name).join(', ')} this turn is prevented`);
+      return those.length > 0;
+    }
     PV.add(g, sh);
     const whom = sh.toObj ? ' to ' + sh.toObj.def.name : sh.toPl ? ' to ' + sh.toPl.name : t.k === 'you' ? ' to ' + g.name : '';
     const by = sh.fromObj && sh.fromObj.def ? ' from ' + sh.fromObj.def.name : '';
@@ -6728,7 +6735,9 @@ function noteThose(g, e, ctx) {
 function thoseOp(g, e, ctx) {
   if (!ctx.those || ctx.removedAttackers) return e;            // (Illusionist's Gambit reads ctx.removedAttackers itself)
   const f = e.target.object;
-  return Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
+  const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
+  if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
+  return c;
 }
 function runList(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);

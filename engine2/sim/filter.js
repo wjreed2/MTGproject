@@ -611,7 +611,7 @@ function quantity(g, n, ctx, dflt) {
   // Rumbling Aftershocks: "…equal to the number of times that spell was kicked" — the spell the trigger is about.
   if (/^(?:equal to )?the number of times that spell was kicked$/.test(f.trim())) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? (sp.kicked || 0) : null; }
   let cm = /^(?:a card |1 |one )?for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~|[a-z' ,]+)$/.exec(f.trim());
-  if (cm && src) return (src.counters || {})[cm[1]] || 0;
+  if (cm && src) return ((src.zone !== 'battlefield' && src.lastCounters ? src.lastCounters : src.counters) || {})[cm[1]] || 0;   // left the battlefield (Hooded Hydra's dies trigger): as it last existed (608.2h)
   cm = /^twice x$/.exec(f.trim());
   if (cm) return ctx && ctx.x != null ? 2 * ctx.x : null;
   if (/(that card'?s|its|the revealed card'?s|the exiled card'?s) mana value/.test(f) && ctx && ctx.last && ctx.last[0]) return ctx.last[0].def.mv;

@@ -16,6 +16,7 @@
 //   combat  true (combat damage only) | false (noncombat only) | null (any)
 //   to      who is protected: { k: 'any' } | 'you' | 'self' | 'host' (enchanted / equipped) | 'target' (what: 'any' |
 //           'creature' | 'player' | 'permanent', adj: […]) | 'that' (what an earlier effect of the ability chose) | 'players' |
+//           'those' (group: the object filter of the earlier effect whose permanents these are) |
 //           'divided' (any number of targets, the amount divided) | 'group' (ctl 'you' | 'opp' | 'any', types, subs, colours,
 //           other, attacking, blocking, token, you: the player too, pw)
 //   from    which sources: null (any) | { chosen } (a source of your choice, chosen as it resolves; + colours / types /
@@ -101,6 +102,7 @@ function readTo(s) {
   }
   if (s === 'that creature' || s === 'that permanent' || s === 'that player' || s === 'that planeswalker') return { k: 'that' };
   if (s === 'enchanted creature' || s === 'equipped creature' || s === 'enchanted permanent') return { k: 'host' };
+  if (s === 'those permanents' || s === 'those creatures') return { k: 'those' };   // the group an earlier effect of the ability named (read() finds it)
   if (s === 'players' || s === 'a player' || s === 'each player') return { k: 'players' };
   if (s === 'creatures' || s === 'a creature' || s === 'any creature' || s === 'each creature') return { k: 'group', ctl: 'any', types: ['creature'] };
   if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
@@ -289,6 +291,12 @@ function read(e, a, def) {
   else if (own && VERB.test(own)) rd = readSentence(own, '');
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
+  // "to those permanents" (Mutational Advantage): the group is the one the effect before it was filed with
+  if (rd.to && rd.to.k === 'those') {
+    const sib = listOf((a && a.effects) || [], []), at = sib.indexOf(e);
+    const prev = sib.slice(0, Math.max(0, at)).reverse().find(x => x.target && x.target.object && x.target.object.all && !/^those\b/.test(lc(x.target.object.text)));
+    if (prev) rd.to = { k: 'those', group: prev.target.object }; else { rd.unread = (pick && pick.x) || own || 'those permanents'; rd.form = 'unread'; }
+  }
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
   if (rd.form === 'shield' && rd.dur !== 'turn' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
@@ -324,6 +332,8 @@ function parse(def) {
     for (const e of es) { const rd = read(e, a, def); if ((k === 'statics' || k === 'replacements') && def.isPermanent !== false && (rd.form === 'static' || rd.form === 'floor')) out.push(Object.assign({ rec }, rd)); }
     if (!es.length && k === 'replacements' && def.isPermanent !== false && VERB.test(norm(a.text, def)) && /\bdamage\b/.test(lc(a.text))) { const rd = readLine(a.text, def); if (rd && (rd.form === 'static' || rd.form === 'floor')) { out.push(Object.assign({ rec, line: true }, rd)); for (const x of listOf(a.effects, [])) if (x.op === 'damage' || x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'mill' || x.op === 'gain_life' || x.op === 'draw') { Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'prevent_damage' }, enumerable: false, writable: true, configurable: true }); if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); } } }
   }
+  // a spell's own effects (def.abilities): read with the whole ability, so "those permanents" finds the effect before it
+  for (const a of def.abilities || []) if (a && a.effects) for (const e of listOf(a.effects, []).filter(x => x.op === 'prevent_damage')) if (!e.rd) read(e, a, def);
   def.rdPrev = out.length ? out : null;
   return def;
 }

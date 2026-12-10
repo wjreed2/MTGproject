@@ -62,7 +62,7 @@ function condOk(sh) {
 /** Is the recipient (rec.obj a permanent, rec.pl a player's game) one this shield protects? */
 function toFits(g, sh, rec) {
   const t = sh.rd.to, h = sh.h, o = rec.obj, pl = rec.pl;
-  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'divided' || t.k === 'self' || t.k === 'host')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
+  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'those' || t.k === 'divided' || t.k === 'self' || t.k === 'host')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
   switch (t.k) {
     case 'any': return true;
     case 'you': return !!pl && pl === h;
