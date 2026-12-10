@@ -651,7 +651,7 @@ function whyNotCast(g, obj, mode) {
   // "Cast this spell only during combat / before blockers are declared / …" (P44: read/restriction.js timingOf, Game#castTimingWhy)
   for (const r of def.restrictions || []) if (r.kind === 'cast_timing') { const w = g.castTimingWhy(r, name); if (w) return w; }
   if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
-  for (const r of def.restrictions || []) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
+  for (const r of def.restrictions || []) if (r.kind === 'cast_only_if') { const w = quietly(g, () => g.castOnlyIfWhy(r, obj, name)); if (w) return w; }   // P44c
   { const w = T.cantCastWhy(g, obj); if (w) return `you can't cast ${name} now (${w})`; }
   const nt = noTargetReason(g, def, obj);
   if (nt) return nt;
