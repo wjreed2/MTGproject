@@ -151,6 +151,9 @@ function interpretText(text) {
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !(o.def.colors || []).includes(c));
   eat(/\bcolou?rless\b/g, (g, o) => !(o.def.colors || []).length);
   eat(/\bmulticolou?red\b/g, (g, o) => (o.def.colors || []).length > 1);
+  // "white or black creature card" (Dreams of the Dead): either colour, not both
+  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, m = /\b(white|blue|black|red|green) or (white|blue|black|red|green)\b/.exec(rest);
+    if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => (o.def.colors || []).includes(a) || (o.def.colors || []).includes(b)); } }
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
   eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
@@ -792,6 +795,14 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'self_in_gy': {
+      // the card itself, in its owner's graveyard; "with N or more creature cards above it": put there after it (the top is the end)
+      const gy = (src && (src.home || g).you && (src.home || g).you.graveyard) || g.you.graveyard;
+      const i = src ? gy.indexOf(src) : -1;
+      if (i < 0) return false;
+      if (rd.above == null) return true;
+      return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
+    }
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'otherwise': return !(ctx && ctx.prevDid);
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
