@@ -2712,10 +2712,10 @@ const OPS = {
       // created at all (303.4f).
       let pick = null;
       if (cdef.isAura) {
-        const player = /^enchant player\b/im.test(cdef.text || '');
-        const host = player ? null : g.pilot.chooseAuraHost(g, Object.assign({}, orig, { def: cdef, home: g, attachedTo: null }));
+        const en = require('./read/keyword').enchantOf(cdef), player = !!(en && en.player);   // (P38c: rdKw.enchant)
+        const host = player ? null : g.auraHostUntargeted(Object.assign({}, orig, { def: cdef, home: g, attachedTo: null }));
         if (!player && !host) { g.note(`    the copy of ${orig.def.name} could not enchant anything: it is not created (303.4f)`); break; }
-        pick = { auraPick: player ? { player: g } : { host } };
+        pick = player ? {} : { auraPick: { host } };
       }
       const o = g.createToken(cdef, { tapped: !!attacking });
       if (o && pick) { g._auraLand(o, pick); g.dirty(); }
@@ -3828,7 +3828,9 @@ const OPS = {
     if (ctx.announcing) {
       if (ctx.equipHost) { chosen(g, e, ctx, () => [ctx.equipHost]); return false; }
       const f0 = e.target && e.target.object, src0 = ctx.src;
-      const cands0 = g.bf.filter(o => g.isCreature(o) && o !== src0 && F.matches(g, f0, o, src0));
+      const RKWe = require('./read/keyword');
+      const eq0 = ctx.equipText ? RKWe.equipQualOf(src0.def, ctx.equipText) : undefined;
+      const cands0 = g.bf.filter(o => g.isCreature(o) && o !== src0 && o !== (src0 && src0.attachedTo) && F.matches(g, f0, o, src0) && (eq0 === undefined || (RKWe.equipFits(g, eq0, o) && legalTarget(g, o, { src: src0 }))));   // (equip targets: protection from its colour stops it, 702.16b)
       chosen(g, e, ctx, () => (cands0.length ? g.pilot.chooseCreatures(g, cands0, 1, 'attach', ctx).slice(0, 1) : []));
       return false;
     }
@@ -3849,12 +3851,16 @@ const OPS = {
     }
     const f = e.target && e.target.object;
     // "Equip commander" / "Equip legendary creature": only that kind of creature.
-    const eq = /^equip (commander|legendary creature)\b/i.exec(String(e.text || '').trim());
-    const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src) && (!eq || (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary)));
+    // (P38c: an equip ability's qualifier, read/keyword.js rdKw.equip; only a creature you control: g.bf)
+    const RKq = require('./read/keyword'), eqText = ctx.src === src ? ctx.equipText || (src.def.isEquipment && RKq.isEquipLine(e.text) ? e.text : null) : null;
+    const isEquip = !!eqText;
+    const eq = isEquip ? RKq.equipQualOf(src.def, eqText) : null;
+    if (isEquip && !eq) return false;
+    const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, isEquip ? Object.assign({}, f, { controller: null }) : f, o, src) && (!eq || require('./read/keyword').equipFits(g, eq, o)));
     const that = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && /\bthat creature\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && cands.includes(ctx.evt.obj) ? ctx.evt.obj : null;
     // An Aura that just returned a creature (Animate Dead, Necromancy) goes on that creature and no other.
     const raised = !e.target || !e.target.object || (e.target.object.or_self && /\bto it\.?$/i.test(String(e.text || '').trim())) ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
-    if (src.def.isAura && /creature card in a graveyard/i.test(src.def.text || '') && !raised) return false;
+    if (src.def.isAura && (require('./read/keyword').enchantOf(src.def) || {}).card && !raised) return false;   // (rdKw.enchant: a card in a graveyard)
     // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); gone, or no
     // longer a legal target, and the ability does nothing.
     if (ctx.equipHost && ctx.src === src && !ctx.announcing) {
@@ -5839,10 +5845,10 @@ function tokenCopies(g, e, rd, ctx) {
         if (def.isAura) {
           // A token copy of an Aura is put onto the battlefield without being cast: its controller chooses what it enchants
           // as it enters (303.4f); with nothing it could enchant, it is not created.
-          const player = /^enchant player\b/im.test(def.text || '');
-          const host = player ? null : h.pilot.chooseAuraHost(h, Object.assign({}, orig, { def, home: h, attachedTo: null }));
+          const en = require('./read/keyword').enchantOf(def), player = !!(en && en.player);   // (P38c: rdKw.enchant)
+          const host = player ? null : h.auraHostUntargeted(Object.assign({}, orig, { def, home: h, attachedTo: null }));
           if (!player && !host) { h.note(`    the copy of ${orig.def.name} could not enchant anything: it is not created (303.4f)`); break; }
-          pick = { auraPick: player ? { player: h } : { host } };
+          pick = player ? {} : { auraPick: { host } };
         }
         const o = h.createToken(def, { tapped: !!rd.tapped || c.eachOpp === 'attacking' });
         if (!o) break;
@@ -5921,12 +5927,8 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     if (o.def.auraNeedsHost) {
       const shadow = Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' });
       // (it is not cast and does not target: the controller must put it on something legal if there is anything, even its own creature)
-      let host = ctl.pilot.chooseAuraHost(ctl, shadow);
-      if (!host || host.zone !== 'battlefield') host = ctl.enchantHosts(shadow)[0] || null;
-      if (!host || host.zone !== 'battlefield') {
-        const ts = RR.auraTypes(o.def);
-        host = ts ? ctl.bf.concat(ctl.foreignBf()).find(x => x !== o && ts.some(t => t === 'permanent' || (t === 'creature' ? (x.home || ctl).isCreature(x) : x.def.types.has(t)))) || null : null;
-      }
+      // (P38c: from what its enchant line allows, read/keyword.js rdKw.enchant; hexproof and shroud do not stop it)
+      const host = ctl.auraHostUntargeted(shadow);
       if (!host || host === o || host.zone !== 'battlefield') { g.note(`    ${o.def.name} has nothing it could enchant: it stays in the graveyard (303.4f)`); return null; }
       pick = { auraPick: { host } };
     } else pick = {};
