@@ -59,14 +59,14 @@ const lc = s => norm(s).toLowerCase();
 const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
 
 // The "copy" clause: "token(s) that's/that are (a) cop(y|ies) of <what>[, except <…>]"
-const COPY = /\b(?:tokens?|token copy|tokens? copies) (?:that'?s|that is|that are|which is)? ?(?:a |an )?(?:tapped |tapped and attacking )?(?:cop(?:y|ies)) of (.+?)(?:(?:,| —) except (.+?))?(?:\.(?:\s|$)|$)|\btoken cop(?:y|ies) of (.+?)(?:(?:,| —) except (.+?))?(?:\.(?:\s|$)|$)/;
+const COPY = /\b(?:tokens?|token copy|tokens? copies) (?:that'?s|that is|that are|which is)? ?(?:a |an )?(?:tapped |tapped and attacking )?(?:cop(?:y|ies)) of (.+?)(?:(?:,| —)? except (.+?))?(?:\.(?:\s|$)|$)|\btoken cop(?:y|ies) of (.+?)(?:(?:,| —)? except (.+?))?(?:\.(?:\s|$)|$)/;
 
 /** What a copy is a copy of, from the words after "copy of". */
 function copyOf(w, e, where, self) {
   w = w.replace(/^(?:a|an|one) /, '').trim();
   if (self && (w === self || w.startsWith(self + ' ') || w.startsWith(self + ','))) return 'self';
   if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled)\b/.test(w))) return 'target';
-  if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle)\b/.test(w)) return 'self';
+  if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle|this equipment)\b/.test(w)) return 'self';
   if (/^(equipped creature)\b/.test(w)) return 'equipped';
   if (/^(enchanted creature|enchanted permanent)\b/.test(w)) return 'enchanted';
   if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';

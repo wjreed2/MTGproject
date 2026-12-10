@@ -80,18 +80,16 @@ function classify(rec) {
   if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped' && RS.of(x, a, 'replacement').etSelf)) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
-  // "You may have this enter as a copy of a creature you control."
-  // "As this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste" (Cursed Mirror).
-  if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent') && (/enter as a copy of/.test(text) || /as (?:this|~|it)[a-z ]* enters, you may have it become a copy of/.test(text))) {
-    const filter = (e.target && e.target.object) || { types: ['creature'] };
-    // Whose permanents it may copy: yours (the default), an opponent's, or any on the battlefield.
-    const whose = filter.controller === 'opp' || /a copy of (a|an) [a-z ]+ an opponent controls/.test(text) ? 'opp' : /a copy of any [a-z ]+ on the battlefield|a copy of (a|an) [a-z ]+ on the battlefield/.test(text) ? 'any' : 'you';
-    // "…except it's a Vehicle artifact with crew 3 and it loses all other card types" (Imposter Mech).
-    const veh = /except it'?s a vehicle artifact with crew (\d+) and it loses all other card types/.exec(text);
-    // "…except it's a Shapeshifter Rogue in addition to its other types" (Visage Bandit): those creature types added.
-    const add = /except it'?s an? ((?:[A-Z][a-z]+ ?)+) in addition to its other types\.?$/.exec(String(a.text || '').trim());
-    return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text), untilEot: /become a copy of[^.]*until end of turn/.test(text), haste: /except it has haste/.test(text),
-      addSubs: add ? add[1].trim().split(/\s+/) : null };
+  // "You may have this enter as a copy of …" / "As this enters, you may have it become a copy of …": read by
+  // read/copy_permanent.js (P25b, form 'enter'); Game#_entered applies it. Unread: not classified (a gap).
+  if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent')) {
+    const rd = require('./copy_permanent').read(e, a, null);
+    if (rd && rd.form === 'enter') {
+      if (rd.unread) return null;
+      const ex = rd.except || {};
+      return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
+        vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn };
+    }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
   if (RM.isMultLine(a.text)) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)

@@ -2533,6 +2533,133 @@
      }
     }
    ]
+  },
+  {
+   "card": "Incriminate",
+   "variation": "one of two targets, their controller's choice",
+   "text": "Choose two target creatures controlled by the same player. That player sacrifices one of them of their choice.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "sacPick": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Incriminate",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield",
+      "op:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Barrin's Spite",
+   "variation": "one of two targets, their controller's choice",
+   "text": "Choose two target creatures controlled by the same player. Their controller chooses and sacrifices one of them. Return the other to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "sacPick": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Barrin's Spite",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Predatory Nightstalker",
+   "variation": "you may have target opponent sacrifice",
+   "text": "When this creature enters, you may have target opponent sacrifice a creature of their choice.",
+   "steps": [
+    {
+     "put": "me:Predatory Nightstalker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Predatory Nightstalker",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Predatory Nightstalker": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Predatory Nightstalker",
+   "variation": "you decline: nothing is sacrificed",
+   "text": "When this creature enters, you may have target opponent sacrifice a creature of their choice.",
+   "steps": [
+    {
+     "put": "me:Predatory Nightstalker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Predatory Nightstalker",
+     "aim": "player:op",
+     "decline": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
