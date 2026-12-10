@@ -4623,9 +4623,6 @@
      "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
      "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
     ],
-    "Bloodthirster": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
-    ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -4823,9 +4820,6 @@
      "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
      "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}.",
      "the engine can't yet do: If that mana is spent on a creature spell, it gains haste until end of turn."
-    ],
-    "Bloodthirster": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
     ],
     "Castle Embereth": [
      "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
