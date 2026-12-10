@@ -93,6 +93,7 @@ function readSubject(subj, rd) {
 //   dies / die                                                 -> dies
 //   leaves / leave the battlefield                             -> ltb
 //   is / are put into <a | your | an opponent's | its owner's> graveyard(s) [from the battlefield | anywhere | your library …]
+const LEAVE_VERB = /\b(?:dies|die|leaves?|put into|returned to|sacrifices?|when you do|is put|are put)\b/;
 const VERB = /^(.+?) (dies|die|leaves the battlefield|leave the battlefield|(?:is|are) put into (a|your|an opponent'?s|its owner'?s|their owner'?s|their owners'?|a player'?s)? ?graveyards?(?: from (the battlefield|anywhere other than the battlefield|anywhere|your library|your hand|play))?)(.*)$/;
 function readHead(text, def, ev) {
   let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
@@ -111,11 +112,12 @@ function readHead(text, def, ev) {
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
   { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
-  const head = l.split(/,\s/)[0];
+  // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
+  let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }
   // the reflexive "When you do" of "When this land enters, sacrifice it. When you do, …" (the data files it as a sacrifice)
   if (/^when you do$/.test(head)) { if (ev !== 'sacrifice') return { unread: head }; rd.self = true; rd.hear = ['sacrifice']; rd.who = 'you'; return rd; }
   // ---- sacrifice: "whenever you sacrifice a Clue", "whenever a player sacrifices a permanent", "when you sacrifice this Aura"
-  let m = /^(when|whenever) (you|a player|an opponent|each player|one or more players) sacrifices? (.+?)$/.exec(head);
+  let m = /^(when|whenever) (you|a player|an opponent|each player|one or more players) (?:create or )?sacrifices? (.+?)$/.exec(head);   // ("create or sacrifice a token": the create half is its own record)
   if (m) {
     rd.hear = ['sacrifice']; rd.who = m[2] === 'you' ? 'you' : m[2] === 'an opponent' ? 'opp' : 'any';
     let s = m[3], x;
@@ -139,6 +141,8 @@ function readHead(text, def, ev) {
     if (!rd.whose) rd.whose = 'any';
     return rd;
   }
+  // "whenever your commander is put into the command zone from anywhere" (Myth Unbound): the commander leaving for the command zone
+  if (/^whenever your commander is put into the command zone(?: from anywhere)?$/.test(head)) { rd.hear = ['ltb']; rd.toCommand = true; rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
   m = VERB.exec(head);
   if (!m) return { unread: head.slice(0, 120) };
   let subj = m[1].replace(/^(when|whenever) /, ''); const verb = m[2]; let tail = m[5] || '';
@@ -293,6 +297,7 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
   if (rd.withoutDying && evt.to === 'graveyard') return false;
   if (rd.toHand && evt.to !== 'hand') return false;
+  if (rd.toCommand && evt.to !== 'command') return false;
   if (rd.self || (rd.orSelf && o === src)) {
     if (o !== src || !mine) return false;
   } else if (rd.attached) {

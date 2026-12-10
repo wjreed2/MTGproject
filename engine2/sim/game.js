@@ -2328,8 +2328,10 @@ class Game {
         }
         // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only
         // (read/trigger_leave.js): what left, whose it was as it left (603.10a), from where to where, who sacrificed it, the batch.
+        const event0 = event;
         const rdV0 = TLV.EVENTS.has(tr.event) && !rec.keyword ? TLV.read(rec, src.def) : null, rdV = rdV0 && !rdV0.kw ? rdV0 : null;
         if (rdV) {
+          const event = event0 === 'put_into_graveyard' ? 'to_graveyard' : event0;    // (the card pass emits the data's event name)
           if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
           if (rdV.unread) { this.skip(src.def.frontName || src.def.name, 'leaving trigger not read: ' + rdV.unread); continue; }
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
