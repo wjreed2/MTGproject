@@ -89,6 +89,7 @@ function canPay(g, parts, reserve) {
     else if (p.kind === 'sacrifice') { if (g.bf.filter(x => p.fits(g, x)).length < p.n) return false; }
     else if (p.kind === 'evidence') { if (g.you.graveyard.reduce((s, c) => s + (c.def.mv || 0), 0) < p.n) return false; }
     else if (p.kind === 'blight') { if (!g.bf.some(x => g.isCreature(x))) return false; }
+    else if (p.kind === 'waterbend') { mana += Math.max(0, p.n - g.waterHelpers(null).length); }   // tapped helpers pay {1} each
   }
   if (life > 0 && (g.you.life < life || g.lifeFrozen())) return false;            // 119.4, 119.8: paying life needs that much, and life that can be lost
   if (mana > 0 && (g.available() - (reserve || 0) < mana || !g.planPay(parseCost('{' + mana + '}')))) return false;
@@ -117,6 +118,9 @@ function pay(g, parts, src) {
       const picks = g.pilot.chooseEvidence ? g.pilot.chooseEvidence(g, p.n) : evidencePick(g, p.n);
       for (const c of picks) g.move(c, 'exile');
       g.note(`    collects evidence ${p.n} (ward)`);
+    } else if (p.kind === 'waterbend') {
+      if (!g.payWaterbend(p.n)) return false;
+      g.note(`    waterbends {${p.n}} for ward`);
     } else if (p.kind === 'blight') {
       const cands = g.bf.filter(x => g.isCreature(x));
       const [c] = g.pilot.chooseBlight ? g.pilot.chooseBlight(g, cands, p.n) : g.pilot.chooseSacrifice(g, cands, 1, src);
@@ -137,7 +141,7 @@ function evidencePick(g, n) {
 function words(parts) {
   return parts.map(p => p.kind === 'mana' ? p.mana : p.kind === 'manaX' ? '{X}, where X is ' + p.formula : p.kind === 'lifePower' ? "life equal to its power" : p.kind === 'life' ? p.n + ' life' : p.kind === 'discard' ? 'discard ' + (p.random ? 'a card at random' : p.what ? 'an ' + p.what : p.n === 1 ? 'a card' : p.n + ' cards')
     : p.kind === 'sacrifice' ? 'sacrifice ' + (p.n === 1 ? (/^[aeiou]/i.test(p.what) ? 'an ' : 'a ') + p.what : p.n + ' ' + p.what) : p.kind === 'poison' ? p.n + ' poison counters'
-      : p.kind === 'evidence' ? 'collect evidence ' + p.n : p.kind === 'blight' ? 'blight ' + p.n : '?').join(' and ');
+      : p.kind === 'evidence' ? 'collect evidence ' + p.n : p.kind === 'blight' ? 'blight ' + p.n : p.kind === 'waterbend' ? 'waterbend {' + p.n + '}' : '?').join(' and ');
 }
 
 // ── the trigger ─────────────────────────────────────────────────────────────────────────────────────────────────────

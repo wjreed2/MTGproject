@@ -53,7 +53,8 @@ function part(t, where) {
   if ((m = /^get (\w+) poison counters?$/i.exec(t)) && num(m[1])) return { kind: 'poison', n: num(m[1]) };
   if ((m = /^collect evidence (\d+)$/i.exec(t))) return { kind: 'evidence', n: +m[1] };
   if ((m = /^blight (\d+)$/i.exec(t))) return { kind: 'blight', n: +m[1] };
-  return null;      // waterbend (the payer's choice of what to tap is not offered to the person), anything else
+  if ((m = /^waterbend \{(\d+)\}$/i.exec(t))) return { kind: 'waterbend', n: +m[1] };   // The Unagi of Kyoshi Island: mana, or tap artifacts / creatures for {1} each (Game#payWaterbend)
+  return null;
 }
 /**
  * A ward cost from the words after "ward" ("{2}", "—Pay 3 life.", "Pay 2 life", "—{2}, Pay 2 life.", "—Discard a card
