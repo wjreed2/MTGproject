@@ -562,7 +562,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
   if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {
     const m = /^(other )?(.+?) you control$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
-    if (!objs) return null;
+    if (!objs) return undefined;                                         // words the phrase reader does not know: the older branches ("non-Human creatures")
     const vals = objs.filter(o => !(m[1] && o === src)).map(o => r.stat === 'mv' ? (o.def.mv || 0) : g.isCreature(o) ? g.chars(o)[r.stat] : null).filter(x => x != null);
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
   }
