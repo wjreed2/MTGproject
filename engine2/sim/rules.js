@@ -139,7 +139,7 @@ function classifyStatic(rec, e) {
   if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
   if (e.op === 'prevent_damage') return e.rd && e.rd.form && !e.rd.unread ? { kind: 'read_elsewhere' } : null;   // read/prevent_damage.js; prevent.js applies it
-  if (e.op === 'goad') return /enchanted creature [^.]*\bis goaded\b/.test(lc(a.text)) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura goads its host
+  if (e.op === 'goad') return e.rd && e.rd.form === 'host' ? { kind: 'read_elsewhere' } : null;   // read/goad.js: the Aura (Game#_auraLand) or Equipment (Game#mustAttackNow) goads its host
   if (e.op === 'change_type') {
     const b = e.becomes || {}, at = lc(a.text), subs = (b.sub || []).map(lc);
     const BASIC = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' };

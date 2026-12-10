@@ -3141,6 +3141,8 @@ class Game {
     const T = this.table;
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     if (o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) return true;
+    // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
+    if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
     return this.hasKw(o, 'must_attack');
   }
@@ -3180,7 +3182,8 @@ class Game {
     this.attackPlan = this.attackPlan || new Map();
     for (const o of enc) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, o.encoreAt); }
     for (const o of goaded) {
-      const gb = this.gambitNow(o), gd = o.goad && o.goad.by !== this ? o.goad : null, by = gb ? gb.by : gd ? gd.by : null;
+      const gb = this.gambitNow(o), eq = T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'));
+      const gd = o.goad && o.goad.by !== this ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
       if (gb && !others.length) continue;                    // a Gambit creature with no one else to attack stays home
       const cands = others.length ? others : living;
@@ -4714,7 +4717,7 @@ class Game {
     } else if (d.isAura) {
       const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.pilot.chooseAuraHost(this, obj);
       if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
-      else if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
+      else if (host && host.home && host.home !== this && d.goadsHost === 'enchanted') {
         host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
         this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
       } else if (host && d.blankAura && host.zone === 'battlefield') {

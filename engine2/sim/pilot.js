@@ -2570,6 +2570,20 @@ function makePilot(options) {
       }
       return best || cands.slice(0, 1);
     },
+    /**
+     * Proliferate (701.34a): which permanents and players get one more counter of each kind they have. Its own permanents
+     * whose counters help it, opponents' permanents whose counters only hurt them, its own player counters other than
+     * poison, and opponents' poison.
+     */
+    chooseProliferate(g, perms, players) {
+      const HARM = new Set(['-1/-1', 'stun', 'age', 'doom', 'bounty', 'blight', 'fade', 'time', 'depletion', 'slumber', 'ice', 'pressure', 'infection', 'rot']);
+      const kinds = o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k);
+      const mine = o => !g.isForeign(o);
+      return {
+        perms: perms.filter(o => { const ks = kinds(o); return mine(o) ? ks.some(k => !HARM.has(k)) && !ks.includes('-1/-1') : ks.every(k => HARM.has(k)); }),
+        players: players.filter(h => (h === g ? Object.entries(h.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'poison' && k !== 'rad') && !(h.you.poison > 0) : (h.you.poison || 0) > 0)),
+      };
+    },
     /** Craft: the default set (graveyard cards first, then tokens, then the cheapest permanents; the minimum number). */
     chooseCraft(g, obj, spec, cands, dflt) { return dflt; },
     /** "Each player chooses three nonland permanents they control" / "Choose up to one creature" (any controller: opts.any):
@@ -2619,7 +2633,7 @@ function makePilot(options) {
         return cands.length ? this.chooseCards(g, cands, 1, 'battlefield')[0] || null : null;
       }
       // A goad Aura (the Impetus cycle): on an opponent's biggest creature, which must then attack someone else.
-      if (g.table && aura.def.isAura && /enchanted creature [^.]*\bis goaded\b/i.test(aura.def.text || '')) {
+      if (g.table && aura.def.isAura && aura.def.goadsHost === 'enchanted') {
         const cands = g.foreignBf().filter(o => o.home.isCreature(o) && !o.goad && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud'));
         const best = cands.sort((a, b) => b.home.chars(b).power - a.home.chars(a).power)[0];
         if (best) return best;
