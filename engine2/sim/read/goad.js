@@ -18,7 +18,7 @@
 //   forever  "for the rest of the game" (otherwise until the goading player's next turn, 701.15a)
 //   unread the words, when not understood (the handler records a gap and does nothing)
 
-const { lc, num, assign } = require('./clauses');
+const { lc, num, assign, sentences } = require('./clauses');
 
 const GOAD = /\bgoad(?:s|ed)?\b/;
 const WHOSE = [
@@ -55,6 +55,16 @@ function readWords(s) {
   return null;
 }
 
+// No words of its own and none in the ability (engine-made effects, Arena's dungeon room): the IR's fields say it.
+function fieldsOnly(e, a) {
+  if (a && lc(a.text)) return null;
+  const t = e.target || {}, o = t.object || {};
+  const whose = o.controller === 'opp' || t.who === 'each_opponent' ? 'opp' : 'any';
+  if (o.all) return { form: 'all', whose: 'opp', may: false, forever: e.duration === 'permanent' };
+  if (t.n_targets) return { form: 'target', whose, n: t.n_targets, upTo: !!t.up_to, may: false, forever: e.duration === 'permanent' };
+  return null;
+}
+
 function read(e, a, def, clause) {
   if (!e || e.op !== 'goad') return null;
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
@@ -62,7 +72,7 @@ function read(e, a, def, clause) {
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  const rd = (s ? readWords(s) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
@@ -81,6 +91,9 @@ function parse(def) {
   // an Aura or Equipment whose host is goaded (Game#_auraLand, Game#mustAttackNow)
   def.goadsHost = null;
   for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'goad' && e.rd && e.rd.form === 'host') def.goadsHost = e.rd.attach;
+  // the data sometimes leaves the goad out of an Aura's or Equipment's static ("Enchanted creature gets +2/+2 and is goaded"
+  // filed as the pump only): its own sentence still says so
+  if (!def.goadsHost) for (const rec of def.statics || []) for (const sx of sentences(rec.a && rec.a.text)) { const r = /\bgoaded$/.test(sx.replace(/\.$/, '')) ? readWords(sx.replace(/\.$/, '')) : null; if (r && r.form === 'host') def.goadsHost = r.attach; }
   return def;
 }
 module.exports = { read, parse, readWords, readAbility };

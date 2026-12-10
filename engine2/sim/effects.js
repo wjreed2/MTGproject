@@ -5030,7 +5030,7 @@ const RGO = require('./read/goad');   // P26c: what is goaded (e.rd)
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {
   if (e.op === 'goad' && e.rd) return e.rd;
-  const ge = e.op === 'goad' ? e : GOAD_OF.get(e) || (GOAD_OF.set(e, Object.assign({}, e, { op: 'goad' })), GOAD_OF.get(e));
+  const ge = e.op === 'goad' ? e : GOAD_OF.get(e) || (GOAD_OF.set(e, Object.assign({}, e, { op: 'goad', rd: undefined })), GOAD_OF.get(e));
   if (ge.rd) return ge.rd;
   const a = (ctx.rec && ctx.rec.a) || { text: ctx.abilityText, effects: [ge] };
   if (!e.text) RGO.readAbility(Object.assign({}, a, { effects: [ge] }), ctx.src && ctx.src.def);
