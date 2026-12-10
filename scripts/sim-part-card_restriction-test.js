@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Part test P44: card-level restrictions, restriction:<kind> (def.restrictions, the rules the data files on the card itself rather
-// than as an effect). First kind: enters_tapped. Table: scripts/fixtures/parts/card_restriction.json, one row per real card and
+// than as an effect). Kinds: enters_tapped, cant_be_countered. Table: scripts/fixtures/parts/card_restriction.json, one row per real card and
 // set-up; card rows + IR: scripts/fixtures/parts/card_restriction-cards.json (no DB). The reading is engine2/sim/read/restriction.js
 // cardRead (r.rd per entry) and entersTappedForm (def.rdr.entersTapped); Game#move / Game#_entersTapped read the fields only.
 //
@@ -41,8 +41,8 @@ function stubD(answer, asked) {
 function scene(r) {
   const asked = [], n = r.seats || 2;
   const names = ['me', 'op', 'op2', 'op3'].slice(0, n);
-  const mine = [r.card, ...(r.me || []), ...(r.hand || []), 'Llanowar Elves', 'Sakura-Tribe Scout', 'Farseek'];
-  const seats = names.map((nm, i) => ({ deck: sim.loadDeck(deckOf(i === 0 ? mine : [r.card, ...(r.opp || [])])), name: nm,
+  const mine = [r.card, ...(r.me || []), ...(r.hand || []), ...(r.extra || []), 'Llanowar Elves', 'Sakura-Tribe Scout', 'Farseek'];
+  const seats = names.map((nm, i) => ({ deck: sim.loadDeck(deckOf(i === 0 ? mine : [r.card, ...(r.opp || []), ...(r.extra || [])])), name: nm,
     pilot: i === 0 && r.person != null ? makeHumanPilot(stubD(r.person, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   for (const x of t.games) { x.turn = r.turn || 5; x.turnSeq = x.turn; x.turnKey = 'y' + x.turn; x.phase = 'main1'; x.you.drawnThisTurn = 1; }
@@ -69,13 +69,14 @@ function runRow(r) {
   // The reading: what cardRead / entersTappedForm make of the card's words.
   const d = defOf(r.card);
   if (r.form) {
-    const rs = (d.restrictions || []).filter(x => x.kind === 'enters_tapped').map(x => RS.cardRead(x, d));
-    const forms = (RS.rdr(d).entersTapped || []).map(f => f.kind);
+    const rs = (d.restrictions || []).filter(x => x.kind === (r.k || 'enters_tapped')).map(x => RS.cardRead(x, d));
+    const forms = (r.k || 'enters_tapped') === 'enters_tapped' ? (RS.rdr(d).entersTapped || []).map(f => f.kind) : [];
     const got = rs.length ? rs.map(x => x.form) : forms;
     check(`${tag}read as ${r.form}`, got.includes(r.form) || forms.includes(r.form), { got, forms });
     check(`${tag}no entry unread`, rs.every(x => !x.unread), rs.filter(x => x.unread).map(x => x.unread));
   }
   if (r.how === 'read') return;
+  if (r.how === 'counter') return counterRow(tag, r);
   const S = scene(r); const { t, g, asked } = S;
   const owner = r.owner === 'op' ? t.games[1] : g;
   const o = ['library', 'hand'].map(z => owner.you[z].find(x => x.def.name === r.card || x.def.name.split(' // ')[0] === r.card)).find(Boolean);
@@ -113,6 +114,28 @@ function runRow(r) {
     t.active = owner; owner.phase = 'main1';
     check(`${tag}${r.mana ? 'its mana pays for Llanowar Elves now' : 'it makes no mana this turn: Llanowar Elves is not castable from it'}`, !!owner.castable(elves, 'hand') === r.mana);
   }
+}
+
+// cant_be_countered: the spell (r.spell, default the card) is put on the stack by r.caster; the other seat's counter does nothing
+// to it (Table#counter, with the plain note "<name> can't be countered"), and the AI never picks it to counter
+// (pilot.chooseStackSpell leaves it out). r.countered: the outcome; r.me / r.opp: permanents in play first.
+function counterRow(tag, r) {
+  const spell = r.spell || r.card;
+  const S = scene(Object.assign({}, r, { me: [], opp: [], card: r.card, hand: [] }));
+  const { t, g } = S, op = t.games[1];
+  const extra = [].concat(r.me || []).map(n => [g, n]).concat([].concat(r.opp || []).map(n => [op, n]));
+  for (const [h, n] of extra) S.put(h, n);
+  const cg = r.caster === 'op' ? op : g, other = cg === g ? op : g;
+  const o = ['library', 'hand'].map(z => cg.you[z].find(x => x.def.name === spell || x.def.name.split(' // ')[0] === spell)).find(Boolean);
+  if (!o) throw new Error('set-up: no ' + spell + ' for ' + cg.name);
+  cg.move(o, 'stack'); const item = { kind: 'spell', g: cg, obj: o, label: spell, ctx: {}, resolve() {} };
+  t.stack.push(item);
+  const aiPick = other.pilot.chooseStackSpell(other, [item]);
+  check(`${tag}the AI ${r.countered ? 'would' : 'never'} pick ${spell} to counter`, !!aiPick === r.countered, aiPick && aiPick.label);
+  const n0 = (other.log || []).length;
+  const did = t.counter(item, other);
+  check(`${tag}${spell}${r.caster === 'op' ? " (the opponent's)" : ''} ${r.countered ? 'is countered' : "can't be countered"}`, did === r.countered, did);
+  if (!r.countered) check(`${tag}the note says so plainly`, (other.log || []).slice(n0).some(l => /can't be countered/.test(l.text || l)), (other.log || []).slice(n0).map(l => l.text || l));
 }
 
 for (const r of table.rows) {

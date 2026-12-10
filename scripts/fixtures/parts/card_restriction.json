@@ -1377,6 +1377,215 @@
 "how": "move",
 "tapped": false,
 "why": "cast or put normally: untapped"
+},
+{
+"v": "this spell can't be countered",
+"card": "Dovin's Veto",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Hullbreaker Horror",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Supreme Verdict",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Toski, Bearer of Secrets",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Howlpack Piper",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Slice from the Shadows",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Hill Giant",
+"how": "counter",
+"countered": true,
+"note": "a plain spell is countered",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Rhythm of the Wild",
+"form": "yours",
+"how": "counter",
+"me": [
+"Rhythm of the Wild"
+],
+"spell": "Hill Giant",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Rhythm of the Wild",
+"how": "counter",
+"me": [
+"Rhythm of the Wild"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "the opponent's spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Destiny Spinner",
+"how": "counter",
+"me": [
+"Destiny Spinner"
+],
+"spell": "Hill Giant",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Destiny Spinner",
+"how": "counter",
+"me": [
+"Destiny Spinner"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "the opponent's spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Allosaurus Shepherd",
+"how": "counter",
+"me": [
+"Allosaurus Shepherd"
+],
+"spell": "Llanowar Elves",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Allosaurus Shepherd",
+"how": "counter",
+"me": [
+"Allosaurus Shepherd"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "the opponent's spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Rhythm of the Wild",
+"how": "counter",
+"me": [
+"Rhythm of the Wild"
+],
+"spell": "Farseek",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "not a creature spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells can't be countered (everyone's)",
+"card": "Leyline of Lifeforce",
+"form": "all",
+"how": "counter",
+"me": [
+"Leyline of Lifeforce"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"note": "the opponent's creature spell too",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells can't be countered (everyone's)",
+"card": "Leyline of Lifeforce",
+"how": "counter",
+"me": [
+"Leyline of Lifeforce"
+],
+"spell": "Hill Giant",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"note": "mine",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells can't be countered (everyone's)",
+"card": "Leyline of Lifeforce",
+"how": "counter",
+"me": [
+"Leyline of Lifeforce"
+],
+"spell": "Farseek",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "not a creature spell",
+"k": "cant_be_countered"
 }
 ]
 }

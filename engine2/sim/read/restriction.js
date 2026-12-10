@@ -410,7 +410,6 @@ function printed(def) {
   const et = (def.restrictions || []).filter(r => r.kind === 'enters_tapped' && cardRead(r, def).self).map(r => r.text);
   if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
-  for (const r of def.restrictions || []) cardRead(r, def);
   return {
     locks: locksIn(staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')),
     cantBlockSelf: /can'?t block\b/i.test(text) && !/can'?t block (creatures|more)/i.test(text),
@@ -420,8 +419,11 @@ function printed(def) {
     cowards: /cowards can'?t block warriors/i.test(text),
     sidar: /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i.test(text),
     // "This spell can't be countered." / "<its name> can't be countered." — the card itself (Hexing Squelcher has both this and the next).
-    uncounterable: new RegExp("(?:^|\\n|\\. )(?:this spell|" + name + ") can'?t be countered", 'i').test(text),
+    // (or only in the data's restriction: Howlpack Piper's front-face line is missing from its text)
+    uncounterable: new RegExp("(?:^|\\n|\\. )(?:this spell|" + name + ") can'?t be countered", 'i').test(text) || (def.restrictions || []).some(r => r.kind === 'cant_be_countered' && /^this spell can'?t be countered\.?(?:\s*\([^)]*\))?$/i.test(String(r.text || '').trim())),
     spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
+    // Leyline of Lifeforce: "Creature spells can't be countered." (every player's spells of that kind; Table#uncounterable)
+    spellsUncounterableAll: (m => (m ? uncSpec(m[1]) : null))(/(?:^|\n|\. )((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells can'?t be countered\.?(?:$|\n)/i.exec(text)),
     untapGlobal: glob ? glob[1].toLowerCase() : null,
     untapSelf: /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
@@ -501,8 +503,20 @@ function etCard(r, def) {
   if (w && abil.some(a => (a.effects || []).length && lc(a.text).includes(w))) return { form: 'by', by: 'effect' };
   return { unread: text || '(no words)' };
 }
+// "This spell can't be countered" (the card itself: def.rdr.uncounterable), "<kind> spells you control can't be countered"
+// (Rhythm of the Wild: rdr.spellsUncounterable), "<kind> spells can't be countered" (Leyline of Lifeforce: every player's,
+// rdr.spellsUncounterableAll). Table#uncounterable reads those fields. A condition before it (hellbent, "if you revealed …") or
+// abilities too (Spider-Punk) is not read.
+function uncCard(r, def) {
+  const t = selfWords(r.text, def).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''), p = rdr(def);
+  if (/^(?:this spell|~) can'?t be countered$/.test(t) && p.uncounterable) return { form: 'self' };
+  if (/^[a-z ,]*spells you control can'?t be countered$/.test(t) && p.spellsUncounterable && !p.spellsUncounterable.unread) return { form: 'yours', spec: p.spellsUncounterable };
+  if (/^[a-z ,]*spells can'?t be countered$/.test(t) && p.spellsUncounterableAll && !p.spellsUncounterableAll.unread) return { form: 'all', spec: p.spellsUncounterableAll };
+  return { unread: r.text || '(no words)' };
+}
 const CARD_READ = {
   enters_tapped: etCard,
+  cant_be_countered: uncCard,
   // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
   cast_timing: r => ({ timing: timingOf(r.text), unread: 'kind not read: ' + (r.text || '') }),
 };
@@ -530,6 +544,7 @@ function walk(effs, a, def, where) {
 }
 function parse(def) {
   def.rdr = printed(def);
+  for (const r of def.restrictions || []) cardRead(r, def);         // P44: r.rd per card-level restriction (after def.rdr: some read it)
   const W = { activated: 'activated', triggers: 'triggered', statics: 'static', replacements: 'replacement', gyAbilities: 'activated', handAbilities: 'activated', loyaltyAbilities: 'activated', manaAbilities: 'mana' };
   const seen = new Set();
   for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) { seen.add(a); walk(a.effects, a, def, def.isPermanent || k !== 'statics' ? W[k] : 'spell'); } }
