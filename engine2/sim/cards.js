@@ -236,6 +236,8 @@ function buildDef(entry) {
   require('./read/tuck').parse(def);            // P20: every tuck wording (what goes into a library, where in it, in what order), read once (e.rd)
   require('./read/tap').parse(def);             // P20: every tap wording (what is tapped, frozen, optional), read once (e.rd)
   require('./read/untap').parse(def);           // P20: every untap wording (what is untapped; untap steps of other players: def.rdUntapSteps), read once (e.rd)
+  require('./read/copy_spell').parse(def);      // P21: every copy wording (what is copied, how many, new targets, who copies), read once (e.rd)
+  require('./read/counter_spell').parse(def);   // P21: every counter wording (what may be countered, unless, where the card goes), read once (e.rd)
   return def;
 }
 

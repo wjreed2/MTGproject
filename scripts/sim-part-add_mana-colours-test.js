@@ -29,7 +29,8 @@ function pod(names, pilot) {
 }
 const settle = (t) => { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); for (const x of t.games) x.flush(); };
 const unitsOf = (g, o) => g.sources().filter(s => s.obj === o).map(s => s.units.join(','));
-const can = (g, o) => !!g.castable(o, 'hand');
+// (a counterspell needs a spell to aim at to be cast at all, 601.2c: a stand-in spell sits on the stack while its cost is checked)
+const can = (g, o) => { const T = g.table, aim = T && { kind: 'spell', g, obj: { def: o.def, zone: 'stack' }, ctx: {} }; if (aim) T.stack.push(aim); try { return !!g.castable(o, 'hand'); } finally { if (aim) T.stack.splice(T.stack.indexOf(aim), 1); } };
 const SPELLS = ['Opt', 'Lightning Bolt', 'Counterspell', 'Esper Charm', 'Cancel'];
 
 console.log('reader: the kind of colours, from the words');

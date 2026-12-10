@@ -54,7 +54,9 @@ const ABILITY_COUNTER = /activated or triggered ability|target (?:activated|trig
 const counterOps = def => (def.statics || []).flatMap(rec => ((rec.a && rec.a.effects) || []).filter(e => e.op === 'counter_spell' || (e.op === 'bounce' && spellOnly(e))));
 /** What the spell does to the spell it is aimed at, for the prompt ("counter which spell?", "return which spell to its owner's hand?"). */
 const spellAimVerb = def => counterOps(def).some(e => e.op === 'counter_spell') ? 'counter' : 'return';
-const aimsAtAbility = e => ABILITY_COUNTER.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''));
+const aimsAtAbility = e => (e.op === 'counter_spell' && e.rd ? !e.rd.spells && !!e.rd.abilities : ABILITY_COUNTER.test(String((e.target && e.target.object && e.target.object.text) || e.text || '')));   // (a counter: read/counter_spell.js)
+/** The stack items a counterspell may be aimed at as it is cast: what any of its counter clauses' readings allow (read/counter_spell.js), spells or abilities. */
+const counterAims = (def, T, g, obj) => { const es = [], walk = xs => { for (const e of xs || []) if (e) { if (e.op === 'counter_spell' && e.rd && e.rd.form === 'target') es.push(e); else if (e.op === 'branch') walk(e.sub); } }; for (const rec of def.statics || []) walk(rec.a && rec.a.effects); /* (a counter in a branch: Long River's Pull's gift) */ return es.length ? T.stack.filter(it => it.obj !== obj && ((it.kind === 'spell' && it.obj && it.obj.zone === 'stack') || (it.kind === 'ability' && it.src && !it.manaAbility)) && es.some(e => require('../sim/effects').csFits(e.rd, it, g))) : null; };
 const countersSpell = def => counterOps(def).some(e => !aimsAtAbility(e));
 /** Stifle: "counter target activated or triggered ability" (aimed at an ability on the stack as it is cast). */
 const countersAbility = def => { const es = counterOps(def); return es.length > 0 && es.every(aimsAtAbility); };
@@ -840,4 +842,4 @@ function tapForMana(g, obj, colour) {
   return null;
 }
 
-module.exports = { spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };
+module.exports = { counterAims, spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };

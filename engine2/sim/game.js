@@ -2306,7 +2306,7 @@ class Game {
   becameTargets(objs, spell, ctx) {
     if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller
     if (!objs || !objs.length || !this.listens('becomes_target')) return;
-    for (const x of new Set(objs)) if (x && !x.kind && x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: spell || null, caster: this }); }
+    for (const x of new Set(objs)) if (x && !x.kind && x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: spell || null, caster: this, itemCtx: ctx || null }); }
   }
   /** The permanents an announced ctx aims at. */
   aimedBy(ctx) { return ctx && ctx.picked ? [...ctx.picked.values()].flat().filter(x => x && !x.kind) : []; }
@@ -3704,8 +3704,15 @@ class Game {
     // an Aura spell targets what it will enchant (303.4a, 601.2c): with no legal one it can't be cast
     if (d.isAura && enchantSpec(d) && mode !== 'bestow' && !this.enchantHosts(obj).length) return null;
     // "Copy target creature spell you control" (Double Major): a spell of that kind of ours on the stack to target (601.2c).
-    if (!d.isPermanent && this.table) { const ca = effects.copySpellAim(d);
-      if (ca && !this.table.stack.some(it => it.kind === 'spell' && it.g === this && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
+    if (!d.isPermanent && this.table) { const ca = effects.copySpellAim(d);   // (read/copy_spell.js: what it may copy, whose)
+      if (ca && !effects.copyAimOnStack(this, ca, obj)) return null;
+      // "Counter target creature spell" (Essence Scatter): such a spell or ability on the stack to target (601.2c); a modal
+      // one's counter mode is checked with its modes (legalModes)
+      // (several counters: "counter target creature spell … if the gift was promised, instead counter target spell" (Long
+      // River's Pull): any one of them with something to aim at will do)
+      const css = [], walkC = es => { for (const e of es || []) if (e) { if (e.op === 'counter_spell') css.push(e); else if (e.op === 'branch') walkC(e.sub); } };
+      for (const r of d.statics) walkC(r.a.effects);
+      if (css.length && !css.some(e => this.targetsAvailable([e], obj))) return null; }
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
@@ -4004,6 +4011,13 @@ class Game {
   targetsAvailable(list, obj, o2) {
     for (const e of list || []) {
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
+      // "Counter target noncreature spell" / "… activated or triggered ability" (read/counter_spell.js e.rd): a spell or
+      // ability on the stack its reading allows, other than this one (601.2c); "up to one" needs none.
+      if (e.op === 'counter_spell' && e.rd && e.rd.form === 'target') {
+        if (e.rd.upTo || !this.table) continue;
+        if (!this.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && effects.counterFits(e, it, this))) return false;
+        continue;
+      }
       const f = e.target && e.target.object;
       if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
@@ -4634,11 +4648,11 @@ class Game {
     // "Equip commander {3}" (Commander's Plate): only while a commander is there to wear it; "Equip legendary creature {3}" likewise.
     if (rd.equipOnly && !this.bf.some(o => (rd.equipOnly === 'commander' ? o.isCommander : o.def.isLegendary) && o !== obj && o !== obj.attachedTo && this.isCreature(o))) return null;
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
-    { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && !RA.aimsAtAbility(e));
-      if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it))) return null; }
+    { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)
+      if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
     // "Copy target instant or sorcery spell you control" (Twinning Staff): such a spell of ours on the stack to target (602.2b, 601.2c).
-    { const ca = this.table && effects.copySpellAim({ statics: [{ a }] });
-      if (ca && !this.table.stack.some(it => it.kind === 'spell' && it.g === this && it.obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
+    { const ca = this.table && effects.copySpellAim({ statics: [{ a }], name: obj.def.name });
+      if (ca && !effects.copyAimOnStack(this, ca, obj)) return null; }
     // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
     // creature that could be its target there is no activation (601.2c).
     { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone);

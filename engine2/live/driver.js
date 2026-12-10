@@ -596,9 +596,12 @@ function makeDriver(c, port, hs) {
       // A counterspell is aimed at a spell on the stack as it is cast.
       let aim = null;
       if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersSpell(def)) {
-        const spells = D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
-        if (!spells.length) { D.refuse(`${def.name}: there is no spell on the stack to ${L.spellAimVerb(def)}`, ev); return null; }
-        aim = D.chooseStack(spells, ev.targets, L.spellAimVerb(def) === 'counter' ? `${def.name}: counter which spell?` : `${def.name}: return which spell to its owner's hand?`);
+        // (a counter's legal targets: its reading, spells and abilities it may counter — L.counterAims; a bounce: any spell)
+        const legalAims = L.counterAims(def, D.T, g, obj);
+        const spells = legalAims ? legalAims.map(it => (it.kind === 'spell' ? it : { obj: it.src, g: it.g, it, kind: 'ability' })) : D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
+        if (!spells.length) { D.refuse(`${def.name}: there is no ${legalAims ? 'spell or ability it can counter' : 'spell'} on the stack${legalAims ? '' : ' to ' + L.spellAimVerb(def)}`, ev); return null; }
+        aim = D.chooseStack(spells, ev.targets, L.spellAimVerb(def) === 'counter' ? `${def.name}: counter which ${spells.some(x => x.kind === 'ability') ? 'spell or ability' : 'spell'}?` : `${def.name}: return which spell to its owner's hand?`);
+        if (aim && aim.it && aim.kind === 'ability') aim = aim.it;
       } else if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersAbility(def)) {
         const abil = L.stackAbilities(D.T, obj).map(it => ({ obj: it.src, g: it.g, it }));
         if (!abil.length) { D.refuse(`${def.name}: there is no ability on the stack to counter`, ev); return null; }

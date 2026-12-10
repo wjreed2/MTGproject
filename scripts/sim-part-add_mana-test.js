@@ -59,7 +59,8 @@ function pod(r) {
 const settle = t => { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); for (const x of t.games) x.flush(); };
 const sortU = us => us.map(u => [...u].sort((a, b) => 'WUBRGC'.indexOf(a) - 'WUBRGC'.indexOf(b)).join('')).sort().join(',');
 const srcOf = (g, o, spendOn) => g.sourcesFor(spendOn || null).find(s => s.obj === o);
-const can = (g, o) => !!g.castable(o, 'hand');
+// (a counterspell needs a spell to aim at to be cast at all, 601.2c: a stand-in spell sits on the stack while its cost is checked)
+const can = (g, o) => { const T = g.table, aim = T && { kind: 'spell', g, obj: { def: o.def, zone: 'stack' }, ctx: {} }; if (aim) T.stack.push(aim); try { return !!g.castable(o, 'hand'); } finally { if (aim) T.stack.splice(T.stack.indexOf(aim), 1); } };
 /** Set the scene of a row: its card and permanents on each side, cards in hand, counters, a chosen colour. */
 function scene(r) {
   const P = pod(r);

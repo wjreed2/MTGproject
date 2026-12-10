@@ -17,6 +17,8 @@ const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
 const RD_PC = require('./read/put_counter');
 const RD_CT = require('./read/create_token');
+const RD_CS = require('./read/counter_spell');   // P21: counter wordings read once (e.rd)
+const RD_CPS = require('./read/copy_spell');   // P21: copy wordings read once (e.rd)
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 
@@ -99,6 +101,24 @@ function oppTax(g, e, ctx) {
     if (!/\bx is\b/i.test(text) && ctx.spell && (ctx.x != null || (ctx.src && ctx.src.xPaid != null))) n += cost.x * Math.max(0, ctx.x != null ? ctx.x : ctx.src.xPaid);
     else if (!/x is (this creature'?s|its|~'s) power/i.test(text) || !ctx.src) return { n: null };
     else n += cost.x * Math.max(0, g.chars(ctx.src).power);
+  }
+  return { n };
+}
+
+/**
+ * "Counter target spell unless its controller pays {3} / {X} / {1} for each card in your graveyard" (read/counter_spell.js
+ * rd.unless): the mana its controller may pay, or null when the counter has no such words. X is the X this spell was cast
+ * with; "for each" counts on the counter's controller's side as it resolves.
+ */
+function counterTax(g, e, ctx) {
+  const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
+  if (!u) return null;
+  let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : 0) : u.mana;
+  if (u.per) {
+    const k = u.per === 'gy_you' ? g.you.graveyard.length : u.per === 'artifacts_you' ? g.bf.filter(o => o.def.types.has('artifact')).length
+      : u.per === 'creatures_you' ? g.bf.filter(o => g.isCreature(o)).length
+      : u.per === 'domain' ? ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.types.has('land') && F.hasSub(g, o, t))).length : 0;
+    n *= k;
   }
   return { n };
 }
@@ -270,49 +290,121 @@ function entwinedModes(e, ctx) {
   return ctx && ctx.spell && ctx.src && ctx.src.entwined && e.modes && e.modes.options ? e.modes.options.map((_, i) => i) : null;
 }
 /**
- * Copies of a spell on the stack (replicate's trigger, 702.56a): each a copy of the spell as it is (or last was) on the
- * stack — modes, X, kicked and the costs paid are copied (707.10) — put on the stack, not cast (no "whenever you cast"
- * trigger; "cast or copy" ones do hear it). Each copy has its targets chosen anew (the person is asked; the original's are
- * the default). A copy of a permanent spell resolves into a token (608.3f).
+ * A copy's targets (707.10c): the same as the original's (`ic`), unless the words let its controller choose new ones
+ * (`newT` 'may': any, all or none of them changed, each new one legal; the AI changes them when another target suits it
+ * better, the person is asked: pilot.chooseNewTargets) or make it ('forced': "each copy targets a different one").
+ * Writes the picks into `cctx`.
+ */
+function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
+  const ic = item.ctx || {};
+  cctx.picked = new Map(ic.picked || []); cctx.announced = new Set(ic.announced || []);
+  if (ic.tpPick) cctx.tpPick = new Map(ic.tpPick);
+  if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
+  if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
+  if (newT === 'keep' || !g.table) return;
+  const change = newT === 'forced' || !g.pilot.chooseNewTargets || g.pilot.chooseNewTargets(g, item, cctx.src, cctx);
+  if (!change) return;
+  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, anyPick: null, pickMoves: null, aim: null, told: null });
+  // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
+  if (isCounter && ic.aim && ic.aim.kind === 'spell') {
+    const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
+    const freshC = cands.filter(it => !spread.has(it));
+    const pool = g.pilot.chooseStackSpell && g.pilot.chooseStackSpell.length >= 3 ? cands : (freshC.length ? freshC : cands);
+    const pick = pool.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, cctx.src) : null;
+    fresh.aim = pick && cands.includes(pick) ? pick : ic.aim;
+  }
+  const sp0 = g.spreadTargets; g.spreadTargets = spread; g.wantTarget = fresh.want;
+  try { announce(g, effs, fresh); } finally { g.wantTarget = null; g.spreadTargets = sp0; }
+  for (const [k, xs] of fresh.picked) if (xs && xs.length) { cctx.picked.set(k, xs); cctx.announced.add(k); for (const x of xs) notePick(x, cctx); }
+  for (const k of fresh.announced) cctx.announced.add(k);
+  for (const [k, p] of fresh.tpPick || []) if (p) (cctx.tpPick = cctx.tpPick || new Map()).set(k, p);
+  for (const [k, p] of fresh.anyPick || []) if (p) (cctx.anyPick = cctx.anyPick || new Map()).set(k, p);
+  if (fresh.aim) cctx.aim = fresh.aim;
+}
+/**
+ * Copies of a spell on the stack (707.10): each a copy of the spell as it is (or last was) on the stack — modes, X, kicked
+ * and the costs paid are copied — put on the stack under `g`'s control, not cast (no "whenever you cast" trigger, no storm
+ * count; "cast or copy" ones do hear it). Its targets: the original's, or new ones (`opts.newTargets`, default 'may':
+ * replicate, storm, casualty and nearly every copy say "you may choose new targets"). A copy of a permanent spell
+ * resolves into a token (608.3f). Twinning Staff (def.rdTwin, 614): one more copy, whose targets may change.
+ * `opts`: { tokenDef, newTargets, except: { notLegendary, colour }, aims (one wanted target per copy: 'forced') }
  */
 function copyStackSpell(g, item, n, why, opts) {
-  const T = g.table, orig = item.obj, d = copyFace(orig.def);
+  opts = opts || {};
+  const T = g.table, orig = item.obj;
+  let d = copyFace(orig.def);
   if (!n || n < 1) return false;
-  n = Math.min(n, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+  if (opts.except && opts.except.colour) d = Object.assign(Object.create(d), { colors: [opts.except.colour] });
+  const twin = opts.noTwin ? 0 : g.bf.filter(o => !o.neutered && !o.phasedOut && o.def.rdTwin).length;
+  n = Math.min(n + twin, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+  // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
+  if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }
+  if ((g._copyN += n) > 300) { if (g._copyN - n <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
+  const tokenDef = opts.tokenDef || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
   g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
+  const isCounter = d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'));
   for (let i = 0; i < n && !g.over; i++) {
     const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
-    for (const k of ['kicked', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo']) shadow[k] = orig[k];
+    for (const k of ['kicked', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo']) shadow[k] = orig[k];
     const ic = item.ctx || {};
-    const cctx = { src: shadow, x: ic.x, spell: true, want: ic.want || null, aim: ic.aim || null };
-    // A copy of a counterspell may have a new target (707.10c): the spell it counters is chosen again among the spells on
-    // the stack (AI: one not yet aimed at first, the original's otherwise; the person is asked: D.chooseStack).
-    if (T && ic.aim && ic.aim.kind === 'spell' && d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'))) {
-      const cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && !(it.copy && it.obj === shadow));
-      const fresh = cands.filter(it => !spread.has(it));
-      const pool = g.pilot.chooseStackSpell && g.pilot.chooseStackSpell.length >= 3 ? cands : (fresh.length ? fresh : cands);
-      const pick = pool.length > 1 && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, shadow) : null;
-      if (pick && cands.includes(pick)) { cctx.aim = pick; spread.add(pick); }
-    }
+    const aim = opts.aims ? opts.aims[i] : null;
+    const cctx = { src: shadow, x: ic.x, spell: true, want: aim || ic.want || null, aim: ic.aim || null };
     if (ic.modePicks) cctx.modePicks = new Map(ic.modePicks);
     // A copy of an Aura spell: its own target, chosen now (Game#auraCopyTarget); it becomes an Aura token attached to it.
-    const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !(opts && opts.tokenDef);
+    const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !tokenDef;
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
     const runIt = auraCopy ? () => { g.auraCopyResolve(shadow, cctx); }
-      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); g.createToken(opts && opts.tokenDef ? opts.tokenDef(d) : d, {}); }
+      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); g.createToken(tokenDef ? tokenDef(d) : d, {}); }
       : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
     if (T) {
       if (!d.isPermanent) {
-        const sp0 = g.spreadTargets; g.spreadTargets = spread; g.wantTarget = cctx.want;
-        try { for (const rec of d.statics) announce(g, rec.a.effects, cctx); } finally { g.wantTarget = null; g.spreadTargets = sp0; }
+        const newT = aim ? 'forced' : i >= n - twin && twin ? 'may' : (opts.newTargets || 'may');
+        copyTargets(g, item, cctx, d.statics.flatMap(rec => rec.a.effects || []), newT, spread, isCounter);
+        if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) cctx.picked.set(k, [aim]);   // "each copy targets a different one of those creatures"
         for (const x of g.aimedBy(cctx)) spread.add(x);
       }
       g.becameTargets(g.aimedBy(cctx), shadow, cctx);
       T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
     } else runIt();
     if (!d.isPermanent) g.emit('cast_spell', { obj: shadow, copy: true, from: 'copy', targets: [] });
+    // "Whenever you copy an instant spell, …" (Kalamax; read/copy_spell.js rdCopyWatch): a trigger for each copy
+    for (const o of g.bf.slice()) for (const rec of o.def.triggers || []) {
+      const w = rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch;
+      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && d.isPermanent)) continue;
+      g.queue.push({ src: o, rec, evt: { obj: shadow, copy: true, controller: 'you' } });
+    }
   }
+  return true;
+}
+/** Copies of an ability on the stack (707.10): same source, same effects, its targets kept or chosen again (copyTargets). */
+function copyStackAbility(g, it, n, newT) {
+  const T = g.table;
+  for (let i = 0; i < n; i++) {
+    g.note(`    copy ${it.label || (it.src && it.src.def.name)}'s ability`);
+    const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null });
+    copyTargets(g, it, c2, it.effs || [], newT || 'may', new Set(it.ctx ? g.aimedBy(it.ctx) : []), false);
+    g.becameTargets(g.aimedBy(c2), null, c2);
+    T.push({ kind: 'ability', g, src: it.src, label: (it.label || (it.src && it.src.def.name)) + ' (copy)', effs: it.effs, ctx: c2, copy: true, trigger: it.trigger, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
+  }
+  return true;
+}
+/** Is this stack item one a copy effect may take (read/copy_spell.js: spells / abilities, kinds, controller, mana value, not cast)? */
+function cpFits(rd, it, g) {
+  if (!it) return false;
+  if (it.kind === 'spell') {
+    if (!rd.spells || !it.obj || !it.obj.def) return false;
+    const d = it.obj.def;
+    if (!rd.spells.some(alt => (!alt.types.length || alt.types.some(t => (t === 'permanent' ? d.isPermanent : d.types.has(t) || (t === 'aura' && d.isAura)))) && !alt.notTypes.some(t => d.types.has(t)) && (!alt.colours.length || alt.colours.some(c => (d.colors || []).includes(c))))) return false;
+    if (rd.mv && !cmpMv(d.mv || 0, rd.mv.op, rd.mv.n)) return false;
+    if (rd.notCast && !it.copy && !it.obj.isCopy) return false;
+  } else if (it.kind === 'ability') {
+    const ab = rd.abilities;
+    if (!ab || it.manaAbility || !it.src) return false;
+    if (it.trigger ? !ab.triggered : !ab.activated) return false;
+    if (ab.from && !ab.from.some(t => (t === 'colorless' ? !(it.src.def.colors || []).length : it.src.def.types && it.src.def.types.has(t)))) return false;
+  } else return false;
+  if (rd.ctl === 'you' && it.g !== g) return false;
   return true;
 }
 /** Choose the targets of an effect list now, without doing anything. */
@@ -437,7 +529,8 @@ function announce(g, list, ctx) {
  * Is this spell on the stack a legal target for "counter target <red instant or sorcery | noncreature> spell"? The types and
  * colours the target names, and its "non…" words ("noncreature").
  */
-function counterFits(e, it) {
+function counterFits(e, it, g, ctx) {
+  if (e && e.op === 'counter_spell') return csFits(RD_CS.read(e, null, null), it, g, ctx);
   if (!it || it.kind !== 'spell' || !it.obj || !it.obj.def) return true;
   const f = (e.target && e.target.object) || {}, d = it.obj.def;
   const want = (f.types || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle|land)$/.test(t));
@@ -445,6 +538,121 @@ function counterFits(e, it) {
   for (const m of String(f.text || '').toLowerCase().matchAll(/\bnon([a-z]+)\b/g)) if (d.types.has(m[1])) return false;
   if ((f.colors || []).length && !f.colors.some(c => (d.colors || []).includes(c))) return false;
   return true;
+}
+/** What a spell or ability on the stack targets: permanents (and cards) and players (Games). */
+function itemTargets(it) {
+  const c = (it && it.ctx) || {}, objs = [], players = [];
+  for (const xs of (c.picked ? c.picked.values() : [])) for (const x of xs || []) if (x && !x.kind) objs.push(x);
+  const pl = p => { if (!p) return; if (p.self) players.push(it.g); else if (p.opp && p.opp.game) players.push(p.opp.game); else if (p.player) players.push(p.player); else if (p.obj) objs.push(p.obj); };
+  for (const p of (c.tpPick ? c.tpPick.values() : [])) pl(p);
+  for (const p of (c.anyPick ? c.anyPick.values() : [])) pl(p);
+  return { objs, players };
+}
+/** The mana value a counter's reading allows (rd.mv.n): a number, the X it was cast with, the countered spell's controller's graveyard. */
+function csMv(rd, it, g, ctx) {
+  const n = rd.mv.n;
+  if (typeof n === 'number') return n;
+  if (n === 'gy_ctl') return it.g ? it.g.you.graveyard.length : 0;
+  if (n === 'x') return ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : (g && g._runX) || 0;
+  return null;
+}
+const cmpMv = (mv, op, n) => (op === '<=' ? mv <= n : op === '>=' ? mv >= n : mv === n);
+function spellAltFits(alt, d, g) {
+  const types = d.types, cols = d.colors || [];
+  if (alt.types.length && !alt.types.some(t => types.has(t))) return false;
+  if (alt.notTypes.some(t => types.has(t))) return false;
+  if (alt.colours.length && !alt.colours.some(c => cols.includes(c))) return false;
+  if (alt.notColours.some(c => cols.includes(c))) return false;
+  if (alt.multi && cols.length < 2) return false;
+  if (alt.mono && cols.length !== 1) return false;
+  if (alt.colorless && cols.length) return false;
+  const subs = (d.subLc || []).map(x => String(x).toLowerCase());
+  if (alt.subs.length && !alt.subs.some(x => subs.includes(x) || subs.includes(x.replace(/s$/, '')))) return false;
+  if (alt.notSubs.some(x => subs.includes(x) || subs.includes(x.replace(/s$/, '')))) return false;
+  if (alt.legendary != null && !!d.isLegendary !== alt.legendary) return false;
+  return true;
+}
+/**
+ * Is this stack item (a spell, or an activated / triggered ability) a legal target for a counter as it reads (rd: its
+ * kinds, qualities, mana value, controller, what it targets)? `g` is the counter's controller; checked as the target is
+ * chosen and again on resolution (608.2b).
+ */
+function csFits(rd, it, g, ctx) {
+  if (!rd || !it) return false;
+  if (it.kind === 'spell') {
+    if (!rd.spells || !it.obj || !it.obj.def) return false;
+    const d = it.obj.def;
+    if (!rd.spells.some(alt => spellAltFits(alt, d, g))) return false;
+    if (rd.mv) { const n = csMv(rd, it, g, ctx); if (n == null || !cmpMv(d.mv || 0, rd.mv.op, n)) return false; }
+  } else if (it.kind === 'ability') {
+    const ab = rd.abilities;
+    if (!ab || it.manaAbility || !it.src) return false;
+    if (it.trigger ? !ab.triggered : !ab.activated) return false;
+    if (ab.from && !ab.from.some(t => (t === 'colorless' ? !(it.src.def.colors || []).length : it.src.def.types && it.src.def.types.has(t)))) return false;
+  } else return false;
+  if (g && rd.ctl === 'opp' && it.g === g) return false;
+  if (g && rd.ctl === 'you' && it.g !== g) return false;
+  if (rd.aimsAt && g) {
+    const { objs, players } = itemTargets(it);
+    const ctl = o => o.home || it.g;
+    const hit = a => (a === 'you' ? players.includes(g) : a === 'player' ? players.length > 0
+      : a === 'self' ? !!(ctx && ctx.src && objs.includes(ctx.src))
+      : objs.some(o => o.zone === 'battlefield' && (a === 'creature' ? g.isCreature(o) : a === 'planeswalker' ? !!o.def.isPlaneswalker
+        : a === 'creature_you' ? ctl(o) === g && g.isCreature(o) : a === 'permanent_you' ? ctl(o) === g : a === 'artifact_you' ? ctl(o) === g && o.def.types.has('artifact') : a === 'land_you' ? ctl(o) === g && o.def.types.has('land') : false)));
+    if (!rd.aimsAt.some(hit)) return false;
+  }
+  return true;
+}
+/** Would this counter, aimed at `it`, counter it (a legal target, and its "if it's blue / if its mana value is N or less" holds)? */
+function counterLands(e, it, g, ctx) {
+  const rd = RD_CS.read(e, null, null);
+  if (!rd || rd.form !== 'target' || !csFits(rd, it, g, ctx)) return false;
+  if (rd.onlyIf && it.kind === 'spell' && it.obj) {
+    const d = it.obj.def;
+    if (rd.onlyIf.mv && !cmpMv(d.mv || 0, rd.onlyIf.mv.op, rd.onlyIf.mv.n)) return false;
+    if (rd.onlyIf.colours && !rd.onlyIf.colours.some(c => (d.colors || []).includes(c))) return false;
+  }
+  return true;
+}
+/** The stack item of a counter's "that spell / that ability" (rd.form 'that'): the event's spell, or the targeting spell or ability. */
+function csEventItem(T, ctx) {
+  const ev = ctx.evt || {};
+  return T.stack.find(it => (ev.obj && it.obj === ev.obj && it.kind === 'spell') || (ev.spell && it.obj === ev.spell) || (ev.itemCtx && it.ctx === ev.itemCtx)) || null;
+}
+/** How much the AI minds losing its own stack item (forced to counter one of its own): spells by threat, abilities a little. */
+function csValue(g, it) { return it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.isCommander ? 50 : 0) : 1; }
+/** Counter one stack item as the reading says (where the card goes, "not a counter" for an exile). */
+function counterItem(g, T, it, rd, ctx) {
+  if (it.kind === 'ability') {
+    const i = T.stack.indexOf(it);
+    if (i < 0) return false;
+    T.stack.splice(i, 1);
+    it.g.note(`    ${it.label || (it.src && it.src.def.name)}'s ability is countered`);
+    const s = it.src;
+    ctx.counteredFrom = s && s.zone === 'battlefield' && (s.def.isCreature || s.def.types.has('artifact') || s.def.isPlaneswalker) ? s : null;
+    return true;
+  }
+  if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
+  const ok = T.counter(it, g, { dest: rd.dest, notCounter: !!rd.notCounter });
+  // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
+  if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g };
+  return ok;
+}
+/**
+ * "Exile target spell" (an exile, read/exile.js form 'spell'): its spell is chosen as it goes on the stack — the one it was
+ * cast at (ctx.aim), else (a trigger or an ability) a fitting spell another player controls first (the target's own types).
+ */
+function announceStackSpell(g, e, ctx) {
+  const T = g.table;
+  if (!T) return false;
+  if (ctx.aim) { ctx.picked.set(e, [ctx.aim]); return false; }
+  if (ctx.spell) return false;
+  const f = (e.target && e.target.object) || {};
+  const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it)
+    && (!f.controller || f.controller === 'any' || (f.controller === 'you' ? it.g === g : f.controller === 'opp' ? it.g !== g : true)));
+  const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
+  if (it) ctx.picked.set(e, [it]);
+  return false;
 }
 /** A target that is only a spell on the stack ("target spell", "target creature spell"), not "that spell". */
 function spellOnly(e) {
@@ -541,21 +749,20 @@ function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return P
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
-/** "Copy target [creature / instant or sorcery] spell": does the spell `o` fit (the target's own words; `at` = its text)? */
-function copySpellKindOk(e, at, o) {
-  const kinds = ((e.target && e.target.object && e.target.object.types) || []).filter(k => k !== 'spell');
-  return /instant or sorcery spell/i.test(at) ? !o.def.isPermanent : kinds.length ? kinds.some(k => o.def.types.has(k)) : /\btarget spell\b/i.test(at) || !o.def.isPermanent;
-}
-/** A spell's own "copy target … spell you control" effect, if it has one (Double Major): castable only with such a spell on the stack (601.2c). */
+/**
+ * A spell's or ability's own "copy target … spell / ability" effect, if it has one (Double Major, Reverberate, Strionic
+ * Resonator): castable / activatable only with something it may copy on the stack (601.2c). `{ e, rd }` (read/copy_spell.js).
+ */
 function copySpellAim(d) {
   for (const r of d.statics || []) for (const e of r.a.effects || []) {
-    if (e.op !== 'copy_spell' || !e.target || !e.target.n_targets) continue;
-    const at = (r.a.text || '') + ' ' + (e.text || '');
-    if (/ability/i.test(at)) continue;
-    if (/\btarget\b[^.]*\bspell\b/i.test(at) || ((e.target.object && e.target.object.types) || []).includes('spell')) return { e, at };
+    if (e.op !== 'copy_spell') continue;
+    const rd = RD_CPS.read(e, r.a, d);
+    if (rd && rd.form === 'copy' && rd.src === 'target') return { e, rd };
   }
   return null;
 }
+/** Is there something on the stack (not `obj` itself) a copy effect's target may be (copySpellAim's reading)? */
+function copyAimOnStack(g, ca, obj) { return !!(g.table && g.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && cpFits(ca.rd, it, g))); }
 function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
@@ -1978,52 +2185,63 @@ const OPS = {
     return doAll(plans).length > 0;
   },
   // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
+  // P21: every wording decision is read/counter_spell.js's (e.rd); this reads fields only.
   counter_spell(g, e, ctx) {
-    // Targets are chosen as the spell or ability goes on the stack (announce): the one it was aimed at as it was cast
-    // (ctx.aim), else picked then; on resolution it does nothing if that target has left the stack (fizzles).
+    const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     const T = g.table;
-    // "Counter target activated or triggered ability" (Stifle, Tishana's Tidebinder): any player's ability on the stack.
-    if (/activated or triggered ability|target (?:activated|triggered) ability/i.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''))) {
-      if (!T) return false;
-      if (ctx.announcing) {
-        const items = T.stack.filter(it => it.kind === 'ability' && it.src && it.src.def && !it.manaAbility && it.ctx !== ctx);
-        const it = ctx.aim && ctx.aim.kind === 'ability' && items.includes(ctx.aim) ? ctx.aim : items.length ? (g.pilot.chooseStackAbility ? g.pilot.chooseStackAbility(g, items, ctx.src) : items[items.length - 1]) : null;
-        if (it) ctx.picked.set(e, [it]);
-        return false;
-      }
-      const it = ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0];
-      if (!it || T.stack.indexOf(it) < 0) return false;
-      T.stack.splice(T.stack.indexOf(it), 1);
-      it.g.note(`    ${it.label || it.src.def.name}'s ability is countered`);
-      const s = it.src;
-      ctx.counteredFrom = s && s.zone === 'battlefield' && (s.def.isCreature || s.def.types.has('artifact') || s.def.isPlaneswalker) ? s : null;
-      return true;
+    if (rd.form === 'by') return false;                                   // ward (ward.js)
+    if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'counter: ' + String(rd.unread).slice(0, 90)); return false; }
+    if (!T) return false;
+    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && csFits(rd, it, g, ctx);
+    // "Counter all spells and all abilities your opponents control" (Glen Elendra's Answer): not targeted.
+    if (rd.form === 'all') {
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const it of T.stack.slice().reverse()) if (fits(it) && T.stack.includes(it)) any = counterItem(g, T, it, rd, ctx) || any;
+      return any;
     }
-    const want = ((e.target && e.target.object && e.target.object.types) || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle)$/.test(t));
+    // "Counter that spell" (Boromir, Decree of Silence, Reality Smasher): the object of the event, not a target.
+    if (rd.form === 'that') {
+      if (ctx.announcing) return false;
+      const it = csEventItem(T, ctx);
+      if (!it || !T.stack.includes(it)) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + (it.obj ? it.obj.def.name : it.label || 'that ability'))) return false;
+      return counterItem(g, T, it, rd, ctx);
+    }
+    // Targets: chosen as it goes on the stack (601.2c): the one it was aimed at as it was cast (ctx.aim), else picked now.
     if (ctx.announcing) {
-      if (ctx.aim) { ctx.picked.set(e, [ctx.aim]); return false; }
-      // A triggered or activated ability ("When this creature enters, counter target spell": Mystic Snake): any spell on the
-      // stack the text allows, your own included (the AI's pilot picks an opponent's).
-      if (T && !ctx.spell) {
-        const f = e.target && e.target.object || {};
-        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it)
-          && (!f.controller || f.controller === 'any' || (f.controller === 'you' ? it.g === g : f.controller === 'opp' ? it.g !== g : true)));
-        const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
-        if (it) ctx.picked.set(e, [it]);
+      const n = rd.n === 'any' ? Infinity : rd.n || 1, picks = [];
+      if (ctx.aim && fits(ctx.aim)) picks.push(ctx.aim);
+      const cands = () => T.stack.filter(it => fits(it) && !picks.includes(it));
+      while (picks.length < n && cands().length) {
+        const cs = cands(), spells = cs.filter(it => it.kind === 'spell'), abil = cs.filter(it => it.kind === 'ability');
+        // the AI's pilot prefers another player's spell or ability (pilot.chooseStackSpell / chooseStackAbility); the person is asked
+        let it = spells.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, spells, ctx.src) : null;
+        if (!it && abil.length) it = g.pilot.chooseStackAbility ? g.pilot.chooseStackAbility(g, abil, ctx.src) : null;
+        // a target is required unless the words say "up to" / "any number of" (603.3d): with only its own spells to choose
+        // from, the AI must still take one (the least valuable)
+        if (!it && !rd.upTo && !picks.length && !rd.may) it = cs.slice().sort((x, y) => csValue(g, x) - csValue(g, y))[0];
+        if (!it || !cs.includes(it)) break;
+        picks.push(it);
       }
+      if (picks.length) ctx.picked.set(e, picks);
       return false;
     }
-    // The spell it was aimed at as it was cast (a second counter clause — "instead counter target spell" — shares the aim).
-    const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null;
-    if (!g.table || !item || g.table.stack.indexOf(item) < 0) return false;
-    // "Counter target creature spell": the card types it names must match (the aim was picked for the whole spell).
-    { const want = ((e.target && e.target.object && e.target.object.types) || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle)$/.test(t));
-      if (item.kind === 'spell' && item.obj && !counterFits(e, item)) return false; }
-    if (item.g && item.g !== g) { ctx.thatController = item.g; ctx.removed = item.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
-    const ok = g.table.counter(item, g);
-    // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
-    if (ok && item.kind === 'spell' && !item.copy && item.obj) ctx.countered = { obj: item.obj, g: item.g };
-    return ok;
+    // The spell(s) it was aimed at (a second counter clause, "instead counter target spell", shares the aim), each still on
+    // the stack and still legal (608.2b): "counter target spell if it's blue" checks the colour now (onlyIf).
+    const items = ((ctx.picked && ctx.picked.get(e)) || (ctx.aim ? [ctx.aim] : [])).filter(it => T.stack.includes(it) && fits(it));
+    if (!items.length) return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + items.map(it => (it.obj ? it.obj.def.name : it.label || 'that ability')).join(', '))) return false;
+    let any = false;
+    for (const it of items) {
+      if (rd.onlyIf && it.kind === 'spell') {
+        const d = it.obj.def;
+        if (rd.onlyIf.mv && !cmpMv(d.mv || 0, rd.onlyIf.mv.op, rd.onlyIf.mv.n)) { g.note(`    ${d.name} is not countered (mana value ${d.mv || 0})`); continue; }
+        if (rd.onlyIf.colours && !rd.onlyIf.colours.some(c => (d.colors || []).includes(c))) { g.note(`    ${d.name} is not countered (not that colour)`); continue; }
+      }
+      any = counterItem(g, T, it, rd, ctx) || any;
+    }
+    return any;
   },
   /** One of your creatures and one of theirs deal damage equal to their power to each other. */
   fight(g, e, ctx) {
@@ -3553,111 +3771,73 @@ const OPS = {
     return true;
   },
 
-  // "Copy that spell": a copy goes on the stack above the original, with targets of its own.
+  // "Copy that spell": a copy goes on the stack above the original (copyStackSpell). P21: every wording decision is
+  // read/copy_spell.js's (e.rd); this reads fields only.
   copy_spell(g, e, ctx) {
-    const at = (ctx.abilityText || '') + ' ' + (e.text || '');
-    if (/loyalty ability|activated ability|triggered ability|copy that ability/i.test(at)) {
-      // Copy an ability: the newest ability of ours on the stack that is not this one, with new targets.
-      const T0 = g.table;
-      if (!T0) return false;
-      // "Copy target activated or triggered ability you control from an enchantment source" (Weaver of Harmony): only
-      // the kinds the text names (a triggered ability is a stack item with `trigger`), and only from a source of that card
-      // type (its characteristics now, or as it last existed if it has left the battlefield: its def).
-      const tw = String((e.target && e.target.object && e.target.object.text) || e.text || '');
-      const kindOk = x => (/activated or triggered|triggered or activated/i.test(tw) ? true : /\btriggered ability\b/i.test(tw) ? !!x.trigger : /\bactivated ability\b/i.test(tw) ? !x.trigger : true);
-      const fromM = /\bfrom an? (artifact|enchantment|creature|land|planeswalker) source\b/i.exec(tw);
-      const srcOk = x => !fromM || !!(x.src && x.src.def && x.src.def.types && x.src.def.types.has(fromM[1].toLowerCase()));
-      const cands = () => T0.stack.slice().reverse().filter(x => x.kind === 'ability' && x.g === g && !x.copy && !x.manaAbility && x.src !== ctx.src && x.ctx !== ctx && (x.effs || []).length && !(x.effs || []).some(z => z.op === 'copy_spell') && kindOk(x) && srcOk(x));
-      const newest = () => cands()[0];
-      // "Copy target triggered ability you control" (Strionic Resonator): the ability is chosen as this goes on the stack.
-      const aimedA = isTargeted(e) && /\btarget\b[^.]*\bability\b/i.test(e.text || '');
-      if (ctx.announcing && !aimedA) return false;
-      const it = aimedA ? chosen(g, e, ctx, () => { const cs = cands(); return (cs.length > 1 && g.pilot.chooseCopyAbility ? [g.pilot.chooseCopyAbility(g, cs, ctx.src)] : cs.slice(0, 1)).filter(Boolean); })[0] : newest();
-      if (ctx.announcing || !it) return false;
-      if (aimedA && T0.stack.indexOf(it) < 0) return false;      // its target has left the stack (resolved, countered): nothing to copy
-      g.note(`    copy ${it.label}'s ability`);
-      const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null });
-      announce(g, it.effs, c2);
-      g.becameTargets(g.aimedBy(c2), null, c2);
-      T0.push({ kind: 'ability', g, src: it.src, label: it.label + ' (copy)', effs: it.effs, ctx: c2, copy: true, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
-      return true;
+    const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
+    if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
+    // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter): the
+    // card exiled with this permanent; the copy is cast (a cast: cast triggers, storm count), and ceases to exist when it
+    // leaves the stack (Game#castCopyOf). Whether to cast it is asked there (pilot.mayCast).
+    if (rd.form === 'cast_copy') {
+      if (ctx.announcing || !ctx.src) return false;
+      const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
+      const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
+      if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
+      return g.castCopyOf(card, ctx.src.def.name);
     }
-    let orig = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
-    // "Copy it" for a spell that has already left the stack: nothing to copy (not the next spell down).
-    if (!orig && ctx.evt && ctx.evt.obj && ctx.evt.event === 'cast_spell') return false;
-    // "Exile … card from your graveyard. Copy it, and you may cast the copy" (Mizzix's Mastery): "it" is the exiled card, cast by the next clause — never the spell on the stack.
-    if (!orig && /^copy (it|that card|them)\b/i.test(String(e.text || '').trim()) && ctx.last && ctx.last.some(o => o.zone === 'exile' || o.zone === 'graveyard')) return false;
+    if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
     const T = g.table;
-    // A spell copying "target instant or sorcery spell" with no trigger to name it: the newest other spell of ours that is not
-    // itself a copier (a copy of Reverberate aims where Reverberate aimed, never at Reverberate — that chain never ends).
-    // "Copy target instant or sorcery spell": the spell is chosen as this is cast or goes on the stack.
-    // (the data may keep only part of the sentence as the effect's text — Double Major's is "except it isn't legendary …" —
-    // then the target's own object says it is a spell)
-    const aimedS = !orig && !!T && isTargeted(e) && (/\btarget\b[^.]*\bspell\b/i.test(e.text || '') || (!/\btarget\b/i.test(e.text || '') && ((e.target.object && e.target.object.types) || []).includes('spell')));
-    if (ctx.announcing && !aimedS) return false;
-    if (aimedS) {
-      // The spell's kind is the target's own words: "target creature spell" (Double Major) is a permanent spell, "target
-      // instant or sorcery spell" is not, "target spell" is either.
-      const kindOk = o => copySpellKindOk(e, at, o);
-      const pick = () => {
-        const cs = T.stack.slice().reverse().filter(x => x.kind === 'spell' && x.g === g && x.obj && kindOk(x.obj) && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell'));
-        const x = cs.length > 1 && g.pilot.chooseCopySpell ? g.pilot.chooseCopySpell(g, cs, ctx.src) : cs[0];
+    if (!T && rd.src === 'target') return false;
+    const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g);
+    let items = [];
+    if (rd.src === 'target') {
+      // chosen as it goes on the stack (601.2c); a copy of a spell may be copied too (the AI prefers the spell itself, and
+      // never a copier: a chain of copies of copiers never ends)
+      const picks = chosen(g, e, ctx, () => {
+        const cs = T.stack.slice().reverse().filter(fits);
+        if (rd.nTargets === 'any') return g.pilot.chooseCopySpells ? g.pilot.chooseCopySpells(g, cs, ctx.src) : cs.filter(x => x.g === g && !x.copy);
+        const sp = cs.filter(x => x.kind === 'spell'), ab = cs.filter(x => x.kind === 'ability');
+        const x = sp.length && g.pilot.chooseCopySpell ? g.pilot.chooseCopySpell(g, sp, ctx.src) : ab.length && g.pilot.chooseCopyAbility ? g.pilot.chooseCopyAbility(g, ab, ctx.src) : (sp[0] || ab[0]);
         return x && cs.includes(x) ? [x] : [];
-      };
-      const [pi] = chosen(g, e, ctx, pick);
+      });
       if (ctx.announcing) return false;
-      if (ctx.announced && ctx.announced.has(e)) { if (!pi) return false; orig = pi.obj; }
+      items = picks.filter(fits);
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
+      else if (rd.src === 'evt') {
+        const ev = ctx.evt || {};
+        // (no table, no stack: a goldfish game's spell being cast is the event's object, still on the stack)
+        let it = !T ? (ev.obj && ev.obj.zone === 'stack' ? { kind: 'spell', g, obj: ev.obj, ctx: {} } : null) : T.stack.find(x => (ev.obj && x.obj === ev.obj && x.kind === 'spell') || (ev.itemCtx && x.ctx === ev.itemCtx));
+        // an ability just activated (Rings of Brighthearth, Illusionist's Bracers): the newest ability of that source on the stack
+        if (!it && rd.abilities && T) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj) && x.ctx !== ctx);
+        if (it && cpFits(Object.assign({}, rd, { ctl: null }), it, g)) items = [it];
+      }
     }
-    if (!orig && T && !(ctx.announced && ctx.announced.has(e))) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); orig = it && it.obj; }
-    if (!orig || orig === ctx.src) return false;
-    if (/instant or sorcery spell/i.test(at) && orig.def.isPermanent) return false;
-    const d = copyFace(orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def);
-    // "…for each other creature you control that the spell could target. Each copy targets a different one."
-    let aims = [null];
-    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes at a real table
-    // Thousand-Year Storm: "for each other instant and sorcery spell you've cast before it this turn" (the count over the
-    // stack read every instant and sorcery anywhere, and copied 300 times).
-    else if (/for each other instant (?:and|or) sorcery spells? you'?ve cast before it this turn/i.test(at)) { const n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1); if (!n) return false; aims = Array(Math.min(n, capOf(g, 'spellCopies', MAX_SPELL_COPIES))).fill(null); }
-    else { const n = F.quantity(g, e.n, ctx, 1); const capN = capOf(g, 'spellCopies', MAX_SPELL_COPIES); if (n > capN) g.skip(cardName(ctx), 'spell copies capped at ' + capN); aims = Array(Math.min(n || 1, capN)).fill(null); }
-    if (!aims.length) return false;
-    // Twinning Staff: "If you would copy a spell one or more times, instead copy it that many times plus an additional time."
-    { const k = g.bf.filter(o => !o.neutered && (o.def._twin !== undefined ? o.def._twin : (o.def._twin = /if you would copy a spell one or more times, instead copy it that many times plus an additional time/i.test(o.def.text || '')))).length;
-      for (let i = 0; i < k; i++) aims.push(null); }
-    const origItem = T && T.stack.find(x => x.obj === orig);
-    // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
-    if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }
-    if ((g._copyN += aims.length) > 300) { if (g._copyN - aims.length <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
-    // A copy of a permanent spell is a spell on the stack too; it becomes a token as it resolves (707.10, 608.3f). "Except
-    // it isn't legendary [if the spell is legendary]" is part of what the copy is (707.9b).
-    if (d.isPermanent && origItem) {
-      const notLeg = /\bexcept (?:it )?(?:isn'?t|is not) legendary\b/i.test(at);
-      return copyStackSpell(g, origItem, aims.length, null, notLeg ? { tokenDef: cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) } : undefined);
+    if (!items.length) return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'copy ' + items.map(x => (x.obj ? x.obj.def.name : x.label || 'that ability')).join(', '))) return false;
+    if (rd.once && ctx.src) { const key = T ? T.turnId() : g.turnKey; if (ctx.src.copyOnce === key) return false; ctx.src.copyOnce = key; }
+    let aims = null, n;
+    if (rd.n.k === 'fixed') n = rd.n.n;
+    else if (rd.n.k === 'commander') n = g.you.commanderCasts || 0;
+    else if (rd.n.k === 'storm_before') n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1);
+    else if (rd.n.k === 'per_creature') {
+      // one copy for each other creature you control the spell could target, each copy aimed at a different one
+      const it = items[0];
+      aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o) && legalTarget(g, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      n = aims.length;
+    } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
+    if (!n) return false;
+    let any = false;
+    for (const it of items) {
+      if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
+      const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [g];
+      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims }) || any;
     }
-    g.note(`    copy ${d.name}${aims.length > 1 ? ' ×' + aims.length : ''}`);
-    for (const aim of aims) {
-      if (d.isPermanent) { g.createToken(d, {}); continue; }
-      const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
-      if (orig && orig.kicked) shadow.kicked = orig.kicked;
-      if (orig && orig.bargained) shadow.bargained = true;   // …and bargained (702.166b)   // a copy copies the choices made casting it: kicked (707.10)
-      const cctx = { src: shadow, x: origItem ? origItem.ctx.x : ctx.x, spell: true, want: aim || (origItem && origItem.ctx.want) || null, aim: origItem ? origItem.ctx.aim : null };
-      const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
-      if (T) {
-        g.wantTarget = cctx.want; for (const rec of d.statics) announce(g, rec.a.effects, cctx); g.wantTarget = null;
-        g.becameTargets(g.aimedBy(cctx), shadow, cctx);   // a copy's targets are chosen too (707.10c)
-        T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
-      } else runIt();
-      // "Whenever you cast or copy an instant or sorcery spell" (magecraft, Ral): the copy is an event of its own.
-      g.emit('cast_spell', { obj: shadow, copy: true, from: 'copy', targets: [] });
-    }
-    // "Whenever you copy an instant spell, …" (Kalamax).
-    if (!d.isPermanent) for (const o of g.bf.slice()) for (const rec of o.def.triggers) {
-      const m = /^whenever you copy an? (instant |instant or sorcery )?spell$/i.exec(String((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim());
-      if (!m || (m[1] && /^instant $/i.test(m[1]) && !d.types.has('instant'))) continue;
-      g.note(`  ↳ ${o.def.name} triggers (copy)`);
-      for (let i = 0; i < aims.length; i++) run(g, rec.a.effects, { src: o, trigger: true, abilityText: rec.a.text || '' });
-    }
-    return true;
+    return any;
   },
+
   /**
    * Awaken N (702.113a), cast for its awaken cost: N +1/+1 counters on target land you control, and it becomes a 0/0
    * Elemental creature with haste that is still a land — for good (no duration). The land is chosen as the spell is cast.
@@ -4730,7 +4910,7 @@ function exileBy(g, e, ctx, rd) {
     case 'spell': {
       // "Exile target spell": chosen as counter_spell chooses a spell; on resolution the card leaves the stack for exile.
       // Not a counter (701.6): a spell that can't be countered is still exiled, and "if countered" never applies.
-      if (ctx.announcing) return OPS.counter_spell(g, e, ctx);
+      if (ctx.announcing) return announceStackSpell(g, e, ctx);
       const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null, T = g.table;
       if (!T || !item || T.stack.indexOf(item) < 0 || item.kind !== 'spell' || !item.obj) return false;
       T.stack.splice(T.stack.indexOf(item), 1);
@@ -6672,10 +6852,10 @@ function runList(g, list, ctx) {
     if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
     // A tax an opponent may pay to stop this: let them decide.
-    const tax = !(e.rd && e.rd.condRead) && oppTax(g, e, ctx);     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)
+    const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : !(e.rd && e.rd.condRead) && oppTax(g, e, ctx);     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
     if (tax) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
-      const aimed = e.op === 'counter_spell' && ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0];
+      const aimed = e.op === 'counter_spell' && (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0] || (g.table && csEventItem(g.table, ctx)));
       if (e.op === 'counter_spell' && (!aimed || !g.table || g.table.stack.indexOf(aimed) < 0)) { ctx.prevDid = false; continue; }
       const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || null;
       if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
@@ -6914,28 +7094,17 @@ function runList(g, list, ctx) {
     // instead of into that player's graveyard" (Memory Lapse, Dissipate, Remand): the countered card goes there rather than the
     // graveyard. Anything else the clause says ("then you may cast it", "its controller may put a creature card …") runs with
     // the countered card as "it".
+    // the same clause as an effect of its own (Lapse of Certainty): the counter already sent the card there
+    if (e.rdCtr && !e.condition) { ctx.prevDid = !!ctx.countered; continue; }
+    // "If you do, you may cast the copy …" after "copy the exiled card" (read/copy_spell.js rdDone): the copy op cast it
+    if (e.rdDone) continue;
     if (e.condition && !!RB.flow(e.condition, 28)) {
       const k = ctx.countered;
       if (ctx.announcing || !k) { ctx.prevDid = false; continue; }
-      const sub = e.op === 'branch' && (e.sub || e.subs || []), ops = sub && sub.length ? sub : [Object.assign({}, e, { op: e.op === 'branch' ? 'noop' : e.op, condition: null })], rest = [];
-      for (const s of ops) {
-        const t = String(s.text || (ops.length === 1 && e.text) || '');
-        if (!/\binstead\b/i.test(t)) { rest.push(s); continue; }
-        const o = k.obj, owner = k.g;
-        if (o.zone !== 'graveyard') continue;                       // a commander its owner sent to the command zone
-        let to = null, bottom = false;
-        const sr = s.op === 'tuck' || s.op === 'bounce' ? rdP20(s, ctx) : null;     // P20: a tuck's / a bounce's destination is read (read/tuck.js, read/bounce.js)
-        if (sr && s.op === 'bounce') to = 'hand';
-        else if (sr && s.op === 'tuck') { to = sr.pos ? 'library' : null; bottom = sr.pos === 'bottom' || ((sr.pos === 'choice') && !(g.pilot.tuckOnTop ? g.pilot.tuckOnTop(g, o, owner) : owner === g)); }
-        else if (/\bexile\b/i.test(t)) to = 'exile';
-        else if (/\bhand\b/i.test(t)) to = 'hand';
-        else if (/top or bottom/i.test(t)) { to = 'library'; bottom = !(g.pilot.tuckOnTop ? g.pilot.tuckOnTop(g, o, owner) : owner === g); }   // your choice
-        else if (/\bbottom\b/i.test(t)) { to = 'library'; bottom = true; }
-        else if (/\btop\b/i.test(t)) to = 'library';
-        if (!to) { g.skip(cardName(ctx), 'condition: if that spell is countered this way, ' + t.slice(0, 60)); continue; }
-        owner.move(o, to, { bottom });
-        owner.note(`    ${o.def.name} goes to ${to === 'library' ? (bottom ? 'the bottom of ' : 'the top of ') + 'its owner\'s library' : to === 'hand' ? 'its owner\'s hand' : 'exile'} instead`);
-      }
+      // the "… instead" clauses (rdCtr) were the counter's destination (read/counter_spell.js rd.dest: Table#counter sent the
+      // card there); the rest run with the countered card as "it"
+      const sub = e.op === 'branch' && (e.sub || e.subs || []);
+      const rest = (sub && sub.length ? sub : [e]).filter(s => !s.rdCtr).map(s => (s === e ? Object.assign({}, e, { op: e.op === 'branch' ? 'noop' : e.op, condition: null }) : s));
       ctx.last = [k.obj];
       if (rest.length) run(g, rest, Object.assign(ctx, { prevDid: undefined }));
       ctx.prevDid = true; any = true; continue;
@@ -7500,4 +7669,4 @@ for (const op of Object.keys(OPS)) {
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
 }
-module.exports = { legalModes, hexFromBlocks, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

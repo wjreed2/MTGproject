@@ -2202,8 +2202,21 @@ function makePilot(options) {
     },
     /** "Copy target activated or triggered ability you control" (Weaver of Harmony): the newest one (the one just put there). */
     chooseCopyAbility(g, items) { return items[0] || null; },
-    /** "Copy target [creature / instant or sorcery] spell you control" (Double Major, Twinning Staff): the newest one (the one just cast). */
-    chooseCopySpell(g, items) { return items[0] || null; },
+    /**
+     * "Copy target [creature / instant or sorcery] spell [you control]" (Double Major, Reverberate): our own newest spell that
+     * is not itself a copier or a copy, else another player's (a copy of their spell is ours, with targets of our choosing).
+     */
+    chooseCopySpell(g, items) {
+      const copier = it => (it.effs || []).some(z => z.op === 'copy_spell');
+      const rank = it => (it.g === g ? 0 : 2) + (copier(it) ? 4 : 0) + (it.copy ? 1 : 0);
+      return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || a.i - b.i)[0]?.it || null;
+    },
+    /**
+     * A copy "may choose new targets" (707.10c): choose them again — the AI's own choosers then aim at what suits it (never at
+     * its own things for a harmful effect: chooseEnemyTargets), spread over targets not yet aimed at; anything it finds no
+     * other target for keeps the original's.
+     */
+    chooseNewTargets(g, item, copy, ctx) { return true; },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       const theirs = items.filter(it => it.g !== g);
@@ -2641,7 +2654,7 @@ function makePilot(options) {
       let best = null;
       for (const o of g.you.hand) {
         const ce = counterEffect(o.def);
-        if (!ce || !(spellFits(ce.target && ce.target.object, spell, item, g) || giftCounterFits(o.def, spell, item, g))) continue;
+        if (!ce || !((ce.op === 'counter_spell' ? effects.counterLands(ce, item, g) : spellFits(ce.target && ce.target.object, spell, item, g)) || giftCounterFits(o.def, spell, item, g))) continue;   // (a counter's reading: read/counter_spell.js)
         const info = g.castable(o, 'hand');
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
