@@ -20,7 +20,9 @@ const quantityOf = (e, words) => {
   let w = words.trim(), plus = 0;
   const pm = /^(\d+|[a-z]+) plus (.+)$/.exec(w);
   if (pm && (NUM[pm[1]] || /^\d+$/.test(pm[1]))) { plus = NUM[pm[1]] || +pm[1]; w = pm[2]; }
-  const q = e.n && (e.n.kind === 'count' || e.n.kind === 'variable' || e.n.kind === 'devotion') && !plus ? e.n : { kind: 'variable', formula: w };
+  // (a count the card data gave only words for is those words: "card types among cards in all graveyards")
+  const wordsOnly = e.n && e.n.kind === 'count' && e.n.of && Object.keys(e.n.of).every(k => k === 'text');
+  const q = e.n && (e.n.kind === 'count' || e.n.kind === 'variable' || e.n.kind === 'devotion') && !plus && !wordsOnly ? e.n : { kind: 'variable', formula: w };
   return { q, plus };
 };
 
@@ -41,12 +43,16 @@ function early(e, a, def) {
     for (const line of String(a.text || '').replace(/\([^)]*\)/g, ' ').split(/\n+/)) {
       let c = lc(line).replace(/\s+/g, ' ').trim();
       if (nm) { c = c.split(nm).join('~'); const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 2 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?='s)", 'g'), '~'); }
+      // "Ashaya's power …" on a card whose name holds that word: the card (its short name, however the name is written)
+      { const pm = /^((?:[a-z' ,-]+? — )?)([a-z][a-z -]*?)'s (?=power |toughness )/.exec(c); if (pm && nm && pm[2] !== '~' && nm.split(/[ ,]+/).includes(pm[2])) c = pm[1] + "~'s " + c.slice(pm[0].length); }
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;
       const { q, plus } = quantityOf(e, m[2]);
       const both = /^power and/.test(m[1]), pOnly = /^power is/.test(m[1]), goyf = /and its toughness is equal to that number/.test(c);
       const tPlus = goyf ? (m[3] ? (NUM[m[3]] || +m[3] || 0) : 0) : 0;
+      // an amount the game has no way to count is not read (the tail: the quantity it needs)
+      if (!require('../filter').countable(q)) { put(e, { unread: 'counted amount not read: ' + String(q.formula || (q.of && q.of.text) || m[2]).slice(0, 100), _t: t }); return true; }
       const rd = { form: 'cda', p: both || pOnly ? q : null, t: both || goyf ? q : !pOnly ? q : null, plus, tPlus, _t: t };
       put(e, rd);
       return true;

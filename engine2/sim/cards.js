@@ -202,6 +202,8 @@ function buildDef(entry) {
     // A transforming card's back face has no mana cost; its mana value is the front face's (712.8e), on the stack
     // (cast transformed: disturb) and on the battlefield alike.
     if (def.layout === 'transform') back.mv = def.mv;
+    // the back face's printed power and toughness are the card row's (the card data's own figure is not always the printed one)
+    { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && back.hasPT && f2 && /^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }
     def.backDef = back;
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
     if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
@@ -215,6 +217,10 @@ function buildDef(entry) {
   if (face && def.otherFaces.length && def.layout === 'flip' && !entry.isBack) {
     const fl = buildDef({ name: def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (flipped)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     fl.isFlip = true; fl.frontName = entry.name; fl.layout = 'flip'; fl.mv = def.mv; fl.colors = def.colors; fl.cost = def.cost; fl.backDef = null;
+    // its printed power and toughness: the card data's second face (Scryfall), which the extraction does not always carry
+    { let fs = row.faces_json; if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { fs = null; } }
+      const f2 = Array.isArray(fs) ? fs[1] : null;
+      if (f2 && /^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { fl.basePower = +f2.power; fl.baseToughness = +f2.toughness; fl.hasPT = true; } }
     def.flipDef = fl;
   }
   if (face && def.otherFaces.length && def.layout === 'prepare' && !entry.isBack) {

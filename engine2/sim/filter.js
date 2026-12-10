@@ -562,6 +562,8 @@ function quantity(g, n, ctx, dflt) {
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
   // Moraug: "+1/+0 for each time it has attacked this turn" — the creature being pumped.
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
+  // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
+  { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
@@ -783,6 +785,8 @@ function subsOf(g, obj) {
   const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
   const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
+  // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
+  if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
   return ex.length ? base.concat(ex) : base;
 }
 function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
@@ -1347,4 +1351,18 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+/**
+ * Can `quantity` work this amount out at all? Asked by a reader (read/set_pt.js) for a size that is counted, so that an
+ * amount with no reading marks its effect unread. The amount is tried on a stand-in game where every list is empty and
+ * every question answers: an amount `quantity` knows comes back as some value; one it does not comes back as nothing.
+ * An error while trying counts as known (the stand-in, not the amount, fell short).
+ */
+function countable(q) {
+  if (!q) return false;
+  const arr = []; const any = () => new Proxy(function () {}, {
+    get: (t, k) => (k === Symbol.iterator ? arr[Symbol.iterator].bind(arr) : k === Symbol.toPrimitive ? () => 0 : k === 'length' || k === 'size' ? 0 : typeof arr[k] === 'function' ? arr[k].bind(arr) : any()),
+    apply: () => any(), has: () => false,
+  });
+  try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
+}
+module.exports = { countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };

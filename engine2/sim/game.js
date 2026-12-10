@@ -225,13 +225,11 @@ class Game {
       const a = rec.a;
       if (!this.active(src, rec)) continue;
       if (src.zone !== 'battlefield' && !src.emblem && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
-      // "Enchanted creature loses all abilities and is a blue Frog creature …" (blank.js): what the enchanted permanent is
-      // while this is attached is its def (Game#_chars credits the sentence when it reads that permanent).
-      if (rec.blank && (src.def.blankAura || src.def.blankStatic)) { if (COV.COV.on) COV.staticListed(src, rec, this); continue; }
       const n0 = out.length;
       try {
       const sibCond = (a.effects || []).map(x => x.condition).find(Boolean);
       for (let e of a.effects || []) {
+        if (e.inShape) continue;                                 // part of what a permanent is made (layers.js has it)
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
         if (!e.condition && sibCond && e.duration === 'while_condition' && /^during your turn\b/i.test(sibCond.text || '')) e = Object.assign({}, e, { condition: sibCond });
         let filter = a.applies_to || (e.target && e.target.object) || null;
@@ -500,7 +498,7 @@ class Game {
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
     if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
-    if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
+    if (d.otherFaces.length && !d.backDef && !d.prepDef && !d.flipDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
@@ -539,7 +537,6 @@ class Game {
     if ((d.triggers.some(r => !r.keyword && (r.a.trigger.event === 'block' || r.a.trigger.event === 'becomes_blocked')) || ['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
-      if (rec.blank && d.blankStatic && d.blankStatic.rec === rec) continue;   // blank.js: tokens you control lose all abilities and are N/N
       for (const e of rec.a.effects || []) {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {
@@ -629,6 +626,8 @@ class Game {
           else if (k.kind === 'attack_trigger_extra') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1;
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
           else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));      // (read/grant_ability.js: a land type filed as an ability grant)
+          else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
@@ -2354,8 +2353,12 @@ class Game {
     while (this.queue.length && !this.over) {
       if (++n > MAX_TRIGGERS_PER_FLUSH) { this.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS_PER_FLUSH + ' triggers in a row — a loop the sim does not resolve)'); this.queue.length = 0; break; }
       const q = this.queue.shift();
+      // 701.28f: how often each waiting trigger's source had transformed when it triggered (the ones still waiting triggered
+      // before this one resolves; effects.js transform_flip compares)
+      if (q.tfAt == null && q.src) q.tfAt = q.src.tfCount || 0;
+      for (const w of this.queue) if (w.tfAt == null && w.src) w.tfAt = w.src.tfCount || 0;
       const ctx = this._triggerCtx(q);
-      if (ctx) this._resolveTrigger(q, ctx);
+      if (ctx) { ctx.tfAt = q.tfAt; this._resolveTrigger(q, ctx); }
     }
     this.sba();
   }
@@ -5682,6 +5685,9 @@ class Game {
     this.note(`    transforms into ${obj.def.frontName && obj.shape ? obj.shape.def0.name : obj.def.name}`);
     this.audit(obj);
     this.emit('transforms', { obj });
+    // "Whenever this creature enters or transforms into Huntmaster of the Fells": the face now up has an enters trigger that
+    // says it fires on this too (read/transform_flip.js: trigger.rdOrTransforms)
+    for (const rec of obj.def.triggers || []) if (rec.a && rec.a.trigger && rec.a.trigger.rdOrTransforms && !(obj.blank)) h.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'transforms' } });
     return true;
   }
   /**

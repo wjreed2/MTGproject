@@ -100,8 +100,9 @@ function read(e, a, def) {
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e), form: 'plain' };
   const param = norm(e.keyword_param);
   const who = e.target && e.target.who, f = e.target && e.target.object;
-  // "Enchanted creature loses all abilities and is a …" (Witness Protection): blank.js swaps the host's def (def.blankAura)
-  if (!raw && def && (def.blankAura || def.blankStatic) && /\bloses all abilities\b/i.test(text || at)) { rd.form = 'read_elsewhere'; rd.where = 'blank.js'; return (e.rd = rd); }
+  // "Enchanted creature loses all abilities and is a …" (Witness Protection) filed here with no keyword: the change of what the
+  // permanent is has it (read/change_type.js marks this effect `inShape`; layers.js applies it)
+  if (!raw && e.inShape) { rd.form = 'read_elsewhere'; rd.where = 'layers.js'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
   // "gains your choice of …" (Gideon Blackblade, Wingnut, Jodah's Avenger): a choice of keyword, not modelled
   // "gains your choice of vigilance, lifelink, or indestructible" (Gideon Blackblade, Wingnut, Jodah's Avenger): `choice`

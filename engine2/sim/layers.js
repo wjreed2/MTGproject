@@ -33,7 +33,7 @@ function live(h, o, fx) {
 
 const typeOf = (d, t) => d.types.has(t);
 /** A filter's own words this module checks itself (the rest is filter.js's). */
-function fits(h, ent, src, o, base) {
+function fits(h, ent, src, o, baseOf) {
   const sc = ent.rd.scope;
   if (sc.k === 'self') return o === src;
   if (sc.k === 'host') return src.attachedTo === o;
@@ -43,9 +43,11 @@ function fits(h, ent, src, o, base) {
   if (sc.whose === 'you' && oh !== sh) return false;
   if (sc.whose === 'opp' && oh === sh) return false;
   const f = Object.assign({}, sc.filter, { controller: null, all: null, other: null });
+  const base = baseOf();
   if (f.nonbasic) { if (base.supertypes.has('basic')) return false; delete f.nonbasic; }
   if (f.nonland) { if (base.types.has('land')) return false; delete f.nonland; }
-  // what it was before this effect touched it (an artifact made a creature is still "each noncreature artifact")
+  // what it is as this effect starts to apply (613.6): never with the effect's own change on it (an artifact made a creature
+  // is still "each noncreature artifact")
   const d1 = o.def; o.def = base;
   try { return require('./filter').matches(oh, f, o, src); } finally { o.def = d1; }
 }
@@ -53,19 +55,33 @@ function fits(h, ent, src, o, base) {
 /** Every shape effect on permanent `o` (controlled by `h`) right now, in timestamp order. */
 /** The permanents at the table whose static abilities change what others are. */
 function sources(h) { const out = []; for (const sg of h.table ? h.table.games : [h]) for (const src of sg.bf) if (src.def.rdShape) out.push(src); return out; }
+/** Does this effect say what type, subtype or supertype a permanent is (613.1d)? */
+const typeLayer = sp => !!(sp.types || sp.subs || sp.subs2 || sp.everyCreature || sp.loseTypes || sp.loseOtherTypes || sp.loseCreatureTypes || sp.loseLandTypes || sp.supers || sp.landSet);
 function collect(h, o, base, srcs) {
   const out = [];
   if (o.fx) { o.fx = o.fx.filter(x => live(h, o, x)); if (!o.fx.length) o.fx = null; else for (const x of o.fx) out.push({ ts: x.ts, sp: x.sp, src: x.src || null, fx: x }); }
+  const cands = [];
   for (const src of srcs || sources(h)) {
     const list = src.def.rdShape, sg = src.home || h;
     if (!list || src.zone !== 'battlefield' || src.phasedOut || src.faceDown) continue;
     for (const ent of list) {
       if (sg.active && !sg.active(src, ent.rec)) continue;
-      if (!fits(sg, ent, src, o, base)) continue;
-      if (ent.cond) { let ok; const d1 = o.def; try { ok = require('./filter').condition(sg, ent.cond, { src, obj: o }); } finally { o.def = d1; } if (ok !== true) { if (ok == null) sg.skip(src.def.frontName || src.def.name, ent.e.op + ': condition not read: ' + (ent.cond.text || '(no words)')); continue; } }
-      out.push({ ts: src.ts || 0, sp: ent.rd.sp, src, ent });
+      cands.push({ ts: src.ts || 0, sp: ent.rd.sp, src, ent, sg });
     }
   }
+  if (!cands.length) return out.sort((a, b) => a.ts - b.ts);
+  cands.sort((a, b) => a.ts - b.ts);
+  // Whom a static ability's effect applies to is settled as it starts to apply (613.6): a type-changing one sees the type
+  // changes with an earlier timestamp; one of a later layer (colour, abilities, size) sees every type change (613.1d first).
+  const stage = list => (list.length ? defFor(base, compute(base, list.slice().sort((a, b) => a.ts - b.ts))) : base);
+  const test = (c, baseOf) => {
+    if (!fits(c.sg, c.ent, c.src, o, baseOf)) return false;
+    if (c.ent.cond) { let ok; const d1 = o.def; try { ok = require('./filter').condition(c.sg, c.ent.cond, { src: c.src, obj: o }); } finally { o.def = d1; } if (ok !== true) { if (ok == null) c.sg.skip(c.src.def.frontName || c.src.def.name, c.ent.e.op + ': condition not read: ' + (c.ent.cond.text || '(no words)')); return false; } }
+    return true;
+  };
+  for (const c of cands) if (typeLayer(c.sp) && test(c, () => stage(out.filter(x => typeLayer(x.sp) && x.ts <= c.ts)))) out.push(c);
+  let d4 = null; const after = () => d4 || (d4 = stage(out.filter(x => typeLayer(x.sp))));
+  for (const c of cands) if (!typeLayer(c.sp) && test(c, after)) out.push(c);
   return out.sort((a, b) => a.ts - b.ts);
 }
 

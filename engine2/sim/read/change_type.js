@@ -53,8 +53,9 @@ function sentences(text) {
 const VERB = /\b(becomes?|is|are|isn't|aren't|loses?|gains?|has|have)\b/;
 const SHAPE_HINT = /\b(becomes?\b|(?:is|are)(?: also)? (?:an?|the|every|all|colorless|white|blue|black|red|green|legendary|snow|\d+\/\d+)\b|isn't an?\b|aren't\b|loses? all\b|gains? all creature types|base (?:power|toughness)|(?:is|are)(?: each)? (?:[a-z-]+s?|[a-z-]+ [a-z-]+s?) in addition\b|, not an? )/;
 
+const NOT_A_TYPE = new Set(('as long you control more three or of that this it its with if on in to for from by at than less any other your their his her has have is are be been was were not no one two four five six seven eight nine ten number equal until end turn when while where counter counters token tokens permanent permanents card cards spell spells player players opponent opponents target power toughness base instead then also still who which whose into onto under over only may can cant get gets gain gains lose loses during put puts mana value color colors type types ability abilities').split(' '));
 /** One description: "a 3/2 blue and black Elemental creature", "Mountains", "a colorless Forest land". */
-function describe(words, known) {
+function describe(words, known, caps) {
   const d = { types: [], subs: [], supers: [], colors: null, pt: null }; let guessed = false;
   for (let w of words) {
     if (!w || /^(an?|and|the|or|also|each)$/.test(w)) continue;
@@ -65,9 +66,11 @@ function describe(words, known) {
     if (SUPERS[w]) { d.supers.push(w); continue; }
     if (CARD_TYPES[w]) { d.types.push(w.replace(/s$/, '')); continue; }
     if (!/^[a-z][a-z'-]*$/.test(w)) return null;
+    if (NOT_A_TYPE.has(w)) return null;                                   // a word of the sentence, not of a type line
     const s = singular(w, known);
     if (known && !known.has(s) && !LAND_SUBS.has(s) && !ART_SUBS.has(s) && !ENCH_SUBS.has(s)) return null;   // not a type the card data names: not ours to guess
-    if (!known && !LAND_SUBS.has(s) && !ART_SUBS.has(s) && !ENCH_SUBS.has(s)) guessed = true;
+    // a type the card data does not list: taken only when the card prints it as a type word (capitalised inside the sentence)
+    if (!known && !LAND_SUBS.has(s) && !ART_SUBS.has(s) && !ENCH_SUBS.has(s) && !(caps && (caps.has(w) || caps.has(s)))) guessed = true;
     d.subs.push(s);
   }
   if (guessed && !d.types.length && !d.pt) return null;                 // a bare unknown word ("is goaded") is not a type
@@ -152,6 +155,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   // "target attacking Vampire that isn't a Demon becomes …": the subject's own "isn't" is the filter's (the card data has it)
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
+  // "… is a 5/5 Golem artifact creature as long as you control three or more artifacts": the condition at the end
+  c = c.replace(/ ((?:for )?as long as (?!it has an? [a-z0-9+\-\/]+ counter on it|that [a-z]+ has an? [a-z0-9+\-\/]+ counter on it|this [a-z]+ remains on the battlefield|~ remains on the battlefield|you control (?:this [a-z]+|~)$)[^,.]+)$/, (m, x) => { lead = lead || x.replace(/^for /, ''); return ''; });
   c = c.replace(/^(until end of turn|until your next turn|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
   if (/^(as long as|during)/.test(lead) && !(e && e.condition)) return null;          // a condition the data did not keep
   const b = (e && e.becomes) || {};
@@ -189,7 +194,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (dm) {
     const words = dm[2].trim().split(/\s+/);
     if (/^(the )?chosen (type|basic land type|color)$/.test(dm[2].trim()) || /^the (basic land |creature )?type of your choice$/.test(dm[2].trim())) return null;   // a choice held elsewhere
-    const d = describe(words, known.size ? known : null);
+    const caps = new Set((String(c0).replace(/^[^a-z]*[A-Z][a-z'-]*/, ' ').match(/(?<![.!:] )(?<=\s)[A-Z][a-z'-]+/g) || []).map(lc));
+    const d = describe(words, known.size ? known : null, caps);
     if (d) {
       touched = true;
       const retain = addition || still || (d.types.includes('artifact') && d.types.includes('creature'));
@@ -206,7 +212,8 @@ function readClause(c0, quotes, e, a, def, whole) {
       if (d.pt) sp.pt = d.pt;
       rest = rest.replace(dm[0], ' ');
     } else if (!touched) return null;
-    else if (!/^(?:is|are) (?:goaded|tapped)/.test(dm[0])) { /* a predicate that is another effect's ("is goaded") */ }
+    else if (!/^(?:is|are) (?:goaded|tapped|attacking|blocking|untapped|enchanted|equipped)\b/.test(dm[0])) return null;      // a description this does not understand: the sentence is not read
+    /* ("is goaded", "is tapped": a predicate that is another effect's) */
   }
   if (!touched) return null;
   // "with haste", "with trample and haste", "with Q0"
@@ -225,7 +232,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (sp.quoted && sp.loseAbilities) { const q = sp.quoted.filter(x => !/^\{t\}: add \{c\}\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.mana = ['C']; sp.quoted = q.length ? q : null; }
   if (sp.quoted && !sp.quoted.length) sp.quoted = null;
   // a land type set without "in addition" (305.7): the land's other land types and its abilities go
-  if (sp.subs && sp.subs.set && sp.subs.kind === 'land' && !sp.types) sp.landSet = true;
+  if (sp.subs && sp.subs.set && sp.subs.kind === 'land' && sp.subs.set.some(x => BASIC.includes(x))) sp.landSet = true;
   if (sp.kwUnread) return null;
   if (sp.pt && (sp.pt.p === 'x' || sp.pt.t === 'x') && whereX) { const q = { q: whereX }; if (sp.pt.p === 'x') sp.pt.p = q; if (sp.pt.t === 'x') sp.pt.t = q; }
   else if (whereX) return null;
@@ -281,14 +288,29 @@ function readAbility(a, def) {
     const order = [];
     if (ownS) { const key = ownS.replace(/\s+/g, ' ').slice(0, 40); sents.forEach((s, i) => { if (lc(s).replace(/\s+/g, ' ').includes(key)) order.push(i); }); }
     sents.forEach((s, i) => { if (!order.includes(i) && VERB.test(lc(s)) && !/^(it|they|that)('s|'re| is| are) still\b/i.test(s)) order.push(i); });
+    // "The same is true for creature spells you control and creature cards you own that aren't on the battlefield": the cards
+    // elsewhere, said of the change the sentence before makes. Read where that change is "every creature type" (the field
+    // rdOffCreatures; filter.js gives those cards the types); any other is not read.
+    if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
+      const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
+      const same = sents.some(s => /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(s).trim()));
+      if (first && same && first.rd.sp.everyCreature && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you') { first.rd.sp.offBfCreatures = true; put(e, { form: 'part', of: first, _t: T }); }
+      else put(e, { unread: 'cards that are not on the battlefield: ' + String(e.target.object.text).slice(0, 90), _t: T });
+      continue;
+    }
     let done = false, firstWords = null;
+    // a size effect listed after the change it follows is the later sentence that gives a size, when no effect has read it yet
+    // ("Target artifact becomes an artifact creature. If it isn't a Vehicle, it has base power and toughness 4/4.")
+    if (e.op === 'set_pt') { const own1 = i => !used.has(i) && /\bbase power and toughness\b/.test(lc(sents[i])); if (order.some(i => used.has(i)) && order.some(own1)) order.sort((x, y) => (own1(y) ? 1 : 0) - (own1(x) ? 1 : 0)); }
     for (const idx of order) {
       let c = sents[idx];
+      // "If it isn't a Vehicle, it has …": only a permanent that is not one gets the change (checked as it resolves)
+      const unl = /^if it isn't an? ([a-z]+), /i.exec(c); if (unl) c = c.slice(unl[0].length);
       if (sents[idx + 1] && /^(it|that|they)('s|'re| is| are) still\b/i.test(sents[idx + 1])) c = c.replace(/[.]+$/, '') + ', ' + sents[idx + 1];
       if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, { form: 'part', of: first, _t: T }); done = true; break; } continue; }
       const offBf = /\s+and land cards you own that aren'?t on the battlefield\b/i.exec(c); if (offBf) c = c.replace(offBf[0], '');
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
-      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(/, where x is [^.]+/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
+      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
         if (ODD.test(pred)) { firstWords = firstWords || c; continue; } }
       let r = null;
@@ -299,6 +321,8 @@ function readAbility(a, def) {
       r.sp.quoted = null;
       // the keywords of "… creature with haste" are part of the change (its duration, its timestamp): the grant_keyword effects
       // the card data lists beside it for the same words are this effect's
+      // "loses all abilities" filed beside it as a keyword grant with no keyword: this effect has it
+      if (r.sp.loseAbilities) for (const x of sibs) if (x.op === 'grant_keyword' && !x.keyword) { Object.defineProperty(x, 'inShape', { value: true, enumerable: false, writable: true, configurable: true }); if (x.rd && x.rd.unread) { x.rd.unread = null; x.rd.form = 'read_elsewhere'; x.rd.where = 'layers.js'; } }
       if (r.sp.kws) for (const x of sibs) if (x.op === 'grant_keyword' && r.sp.kws.includes(lc(x.keyword))) Object.defineProperty(x, 'inShape', { value: true, enumerable: false, writable: true, configurable: true });
       // a keyword with a cost ("with ward {3}") is the grant_keyword effect's beside it, which gives it to the source until
       // end of turn: read only where that is what the sentence says (a manland); elsewhere it is not read
@@ -306,7 +330,9 @@ function readAbility(a, def) {
       if (r.dur.k === 'static' && r.scope.k === 'it') { firstWords = firstWords || c; used.delete(idx); continue; }       // a static ability has no "it" from a step before
       // "Lands you control and land cards you own that aren't on the battlefield are Deserts": the cards elsewhere too
       if (offBf) { r.sp.offBfLands = true; if (r.scope.k === 'each') r.scope = Object.assign({}, r.scope, { filter: { types: ['land'], controller: 'you', all: null }, whose: 'you' }); }
-      put(e, { form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }); done = true; break;
+      if (unl) { if (r.scope.k !== 'it' || r.dur.k === 'static') { firstWords = firstWords || sents[idx]; used.delete(idx); continue; } r.sp.unlessIs = lc(unl[1]); }
+      // the effect's condition in the card data is these words: the reader has them (the handler's condition gate stands aside)
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || r.dur.k === 'while_src') ? { condRead: true } : {})); done = true; break;
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });
@@ -328,6 +354,7 @@ function parse(def) {
     const st = [];
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (OPS.has(e.op) && e.rd && e.rd.form === 'shape' && e.rd.dur.k === 'static') st.push({ rec, e, rd: e.rd, cond: e.condition || ((rec.a.effects || []).map(x => x.condition).find(Boolean)) || null });
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }
+    Object.defineProperty(d, 'rdOffCreatures', { value: st.some(x => x.rd.sp.offBfCreatures), enumerable: false, writable: true, configurable: true });
     Object.defineProperty(d, 'rdShape', { value: st.length ? st : null, enumerable: false, writable: true, configurable: true });
   }
 }

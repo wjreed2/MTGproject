@@ -2121,7 +2121,7 @@ for (const colour of ['red', 'green']) {
         return null; } }, { maxTurns: 1 });
   const g = T.games[0], vn = g.bf.find(o => o.def.name === 'Vampire Nighthawk'), cl = g.bf.find(o => o.def.name === 'Clavileño, First of the Blessed');
   const F = require('../engine2/sim/filter');
-  check('Clavileño (the person\'s): attacking with two Vampires, asked which; the Nighthawk is a Demon, Clavileño is not', !!asked && asked.options.length === 2 && !!vn && F.extraSubs(g, vn).includes('demon') && !!cl && !F.extraSubs(g, cl).includes('demon'),
+  check('Clavileño (the person\'s): attacking with two Vampires, asked which; the Nighthawk is a Demon, Clavileño is not', !!asked && asked.options.length === 2 && !!vn && F.hasSub(g, vn, 'demon') && !!cl && !F.hasSub(g, cl, 'demon'),
     { asked: asked && asked.options.map(o => o.name), refused: refusals(A) });
 }
 
@@ -3169,7 +3169,7 @@ for (const c of require('./fixtures/playtest-cards-sy.json').cards) if (!ALL.has
     { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Destiny Spinner/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
       ask(p) { if (p.kind === 'choose' && p.what === 'targets' && p.purpose === 'animate') { q = p; const o = p.options.find(x => x.name === 'Plains'); pick = o; return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
   const g = T.games[0], pl = g.bf.find(o => o.def.name === 'Plains');
-  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && g.log.some(l => /Plains becomes a 2\/2 creature with haste, trample until end of turn/.test(l.text || l)),
+  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && g.log.some(l => /Plains becomes a 2\/2 creature with trample, haste until end of turn/.test(l.text || l)),
     { q: q && q.options.map(x => x.name), log: g.log.filter(l => /becomes a/.test(l.text || l)).map(l => l.text || l), refused: refusals(A) });
 }
 {

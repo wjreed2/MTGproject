@@ -30,7 +30,7 @@ function statusOf(o, g) {
   const out = [];
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
-  if (o.neutered) out.push('no abilities');
+  if (o.neutered || o.blank) out.push('no abilities');
   if (o.def.bestowed) out.push('bestowed');                    // bestow: an Aura while attached, a creature again when not
   if (o.def.prototyped) out.push('prototyped');                // prototype: the smaller cost, colour and size
   if (o.chosenColor && COLOUR_WORD[o.chosenColor]) out.push('chosen ' + COLOUR_WORD[o.chosenColor]);     // "as this enters, choose a color" (Utopia Sprawl)

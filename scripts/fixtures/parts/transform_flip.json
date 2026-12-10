@@ -1,0 +1,1597 @@
+{
+ "part": "transform_flip",
+ "rows": [
+  {
+   "card": "Delver of Secrets",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform this creature.",
+   "steps": [
+    {
+     "put": "me:Delver of Secrets"
+    },
+    {
+     "is": {
+      "me:Delver of Secrets": {
+       "name": "Delver of Secrets",
+       "pt": "1/1",
+       "subs": [
+        "human",
+        "wizard"
+       ],
+       "mv": 1,
+       "transformed": false,
+       "notKws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Delver of Secrets": true
+     }
+    },
+    {
+     "is": {
+      "me:Delver of Secrets": {
+       "face": "Insectile Aberration",
+       "pt": "3/2",
+       "subs": [
+        "human",
+        "insect"
+       ],
+       "notSubs": [
+        "wizard"
+       ],
+       "kws": [
+        "flying"
+       ],
+       "mv": 1,
+       "colors": "U",
+       "transformed": true
+      }
+     }
+    },
+    {
+     "leave": "me:Delver of Secrets",
+     "to": "hand"
+    },
+    {
+     "ptIn": {
+      "me:Delver of Secrets": "1/1"
+     },
+     "why": "front face up everywhere else (712.8a)"
+    }
+   ]
+  },
+  {
+   "card": "Treasure Map",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "Scry 1. Put a landmark counter on this artifact. Then if there are three or more landmark counters on it, remove those counters, transform this artifact, and create three Treasure tokens.",
+   "steps": [
+    {
+     "put": "me:Treasure Map",
+     "counters": {
+      "landmark": 1
+     }
+    },
+    {
+     "activate": "me:Treasure Map",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Treasure Map": {
+       "name": "Treasure Map",
+       "types": [
+        "artifact"
+       ],
+       "transformed": false
+      }
+     }
+    },
+    {
+     "countersOf": {
+      "me:Treasure Map": {
+       "landmark": 2
+      }
+     }
+    },
+    {
+     "untapStep": "me"
+    },
+    {
+     "activate": "me:Treasure Map",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Treasure Map": {
+       "face": "Treasure Cove",
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "artifact"
+       ],
+       "mv": 2,
+       "transformed": true,
+       "colors": ""
+      }
+     }
+    },
+    {
+     "countersOf": {
+      "me:Treasure Map": {
+       "landmark": 0
+      }
+     }
+    },
+    {
+     "count": {
+      "me:Treasure Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Growing Rites of Itlimoc",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "At the beginning of your end step, if you control four or more creatures, transform Growing Rites of Itlimoc.",
+   "steps": [
+    {
+     "put": "me:Growing Rites of Itlimoc",
+     "quiet": true
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "fire": "me:Growing Rites of Itlimoc",
+     "k": 1
+    },
+    {
+     "is": {
+      "me:Growing Rites of Itlimoc": {
+       "name": "Growing Rites of Itlimoc",
+       "types": [
+        "enchantment"
+       ],
+       "transformed": false
+      }
+     },
+     "why": "three creatures"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Growing Rites of Itlimoc",
+     "k": 1
+    },
+    {
+     "is": {
+      "me:Growing Rites of Itlimoc": {
+       "face": "Itlimoc, Cradle of the Sun",
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "enchantment"
+       ],
+       "legendary": true,
+       "mv": 3,
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Search for Azcanta",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "you may transform Search for Azcanta",
+   "steps": [
+    {
+     "put": "me:Search for Azcanta"
+    },
+    {
+     "is": {
+      "me:Search for Azcanta": {
+       "types": [
+        "enchantment"
+       ],
+       "colors": "U",
+       "mv": 2
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Search for Azcanta": true
+     }
+    },
+    {
+     "is": {
+      "me:Search for Azcanta": {
+       "face": "Azcanta, the Sunken Ruin",
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "enchantment"
+       ],
+       "legendary": true,
+       "mv": 2,
+       "transformed": true,
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Legion's Landing",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "When you attack with three or more creatures, transform Legion's Landing.",
+   "steps": [
+    {
+     "put": "me:Legion's Landing",
+     "quiet": true
+    },
+    {
+     "transformIt": {
+      "me:Legion's Landing": true
+     }
+    },
+    {
+     "is": {
+      "me:Legion's Landing": {
+       "face": "Adanto, the First Fort",
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "enchantment"
+       ],
+       "legendary": true,
+       "mv": 1,
+       "mana": "W",
+       "acts": 1,
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Westvale Abbey",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "Transform this land, then untap it.",
+   "steps": [
+    {
+     "put": "me:Westvale Abbey"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "tap": "me:Westvale Abbey"
+    },
+    {
+     "transformIt": {
+      "me:Westvale Abbey": true
+     }
+    },
+    {
+     "is": {
+      "me:Westvale Abbey": {
+       "face": "Ormendahl, Profane Prince",
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "subs": [
+        "demon"
+       ],
+       "pt": "9/7",
+       "kws": [
+        "flying",
+        "lifelink",
+        "indestructible",
+        "haste"
+       ],
+       "legendary": true,
+       "mv": 0,
+       "transformed": true
+      }
+     }
+    },
+    {
+     "tapped": {
+      "me:Westvale Abbey": true
+     }
+    },
+    {
+     "transformIt": {
+      "me:Westvale Abbey": true
+     },
+     "why": "and back"
+    },
+    {
+     "is": {
+      "me:Westvale Abbey": {
+       "name": "Westvale Abbey",
+       "types": [
+        "land"
+       ],
+       "creature": false,
+       "transformed": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Etali, Primal Conqueror",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "Transform Etali. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Etali, Primal Conqueror",
+     "quiet": true
+    },
+    {
+     "is": {
+      "me:Etali, Primal Conqueror": {
+       "pt": "6/6",
+       "mv": 7,
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    },
+    {
+     "activate": "me:Etali, Primal Conqueror",
+     "k": 0,
+     "pool": 12
+    },
+    {
+     "is": {
+      "me:Etali, Primal Conqueror": {
+       "face": "Etali, Primal Sickness",
+       "pt": "11/11",
+       "subs": [
+        "phyrexian",
+        "elder",
+        "dinosaur"
+       ],
+       "mv": 7,
+       "legendary": true,
+       "kws": [
+        "trample",
+        "indestructible"
+       ],
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodline Keeper",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "Transform this creature. Activate only if you control five or more Vampires.",
+   "steps": [
+    {
+     "put": "me:Bloodline Keeper"
+    },
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "me:Vampire Nighthawk#2"
+    },
+    {
+     "put": "me:Vampire Nighthawk#3"
+    },
+    {
+     "canActivate": {
+      "me:Bloodline Keeper": false
+     },
+     "k": 1,
+     "why": "four Vampires"
+    },
+    {
+     "put": "me:Vampire Nighthawk#4"
+    },
+    {
+     "activate": "me:Bloodline Keeper",
+     "k": 1
+    },
+    {
+     "is": {
+      "me:Bloodline Keeper": {
+       "face": "Lord of Lineage",
+       "pt": "5/5",
+       "kws": [
+        "flying"
+       ],
+       "mv": 4,
+       "colors": "B",
+       "acts": 1,
+       "transformed": true
+      },
+      "me:Vampire Nighthawk": {
+       "pt": "4/5"
+      }
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Vampire Nighthawk x4"
+    ]
+   }
+  },
+  {
+   "card": "Docent of Perfection",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "Whenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature token. Then if you control three or more Wizards, transform this creature.",
+   "steps": [
+    {
+     "put": "me:Docent of Perfection"
+    },
+    {
+     "fire": "me:Docent of Perfection",
+     "k": 0
+    },
+    {
+     "fire": "me:Docent of Perfection",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Docent of Perfection": {
+       "name": "Docent of Perfection",
+       "pt": "5/4",
+       "transformed": false
+      }
+     },
+     "why": "two Wizards"
+    },
+    {
+     "fire": "me:Docent of Perfection",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Docent of Perfection": {
+       "face": "Final Iteration",
+       "pt": "6/5",
+       "subs": [
+        "eldrazi",
+        "insect"
+       ],
+       "mv": 5,
+       "transformed": true
+      },
+      "me:Wizard Token": {
+       "pt": "3/2",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thaumatic Compass",
+   "variation": "transform: each face, mana value of the back face",
+   "text": "At the beginning of your end step, if you control seven or more lands, transform this artifact.",
+   "steps": [
+    {
+     "put": "me:Thaumatic Compass"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "fire": "me:Thaumatic Compass",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Thaumatic Compass": {
+       "name": "Thaumatic Compass",
+       "transformed": false
+      }
+     },
+     "why": "six lands"
+    },
+    {
+     "put": "me:Mountain#2"
+    },
+    {
+     "fire": "me:Thaumatic Compass",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Thaumatic Compass": {
+       "face": "Spires of Orazca",
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "artifact"
+       ],
+       "mv": 2,
+       "mana": "C",
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Edgar, Charmed Groom",
+   "variation": "returns transformed",
+   "text": "When Edgar dies, return it to the battlefield transformed under its owner's control.",
+   "steps": [
+    {
+     "put": "me:Edgar, Charmed Groom"
+    },
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "is": {
+      "me:Vampire Nighthawk": {
+       "pt": "3/4"
+      },
+      "me:Edgar, Charmed Groom": {
+       "pt": "4/4",
+       "mv": 4
+      }
+     }
+    },
+    {
+     "leave": "me:Edgar, Charmed Groom"
+    },
+    {
+     "where": {
+      "me:Edgar, Charmed Groom": "battlefield"
+     }
+    },
+    {
+     "is": {
+      "me:Edgar, Charmed Groom": {
+       "face": "Edgar Markov's Coffin",
+       "types": [
+        "artifact"
+       ],
+       "notTypes": [
+        "creature"
+       ],
+       "creature": false,
+       "legendary": true,
+       "mv": 4,
+       "transformed": true
+      },
+      "me:Vampire Nighthawk": {
+       "pt": "2/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ojer Taq, Deepest Foundation",
+   "variation": "returns transformed",
+   "text": "When Ojer Taq dies, return it to the battlefield tapped and transformed under its owner's control.",
+   "steps": [
+    {
+     "put": "me:Ojer Taq, Deepest Foundation"
+    },
+    {
+     "leave": "me:Ojer Taq, Deepest Foundation"
+    },
+    {
+     "where": {
+      "me:Ojer Taq, Deepest Foundation": "battlefield"
+     }
+    },
+    {
+     "is": {
+      "me:Ojer Taq, Deepest Foundation": {
+       "face": "Temple of Civilization",
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ],
+       "creature": false,
+       "mv": 6,
+       "transformed": true
+      }
+     }
+    },
+    {
+     "tapped": {
+      "me:Ojer Taq, Deepest Foundation": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fable of the Mirror-Breaker",
+   "variation": "returns transformed",
+   "text": "Exile this Saga, then return it to the battlefield transformed under your control.",
+   "steps": [
+    {
+     "put": "me:Fable of the Mirror-Breaker"
+    },
+    {
+     "pilot": {
+      "me": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Fable of the Mirror-Breaker": {
+       "lore": 1
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Fable of the Mirror-Breaker": {
+       "lore": 1
+      }
+     },
+     "why": "chapter III"
+    },
+    {
+     "where": {
+      "me:Fable of the Mirror-Breaker": "battlefield"
+     }
+    },
+    {
+     "is": {
+      "me:Fable of the Mirror-Breaker": {
+       "face": "Reflection of Kiki-Jiki",
+       "types": [
+        "enchantment",
+        "creature"
+       ],
+       "subs": [
+        "goblin",
+        "shaman"
+       ],
+       "notSubs": [
+        "saga"
+       ],
+       "pt": "2/2",
+       "mv": 3,
+       "colors": "R",
+       "acts": 1,
+       "transformed": true,
+       "canAttack": false
+      }
+     }
+    },
+    {
+     "leave": "me:Fable of the Mirror-Breaker",
+     "to": "hand"
+    },
+    {
+     "where": {
+      "me:Fable of the Mirror-Breaker": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arcee, Sharpshooter",
+   "variation": "convert: each face",
+   "text": "It deals that much damage to target creature. Convert Arcee.",
+   "steps": [
+    {
+     "put": "me:Arcee, Sharpshooter",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "is": {
+      "me:Arcee, Sharpshooter": {
+       "creature": true,
+       "subs": [
+        "robot"
+       ],
+       "mv": 3
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Arcee, Sharpshooter": true
+     }
+    },
+    {
+     "is": {
+      "me:Arcee, Sharpshooter": {
+       "face": "Arcee, Acrobatic Coupe",
+       "types": [
+        "artifact"
+       ],
+       "subs": [
+        "vehicle"
+       ],
+       "notSubs": [
+        "robot"
+       ],
+       "creature": false,
+       "mv": 3,
+       "colors": "WR",
+       "legendary": true,
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blaster, Combat DJ",
+   "variation": "convert: each face",
+   "text": "Whenever you put one or more +1/+1 counters on Blaster, convert it.",
+   "steps": [
+    {
+     "put": "me:Blaster, Combat DJ"
+    },
+    {
+     "is": {
+      "me:Blaster, Combat DJ": {
+       "creature": true,
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "fire": "me:Blaster, Combat DJ",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Blaster, Combat DJ": {
+       "face": "Blaster, Morale Booster",
+       "types": [
+        "artifact"
+       ],
+       "creature": false,
+       "mv": 5,
+       "legendary": true,
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Starscream, Power Hungry",
+   "variation": "convert: each face",
+   "text": "Whenever one or more creatures deal combat damage to you, convert Starscream.",
+   "steps": [
+    {
+     "put": "me:Starscream, Power Hungry"
+    },
+    {
+     "fire": "me:Starscream, Power Hungry",
+     "k": 1
+    },
+    {
+     "is": {
+      "me:Starscream, Power Hungry": {
+       "face": "Starscream, Seeker Leader",
+       "subs": [
+        "vehicle"
+       ],
+       "creature": false,
+       "mv": 4,
+       "colors": "B",
+       "kws": [
+        "flying",
+        "menace",
+        "haste"
+       ],
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goldbug, Humanity's Ally",
+   "variation": "convert: each face",
+   "text": "Whenever you cast your second spell each turn, convert Goldbug.",
+   "steps": [
+    {
+     "put": "me:Goldbug, Humanity's Ally"
+    },
+    {
+     "fire": "me:Goldbug, Humanity's Ally",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Goldbug, Humanity's Ally": {
+       "face": "Goldbug, Scrappy Scout",
+       "subs": [
+        "vehicle"
+       ],
+       "creature": false,
+       "mv": 3,
+       "colors": "WU",
+       "transformed": true
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Goldbug, Humanity's Ally": true
+     },
+     "why": "and back"
+    },
+    {
+     "is": {
+      "me:Goldbug, Humanity's Ally": {
+       "name": "Goldbug, Humanity's Ally",
+       "creature": true,
+       "pt": "3/3",
+       "transformed": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nezumi Graverobber",
+   "variation": "flip: each half",
+   "text": "flip this creature",
+   "steps": [
+    {
+     "put": "me:Nezumi Graverobber"
+    },
+    {
+     "is": {
+      "me:Nezumi Graverobber": {
+       "name": "Nezumi Graverobber",
+       "pt": "2/1",
+       "flipped": false,
+       "legendary": false
+      }
+     }
+    },
+    {
+     "flipIt": {
+      "me:Nezumi Graverobber": true
+     }
+    },
+    {
+     "is": {
+      "me:Nezumi Graverobber": {
+       "name": "Nighteyes the Desecrator",
+       "pt": "4/2",
+       "subs": [
+        "rat",
+        "wizard"
+       ],
+       "notSubs": [
+        "rogue"
+       ],
+       "legendary": true,
+       "mv": 2,
+       "colors": "B",
+       "acts": 1,
+       "flipped": true
+      }
+     }
+    },
+    {
+     "flipIt": {
+      "me:Nezumi Graverobber": false
+     },
+     "why": "one way only (710.4)"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Nezumi Graverobber": {
+       "name": "Nighteyes the Desecrator",
+       "flipped": true
+      }
+     },
+     "why": "it stays flipped (710.4)"
+    },
+    {
+     "leave": "me:Nezumi Graverobber",
+     "to": "hand"
+    },
+    {
+     "ptIn": {
+      "me:Nezumi Graverobber": "2/1"
+     },
+     "why": "in the hand: its normal half (710.1c)"
+    }
+   ]
+  },
+  {
+   "card": "Budoka Gardener",
+   "variation": "flip: each half",
+   "text": "You may put a land card from your hand onto the battlefield. If you control ten or more lands, flip this creature.",
+   "steps": [
+    {
+     "put": "me:Budoka Gardener"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Mountain#2"
+    },
+    {
+     "put": "me:Plains#2"
+    },
+    {
+     "put": "me:Plains#2",
+     "zone": "hand"
+    },
+    {
+     "activate": "me:Budoka Gardener",
+     "k": 0,
+     "may": true
+    },
+    {
+     "is": {
+      "me:Budoka Gardener": {
+       "name": "Dokai, Weaver of Life",
+       "pt": "3/3",
+       "subs": [
+        "human",
+        "monk"
+       ],
+       "legendary": true,
+       "mv": 2,
+       "colors": "G",
+       "flipped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bushi Tenderfoot",
+   "variation": "flip: each half",
+   "text": "When a creature dealt damage by this creature this turn dies, flip this creature.",
+   "steps": [
+    {
+     "put": "me:Bushi Tenderfoot"
+    },
+    {
+     "fire": "me:Bushi Tenderfoot",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Bushi Tenderfoot": {
+       "name": "Kenzo the Hardhearted",
+       "pt": "3/4",
+       "subs": [
+        "human",
+        "samurai"
+       ],
+       "notSubs": [
+        "soldier"
+       ],
+       "legendary": true,
+       "mv": 1,
+       "colors": "W",
+       "kws": [
+        "double strike"
+       ],
+       "flipped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Akki Lavarunner",
+   "variation": "flip: each half",
+   "text": "Whenever this creature deals damage to an opponent, flip it.",
+   "steps": [
+    {
+     "put": "me:Akki Lavarunner"
+    },
+    {
+     "is": {
+      "me:Akki Lavarunner": {
+       "pt": "1/1",
+       "kws": [
+        "haste"
+       ],
+       "legendary": false
+      }
+     }
+    },
+    {
+     "fire": "me:Akki Lavarunner",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "is": {
+      "me:Akki Lavarunner": {
+       "name": "Tok-Tok, Volcano Born",
+       "pt": "2/2",
+       "subs": [
+        "goblin",
+        "shaman"
+       ],
+       "legendary": true,
+       "mv": 4,
+       "colors": "R",
+       "flipped": true
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Akki Lavarunner": false
+     },
+     "why": "a flip card is not double-faced (701.28c)"
+    }
+   ]
+  },
+  {
+   "card": "Docent of Perfection",
+   "variation": "transforms only once (701.28f)",
+   "text": "Then if you control three or more Wizards, transform this creature.",
+   "steps": [
+    {
+     "put": "me:Docent of Perfection"
+    },
+    {
+     "fire": "me:Docent of Perfection",
+     "k": 0
+    },
+    {
+     "fire": "me:Docent of Perfection",
+     "k": 0
+    },
+    {
+     "fireTwice": "me:Docent of Perfection",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Docent of Perfection": {
+       "face": "Final Iteration",
+       "transformed": true
+      }
+     },
+     "why": "two copies of the trigger waiting: the second leaves it as it is"
+    },
+    {
+     "count": {
+      "me:Wizard Token": 4
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thaumatic Compass",
+   "variation": "transforms only once (701.28f)",
+   "text": "At the beginning of your end step, if you control seven or more lands, transform this artifact.",
+   "steps": [
+    {
+     "put": "me:Thaumatic Compass"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "fireTwice": "me:Thaumatic Compass",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Thaumatic Compass": {
+       "face": "Spires of Orazca",
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Growing Rites of Itlimoc",
+   "variation": "transforms only once (701.28f)",
+   "text": "At the beginning of your end step, if you control four or more creatures, transform Growing Rites of Itlimoc.",
+   "steps": [
+    {
+     "put": "me:Growing Rites of Itlimoc",
+     "quiet": true
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "fireTwice": "me:Growing Rites of Itlimoc",
+     "k": 1
+    },
+    {
+     "is": {
+      "me:Growing Rites of Itlimoc": {
+       "face": "Itlimoc, Cradle of the Sun",
+       "transformed": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Immerwolf",
+   "variation": "a permanent that can't transform",
+   "text": "Non-Human Werewolves you control can't transform.",
+   "steps": [
+    {
+     "put": "me:Huntmaster of the Fells",
+     "quiet": true
+    },
+    {
+     "put": "me:Immerwolf"
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Huntmaster of the Fells": true
+     },
+     "why": "a Human Werewolf may"
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "face": "Ravager of the Fells",
+       "pt": "5/5",
+       "notSubs": [
+        "human"
+       ]
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Huntmaster of the Fells": false
+     },
+     "why": "Ravager of the Fells is no Human"
+    },
+    {
+     "fire": "me:Huntmaster of the Fells",
+     "k": 1
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "face": "Ravager of the Fells"
+      }
+     },
+     "why": "its own trigger neither"
+    },
+    {
+     "leave": "me:Immerwolf"
+    },
+    {
+     "transformIt": {
+      "me:Huntmaster of the Fells": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonmist",
+   "variation": "a permanent that can't transform",
+   "text": "Transform all Humans. (Only double-faced cards can be transformed.)",
+   "steps": [
+    {
+     "put": "me:Huntmaster of the Fells",
+     "quiet": true
+    },
+    {
+     "put": "op:Delver of Secrets"
+    },
+    {
+     "put": "me:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Growing Rites of Itlimoc",
+     "quiet": true
+    },
+    {
+     "cast": "me:Moonmist"
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "face": "Ravager of the Fells"
+      },
+      "op:Delver of Secrets": {
+       "face": "Insectile Aberration"
+      },
+      "me:Prodigal Sorcerer": {
+       "name": "Prodigal Sorcerer",
+       "pt": "1/1",
+       "transformed": false
+      },
+      "me:Growing Rites of Itlimoc": {
+       "name": "Growing Rites of Itlimoc",
+       "transformed": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Waxing Moon",
+   "variation": "a permanent that can't transform",
+   "text": "Transform up to one target Werewolf you control. Creatures you control gain trample until end of turn.",
+   "steps": [
+    {
+     "put": "me:Huntmaster of the Fells",
+     "quiet": true
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Immerwolf"
+    },
+    {
+     "cast": "me:Waxing Moon",
+     "aim": "me:Huntmaster of the Fells"
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "face": "Ravager of the Fells",
+       "kws": [
+        "trample"
+       ]
+      },
+      "me:Grizzly Bears": {
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Waxing Moon#2",
+     "aim": "me:Huntmaster of the Fells",
+     "why": "Immerwolf: the non-Human Werewolf stays"
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "face": "Ravager of the Fells"
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Grizzly Bears": false
+     },
+     "why": "a single-faced card never transforms (701.28c)"
+    }
+   ]
+  },
+  {
+   "card": "Huntmaster of the Fells",
+   "variation": "transform triggers fire",
+   "text": "Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls. / Whenever this creature enters or transforms into Huntmaster of the Fells, create a 2/2 green Wolf creature token and you gain 2 life.",
+   "steps": [
+    {
+     "put": "me:Huntmaster of the Fells",
+     "quiet": true
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "transformIt": {
+      "me:Huntmaster of the Fells": true
+     }
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "face": "Ravager of the Fells",
+       "pt": "4/4",
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "me:Wolf Token": 0
+     }
+    },
+    {
+     "transformIt": {
+      "me:Huntmaster of the Fells": true
+     }
+    },
+    {
+     "is": {
+      "me:Huntmaster of the Fells": {
+       "name": "Huntmaster of the Fells",
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "me:Wolf Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thing in the Ice",
+   "variation": "transform triggers fire",
+   "text": "Whenever you cast an instant or sorcery spell, remove an ice counter from this creature. Then if it has no ice counters on it, transform it. / When this creature transforms into Awoken Horror, return all non-Horror creatures to their owners' hands.",
+   "steps": [
+    {
+     "put": "me:Thing in the Ice"
+    },
+    {
+     "countersOf": {
+      "me:Thing in the Ice": {
+       "ice": 4
+      }
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "fire": "me:Thing in the Ice",
+     "k": 0
+    },
+    {
+     "fire": "me:Thing in the Ice",
+     "k": 0
+    },
+    {
+     "fire": "me:Thing in the Ice",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Thing in the Ice": {
+       "name": "Thing in the Ice",
+       "pt": "0/4",
+       "transformed": false
+      }
+     }
+    },
+    {
+     "fire": "me:Thing in the Ice",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Thing in the Ice": {
+       "face": "Awoken Horror",
+       "pt": "7/8",
+       "subs": [
+        "kraken",
+        "horror"
+       ],
+       "mv": 2,
+       "transformed": true
+      }
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Thing in the Ice": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archangel Avacyn",
+   "variation": "transform triggers fire (tail: transforms at the next upkeep)",
+   "text": "When a non-Angel creature you control dies, transform Archangel Avacyn at the beginning of the next upkeep. / When this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent.",
+   "steps": [
+    {
+     "put": "me:Archangel Avacyn",
+     "quiet": true
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "transformIt": {
+      "me:Archangel Avacyn": true
+     }
+    },
+    {
+     "is": {
+      "me:Archangel Avacyn": {
+       "face": "Avacyn, the Purifier",
+       "pt": "6/5",
+       "mv": 5,
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ],
+   "tail": true
+  },
+  {
+   "card": "Liquimetal Coating",
+   "variation": "tail: a type change filed as a transform",
+   "text": "Target permanent becomes an artifact in addition to its other types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Liquimetal Coating"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "activate": "me:Liquimetal Coating",
+     "k": 0,
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "is": {
+      "op:Grizzly Bears": {
+       "notTypes": [
+        "artifact"
+       ]
+      }
+     }
+    },
+    {
+     "skipped": true
+    }
+   ],
+   "tail": true
+  }
+ ]
+}

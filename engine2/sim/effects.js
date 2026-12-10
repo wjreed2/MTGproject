@@ -3071,7 +3071,9 @@ const OPS = {
       return back.length > 0;
     }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
-    const targets = wideCounterTargets(g, e, ctx, kind, isPT) || ownTargets(g, e, ctx, { creatures: isPT, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
+    const tyF = e.target && e.target.object && e.target.object.types, crOnly = isPT && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
+    const targets = wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
@@ -3386,7 +3388,7 @@ const OPS = {
         if (ctx.announcing) return false;
         if (sc.k === 'self') objs = src && src.zone === 'battlefield' ? [src] : [];
         else if (sc.k === 'it') objs = itObjs();
-        else if (sc.k === 'each') { const f = Object.assign({}, sc.filter, { controller: null }); objs = g.bf.filter(o => !(sc.other && o === src) && (o.frontDef || o.def.backDef) && F.matches(g, f, o, src)); if (sc.any && g.pilot.chooseTransforms) objs = g.pilot.chooseTransforms(g, objs, src).filter(o => objs.includes(o)); }
+        else if (sc.k === 'each') { const f = Object.assign({}, sc.filter, { controller: null, all: null }), whose = sc.yours ? 'you' : sc.filter && sc.filter.controller; objs = (whose === 'you' ? g.bf : (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => whose !== 'opp' || g.isForeign(o))).filter(o => !(sc.other && o === src) && (o.frontDef || o.def.backDef) && F.matches(o.home || g, f, o, src)); if (sc.any && g.pilot.chooseTransforms) objs = g.pilot.chooseTransforms(g, objs, src).filter(o => objs.includes(o)); }
         else objs = [];
       }
       if (!objs.length || !may()) return false;
@@ -4437,6 +4439,13 @@ const RD_TF = require('./read/transform_flip');
 const LAY = require('./layers');
 function shapeRead(e, ctx) {
   if (e.rd && (e.rd.form || e.rd.unread)) return e.rd;
+  // a copy of the effect made as it ran (its player bound): the reading of the card's own effect it was copied from
+  const sig = x => JSON.stringify([x.op, x.becomes || null, x.duration || null, x.pump || null, x.text || null]);
+  for (const d of [ctx.src && ctx.src.def, ctx.src && ctx.src.shape && ctx.src.shape.def0].filter(Boolean)) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of d[k] || []) {
+    let hit = null; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (!hit && x !== e && x.op === e.op && x.rd && (x.rd.form || x.rd.unread) && sig(x) === sig(e)) hit = x; walk(x.sub); } };
+    walk(rec.a && rec.a.effects);
+    if (hit) { Object.defineProperty(e, 'rd', { value: hit.rd, enumerable: false, writable: true, configurable: true }); return hit.rd; }
+  }
   return RD_SHAPE.read(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { kind: 'activated', text: ctx.abilityText || e.text || '', effects: [e] }, ctx.src && ctx.src.def);
 }
 /**
@@ -4446,7 +4455,7 @@ function shapeRead(e, ctx) {
  */
 function shapeOp(g, e, ctx) {
   const rd = shapeRead(e, ctx);
-  if (rd.form === 'part') return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.has(rd.of));
+  if (rd.form === 'part') return ctx.announcing ? false : !!(ctx.shapeDid && (ctx.shapeDid.has(rd.of) || ctx.shapeDid.has(rd.of.rd)));
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);
   if (rd.form === 'cda') return false;
   if (rd.form === 'text_change') {
@@ -4482,7 +4491,8 @@ function shapeOp(g, e, ctx) {
     if (sc.k === 'self') objs = src && src.zone === 'battlefield' ? [src] : [];
     else if (sc.k === 'host') objs = src && src.attachedTo && src.attachedTo.zone === 'battlefield' ? [src.attachedTo] : [];
     else if (sc.k === 'it') {
-      const cands = [].concat(ctx.blinked || [], ctx.last || [], ctx.aimed ? [].concat(ctx.aimed) : [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []);
+      const aimedStep = !!(ctx.rec && ctx.rec.a && (ctx.rec.a.effects || []).some(x => x !== e && x.target && x.target.n_targets)) || !!(ctx.triggerRec && ctx.triggerRec.a && (ctx.triggerRec.a.effects || []).some(x => x !== e && x.target && x.target.n_targets));
+      const cands = [].concat(ctx.blinked || [], ctx.last || [], ctx.aimed ? [].concat(ctx.aimed) : [], ctx.evt && ctx.evt.obj && !aimedStep ? [ctx.evt.obj] : []);
       if (!cands.length && ctx.picked) for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && x.zone === 'battlefield') cands.push(x);
       const live = [...new Set(cands)].filter(o => o && o.zone === 'battlefield');
       objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : live.slice(0, 1);
@@ -4493,6 +4503,7 @@ function shapeOp(g, e, ctx) {
       objs = table().filter(o => o.zone === 'battlefield' && !(sc.other && o === src) && (games ? games.includes(o.home || g) : whose === 'you' ? !g.isForeign(o) : whose === 'opp' ? g.isForeign(o) : true) && fitsF(o, sc.filter));
     } else objs = [];
   }
+  if (sp.unlessIs) objs = objs.filter(o => !(o.def.types.has(sp.unlessIs) || F.hasSub(o.home || g, o, sp.unlessIs)));
   if (!objs.length) return false;
   if (sp.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || ctx.abilityText || 'you may have it change')) return false;
   // the numbers an effect locks in as it resolves (608.2h): X, and "where X is …"
@@ -4513,7 +4524,7 @@ function shapeOp(g, e, ctx) {
     (o.home || g).dirty();
   }
   g.dirty();
-  (ctx.shapeDid = ctx.shapeDid || new Set()).add(e);
+  (ctx.shapeDid = ctx.shapeDid || new Set()).add(e).add(rd);
   ctx.last = objs.slice();
   const nameOf = o => (o.home && o.home !== g ? o.home.name + "'s " : '') + (o.shape ? o.shape.def0.name : o.def.name);
   const who = objs.length > 3 ? objs.length + ' permanents' : objs.map(nameOf).join(', '), tail = d.k === 'eot' ? ' until end of turn' : d.k === 'next_turn' ? ' until your next turn' : '';
@@ -4525,9 +4536,8 @@ function shapeOp(g, e, ctx) {
     if (one.types || one.subs || one.everyCreature || one.loseTypes) words.push('is now ' + (objs[0].def.typeLine || [...objs[0].def.types].join(' ') + (objs[0].def.subtypes.length ? ' — ' + objs[0].def.subtypes.join(' ') : '')));
     if (one.colors) words.push(one.colors.set ? (one.colors.set.length ? 'is ' + one.colors.set.join('') : 'is colorless') : 'is also ' + one.colors.add.join(''));
     if (one.pt) words.push('has base power and toughness ' + ptW);
-    g.note(`    ${who}: ${words.join(', ') || 'changes'}${tail}`);
+    g.note(`    ${who} ${words.join(', ') || 'changes'}${tail}`);
   }
-  if (g.table) g.table.settle();
   return true;
 }
 /** A change that is another part's or a keyword's (read/change_type.js form 'by'): done where that part does it. */

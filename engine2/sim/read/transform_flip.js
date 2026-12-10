@@ -80,6 +80,14 @@ function walk(effs, fn) { for (const e of effs || []) { if (!e) continue; fn(e);
 function readAbility(a, def) { walk(a && a.effects, e => { if (e.op === 'transform_flip' && !(e.rd && e.rd._t === (a.text || '').length)) put(e, readOne(e, a, def)); }); }
 function parse(def) {
   for (const d of [def, def && def.backDef].filter(Boolean)) for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities', 'cmdAbilities']) for (const r of d[k] || []) if (r && r.a) readAbility(r.a, d);
+  alsoOnTransform(def);
+}
+/** An enters trigger that also fires when the permanent transforms into this face ("enters or transforms into ~"). */
+function alsoOnTransform(def) {
+  for (const d of [def, def && def.backDef].filter(Boolean)) for (const r of d.triggers || []) {
+    const tr = r && r.a && r.a.trigger;
+    if (tr && tr.event === 'etb' && /^(?:when|whenever) [^,]*\benters or transforms into\b/i.test(String(r.a.text || ''))) Object.defineProperty(tr, 'rdOrTransforms', { value: true, enumerable: false, writable: true, configurable: true });
+  }
 }
 function read(e, a, def) { if (!e.rd) put(e, readOne(e, a || { text: e.text || '' }, def)); return e.rd; }
 
