@@ -156,6 +156,17 @@ console.log('reading check');
   check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
 }
 {
+  console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Dragon', keywords: new Map([['treasure', null]]), text: 'Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."', abilities: [] };
+  const plain = { name: 'Test Dispute', keywords: new Map([['treasure', null]]), text: 'Draw two cards and create a Treasure token. (It\'s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")', abilities: [] };
+  const am = { name: 'Test Goblin', keywords: new Map([['amass', null]]), text: 'Armies you control have trample.', abilities: [] };
+  check('a Treasure-granting sentence is words:keyword:treasure', L.partsOf(odd).has('words:keyword:treasure') && L.partsOf(odd).has('keyword:treasure'), [...L.partsOf(odd)]);
+  check('create a Treasure token is plain keyword:treasure', !L.partsOf(plain).has('words:keyword:treasure') && L.partsOf(plain).has('keyword:treasure'), [...L.partsOf(plain)]);
+  check('"Armies you control have trample" is words:keyword:amass', L.partsOf(am).has('words:keyword:amass'), [...L.partsOf(am)]);
+  check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:treasure']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:treasure']), new Set(), true) === 'verified');
+}
+{
   console.log('P40: a keyword whose words read/keyword.js leaves unread (plot with no plot cost, backup granting a static) gives words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Interrupter', keywords: new Map([['plot', null]]), text: 'When this creature enters, exile target spell. It becomes plotted.', abilities: [] };

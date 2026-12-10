@@ -1130,7 +1130,11 @@ function makePilot(options) {
         // A permanent that cashes itself in for tokens (Crowded Crypt: a 2/2 for each corpse counter): when it makes at least two
         // (none at all with no counters: F.quantity reads the count as the ability would resolve).
         const tokenSac = selfSac && effs.length && effs.every(e => e.op === 'create_token') && effs.reduce((n, e) => n + (F.quantity(g, e.n, { src: obj }, 1) || 0), 0) >= 2;
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac) continue;
+        // P49: a Clue or Food token (111.10b/f) is made to be cashed in: a Clue with the mana spare after the main play (second main
+        // phase), a Food when the life is wanted (20 or less). A Treasure is mana (Game#sources), not an ability here.
+        const cashTok = obj.isToken && c.sacrifice && c.sacrifice.or_self && g.phase === 'main2'
+          && (F.hasSub(g, obj, 'clue') || (F.hasSub(g, obj, 'food') && g.you.life <= 20));
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok) continue;
         // Not when drawing or milling yourself would run the library out.
         if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.

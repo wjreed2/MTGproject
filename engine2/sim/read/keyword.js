@@ -630,3 +630,67 @@ function coloursSpent(obj) {
 
 module.exports = { coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// P49: the predefined-token keywords (the card data names them for cards that make or use the token): treasure, food,
+// investigate (the Clue), amass (the Army), incubate (the Incubator). The keyword is not a line of its own: it is every
+// SENTENCE of the card that names the token, and each such sentence must be one of the forms below, each run by a part of
+// its own (create_token, sacrifice, the trigger readers, the count reader, replacement). A sentence in no form is unread.
+//   rd = { forms: ['make' | 'sacrifice' | 'sac_trigger' | 'count' | 'replace' | 'spent'], amass: [{ n, sub }], incubate: [n] }
+// The token's own abilities are fixed by the rules (111.10) and built by cards.js tokenDef; amass (701.47a) runs from
+// amassOf(e) below (effects.js runList), which reads its N and subtype here, once per effect.
+const TOKEN_WORD = { treasure: /\btreasures?\b/, food: /\bfoods?\b/, investigate: /\binvestigat\w*|\bclues?\b/, amass: /\bamass\w*|\barm(?:y|ies)\b/, incubate: /\bincubat\w*/ };
+const TOKEN_NOUN = { treasure: 'treasure', food: 'food', investigate: 'clue', amass: 'army', incubate: 'incubator' };
+const NUMWORD = '(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+|that many|twice that many|another|any number of|a number of|one or more|each)';
+function tokenForms(name, s) {
+  const noun = TOKEN_NOUN[name], N = '(?:' + noun + '|' + noun.replace(/y$/, 'ie') + ')s?';
+  const out = [];
+  if (/\bif (?:you|an opponent|a player|one or more [a-z ]+) would (?:create|investigate)|\btokens? would be created\b|\bwould be put onto the battlefield\b/.test(s)) out.push('replace');
+  if (new RegExp('^whenever (?:you|a player|an opponent|one or more players?) sacrifices? (?:a|an|one or more|another|your first)? ?(?:nontoken )?(?:artifact|permanent|' + N + ')').test(s)) out.push('sac_trigger');
+  if (new RegExp('\\bcreates? ' + NUMWORD + '?\\s?(?:tapped )?(?:[a-z ,]+ )?' + N + '(?: tokens?)?\\b').test(s) || new RegExp('\\b' + N + ' tokens?\\b').test(s) && /\bcreates?\b/.test(s)) out.push('make');
+  if (name === 'investigate' && /\binvestigates?\b(?: (?:once|twice|three times|x times|that many times|for each\b[^.]*))?/.test(s)) out.push('make');
+  if (name === 'amass' && /\bamass(?:es)? (?:[a-z]+ )?(?:\d+|x)\b/.test(s)) out.push('make');
+  if (name === 'incubate' && /\bincubates? (?:\d+|x)\b/.test(s)) out.push('make');
+  if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
+  if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
+  if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
+  if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
+  if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
+  return out;
+}
+function tokenSentences(def, name) {
+  const re = TOKEN_WORD[name], out = [];
+  for (const l of linesOf(def)) for (const s0 of l.split(/(?<=[.!])\s+(?=[A-Z"“])/)) {
+    const s = s0.toLowerCase().replace(/^[a-z' -]+ — /, '').replace(/^(?:[ivx]+(?:, [ivx]+)*|\d+\+?) [—|-] /, '').trim();
+    if (re.test(s)) out.push({ s, raw: s0.trim() });
+  }
+  return out;
+}
+for (const name of Object.keys(TOKEN_WORD)) {
+  DONE.push(name);
+  SPECIAL[name] = (def) => {
+    const ss = tokenSentences(def, name), forms = new Set(), amass = [], incubate = [];
+    if (!ss.length) return def.kwStub ? { param: null, forms: [], n: 1 } : { unread: '(no sentence names the ' + TOKEN_NOUN[name] + ')' };
+    for (const { s, raw } of ss) {
+      const fs = tokenForms(name, s);
+      if (!fs.length || fs.includes('refer')) return { unread: raw };
+      for (const f of fs) forms.add(f);
+      if (name === 'amass') for (const m of s.matchAll(/\bamass(?:es)? (?:([a-z]+) )?(\d+|x)\b/g)) amass.push({ n: m[2] === 'x' ? 'x' : +m[2], sub: m[1] ? m[1].replace(/s$/, '') : null });
+      if (name === 'incubate') for (const m of s.matchAll(/\bincubates? (\d+|x)\b/g)) incubate.push(m[1] === 'x' ? 'x' : +m[1]);
+    }
+    return { param: null, forms: [...forms], amass, incubate, n: ss.length };
+  };
+}
+/** Amass (701.47a) in an effect's words: { n: number | 'x', sub: 'orc' | null } or null. Read once per effect. */
+const AMASS_SEEN = new WeakMap();
+function amassOf(e) {
+  if (!e || typeof e !== 'object') return null;
+  if (AMASS_SEEN.has(e)) return AMASS_SEEN.get(e);
+  const m = /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
+  const r = m ? { n: /x/i.test(m[2]) ? 'x' : +m[2], sub: m[1] ? m[1].toLowerCase().replace(/s$/, '') : null } : null;
+  AMASS_SEEN.set(e, r);
+  return r;
+}
+module.exports.amassOf = amassOf;
+module.exports.tokenForms = tokenForms;
+module.exports.tokenSentences = tokenSentences;
