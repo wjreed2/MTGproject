@@ -148,7 +148,8 @@ function readHead(text, def, ev) {
   let subj = m[1].replace(/^(when|whenever) /, ''); const verb = m[2]; let tail = m[5] || '';
   if (!/^(when|whenever) /.test(m[1])) return { unread: head.slice(0, 120) };
   // "this creature enters or dies", "this creature enters or leaves the battlefield", "phases out or leaves"
-  { const x = /^(.+?) (enters(?: the battlefield)?|phases out|is turned face up) or$/.exec(subj); if (x) { rd.pair = x[2] === 'phases out' ? 'phase_out' : x[2] === 'is turned face up' ? 'turned_face_up' : 'etb'; subj = x[1]; } }
+  { const x = /^(.+?) (enters(?: the battlefield)?|phases out|is turned face up|attacks|blocks|deals combat damage to a player|transforms into [a-z ,'-]+?) or$/.exec(subj);
+    if (x) { rd.pair = x[2] === 'phases out' ? 'phase_out' : x[2] === 'is turned face up' ? 'turned_face_up' : /^attacks/.test(x[2]) ? 'attack' : /^blocks/.test(x[2]) ? 'block' : /^deals/.test(x[2]) ? 'deal_combat_damage' : /^transforms/.test(x[2]) ? 'transforms' : 'etb'; subj = x[1]; } }
   if (/^the creature (?:it|this card) haunts$/.test(subj)) return { unread: head };          // keyword:haunt
   if (/^(?:that creature|that permanent|it)$/.test(subj) && /^ this turn$/.test(tail)) { rd.delayed = true; rd.hear = ['dies']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];

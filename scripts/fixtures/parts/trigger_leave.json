@@ -59,6 +59,7 @@
   { "card": "Emrakul, the Aeons Torn", "zone": "hand", "v": "put into a graveyard from anywhere: discarded", "acts": [["me", "discard", "Emrakul, the Aeons Torn"]], "want": 1 },
   { "card": "The Gitrog Monster", "v": "one or more land cards put into your graveyard from anywhere (not an opponent's)", "acts": [["me", "mill", "Forest"], ["opp", "mill", "Forest"]], "want": 1 },
 
+  { "card": "Turntimber Sower", "v": "one or more land cards put into your graveyard from anywhere (the data files it as dies): milled, and from the battlefield", "setup": [["me", "put", "Forest"]], "acts": [["me", "mill", "Forest"], ["me", "die", "Forest"], ["opp", "mill", "Forest"]], "want": 2 },
   { "card": "Chromatic Star", "v": "noncreature: this artifact is put into a graveyard from the battlefield", "acts": [["me", "die", "Chromatic Star"]], "want": 1 },
   { "card": "Nihil Spellbomb", "v": "noncreature: this artifact is put into a graveyard from the battlefield (sacrificed)", "acts": [["me", "sac", "Nihil Spellbomb"]], "want": 1 },
   { "card": "Disciple of the Vault", "v": "an artifact (any player's) is put into a graveyard from the battlefield; a creature is not", "setup": [["opp", "put", "Chromatic Star"], ["me", "put", "Solemn Simulacrum"], ["me", "put", "Hill Giant"]], "acts": [["opp", "die", "Chromatic Star"], ["me", "die", "Solemn Simulacrum"], ["me", "die", "Hill Giant"]], "want": 2 },
