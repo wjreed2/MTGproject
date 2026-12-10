@@ -71,6 +71,9 @@ const LOCKS = [
   [/enchanted player can'?t gain life/i, () => ({ kind: 'no_lifegain', enchanted: true })],
   [/enchanted player can'?t cast more than one spell each turn/i, () => ({ kind: 'max_one', enchanted: true, types: [] })],
   [/your opponents can'?t search libraries|your opponents control can'?t cause their controller to search/i, () => ({ kind: 'no_search' })],
+  // P54b: "Players can't pay life [or sacrifice creatures] to cast spells or [to] activate abilities [that aren't mana abilities]"
+  // (Karn's Sylex, Angel of Jubilation): the cost can't be paid (Table#costBanWhy, Game#castable / activatable).
+  [/players can'?t pay life (or sacrifice creatures )?to cast spells or (?:to )?activate abilities( that aren'?t mana abilities)?/i, m => ({ kind: 'no_pay', all: true, life: true, sac: !!m[1], nonmana: !!m[2] })],
   [/(?:^|\n|\. )players can'?t search libraries\.?(?:$|\n)/i, () => ({ kind: 'no_search', all: true })],             // Mindlock Orb (P17)
   [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
@@ -120,7 +123,12 @@ function kwsFor(e, a) {
     case 'cant_be_blocked': return !t || KW_RE.cant_be_blocked.test(t) ? ['unblockable'] : blockLimit(t) ? [blockLimit(t)] : null;
     case 'cant_block': return !t || KW_RE.cant_block.test(t) ? ['cant_block'] : null;
     case 'cant_attack': return !t || KW_RE.cant_attack.test(t) ? ['cant_attack'] : null;
-    case 'cant_attack_or_block': return !t || KW_RE.cant_attack_or_block.test(t) ? ['cant_attack', 'cant_block'] : null;
+    // Detain (701.35a): "until your next turn, that permanent can't attack or block and its activated abilities can't be activated".
+    case 'cant_attack_or_block': return !t || KW_RE.cant_attack_or_block.test(t) || DETAIN.test(t) ? ['cant_attack', 'cant_block'] : null;
+    // P54b: "its activated abilities can't be activated [this turn / until your next turn] [unless they're mana abilities]" on what
+    // it names (an Aura's enchanted permanent, a target, detain): the pseudo-keyword Table#cantActivateWhy reads. A player's or a
+    // name's ban, or a cost qualifier ("abilities with {T} in their costs"), is not this.
+    case 'cant_activate': { const kw = actBanKw(e, a); return kw ? [kw] : null; }
     case 'cant_be_destroyed': return ['indestructible'];
     // "can't be the target of black or red spells your opponents control" is protection-like hexproof FROM colours: not the keyword.
     case 'cant_be_targeted': return /\b(white|blue|black|red|green|nongreen|nonblue|nonblack|nonred|nonwhite|colorless|multicolored|creature|instant|sorcery|aura|equipment)\b/.test(t) ? null : [!t || /opponent/.test(t) ? 'hexproof' : 'shroud'];
@@ -133,6 +141,27 @@ function kwsFor(e, a) {
     case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text ? blockLimit(a.text) : null); return b ? [b] : null; }
     default: return null;
   }
+}
+const DETAIN = /\bdetain\b/;
+const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
+function actBanKw(e, a) {
+  const f = e.target && e.target.object, at = lc(a && a.text).trim(), et = lc(e.text).trim();
+  if (!f || (e.target.who && e.target.who !== 'any')) return null;
+  if (DETAIN.test(et || at)) return 'no_activate';
+  const m = ACT_BAN.exec(et) || ACT_BAN.exec(at);
+  if (!m) return null;
+  // the words name the subject: an Aura's host, a target, "it"/"that creature" after an effect on it
+  if (!/^(?:its|their|that [a-z]+'s|those [a-z]+'s|enchanted [a-z]+(?:'s)?)\b/.test(lc(f.text).trim()) && !f.n_targets && !e.target.n_targets) return null;
+  return m[2] ? 'no_activate_nonmana' : 'no_activate';
+}
+/** The pseudo-keyword (no_activate / no_activate_nonmana) a permanent's own static gives what it is attached to, or null. */
+function actBanOf(def) {
+  if (!def) return null;
+  if (def._actBan !== undefined) return def._actBan;
+  let kw = null;
+  for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'restriction' && e.restriction_kind === 'cant_activate') kw = kw || actBanKw(e, rec.a);
+  Object.defineProperty(def, '_actBan', { value: kw, writable: true, enumerable: false, configurable: true });
+  return kw;
 }
 /**
  * "can't be blocked by creatures with power 2 or less", "… except by Walls / creatures with haste / two or more creatures", "…
@@ -237,7 +266,7 @@ function onceOf(e, a, at, t) {
   const k = e.restriction_kind;
   if (!k || k === 'other') return null;
   const kws = kwsFor(e, { text: at });
-  if (kws) return { form: 'kw', harm: kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') };
+  if (kws) return { form: 'kw', harm: kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k)) };
   switch (k) {
     case 'cant_untap': return {
       form: 'untap',
@@ -305,6 +334,12 @@ function read(e, a, def, where) {
   rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at));
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
   rd.st = staticOf(e, a);
+  // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
+  // target): the ban falls on what the earlier effect targeted, not a second choice (rd.pickOf: that effect).
+  if (rd.kws && rd.kws.some(k => /^no_activate/.test(k)) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), one = (lc(at).match(/\btargets?\b/g) || []).length === 1;
+    for (let j = i - 1; j >= 0 && i > 0; j--) { const p = a.effects[j]; if (p && p.target && p.target.n_targets && (one || !e.target.n_targets)) { Object.defineProperty(rd, 'pickOf', { value: p, enumerable: false }); if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); break; } }
+  }
   const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else
@@ -1012,6 +1047,6 @@ function parse(def) {
 /** A card's printed rules, read now if the def was built without the reader (a def made at runtime). */
 function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
-function of(e, a, where) { return (e.rd && (!a || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
+function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { actBanKw, actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

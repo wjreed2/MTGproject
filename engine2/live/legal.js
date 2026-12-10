@@ -685,7 +685,7 @@ function whyNotCast(g, obj, mode) {
     if (ac.kind === 'discard' && g.you.hand.filter(o => o !== obj).length < n) return `${name} needs you to discard ${n} other card${n === 1 ? '' : 's'}`;
     if (ac.kind === 'pay_life' && g.you.life <= n) return `${name} needs ${n} life`;
     // P54: an unpayable sacrifice (nothing of that kind to sacrifice) is refused with the cost line's own words.
-    if (ac.kind === 'sacrifice') { if (typeof g.addlPayable === 'function' && !g.addlPayable(ac, obj)) return `${name} needs you to ${t.replace(/^as an additional cost to cast this spell, /, '').replace(/\.$/, '')}`; continue; }
+    if (ac.kind === 'sacrifice') { if (typeof g.addlPayable === 'function' && !g.addlPayable(ac, obj)) { const w = g.table && g.table.costBanWhy(g, 'sac'); if (w) return `you can't cast ${name} (${w})`; } if (typeof g.addlPayable === 'function' && !g.addlPayable(ac, obj)) return `${name} needs you to ${t.replace(/^as an additional cost to cast this spell, /, '').replace(/\.$/, '')}`; continue; }
     if (!['discard', 'pay_life', 'sacrifice'].includes(ac.kind)) return `Engine can't pay ${name}'s additional cost (${String(ac.text || ac.kind).slice(0, 60)}) — cast it by hand`;
   }
   const xMin = g.xMin != null ? g.xMin : 1;
@@ -716,8 +716,9 @@ function whyNotAbility(g, obj, rec) {
   const a = rec.a, c = a.cost || {}, name = obj.def.name;
   { const ss = g.table && g.table.splitSecond(); if (ss) return splitSecondReason(ss, `activate ${name}'s ability`); }
   if (obj.zone !== 'battlefield') return `${name} is not on the battlefield`;
-  { const w = g.table && g.table.cantActivateWhy(g, obj); if (w) return `you can't activate ${name}'s ability (${w})`; }
+  { const w = g.table && g.table.cantActivateWhy(g, obj, a); if (w) return `you can't activate ${name}'s ability (${w})`; }
   const rd = RA.read(a, obj.def);
+  { const w = g.costBan && g.costBan(obj, a, c, rd); if (w) return `you can't activate ${name}'s ability (${w})`; }
   if (rd.unread) return `Engine can't play ${name}'s ability (its cost "${rd.unread}" is not modelled) — do it by hand`;
   { const w = g.actTimingWhy(obj, rec, rd); if (w) return w; }
   // P38c: equip (702.6a) only onto a creature you control that its qualifier allows (read/keyword.js rdKw.equip)

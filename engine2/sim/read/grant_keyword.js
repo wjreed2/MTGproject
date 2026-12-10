@@ -49,7 +49,7 @@ const GRANT_READ = new Set([
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
   'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
-  'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block',
+  'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block', 'no_activate', 'no_activate_nonmana',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
   // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
   'annihilator', 'extort', 'evolve', 'crew', 'mobilize', 'read ahead',
