@@ -2305,10 +2305,6 @@
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
     ],
-    "Jaya's Immolating Inferno": [
-     "the deck check never saw this work: Jaya's Immolating Inferno deals X damage to each of up to three targets.",
-     "the engine can't yet do: Jaya's Immolating Inferno deals X damage to each of up to three targets."
-    ],
     "Simian Spirit Guide": [
      "the engine can't yet do: Exile this card from your hand: Add {R}."
     ],
@@ -3622,7 +3618,6 @@
      "the engine can't yet do: For each creature card exiled this way, create a 1/1 colorless Spirit creature token."
     ],
     "Swift Reconfiguration": [
-     "the deck check never saw this work: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.",
      "the engine can't yet do: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
     ],
     "Thopter Spy Network": [
@@ -3640,10 +3635,6 @@
    "problems": {
     "Cultivator of Blades": [
      "the engine can't yet do: Fabricate 2 (When this creature enters, put two +1/+1 counters on it or create two 1/1 colorless Servo artifact creature tokens.) Whenever this creature attacks, you may have other attacking creatures get +X/+X until end of turn, where X is this creature's power."
-    ],
-    "Harvest Season": [
-     "the deck check never saw this work: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle.",
-     "the engine can't yet do: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle."
     ],
     "Masked Admirers": [
      "the deck check never saw this work: Whenever you cast a creature spell, you may pay {G}{G}."
@@ -4650,9 +4641,6 @@
     ],
     "Rakdos Joins Up": [
      "the deck check never saw this work: Whenever a legendary creature you control dies, Rakdos Joins Up deals damage equal to that creature's power to target opponent."
-    ],
-    "Rakdos, Lord of Riots": [
-     "the engine can't yet do: You can't cast Rakdos unless an opponent lost life this turn."
     ],
     "Rakdos, Patron of Chaos": [
      "the deck check never saw this work: At the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice."

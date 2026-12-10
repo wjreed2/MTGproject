@@ -412,6 +412,7 @@ function controlClause(g, clause, src) {
         const w = words[i], sing = w.replace(/s$/, '');
         if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
         else if (w === 'legendary') preds.push(o => o.def.isLegendary);
+        else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
@@ -893,7 +894,7 @@ function evalRd(g, rd, ctx, src) {
           return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= rd.n) : (g.lostThisTurn() >= rd.n || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= rd.n));
         case 'lost_none': return g.lostThisTurn() === 0;
         case 'no_spell': return g.you.spellsThisTurn === 0;
-        case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + 1;       // P29: the spell this is about is one of them
+        case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + (ctx && ctx.beforeCast ? 0 : 1);       // P29: the spell this is about is one of them
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
           return (g.you.castLog || []).some(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)); }
         case 'token': return (g.tokensThisTurn || 0) > 0;

@@ -515,7 +515,7 @@ class Game {
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
-    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '') && !(d.additional || []).some(ac => String(ac.text || '').trim() === String(r.text || '').trim())) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
+    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && RS.cardRead(r, d).unread) this.skip(d.name, 'cast restriction: ' + r.text);   // P44c: read/restriction.js onlyIfCard
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.
     { const r = RS.rdr(d); if (r.blockReq && !r.blockReqRead) this.skip(name, 'block requirement not modelled: ' + r.blockReq.slice(0, 80)); }
@@ -2695,6 +2695,20 @@ class Game {
     return null;
   }
   castTimingOk(r) { return !this.castTimingWhy(r); }
+  /** "Cast this spell only if …" / "You can't cast ~ unless …" (P44c, read/restriction.js onlyIfCard; fields only): why `obj`
+   *  can't be cast now, or null. Decided before the spell is cast (ctx.beforeCast: "another spell this turn" counts others). */
+  castOnlyIfWhy(r, obj, name) {
+    const rd = RS.cardRead(r, obj.def), nm = name || obj.def.name;
+    if (rd.form === 'by') return null;
+    if (rd.unread) return `${nm}: ${String(r.text || 'a casting restriction').replace(/\.$/, '').slice(0, 80)} (the engine does not check this)`;
+    if (rd.form === 'targets') return this.allTargetsLegal(obj) ? null : `${nm} needs a legal choice for every one of its targets`;
+    if (rd.form === 'timing') return this.castTimingWhy({ rd: { timing: rd.timing } }, nm);
+    if (rd.form === 'cond') {
+      const v = F.condition(this, { text: rd.when.branch }, { src: obj, beforeCast: true }) === true;
+      return (rd.when.on ? v : !v) ? null : `${nm}: ${String(r.text || '').replace(/^[^—]*— /, '').replace(/\.$/, '')} — not now`;
+    }
+    return `${nm}: a casting restriction the engine does not read`;
+  }
   /** Decimate: every "target X" of the spell has something on the battlefield it may point at (a different one each). */
   allTargetsLegal(obj) {
     const effs = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e.target && e.target.object && !e.target.object.all && e.target.n_targets);
@@ -4055,11 +4069,7 @@ class Game {
       if (css.length && !css.some(e => this.targetsAvailable([e], obj))) return null; }
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
-    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
-      if ((d.additional || []).some(ac => String(ac.text || '').trim() === String(r.text || '').trim())) continue;   // the data's copy of an additional cost line (read/cost.js pays it)
-      if (ALL_TARGETS.test(r.text || '')) { if (!this.allTargetsLegal(obj)) return null; continue; }
-      return null;
-    }
+    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && this.castOnlyIfWhy(r, obj)) return null;   // P44c: read/restriction.js onlyIfCard
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r)) return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
@@ -5549,9 +5559,22 @@ class Game {
       const w = RS.rdr(d).untapGlobal;
       if (w && !src.neutered && !src.faceDown) glob.push(w);
     }
+    // P44c: the card-level rules (def.restrictions cant_untap, read/restriction.js untapCard -> rd.untap; fields only).
+    const card = [];
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) {
+      if (src.neutered || src.faceDown) continue;
+      for (const r of src.def.restrictions || []) if (r.kind === 'cant_untap') { const rd = RS.cardRead(r, src.def); if (rd.untap) card.push({ src, h, x: rd.untap }); }
+    }
+    const cardHeld = o => card.some(({ src, h, x }) => {
+      if (x.who === 'self' ? o !== src : x.who === 'enchanted' ? src.attachedTo !== o : !((x.kinds || []).some(k => k === 'permanent' || (k === 'creature' ? this.isCreature(o) : k === 'land' ? o.def.isLand : o.def.types.has(k))) && (!x.colour || (o.def.colors || []).includes(x.colour)))) return false;
+      const c = x.when; if (!c) return true;
+      const v = c.counter ? ((src.counters || {})[c.counter] || 0) > 0 : F.condition(h, { text: c.branch }, { src }) === true;
+      return c.on ? v : !v;
+    });
     const kindOk = (w, o) => w.split(' and ').some(k => { const neg = /^non/.test(k); const t = k.replace(/^non/, ''); const is = t === 'permanents' || (t === 'creatures' && this.isCreature(o)) || (t === 'artifacts' && o.def.types.has('artifact')) || (t === 'lands' && o.def.isLand); return neg ? !is : is; });
     return o => {
       const d = o.def;
+      if (cardHeld(o)) return true;
       if (RS.rdr(d).untapSelf && !o.faceDown && !o.neutered) return true;
       if (o.untapLock && o.untapLock.src && o.untapLock.src.zone === 'battlefield') return true;   // v7 cant_untap "for as long as you control …"
       // Claustrophobia is usually another player's Aura: look on every battlefield.
@@ -6628,7 +6651,6 @@ function beholdCost(ac) {
   return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
-const ALL_TARGETS = /you can'?t cast this spell unless you have legal choices for all its targets/i;
 function striveCost(d) {
   if (d._strive !== undefined) return d._strive;
   const ac = (d.additional || []).find(x => /^strive\b/i.test(String(x.text || '').trim()));
