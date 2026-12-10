@@ -327,7 +327,7 @@ function readByPrinted(e, a, def) {
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
     if (r.vow && /can'?t attack you/.test(t)) return true;
-    if (r.noMaxHand && /no maximum hand size/.test(t)) return true;
+    if ((r.noMaxHand || r.noMaxHandAll) && /no maximum hand size/.test(t)) return true;
     if (r.lifeFixed && /life total can'?t change/.test(t)) return true;
     if (r.byToughness && /combat damage equal to its toughness/.test(t)) return true;
     if (r.defAttack && /as though (they|it) didn'?t have defender/.test(t)) return true;
@@ -415,6 +415,7 @@ function printed(def) {
     untapEnchanted: /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     noMaxHand: /\byou have no maximum hand size\b/i.test(noQuotes),
+    noMaxHandAll: /(?:^|\n|\. )(?:players have|each player has) no maximum hand size\b/i.test(noQuotes),   // Anvil of Bogardan, Folio of Fancies: every player's
     // Platinum Emperion: "Your life total can't change." (Game#lifeFrozen, 119.7-119.8)
     lifeFixed: !!def.isPermanent && /(?:^|\n|\. )your life total can'?t change\.?(?:\n|$| \()/i.test(staticLines(noQuotes)),
     byToughness: /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i.test(text),

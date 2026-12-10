@@ -7594,7 +7594,7 @@ function runList(g, list, ctx) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
       const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
-      if (pick) { g.move(pick, 'exile'); ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
+      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
       // …and the rest on the bottom in a random order (702.75a): done here, so the data's own "then put the rest on the bottom"
       // clause is this one (credited, not run again)
       for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });
