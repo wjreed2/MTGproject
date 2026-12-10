@@ -4658,7 +4658,7 @@ function shapeOp(g, e, ctx) {
     // said in the same sentence as the change before it ("becomes an X/X creature"), and applied with it as one effect:
     // the deck check's coverage hears that this half was done too (it changes nothing more by itself)
     const done = !ctx.announcing && !!(ctx.shapeDid && (ctx.shapeDid.has(rd.of) || ctx.shapeDid.has(rd.of.rd)));
-    if (done && COV.COV.on) COV.paid(e, g);
+    if (done && COV.COV.on) COV.credit();
     return done;
   }
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);

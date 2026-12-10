@@ -3520,6 +3520,86 @@
    }
   },
   {
+   "card": "Curious Colossus",
+   "variation": "loses all abilities with a type change",
+   "text": "When this creature enters, each creature target opponent controls loses all abilities, becomes a Coward in addition to its other types, and has base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Curious Colossus",
+     "quiet": true
+    },
+    {
+     "fire": "me:Curious Colossus",
+     "k": 0,
+     "aim": "player:op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel",
+        "coward"
+       ],
+       "colors": "W",
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "subs": [
+        "coward"
+       ],
+       "pt": "1/1",
+       "acts": 0
+      },
+      "me:Grizzly Bears": {
+       "subs": [
+        "bear"
+       ],
+       "notSubs": [
+        "coward"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel",
+        "coward"
+       ],
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "acts": 0
+      }
+     },
+     "why": "no duration: it lasts"
+    }
+   ]
+  },
+  {
    "card": "Scute Swarm",
    "variation": "a copy copies its own values, not the change (707.2)",
    "text": "Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token. If you control six or more lands, create a token that's a copy of this creature instead.",
