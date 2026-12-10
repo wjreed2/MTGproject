@@ -161,6 +161,7 @@ const TESTS = [
   "sim-part-search_library-test.js scripts/fixtures/parts/search_library.json",
   "sim-part-named-cost-gy-exile-test.js",
   "sim-playtest-ai-survival-block-test.js",
+  "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
 ];
 
