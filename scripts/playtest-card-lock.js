@@ -97,6 +97,8 @@ function unreadBy(e, a, def) {
   return !!e.rd.unread || (e.op === 'add_mana' && e.rd.colours === 'unread');
 }
 
+// The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
+const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step'];
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
   const out = new Set();
@@ -106,10 +108,10 @@ function partsOf(def) {
     if (!a) continue;
     if (a.kind === 'triggered') {
       out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
-      // P12: an enters trigger whose head read/trigger_etb.js leaves unread is never verified by "trigger:etb".
-      if (a.trigger && a.trigger.event === 'etb' && require('../engine2/sim/read/trigger_etb').read({ a }, def).unread) out.add('words:trigger:etb');
-      // P29: a cast trigger whose head read/trigger_cast_spell.js leaves unread is never verified by "trigger:cast_spell".
-      if (a.trigger && a.trigger.event === 'cast_spell' && require('../engine2/sim/read/trigger_cast_spell').read({ a }, def).unread) out.add('words:trigger:cast_spell');
+      // A trigger whose head its event's reader leaves unread is never verified by "trigger:<event>": the part words:trigger:<event>
+      // (P12 etb, P29 cast_spell, P31 upkeep / draw_step / begin_combat / end_step; one reader per event, read/trigger_<event>.js).
+      const ev = a.trigger && a.trigger.event;
+      if (ev && TRIGGER_READERS.includes(ev) && require('../engine2/sim/read/trigger_' + ev).read({ a }, def).unread) out.add('words:trigger:' + ev);
     }
     else if (a.kind === 'activated') {
       out.add('activated');
