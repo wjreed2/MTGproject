@@ -474,7 +474,8 @@ function castOptions(def, entry) {
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);
-  require('./read/trigger_tap').parse(def);    // P31c: becomes tapped / untapped / tapped for mana triggers (rec.a.trigger.rdTap)  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
+  require('./read/trigger_tap').parse(def);
+  require('./read/trigger_life').parse(def);   // P31c: life gained / lost triggers (rec.a.trigger.rdLife)    // P31c: becomes tapped / untapped / tapped for mana triggers (rec.a.trigger.rdTap)  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw']) require('./read/trigger_' + ev).parse(def);   // P31: whose step each step trigger hears, read once
   require('./read/trigger_cast_spell').parse(def);   // P29: when each cast trigger fires (who cast what, from where, which spell of the turn), read once    // P12: when each enters trigger fires (who, what, how many, from where), read once
   // "Creatures attacking your opponents and/or planeswalkers they control get +2/+0" (Roar of Resistance): every such creature,

@@ -98,7 +98,7 @@ function unreadBy(e, a, def) {
 }
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
-const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana'];   // P31c: the tap events (read/trigger_tap.js)   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
+const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss'];   // P31c: the tap events (read/trigger_tap.js)   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
 // P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
 const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
 /** The parts a card definition uses (see the header). */
