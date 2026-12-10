@@ -973,9 +973,17 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'pay_x', card: src, text: `${src ? src.def.name + ': y' : 'Y'}ou may pay {X} (up to ${max}; 0 for none). If you do, ${why || 'it happens'} (X = what you pay).`, min: 0, max, dflt: ai.choosePayX ? ai.choosePayX(g, src, max, why) : 0 });
     },
     /** Restless Vinestalk: up to n creatures that have base power and toughness p/t this turn. */
-    chooseBasePT(g, cands, n, pt, src, mine) {
+    /** "Transform any number of …": which of them turn. */
+    chooseTransforms(g, cands, src) {
       if (!cands.length) return [];
-      return D.choose({ what: 'targets', purpose: 'base_pt', text: `${src ? src.def.name + ': c' : 'C'}hoose ${mine ? '' : 'up to '}${n === 1 ? 'one creature' : n + ' creatures'}${mine ? ' you control' : ''} to have base power and toughness ${pt.p}/${pt.t} until end of turn`, cands, min: mine ? 1 : 0, max: n, dflt: ai.chooseBasePT(g, cands, n, pt, src, mine), source: src });
+      return D.choose({ what: 'targets', purpose: 'transform', text: `${src ? src.def.name + ': t' : 'T'}ransform any number of these`, cands, min: 0, max: cands.length, dflt: ai.chooseTransforms(g, cands, src), source: src });
+    },
+    /** P23: the target(s) of an effect that changes what a permanent is: any legal permanent of any player. */
+    chooseShapeTargets(g, cands, n, info) {
+      if (!cands.length || n <= 0) return [];
+      const min = info && info.upTo ? 0 : Math.min(1, cands.length);
+      const src = info && info.src, purpose = info && info.animate ? 'animate' : 'set_pt';
+      return D.choose({ what: 'targets', purpose, text: `${src ? src.def.name + ': c' : 'C'}hoose ${info && info.upTo ? 'up to ' : ''}${n === 1 ? 'one permanent' : n + ' permanents'} ${info && info.animate ? 'to become a creature' : 'to change'}`, cands, min, max: n, dflt: ai.chooseShapeTargets(g, cands, n, info || {}), source: src });
     },
     /** Unstable Glyphbridge: which creature of that player's survives. */
     chooseSpared(g, h, cands, src) {
@@ -1028,6 +1036,13 @@ function makeHumanPilot(D) {
     chooseSacAny(g, cands, src) {
       if (!cands.length) return [];
       return D.choose({ what: 'sacrifice', text: `${src ? src.def.name + ': s' : 'S'}acrifice any number (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseSacAny(g, cands, src), source: src, suggest: false }) || [];
+    },
+    /** Proliferate: the person chooses any number of permanents (anyone's) with counters, then says yes or no for each player. */
+    chooseProliferate(g, perms, players, src) {
+      const dflt = ai.chooseProliferate(g, perms, players, src);
+      const ps = perms.length ? D.choose({ what: 'proliferate', text: `${src ? src.def.name + ': p' : 'P'}roliferate: choose any number of permanents to get another counter of each kind they have`, cands: perms, min: 0, max: perms.length, dflt: dflt.perms, source: src }) : [];
+      const pl = players.filter(h => D.yesno({ what: 'proliferate_player', text: `Proliferate: give ${h === g ? 'yourself' : h.name} another ${[...Object.entries(h.you.pcounters || {}).filter(([, v]) => v > 0).map(([k]) => k), ...((h.you.poison || 0) > 0 ? ['poison'] : [])].join(' and ')} counter?`, dflt: dflt.players.includes(h) }));
+      return { perms: ps, players: pl };
     },
     chooseKeepN(g, cs, n, src, opts) {
       const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);

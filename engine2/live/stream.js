@@ -30,7 +30,7 @@ function statusOf(o, g) {
   const out = [];
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
-  if (o.neutered) out.push('no abilities');
+  if (o.neutered || o.blank) out.push('no abilities');
   if (o.def.bestowed) out.push('bestowed');                    // bestow: an Aura while attached, a creature again when not
   if (o.def.prototyped) out.push('prototyped');                // prototype: the smaller cost, colour and size
   if (o.chosenColor && COLOUR_WORD[o.chosenColor]) out.push('chosen ' + COLOUR_WORD[o.chosenColor]);     // "as this enters, choose a color" (Utopia Sprawl)
@@ -409,6 +409,10 @@ class Stream {
     if (op.type === 'move' && op.from === 'hand' && op.to === 'battlefield') absorb(/^play /);
     for (let i = B.length - 1; i >= 0; i--) {
       const o = B[i];
+      // a card leaving a hand stays after the draw that may have put it there, and a draw after the cards that left before it
+      // (folded back across one another, a replay of the stream would count that hand wrong)
+      if (op.type === 'move' && op.from === 'hand' && (o.type === 'draw' || o.type === 'hidden') && o.seat === op.seat) break;
+      if ((op.type === 'draw' || op.type === 'hidden') && o.type === 'move' && o.from === 'hand' && o.seat === op.seat) break;
       if (op.type === 'say' && o.type === 'say' && o.seat === op.seat && o.raw === op.raw) { o.count = (o.count || 1) + 1; return; }
       if (op.type === 'counters' && o.type === 'counters' && o.card.key === op.card.key) { o.counters = op.counters; o.text = op.text; return; }
       if (op.type === 'tap' && o.type === 'tap' && o.seat === op.seat && o.tapped === op.tapped) { for (let j = 0; j < op.keys.length; j++) if (!o.keys.includes(op.keys[j])) { o.keys.push(op.keys[j]); o.names.push(op.names[j]); } o.text = op.text.replace(/(taps?|untaps?) .*/, (m0, v) => v + ' ' + (o.keys.length > 6 && !o.tapped ? o.keys.length + ' permanents' : summarise(o.names))); return; }

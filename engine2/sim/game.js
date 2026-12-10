@@ -27,6 +27,7 @@ const K7E = require('./k7e');
 const GIFT = require('./gift');
 const COPIES = require('./copies');
 const BLANK = require('./blank');
+const LAY = require('./layers');           // P23: types, colours, abilities lost and base size, by layer and timestamp (613)
 const PUMP = require('./read/pump');
 const RC = require('./read/cost');   // P32: cost lines and cost effects read once
 const ST = require('./state-triggers');
@@ -42,6 +43,8 @@ const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
+const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
+const TLF = require('./read/trigger_landfall');   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
 const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
@@ -232,13 +235,11 @@ class Game {
       const a = rec.a;
       if (!this.active(src, rec)) continue;
       if (src.zone !== 'battlefield' && !src.emblem && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
-      // "Enchanted creature loses all abilities and is a blue Frog creature …" (blank.js): what the enchanted permanent is
-      // while this is attached is its def (Game#_chars credits the sentence when it reads that permanent).
-      if (rec.blank && (src.def.blankAura || src.def.blankStatic)) { if (COV.COV.on) COV.staticListed(src, rec, this); continue; }
       const n0 = out.length;
       try {
       const sibCond = (a.effects || []).map(x => x.condition).find(Boolean);
       for (let e of a.effects || []) {
+        if (e.inShape) continue;                                 // part of what a permanent is made (layers.js has it)
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
         if (!e.condition && sibCond && e.duration === 'while_condition' && /^during your turn\b/i.test(sibCond.text || '')) e = Object.assign({}, e, { condition: sibCond });
         let filter = a.applies_to || (e.target && e.target.object) || null;
@@ -283,7 +284,7 @@ class Game {
         // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
         // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
         if (grd && grd.subject && grd.subject.lose) { out.push({ src, e: { op: 'lose_gain', lose: grd.subject.lose, gain: grd.subject.gain }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; }
-        if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
+        if (e.op !== 'pump' && e.op !== 'grant_keyword') continue;
         // "Creatures you control have trample." with no target in the data (Archetype of Aggression): all of them, not itself only.
         if (!filter && grd && grd.subject && grd.subject.all) { out.push({ src, e, filter: Object.assign({ types: ['creature'], controller: 'you' }, grd.subject.other ? { other: true } : {}), self: false, cross: false }); continue; }
         // "Attacking Elves you control have deathtouch" (Elderfang Venom) with no target in the data, on a noncreature:
@@ -300,6 +301,7 @@ class Game {
   /** How many colours a permanent is (W, U, B, R, G among its card's colours). */
   colorCount(obj) { return new Set(((obj && obj.def && obj.def.colors) || []).filter(c => /^[WUBRG]$/.test(c))).size; }
   chars(obj) {
+    LAY.fresh(this);
     if (obj.home && obj.home !== this) return obj.home.chars(obj);            // another player's permanent: as its controller sees it
     const base = this._chars(obj), T = this.table;
     if (!T || obj.zone !== 'battlefield') return base;
@@ -355,6 +357,16 @@ class Game {
     const blk = obj.blank && obj.zone === 'battlefield' ? obj.blank : null;
     if (blk && COV.COV.on) { const br = BLANK.recOf(obj), by = blk.aura || blk.from; if (br && by) COV.staticHit(by, br, by.home || this); }
     // "Loses all abilities" (and, with it, "is a 3/3"): an Aura an opponent put on it.
+    // 604.3 / 613.4a: a characteristic-defining ability sets its own power and/or toughness, in every zone (read/set_pt.js).
+    if (d.rdCda) {
+      const cd = d.rdCda, cx = { src: obj, obj };
+      c.chars.set(obj.id, ch);                                   // guards recursion from a count that looks at this object
+      const vp = cd.p ? F.quantity(this, cd.p, cx, null) : null, vt = cd.t ? (cd.t === cd.p ? vp : F.quantity(this, cd.t, cx, null)) : null;
+      if (cd.p) { if (vp == null || !Number.isFinite(vp)) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.p.formula || JSON.stringify(cd.p))); else ch.power = vp + (cd.plus || 0); }
+      if (cd.t) { if (vt == null || !Number.isFinite(vt)) { if (cd.t !== cd.p) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.t.formula || JSON.stringify(cd.t))); } else ch.toughness = vt + (cd.tPlus || 0) + (cd.t === cd.p ? (cd.plus || 0) : (cd.plusT || 0)); }
+      c.chars.delete(obj.id);
+      if (COV.COV.on && obj.zone === 'battlefield') COV.staticHit(obj, cd.rec, this);
+    }
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
     if (d.levelUp) { const lp = K7E.levelPT(obj); if (lp) { ch.power = lp.p; ch.toughness = lp.t; } }   // a leveler's striation P/T box (711.2, layer 7b)
     if (obj.setT != null) ch.toughness = obj.setT;
@@ -363,6 +375,14 @@ class Game {
     if (obj.basePT && obj.basePT.until === (this.table ? this.table.turnId() : this.turnKey)) { ch.power = obj.basePT.p; ch.toughness = obj.basePT.t; }   // Restless Vinestalk                       // an exchanged toughness (Tree of Redemption)
     if (obj.animated && (!d.isCreature || obj.animated.awaken) && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
     if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }
+    // 613.4b: a base power and toughness set by an effect (layers.js), over its own and its characteristic-defining ones.
+    if (obj.shape && obj.zone === 'battlefield') {
+      c.chars.set(obj.id, ch);
+      const bp = LAY.basePT(this, obj);
+      if (bp) { if (bp.p != null) ch.power = bp.p; if (bp.t != null) ch.toughness = bp.t; }
+      c.chars.delete(obj.id);
+      if (COV.COV.on) for (const ef of obj.shape.effs || []) if (ef.ent) COV.staticHit(ef.src, ef.ent.rec, ef.src.home || this);
+    }
     if (obj.suspected) ch.keywords.add('menace');                   // suspected: menace (and can't block — Table#canBlock)
     // A Cursed Role on it (any player's): base power and toughness 1/1 (111.10l; layer 7b — before the pumps and counters).
     if (obj.zone === 'battlefield' && ROLES.anyMade() && ROLES.rolesOn(this, obj).some(x => x.def.roleBase && !x.neutered)) { ch.power = 1; ch.toughness = 1; }
@@ -383,15 +403,6 @@ class Game {
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
       if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }
-      if (e.op === 'set_pt') {
-        if (src !== obj || !e.n) continue;
-        const v = F.quantity(this, e.n, ctx, null);
-        if (v == null) continue;
-        const defines = (d.ir && d.ir.faces[0].cdf && d.ir.faces[0].cdf.defines) || 'power and toughness';
-        if (/power/i.test(defines) && d.basePower == null) ch.power = v;
-        if (/toughness/i.test(defines) && d.baseToughness == null) ch.toughness = v;
-        continue;
-      }
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
       if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;
@@ -439,6 +450,7 @@ class Game {
   landAnimated(obj) { const a = obj.animated; return !!a && (!a.until || a.until === (this.table ? this.table.turnId() : this.turnKey)); }
 
   isCreature(obj) {
+    LAY.fresh(this);
     if (obj.home && obj.home !== this) return obj.home.isCreature(obj);
     const d = obj.def;
     if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
@@ -497,7 +509,7 @@ class Game {
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
     if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
-    if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
+    if (d.otherFaces.length && !d.backDef && !d.prepDef && !d.flipDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
@@ -536,7 +548,6 @@ class Game {
     if ((d.triggers.some(r => !r.keyword && (r.a.trigger.event === 'block' || r.a.trigger.event === 'becomes_blocked')) || ['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
-      if (rec.blank && d.blankStatic && d.blankStatic.rec === rec) continue;   // blank.js: tokens you control lose all abilities and are N/N
       for (const e of rec.a.effects || []) {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {
@@ -572,7 +583,7 @@ class Game {
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
         if (e.op === 'cant_lose' && /^you can'?t lose the game(?: and your opponents can'?t win the game)?\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // Table#eliminate / #declare, Game#lose
-        if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim()))) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
+        if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim()))) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
       }
@@ -626,8 +637,7 @@ class Game {
           else if (k.kind === 'attack_trigger_extra') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1;
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
           else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
-          else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));
-          else if (k.kind === 'land_subtype') (r.landSubs = r.landSubs || []).push(k.sub);
+          else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));      // (read/grant_ability.js: a land type filed as an ability grant)
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
@@ -974,7 +984,8 @@ class Game {
     // An Aura had made it a plain 1/1 (blank.js): it leaves as that (what saw it leave saw no abilities) and is its own card
     // again everywhere else; Auras on other players' battlefields let go of it too (it is a new object if it returns).
     let blankLeft = null;
-    if (from === 'battlefield' && obj.blank) { blankLeft = obj.def; obj.blankLeftTs = obj.blank.ts; BLANK.lift(this, obj); }   // blankLeftTs: what it had been given before it lost its abilities does not see it leave either (lostSince)
+    if (from === 'battlefield' && obj.blank) { blankLeft = obj.def; obj.blankLeftTs = obj.blank.ts; if (obj.blank.lay) LAY.leave(this, obj); else BLANK.lift(this, obj); }
+    if (from === 'battlefield' && (obj.shape || obj.fx)) LAY.leave(this, obj);                 // a new object if it comes back (400.7)   // blankLeftTs: what it had been given before it lost its abilities does not see it leave either (lostSince)
     const transformedLeft = from === 'battlefield' && to !== 'battlefield' ? obj.transformedDef : null;
     let backLeft = null;   // a transformed permanent leaves as its back face: what sees it leave (its own abilities too) sees that face (603.10a)
     if (from === 'battlefield' && this.table) for (const h of this.table.games) if (h !== this) for (const o of h.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = h.turnKey; o.lastHostEntry = obj.bfEntries || 0; h.dirty(); }
@@ -987,7 +998,7 @@ class Game {
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
-      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null;       // a double-faced card is its front face everywhere else
+      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
@@ -1080,7 +1091,7 @@ class Game {
       if (!orig) break;
       // What it copies (707.2): the creature's copiable values — a creature that is itself a copy: what it copies, with
       // its exceptions (707.3); one an Aura made a 1/1 with no abilities: its own card (that effect is not copied).
-      const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : orig.def), obj.def);
+      const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : LAY.own(orig)), obj.def);
       obj.frontDef = obj.def; obj.cloneOf = base;
       if (k.vehicleCrew) {
         // A Vehicle artifact with the copied creature's P/T and abilities, crewed like any other.
@@ -1191,7 +1202,7 @@ class Game {
       }
       this._lore(obj);
     }
-    if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj });
+    if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj, played: !!opts.played, from: opts.from });   // played: Game#playLand (305.1), read by read/trigger_landfall.js
     if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
   /** Does this permanent enter tapped? `dry`: only predict (the pilot choosing a land) — pay nothing, log nothing. */
@@ -1980,7 +1991,7 @@ class Game {
       // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
       const noLegendRule = this.bf.some(o => !o.neutered && RS.rdr(o.def).noLegendRule);
       if (ROLES.anyMade() && ROLES.sba(this)) changed = true;
-      if (BLANK.sync(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent
+      if (BLANK.sync(this)) changed = true; if (LAY.settle(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
@@ -2250,11 +2261,30 @@ class Game {
           if (!CS.fits(this, rdC, evt, src, F)) continue;
           if (tr.once_each_turn && !rdC.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
-        const alias = rdE || rdC ? null : aliasOf(rec);
-        if (rdE || rdC) {}
+        // P31: a step trigger ("at the beginning of <whose> upkeep / draw step / combat / end step") decides from its reading only
+        // (read/trigger_phase.js): whose step it is.
+        const rdS0 = STEP[tr.event] && !rec.keyword ? STEP[tr.event].read(rec, src.def) : null, rdS = rdS0 && !rdS0.keyword ? rdS0 : null;
+        if (rdS) {
+          if (event !== tr.event) continue;
+          if (rdS.unread) { this.skip(src.def.frontName || src.def.name, 'step trigger not read: ' + rdS.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!STEP[tr.event].fits(this, rdS, evt, src)) continue;
+          if (tr.once_each_turn && !rdS.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31: a land-entering trigger decides from its reading only (read/trigger_landfall.js): whose land, played or put, which.
+        const rdL = tr.event === 'landfall' && !rec.keyword ? TLF.read(rec, src.def) : null;
+        if (rdL) {
+          if (event !== 'landfall' || !evt.obj) continue;
+          if (rdL.unread) { this.skip(src.def.frontName || src.def.name, 'landfall trigger not read: ' + rdL.unread); continue; }
+          if (!onBf && !(rdL.other === 'orSelf' && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TLF.fits(this, rdL, evt, src, F)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        const alias = rdE || rdC || rdS || rdL ? null : aliasOf(rec);
+        if (rdE || rdC || rdS || rdL) {}
         else if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
-        if (!rdE && !rdC) {
+        if (!rdE && !rdC && !rdS && !rdL) {
         // A copy of a spell is not cast (707.10): only a cast trigger read as "cast or copy" (P29) hears it.
         if (evt.copy && !CS.hearsCopy(rec, src.def)) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
@@ -2412,8 +2442,12 @@ class Game {
     while (this.queue.length && !this.over) {
       if (++n > MAX_TRIGGERS_PER_FLUSH) { this.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS_PER_FLUSH + ' triggers in a row — a loop the sim does not resolve)'); this.queue.length = 0; break; }
       const q = this.queue.shift();
+      // 701.28f: how often each waiting trigger's source had transformed when it triggered (the ones still waiting triggered
+      // before this one resolves; effects.js transform_flip compares)
+      if (q.tfAt == null && q.src) q.tfAt = q.src.tfCount || 0;
+      for (const w of this.queue) if (w.tfAt == null && w.src) w.tfAt = w.src.tfCount || 0;
       const ctx = this._triggerCtx(q);
-      if (ctx) this._resolveTrigger(q, ctx);
+      if (ctx) { ctx.tfAt = q.tfAt; this._resolveTrigger(q, ctx); }
     }
     this.sba();
   }
@@ -2427,10 +2461,10 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    const once = rec.a.trigger.once_each_turn && !castNth(rec);      // "their first … spell each turn" counts per caster (P29 nth)
+    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first);   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
@@ -2469,7 +2503,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -3106,6 +3140,8 @@ class Game {
     const T = this.table;
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     if (o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) return true;
+    // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
+    if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
     return this.hasKw(o, 'must_attack');
   }
@@ -3145,7 +3181,8 @@ class Game {
     this.attackPlan = this.attackPlan || new Map();
     for (const o of enc) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, o.encoreAt); }
     for (const o of goaded) {
-      const gb = this.gambitNow(o), gd = o.goad && o.goad.by !== this ? o.goad : null, by = gb ? gb.by : gd ? gd.by : null;
+      const gb = this.gambitNow(o), eq = T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'));
+      const gd = o.goad && o.goad.by !== this ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
       if (gb && !others.length) continue;                    // a Gambit creature with no one else to attack stays home
       const cands = others.length ? others : living;
@@ -3385,6 +3422,7 @@ class Game {
     return { units: out, same, from, freeze };
   }
   sources() {
+    LAY.fresh(this);
     const c = this._refresh();
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
@@ -3427,7 +3465,7 @@ class Game {
         if (k.rad) opt.extra = () => this.givePlayerCounter('rad', k.rad, { by: this });   // "You get two rad counters." on use
         options.push(opt);
       }
-      for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
+      for (const u of d.intrinsicMana) if (this.canTapForCost(obj)) options.push({ units: [u], input: 0, life: 0 });   // 302.6: a land that is a creature taps for mana only once it isn't summoning sick
       for (const rec of manaRecs) {
         const cost = rec.a.cost || {};
         if (!rec.granted && !this.active(obj, rec)) continue;
@@ -4533,7 +4571,7 @@ class Game {
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom });
-    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
+    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -4683,20 +4721,18 @@ class Game {
     } else if (d.isAura) {
       const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.pilot.chooseAuraHost(this, obj);
       if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
-      else if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
+      else if (host && host.home && host.home !== this && d.goadsHost === 'enchanted') {
         host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
         this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
-      } else if (host && d.blankAura && host.zone === 'battlefield') {
-        // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1": attached
-        // for real, to anyone's creature, which is that plain creature while this stays on it (blank.js).
-        obj.attachedTo = host; obj.ts = BLANK.stamp(this);
-        BLANK.apply(this, obj, host);
-        this.note(`    ${d.name} enchants ${host.home && host.home !== this ? host.home.name + "'s " : ''}${host.def.name}: it loses all abilities and is a ${d.blankAura.p}/${d.blankAura.t} ${d.blankAura.subs.join(' ')}`);
+      } else if (host && host.zone === 'battlefield' && d.rdShape && d.rdShape.some(x => x.rd.scope.k === 'host')) {
+        obj.attachedTo = host; obj.ts = BLANK.stamp(this); (host.home || this).dirty(); this.dirty();
+        LAY.sync(this);
+        this.note(`    ${d.name} enchants ${host.home && host.home !== this ? host.home.name + "'s " : ''}${(host.shape ? host.shape.def0 : host.def).name}`);
       } else if (host && host.home && host.home !== this) {
         // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
         const tx = (d.text || '').replace(/\([^)]*\)/g, ''), pt = /\b(\d+)\/(\d+)\b/.exec(tx);   // (reminder text is not the card's rule: Convenient Target's "(It has menace and can't block.)")
-        const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
-        const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
+        const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);   // only an Aura whose words gave no shape gets here (Fresh Start: the loss is a restriction beside its -5/-0); a shape (read/change_type.js) is attached for real above
+        const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon, when its words were not read as a shape
         // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
         // becomes tapped or is dealt damage, destroy it"): attached for real; its static reaches across (attachedAway).
         if (!still && !blank && !moon) { obj.attachedTo = host; host.home.dirty(); this.dirty(); this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}`); }
@@ -4893,7 +4929,7 @@ class Game {
     }
     const fromExile = obj.zone === 'exile';
     this.you.landsPlayed++;
-    this.move(obj, 'battlefield');
+    this.move(obj, 'battlefield', { played: true });
     if (fromExile) this.emit('play_from_exile', { obj });
     this.flush();
   }
@@ -5864,14 +5900,37 @@ class Game {
     // Immerwolf: "Non-Human Werewolves you control can't transform." (read/restriction.js noTransform)
     const h = obj.home || this;
     if (h.bf.some(x => !x.neutered && !x.faceDown && (n => n && obj.def.subLc.includes(n.sub) && !(n.nonHuman && obj.def.subLc.includes('human')))(RS.rdr(x.def).noTransform))) return false;
+    if (obj.flipped) return false;                                // a flip card has one face: nothing to turn to (712.1)
+    if (obj.transformLock) return false;                          // 701.28: it can't transform (an effect says so)
+    const shaped = LAY.lift(this, obj);                           // its real face turns; the effects on it go on applying (712.8)
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
-    else return false;
+    else { if (shaped) LAY.sync(this); return false; }
+    obj.tfCount = (obj.tfCount || 0) + 1;
     obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
     this.dirty();
-    this.note(`    transforms into ${obj.def.name}`);
+    LAY.sync(this);
+    this.note(`    transforms into ${obj.def.frontName && obj.shape ? obj.shape.def0.name : obj.def.name}`);
     this.audit(obj);
     this.emit('transforms', { obj });
+    // "Whenever this creature enters or transforms into Huntmaster of the Fells": the face now up has an enters trigger that
+    // says it fires on this too (read/transform_flip.js: trigger.rdOrTransforms)
+    for (const rec of obj.def.triggers || []) if (rec.a && rec.a.trigger && rec.a.trigger.rdOrTransforms && !(obj.blank)) h.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'transforms' } });
+    return true;
+  }
+  /**
+   * 710: a flip card's permanent turns to its other half: that half's name, text, types and size; its colour and mana
+   * cost stay the card's (710.1c). One way only (710.4): a flipped permanent stays flipped until it leaves the battlefield.
+   */
+  flip(obj) {
+    if (obj.zone !== 'battlefield' || obj.flipped || obj.faceDown || obj.frontDef) return false;
+    const base = obj.shape ? obj.shape.def0 : obj.def;
+    if (!base.flipDef) return false;
+    LAY.lift(this, obj);
+    obj.frontDef = obj.def; obj.def = base.flipDef; obj.flipped = true;
+    this.dirty(); LAY.sync(this);
+    this.note(`    flips: ${obj.def.name}`);
+    this.audit(obj);
     return true;
   }
   // ── face-down permanents: morph, megamorph, disguise, manifest, cloak ───────
@@ -5881,6 +5940,7 @@ class Game {
    */
   putFaceDown(obj, how) {
     if (obj.faceDown) return;
+    LAY.lift(this, obj);
     obj.faceDown = { def: obj.def, how };
     // Yedora, Grave Gardener: face down, "It's a Forest land" (a nameless land that taps for {G}, not a 2/2).
     obj.def = how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
@@ -6018,6 +6078,7 @@ class Game {
     if (this.youHexproof === 'next') this.youHexproof = null;            // "until your next turn" (Blossoming Calm)
     if (this.youShroud === 'next') this.youShroud = null;
     for (const o of this.bf) this.expireMods(o, m => m.until === 'next_turn' && (!m.by || m.by === this));
+    LAY.endNextTurn(this);
     for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { this.expireMods(o, m => m.until === 'next_turn' && m.by === this); (o.home || this).dirty(); }
     this.dirty();
   }
@@ -6080,6 +6141,7 @@ class Game {
       this.cleanupHand();
       this.sacLateFlash();
       for (const o of this.bf) { o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
     }
@@ -6164,7 +6226,7 @@ class Game {
         const at = this.attackPlan.get(o), made = [];
         for (const p of this.livingOpps()) {
           if (p === at) continue;
-          const t = this.createToken(o.frontDef || o.def, { tapped: true });
+          const t = this.createToken(o.frontDef || LAY.own(o), { tapped: true });
           if (!t) break;
           t.attacking = true; t.attackedKey = this.turnKey; this.combat.attackers.push(t); attackers.push(t); this.attackPlan.set(t, p); this.noteDefending(t); made.push(t);
         }
@@ -6664,6 +6726,8 @@ const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
+function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'landfall' && !rec.keyword && tr.rdLand && tr.rdLand.condRead); }
+function stepCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && !rec.keyword && tr.rdStep && tr.rdStep.condRead && tr.rdStep.step === tr.event); }
 function castNth(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.nth); }
 function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'etb' && !rec.keyword && tr.rdEtb && tr.rdEtb.condRead); }
 function restatedCond(rec) {

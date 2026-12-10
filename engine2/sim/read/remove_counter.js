@@ -71,10 +71,10 @@ function read(e, a, def) {
     const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
     let words = own;
-    if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/,? and (?:transform|create|destroy|sacrifice|exile|put|return) .*$/, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
+    if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/(?:,? and|,) (?:transform|create|destroy|sacrifice|exile|put|return) .*$/, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
     if (!words) {
       // no words of its own: the ability's one "remove" sentence (several: the effect's place among this op's effects)
-      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/,? and (?:transform|create|destroy|sacrifice|exile|put|return) .*$/, '').trim());
+      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/(?:,? and|,) (?:transform|create|destroy|sacrifice|exile|put|return) .*$/, '').trim());
       const mine = ss.filter(x => /^(?:then )?(?:you may )?(?:remove\b|pay [^.]*\{e\})|loses all\b.*counters/.test(x));
       const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'remove_counter' && !x.text);
       words = mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)] || '';

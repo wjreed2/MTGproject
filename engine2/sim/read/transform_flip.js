@@ -1,0 +1,96 @@
+'use strict';
+// P23: what a "transform / convert / flip / turn face up" instruction says, read once (e.rd on transform_flip effects).
+//
+//   rd = { form, scope, may, … }
+//   form 'transform'  the permanent turns to its other face (701.28; "convert" is the same action, 701.28e)
+//        scope: { k: 'self' | 'it' | 'target' | 'each', filter?, n?, any? }      then: 'untap'
+//   form 'return'     a card comes (back) onto the battlefield with its back face up (712.14a)
+//        from: 'exile' | 'graveyard' | 'moved' (wherever the step before put it), ctl: 'you' | 'owner', tapped,
+//        what: 'self' | 'it'
+//   form 'flip'       a flip card turns to its other half (710)                  scope self | it
+//   form 'face_up' / 'face_down'   a face-down permanent is turned (708)         scope self | it | target
+//   form 'daynight'   "it becomes day / night"; day: bool                         (730; daybound is its keyword's)
+//   form 'by'         another part's or a keyword's business (prepared, solved, daybound, doors, meld)
+//   { unread: '<the words>' }
+const lc = s => String(s == null ? '' : s).toLowerCase();
+const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; };
+
+const SELF = "(?:~|this (?:creature|land|artifact|permanent|enchantment|equipment|saga|vehicle|aura|planeswalker|card|battle|siege))";
+const RULES = [
+  // back onto the battlefield, back face up
+  [new RegExp('^(?:exile ' + SELF + ', )?(?:then )?(?:if you do, )?return (' + SELF + '|it|him|her|them) (?:to the battlefield )?(tapped and )?transformed under (your|its owner\'s|his owner\'s|her owner\'s|their owner\'s) control$'),
+    (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: /^(it|him|her|them)$/.test(m[1]) ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
+  [new RegExp('^(?:then )?return this card (?:to the battlefield )?(tapped and )?transformed under (your|its owner\'s) control$'), m => ({ form: 'return', from: 'moved', what: 'self', tapped: !!m[1], ctl: m[2] === 'your' ? 'you' : 'owner' })],
+  [/^transformed$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true })],
+  // transform / convert
+  [new RegExp('^(?:then )?(you may )?(?:transform|convert) (' + SELF + '|it|him|her|that (?:creature|permanent|artifact|land))(?:, then untap it)?$'),
+    (m, c) => ({ form: 'transform', may: !!m[1], scope: { k: new RegExp('^' + SELF + '$').test(m[2]) ? 'self' : 'it' }, then: /then untap it$/.test(c) ? 'untap' : null })],
+  [/^(?:then )?(you may )?(?:transform|convert) (?:(up to one|any number of|all|each) )?(?:(another|other) )?(target )?([a-z -]+?)( you control)?$/,
+    (m, c, e) => (e.target && e.target.object && !e.target.object.or_self ? { form: 'transform', may: !!m[1], scope: { k: m[4] ? 'target' : 'each', filter: e.target.object, n: e.target.n_targets || 1, upTo: m[2] === 'up to one', any: m[2] === 'any number of', other: !!m[3], yours: !!m[6] } } : null)],
+  // flip cards (710)
+  [new RegExp('^(you may )?flip (' + SELF + '|it|him|her)$'), m => ({ form: 'flip', may: !!m[1], scope: { k: /^(it|him|her)$/.test(m[2]) ? 'it' : 'self' } })],
+  // face down / face up (708)
+  [/^(you may )?turn (this (?:face-down )?(?:creature|permanent)|it|this) face up$/, m => ({ form: 'face_up', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
+  [/^(you may )?turn (?:(up to one) )?target face-down (attacking )?(creature|permanent)(?: you control)? face up$/, (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
+  [/^(you may )?turn (this creature|it|this permanent) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
+  // day and night
+  [/^(?:it )?becomes? (day|night)$/, m => ({ form: 'daynight', day: m[1] === 'day' })],
+];
+const BY = [
+  [/\b(?:becomes?|is) (?:prepared|unprepared|solved)\b|\bsolve (?:this|the) case\b|\bcase becomes solved\b|\bto solve\b/, 'keyword'],
+  [/^daybound$|^nightbound$|\bit becomes (?:day|night) next turn\b/, 'daynight'],
+  [/\bunlock\b|\bdoor\b/, 'rooms'],
+  [/\bmorph cost\b|\bmegamorph cost\b|\bdisguise cost\b|\bany time for its\b/, 'keyword'],
+];
+
+function clauses(text) {
+  return String(text || '').replace(/\([^)]*\)/g, ' ').replace(/"[^"]*"/g, ' ').split(/\n+|(?<=[.!])\s+|(?<=:)\s+|,\s+(?=then\b)|\.\s*/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+function norm(s, def) {
+  let c = lc(s).replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim();
+  const nm = def ? lc(def.frontName || def.name).split(' // ')[0] : '', names = [nm, def ? lc(def.name) : ''].filter(Boolean);
+  for (const n of names) { c = c.split(n).join('~'); const sh = n.split(/,| the | of /)[0]; if (sh && sh.length > 2 && sh !== n) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  return c;
+}
+const strip = c => c.replace(/^[^:]*: /, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^(?:at the beginning of [^,]+|when(?:ever)? [^,]+|if [^,]+), /, '').replace(/^(?:if [^,]+|then if [^,]+), /, '').replace(/^then /, '').trim();
+
+/** The effects of the ability that come before this one (subs included). */
+function stepsBefore(a, e) { const flat = []; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; flat.push(x); walk(x.sub); } }; walk(a.effects); const i = flat.indexOf(e); return flat.slice(0, i < 0 ? flat.length : i); }
+function readOne(e, a, def) {
+  const t = (a.text || '').length;
+  const own = norm(e.text || '', def), whole = lc(a.text || '');
+  for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // the instruction: the effect's own words, else the clause of the ability that says transform / convert / flip
+  const cands = own ? [own] : [];
+  for (const s of clauses(a.text)) { const c = norm(s, def); if (/\b(transform(?:ed)?|convert|flip|face up|face down)\b/.test(c)) cands.push(c); }
+  for (const c0 of cands) {
+    for (const c of [c0, strip(c0), strip(strip(c0))]) for (const [re, fn] of RULES) { const m = re.exec(c); if (m) { const rd = fn(m, c, e); if (rd) { rd._t = t; if (rd.form === 'return' && rd.from === 'moved' && /\bexile (?:~|this [a-z]+), then\b/.test(norm(a.text, def))) rd.from = 'exile'; if (rd.form === 'return' && rd.from === 'exile' && /\bexile (?:~|this [a-z]+), then return (?:it|him|her|~)\b/.test(norm(a.text, def)) && !stepsBefore(a, e).some(x => x.op === 'exile' || x.op === 'blink')) rd.exileIt = true; if (/\bactivate only once each turn\b/.test(whole)) rd.onceTurn = true; return rd; } } }
+  }
+  // "…, remove those counters, transform this artifact, and create …": one instruction in a list, said of the card itself
+  if (!own || !/\b(transform|convert|flip|face)\b/.test(own)) {
+    const hits = [];
+    for (const s of clauses(a.text)) { const c = norm(s, def); const re = new RegExp('\\b(you may )?(transform|convert|flip) ' + SELF + '(?=$|,| and | or |\\.)', 'g'); let m; while ((m = re.exec(c))) hits.push(m); if (/\b(?:transform|convert|flip) (?!~|this )/.test(c.replace(/\btransform(?:ed|s)\b/g, ''))) hits.push(null); }
+    // "Then if there are three or more bloodline counters on it, remove those counters and transform it.": "it" is the
+    // permanent the counters are on, the one this ability put them on (itself)
+    for (const s2 of clauses(a.text)) { const c = norm(s2, def); if (/^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.test(c) && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
+    if (hits.length === 1 && hits[0]) return hits[0][2] === 'flip' ? { form: 'flip', may: !!hits[0][1], scope: { k: 'self' }, _t: t } : { form: 'transform', may: !!hits[0][1], scope: { k: 'self' }, then: null, _t: t };
+  }
+  return { unread: (e.text || a.text || '').slice(0, 120), _t: t };
+}
+
+function walk(effs, fn) { for (const e of effs || []) { if (!e) continue; fn(e); walk(e.sub, fn); walk([].concat(e.then || []), fn); walk([].concat(e.else || []), fn); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), fn); } }
+function readAbility(a, def) { walk(a && a.effects, e => { if (e.op === 'transform_flip' && !(e.rd && e.rd._t === (a.text || '').length)) put(e, readOne(e, a, def)); }); }
+function parse(def) {
+  for (const d of [def, def && def.backDef].filter(Boolean)) for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities', 'cmdAbilities']) for (const r of d[k] || []) if (r && r.a) readAbility(r.a, d);
+  alsoOnTransform(def);
+}
+/** An enters trigger that also fires when the permanent transforms into this face ("enters or transforms into ~"). */
+function alsoOnTransform(def) {
+  for (const d of [def, def && def.backDef].filter(Boolean)) for (const r of d.triggers || []) {
+    const tr = r && r.a && r.a.trigger;
+    if (tr && tr.event === 'etb' && /^(?:when|whenever) [^,]*\benters or transforms into\b/i.test(String(r.a.text || ''))) Object.defineProperty(tr, 'rdOrTransforms', { value: true, enumerable: false, writable: true, configurable: true });
+  }
+}
+function read(e, a, def) { if (!e.rd) put(e, readOne(e, a || { text: e.text || '' }, def)); return e.rd; }
+
+module.exports = { parse, read, of: read, readOne };

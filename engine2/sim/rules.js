@@ -139,26 +139,10 @@ function classifyStatic(rec, e) {
   if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
   if (e.op === 'prevent_damage') return e.rd && e.rd.form && !e.rd.unread ? { kind: 'read_elsewhere' } : null;   // read/prevent_damage.js; prevent.js applies it
-  if (e.op === 'goad') return /enchanted creature [^.]*\bis goaded\b/.test(lc(a.text)) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura goads its host
-  if (e.op === 'change_type') {
-    const b = e.becomes || {}, at = lc(a.text), subs = (b.sub || []).map(lc);
-    const BASIC = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' };
-    if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };
-    const lm = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
-    if (lm) return { kind: 'land_type', unit: BASIC[lm[1]] };
-    if (b.in_addition && subs.length && subs.every(x => BASIC[x]) && (types.includes('land') || /\blands\b/.test(at)) && (f.all || /^(all |each )?lands\b/.test(at.trim())) && f.controller !== 'opp') return { kind: 'land_type', units: subs.map(x => BASIC[x]) };
-    // Hero of Bretagard ("as long as this creature has five or more counters on it, it has flying and is an Angel"), Grist
-    // (a 1/1 Insect creature off the battlefield): filter.js extraSubs / offBfCreature.
-    if (b.in_addition && subs.length && e.condition && /^as long as this creature\b/.test(lc(e.condition.text)) && /^as long as this creature\b[^,]*, it (?:has [a-z ]+ and )?is an? [a-z]+ in addition to its other types/.test(at.trim())) return { kind: 'read_elsewhere' };
-    if (/^as long as [^,.]+ isn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature in addition to its other types/.test(at.trim())) return { kind: 'read_elsewhere' };
-    if (/^during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it), (?:he|she|it)'?s an? \d+\/\d+ [a-z]+ creature\b/.test(at.trim())) return { kind: 'read_elsewhere' };   // Game#isCreature / #_chars, filter.js yourTurnCreature (Kaito)
-    // Dune Chanter: "Lands you control and land cards you own that aren't on the battlefield are Deserts in addition to their other types."
-    { const ls = /^lands you control(?: and land cards you own that aren'?t on the battlefield)? are ([a-z]+?)s? in addition to their other types/.exec(at.trim()); if (ls && !BASIC[ls[1]]) return { kind: 'land_subtype', sub: ls[1] }; }
-    // "… is the chosen type in addition to its other types" (Metallic Mimic) is not modelled: falls through to the audit skip.
-    if (/\b(this (creature|card|token) )?is every creature type\b/.test(at)) return { kind: 'read_elsewhere' };   // cards.js finishDef: changeling
-    if (/^enchanted creature\b/.test(at.trim()) && (b.loses_abilities || /loses all (other )?abilities/.test(at))) return { kind: 'read_elsewhere' };   // Game#cast: the Aura neuters its host
-    return null;
-  }
+  if (e.op === 'goad') return e.rd && e.rd.form === 'host' ? { kind: 'read_elsewhere' } : null;   // read/goad.js: the Aura (Game#_auraLand) or Equipment (Game#mustAttackNow) goads its host
+  // What a permanent is or becomes (change_type, set_pt): read once (read/change_type.js, read/set_pt.js); layers.js applies
+  // a shape, Game#_chars a characteristic-defining ability. An unread wording stays a gap.
+  if (e.op === 'change_type' || e.op === 'set_pt') { const rd = e.rd; return rd && (rd.form || rd.parked) && !(rd.unread && !rd.parked) ? { kind: 'read_elsewhere' } : null; }
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
   if (/creatures you control can boast twice during each of your turns rather than once/.test(text)) return { kind: 'read_elsewhere' };   // Game#activatable (Birgi)
   if (e.op === 'branch' || e.op === 'extra_trigger') {

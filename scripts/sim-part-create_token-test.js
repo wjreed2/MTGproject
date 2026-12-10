@@ -371,8 +371,8 @@ const SCEN = {
     attackWith(t, g[0], [[a, g[1]]]);
     const hu = toks(g[0], 'Human');
     check('for each opponent (two): a 1/1 white Human tapped and attacking that player', hu.length === 2 && hu.every(o => o.tapped), hu.length);
-    // Adeline's own power (creatures you control) reads 0 on origin too: other-faults.txt, not this part; the Humans are checked alone
-    check('…one Human hits each opponent for 1', g[1].you.life === pl[1] - 1 && g[2].you.life === pl[2] - 1, [pl[1] - g[1].you.life, pl[2] - g[2].you.life]);
+    // Adeline's own power is the number of creatures you control (604.3, read/set_pt.js): herself and the two Humans
+    check('…one Human hits each opponent for 1; Adeline hits the player she attacks for 3', g[1].you.life === pl[1] - 4 && g[2].you.life === pl[2] - 1, [pl[1] - g[1].you.life, pl[2] - g[2].you.life]);
   },
   endlessfoot() {
     const { t, g, put } = pod([['Endless Foot Assault', 'Grizzly Bears'], [], []]);

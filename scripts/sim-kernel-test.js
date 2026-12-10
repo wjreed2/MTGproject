@@ -595,7 +595,7 @@ console.log('rules found wrong by the sampled-turn audit');
     { kind: 'static', effects: [{ op: 'skip_step', target: { who: 'you' }, text: 'Skip your draw step.' }], text: 'Skip your draw step.' }] });
   const shrine = card('Test Shrine', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{C}' }], text: '{T}: Add {C}.' },
     { kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { types: ['artifact'] } }, effects: [{ op: 'branch', condition: { text: 'you may sacrifice this land' }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }], text: 'Whenever you cast an artifact spell, you may sacrifice this land. If you do, draw two cards.' }] });
-  const haunt = card('Test Haunt', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'triggered', trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: '*/*', colors: ['W'], abilities_text: "This token's power and toughness are each equal to the number of Spirits you control." }, target: { who: 'you' } }], text: 'Landfall — create a Spirit.' }] });
+  const haunt = card('Test Haunt', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'triggered', trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: '*/*', colors: ['W'], abilities_text: "This token's power and toughness are each equal to the number of Spirits you control." }, target: { who: 'you' } }], text: 'Landfall — Whenever a land you control enters, create a Spirit.' }] });
   const sash = card('Test Sash', { mana_cost: '{1}', types: T(['Artifact', 'Creature'], ['Equipment', 'Cat']), pt: { power: '1', toughness: '1' }, keywords: [{ name: 'Reconfigure', param: '{2}' }] });
   const karoo = card('Test Karoo', { types: T(['Land']), restrictions: [{ kind: 'enters_tapped', text: 'This land enters tapped.' }], abilities: [
     { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you', subject: { or_self: true } }, effects: [{ op: 'bounce', target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, zone_to: 'hand' }], text: "When this land enters, return a land you control to its owner's hand." },
@@ -2429,7 +2429,7 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
     const ctx = { src: land };
     check('a plain land is not a creature', !gl.isCreature(land));
     const eff = { op: 'set_pt', pump: { p: 3, t: 3 }, target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, text: 'Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It\'s still a land.' };
-    E.animateLand(gl, eff, ctx);
+    E.shapeOp(gl, eff, ctx);
     check('"target land you control becomes a 3/3 … with haste": the land is a 3/3 haste creature', gl.isCreature(land) && gl.chars(land).power === 3 && gl.chars(land).toughness === 3 && gl.chars(land).keywords.has('haste'));
     gl.turnKey = 'later'; if (gl.table) gl.table.round += 1; gl.dirty();
     check('…and only until end of turn', !gl.isCreature(land));
@@ -3083,10 +3083,13 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   g.you.pool = [];
 }
 {
-  const R = require('../engine2/sim/rules');
-  const ley = { a: { kind: 'static', text: 'Each land you control is every basic land type in addition to its other types.' } };
-  const lk = R.classifyStatic(ley, { op: 'change_type', target: { who: 'you', object: { types: ['land'], all: true, controller: 'you' } }, becomes: { types: ['land'], sub: ['plains', 'island', 'swamp', 'mountain', 'forest'], in_addition: true }, text: ley.a.text }) || {};
-  check('change_type to several basic land types (Leyline of the Guildpact) is a land_type rule with every unit', lk.kind === 'land_type' && (lk.units || []).join('') === 'WUBRG', lk);
+  // read/change_type.js reads it (every basic land type added to each land you control); layers.js applies it; the static
+  // classifier only says it is read elsewhere
+  const R = require('../engine2/sim/rules'), CT = require('../engine2/sim/read/change_type');
+  const le = { op: 'change_type', target: { who: 'you', object: { types: ['land'], all: true, controller: 'you' } }, becomes: { types: ['land'], sub: ['plains', 'island', 'swamp', 'mountain', 'forest'], in_addition: true }, text: 'Each land you control is every basic land type in addition to its other types.' };
+  const ley = { a: { kind: 'static', text: le.text, effects: [le] } };
+  const lrd = CT.read(le, ley.a, { name: 'Test Leyline', isPermanent: true, types: new Set(['enchantment']) }), lk = R.classifyStatic(ley, le) || {};
+  check('change_type to several basic land types (Leyline of the Guildpact): read as every basic land type added to each land you control', lrd.form === 'shape' && lrd.scope.k === 'each' && lrd.scope.whose === 'you' && lrd.dur.k === 'static' && lrd.sp.subs.add.join() === 'plains,island,swamp,mountain,forest' && lk.kind === 'read_elsewhere', { lrd, lk });
   const mim = { a: { kind: 'static', text: 'Metallic Mimic is the chosen type in addition to its other types.' } };
   check('"is the chosen type" (Metallic Mimic) stays a logged skip', R.classifyStatic(mim, { op: 'change_type', target: { who: 'self' }, becomes: { sub: ['chosen type'], in_addition: true }, text: mim.a.text }) === null);
 }
