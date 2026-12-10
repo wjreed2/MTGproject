@@ -1,0 +1,370 @@
+'use strict';
+// P32: a spell's own cost lines and the effects that change what spells cost, read once.
+//
+//   additional(ac, def)  one line of def.additional ("As an additional cost to cast this spell, sacrifice a creature",
+//                        kicker, buyback, gift, spree, strive, "reveal a Dragon card"): ac.rd = { kind, n, x, unread }.
+//   alternative(a, def)  one line of def.alternative (flashback, evoke, "pay 1 life and exile a blue card rather than pay
+//                        this spell's mana cost", "if you control a commander, … without paying its mana cost", a Trap's
+//                        mana cost): a.rd = { kind, mode, parts, cond, mana, evoke, kw, unread }.
+//   subst(def)           the cost paid instead of the mana cost that is not mana (Force of Will, Daze, Snuff Out, the
+//                        evoke pitch Elementals): { parts, cond, text, mana, evoke, alt } or null. Both seats use it
+//                        (live/legal.js substOf, pilot.js pitchCast).
+//   read(e, a, def)      a cost_reduction or cost_increase effect: e.rd = { scope, filter, cut, per, cond, hadEnter,
+//                        by, unread }. Game#spellCost reads these fields only.
+//
+// Wording this reader does not understand is `unread` (the words): the engine never acts on a guess, and the card lock
+// gives the card words:cost:additional / words:cost:alternative / words:cost_reduction / words:cost_increase.
+
+const lc = s => String(s || '').toLowerCase();
+const trim = s => String(s || '').trim().replace(/’/g, "'");
+const hide = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } return v; };
+let RB = null; const condRead = c => { if (!c || !c.text) return true; RB = RB || require('./branch'); try { return RB.isRead(c); } catch (_) { return false; } };
+
+// ── additional costs ───────────────────────────────────────────────────────────────────────────────────────────────
+const ADD_HEAD = /^(?:as an additional cost to cast this spell,\s*)/i;
+/** "reveal a Dinosaur card from your hand [or pay {1}]" (Game#castable revealCost). */
+const REVEAL = /^(?:as an additional cost to cast this spell, )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
+/** "behold a Dragon [and exile it]" (Game#castable beholdCost). */
+const BEHOLD = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i;
+/** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
+const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
+const STRIVE = /^strive\b.*costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;
+/** The kicker cost lines the kernel pays (Game#castable kickers / multikicker): mana only. */
+const KICK_MANA = /^(?:multi)?kicker\s*[—–-]?\s*((?:\{[^}]+\})+)(?:\s+and\/or\s+(?:\{[^}]+\})+)?\.?(?:\s*\(.*)?$|^((?:\{[^}]+\})+)$/i;
+/** Plain sacrifice / discard / life / tap forms Game#castable checks and Game#cast pays (one or N things, never X). */
+function plainAdd(ac, t) {
+  const k = ac.kind, body = t.replace(ADD_HEAD, '').replace(/\.$/, '');
+  const count = () => { const m = /^(?:sacrifice|exile|return|discard)\s+(a|an|one|two|three|four|five|six)\b/i.exec(body); return m ? NUM_WORD[m[1].toLowerCase()] : null; };
+  if (k === 'sacrifice') {
+    if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };
+    const n = ac.n || count();
+    if (n == null && !/\bor\b/.test(body)) return { unread: 'sacrifice: ' + body };
+    return { kind: 'sacrifice', n: n || 1 };
+  }
+  // "exile a creature card / two creature cards / six cards from your graveyard"
+  if (k === 'exile_from_graveyard') {
+    if (/\bany number\b|\bx\b|\bother\b|\byou may\b/i.test(body)) return { unread: 'exile from graveyard: ' + body };
+    const m = /^exile (a|an|one|two|three|four|five|six) (?:(creature|instant or sorcery|artifact|land) )?cards? from your graveyard$/i.exec(body);
+    if (!m) return { unread: 'exile from graveyard: ' + body };
+    return { kind: 'exile_gy', n: NUM_WORD[m[1].toLowerCase()], types: m[2] ? m[2].toLowerCase().split(' or ') : null };
+  }
+  // "return a land / a permanent you control to its owner's hand" (Deprive, Fear of Isolation)
+  if (k === 'return_to_hand') {
+    const m = /^return (a|an) (land) you control to (?:its|their) owner'?s hand$/i.exec(body);
+    if (!m) return { unread: 'return to hand: ' + body };
+    return { kind: 'return_hand', n: 1, types: ['land'] };
+  }
+  if (k === 'discard') {
+    if (/at random/i.test(body)) return { unread: 'discard at random: ' + body };
+    if (/\bx cards\b|\bany number\b/i.test(body)) return { unread: 'discard X: ' + body };
+    if (/\byour hand\b/i.test(body)) return { unread: 'discard your hand: ' + body };
+    if (!/^discard (?:a|an|one|two|three) cards?$/i.test(body) && !/\bor\b/.test(body)) return { unread: 'discard a kind of card: ' + body };
+    return { kind: 'discard', n: ac.n || 1 };
+  }
+  if (k === 'pay_life') {
+    if (ac.n == null && /pay x life/i.test(body)) return { kind: 'pay_life', n: null, x: true };    // paid as X (Toxic Deluge)
+    if (ac.n == null) return { unread: 'pay life: ' + body };
+    return { kind: 'pay_life', n: ac.n };
+  }
+  if (k === 'tap_untapped') {
+    if (/total power|any number|^teamwork|^conspire/i.test(body)) return { unread: 'tap creatures with total power / conspire: ' + body };
+    return { kind: 'tap_untapped', n: ac.n || 1 };
+  }
+  return null;
+}
+/**
+ * What Game#castable / #cast do with the line (rd.pay): 'sacrifice' | 'discard' | 'pay_life' | 'tap_untapped' (paid as it
+ * is cast), 'reveal' | 'behold', 'group' (a choice of two), 'none' (paid by its own keyword's path, or optional and not
+ * paid), null (never cast). An unread line keeps the play it had (rd.pay) and is only kept out of "verified".
+ */
+const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand']);
+function payOf(ac, out, t) {
+  if (out.kind === 'life_or_mana') return 'group';
+  if (out.kind === 'reveal' || out.kind === 'behold') return out.kind;
+  if (PAYS.has(out.kind)) return out.kind;
+  if (out.kind) return 'none';
+  if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
+  if (PAYS.has(ac.kind)) return ac.kind;
+  return null;
+}
+function additional(ac, def) {
+  if (!ac) return { unread: '(none)' };
+  const t = trim(ac.text || ''), key = t + '|' + ac.kind + '|' + ac.n;
+  if (ac.rd && ac.rd._k === key) return ac.rd;
+  const out = readAdd(ac, t, def);
+  out.pay = payOf(ac, out, t);
+  if (out.n === undefined && PAYS.has(out.pay)) out.n = ac.n || 1;
+  hide(out, '_k', key);
+  return hide(ac, 'rd', out);
+}
+function readAdd(ac, t, def) {
+  const lt = lc(t);
+  for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
+  if (/^gift\b/i.test(t)) return { kind: 'gift' };                                              // promised or not as it is cast
+  if (/^spree\b/i.test(t)) return { kind: 'spree' };                                            // each mode's own cost (P43)
+  if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
+  if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
+  if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };
+  if (ac.kind === 'kicker') {
+    if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
+    if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
+    if (/\{x\}/i.test(t)) return { kind: 'kicker', x: true };
+    return { unread: 'non-mana kicker: ' + t };
+  }
+  if (/^delve\b|^each card you exile from your graveyard while casting this spell pays for/i.test(t)) return { kind: 'keyword', kw: 'delve' };
+  if (/^convoke\b|^improvise\b|^affinity\b|^emerge\b/i.test(t)) return { kind: 'keyword', kw: lt.split(/\W/)[0] };
+  if (REVEAL.test(t)) return { kind: 'reveal' };
+  if (BEHOLD.test(t)) return { kind: 'behold' };
+  if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
+  const p = plainAdd(ac, t);
+  if (p) return p;
+  return { unread: 'additional cost: ' + (t || ac.kind) };
+}
+
+// ── alternative costs ──────────────────────────────────────────────────────────────────────────────────────────────
+/** The named ways to cast the kernel runs itself (Game#castable modes; legal.js castCandidates). */
+const MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken',
+  'flashback', 'escape', 'emerge', 'prototype', 'disturb', 'jumpstart', 'harmonize', 'freerunning', 'impending', 'warp', 'plot', 'prowl']);
+/** Keyword lines the data files as an alternative cost: each keyword's own part runs them. */
+const KW_LINE = /^(basic landcycling|[a-z]+cycling|cycling|megamorph|morph|disguise|commander ninjutsu|ninjutsu|rebound|retrace|warp|prowl|mayhem|sneak|plot|unearth|encore|embalm|eternalize|scavenge|transmute|channel|forecast|reinforce|bloodrush|level up|craft|backup|blitz|dash|aftermath|escape|harmonize|freerunning|impending|station|web-slinging|exhaust|transfigure|outlast|fortify|equip|reconfigure|bestow|cleave|surge|spectacle|foretell|madness|jump-start|overload|suspend|prototype|disturb|awaken|emerge|evoke|flashback|miracle|mutate|entwine|casualty)\b/i;
+/** Ways to cast still not run by the kernel: their lines are unread. */
+const NOT_RUN = new Set(['cleave', 'surge', 'web-slinging', 'mayhem', 'sneak', 'transfigure', 'station']);
+const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const NUM_WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const LAND_SUB = /^(plains|islands?|swamps?|mountains?|forests?)$/i;
+const landSub = w => w.toLowerCase().replace(/s$/, '').replace(/^plain$/, 'plains');
+/** One part of a cost paid instead of the mana cost, read from words; null when not read. */
+function substPart(t) {
+  t = trim(t).replace(/\.$/, '');
+  let m;
+  if ((m = /^pay (\d+) life$/i.exec(t))) return { kind: 'life', n: +m[1], text: t };
+  if ((m = /^sacrifice (a|an|two|three) (nontoken )?(?:(white|blue|black|red|green) )?creatures?$/i.exec(t)))
+    return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], nontoken: !!m[2], colour: m[3] ? COLOUR_WORD[m[3].toLowerCase()] : null, creature: true, text: t };
+  if ((m = /^sacrifice (a|an|two|three) (\w+)$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
+  if ((m = /^exile (a|an|two|three) (white|blue|black|red|green) cards? from your hand$/i.exec(t))) return { kind: 'exile', n: NUM_WORD[m[1].toLowerCase()], colour: COLOUR_WORD[m[2].toLowerCase()], text: t };
+  if ((m = /^return (a|an|two|three) (\w+) you control to (?:its|their) owner'?s hand$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'return', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
+  if ((m = /^discard (a|an) (\w+) card$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'discard', n: 1, sub: landSub(m[2]), text: t };
+  if (/^tap an untapped creature you control$/i.test(t)) return { kind: 'tap', n: 1, text: t };
+  return null;
+}
+/** One payment of a structured substitute cost (IR `alternative[].pay`), in substPart's shape; null when not read. */
+const PAY_KIND = { sacrifice: 'sacrifice', exile_from_hand: 'exile', return_to_hand: 'return', discard: 'discard', tap_untapped: 'tap', pay_life: 'life' };
+const COLOUR_LETTERS = new Set(['W', 'U', 'B', 'R', 'G']);
+function payPart(p) {
+  const kind = p && PAY_KIND[p.kind];
+  if (!kind) return null;
+  const n = p.n == null ? 1 : +p.n;
+  if (!(n >= 1 && n <= 8)) return null;
+  const what = p.what || {};
+  // only the filters read here: a part with any other (keywords, mana value, power …) is not offered
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k))) return null;
+  if (what.controller && what.controller !== 'you') return null;
+  const colours = what.colors || [];
+  if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
+  const subs = what.sub || [];
+  if (subs.length > 1) return null;
+  const types = (what.types || []).map(t => String(t).toLowerCase());
+  const cw = colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : '';
+  const words = kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
+    : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${cw}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`;
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words };
+}
+const RATHER = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i;
+/** The conditions of a cost paid instead (legal.js substCondition / altCondition read them at the table). */
+const COND_READ = [/^if it'?s (?:not )?your turn$/, /^if you attacked this turn$/, /^if (?:exactly one|one or more|two or more|three or more|four or more|five or more) creatures? (?:is|are) attacking$/,
+  /^if an? (?:white|blue|black|red|green) creature (?:with flying )?is attacking$/, /^if an opponent cast (?:two|three|four) or more spells this turn$/, /^if you control an? (?:plains|island|swamp|mountain|forest)$/, /^if you control a commander$/];
+const substCondRead = c => !c || COND_READ.some(re => re.test(lc(c).replace(/’/g, "'").replace(/[.,]+$/, '').trim()));
+/** "Evoke—Exile a white card from your hand." (the MH2 Elementals): the evoke cost is a pitch. */
+const EVOKE_PITCH = /^evoke\s*[—–-]\s*(.+?)\.?(?:\s*\(.*)?$/i;
+function substOfAlt(a) {
+  if (a.name === 'evoke') {
+    if (a.cost && /\{/.test(String(a.cost))) return null;
+    const m = EVOKE_PITCH.exec(trim(a.text || ''));
+    if (!m || /\{/.test(m[1])) return null;
+    const parts = m[1].split(/\s*(?:,\s*)?\band\b\s*/i).map(substPart);
+    if (!parts.length || parts.some(p => !p)) return { unread: 'evoke cost: ' + m[1] };
+    return { parts, cond: null, text: m[1].trim(), mana: '', evoke: true, alt: a };
+  }
+  if (a.name !== 'free_condition' && a.name !== 'other' && a.name !== 'substitute_cost') return null;
+  if (a.name === 'substitute_cost' && Array.isArray(a.pay)) {
+    if (!a.pay.length) return null;                                 // a Trap's mana cost ('alt') or a free cast ('free')
+    const tm = RATHER.exec(trim(a.text || ''));
+    if (!tm || (a.zone_cast_from && a.zone_cast_from !== 'hand')) return { unread: 'cost paid instead: ' + trim(a.text) };
+    const mana = String(a.cost || '').trim();
+    if (mana && !/^(\{[^}]+\})+$/.test(mana)) return { unread: 'cost paid instead: ' + trim(a.text) };
+    const parts = a.pay.map(payPart);
+    if (parts.some(p => !p)) return { unread: 'cost paid instead: ' + trim(a.text) };
+    const ct = trim((a.condition && a.condition.text) || '');
+    const cond = tm[1] || (/^if\b/i.test(ct) && !/rather than pay/i.test(ct) ? ct : null);
+    if (!substCondRead(cond)) return { unread: 'condition: ' + cond };
+    return { parts, cond, text: tm[2].trim(), mana: mana && mana !== '{0}' ? mana : '', alt: a };
+  }
+  const m = RATHER.exec(trim(a.text || ''));
+  if (!m || /\{/.test(m[2])) return null;
+  const parts = m[2].split(/\s*(?:,\s*)?\band\b\s*/i).map(substPart);
+  if (!parts.length || parts.some(p => !p)) return { unread: 'cost paid instead: ' + m[2] };
+  const ct = trim((a.condition && a.condition.text) || '');
+  const cond = m[1] || (/^if\b/i.test(ct) && !/rather than pay/i.test(ct) ? ct : null);
+  if (!substCondRead(cond)) return { unread: 'condition: ' + cond };
+  return { parts, cond, text: m[2].trim(), alt: a };
+}
+/** "Cast it without paying its mana cost" / "pay {0} rather than pay": nothing paid instead. */
+const freeWording = a => /without paying (?:its|this spell['’]?s) mana cost/i.test(String(a.text || '')) || /\bpay \{0\} rather than pay/i.test(String(a.text || ''));
+function freeAlt(a) {
+  if (a.name === 'substitute_cost') return !(a.pay || []).length && (!a.cost || /^\{0\}$/.test(String(a.cost).trim())) && !!(a.condition && a.condition.text);
+  return a.name === 'free_condition' && (!a.cost || /^\{0\}$/.test(a.cost)) && freeWording(a);
+}
+/** A Trap-like mana cost paid instead ("If …, you may pay {U} rather than pay this spell's mana cost"). */
+function manaAlt(a) {
+  const cost = trim(a.cost || '');
+  if (a.name === 'free_condition' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && a.condition) return true;
+  if (a.name === 'substitute_cost' && !(a.pay || []).length && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost)) return true;
+  return false;
+}
+function alternative(a, def) {
+  if (!a) return { unread: '(none)' };
+  const key = trim(a.text || '') + '|' + a.name + '|' + a.cost;
+  if (a.rd && a.rd._k === key) return a.rd;
+  const out = readAlt(a, def);
+  hide(out, '_k', key);
+  return hide(a, 'rd', out);
+}
+function freeCondRead(a) {
+  const t = trim((a.condition && a.condition.text) || a.text || '');
+  if (/\bcontrol a commander\b/i.test(t)) return true;
+  if (substCondRead(t.replace(/,.*$/, ''))) return true;
+  return condRead(a.condition);
+}
+function readAlt(a, def) {
+  const t = trim(a.text || ''), lt = lc(t), name = a.name;
+  const sb = substOfAlt(a);
+  if (sb && sb.unread) return { unread: sb.unread };
+  if (sb) return { kind: 'subst', parts: sb.parts, cond: sb.cond, mana: sb.mana || '', evoke: !!sb.evoke };
+  if (name === 'bestow') return /^(\{[^}]+\})+$/.test(trim(a.cost || '')) ? { kind: 'mode', mode: 'bestow' } : { unread: 'bestow cost: ' + (a.cost || t) };
+  if (MODES.has(name)) {
+    if (name === 'evoke' && !/\{/.test(String(a.cost || ''))) return { unread: 'evoke cost: ' + t };
+    return { kind: 'mode', mode: name };
+  }
+  if (freeAlt(a)) return freeCondRead(a) ? { kind: 'free', cond: (a.condition && a.condition.text) || null } : { unread: 'free cast condition: ' + ((a.condition && a.condition.text) || t) };
+  if (manaAlt(a)) return !a.condition || freeCondRead(a) ? { kind: 'alt_mana', cost: trim(a.cost), cond: (a.condition && a.condition.text) || null } : { unread: 'condition: ' + a.condition.text };
+  if (/^you may begin the game with/i.test(t)) return { kind: 'opening' };                 // a Leyline: Game#openingHandActions
+  if (/^you may cast the [a-z]+ later from exile/i.test(t)) return { kind: 'keyword', kw: 'omen' };   // an adventure / omen card's reminder
+  const kw = KW_LINE.exec(lt);
+  if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }
+  if (/as though it had flash if you pay/i.test(t)) return { unread: 'flash for more: ' + t };
+  return { unread: 'alternative cost: ' + (t || name) };
+}
+/** The card's cost paid instead of its mana cost that is not mana, or null. Both seats read this. */
+function subst(def) {
+  if (!def) return null;
+  if (def._subst !== undefined) return def._subst;
+  let out = null;
+  for (const a of def.alternative || []) { const rd = alternative(a, def); if (rd.kind === 'subst') { out = { parts: rd.parts, cond: rd.cond, text: substOfAlt(a).text, mana: rd.mana || '', evoke: rd.evoke, alt: a }; break; } }
+  hide(def, '_subst', out);
+  return out;
+}
+
+// ── cost_reduction / cost_increase ─────────────────────────────────────────────────────────────────────────────────
+const SPELL_TYPES = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land', 'battle'];
+/** "Creature spells of the chosen type cost {2} less to cast." → a filter for the spells it covers. */
+function scopeFromText(text) {
+  const m = /^(.*?)\bspells?\b(.*?)\bcosts? \{?\d+\}? less/i.exec(String(text || ''));
+  if (!m) return null;
+  const types = [], sub = [], rest = [];
+  (m[1] + ' ' + m[2]).replace(/\byou cast\b/gi, ' ').split(/\s+/).filter(Boolean).forEach((w, i) => {
+    const l = w.toLowerCase().replace(/[^a-z'-]/g, '');
+    if (!l) return;
+    if (SPELL_TYPES.includes(l)) types.push(l);
+    else if (i > 0 && /^[A-Z]/.test(w) || (i === 0 && /^[A-Z]/.test(w) && !/^(the|each|all|every|spells?|noncreature|nonland|historic|legendary)$/i.test(l) && !SPELL_TYPES.includes(l))) sub.push(l);
+    else rest.push(l);
+  });
+  const filter = {};
+  if (types.length) filter.types = types;
+  if (sub.length) filter.sub = sub;
+  if (rest.join(' ').trim()) filter.text = rest.join(' ');
+  return { filter };
+}
+/** A reduction that names coloured mana ("costs {1}{U} less", mana "{U}"): { generic, pips }, else null. */
+function cutSymbols(e, at) {
+  const m = /[WUBRGC]/i.test(String(e.mana || '').replace(/[{}\d\s]/g, '')) ? e.mana : (/\bcosts? ((?:\{[^}]+\})+) less\b/i.exec((e.text || '') + ' ' + (at || '')) || [])[1];
+  if (!m) return null;
+  const syms = (String(m).match(/\{([^}]+)\}/g) || []).map(x => x.slice(1, -1).toUpperCase());
+  const pips = syms.filter(x => /^[WUBRGC]$/.test(x));
+  if (!pips.length) return null;
+  return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
+}
+/** "<Kind> abilities you activate cost {N} less to activate" (read/activated.js othersCuts). */
+const ABILITY_KIND = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i;
+const KARI_ZEV = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i;
+function read(e, a, def) {
+  if (!e) return { unread: '(none)' };
+  const at = (a && a.text) || '', key = String(e.text || '') + '|' + at.length + '|' + ((a && a.kind) || '');
+  if (e.rd && e.rd._k === key) return e.rd;
+  const out = e.op === 'cost_increase' ? readIncrease(e, a || {}, def) : readReduction(e, a || {}, def);
+  hide(out, '_k', key);
+  e.rd = out;
+  return out;
+}
+function readReduction(e, a, def) {
+  const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  if (KARI_ZEV.test(text.trim())) return { scope: 'by', by: 'play_from_zone', mv: +KARI_ZEV.exec(text.trim())[1] };
+  if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
+  if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
+  // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
+  // Aluren (a table rule: read/restriction.js lock 'aluren').
+  if (/^you may cast spells from your hand without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni' };
+  if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand\.?$/i.test(trim(at))) return { scope: 'by', by: 'monolith' };
+  if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
+  if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
+  if (/this spell costs/i.test(both)) {
+    const out = { scope: 'self' };
+    const cs = cutSymbols(e, at);
+    const perEach = /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text + ' ' + at);
+    if (cs && perEach) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
+    if (cs) out.cut = cs;
+    if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
+    const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
+    out.per = per ? +per[1] : 1;
+    return out;
+  }
+  if (/this ability costs/i.test(both)) return { scope: 'ability', by: 'activated' };
+  const m = ABILITY_KIND.exec(trim(text || at));
+  if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
+  if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
+  if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
+  let filter = a.applies_to || (e.target && e.target.object) || null;
+  if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
+  if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
+  const out = { scope: 'spells', filter };
+  if (e.condition) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + String(e.condition.text).slice(0, 120) }; }
+  const cs = cutSymbols(e, at);
+  if (cs && /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text)) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
+  if (cs) out.cut = cs;
+  // "… cost {2} less to cast if you had another Angel enter the battlefield under your control this turn" (Starnheim Aspirant): the clause the extraction drops.
+  if (!e.condition) { const h = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec((def && def.text) || ''); if (h) out.hadEnter = h[1].toLowerCase(); }
+  if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };
+  if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
+  return out;
+}
+function readIncrease(e, a, def) {
+  const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
+  const locks = RS ? RS.locksIn(at || text) : [];
+  if (locks.some(l => l.kind === 'spell_tax')) return { scope: 'tax', by: 'restriction' };          // Thalia, Thorn of Amethyst: Table#spellTax
+  if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
+  if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
+  if (/^(?:multi)?kicker\b/i.test(at.trim()) || /^(?:multi)?kicker\b/i.test(text.trim())) return { scope: 'kicker', by: 'kicker' };
+  return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
+}
+/** cards.js buildDef: read every cost line and every cost effect of the def once. */
+function parse(def) {
+  if (!def) return;
+  for (const ac of def.additional || []) additional(ac, def);
+  for (const al of def.alternative || []) alternative(al, def);
+  const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue; if (e.op === 'cost_reduction' || e.op === 'cost_increase') read(e, a, def); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
+  for (const a of def.abilities || []) if (a) walk(a.effects, a);
+}
+/** The card lock: an additional / alternative cost line this reader leaves unread. */
+const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
+const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread);
+module.exports = { additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

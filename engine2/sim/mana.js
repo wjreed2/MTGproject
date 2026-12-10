@@ -21,13 +21,19 @@ function parseCost(str) {
     else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0]); }            // Phyrexian: 2 life unless phyWay
     else if (/^[WUBRG]\/[WUBRG]$/.test(t)) { cost.pips.push(t[0] + t[2]); cost.mv++; }
     else if (/^[WUBRG]\/[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0] + t[2]); }
-    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; }   // twobrid: paid as the colour
+    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; (cost.two = cost.two || []).push(t[2]); }   // twobrid: the colour, or {2} (twoWay)
     else if (/^C\/[WUBRG]$/.test(t)) { cost.pips.push('C' + t[2]); cost.mv++; }
   }
   return cost;
 }
 
-function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; return o; }
+function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; if (c.two) o.two = c.two.slice(); return o; }
+/** Monocoloured hybrid ({2/W}, 107.4e): the cost with k of its twobrid symbols paid as {2} instead of their colour. */
+function twoWay(c, k) {
+  const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.two || []).length));
+  for (let i = 0; i < n; i++) { const j = o.pips.indexOf(o.two[0]); if (j >= 0) o.pips.splice(j, 1); o.generic += 2; o.two.shift(); }
+  return o;
+}
 /** The cost with its first k Phyrexian pips paid with mana (a pip of that colour) instead of 2 life each. */
 function phyWay(c, k) {
   const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.phy || []).length));
@@ -167,4 +173,4 @@ function costsFor(def, cost) {
   return out;
 }
 
-module.exports = { COLORS, parseCost, cloneCost, phyWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };
+module.exports = { COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

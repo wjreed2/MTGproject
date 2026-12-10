@@ -69,7 +69,7 @@
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the engine can't yet do: Tap target creature."
+     "the deck check never saw this work: Tap target creature."
     ],
     "Guide of Souls": [
      "the deck check never saw this work: When you do, put two +1/+1 counters and a flying counter on target attacking creature.",
@@ -162,7 +162,7 @@
      "the engine can't yet do: If it's an artifact creature, it gets +2/+2 until end of turn."
     ],
     "Crimson Wisps": [
-     "the engine can't yet do: Target creature becomes red and gains haste until end of turn.",
+     "the deck check never saw this work: Target creature becomes red and gains haste until end of turn.",
      "the engine can't yet do: Target creature becomes red and gains haste until end of turn. Draw a card."
     ],
     "Dreadmaw's Ire": [
@@ -297,7 +297,7 @@
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the engine can't yet do: Tap target creature."
+     "the deck check never saw this work: Tap target creature."
     ],
     "From Father to Son": [
      "the deck check never saw this work: If this spell was cast from a graveyard, put that card onto the battlefield instead.",
@@ -543,9 +543,6 @@
     "Mana Drain": [
      "the deck check never saw this work: At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
     ],
-    "Omniscience": [
-     "the engine can't yet do: You may cast spells from your hand without paying their mana costs."
-    ],
     "One with the Multiverse": [
      "the engine can't yet do: Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
     ],
@@ -587,17 +584,16 @@
      "the deck check never saw this work: Parallel Universe — Whenever this creature deals combat damage to a player, time travel."
     ],
     "Timebender": [
+     "the deck check never saw this work: When this creature is turned face up, choose one —",
      "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
      "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
-     "the engine can't yet do: When this creature is turned face up, choose one —",
      "the engine can't yet do: • Put two time counters on target permanent with a time counter on it or suspended card.",
      "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
     ],
     "Timecrafting": [
      "the deck check never saw this work: • Put X time counters on target permanent with a time counter on it or suspended card.",
      "the deck check never saw this work: • Remove X time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Put X time counters on target permanent with a time counter on it or suspended card.",
-     "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
+     "the engine can't yet do: • Put X time counters on target permanent with a time counter on it or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
      "the deck check never saw this work: Time travel."
@@ -802,7 +798,7 @@
      "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
     ],
     "Return the Favor": [
-     "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
+     "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Risky Move": [
      "the deck check never saw this work: At the beginning of each player's upkeep, that player gains control of this enchantment.",
@@ -969,6 +965,7 @@
      "the engine can't yet do: Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.) Spells you cast with mana value 6 or greater have cascade."
     ],
     "Koma, Cosmos Serpent": [
+     "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Sacrifice another Serpent: Choose one —"
     ],
     "Quandrix, the Proof": [
@@ -1040,14 +1037,13 @@
     ],
     "Pyroblast": [
      "the deck check never saw this work: • Counter target spell if it's blue.",
-     "the deck check never saw this work: • Destroy target permanent if it's blue.",
-     "the engine can't yet do: • Counter target spell if it's blue."
+     "the deck check never saw this work: • Destroy target permanent if it's blue."
     ],
     "Red Elemental Blast": [
      "the deck check never saw this work: • Destroy target blue permanent."
     ],
     "Return the Favor": [
-     "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
+     "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Roaming Throne": [
      "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
@@ -1386,7 +1382,10 @@
      "the engine can't yet do: Whenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn."
     ],
     "Berserker's Frenzy": [
-     "the engine can't yet do: Roll two d20 and ignore the lower roll.",
+     "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
+     "the deck check never saw this work: 1—14 | Choose any number of creatures.",
+     "the deck check never saw this work: Roll two d20 and ignore the lower roll.",
+     "the engine can't yet do: 1—14 | Choose any number of creatures.",
      "the engine can't yet do: They block this turn if able."
     ],
     "Celebr-8000": [
@@ -1397,6 +1396,7 @@
      "the deck check never saw this work: • 4 — lifelink",
      "the deck check never saw this work: • 5 — flying",
      "the deck check never saw this work: • 6 — indestructible",
+     "the engine can't yet do: At the beginning of combat on your turn, roll two six-sided dice. For each result of 1, this creature gets +1/+1 until end of turn. For each other result, it gains the indicated ability until end of turn. If you rolled doubles, it also gains double strike until end of turn. • 2 — menace • 3 — vigilance • 4 — lifelink • 5 — flying • 6 — indestructible",
      "the engine can't yet do: For each result of 1, this creature gets +1/+1 until end of turn.",
      "the engine can't yet do: If you rolled doubles, it also gains double strike until end of turn.",
      "the engine can't yet do: • 2 — menace",
@@ -1417,11 +1417,11 @@
      "the engine can't yet do: For each different result, create a 1/1 white Clown Robot artifact creature token."
     ],
     "Comet, Stellar Pup": [
+     "the deck check never saw this work: 0: Roll a six-sided die.",
      "the deck check never saw this work: 1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens.",
      "the deck check never saw this work: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
      "the deck check never saw this work: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
      "the deck check never saw this work: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
-     "the engine can't yet do: 0: Roll a six-sided die.",
      "the engine can't yet do: 0: Roll a six-sided die. 1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn. 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand. 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2]. 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
     ],
     "Contraband Livestock": [
@@ -1431,8 +1431,8 @@
     "Danse Macabre": [
      "the deck check never saw this work: 15+ | Return up to two creature cards put into graveyards this way to the battlefield under your control.",
      "the deck check never saw this work: 1—14 | Return a creature card put into a graveyard this way to the battlefield under your control.",
+     "the deck check never saw this work: Each player sacrifices a nontoken creature of their choice.",
      "the deck check never saw this work: Roll a d20 and add the toughness of the creature you sacrificed this way.",
-     "the engine can't yet do: Each player sacrifices a nontoken creature of their choice.",
      "the engine can't yet do: Roll a d20 and add the toughness of the creature you sacrificed this way."
     ],
     "Grave Endeavor": [
@@ -1445,7 +1445,7 @@
     ],
     "Hoarding Ogre": [
      "the deck check never saw this work: 20 | Create three Treasure tokens.",
-     "the engine can't yet do: Whenever this creature attacks, roll a d20."
+     "the deck check never saw this work: Whenever this creature attacks, roll a d20."
     ],
     "Ingenious Artillerist": [
      "the deck check never saw this work: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
@@ -1473,7 +1473,6 @@
     ],
     "Recruitment Drive": [
      "the deck check never saw this work: 1—9 | Create two 1/1 white Soldier creature tokens.",
-     "the engine can't yet do: 1—9 | Create two 1/1 white Soldier creature tokens.",
      "the engine can't yet do: Roll a d20."
     ],
     "Revivify": [
@@ -1522,9 +1521,9 @@
     "Treasure Chest": [
      "the deck check never saw this work: 20 | Search your library for a card.",
      "the deck check never saw this work: If it's an artifact card, you may put it onto the battlefield.",
+     "the deck check never saw this work: {4}, Sacrifice this artifact: Roll a d20.",
      "the deck check never saw this work: — You lose 3 life.",
-     "the engine can't yet do: 1 | Trapped!",
-     "the engine can't yet do: {4}, Sacrifice this artifact: Roll a d20."
+     "the engine can't yet do: 1 | Trapped!"
     ],
     "Vexing Puzzlebox": [
      "the deck check never saw this work: Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result.",
@@ -1754,6 +1753,7 @@
      "the deck check never saw this work: At the beginning of each end step, if an enchantment was put into your graveyard from the battlefield this turn, you may return this card from your graveyard to your hand."
     ],
     "Power Conduit": [
+     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Choose one —",
      "the engine can't yet do: {T}, Remove a counter from a permanent you control: Choose one —"
     ],
     "Satsuki, the Living Lore": [
@@ -2195,6 +2195,7 @@
      "the engine can't yet do: III — Each opponent loses 1 life for each creature card in that player's graveyard."
     ],
     "Power Conduit": [
+     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Choose one —",
      "the engine can't yet do: {T}, Remove a counter from a permanent you control: Choose one —"
     ],
     "Satsuki, the Living Lore": [
@@ -3259,8 +3260,7 @@
      "the deck check never saw this work: • Fancy Lads Snack Cakes — Create a Food token.",
      "the deck check never saw this work: • RadAway — Target player loses all rad counters.",
      "the deck check never saw this work: • Stimpak — Draw a card.",
-     "the engine can't yet do: {1}, {T}: Choose one that hasn't been chosen —",
-     "the engine can't yet do: • Stimpak — Draw a card."
+     "the engine can't yet do: {1}, {T}: Choose one that hasn't been chosen —"
     ],
     "V.A.T.S.": [
      "the deck check never saw this work: Choose any number of target creatures with equal toughness.",
@@ -3743,7 +3743,7 @@
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the engine can't yet do: Tap target creature."
+     "the deck check never saw this work: Tap target creature."
     ],
     "Imperial Recovery Unit": [
      "the deck check never saw this work: Whenever this Vehicle attacks, return target creature or Vehicle card with mana value 2 or less from your graveyard to your hand."
@@ -4371,9 +4371,6 @@
      "the deck check never saw this work: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it.",
      "the engine can't yet do: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it."
     ],
-    "Convergence of Dominion": [
-     "the engine can't yet do: Dynastic Command Node — As long as you control your commander, activated abilities of cards in your graveyard cost {2} less to activate."
-    ],
     "Cryptek": [
      "the deck check never saw this work: {1}{B}, {T}: Choose another target artifact creature you control."
     ],
@@ -4633,8 +4630,8 @@
     ],
     "Convert to Slime": [
      "the deck check never saw this work: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
-     "the engine can't yet do: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
-     "the engine can't yet do: Destroy up to one target artifact, up to one target creature, and up to one target enchantment."
+     "the deck check never saw this work: Destroy up to one target artifact, up to one target creature, and up to one target enchantment.",
+     "the engine can't yet do: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way."
     ],
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
@@ -4649,8 +4646,8 @@
      "the deck check never saw this work: If two cards that share all their card types were milled this way, sacrifice this enchantment."
     ],
     "Inscription of Abundance": [
+     "the deck check never saw this work: If this spell was kicked, choose any number instead.",
      "the deck check never saw this work: • Target player gains X life, where X is the greatest power among creatures they control.",
-     "the engine can't yet do: If this spell was kicked, choose any number instead.",
      "the engine can't yet do: • Target player gains X life, where X is the greatest power among creatures they control."
     ],
     "Ob Nixilis Reignited": [
@@ -5000,6 +4997,7 @@
      "the deck check never saw this work: Whenever Ian the Reckless attacks, if it's modified, you may have it deal damage equal to its power to you and any target."
     ],
     "Kargan Intimidator": [
+     "the deck check never saw this work: {1}: Choose one that hasn't been chosen this turn —",
      "the engine can't yet do: {1}: Choose one that hasn't been chosen this turn —"
     ],
     "Knuckles the Echidna": [
@@ -5061,9 +5059,9 @@
     ],
     "Great Train Heist": [
      "the deck check never saw this work: If it's your combat phase, there is an additional combat phase after this phase.",
+     "the deck check never saw this work: Spree (Choose one or more additional costs.)",
      "the deck check never saw this work: Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token.",
      "the engine can't yet do: If it's your combat phase, there is an additional combat phase after this phase.",
-     "the engine can't yet do: Spree (Choose one or more additional costs.)",
      "the engine can't yet do: Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token."
     ],
     "Kediss, Emberclaw Familiar": [
@@ -5311,7 +5309,7 @@
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the engine can't yet do: Tap target creature."
+     "the deck check never saw this work: Tap target creature."
     ],
     "Dormant Grove // Gnarled Grovestrider": [
      "the deck check never saw this work: At the beginning of combat on your turn, put a +1/+1 counter on target creature you control.",
@@ -5421,7 +5419,7 @@
      "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
     ],
     "Crimson Wisps": [
-     "the engine can't yet do: Target creature becomes red and gains haste until end of turn.",
+     "the deck check never saw this work: Target creature becomes red and gains haste until end of turn.",
      "the engine can't yet do: Target creature becomes red and gains haste until end of turn. Draw a card."
     ],
     "Dreadhorde Arcanist": [
