@@ -11,7 +11,7 @@
 // person's simultaneous triggers. What the triggers then do belongs to other parts; here we count them (and check the few
 // outcomes the timing decides).
 // Rows: scripts/fixtures/parts/trigger_leave.json. No DB; CardIRs: scripts/fixtures/parts/trigger_leave-cards.json.
-// Card-lock proof (engine2/fixtures/card-lock-proven.json): Turntimber Sower is played by name in the rows.
+// Card-lock proof (engine2/fixtures/card-lock-proven.json): Turntimber Sower and Myth Unbound are played by name in the rows.
 
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');

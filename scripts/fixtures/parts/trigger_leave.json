@@ -89,6 +89,7 @@
   { "card": "Blood Artist", "v": "a token dies", "setup": [["me", "put", "Hill Giant", { "token": true }], ["opp", "put", "Raging Goblin", { "token": true }]], "acts": [["me", "die", "Hill Giant"], ["opp", "die", "Raging Goblin"]], "want": 2 },
   { "card": "Bastion of Remembrance", "v": "a token dies", "setup": [["me", "put", "Hill Giant", { "token": true }]], "acts": [["me", "die", "Hill Giant"]], "want": 1 },
 
+  { "card": "Myth Unbound", "v": "your commander put into the command zone from anywhere (it dies and goes there); an opponent's commander does not count", "setup": [["me", "put", "Grizzly Bears"], ["opp", "put", "Grizzly Bears"]], "acts": [["me", "die", "Grizzly Bears"], ["opp", "die", "Grizzly Bears"]], "want": 1 },
   { "card": "Blood Artist", "v": "a commander that dies and goes to the command zone still died", "setup": [["me", "put", "Grizzly Bears"]], "acts": [["me", "die", "Grizzly Bears"]], "want": 1 },
   { "card": "Zulaport Cutthroat", "v": "a commander dying from lethal damage still died", "setup": [["me", "put", "Grizzly Bears"]], "acts": [["me", "sweep", ["me:Grizzly Bears"]]], "want": 1 },
   { "card": "Massacre Wurm", "v": "an opponent's commander dies", "setup": [["opp", "put", "Grizzly Bears"]], "acts": [["opp", "die", "Grizzly Bears"]], "want": 1 },

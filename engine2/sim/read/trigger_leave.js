@@ -142,7 +142,7 @@ function readHead(text, def, ev) {
     return rd;
   }
   // "whenever your commander is put into the command zone from anywhere" (Myth Unbound): the commander leaving for the command zone
-  if (/^whenever your commander is put into the command zone(?: from anywhere)?$/.test(head)) { rd.hear = ['ltb']; rd.toCommand = true; rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
+  if (/^whenever your commander is put into the command zone(?: from anywhere)?$/.test(head)) { rd.hear = ['ltb', 'to_command']; rd.toCommand = true; rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
   m = VERB.exec(head);
   if (!m) return { unread: head.slice(0, 120) };
   let subj = m[1].replace(/^(when|whenever) /, ''); const verb = m[2]; let tail = m[5] || '';
@@ -294,11 +294,12 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.from === 'library' || rd.from === 'hand') { if (evt.from !== (rd.from === 'library' ? 'library' : 'hand')) return false; }
   if (rd.from === 'not_battlefield' && (evt.from === 'battlefield' || event === 'dies')) return false;
   const mine = evt.controller !== 'opp';
+  if (event === 'to_command') return mine && !!o.isCommander;   // a card in the command zone now, not a permanent: your commander is all this form asks
   const G = mine ? g : ((evt.opp && evt.opp.game) || g);
   if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
   if (rd.withoutDying && evt.to === 'graveyard') return false;
   if (rd.toHand && evt.to !== 'hand') return false;
-  if (rd.toCommand && evt.to !== 'command') return false;
+  if (event === 'to_command' ? !rd.toCommand : (rd.toCommand && evt.to !== 'command')) return false;   // to_command (a commander moved from the graveyard / exile) only for this form
   if (rd.self || (rd.orSelf && o === src)) {
     if (o !== src || !mine) return false;
   } else if (rd.attached) {
