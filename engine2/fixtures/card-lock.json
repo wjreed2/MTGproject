@@ -1293,7 +1293,6 @@
      "the deck check never saw this work: • 4 — lifelink",
      "the deck check never saw this work: • 5 — flying",
      "the deck check never saw this work: • 6 — indestructible",
-     "the engine can't yet do: At the beginning of combat on your turn, roll two six-sided dice. For each result of 1, this creature gets +1/+1 until end of turn. For each other result, it gains the indicated ability until end of turn. If you rolled doubles, it also gains double strike until end of turn. • 2 — menace • 3 — vigilance • 4 — lifelink • 5 — flying • 6 — indestructible",
      "the engine can't yet do: For each result of 1, this creature gets +1/+1 until end of turn.",
      "the engine can't yet do: If you rolled doubles, it also gains double strike until end of turn.",
      "the engine can't yet do: • 2 — menace",
@@ -2783,10 +2782,6 @@
   "phenax-mill": {
    "hash": "cee83656eded8df1ba70a8852aa4e76eb19cc7e6",
    "problems": {
-    "Archive Trap": [
-     "the deck check never saw this work: Target opponent mills thirteen cards.",
-     "the engine can't yet do: Target opponent mills thirteen cards."
-    ],
     "Court of Cunning": [
      "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
     ],
@@ -4735,8 +4730,7 @@
      "the deck check never saw this work: Untap that creature."
     ],
     "Star Athlete": [
-     "the deck check never saw this work: Its controller may sacrifice it.",
-     "the engine can't yet do: Its controller may sacrifice it."
+     "the deck check never saw this work: Its controller may sacrifice it."
     ],
     "Vulshok Battlemaster": [
      "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it.",

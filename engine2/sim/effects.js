@@ -2136,37 +2136,62 @@ const OPS = {
     }
     return did;
   },
-  // Teferi's Protection: everything you control phases out, your life total can't change. Until your next turn
-  // nothing another player does reaches you or your permanents.
+  // P26f: what phases out (702.26), from the reader (read/phase_out.js e.rd). A phased-out permanent is treated as though it
+  // doesn't exist (Game#phaseOut takes it off the battlefield list without a zone change); Auras and Equipment attached to it
+  // phase out with it (702.26g, Game#phaseOutWith); it phases in during the untap step of the player who controlled it
+  // (502.1, Game#untapPhasing), or, "until <source> leaves the battlefield", as that source leaves (Game#phaseInLeft).
+  // Teferi's Protection's life total and protection are the spell's other clauses.
   phase_out(g, e, ctx) {
-    const t = (ctx.abilityText || '') + ' ' + (e.text || '') + ' ' + ((ctx.src && ctx.src.def.text) || '');
-    if (!/all permanents you control phase out/i.test(t)) {
-      // One permanent: it is gone until its controller's next untap step — protection for your own, a turn's removal for theirs.
-      const f = e.target && e.target.object, own = !f || f.controller === 'you' || (f.or_self && !f.types) || /you control/i.test(e.text || '');
-      if (f && f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; return ctx.src && ctx.src.zone === 'battlefield' ? g.phaseOut(ctx.src) : false; }
-      if (own || !g.table) {
-        if (ctx.announcing) return false;
-        const pool = ((ctx.last || []).filter(o => o && o.home === g && o.zone === 'battlefield'));
-        const cands = pool.length ? pool : g.bf.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f || { types: ['creature'] }, { controller: null }), o, ctx.src));
-        const pick = g.wantTarget && cands.includes(g.wantTarget) ? g.wantTarget : g.pilot.chooseCreatures(g, cands.filter(o => g.isCreature(o)), 1, 'protect', ctx)[0] || cands[0];
-        return pick ? g.phaseOut(pick) : false;
+    const rd = e.rd || require('./read/phase_out').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'phase_out: ' + String(rd.unread).slice(0, 80)); }
+    const onBf = o => o && o.zone === 'battlefield';
+    const f = Object.assign({}, (e.target && e.target.object) || {}, { all: null, or_self: null, text: /^(?:nonland|nonland permanents?)$/i.test(String((e.target && e.target.object && e.target.object.text) || '')) ? 'nonland' : null });
+    const phase = list => {
+      const hit = [...new Set(list.filter(onBf))];
+      for (const o of hit) {
+        if (!onBf(o)) continue;                                        // (it went out with its host)
+        const h = o.home || g;
+        h.phaseOutWith([o]);
+        if (rd.until === 'source_leaves' && ctx.src) o.phaseUntil = { src: ctx.src, tapIn: !!rd.tapIn };
       }
-      const picks = chosen(g, e, ctx, () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src) && !o.def.isLand && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')), (e.target && e.target.n_targets) || 1, 'phase_out'));
+      if (hit.length) { g.dirty(); if (g.table) g.table.crossDirty = true; }
+      return hit.length > 0;
+    };
+    let hit = [];
+    if (rd.what === 'target' || rd.what === 'self_and') {
+      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n === 'any' ? 99 : rd.n || 1;
+      const ctl = f.controller;
+      const ok = o => F.matches(o.home || g, Object.assign({}, f, { controller: null, other: null }), o, ctx.src) && (!(rd.other || f.other) || o !== ctx.src)
+        && (ctl === 'you' ? (o.home || g) === g : ctl === 'opp' ? (o.home || g) !== g : true);
+      const own = g.bf.filter(o => onBf(o) && ok(o)), foe = g.foreignBf().filter(o => onBf(o) && ok(o) && legalTarget(g, o, ctx));
+      const picks = chosen(g, e, ctx, () => {
+        if (!n) return [];
+        if (ctl === 'you') return g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : g.pilot.chooseCreatures(g, own, n, rd.upTo ? 'permanent_optional' : 'protect', ctx);
+        // the AI aims at another player's permanent (or its own, when it cast this to save one: g.wantTarget); every legal one may be chosen (the person)
+        const cands = foe.concat(g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : []);
+        return g.pilot.chooseEnemyTargets(g, cands, n, 'phase_out', () => own.concat(foe), false, !!rd.upTo);
+      });
       if (ctx.announcing) return false;
-      for (const o of picks) { g.note(`    ${o.home.name}'s ${o.def.name} phases out`); o.home.phaseOut(o, true); }
-      return picks.length > 0;
+      hit = picks.filter(onBf);
+      if (rd.what === 'self_and' && onBf(ctx.src)) hit.unshift(ctx.src);
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.what === 'self') hit = [ctx.src];
+      else if (rd.what === 'attached') hit = [ctx.src && ctx.src.attachedTo];
+      else if (rd.what === 'evt') hit = [ctx.evt && ctx.evt.obj];
+      else if (rd.what === 'pair') { const ev = ctx.evt || {}; hit = [ctx.src, ev.blocker, ev.attacker, ev.other, ev.obj].filter(o => o && o !== undefined); }
+      else if (rd.what === 'it') {
+        const picked = [...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []).filter(o => o && o.def);
+        hit = [].concat(ctx.last || []).filter(onBf); if (!hit.length) hit = picked.filter(onBf);
+      } else if (rd.what === 'all') {
+        const who = rd.whose === 'you' ? g : (() => { const p = g.table ? chosenPlayer(g, e, ctx) : { self: true }; return p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null); })();
+        if (!who) return false;
+        const kinds = (e.target && e.target.object && e.target.object.types) || ['permanent'];
+        hit = who.bf.filter(o => onBf(o) && (o.home || who) === who && (kinds.includes('permanent') || kinds.some(k => (k === 'creature' ? who.isCreature(o) : o.def.types.has(k)))));
+        if (rd.whose === 'you' && kinds.includes('permanent')) { g.note(`    all ${hit.length} permanents ${g.name} controls phase out`); if (g.combat) g.combat = null; }
+      }
     }
-    // "All permanents you control phase out" (Teferi's Protection, Perch Protection; 702.26): each one, really (treated as though
-    // it doesn't exist; Auras and Equipment attached to them phase out with them, 702.26g); they phase in before their controller
-    // untaps in their next untap step (Game#yourTurn). The life total and protection are the spell's other clauses.
-    if (ctx.announcing) return false;
-    const all = g.bf.slice();
-    if (!all.length) return false;
-    for (const o of all) if (o.zone === 'battlefield') g.phaseOut(o, true);
-    if (g.table) for (const h of g.table.games) if (h !== g) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.phaseOut(x, true); x.phasedWith = g; }
-    g.note(`    all ${all.length} permanents ${g.name} controls phase out`);
-    if (g.combat) g.combat = null;
-    return true;
+    return phase(hit.filter(Boolean));
   },
   sacrifice_forced(g, e, ctx) {
     // P16: every wording is read once by read/sacrifice_forced.js (e.rd); this handler reads its fields only.
@@ -4773,7 +4798,13 @@ const OPS = {
   // The monarch (724) and the initiative (725): who, from the reader (read/become_monarch.js e.rd).
   become_monarch(g, e, ctx) { const h = crownWho(g, e, ctx); if (!h) return false; h.becomeMonarch(); return true; },
   take_initiative(g, e, ctx) { const h = crownWho(g, e, ctx); return !!h && takeInitiative(h, ctx); },
-  venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
+  // P26f: venture into the dungeon / into Undercity (read/venture.js e.rd)
+  venture(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const rd = e.rd || require('./read/venture').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) return skip(g, ctx, 'venture: ' + String(rd.unread).slice(0, 80));
+    return venture(g, rd.into === 'undercity' ? 'Undercity' : null, ctx);
+  },
   // A regeneration shield (701.19): which permanent is the reader's (read/regenerate.js e.rd.who).
   regenerate(g, e, ctx) {
     const rd = e.rd && (e.rd.who || e.rd.unread) ? e.rd : RG.read(e, { text: ctx.abilityText || e.text, effects: [e] }, ctx.src && ctx.src.def);
@@ -6952,44 +6983,11 @@ function extraLandThisTurn(g, e, ctx, n) {
   return true;
 }
 // ── Dungeons ─────────────────────────────────────────────────────────────────
-// Each dungeon is the path a player takes through it (a fixed, sensible branch at each fork), each
-// room a list of IR effects. Simplified: room abilities resolve at once rather than going on the stack.
-const TREASURE = { name: 'Treasure', types: 'Artifact — Treasure', abilities_text: '{T}, Sacrifice this artifact: Add one mana of any color.', predefined: true };
-const ONE = { kind: 'fixed', value: 1 };
-const DUNGEONS = {
-  'Lost Mine of Phandelver': [
-    [{ op: 'scry', n: ONE, target: { who: 'you' } }],                                                              // Cave Entrance
-    [{ op: 'create_token', n: ONE, token: TREASURE, target: { who: 'you' } }],                                      // Mine Tunnels
-    [{ op: 'drain', n: ONE, target: { who: 'each_opponent' }, text: 'Each opponent loses 1 life and you gain 1 life.' }],   // Dark Pool
-    [{ op: 'draw', n: ONE, target: { who: 'you' } }],                                                              // Temple of Dumathoin
-  ],
-  Undercity: [
-    [{ op: 'search_library', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], text: 'basic land' } }, zone_to: 'hand', text: 'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.' }],   // Secret Entrance
-    [{ op: 'put_counter', n: { kind: 'fixed', value: 2 }, counter_kind: '+1/+1', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }],   // Forge
-    [{ op: 'lose_life', n: { kind: 'fixed', value: 5 }, target: { who: 'target_player' }, text: 'Target player loses 5 life.' }],   // Trap!
-    [{ op: 'draw', n: ONE, target: { who: 'you' } }],                                                              // Archives
-    [{ op: 'search_library', target: { who: 'you', object: { types: ['creature'] } }, zone_to: 'battlefield', text: 'put a creature card onto the battlefield' }],   // Throne of the Dead Three (simplified)
-  ],
-};
+// Venture into the dungeon (701.49): engine2/sim/dungeons.js (the real dungeon cards; room abilities on the stack). A pilot
+// with its own venture (the person's seat, an AI seat at a live table: engine2/live/dungeons.js) asks through it.
 function venture(g, which, ctx) {
-  if (g.pilot.venture) return g.pilot.venture(g, which, ctx);           // live play: the person picks the dungeon and each room (engine2/live/dungeons.js)
-  let d = g.dungeon;
-  if (!d) d = g.dungeon = { name: which || 'Lost Mine of Phandelver', room: 0 };
-  const rooms = DUNGEONS[d.name];
-  const room = rooms[d.room];
-  g.note(`    ventures into ${d.name}: room ${d.room + 1} of ${rooms.length}`);
-  // "Room abilities of dungeons you own trigger an additional time" (Hama Pashar, Sefris's deck).
-  const times = 1 + g.bf.filter(o => !o.neutered && /room abilities of dungeons you own trigger an additional time/i.test(o.def.text || '')).length;
-  for (let k = 0; k < times && !g.over; k++) run(g, room, { src: ctx.src, trigger: true, activated: true });
-  d.room++;
-  g.ventures = (g.ventures || 0) + 1;
-  g.emit('venture', {});
-  if (d.room >= rooms.length) {
-    g.dungeon = null; g.dungeonsDone = (g.dungeonsDone || 0) + 1;
-    g.note(`    completes ${d.name}`);
-    g.emit('dungeon_completed', {});
-  }
-  return true;
+  if (g.pilot.venture) return g.pilot.venture(g, which, ctx);
+  return require('./dungeons').venture(g, which, ctx);
 }
 // "You take the initiative": venture into Undercity now and at each of your upkeeps while you have it;
 // combat damage to you takes it (game.js damageOpp).

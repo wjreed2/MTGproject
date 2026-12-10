@@ -1803,9 +1803,11 @@ console.log('venture into the dungeon, the initiative');
   t.active = g;
   const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
   const m = put(g, 'Test Map');
-  const ven = () => { E.run(g, m.def.activated[0].a.effects, { src: m, activated: true }); g.flush(); };
+  // P26f: the real dungeon cards (engine2/sim/dungeons.js); room abilities go on the stack; the AI's choices set here
+  g.pilot.chooseDungeon = (gg, names) => names.indexOf('Lost Mine of Phandelver'); g.pilot.chooseRoom = (gg, rooms) => Math.max(0, rooms.findIndex(r => r.name === 'Mine Tunnels' || r.name === 'Dark Pool'));
+  const ven = () => { E.run(g, m.def.activated[0].a.effects, { src: m, activated: true }); for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
   ven();
-  check('venture: into Lost Mine of Phandelver, room 1 done', g.dungeon && g.dungeon.name === 'Lost Mine of Phandelver' && g.dungeon.room === 1, g.dungeon);
+  check('venture: into Lost Mine of Phandelver, its topmost room', g.dungeon && g.dungeon.name === 'Lost Mine of Phandelver' && g.dungeon.room === 0, g.dungeon && [g.dungeon.name, g.dungeon.room]);
   check('"if you\'ve completed a dungeon": not yet', Fm.condition(g, { text: "If you've completed a dungeon" }, { src: m }) === false);
   const lh = h.you.life, lg = g.you.life;
   ven(); put(g, 'Test Hama'); ven();
@@ -1814,7 +1816,7 @@ console.log('venture into the dungeon, the initiative');
   check('the last room draws (twice) and completes the dungeon', g.you.hand.length === hand + 2 && !g.dungeon && g.dungeonsDone === 1, [hand, g.you.hand.length, g.dungeonsDone]);
   check('…"if you\'ve completed a dungeon" now holds', Fm.condition(g, { text: "If you've completed a dungeon" }, { src: m }) === true);
   E.run(h, [{ op: 'grant_ability', target: { who: 'you' }, text: 'you take the initiative' }], { src: h.you.command[0], trigger: true });
-  check('taking the initiative ventures into Undercity', t.initiative === h && h.dungeon && h.dungeon.name === 'Undercity' && h.dungeon.room === 1, h.dungeon);
+  check('taking the initiative ventures into Undercity', t.initiative === h && h.dungeon && h.dungeon.name === 'Undercity' && h.dungeon.room === 0, h.dungeon && [h.dungeon.name, h.dungeon.room]);
   const a = put(g, 'Test Ox');
   g.damageOpp(g.opps.find(p => p.game === h), 3, { combat: true, damage: true, src: a });
   check('combat damage to the player with the initiative takes it', t.initiative === g && !!g.dungeon, [t.initiative && t.initiative.name]);
@@ -3027,7 +3029,7 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('take_initiative: you have it and venture into Undercity', t.initiative === g && g.dungeon && /Undercity/.test(g.dungeon.name || ''), [t.initiative && t.initiative.name, g.dungeon && g.dungeon.name]);
   const room0 = g.dungeon ? g.dungeon.room : -1;
   E.run(g, [{ op: 'venture' }], { src: scout, trigger: true });
-  check('venture: one room further', g.dungeon && g.dungeon.room === room0 + 1, [room0, g.dungeon && g.dungeon.room]);
+  check('venture: one room further (Forge or Lost Well)', g.dungeon && (g.dungeon.room === room0 + 1 || g.dungeon.room === room0 + 2), [room0, g.dungeon && g.dungeon.room]);
   void lib0;
   // ── regenerate ──
   const reg = put(g, 'Test Ox');
