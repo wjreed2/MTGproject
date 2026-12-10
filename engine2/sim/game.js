@@ -5375,6 +5375,17 @@ class Game {
     this.dirty();
     this.untappedNow(was);
   }
+  /**
+   * Permanents of this player's phase out, and the Auras and Equipment attached to them with them (indirectly, 702.26g):
+   * this player's own in this.phased, another player's waiting on this player's next untap step (phasedWith).
+   */
+  phaseOutWith(list) {
+    const all = list.filter(o => o.zone === 'battlefield' && o.home === this);
+    for (let i = 0; i < all.length; i++) for (const x of this.bf) if (x.attachedTo === all[i] && !all.includes(x)) all.push(x);
+    for (const o of all) { this.note(`    ${o.def.name} phases out`); this.phaseOut(o, true); }
+    if (this.table) for (const h of this.table.games) if (h !== this) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.note(`    ${x.def.name} phases out with ${x.attachedTo.def.name}`); h.phaseOut(x, true); x.phasedWith = this; }
+    return all.length > 0;
+  }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
   phaseOut(o, quiet) {
     if (o.zone !== 'battlefield' || o.home !== this) return false;
@@ -5925,11 +5936,15 @@ class Game {
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.you.castLog = []; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
+    // Phasing (702.26a, 502.2): each permanent with phasing phases out as the phased-out ones phase in, at once (so one
+    // that phases in now does not phase straight out). Printed or granted (Cloak of Invisibility, Teferi's Curse, Shimmer).
+    const phasing = this.bf.filter(o => !o.neutered && this.hasKw(o, 'phasing'));
     this.untapStep();
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     if (this.phased && this.phased.length) { const wait = this.phased.filter(o => o.phasedWith && o.phasedWith !== this); for (const o of this.phased.splice(0)) if (o.zone === 'phased' && !wait.includes(o)) { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.phased.push(...wait); this.dirty(); if (this.table) this.table.crossDirty = true; }
     // Another player's Aura or Equipment that phased out with one of our permanents phases in with it (702.26g).
     if (this.table) for (const h of this.table.games) if (h !== this && h.phased && h.phased.some(o => o.phasedWith === this)) { for (const o of h.phased.filter(x => x.phasedWith === this)) { h.phased.splice(h.phased.indexOf(o), 1); o.phasedWith = null; if (o.zone === 'phased') { o.zone = 'battlefield'; h.you.battlefield.push(o); h.note(`${o.def.name} phases in`); } } h.dirty(); this.table.crossDirty = true; }
+    if (phasing.length) this.phaseOutWith(phasing);
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
     if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
