@@ -85,6 +85,13 @@ function attackWith(t, ag, pairs) {
   attackWith(t, g, [[ps, t.games[1]]]); settle(t);
   check('Snake Cult Initiation on Pit Scorpion: poisonous 3 and its own poisonous 1, two triggers: four counters', poison(g, t, 1) === 4, poison(g, t, 1));
 }
+{
+  // granted renown N (P39's keyword, granted: Aragorn "attacking creatures you control have first strike and renown 1")
+  const { t, g } = pod(['Aragorn, Hornburg Hero', 'Grizzly Bears']);
+  put(g, 'Aragorn, Hornburg Hero'); const gb = put(g, 'Grizzly Bears');
+  attackWith(t, g, [[gb, t.games[1]]]); settle(t);
+  check('Aragorn: an attacking Grizzly Bears has renown 1; it connects: a +1/+1 counter, renowned', ((gb.counters || {})['+1/+1'] || 0) >= 1 && !!gb.renowned, [gb.counters, gb.renowned]);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
