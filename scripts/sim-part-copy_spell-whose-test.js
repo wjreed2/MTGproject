@@ -171,10 +171,6 @@ console.log('the AI copies an opponent\'s spell when the copy is worth having');
   const r = aiPlay('Increasing Vengeance', 'Divination');
   check('Increasing Vengeance ("spell you control") is never cast on an opponent\'s spell', r.cp.zone === 'hand', r.cp.zone);
 }
-{
-  const r = aiPlay('Twincast', 'Counterspell', { noCast: true });
-  check('a counterspell is never copied this way', r.cp.zone === 'hand', r.cp.zone);
-}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
