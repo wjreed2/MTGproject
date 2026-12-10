@@ -1,0 +1,86 @@
+'use strict';
+// Reader for the part goad (P26c, 10 Dec): what is goaded, by whom and for how long (701.15), read once when the card is
+// loaded. effects.js OPS.goad (and Game#_auraLand / Game#mustAttackNow for an Aura's or Equipment's host) read e.rd only:
+//
+//   form   'target'   "goad [up to N / X] target creature[s] [whose]" (targets chosen as it goes on the stack)
+//          'it'       the creature(s) an earlier effect of the ability acted on: "goad it / them / that creature / those
+//                     creatures", "tap target creature … and goad it", "untap and goad that creature"
+//          'all'      "goad all / each creature[s] [whose]" (each creature at resolution; none is targeted)
+//          'per_opp'  "for each opponent, goad [up to one] target creature that player controls" (one target per opponent)
+//          'host'     "enchanted / equipped creature … is goaded" (rd.attach 'enchanted' | 'equipped'): goaded by the
+//                     controller of the Aura or Equipment for as long as it is attached
+//          'tokens'   "the token(s) … goaded for the rest of the game" (the tokens the ability just made; forever)
+//   whose  'any' | 'opp' (an opponent controls / your opponents control / you don't control) | 'that_player' (the player of
+//          the trigger: "that player controls") | 'defending' (defending player controls) | 'target_player' ("each creature
+//          target player controls")
+//   n      how many targets (form 'target'): a number, or 'x' (the X paid)
+//   upTo   "up to"            may   "you may goad"
+//   forever  "for the rest of the game" (otherwise until the goading player's next turn, 701.15a)
+//   unread the words, when not understood (the handler records a gap and does nothing)
+
+const { lc, num, assign } = require('./clauses');
+
+const GOAD = /\bgoad(?:s|ed)?\b/;
+const WHOSE = [
+  [/^$/, 'any'], [/^(?:an opponent controls|your opponents control|you don'?t control)$/, 'opp'],
+  [/^(?:that player|that opponent) controls$/, 'that_player'], [/^defending player controls$/, 'defending'],
+  [/^target player controls$/, 'target_player'],
+];
+const whoseOf = w => { for (const [re, k] of WHOSE) if (re.test(w)) return k; return null; };
+
+function readWords(s) {
+  let m, may = false;
+  s = s.replace(/^then /, '').replace(/^you may /, () => { may = true; return ''; }).trim();
+  const forever = /\bfor the rest of the game$/.test(s);
+  // "goad up to one target creature you don't control and put a +1/+1 counter on this creature": the other half is put_counter's
+  s = s.replace(/^(goad (?:up to one )?target creature[a-z' ]*?) and put .+$/, '$1');
+  // the Aura's or Equipment's host
+  if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
+  if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
+  if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
+  if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
+    const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;
+    if (m[2] === 'x') return null;   // X from words elsewhere (Death Kiss: the monstrosity X; Galvanizing Tenor)
+    const n = m[2] ? num(m[2]) : 1;
+    return { form: 'target', whose, n, upTo: !!m[1], may, forever };
+  }
+  if (/^goad (?:it|them|that creature|those creatures)$/.test(s) || /^(?:tap|untap|put a \+1\/\+1 counter on) (?:(?:up to one )?target creature(?: [a-z' ]+)?|that creature) and goad (?:it|them)$/.test(s)
+    || /^untap and goad (?:that creature|it)$/.test(s) || /^untap all attacking creatures and goad them$/.test(s)) return { form: 'it', whose: 'any', may, forever };
+  if ((m = /^goad (?:all|each) creatures?(?: (.+))?$/.exec(s))) {
+    const whose = whoseOf(m[1] || ''); if (!whose || whose === 'defending') return null;
+    return { form: 'all', whose, may, forever };
+  }
+  // Kardur, Doomscourge: the same requirement as goading each of them (701.15b), until your next turn
+  if (/^(?:until your next turn, )?creatures your opponents control attack each combat if able and attack a player other than you if able$/.test(s)) return { form: 'all', whose: 'opp', may: false, forever: false };
+  return null;
+}
+
+function read(e, a, def, clause) {
+  if (!e || e.op !== 'goad') return null;
+  const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
+  let s = lc(clause != null ? clause : e.text).replace(/\.$/, '');
+  if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
+  const key = s + '|' + ((def && def.name) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+/** The goad effects of one ability, each read from its clause. */
+function readAbility(a, def) {
+  if (!a) return;
+  const m = assign(a, 'goad', GOAD);
+  for (const [e, c] of m) read(e, a, def, c.clause || c.own);
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) readAbility(rec && (rec.a || rec), def);
+  // an Aura or Equipment whose host is goaded (Game#_auraLand, Game#mustAttackNow)
+  def.goadsHost = null;
+  for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'goad' && e.rd && e.rd.form === 'host') def.goadsHost = e.rd.attach;
+  return def;
+}
+module.exports = { read, parse, readWords, readAbility };

@@ -2633,7 +2633,7 @@ function makePilot(options) {
         return cands.length ? this.chooseCards(g, cands, 1, 'battlefield')[0] || null : null;
       }
       // A goad Aura (the Impetus cycle): on an opponent's biggest creature, which must then attack someone else.
-      if (g.table && aura.def.isAura && /enchanted creature [^.]*\bis goaded\b/i.test(aura.def.text || '')) {
+      if (g.table && aura.def.isAura && aura.def.goadsHost === 'enchanted') {
         const cands = g.foreignBf().filter(o => o.home.isCreature(o) && !o.goad && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud'));
         const best = cands.sort((a, b) => b.home.chars(b).power - a.home.chars(a).power)[0];
         if (best) return best;

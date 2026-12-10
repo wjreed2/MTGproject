@@ -156,6 +156,7 @@ const TESTS = [
   "sim-part-repeat_for_each-test.js scripts/fixtures/parts/repeat_for_each.json",
   "sim-part-fight-test.js scripts/fixtures/parts/fight.json",
   "sim-part-proliferate-test.js scripts/fixtures/parts/proliferate.json",
+  "sim-part-goad-test.js scripts/fixtures/parts/goad.json",
   "sim-part-counter-copy-test.js scripts/fixtures/parts/counter_spell.json",
   "sim-part-counter-copy-test.js scripts/fixtures/parts/copy_spell.json",
   "sim-part-sacrifice_forced-test.js scripts/fixtures/parts/sacrifice_forced.json",

@@ -147,7 +147,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /**
@@ -4467,28 +4467,59 @@ const OPS = {
     }
     return skip(g, ctx, 'type/colour change not modelled: ' + (e.text || ctx.abilityText || JSON.stringify(b)).slice(0, 80));
   },
+  // Goad (701.15): the reader's form (read/goad.js e.rd). A goaded creature attacks each combat if able, and a player other
+  // than the goading player if able, until that player's next turn (or for the rest of the game).
   goad(g, e, ctx) {
-    if (!g.table || ctx.announcing) return false;
-    const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null });
-    const at = (e.text || '') + ' ' + ((e.target && e.target.object && e.target.object.text) || '');
-    const forever = e.duration === 'permanent' || /rest of the game/i.test(at + ' ' + (ctx.abilityText || ''));
-    const foreignCreature = o => o && o.zone === 'battlefield' && g.isForeign(o) && (o.home || g).isCreature(o);
+    if (!g.table) return false;
+    const rd = goadOf(e, ctx);
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'goad: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form === 'host') return false;                      // the Aura's / Equipment's own rule (Game#_auraLand, mustAttackNow)
+    const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
+    const canAim = o => !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud') || (o.home || g) === g && !g.hasKw(o, 'shroud');
+    const all = () => g.bf.filter(isCr).concat(g.foreignBf().filter(isCr));
+    const thatP = () => { const p = thatOppOf(g, ctx); return p && p.game; };
+    const dfd = () => { const a = ctx.evt && ctx.evt.obj; return (a && a.defending && a.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null; };
+    const whoseOk = (o, who) => rd.whose === 'opp' ? (o.home || g) !== g : rd.whose === 'that_player' || rd.whose === 'defending' ? !!who && o.home === who : rd.whose === 'target_player' ? !!who && (o.home || g) === who : true;
     let hit = [];
-    if (/\b(it|that creature|those creatures|them)\b/i.test(at) && !/\btarget\b/i.test(e.text || '')) {
-      hit = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(foreignCreature).slice(0, 1);
+    if (rd.form === 'target' || rd.form === 'per_opp') {
+      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n || 1;
+      const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'defending' ? dfd() : null;
+      const pickFrom = (c, k) => {
+        if (!c.length || !k) return [];
+        const foe = c.filter(o => (o.home || g) !== g);
+        const dflt = (foe.length ? foe : rd.upTo || rd.may ? [] : c).slice().sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power).slice(0, k);
+        return g.pilot.chooseGoad ? (g.pilot.chooseGoad(g, c, k, dflt, { src: ctx.src, may: rd.upTo || rd.may }) || []).filter(o => c.includes(o)).slice(0, k) : dflt;
+      };
+      hit = chosen(g, e, ctx, () => {
+        if (rd.form === 'per_opp') return g.opps.filter(p => !p.dead && p.game && !p.game.eliminated).flatMap(p => pickFrom(p.game.bf.filter(o => isCr(o) && canAim(o)), 1));
+        return pickFrom(all().filter(o => canAim(o) && whoseOk(o, who)), n);
+      });
+      if (ctx.announcing) return false;
+      hit = hit.filter(isCr);
+      if (rd.may && hit.length && g.pilot.chooseMay && !g.isHuman && !g.pilot.chooseMay(g, ctx, 'goad ' + hit[0].def.name)) hit = [];
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.form === 'it') {
+        // what an earlier effect acted on (ctx.last), else the event's creature (another player's), else the targets the ability's earlier effects chose
+        const picked = [...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []).filter(o => o && o.def);
+        hit = [].concat(ctx.last || []).filter(isCr);
+        if (!hit.length && ctx.evt && ctx.evt.obj && isCr(ctx.evt.obj) && g.isForeign(ctx.evt.obj)) hit = [ctx.evt.obj];
+        if (!hit.length) hit = picked.filter(isCr);
+      }
+      else if (rd.form === 'tokens') {
+        // "the tokens": every token the ability just made, at every seat (made this turn, of the kind the data names)
+        const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null, all: null });
+        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && g.isForeign(o));
+      }
+      else if (rd.form === 'all') {
+        const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'target_player' ? (g.thatOpp && g.thatOpp.game) || thatP() : null;
+        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who));
+      }
+      hit = hit.filter((o, i, a) => a.indexOf(o) === i);
     }
-    if (!hit.length && e.target && e.target.object && e.target.object.all) {
-      f.all = null;
-      hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && F.matches(g, f, o, ctx.src));
-    } else if (!hit.length) {
-      const n = (e.target && e.target.n_targets) || 1;
-      const cands = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && F.matches(g, f, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
-      hit = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power).slice(0, n);
-      // live play: the person picks which (the AI's pick above is the default)
-      if (g.pilot.chooseGoad && cands.length) hit = g.pilot.chooseGoad(g, cands, n, hit, { src: ctx.src, may: /\b(you may|up to)\b/i.test(at) });
-    }
-    for (const o of hit) o.home.goad(o, g, forever);
-    if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : hit[0].home.name + "'s " + hit[0].def.name}`);
+    // goading your own creature: it is goaded by you, which asks nothing of it in this engine (Game#mustAttackNow)
+    for (const o of hit) (o.home || g).goad(o, g, rd.forever);
+    if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
   },
   become_monarch(g, e, ctx) { if (ctx.announcing || side(e, ctx, 'you') !== 'you') return false; g.becomeMonarch(); return true; },
@@ -4994,6 +5025,17 @@ const RD_EX = require('./read/exile');
 const RFE = require('./read/repeat_for_each');   // P26b: repeat_for_each wording (e.rd)
 const RPR = require('./read/proliferate');   // P26b: how many times (e.rd)
 const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
+const RGO = require('./read/goad');   // P26c: what is goaded (e.rd)
+// goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
+const GOAD_OF = new WeakMap();
+const goadOf = (e, ctx) => {
+  if (e.op === 'goad' && e.rd) return e.rd;
+  const ge = e.op === 'goad' ? e : GOAD_OF.get(e) || (GOAD_OF.set(e, Object.assign({}, e, { op: 'goad' })), GOAD_OF.get(e));
+  if (ge.rd) return ge.rd;
+  const a = (ctx.rec && ctx.rec.a) || { text: ctx.abilityText, effects: [ge] };
+  if (!e.text) RGO.readAbility(Object.assign({}, a, { effects: [ge] }), ctx.src && ctx.src.def);
+  return ge.rd || RGO.read(ge, a, ctx.src && ctx.src.def) || {};
+};
 const fightOf = (e, ctx) => e.rd || RFI.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
 /** The reading of a repeat_for_each (read when the card was loaded; an effect built at run time is read here). */
 const rfeOf = (e, ctx) => e.rd || RFE.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
