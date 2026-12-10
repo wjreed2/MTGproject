@@ -82,8 +82,8 @@
      "the deck check never saw this work: Tap two untapped creatures you control: Copy target triggered ability you control."
     ],
     "Neyali, Suns' Vanguard": [
-     "the deck check never saw this work: Whenever one or more tokens you control attack a player, exile the top card of your library.",
-     "the engine can't yet do: Whenever one or more tokens you control attack a player, exile the top card of your library."
+     "the deck check never saw this work: During any turn you attacked with a token, you may play that card.",
+     "the engine can't yet do: During any turn you attacked with a token, you may play that card."
     ],
     "Orzhov Advokist": [
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
@@ -212,7 +212,7 @@
     ],
     "Firemane Commando": [
      "the deck check never saw this work: Whenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you.",
-     "the engine can't yet do: Whenever you attack with two or more creatures, draw a card."
+     "the engine can't yet do: Whenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you."
     ],
     "Flare of Fortitude": [
      "the deck check never saw this work: Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
@@ -578,9 +578,9 @@
      "the engine can't yet do: Whenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control."
     ],
     "Master of Cruelties": [
-     "the deck check never saw this work: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1.",
-     "the engine can't yet do: This creature can only attack alone.",
-     "the engine can't yet do: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1."
+     "the deck check never saw this work: This creature assigns no combat damage this combat.",
+     "the engine can't yet do: This creature assigns no combat damage this combat.",
+     "the engine can't yet do: This creature can only attack alone."
     ],
     "Rakdos, Patron of Chaos": [
      "the deck check never saw this work: At the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice."
@@ -1001,10 +1001,6 @@
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage.",
      "the engine can't yet do: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller."
     ],
-    "Duelist's Heritage": [
-     "the deck check never saw this work: Whenever one or more creatures attack, you may have target attacking creature gain double strike until end of turn.",
-     "the engine can't yet do: Whenever one or more creatures attack, you may have target attacking creature gain double strike until end of turn."
-    ],
     "Elspeth, Sun's Champion": [
      "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
     ],
@@ -1028,10 +1024,6 @@
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
      "the engine can't yet do: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
-    ],
-    "Marchesa's Decree": [
-     "the deck check never saw this work: Whenever a creature attacks you or a planeswalker you control, that creature's controller loses 1 life.",
-     "the engine can't yet do: Whenever a creature attacks you or a planeswalker you control, that creature's controller loses 1 life."
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
@@ -1594,9 +1586,7 @@
    "problems": {
     "Azusa's Many Journeys": [
      "the deck check never saw this work: I — You may play an additional land this turn.",
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control.",
-     "the engine can't yet do: I — You may play an additional land this turn. II — You gain 3 life. III — Exile this Saga, then return it to the battlefield transformed under your control. Whenever this creature becomes blocked, untap up to three lands you control."
+     "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control."
     ],
     "Battle for Bretagard": [
      "the deck check never saw this work: For each of them, create a token that's a copy of it.",
@@ -1678,10 +1668,6 @@
      "the deck check never saw this work: II — Each player gains control of all permanents they own.",
      "the deck check never saw this work: When this creature dies, draw a card.",
      "the engine can't yet do: II — Each player gains control of all permanents they own."
-    ],
-    "The Restoration of Eiganjo": [
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the engine can't yet do: I — Search your library for a basic Plains card, reveal it, put it into your hand, then shuffle. II — You may discard a card. When you do, return target permanent card with mana value 2 or less from your graveyard to the battlefield tapped. III — Exile this Saga, then return it to the battlefield transformed under your control. Vigilance Whenever this creature attacks or blocks, create a 1/1 colorless Spirit creature token."
     ],
     "Triumph of Gerrard": [
      "the deck check never saw this work: I, II — Put a +1/+1 counter on target creature you control with the greatest power.",
@@ -1842,7 +1828,8 @@
      "the deck check never saw this work: Then if you control nine or more Wraiths, Wraiths you control have base power and toughness 9/9 until end of turn."
     ],
     "March from the Black Gate": [
-     "the deck check never saw this work: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1."
+     "the deck check never saw this work: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1.",
+     "the engine can't yet do: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1."
     ],
     "Moria Scavenger": [
      "the deck check never saw this work: If the discarded card was a creature card, amass Orcs 1."
@@ -2003,9 +1990,7 @@
    "problems": {
     "Azusa's Many Journeys": [
      "the deck check never saw this work: I — You may play an additional land this turn.",
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control.",
-     "the engine can't yet do: I — You may play an additional land this turn. II — You gain 3 life. III — Exile this Saga, then return it to the battlefield transformed under your control. Whenever this creature becomes blocked, untap up to three lands you control."
+     "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control."
     ],
     "Birth of the Imperium": [
      "the deck check never saw this work: III — Draw two cards for each opponent who controls fewer creatures than you.",
@@ -2471,8 +2456,7 @@
     ],
     "Nahiri, the Harbinger": [
      "the deck check never saw this work: Return it to your hand at the beginning of the next end step.",
-     "the deck check never saw this work: −2: Exile target enchantment, tapped artifact, or tapped creature.",
-     "the engine can't yet do: Return it to your hand at the beginning of the next end step."
+     "the deck check never saw this work: −2: Exile target enchantment, tapped artifact, or tapped creature."
     ],
     "Narset of the Ancient Way": [
      "the deck check never saw this work: Spend this mana only to cast a noncreature spell.",
@@ -2886,7 +2870,8 @@
      "the deck check never saw this work: Whenever this creature enters or attacks, mill two cards, then incubate X, where X is the number of creature cards in your graveyard."
     ],
     "Coveted Jewel": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
+     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
+     "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
     ],
     "Duplicant": [
      "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
@@ -2939,7 +2924,8 @@
      "the engine can't yet do: Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way."
     ],
     "Coveted Jewel": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
+     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
+     "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
     ],
     "Fisher's Talent": [
      "the deck check never saw this work: Create a 1/1 blue Fish creature token if you revealed it this way."
@@ -2983,8 +2969,8 @@
      "the deck check never saw this work: • Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
     ],
     "Craig Boone, Novac Guard": [
-     "the deck check never saw this work: One for My Baby — Whenever you attack with two or more creatures, put two quest counters on Craig Boone.",
-     "the engine can't yet do: One for My Baby — Whenever you attack with two or more creatures, put two quest counters on Craig Boone."
+     "the deck check never saw this work: When you do, Craig Boone deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has Craig Boone deal that much damage to them.",
+     "the engine can't yet do: When you do, Craig Boone deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has Craig Boone deal that much damage to them."
     ],
     "Desdemona, Freedom's Edge": [
      "the deck check never saw this work: The escape cost is equal to its mana cost plus exile two other cards from your graveyard.",
@@ -3024,10 +3010,6 @@
      "the deck check never saw this work: If you rolled 6 exactly seven times, you win the game.",
      "the deck check never saw this work: {1}, {T}: Roll X six-sided dice, where X is the number of Bobbleheads you control."
     ],
-    "MacCready, Lamplight Mayor": [
-     "the deck check never saw this work: Whenever a creature with power 4 or greater attacks you, its controller loses 2 life and you gain 2 life.",
-     "the engine can't yet do: Whenever a creature with power 4 or greater attacks you, its controller loses 2 life and you gain 2 life."
-    ],
     "Mr. House, President and CEO": [
      "the deck check never saw this work: Whenever you roll a 4 or higher, create a 3/3 colorless Robot artifact creature token."
     ],
@@ -3044,8 +3026,7 @@
      "the engine can't yet do: At the beginning of combat on your turn, you may remove three quest counters from among permanents you control."
     ],
     "Paladin Elizabeth Taggerdy": [
-     "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power.",
-     "the engine can't yet do: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power."
+     "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power."
     ],
     "Rose, Cutthroat Raider": [
      "the deck check never saw this work: Raid — At end of combat on your turn, if you attacked this turn, create a Junk token for each opponent you attacked.",
@@ -3179,9 +3160,7 @@
      "the engine can't yet do: Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch."
     ],
     "Frontline Medic": [
-     "the deck check never saw this work: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn.",
-     "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
-     "the engine can't yet do: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn."
+     "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}."
     ],
     "Grey Host Reinforcements": [
      "the deck check never saw this work: Put a number of +1/+1 counters on this creature equal to the number of creature cards exiled this way.",
@@ -3352,8 +3331,7 @@
     "Nascent Metamorph": [
      "the deck check never saw this work: Then that player puts all cards revealed this way on the bottom of their library in a random order.",
      "the deck check never saw this work: This creature becomes a copy of that card until end of turn.",
-     "the engine can't yet do: This creature becomes a copy of that card until end of turn.",
-     "the engine can't yet do: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card. This creature becomes a copy of that card until end of turn. Then that player puts all cards revealed this way on the bottom of their library in a random order."
+     "the engine can't yet do: This creature becomes a copy of that card until end of turn."
     ],
     "Pako, Arcane Retriever": [
      "the engine can't yet do: Partner with Haldan, Avid Arcanist Haste Whenever Pako attacks, exile the top card of each player's library and put a fetch counter on each of them. Put a +1/+1 counter on Pako for each noncreature card exiled this way."
@@ -3414,7 +3392,6 @@
     ],
     "Duskana, the Rage Mother": [
      "the deck check never saw this work: When Duskana enters, draw a card for each creature you control with base power and toughness 2/2.",
-     "the deck check never saw this work: Whenever a creature you control with base power and toughness 2/2 attacks, it gets +3/+3 until end of turn.",
      "the engine can't yet do: When Duskana enters, draw a card for each creature you control with base power and toughness 2/2."
     ],
     "Experiment Twelve": [
@@ -3598,9 +3575,7 @@
      "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.\""
     ],
     "Frontline Medic": [
-     "the deck check never saw this work: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn.",
-     "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
-     "the engine can't yet do: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn."
+     "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}."
     ],
     "Glorious Protector": [
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
@@ -3639,7 +3614,6 @@
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
     ],
     "Seasoned Dungeoneer": [
-     "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
      "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
      "the engine can't yet do: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn."
     ],
@@ -3690,10 +3664,6 @@
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage.",
      "the engine can't yet do: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller."
     ],
-    "Duelist's Heritage": [
-     "the deck check never saw this work: Whenever one or more creatures attack, you may have target attacking creature gain double strike until end of turn.",
-     "the engine can't yet do: Whenever one or more creatures attack, you may have target attacking creature gain double strike until end of turn."
-    ],
     "Elspeth, Sun's Champion": [
      "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
     ],
@@ -3718,8 +3688,7 @@
     "Immortal Obligation": [
      "the deck check never saw this work: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
      "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it.",
-     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
-     "the engine can't yet do: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
+     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control."
     ],
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
@@ -3872,7 +3841,8 @@
      "the engine can't yet do: If you do, each other token you control becomes a copy of that token."
     ],
     "Coveted Jewel": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
+     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
+     "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
     ],
     "Duplicant": [
      "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
@@ -3975,7 +3945,9 @@
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
      "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
-     "the engine can't yet do: When Nihiloor enters, for each opponent, tap up to one untapped creature you control."
+     "the deck check never saw this work: Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life.",
+     "the engine can't yet do: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
+     "the engine can't yet do: Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life."
     ],
     "Phantom Steed": [
      "the deck check never saw this work: Sacrifice that token at end of combat.",
@@ -4021,10 +3993,7 @@
      "the engine can't yet do: Whenever a creature you control dies, put X +1/+1 counters on target creature you control, where X is the power of the creature that died."
     ],
     "Genestealer Locus": [
-     "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn.",
-     "the deck check never saw this work: Whenever a creature attacks one of your opponents, it gets +0/+1 until end of turn.",
-     "the engine can't yet do: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn.",
-     "the engine can't yet do: Whenever a creature attacks one of your opponents, it gets +0/+1 until end of turn."
+     "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn."
     ],
     "Haruspex": [
      "the engine can't yet do: Rapacious Hunger — Whenever another creature dies, put a +1/+1 counter on this creature. Devouring Monster — {T}, Remove X +1/+1 counters from this creature: Add X mana of any one color."
@@ -4535,9 +4504,9 @@
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
     ],
     "Master of Cruelties": [
-     "the deck check never saw this work: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1.",
-     "the engine can't yet do: This creature can only attack alone.",
-     "the engine can't yet do: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1."
+     "the deck check never saw this work: This creature assigns no combat damage this combat.",
+     "the engine can't yet do: This creature assigns no combat damage this combat.",
+     "the engine can't yet do: This creature can only attack alone."
     ],
     "Mogis, God of Slaughter": [
      "the deck check never saw this work: At the beginning of each opponent's upkeep, Mogis deals 2 damage to that player unless they sacrifice a creature of their choice.",
@@ -4965,7 +4934,6 @@
      "the deck check never saw this work: Then if that creature has toughness 6 or greater, transform this enchantment."
     ],
     "Fangorn, Tree Shepherd": [
-     "the deck check never saw this work: Whenever one or more Treefolk you control attack, add twice that much {G}.",
      "the engine can't yet do: Whenever one or more Treefolk you control attack, add twice that much {G}."
     ],
     "Kurbis, Harvest Celebrant": [

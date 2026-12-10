@@ -33,6 +33,12 @@ console.log('card lock');
     check('an unread end step trigger head adds words:trigger:end_step', st('end_step', 'At end of combat, draw a card.') === 'draw,trigger:end_step,words:trigger:end_step', st('end_step', 'At end of combat, draw a card.'));
     check('an unread landfall head adds words:trigger:landfall', st('landfall', "Whenever you play your second land each turn, draw a card.") === 'draw,trigger:landfall,words:trigger:landfall', st('landfall', "Whenever you play your second land each turn, draw a card."));
     check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }
+  // P28: the same for the combat triggers (attack, unblocked: read/trigger_attack.js; block, becomes_blocked: read/trigger_block.js)
+  { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+    check('a read attack trigger: trigger:attack only', st('attack', 'Whenever a creature you control attacks alone, draw a card.') === 'draw,trigger:attack', st('attack', 'Whenever a creature you control attacks alone, draw a card.'));
+    check('an unread attack trigger head adds words:trigger:attack', st('attack', 'Whenever this creature attacks while saddled, draw a card.') === 'draw,trigger:attack,words:trigger:attack', st('attack', 'Whenever this creature attacks while saddled, draw a card.'));
+    check('a read block trigger: trigger:block only', st('block', 'Whenever this creature blocks a creature, draw a card.') === 'draw,trigger:block', st('block', 'Whenever this creature blocks a creature, draw a card.'));
+    check('an unread becomes-blocked head adds words:trigger:becomes_blocked', st('becomes_blocked', 'Whenever one or more creatures you control fight or become blocked, draw a card.') === 'draw,trigger:becomes_blocked,words:trigger:becomes_blocked', st('becomes_blocked', 'Whenever one or more creatures you control fight or become blocked, draw a card.')); }
   // P27: the same for the leaving triggers (dies, ltb, put_into_graveyard, sacrifice: read/trigger_leave.js); a keyword's line is not a head
   { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read dies trigger: trigger:dies only', st('dies', 'Whenever another nontoken creature you control dies, draw a card.') === 'draw,trigger:dies', st('dies', 'Whenever another nontoken creature you control dies, draw a card.'));
@@ -128,6 +134,18 @@ console.log('reading check');
   check('soulshift X is words:keyword:soulshift', L.partsOf(odd).has('words:keyword:soulshift'), [...L.partsOf(odd)]);
   check('soulshift 3 is plain keyword:soulshift', !L.partsOf(plain).has('words:keyword:soulshift') && L.partsOf(plain).has('keyword:soulshift'), [...L.partsOf(plain)]);
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
+}
+{
+  console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };
+  const plain = { name: 'Test Student', keywords: new Map([['level up', '{W}']]), text: 'Level up {W}\nLEVEL 2-6\n3/3\nFirst strike\nLEVEL 7+\n4/4\nDouble strike', abilities: [] };
+  check('protection in a striation is words:keyword:level up', L.partsOf(odd).has('words:keyword:level up'), [...L.partsOf(odd)]);
+  check('plain striations are keyword:level up only', !L.partsOf(plain).has('words:keyword:level up') && L.partsOf(plain).has('keyword:level up'), [...L.partsOf(plain)]);
+  check('so only the plain leveler is verified', L.cleanState(odd, new Set(['keyword:level up']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:level up']), new Set(), true) === 'verified');
+  const sOdd = { name: 'Test Lux', keywords: new Map([['sunburst', null]]), text: 'Whenever you cast an artifact creature spell, it gains sunburst.', abilities: [] };
+  const sPlain = { name: 'Test Myr', keywords: new Map([['sunburst', null]]), text: 'Sunburst (This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.)', abilities: [] };
+  check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
 }
 {
   console.log('P40: a keyword whose words read/keyword.js leaves unread (plot with no plot cost, backup granting a static) gives words:keyword:<name>');

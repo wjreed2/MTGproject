@@ -358,6 +358,7 @@ function parse(def) {
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (OPS.has(e.op) && e.rd && e.rd.form === 'shape' && e.rd.dur.k === 'static') st.push({ rec, e, rd: e.rd, cond: e.condition || ((rec.a.effects || []).map(x => x.condition).find(Boolean)) || null });
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }
     Object.defineProperty(d, 'rdOffCreatures', { value: st.some(x => x.rd.sp.offBfCreatures), enumerable: false, writable: true, configurable: true });
+    for (const x of d.rdShape || []) if (x.levelPT) st.push(x);   // a leveler's striation P/T boxes (k7e.js, read earlier by read/keyword.js)
     Object.defineProperty(d, 'rdShape', { value: st.length ? st : null, enumerable: false, writable: true, configurable: true });
   }
 }

@@ -18,6 +18,8 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'indestructible', 'flash', 'ward',
   // P38c
   'enchant', 'equip',
+  // P39b
+  'level up', 'sunburst',
   // P40b
   'role token', 'craft'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
@@ -570,5 +572,61 @@ function hasFlash(def) { const r = def && def.keywords && def.keywords.has('flas
 /** Is a printed keyword of the card data not really the card's (rdKw[k].notPrinted: a "hexproof from" card's plain hexproof)? */
 function notPrinted(def, k) { const r = def && def.rdKw && def.rdKw[k]; return !!(r && r.notPrinted); }
 
-module.exports = { roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+// ---------------------------------------------------------------------------------------------------------------------
+// P39b: level up and sunburst. Every wording decision is made here; k7e.js (level up), cards.js keywordTriggers and
+// Game#_entered (sunburst) read the fields only.
+//   level up: { cost: '{1}{W}', tiers: [{ lo, hi, pt: { p, t } | null, lines: [{ text, key, kws }] }] }   (702.87, 711)
+//     a striation "LEVEL N1-N2" / "LEVEL N3+", then its P/T box, then its ability lines; kws = the keywords a line lists
+//     (LEVEL_KW) or null for an ability line (k7e.js matches it to the card data's record of that line)
+//   sunburst: { n, modular }   (702.44; "Modular—Sunburst", 702.43b: modular's counters come from sunburst)
+const LEVEL_KW = new Set(['flying', 'first strike', 'double strike', 'trample', 'lifelink', 'vigilance', 'haste', 'menace', 'deathtouch', 'reach',
+  'indestructible', 'shroud', 'hexproof', 'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'defender']);
+const LEVEL_BAND = /^level (\d+)(?:\s*-\s*(\d+)|\+)$/i;
+const levelNorm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[“”]/g, '"').replace(/[^a-z0-9+{}\/" -]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** A striation line that is a keyword list ("Flying, trample", "This creature can't be blocked."): the keywords, or null. */
+function levelKwLine(line) {
+  const t = String(line || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[’]/g, "'").replace(/\.\s*$/, '').replace(/\s+/g, ' ').trim();
+  if (t === "this creature can't be blocked") return ['unblockable'];
+  if (t === "this creature can't be blocked except by black creatures") return ['blocked_only_by_black'];
+  const ws = t.split(/\s*,\s*|\s+and\s+/).filter(Boolean);
+  return ws.length && ws.every(w => LEVEL_KW.has(w)) ? ws : null;
+}
+SPECIAL['level up'] = (def) => {
+  const lines = String(def.faceText || def.text || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const lu = lines.findIndex(l => /^level up\b/i.test(l));
+  const cm = lu >= 0 && /^level up ((?:\{[^}]+\})+)(?:\s*\(|$)/i.exec(lines[lu]);
+  if (!cm) return { unread: lines[lu] || '(no printed line)' };
+  const tiers = []; let cur = null;
+  for (const line of lines.slice(lu + 1)) {
+    const m = LEVEL_BAND.exec(line);
+    if (m) { cur = { lo: +m[1], hi: m[2] != null ? +m[2] : Infinity, pt: null, lines: [] }; tiers.push(cur); continue; }
+    if (!cur) continue;   // an ability above the striations is the card's own (Under-Construction Skyscraper's "{T}: Add {C}.")
+    const pt = /^(\d+)\/(\d+)$/.exec(line);
+    if (pt && !cur.pt && !cur.lines.length) { cur.pt = { p: +pt[1], t: +pt[2] }; continue; }
+    // protection in a striation (702.16) is not run by the gated keyword static
+    if (/^protection from /i.test(line)) return { unread: line };
+    cur.lines.push({ text: line, key: levelNorm(line).replace(/\.$/, ''), kws: levelKwLine(line) });
+  }
+  // two striations, ascending and not overlapping, the last open-ended (711.2)
+  if (tiers.length !== 2 || !(tiers[0].hi < tiers[1].lo) || tiers[1].hi !== Infinity) return { unread: lines.slice(lu).join(' / ').slice(0, 120) };
+  return { param: null, restriction: null, cost: cm[1].toUpperCase(), tiers, n: 1 };
+};
+SPECIAL.sunburst = (def, lines) => {
+  let n = 0, modular = false;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    if (it === 'sunburst') n++;
+    else if (/^modular\s*[—-]\s*sunburst$/.test(it)) { n++; modular = true; }
+  }
+  if (n) return { param: null, restriction: null, cost: null, n, modular };
+  if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1, modular: false };
+  return { unread: lines.find(l => /sunburst/i.test(l)) || '(no printed line)' };
+};
+/** Sunburst's count (702.44a): the colours of mana spent to cast it (Game#settleSpent obj.spentAs), 0 if it was not cast
+ * (702.44b) or cast without paying mana. Kept here until P35's read/amount.js counts "colors of mana spent". */
+function coloursSpent(obj) {
+  if (!obj || !obj.wasCast || !Array.isArray(obj.spentAs)) return 0;
+  return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
+}
+
+module.exports = { coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
