@@ -234,6 +234,12 @@ const SPECIAL = {
       if (words.every(w => def.keywords.has(w))) { grants.kws.push(...words); continue; }
       const same = r => { const t = normLine(r.a && r.a.text); return t === line || t.replace(/^[a-z' -]+ — /, '') === line.replace(/^[a-z' -]+ — /, ''); };
       const tr = (def.triggers || []).find(same), ac = (def.activated || []).find(same);
+      // a static line granted as a keyword-like flag until end of turn: "can't be blocked by creatures with power 2 or less"
+      // (Chomping Kavu: the blim: key table.js reads), "assigns combat damage equal to its toughness rather than its power"
+      // (Streetwise Negotiator: Game#combatPower reads 'by_toughness')
+      const bl = !tr && !ac && /^this creature can'?t be blocked\b/.test(line) ? require('./restriction').blockLimit(line) : null;
+      if (bl) { grants.kws.push(bl); continue; }
+      if (!tr && !ac && /^this creature assigns combat damage equal to its toughness rather than its power$/.test(line)) { grants.kws.push('by_toughness'); continue; }
       if (tr) grants.trig.push(tr); else if (ac) grants.acts.push(ac); else unread.push(r0.replace(/\s*\([^)]*\)/g, '').trim());
     }
     if (unread.length) return { unread: 'granting: ' + unread.join(' / ') };
@@ -450,6 +456,7 @@ function isEquipLine(text) { return EQUIP_LINE.test(String(text || '').trim().re
 function equipFits(g, q, o) {
   if (!q) return false;
   const F = require('../filter');
+  if (require('./attach').cantEquip(o)) return false;                 // "~ can't be equipped" (P25)
   return (!q.legendary || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.commander || !!o.isCommander) && (!q.token || !!o.isToken)
     && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)));
 }

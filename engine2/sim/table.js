@@ -28,7 +28,7 @@ const effects = require('./effects');
 const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target']);
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard']);
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -211,6 +211,10 @@ class Table {
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
     this.order.push(g.seat);
+    // 800.4a: control-changing effects that gave this player control end (what they took goes back), and what this player
+    // owns leaves the game with them, wherever another player controls it
+    for (const n of g.bf.slice()) if (n.stolen && n.stolen.back && !n.stolen.held) n.stolen.back();
+    for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
     this.note(`✗ ${g.name} is out (${reason})`);
     const left = this.living();
     if (left.length === 1) this.declare(left[0], 'last player standing');

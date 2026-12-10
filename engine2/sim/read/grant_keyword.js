@@ -286,7 +286,9 @@ function read(e, a, def) {
   // (effects.js: the same targets as a plain grant; Game#_chars, Table#canBlock). "If it's suspected … Otherwise suspect it"
   // (Agrus Kos) and "you may suspect one of the other creatures" (Frantic Scapegoat's second ability) are other mechanics.
   if (rd.kw === 'suspect') {
-    if (/\bif it'?s suspected\b|\bone of the other creatures\b/i.test(at)) { rd.unread = 'suspect, with a condition on suspected: ' + at; return (e.rd = rd); }
+    // "you may suspect one of the other creatures. If you do, this creature is no longer suspected" (Frantic Scapegoat): it passes on
+    if (/\bone of the other creatures\b.*\bno longer suspected\b/i.test(at)) rd.passOn = true;
+    // (Agrus Kos's "If it's suspected, exile it. Otherwise, suspect it.": the branches' conditions, branch.js target_suspected / otherwise)
     rd.form = 'suspect'; rd.until = 'permanent'; return (e.rd = rd);
   }
   // "[exile it with N time counters on it and] it gains suspend" (Suspend, Epochrasite, Kang Prime): the card just exiled

@@ -71,7 +71,7 @@ console.log('reader: wordings');
     ['{TK}{TK} — Landfall — Whenever a land enters under your control, draw a card.', { whose: 'you' }],
   ];
   for (const [text, want] of cases) { const rd = R(text); const ok = !rd.unread && Object.keys(want).every(k => JSON.stringify(rd[k]) === JSON.stringify(want[k])); check(`"${text.slice(0, 70)}" -> ${JSON.stringify(want)}`, ok, rd); }
-  check('"one or more lands enter under an opponent\'s control without being played" -> unread (tail)', !!R("Whenever one or more lands enter under an opponent's control without being played, draw.").unread);
+  { const r = R("Whenever one or more lands enter under an opponent's control without being played, draw."); check('"one or more lands enter under an opponent\'s control without being played" -> opp, not played, once per group', !r.unread && r.whose === 'opp' && r.notPlayed && r.some, r); }
 }
 
 console.log('table: whose land, played or put, which land');

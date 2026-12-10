@@ -262,10 +262,15 @@
   },
   {
    "card": "Celestial Convergence",
-   "variation": "tail (unread): its condition 'if there are no omen counters on this enchantment' is not read by the branch part",
+   "variation": "the player with the highest life total wins: its condition 'if there are no omen counters on this enchantment' (read by P33)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": [
+    { "put": "me:Celestial Convergence" },
+    { "run": "ctr:me:Celestial Convergence:omen:0" },
+    { "run": "life:me:45" },
+    { "run": "eff:me:Celestial Convergence:win_game" },
+    { "expect": { "won": "won:me" } }
+   ]
   },
   {
    "card": "Ramses, Assassin Lord",

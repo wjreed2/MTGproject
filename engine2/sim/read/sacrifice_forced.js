@@ -46,11 +46,7 @@ const SELF_NOUN = /^(?:this (?:creature|enchantment|artifact|aura|land|permanent
 // What filter.js cannot read in a filter's free text (interpretText leaves words it does not know). The reader marks such a
 // filter unread instead of letting it fail at the table.
 function qualifierUnread(f) {
-  if (!f || !f.text) return null;
-  const F = require('../filter');
-  const t = F.interpretText(f.text);
-  const bad = (t.words || []).filter(w => !subs().has(w) && !subs().has(w.replace(/s$/, '')) && !subs().has(w.replace(/es$/, '')));
-  return bad.length ? f.text : null;
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
 // "creature", "nontoken creature", "artifact or enchantment", "artifact, creature, or land", "nonland permanent", "Forest",
