@@ -602,6 +602,7 @@ class Table {
   dayNightStep(prev) {
     // Spells cast last turn, by anyone ("if no spells were cast last turn"): nobody's count is reset yet.
     if (prev) this.lastTurnSpells = this.games.reduce((n, g) => n + (g.eliminated ? 0 : g.you.spellsThisTurn || 0), 0);
+    if (prev) this.lastTurnMax = this.games.reduce((n, g) => Math.max(n, g.eliminated ? 0 : g.you.spellsThisTurn || 0), 0);     // "if a player cast two or more spells last turn" (P29)
     // Goad "until your next turn" ends as the goading player's turn begins.
     if (!this.dayNight || !prev) return;
     const n = prev.you.spellsThisTurn || 0;
@@ -850,7 +851,7 @@ class Table {
       if (v === g || v.eliminated) continue;
       v.turnKey = 'o' + g.seat + ':' + this.round; v._phase('opp');
       v.actingOpp = v.opps.find(p => p.game === g);
-      v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
+      v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.castLog = []; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
     }
     g.actingOpp = null;
   }

@@ -9,7 +9,6 @@
      "the deck check never saw this work: Otherwise, you may put it on the bottom of your library.",
      "the deck check never saw this work: −3: Distribute three +1/+1 counters among up to three target creatures.",
      "the deck check never saw this work: −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\"",
-     "the engine can't yet do: Compleated",
      "the engine can't yet do: Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.) +1: Reveal the top card of your library. If it's a creature or planeswalker card, put it into your hand. Otherwise, you may put it on the bottom of your library. −3: Distribute three +1/+1 counters among up to three target creatures. They gain vigilance until end of turn. −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\"",
      "the engine can't yet do: −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\""
     ],
@@ -43,7 +42,6 @@
     "Vraska, Betrayal's Sting": [
      "the deck check never saw this work: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.",
      "the deck check never saw this work: −9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference.",
-     "the engine can't yet do: Compleated",
      "the engine can't yet do: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.",
      "the engine can't yet do: −9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference."
     ]
@@ -115,7 +113,6 @@
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
     ],
     "Fallaji Wayfarer": [
-     "the engine can't yet do: Multicolored spells you cast have convoke.",
      "the engine can't yet do: This ability doesn't affect its color identity."
     ],
     "Faramir, Prince of Ithilien": [
@@ -171,14 +168,6 @@
     "Feather, the Redeemed": [
      "the deck check never saw this work: If you do, return it to your hand at the beginning of the next end step."
     ],
-    "Informed Inkwright": [
-     "the deck check never saw this work: Repartee — Whenever you cast an instant or sorcery spell that targets a creature, create a 1/1 white and black Inkling creature token with flying.",
-     "the engine can't yet do: Repartee — Whenever you cast an instant or sorcery spell that targets a creature, create a 1/1 white and black Inkling creature token with flying."
-    ],
-    "Leyline of Resonance": [
-     "the deck check never saw this work: Whenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell.",
-     "the engine can't yet do: Whenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell."
-    ],
     "Mavinda, Students' Advocate": [
      "the deck check never saw this work: If that spell doesn't target a creature you control, it costs {8} more to cast this way.",
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
@@ -200,9 +189,6 @@
     "Sunforger": [
      "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
      "the engine can't yet do: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost."
-    ],
-    "Zada, Hedron Grinder": [
-     "the deck check never saw this work: Whenever you cast an instant or sorcery spell that targets only Zada, copy that spell for each other creature you control that the spell could target."
     ]
    }
   },
@@ -959,8 +945,8 @@
      "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
     ],
     "Sunbird's Invocation": [
-     "the deck check never saw this work: Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value.",
-     "the engine can't yet do: Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value."
+     "the deck check never saw this work: You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost.",
+     "the engine can't yet do: You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost."
     ]
    }
   },
@@ -1904,9 +1890,7 @@
      "the engine can't yet do: Whenever you gain life, you get that many {E} (energy counters)."
     ],
     "Unstable Amulet": [
-     "the deck check never saw this work: Whenever you cast a spell from anywhere other than your hand, this artifact deals 1 damage to each opponent.",
      "the deck check never saw this work: You may play it until you exile another card with this artifact.",
-     "the engine can't yet do: Whenever you cast a spell from anywhere other than your hand, this artifact deals 1 damage to each opponent.",
      "the engine can't yet do: You may play it until you exile another card with this artifact."
     ],
     "Volatile Stormdrake": [
@@ -2265,8 +2249,7 @@
     "Breakneck Rider": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
      "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
-     "the deck check never saw this work: Attacking creatures you control get +1/+0 and have trample.",
-     "the engine can't yet do: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature."
+     "the deck check never saw this work: Attacking creatures you control get +1/+0 and have trample."
     ],
     "Cemetery Prowler": [
      "the engine can't yet do: Spells you cast cost {1} less to cast for each card type they share with cards exiled with this creature."
@@ -2295,10 +2278,6 @@
     ],
     "Hound Tamer": [
      "the deck check never saw this work: {3}{G}: Put a +1/+1 counter on target creature."
-    ],
-    "Howling Moon": [
-     "the deck check never saw this work: Whenever an opponent casts their second spell each turn, create a 2/2 green Wolf creature token.",
-     "the engine can't yet do: Whenever an opponent casts their second spell each turn, create a 2/2 green Wolf creature token."
     ],
     "Howlpack Piper": [
      "the deck check never saw this work: If it's a Wolf or Werewolf, untap this creature.",
@@ -2427,8 +2406,7 @@
    "hash": "3dbdf883674157908fa06851db1eaa6a8eca4005",
    "problems": {
     "Arcane Bombardment": [
-     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, exile an instant or sorcery card at random from your graveyard.",
-     "the engine can't yet do: Whenever you cast your first instant or sorcery spell each turn, exile an instant or sorcery card at random from your graveyard."
+     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, exile an instant or sorcery card at random from your graveyard."
     ],
     "Birgi, God of Storytelling": [
      "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
@@ -2437,6 +2415,7 @@
      "the engine can't yet do: Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent."
     ],
     "Mizzix's Mastery": [
+     "the deck check never saw this work: Exile target card that's an instant or sorcery from your graveyard.",
      "the deck check never saw this work: For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."
     ],
     "Narset's Reversal": [
@@ -2466,8 +2445,6 @@
      "the engine can't yet do: Partner with Alphinaud Leveilleur (When this creature enters, target player may put Alphinaud Leveilleur into their hand from their library, then shuffle.) First strike Dualcast — The second spell you cast each turn costs {2} less to cast."
     ],
     "Alphinaud Leveilleur": [
-     "the deck check never saw this work: Eukrasia — Whenever you cast your second spell each turn, draw a card.",
-     "the engine can't yet do: Eukrasia — Whenever you cast your second spell each turn, draw a card.",
      "the engine can't yet do: Partner with Alisaie Leveilleur (When this creature enters, target player may put Alisaie Leveilleur into their hand from their library, then shuffle.) Vigilance Eukrasia — Whenever you cast your second spell each turn, draw a card."
     ],
     "Archaeomancer's Map": [
@@ -3044,7 +3021,8 @@
      "the engine can't yet do: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
     "Skyfire Phoenix": [
-     "the deck check never saw this work: When you cast your commander, return this card from your graveyard to the battlefield."
+     "the deck check never saw this work: When you cast your commander, return this card from your graveyard to the battlefield.",
+     "the engine can't yet do: When you cast your commander, return this card from your graveyard to the battlefield."
     ],
     "Soul of Innistrad": [
      "the deck check never saw this work: {3}{B}{B}, Exile this card from your graveyard: Return up to three target creature cards from your graveyard to your hand."
@@ -3937,8 +3915,7 @@
      "the deck check never saw this work: {T}, Sacrifice this land: Target creature with power 2 or less can't be blocked this turn."
     ],
     "Feather, Radiant Arbiter": [
-     "the deck check never saw this work: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures.",
-     "the engine can't yet do: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures."
+     "the deck check never saw this work: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures."
     ],
     "Havoc Eater": [
      "the deck check never saw this work: When this creature enters, for each opponent, goad up to one target creature that opponent controls.",
@@ -4300,9 +4277,7 @@
      "the engine can't yet do: When this creature enters, target creature attacks target opponent this turn if able."
     ],
     "Shadow in the Warp": [
-     "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, this enchantment deals 2 damage to that player.",
-     "the engine can't yet do: The first creature spell you cast each turn costs {2} less to cast.",
-     "the engine can't yet do: Whenever an opponent casts their first noncreature spell each turn, this enchantment deals 2 damage to that player."
+     "the engine can't yet do: The first creature spell you cast each turn costs {2} less to cast."
     ],
     "The First Tyrannic War": [
      "the deck check never saw this work: I — You may put a creature card from your hand onto the battlefield.",
@@ -5399,8 +5374,8 @@
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
     "Frontline Heroism": [
-     "the deck check never saw this work: Whenever you cast a spell that targets only a single creature you control, create a 1/1 red Soldier creature token with haste, then copy that spell.",
-     "the engine can't yet do: Whenever you cast a spell that targets only a single creature you control, create a 1/1 red Soldier creature token with haste, then copy that spell."
+     "the deck check never saw this work: The copy targets that token.",
+     "the engine can't yet do: When this enchantment enters, create a 1/1 red Soldier creature token with haste."
     ],
     "Kari Zev's Expertise": [
      "the deck check never saw this work: Gain control of target creature or Vehicle until end of turn.",
