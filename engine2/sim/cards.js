@@ -456,6 +456,8 @@ function castOptions(def, entry) {
   require('./read/extra_turn').parse(def);        // P26c: extra turns (e.rd)
   require('./read/skip_step').parse(def);         // P26c: which step / turn is skipped (e.rd, def.skipStatic)
   require('./read/goad').parse(def);              // P26c: what is goaded, for how long (e.rd)
+  require('./read/attach').parse(def);            // P25: what is attached to what (e.rd)
+  require('./read/gain_control').parse(def);      // P25: who gains control of what, for how long (e.rd)
   require('./read/lose_game').parse(def);         // P26e: who loses the game (e.rd)
   require('./read/cant_lose').parse(def);         // P26e: who can't lose / can't win the game (e.rd)
   require('./read/win_game').parse(def);          // P26e: who wins the game (e.rd)

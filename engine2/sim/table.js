@@ -211,6 +211,10 @@ class Table {
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
     this.order.push(g.seat);
+    // 800.4a: control-changing effects that gave this player control end (what they took goes back), and what this player
+    // owns leaves the game with them, wherever another player controls it
+    for (const n of g.bf.slice()) if (n.stolen && n.stolen.back && !n.stolen.held) n.stolen.back();
+    for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
     this.note(`✗ ${g.name} is out (${reason})`);
     const left = this.living();
     if (left.length === 1) this.declare(left[0], 'last player standing');
