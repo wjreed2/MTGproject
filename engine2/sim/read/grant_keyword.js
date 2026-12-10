@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -285,6 +285,26 @@ function read(e, a, def) {
     }
     if (kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
     rd.unread = 'spells granted cascade: ' + la; return (e.rd = rd);
+  }
+  // Undaunted granted to spells (702.125; P41): "the next artifact creature spell and the next Spacecraft spell you cast
+  // this turn have undaunted" (Võx): form 'spell_next' with `spells`, one entry per "the next …" (Game#spellGrantsNow;
+  // Game#spellCost cuts {1} per opponent).
+  if (rd.kw === 'undaunted') {
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    // the data files "the next A spell and the next B spell" as one effect each, its own words in target.object.text
+    const own = String((e.target && e.target.object && e.target.object.text) || '').toLowerCase().trim();
+    const m = kind !== 'static' && (/^(the next .+? spell) you cast this turn$/.exec(own) || /\b(the next .+?) you cast this turn ha(?:s|ve) undaunted\b/.exec(la));
+    const parts = m ? m[1].split(/ and (?=the next )/) : [];
+    const spells = parts.map(p => {
+      const w = (/^the next (.+?) spell$/.exec(p) || [])[1];
+      if (!w) return null;
+      if (w === 'artifact creature') return { type: null, all: ['artifact', 'creature'], non: null, from: null };
+      if (/^(creature|artifact|enchantment|instant|sorcery)$/.test(w)) return { type: w, non: null, from: null };
+      if (/^[a-z]+$/.test(w)) return { type: null, non: null, sub: w, from: null };
+      return null;
+    });
+    if (spells.length && spells.every(Boolean)) { rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd); }
+    rd.unread = 'spells granted undaunted: ' + la; return (e.rd = rd);
   }
   if (!GRANT_READ.has(rd.kw) && !/^(blim:|extra_block:\d+$|block_any$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // the card's own "Bushido 2" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)

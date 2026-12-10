@@ -2888,8 +2888,8 @@ const OPS = {
     if (rd.form === 'spell_next' || rd.form === 'spell_turn') {
       if (ctx.announcing) return false;
       const key = g.table ? g.table.turnId() : g.turnKey, k = rd.form === 'spell_next' ? 'spellNext' : 'spellTurn';
-      g[k] = (g[k] || []).filter(x => x.key === key).concat({ key, kw: rd.kw, spell: rd.spell });
-      g.note(rd.form === 'spell_next' ? `    the next ${rd.spell.non ? 'non' + rd.spell.non + ' ' : rd.spell.type ? rd.spell.type + ' ' : ''}spell ${g.name} casts this turn has ${rd.kw}` : `    spells ${g.name} casts from hand this turn have ${rd.kw}`);
+      g[k] = (g[k] || []).filter(x => x.key === key).concat((rd.spells || [rd.spell]).map(spell => ({ key, kw: rd.kw, spell })));
+      g.note(rd.form === 'spell_next' ? `    the next ${(rd.spells || [rd.spell]).map(s => s.non ? 'non' + s.non + ' ' : s.all ? s.all.join(' ') + ' ' : s.type ? s.type + ' ' : s.sub ? s.sub + ' ' : '').join('spell and the next ')}spell ${g.name} casts this turn ${rd.spells && rd.spells.length > 1 ? 'have' : 'has'} ${rd.kw}` : `    spells ${g.name} casts from hand this turn have ${rd.kw}`);
       return true;
     }
     // "You may cast spells this turn as though they had flash" (Alchemist's Refuge): a permission for this turn (Game#flashOk)

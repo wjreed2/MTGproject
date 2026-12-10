@@ -2842,6 +2842,7 @@ class Game {
   /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
   spellFits(obj, sp, from) {
     const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
+    if (sp.all && !sp.all.every(t => d.types.has(t))) return false;
     if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from)) return false;
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
     if (sp.commander && !obj.isCommander) return false;
@@ -2852,11 +2853,12 @@ class Game {
   }
   /** The spell grants an ability gave for this turn ("the next spell you cast this turn has cascade": g.spellNext, used up by
    *  the first spell that fits; "as you cast spells from your hand this turn, they gain cascade": g.spellTurn). */
-  spellGrantsNow(obj, kw, from) {
+  spellGrantsNow(obj, kw, from, peek) {
     const now = this.table ? this.table.turnId() : this.turnKey;
     this.spellNext = (this.spellNext || []).filter(x => x.key === now); this.spellTurn = (this.spellTurn || []).filter(x => x.key === now);
     let n = this.spellTurn.filter(x => x.kw === kw && this.spellFits(obj, x.spell, from)).length;
-    for (const x of this.spellNext.slice()) if (x.kw === kw && this.spellFits(obj, x.spell, from)) { n++; this.spellNext.splice(this.spellNext.indexOf(x), 1); }
+    // `peek`: counted for a cost without being used up (the spell is cast later, Game#castSpell uses it up)
+    for (const x of this.spellNext.slice()) if (x.kw === kw && this.spellFits(obj, x.spell, from)) { n++; if (!peek) this.spellNext.splice(this.spellNext.indexOf(x), 1); }
     return n;
   }
   /**
@@ -3723,6 +3725,9 @@ class Game {
       if (per) amt *= +per[1];
       cut += amt;
     }
+    // Undaunted (702.125a): {1} less for each opponent, per instance: printed, a static's, a "next spell" grant (Võx).
+    { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true);
+      if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
     // Affinity for <something>: one less for each you control.
     if (d.keywords.has('affinity')) {
       const w = String(d.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim().replace(/s$/, '');
@@ -4490,6 +4495,7 @@ class Game {
     this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
+    this.spellGrantsNow(obj, 'undaunted', castFrom);   // a "next spell" undaunted grant is used up by the spell it cut (spellCost peeked)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
