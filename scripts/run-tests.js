@@ -162,6 +162,7 @@ const TESTS = [
   "sim-part-named-cost-gy-exile-test.js",
   "sim-playtest-ai-survival-block-test.js",
   "sim-part-replacement-test.js",
+  "sim-part-grant_ability-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.
