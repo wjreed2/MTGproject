@@ -503,6 +503,12 @@ function castOptions(def, entry) {
   require('./read/repeat_for_each').parse(def);   // P26b: what a "for each" / "N times" effect repeats (e.rd; after read/pump.js turned counted pumps into pumps)
   require('./read/fight').parse(def);             // P26b: who fights whom (e.rd)
   require('./read/proliferate').parse(def);       // P26b: how many times (e.rd)
+  require('./read/extra_combat').parse(def);      // P26c: additional combat phases (e.rd)
+  require('./read/roll_die').parse(def);          // P26c: dice (e.rd, def.diceAdvantage)
+  require('./read/flip_coin').parse(def);         // P26c: coins (e.rd, def.coinThumb)
+  require('./read/become_monarch').parse(def);    // P26c: the monarch and the initiative (e.rd)
+  require('./read/extra_turn').parse(def);        // P26c: extra turns (e.rd)
+  require('./read/skip_step').parse(def);         // P26c: which step / turn is skipped (e.rd, def.skipStatic)
   require('./read/goad').parse(def);              // P26c: what is goaded, for how long (e.rd)
   require('./read/attach').parse(def);            // P25: what is attached to what (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
