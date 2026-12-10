@@ -6150,12 +6150,14 @@ class Game {
         for (const o of this.bf) for (let i = this.kwInstances(o, 'exalted'); i > 0; i--) this.queue.push({ src: o, rec: EXALTED_REC, evt: { obj: lone, controller: 'you', event: 'attack' } }); }
       // The Ring, level 2: whenever your Ring-bearer attacks, draw a card, then discard a card.
       if (this.ringLevel >= 2 && this.ringBearer && attackers.includes(this.ringBearer)) { this.note('    the Ring: draw, then discard'); this.draw(1); for (const o of this.pilot.chooseDiscard(this, 1, null)) this.discard(o); }
-      // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat.
+      // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat. Each instance, printed or
+      // granted with its N (Fire Nation Palace "gains firebending 4", Sozin's Comet), on its own (Game#kwParams).
       for (const o of attackers) {
-        if (!o.def.keywords.has('firebending') || !this.hasKw(o, 'firebending')) continue;
-        const n = /^\d+$/.test(String(o.def.keywords.get('firebending'))) ? +o.def.keywords.get('firebending') : 0;
-        if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
-        this.bend('fire');
+        if (!this.hasKw(o, 'firebending')) continue;
+        for (const n of this.kwParams(o, 'firebending')) {
+          if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
+          this.bend('fire');
+        }
       }
       this.emit('you_attack', { amount: attackers.length });
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
