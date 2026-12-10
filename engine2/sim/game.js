@@ -46,7 +46,8 @@ const TE = require('./read/trigger_etb');
 const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
 const TLF = require('./read/trigger_landfall');
 const TBT = require('./read/trigger_becomes_target');
-const TDR = require('./read/trigger_draw');   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
+const TDR = require('./read/trigger_draw');
+const TLV = require('./read/trigger_leave');   // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers, read once (rec.a.trigger.rdLeave)   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
 const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
@@ -920,7 +921,7 @@ class Game {
     // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; }
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }      // a plotted card is plotted only while it stays in exile
@@ -1034,13 +1035,14 @@ class Game {
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); if (opts.shuffleIn) this.shuffle(this.you.library); }   // (fromTop: "second from the top" = 1; shuffleIn: a replacement shuffled it in)
     else this.you[to].push(obj);
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
-    if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
+    if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj, from });
     if (to === 'exile' && from !== 'exile' && this.listens('exiled')) this.emit('exiled', { obj, from });            // "whenever a card is put into exile" (p13 event)
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
-    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
+    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; if (to === 'graveyard' || (to === 'command' && askedTo === 'graveyard')) this.emit('dies', { obj }); this.emit('ltb', { obj, to });   // a commander put into the command zone instead of a graveyard still died (903.9a)
+      if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
@@ -2184,6 +2186,9 @@ class Game {
     if (event === 'dies' && payload && payload.obj && this.etbLocked(payload.obj, true)) return;      // Hushbringer: "or dying"
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
+    // P27: things leaving at the same time (603.10a; Table/Game lookBack): one batch, for "one or more" / "two or more" heads
+    if (LEAVE_EVTS.has(event) && evt.obj && evt.objMoves == null) evt.objMoves = evt.obj.moves;   // P27: "return it" finds this object only (400.7)
+    if (LEAVE_EVTS.has(event) && evt.obj && !evt.fwd) { const T1 = this.table || this; if (T1.lookBack) { evt.batch = T1.lookBack; (T1.lookBack.events = T1.lookBack.events || []).push({ obj: evt.obj, event, g: this, to: evt.to, from: evt.from }); } }
     // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage): set on the creature by effects.js.
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
@@ -2304,7 +2309,29 @@ class Game {
           if (!TDR.fits(this, rdD, evt, src)) continue;
           if (tr.once_each_turn && !rdD.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD;
+        // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only
+        // (read/trigger_leave.js): what left, whose it was as it left (603.10a), from where to where, who sacrificed it, the batch.
+        const rdV0 = TLV.EVENTS.has(tr.event) && !rec.keyword ? TLV.read(rec, src.def) : null, rdV = rdV0 && !rdV0.kw ? rdV0 : null;
+        if (rdV) {
+          if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
+          if (rdV.unread) { this.skip(src.def.frontName || src.def.name, 'leaving trigger not read: ' + rdV.unread); continue; }
+          if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
+          if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard')) continue;   // off the battlefield: only its own leaving
+          if (!TLV.fits(this, rdV, evt, src, F, event)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+          const batch = evt.batch;
+          // "Whenever one or more … die": once for things leaving together (603.2c), unless the effect counts them.
+          // (No batch, e.g. a mill: while one from this ability still waits to go on the stack.)
+          if (rdV.n === 'some' && this.queue.some(q => q.src === src && q.rec === rec && (batch ? q.evt && q.evt.batch === batch : true))) continue;
+          // "Whenever two or more … die": once, when that many of one batch fit.
+          if (typeof rdV.n === 'number' && rdV.n > 1) {
+            const evs = batch && batch.events ? batch.events.filter(x => x.event === event) : [{ obj: evt.obj, g: evt.controller === 'opp' && evt.opp ? evt.opp.game : this, to: evt.to, from: evt.from }];
+            const n = evs.filter(x => TLV.fits(this, rdV, { obj: x.obj, controller: x.g === this ? 'you' : 'opp', opp: x.g === this ? null : { game: x.g }, to: x.to, from: x.from }, src, F, event)).length;
+            if (n < rdV.n) continue;
+            src.used = src.used || {}; if (batch && src.used['lb' + rec.idx] === batch) continue; src.used['lb' + rec.idx] = batch || evt;
+          }
+        }
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; }
@@ -2402,12 +2429,14 @@ class Game {
         // Panharmonicon and friends: a permanent entering makes the trigger happen again.
         if ((event === 'etb' || event === 'landfall') && evt.obj && onBf) {
           const mine = evt.controller !== 'opp', G = mine ? this : ((evt.opp && evt.opp.game) || evt.obj.home || this);
-          for (const x of this.rules().triggerExtra) if (TE.extraFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
+          for (const x of this.rules().triggerExtra) if (!x.dying && TE.extraFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
         }
         // Gandalf the White: "… entering or leaving the battlefield causes …": a permanent leaving makes it happen again too.
         if ((event === 'dies' || event === 'ltb') && evt.obj && (onBf || src === evt.obj)) {
           const mine = evt.controller !== 'opp', G = mine ? this : ((evt.opp && evt.opp.game) || evt.obj.home || this);
           for (const x of this.rules().triggerExtra) if (x.leaving && TE.extraFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
+          // P27 Teysa Karlov: "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+          if (event === 'dies' || (event === 'ltb' && evt.to === 'graveyard')) for (const x of this.rules().triggerExtra) if (x.dying && TLV.dyingFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
         }
       }
     }
@@ -2486,7 +2515,7 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || leaveCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
@@ -2528,7 +2557,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || leaveCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -6766,6 +6795,8 @@ const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
+function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
+const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice']);
 function drawCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'draw' && !rec.keyword && tr.rdDraw && tr.rdDraw.condRead); }
 function tgtCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'becomes_target' && !rec.keyword && tr.rdTgt && tr.rdTgt.condRead); }
 function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'landfall' && !rec.keyword && tr.rdLand && tr.rdLand.condRead); }

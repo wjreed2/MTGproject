@@ -6161,6 +6161,8 @@ function gyReturn(g, e, ctx) {
       const lp = lastPick(ctx);
       let its = ctx.chosen ? [ctx.chosen] : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
       its = its.filter(o => o && o.zone === 'graveyard' && !o.isToken);
+      // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
+      its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
       if (!its.length) return false;
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
       ctx.last = [];

@@ -1,0 +1,327 @@
+'use strict';
+// P27 leaving triggers: dies, leaves the battlefield, put into a graveyard, sacrifice. Every wording decision about WHEN such a
+// trigger fires is read here, once, into fields on the trigger (rec.a.trigger.rdLeave); Game#_emit decides from those fields
+// only (fits()). The per-event files (read/trigger_dies.js, trigger_ltb.js, trigger_put_into_graveyard.js,
+// trigger_sacrifice.js) are this reader under the name the card lock looks for (read/trigger_<event>.js).
+//
+//   rd = {
+//     hear       the engine event(s) the head is about: ['dies'] (battlefield to a graveyard), ['ltb'] (to any zone),
+//                ['to_graveyard'] (a card put into a graveyard; tokens arrive as 'dies'), ['sacrifice']
+//     self       "when this creature / ~ dies": only itself
+//     orSelf     "this creature or another creature you control": itself, or another that fits
+//     other      "another …": never itself
+//     attached   'enchanted' | 'equipped': the permanent the source was attached to as it left
+//     whose      'you' | 'opp' | 'any': who controlled it as it left (603.10a: last known information)
+//     owner      'you' | 'opp' | 'not_you': "put into your graveyard", "you control but don't own"
+//     alts, adj  what left (read/trigger_etb.js readFilter) and its qualifiers as it last existed: token / nontoken, types,
+//                subtypes, colours, power / toughness, keywords, counter (a kind of counter on it), attacking, dealtBy ('self':
+//                "dealt damage by this creature this turn"), card (a card, not a token)
+//     n          1 | 'some' ("one or more": once per batch leaving together) | k ("two or more": once, when k of a batch fit)
+//     from       to_graveyard: 'battlefield' | 'anywhere' | 'library' | 'hand' | 'not_battlefield'
+//     who        sacrifice: 'you' | 'opp' | 'any' (who sacrificed it)
+//     during     'combat' | 'your_turn' | 'opp_turn'
+//     withoutDying  "leave the battlefield without dying"
+//     orExile    "dies or is put into exile": the exile half is its own record (event exiled), not read here
+//     pair       the other event of an "enters or dies" head (that half is its own record)
+//     kw         a keyword's own trigger (soulshift, afterlife, modular, recover, haunt, …): its keyword part decides
+//     delayed    "when that creature dies this turn": made by the spell (effects.js whenDies), never fires from the card
+//     unread     the words not understood: the trigger never fires and Game#skip records the gap
+//   }
+
+const TE = require('./trigger_etb');
+const lc = s => String(s || '').toLowerCase();
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
+const KW = ['soulshift', 'afterlife', 'modular', 'recover', 'haunt', 'persist', 'undying', 'living metal', 'squad', 'decayed', 'vanishing', 'fading', 'riot', 'backup', 'dethrone', 'bloodthirst', 'graft', 'exploit', 'unearth', 'champion', 'totem armor', 'umbra armor', 'aftermath'];
+
+function names(def) {
+  const out = new Set();
+  for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
+    if (!n) continue; const l = lc(n).trim(); if (!l) continue;
+    out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' of ')[0].trim()); out.add(l.split(' the ')[0].trim());
+  }
+  return [...out].filter(x => x.length > 2).sort((a, b) => b.length - a.length);
+}
+const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
+
+// "with a +1/+1 counter on it", "dealt damage by this creature this turn", "attacking", "you control but don't own": the qualifiers
+// read/trigger_etb.js readFilter does not know, taken off first.
+function preStrip(s, rd) {
+  let m;
+  const adj = {};
+  if ((m = /\s+with (?:a|an|one or more) ([+-]\d\/[+-]\d|[a-z]+) counters? on (?:it|them)$/.exec(s))) { adj.counter = m[1]; s = s.slice(0, m.index); }
+  else if ((m = /\s+with (?:a|an) counter on it$/.exec(s))) { adj.counter = 'any'; s = s.slice(0, m.index); }
+  if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
+  else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
+  if ((m = /\s+without ([a-z ]+)$/.exec(s)) && TE.KWS && m[1].split(/ or | and /).every(k => TE.KWS.has(k))) { adj.notKws = m[1].split(/ or | and /); s = s.slice(0, m.index); }
+  if ((m = /\s+you control but don'?t own$/.exec(s))) { rd.whose = 'you'; rd.owner = 'not_you'; s = s.slice(0, m.index); }
+  if ((m = /^(.*?)\battacking ([a-z].*)$/.exec(s)) && !/\bnon/.test(m[1])) { adj.attacking = true; s = (m[1] + m[2]).trim(); }
+  if ((m = /^(.*?)\bblocking ([a-z].*)$/.exec(s))) { adj.blocking = true; s = (m[1] + m[2]).trim(); }
+  // "creature card", "land cards", "another card": a card (a token is not one)
+  if ((m = /^(.*?)\s*\bcards?$/.exec(s))) { adj.card = true; s = m[1].trim(); }
+  return { s, adj };
+}
+
+const SELF = /^(?:this(?: [a-z]+(?: [a-z]+)?)?|~|it)$/;
+function readSubject(subj, rd) {
+  let s = subj, x;
+  if (SELF.test(s)) { rd.self = true; return rd; }
+  if ((x = /^(enchanted|equipped) ([a-z]+)$/.exec(s))) { rd.attached = x[1]; rd.alts = [{ noun: x[2] === 'permanent' ? 'permanent' : x[2], all: [] }]; return rd; }
+  if (/^(?:your commander|a commander you control)$/.test(s)) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
+  if ((x = /^(?:this [a-z]+|~) or (another|an?|one or more other) (.+)$/.exec(s))) { rd.orSelf = true; rd.other = true; s = x[2]; }
+  else if ((x = /^another (.+)$/.exec(s))) { rd.other = true; s = x[1]; }
+  else if ((x = /^(?:a|an) (.+)$/.exec(s))) s = x[1];
+  else if ((x = /^one or more (other )?(.+)$/.exec(s))) { rd.n = 'some'; if (x[1]) rd.other = true; s = x[2]; }
+  else if ((x = /^(\w+) or more (other )?(.+)$/.exec(s)) && num(x[1])) { rd.n = num(x[1]); if (x[2]) rd.other = true; s = x[3]; }
+  else return { unread: subj };
+  const p = preStrip(s, rd); s = p.s;
+  if (/^(?:your commander|a commander)$/.test(s.replace(/ you control$/, ''))) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
+  if (!s && p.adj.card) { Object.assign(rd.adj, p.adj); rd.alts = null; return rd; }
+  // "card" without a noun before it, but with an owner ("another card is put into your graveyard")
+  const f = TE.readFilter(s);
+  if (f.unread) return { unread: subj };
+  rd.alts = f.alts; Object.assign(rd.adj, f.adj, p.adj);
+  if (rd.adj.other) { rd.other = true; delete rd.adj.other; }
+  if (f.whose === 'own') rd.owner = 'you'; else if (f.whose === 'opp_own') rd.owner = 'opp';
+  else if (f.whose) { if (rd.whose && rd.whose !== f.whose) return { unread: subj }; rd.whose = f.whose; }
+  if (f.whose === 'enchanted') return { unread: subj };
+  return rd;
+}
+
+// The verb: what happened to it, and the event(s) that carry it.
+//   dies / die                                                 -> dies
+//   leaves / leave the battlefield                             -> ltb
+//   is / are put into <a | your | an opponent's | its owner's> graveyard(s) [from the battlefield | anywhere | your library …]
+const VERB = /^(.+?) (dies|die|leaves the battlefield|leave the battlefield|(?:is|are) put into (a|your|an opponent'?s|its owner'?s|their owner'?s|their owners'?|a player'?s)? ?graveyards?(?: from (the battlefield|anywhere other than the battlefield|anywhere|your library|your hand|play))?)(.*)$/;
+function readHead(text, def, ev) {
+  let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
+  { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
+  let l = lc(t).replace(/\band\/or\b/g, 'or').trim();
+  // a keyword's own trigger ("Soulshift 2", "Afterlife 1", "Modular", "Recover {2}{B}", "Haunt"): its keyword part decides
+  for (const k of KW) if (l === k || new RegExp('^' + k + '(?:\\s+(?:\\d+|x|\\{.*)|\\s*$|\\s*—)').test(l)) return { kw: k, n: 1, adj: {} };
+  l = l.replace(/^[^—]{1,60}—\s*(?=when)/, '');                // ability word ("Morbid — When …")
+  // "When Captain Archer dies": a run of capitalised words sharing a word with the card's name is the card itself
+  { const cm = /^(?:[^—]{1,60}—\s*)?(When|Whenever) ((?:[A-ZÀ-Þ][\p{L}\w'".&-]*)(?: (?:[A-ZÀ-Þ][\p{L}\w'".&-]*|of|the|and|&))*) (dies|leaves|is put|or |enters)/u.exec(t);
+    const nw = new Set(lc(def && def.name).split(/[^\p{L}0-9'"]+/u).filter(w => w.length > 0 && !/^(?:the|of|and|a)$/.test(w)));
+    if (cm && lc(cm[2]).split(/[^\p{L}0-9'"]+/u).some(w => nw.has(w))) l = l.replace(lc(cm[2]), '~'); }
+  for (const n of names(def)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])'), '$1~');
+  // the card named later in the head: "dealt damage by Baron Sengir this turn", "whenever you sacrifice Kingpin or another creature"
+  for (const n of names(def)) if (n.length > 3) l = l.replace(new RegExp('(\\b(?:by|sacrifice|than) )' + esc(n) + '(?![a-z])', 'g'), '$1~');
+  const rd = { n: 1, adj: {} };
+  // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
+  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
+  const head = l.split(/,\s/)[0];
+  // the reflexive "When you do" of "When this land enters, sacrifice it. When you do, …" (the data files it as a sacrifice)
+  if (/^when you do$/.test(head)) { if (ev !== 'sacrifice') return { unread: head }; rd.self = true; rd.hear = ['sacrifice']; rd.who = 'you'; return rd; }
+  // ---- sacrifice: "whenever you sacrifice a Clue", "whenever a player sacrifices a permanent", "when you sacrifice this Aura"
+  let m = /^(when|whenever) (you|a player|an opponent|each player|one or more players) sacrifices? (.+?)$/.exec(head);
+  if (m) {
+    rd.hear = ['sacrifice']; rd.who = m[2] === 'you' ? 'you' : m[2] === 'an opponent' ? 'opp' : 'any';
+    let s = m[3], x;
+    if ((x = /^(.+?) during (your|an opponent'?s) turn$/.exec(s))) { rd.during = x[2] === 'your' ? 'your_turn' : 'opp_turn'; s = x[1]; }
+    if ((x = /^(.+?) while casting a spell with emerge$/.exec(s))) return { unread: head };
+    if (/^(?:this [a-z]+|~|it)$/.test(s)) { rd.self = true; return rd; }
+    if ((x = /^(this [a-z]+|~) or (another .+)$/.exec(s))) { rd.orSelf = true; s = x[2]; }
+    const r = readSubject(s, rd);
+    if (r.unread) return { unread: head };
+    if (rd.whose) return { unread: head };                // "sacrifice a creature an opponent controls": not a sacrifice wording we know
+    return rd;
+  }
+  m = VERB.exec(head);
+  if (!m) return { unread: head.slice(0, 120) };
+  let subj = m[1].replace(/^(when|whenever) /, ''); const verb = m[2]; let tail = m[5] || '';
+  if (!/^(when|whenever) /.test(m[1])) return { unread: head.slice(0, 120) };
+  // "this creature enters or dies", "this creature enters or leaves the battlefield", "phases out or leaves"
+  { const x = /^(.+?) (enters(?: the battlefield)?|phases out|is turned face up) or$/.exec(subj); if (x) { rd.pair = x[2] === 'phases out' ? 'phase_out' : x[2] === 'is turned face up' ? 'turned_face_up' : 'etb'; subj = x[1]; } }
+  if (/^the creature (?:it|this card) haunts$/.test(subj)) return { unread: head };          // keyword:haunt
+  if (/^(?:that creature|that permanent|it)$/.test(subj) && /^ this turn$/.test(tail)) { rd.delayed = true; rd.hear = ['dies']; return rd; }
+  if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
+  else if (/leave/.test(verb)) rd.hear = ['ltb'];
+  else {
+    const where = m[3] || 'a', from = m[4] || null;
+    if (/^your$/.test(where)) rd.owner = 'you';
+    else if (/opponent/.test(where)) rd.owner = 'opp';
+    else if (/owner/.test(where)) {}
+    if (from === 'the battlefield' || from === 'play') { rd.hear = ['dies']; rd.from = 'battlefield'; }
+    else if (!from) { rd.hear = ev === 'put_into_graveyard' && !/^enchanted /.test(subj) ? ['to_graveyard', 'dies'] : ['dies']; rd.from = ev === 'put_into_graveyard' && !/^enchanted /.test(subj) ? 'anywhere' : 'battlefield'; }
+    else { rd.hear = ['to_graveyard', 'dies']; rd.from = from === 'anywhere' ? 'anywhere' : from === 'your library' ? 'library' : from === 'your hand' ? 'hand' : 'not_battlefield'; }
+  }
+  // ---- the tail
+  for (let guard = 0; tail.trim() && guard < 6; guard++) {
+    let x;
+    if ((x = /^ or (?:is|are) put into exile(?: from the battlefield)?/.exec(tail))) rd.orExile = true;
+    else if ((x = /^ during combat\b/.exec(tail))) rd.during = 'combat';
+    else if ((x = /^ during your turn\b/.exec(tail))) rd.during = 'your_turn';
+    else if ((x = /^ during an opponent'?s turn\b/.exec(tail))) rd.during = 'opp_turn';
+    else if ((x = /^ without dying\b/.exec(tail)) && rd.hear[0] === 'ltb') rd.withoutDying = true;
+    else if ((x = /^ or enters\b/.exec(tail))) rd.pair = 'etb';
+    else break;
+    tail = tail.slice(x[0].length);
+  }
+  if (tail.trim()) return { unread: head.slice(0, 120) };
+  const r = readSubject(subj, rd);
+  if (r.unread) return { unread: head.slice(0, 120) };
+  if (!rd.whose) rd.whose = 'any';
+  return rd;
+}
+
+/** The data's trigger condition only restates part of the head read here. */
+function condRestated(rd, cond) {
+  const c = lc(cond && cond.text).trim().replace(/[.,]$/, '');
+  if (!c) return false;
+  if (/^(?:if|as long as|unless|only)\b/.test(c)) return false;
+  if (/^without dying$/.test(c)) return !!rd.withoutDying;
+  if (/^during (?:combat|your turn|an opponent'?s turn)$/.test(c)) return !!rd.during;
+  if (/^(?:this turn|from the battlefield|from anywhere|or is put into exile(?: from the battlefield)?)$/.test(c)) return true;
+  return false;
+}
+
+const KEY = 'rdLeave';
+/** Read one trigger record (cached on the trigger, keyed by its text). `ev` is the record's event. */
+function read(rec, def) {
+  const tr = rec && rec.a && rec.a.trigger;
+  if (!tr) return { unread: '(no trigger)' };
+  const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '') + '\u0001' + tr.event;
+  if (tr[KEY] && tr[KEY].key === key) return tr[KEY];
+  let rd = rec.keyword ? { kw: String(rec.keyword), n: 1, adj: {} } : readHead(rec.a.text, def, tr.event);
+  if (!rd.unread && !rd.kw && !rd.delayed) {
+    rd.condRead = condRestated(rd, tr.condition);
+    // the data copies a piece of the head into the condition ("is put into a graveyard from the battlefield", "without dying")
+    { const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, ''); if (c && !rd.condRead && !/^(?:if|unless|as long as|only)\b/.test(c) && lc(String(rec.a.text || '').split(/,\s/)[0]).includes(c)) rd.condRead = true; }
+  }
+  Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+  Object.defineProperty(tr, KEY, { value: rd, enumerable: false, configurable: true, writable: true });
+  return rd;
+}
+const EVENTS = new Set(['dies', 'ltb', 'put_into_graveyard', 'sacrifice']);
+/** cards.js castOptions: read every leaving trigger of the card (both faces). */
+function parse(def) {
+  for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event)) read(rec, d);
+}
+
+// ---------------------------------------------------------------------------------------------------- last known information
+/** Game#move, as a permanent leaves the battlefield: what it was (603.10a). Good while it stays where it went (moves). */
+function snapshot(g, o, F) {
+  let ch = null; try { ch = g.chars(o); } catch (_) { ch = null; }
+  const d = o.def;
+  let subs = []; try { subs = F.subsOf(g, o).slice(); } catch (_) { subs = (d.subLc || []).slice(); }
+  return {
+    moves: o.moves, g, def: d, creature: !!g.isCreature(o), land: !!(d.isLand || (g.isLandObj && g.isLandObj(o))), types: new Set(d.types), subs,
+    sup: new Set(d.supertypes || []), token: !!o.isToken, colours: (ch && ch.colors) || d.colors || [], kws: new Set((ch && ch.keywords) || []),
+    power: ch ? ch.power : d.basePower, toughness: ch ? ch.toughness : d.baseToughness, counters: Object.assign({}, o.counters || {}),
+    faceDown: !!o.faceDown, commander: !!o.isCommander, attacking: !!o.attacking, blocking: !!o.blocking, tapped: !!o.tapped, mv: d.mv || 0,
+    hurtKey: o.hurtKey, hurtBy: o.hurtBy ? o.hurtBy.slice() : null,
+  };
+}
+/** What the object was: its battlefield last known information, or (a card that never was there) the card itself. */
+function viewOf(g, o, F) {
+  if (o.lki && o.lki.moves === o.moves) return o.lki;
+  const d = o.def;
+  let subs = []; try { subs = F.subsOf(g, o); } catch (_) { subs = d.subLc || []; }
+  return { moves: o.moves, def: d, creature: !!d.isCreature, land: !!d.isLand, types: new Set(d.types), subs, sup: new Set(d.supertypes || []), token: !!o.isToken,
+    colours: d.colors || [], kws: new Set(), power: d.basePower, toughness: d.baseToughness, counters: {}, faceDown: false, commander: !!o.isCommander, mv: d.mv || 0 };
+}
+const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'kindred', 'tribal', 'instant', 'sorcery']);
+function cmp(v, c) { return c.op === '>=' ? v >= c.n : c.op === '<=' ? v <= c.n : c.op === '>' ? v > c.n : c.op === '<' ? v < c.n : v === c.n; }
+function lkiFits(v, a, alts, src, g) {
+  const isType = t => (t === 'permanent' ? !v.types.has('instant') && !v.types.has('sorcery') : t === 'creature' ? v.creature : t === 'land' ? v.land : v.types.has(t));
+  const isSub = s => v.subs.includes(s);
+  const isEither = w => (CARD_TYPES.has(w) ? isType(w) : isSub(w));
+  if (alts && alts.length && !alts.some(x => isEither(x.noun) && x.all.every(isEither) && (!x.adj || lkiFits(v, x.adj, null, src, g)))) return false;
+  if (a.token != null && v.token !== a.token) return false;
+  if (a.card && v.token) return false;
+  if (a.legendary != null && v.sup.has('legendary') !== a.legendary) return false;
+  if (a.snow && !v.sup.has('snow')) return false;
+  if (a.basic != null && v.sup.has('basic') !== a.basic) return false;
+  if (a.historic && !(v.sup.has('legendary') || v.types.has('artifact') || v.subs.includes('saga'))) return false;
+  if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(isSub)) return false;
+  if (a.faceDown && !v.faceDown) return false;
+  if (a.commander && !v.commander) return false;
+  if (a.named && lc(v.def.name) !== a.named && lc(v.def.name).split(',')[0] !== a.named) return false;
+  if (a.untapped && v.tapped) return false;
+  if (a.tapped && !v.tapped) return false;
+  if (a.colours && !a.colours.some(c => v.colours.includes(c))) return false;
+  if (a.notColours && a.notColours.some(c => v.colours.includes(c))) return false;
+  if (a.colourless && v.colours.length) return false;
+  if (a.multicolour && v.colours.length < 2) return false;
+  if (a.notTypes && a.notTypes.some(isType)) return false;
+  if (a.notSubs && a.notSubs.some(isSub)) return false;
+  if (a.kws && !a.kws.some(k => v.kws.has(k))) return false;
+  if (a.notKws && a.notKws.some(k => v.kws.has(k))) return false;
+  if (a.mv && !cmp(v.mv, a.mv)) return false;
+  if (a.power && !cmp(v.power || 0, a.power)) return false;
+  if (a.toughness && !cmp(v.toughness || 0, a.toughness)) return false;
+  if (a.pt && !(v.power === a.pt[0] && v.toughness === a.pt[1])) return false;
+  if (a.tGtP && !(v.toughness > v.power)) return false;
+  if (a.counter && !(a.counter === 'any' ? Object.values(v.counters || {}).some(n => n > 0) : (v.counters || {})[a.counter] > 0)) return false;
+  if (a.attacking && !v.attacking) return false;
+  if (a.blocking && !v.blocking) return false;
+  if (a.dealtBy) {
+    const by = a.dealtBy === 'equipped' ? src && (src.attachedTo || src.lastHost) : src;
+    const now = g.table ? g.table.turnId() : g.turnKey;
+    if (!by || v.hurtKey !== now || !(v.hurtBy || []).some(h => h.src === by && h.entry === (by.bfEntries || 0))) return false;
+  }
+  if (a.chosenType && !(src && src.chosenType && isSub(lc(src.chosenType)))) return false;
+  return true;
+}
+
+/**
+ * Game#_emit: does this event (evt.obj left / was sacrificed / was put into a graveyard; evt.controller 'you' = it was g's own)
+ * set off this trigger of src? The batch rules ("one or more", "two or more") are applied by the caller.
+ */
+function fits(g, rd, evt, src, F, event) {
+  const o = evt.obj; if (!o) return false;
+  if (!rd.hear || !rd.hear.includes(event)) return false;
+  // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
+  if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;
+  if (rd.from === 'library' || rd.from === 'hand') { if (evt.from !== (rd.from === 'library' ? 'library' : 'hand')) return false; }
+  if (rd.from === 'not_battlefield' && (evt.from === 'battlefield' || event === 'dies')) return false;
+  const mine = evt.controller !== 'opp';
+  const G = mine ? g : ((evt.opp && evt.opp.game) || g);
+  if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
+  if (rd.withoutDying && evt.to === 'graveyard') return false;
+  if (rd.self || (rd.orSelf && o === src)) {
+    if (o !== src || !mine) return false;
+  } else if (rd.attached) {
+    if (!(src.attachedTo === o || (src.lastHost === o && src.lastHostEntry === (o.bfEntries || 0)))) return false;
+    if (!lkiFits(viewOf(G, o, F), rd.adj || {}, rd.alts, src, g)) return false;
+  } else {
+    if (rd.other && o === src) return false;
+    if (rd.whose === 'you' && !mine) return false;
+    if (rd.whose === 'opp' && mine) return false;
+    if (rd.owner) {
+      // whose graveyard it went to / who owns it
+      const owner = o.ownerCard ? o.ownerCard.h : (g.table ? g.table.games.find(h => h.you.graveyard.includes(o) || h.you.exile.includes(o) || h.you.hand.includes(o) || h.you.library.includes(o) || h.you.command.includes(o)) : g) || G;
+      if (rd.owner === 'you' && owner !== g) return false;
+      if (rd.owner === 'opp' && owner === g) return false;
+      if (rd.owner === 'not_you' && owner === g) return false;
+    }
+    if (!lkiFits(viewOf(G, o, F), rd.adj || {}, rd.alts, src, g)) return false;
+  }
+  if (rd.during) {
+    const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);
+    if (rd.during === 'combat' && !inCombat) return false;
+    if (rd.during === 'your_turn' && T && T.active !== g) return false;
+    if (rd.during === 'opp_turn' && (!T || T.active === g)) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------------- statics
+// Teysa Karlov, Drivnod: "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability
+// triggers an additional time." (rules.js -> r.triggerExtra; Game#_emit on a dies event)
+const DYING_RE = /if an? ((?:(?!dying|\bif\b)[a-z ,'-])+?) dying causes a triggered ability of (?:a permanent you control|this creature or another creature you control|a permanent) to trigger, that ability triggers an additional time/;
+function dyingExtraOf(ct) {
+  const m = DYING_RE.exec(lc(ct));
+  if (!m) return null;
+  const f = TE.readFilter(m[1]);
+  if (f.unread) return null;
+  return { kind: 'trigger_extra', dying: true, types: f.alts.map(x => x.noun), f: { alts: f.alts, adj: f.adj }, whose: f.whose || 'any' };
+}
+function dyingFits(g, x, o, mine, F) {
+  if (x.whose === 'you' && !mine) return false;
+  if (x.whose === 'opp' && mine) return false;
+  return lkiFits(viewOf(g, o, F), x.f.adj || {}, x.f.alts, null, g);
+}
+
+module.exports = { read, parse, fits, snapshot, viewOf, lkiFits, readHead, condRestated, dyingExtraOf, dyingFits, DYING_RE, EVENTS };
