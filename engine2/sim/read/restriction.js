@@ -906,7 +906,52 @@ function fitsSpec(spec, g, o, vg, vs) {
   };
   return spec.any.some(q1);
 }
+// ── other (P54): entries the data files with no kind. Most restate a rule another part reads from its own words: an additional
+// cost line (read/cost.js), "Enchant …" (the enchant keyword), an activated ability's "Activate only …" (read/activated.js), a
+// keyword's reminder text; or a deck-building rule with no part in a game (CR 100.2a / 903 / 702.124 partner / background:
+// form 'deck'; the deck is taken as built). A rule on attacking, blocking or targeting is read by the sibling reader of that kind
+// (rd.blk / att / atk / must / mblk / tgt: Table#cardRules reads them whatever the kind). The rest is unread.
+const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion)$/;
+function otherCard(r, def) {
+  const text = String(r.text || '');
+  const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const t = selfWords(w, def).replace(/^[a-z0-9' ]+ — /, '');
+  if (!t) return { unread: text || '(no words)' };
+  if (DECK_RULE.test(t)) return { form: 'deck' };
+  // A keyword's reminder text in the printed words: that keyword's part.
+  const par = (String(def && def.text || '').match(/\([^)]*\)/g) || []).map(p => lc(p));
+  if (par.some(p => p.includes(lc(text).replace(/\.$/, '').trim()))) return { form: 'by', by: 'keyword' };
+  if (ONLY_IF_ADDL.test(t)) return (def && def.additional || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, '')) ? { form: 'by', by: 'cost' } : { unread: text };
+  if ((def && def.alternative || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
+  // A keyword line ("Trample", "Madness {1}", "Escape—{3}{W}{W}, …", "Split second"): the keyword's own part.
+  { const kws = def && def.keywords && def.keywords.keys ? [...def.keywords.keys()].map(k => lc(k)) : [];
+    const head = /^([a-z][a-z' -]*?)(?:\s*(?:—|-)\s*|\s+\{|\s+\d|$)/.exec(t);
+    if (head && kws.includes(head[1].trim())) return { form: 'by', by: 'keyword:' + head[1].trim() }; }
+  // The words of one of the card's own abilities that does something (an effect's rider: "They can't be regenerated", "Spend
+  // this mana only …"): read by that effect's part, whose own reader marks what it can't read.
+  { const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(Boolean);
+    // "X can't be 0" has no reader anywhere (the X chosen is never checked): never filed under the effect.
+    if (!/^(?:activate|only|any player|you can'?t activate)\b|\bx can'?t be\b/.test(t) && abil.some(a => (a.effects || []).length && a.kind !== 'static' && a.kind !== 'replacement' && lc(a.text).includes(w))) return { form: 'by', by: 'effect' };
+    // "If this card is in your opening hand, you may begin the game with it on the battlefield" (read/replacement.js OPENING).
+    if (abil.some(a => a.kind === 'replacement' && lc(a.text).includes(w) && !require('./replacement').read({ a }, def).unread)) return { form: 'by', by: 'replacement' }; }
+  // "You have no maximum hand size" (Game#noMaxHand reads the printed line).
+  if (/^you have no maximum hand size$/.test(t)) return { form: 'no_max_hand' };
+  if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };
+  if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
+    const RA = require('./activated');
+    const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
+    if (abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread)) return { form: 'by', by: 'activated' };
+    return { unread: text };
+  }
+  { const lk = lockCard(r, def); if (!lk.unread) return lk; }     // a table-wide rule (Table#locksOn reads def.rdr.locks)
+  for (const fn of [blkCard, attCard, atkCard, mustCard, mblkCard, tgtCard]) {
+    let x = null; try { x = fn(r, def); } catch (_) { x = null; }
+    if (x && !x.unread && (x.blk || x.att || x.atk || x.must || x.mblk || x.tgt)) return x;
+  }
+  return { unread: text };
+}
 const CARD_READ = {
+  other: otherCard,
   enters_tapped: etCard,
   cant_be_countered: uncCard,
   cant_block: blkCard,
@@ -960,7 +1005,7 @@ function parse(def) {
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)
     if (!def.rdr.blockReqRead) {
       const req = lc(def.rdr.blockReq).replace(/\.$/, '').trim();
-      def.rdr.blockReqRead = (def.restrictions || []).some(r => (r.kind === 'must_block' || r.kind === 'must_attack') && !cardRead(r, def).unread && lc(r.text).includes(req.replace(/^[^,]*?(this creature|~)/, '$1').slice(-30)));
+      def.rdr.blockReqRead = (def.restrictions || []).some(r => (r.kind === 'must_block' || r.kind === 'must_attack' || (r.kind === 'other' && (cardRead(r, def).mblk || cardRead(r, def).must))) && !cardRead(r, def).unread && lc(r.text).includes(req.replace(/^[^,]*?(this creature|~)/, '$1').slice(-30)));
     }
   }
 }

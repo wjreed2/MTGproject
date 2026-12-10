@@ -684,7 +684,8 @@ function whyNotCast(g, obj, mode) {
     const n = ac.n || 1;
     if (ac.kind === 'discard' && g.you.hand.filter(o => o !== obj).length < n) return `${name} needs you to discard ${n} other card${n === 1 ? '' : 's'}`;
     if (ac.kind === 'pay_life' && g.you.life <= n) return `${name} needs ${n} life`;
-    if (ac.kind === 'sacrifice') continue;
+    // P54: an unpayable sacrifice (nothing of that kind to sacrifice) is refused with the cost line's own words.
+    if (ac.kind === 'sacrifice') { if (typeof g.addlPayable === 'function' && !g.addlPayable(ac, obj)) return `${name} needs you to ${t.replace(/^as an additional cost to cast this spell, /, '').replace(/\.$/, '')}`; continue; }
     if (!['discard', 'pay_life', 'sacrifice'].includes(ac.kind)) return `Engine can't pay ${name}'s additional cost (${String(ac.text || ac.kind).slice(0, 60)}) — cast it by hand`;
   }
   const xMin = g.xMin != null ? g.xMin : 1;
