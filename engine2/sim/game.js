@@ -45,7 +45,8 @@ const RL = require('./read/gain_life');   // P14: life replacements read once (e
 const TE = require('./read/trigger_etb');
 const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
 const TLF = require('./read/trigger_landfall');
-const TBT = require('./read/trigger_becomes_target');   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
+const TBT = require('./read/trigger_becomes_target');
+const TDR = require('./read/trigger_draw');   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
 const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
@@ -2022,6 +2023,23 @@ class Game {
         // is not attached to anything here — 303.4f is not modelled — and stays, inert, as before.)
         if (d.isAura && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost) && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield') && !(o.goads && o.goads.zone === 'battlefield') && !o.enchantsPlayer && !o.enchantsCard) { this.move(o, 'graveyard'); changed = true; continue; }
         if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
+        // 704.5m: an Aura attached to an object its enchant line no longer allows (a creature that stopped being one, a
+        // creature "you control" now someone else's, an "Enchant tapped creature" whose creature untapped …) goes to its
+        // owner's graveyard. Read from rdKw.enchant (read/keyword.js).
+        if (d.isAura && !d.bestowed && !o.enchantsPlayer && !o.enchantsCard) {
+          const host = o.attachedTo || (o.pacifies && !o.pacifies.notCreature ? o.pacifies : null) || o.goads;
+          if (host && host.zone === 'battlefield' && !host.kind && RKW.enchantFits(this, o, host) === false) {
+            this.note(`    ${d.name} is put into its owner's graveyard: ${host.def.name} is no longer something it can enchant (704.5m)`); this.move(o, 'graveyard'); changed = true; continue;
+          }
+        }
+        // 704.5n: an Equipment attached to something that is not a creature (or no longer there) becomes unattached; it stays
+        // on the battlefield.
+        if (d.isEquipment && !d.isCreature && o.attachedTo && !o.attachedTo.kind) {
+          const host = o.attachedTo;
+          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host)) {
+            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} is not a creature (704.5n)`); this.dirty(); changed = true;
+          }
+        }
         // 702.16c/d, 704.5m/n: an Aura or Equipment attached to a permanent with protection from one of its qualities —
         // an Aura is put into its owner's graveyard, an Equipment becomes unattached. Protection that says "this effect
         // doesn't remove …" (Flickering Ward) is left out of the check (protTexts keepers).
@@ -2293,11 +2311,22 @@ class Game {
           if (rdT.some && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.entry === evt.entry)) continue;
           if (tr.once_each_turn && !rdT.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
-        const alias = rdE || rdC || rdS || rdL || rdT ? null : aliasOf(rec);
-        if (rdE || rdC || rdS || rdL || rdT) {}
+        // P31b: a draw trigger decides from its reading only (read/trigger_draw.js): whose draw, which card of the turn, the
+        // draw step's own draw or not, whose turn.
+        const rdD = tr.event === 'draw' && !rec.keyword ? TDR.read(rec, src.def) : null;
+        if (rdD) {
+          if (event !== 'draw') continue;
+          if (rdD.unread) { this.skip(src.def.frontName || src.def.name, 'draw trigger not read: ' + rdD.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TDR.fits(this, rdD, evt, src)) continue;
+          if (tr.once_each_turn && !rdD.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD;
+        const alias = anyRd ? null : aliasOf(rec);
+        if (anyRd) {}
         else if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
-        if (!rdE && !rdC && !rdS && !rdL && !rdT) {
+        if (!anyRd) {
         // A copy of a spell is not cast (707.10): only a cast trigger read as "cast or copy" (P29) hears it.
         if (evt.copy && !CS.hearsCopy(rec, src.def)) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
@@ -2474,10 +2503,10 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first);   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
+    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
@@ -2516,7 +2545,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -4018,10 +4047,14 @@ class Game {
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
     if (mode === 'escape') { escapeN = escapeExile(d); if (escapeN == null) { const eg = this.escapeGrant(obj); if (eg) escapeN = eg.n; } if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
-    // "Enchant opponent" (Tenuous Truce): an Aura spell targets what it will enchant (303.4a); no opponent it can target, no cast (601.2c).
-    if (d.isAura && enchantsOpp(d) && this.table && !this.targetableOpps().length) return null;
-    // an Aura spell targets what it will enchant (303.4a, 601.2c): with no legal one it can't be cast
-    if (d.isAura && enchantSpec(d) && mode !== 'bestow' && !this.enchantHosts(obj).length) return null;
+    // An Aura spell targets what it will enchant (303.4a, 601.2c): with no legal object it can't be cast. "Enchant opponent"
+    // (Tenuous Truce): an opponent it can target. An enchant line not read (rdKw.enchant.unread: Game#audit records it): never cast.
+    if (d.isAura && mode !== 'bestow' && d.keywords.has('enchant')) {
+      const en = RKW.enchantOf(d);
+      if (!en) return null;
+      if (en.player) { if (en.opp && this.table && !this.targetableOpps().length) return null; }
+      else if (!this.enchantHosts(obj).length) return null;
+    }
     // "Copy target creature spell you control" (Double Major): a spell of that kind of ours on the stack to target (601.2c).
     if (!d.isPermanent && this.table) { const ca = effects.copySpellAim(d);   // (read/copy_spell.js: what it may copy, whose)
       if (ca && !effects.copyAimOnStack(this, ca, obj)) return null;
@@ -4700,20 +4733,29 @@ class Game {
   /** The creatures a bestow Aura spell of this player's may target (castable 'bestow'; pilot / human chooseAuraHost). */
   bestowHosts(obj) { return bestowHosts(this, obj); }
   /** An Aura spell's target, chosen as it is cast (kept on the spell's ctx: `auraPick`, and in picked/tpPick for the stack). */
-  /** Can Aura `aura` (this player's) enchant permanent `o` under its enchant line? null when the line is not an enchantSpec one. */
-  enchantOk(aura, o) {
-    const sp = enchantSpec(aura.def);
-    if (!sp) return null;
-    if (!o || o === aura || o.zone !== 'battlefield') return false;
+  /**
+   * Can Aura `aura` (this player's) enchant `o` under its enchant line (read/keyword.js rdKw.enchant)? A permanent or, for
+   * "Enchant creature card in a graveyard", a card in a graveyard. Cast, it targets (303.4a): shroud, hexproof, hexproof from
+   * and protection stop it; put onto the battlefield any other way (303.4f: `opts.untargeted`, or this.auraUntargeted while a
+   * pilot chooses for such a move) only the enchant line counts. null when the line is a player one or not read.
+   */
+  enchantOk(aura, o, opts) {
+    const rd = RKW.enchantOf(aura.def);
+    if (!rd || rd.player) return null;
+    const untargeted = opts ? !!opts.untargeted : !!this.auraUntargeted;
+    if (rd.card) return RKW.enchantCardFits(aura, o, rd) && (o.home || this).you.graveyard.includes(o);
+    if (!RKW.enchantFits(this, aura, o, rd)) return false;
+    if (untargeted) return true;
     const h = o.home || this;
-    if ((sp.who === 'you' && h !== this) || (sp.who === 'opp' && h === this)) return false;
-    if (h.hasKw(o, 'shroud') || (h !== this && h.hasKw(o, 'hexproof'))) return false;
-    return sp.types.some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)));
+    if (h.hasKw(o, 'shroud')) return false;
+    return effects.legalTarget(this, o, { src: aura });
   }
-  /** Every permanent Aura `aura` may enchant (enchantSpec lines only; [] for any other). */
-  enchantHosts(aura) {
-    if (!enchantSpec(aura.def)) return [];
-    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o));
+  /** Every permanent (or graveyard card) Aura `aura` may enchant now; [] for a player line or an unread one. */
+  enchantHosts(aura, opts) {
+    const rd = RKW.enchantOf(aura.def);
+    if (!rd || rd.player) return [];
+    if (rd.card) return [this].concat(this.table ? this.livingOpps().map(p => p.game).filter(Boolean) : []).flatMap(h => h.you.graveyard).filter(o => this.enchantOk(aura, o, opts));
+    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o, opts));
   }
   _auraTarget(obj, pre) {
     const d = obj.def;
@@ -4728,6 +4770,8 @@ class Game {
     this.wantTarget = pre.want;
     let host;
     try { host = this.pilot.chooseAuraHost(this, obj) || null; } finally { this.wantTarget = null; }
+    // only an object the enchant line allows and the spell can target (303.4a)
+    if (!d.bestowed && RKW.enchantOf(d)) { const hs = this.enchantHosts(obj); if (!hs.includes(host)) host = hs[0] || null; }
     pre.auraPick = { host };
     if (host) effects.pin(this, pre, AURA_KEY, [host]);
   }
@@ -4738,11 +4782,10 @@ class Game {
     if (!h) return true;                           // it had no target: as before (nothing to enchant)
     // A card in a graveyard is a legal thing to enchant only for an Aura that says so (Animate Dead); for any other, a
     // target that has gone to a graveyard is gone (608.2b).
-    if (h.zone === 'graveyard') return /graveyard/i.test(String(obj.def.keywords.get('enchant') || '') + ' ' + String(obj.def.oracle || obj.def.text || '').split('\n').filter(l => /^enchant\b/i.test(l)).join(' ')) && effects.legalTarget(this, h, ctx) && (h.home || this).you.graveyard.includes(h);
+    if (h.zone === 'graveyard') return RKW.enchantCardFits(obj, h) === true && effects.legalTarget(this, h, ctx) && (h.home || this).you.graveyard.includes(h);
     if (!effects.legalTarget(this, h, ctx)) return false;
-    { const ok = this.enchantOk(obj, h); if (ok !== null) return ok; }
-    const d = obj.def, hh = h.home || this;
-    return d.enchantLand ? !!h.def.isLand : !/creature/i.test(String(d.keywords.get('enchant') || '')) || hh.isCreature(h);
+    if (obj.def.bestowed) { const hh = h.home || this; return hh.isCreature(h) && !hh.hasKw(h, 'shroud'); }
+    return this.enchantOk(obj, h, { untargeted: false }) === true;
   }
   /**
    * An Aura that has just entered from the stack (a spell, or the token a copy of an Aura spell became) is attached to what
@@ -4757,7 +4800,8 @@ class Game {
       if (this.table) this.table.curses = true;
       this.note(`    ${d.name} enchants ${obj.enchantsPlayer === this ? 'its controller' : obj.enchantsPlayer.name || 'an opponent'}`);
     } else if (d.isAura) {
-      const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.pilot.chooseAuraHost(this, obj);
+      // not cast (no auraPick): chosen as it enters, not targeted (303.4f), from what its enchant line allows
+      const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.auraHostUntargeted(obj);
       if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
       else if (host && host.home && host.home !== this && d.goadsHost === 'enchanted') {
         host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
@@ -4787,6 +4831,16 @@ class Game {
         }
       } else if (host) obj.attachedTo = host;
     }
+  }
+  /** An Aura entering without being cast (303.4f): its controller chooses an object its enchant line allows; nothing targets it. */
+  auraHostUntargeted(obj) {
+    const was = this.auraUntargeted; this.auraUntargeted = true;
+    try {
+      const pick = this.pilot.chooseAuraHost(this, obj) || null;
+      if (!pick || !RKW.enchantOf(obj.def)) return pick;   // (the pilot chooses among the legal ones; none: it is not attached)
+      const hs = this.enchantHosts(obj, { untargeted: true });
+      return hs.includes(pick) ? pick : hs[0] || null;
+    } finally { this.auraUntargeted = was; }
   }
   /** Ral, Storm Conduit's emblem: "Instant and sorcery spells you cast have storm." */
   stormByEmblem(d) { return (d.types.has('instant') || d.types.has('sorcery')) && (this.emblems || []).some(em => /^instant and sorcery spells you cast have storm/i.test(em.text || '')); }
@@ -5027,7 +5081,14 @@ class Game {
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
     if (rd.aimAttacking && !(rd.aimAttacking.own ? this.bf : this.bf.concat(this.foreignBf())).some(o => o.attacking && this.isCreature(o))) return null;
     // "Equip commander {3}" (Commander's Plate): only while a commander is there to wear it; "Equip legendary creature {3}" likewise.
-    if (rd.equipOnly && !this.bf.some(o => (rd.equipOnly === 'commander' ? o.isCommander : o.def.isLegendary) && o !== obj && o !== obj.attachedTo && this.isCreature(o))) return null;
+    // P38c: an equip ability (702.6a) only with a creature of ours it may go on — its qualifier read in read/keyword.js
+    // (rdKw.equip: "Equip legendary creature", "Equip commander", "Equip Halfling", "Equip creature token"); an equip
+    // wording that is not read is never activated (Game#audit records it).
+    if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
+      const q = RKW.equipQualOf(obj.def, a.text);
+      if (!q) return null;
+      if (!this.bf.some(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && RKW.equipFits(this, q, o))) return null;
+    }
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)
       if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
@@ -5417,6 +5478,7 @@ class Game {
       return;
     }
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
+      equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -5582,13 +5644,16 @@ class Game {
     if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
     this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
     h._remove(o); o.zone = 'limbo';
-    for (const x of h.bf) if (x.attachedTo === o) x.attachedTo = null;
     h.dirty();
     const n = this.newObj(o.def, 'gone');
+    // Auras and Equipment stay attached to the permanent under its new controller (a change of control is not a zone change);
+    // the state-based check then asks whether each may still be (704.5m "Enchant creature you control", 704.5n).
+    const reattach = (from, to) => { for (const hh of this.table ? this.table.games : [h, this]) for (const x of hh.bf) if (x.attachedTo === from) { x.attachedTo = to; hh.dirty(); } };
     n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
     n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn;
     if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
     n.zone = 'battlefield'; this.you.battlefield.push(n); this.dirty();
+    reattach(o, n);
     // the same permanent under another controller: cards encoded on it stay encoded (cipher, 702.99)
     const recode = (from, to) => { const cs = h.encodedOn.call({}, from); if (!cs.length) return; for (const c of cs) c.encodedOn = { host: to, moves: to.moves || 0 }; to.encoded = cs.slice(); from.encoded = null; };
     if (o.encoded) { const was = o.zone; o.zone = 'battlefield'; try { recode(o, n); } finally { o.zone = was; } }
@@ -5597,7 +5662,8 @@ class Game {
       if (n.zone !== 'battlefield' || !n.stolen) return;
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
-      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = 0; h.you.battlefield.push(o); h.dirty(); this.note(`${o.def.name} goes back to ${h.name}`); }
+      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = 0; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
+      else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
     });
     return n;
   }
@@ -6776,6 +6842,7 @@ const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
+function drawCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'draw' && !rec.keyword && tr.rdDraw && tr.rdDraw.condRead); }
 function tgtCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'becomes_target' && !rec.keyword && tr.rdTgt && tr.rdTgt.condRead); }
 function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'landfall' && !rec.keyword && tr.rdLand && tr.rdLand.condRead); }
 function stepCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && !rec.keyword && tr.rdStep && tr.rdStep.condRead && tr.rdStep.step === tr.event); }
@@ -6840,23 +6907,9 @@ function aliasOf(rec) {
 
 // "Enchant player": a curse or Paradox Haze.
 const TRUCE_ATTACK = /^when you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control\b/i;
-function enchantsPlayer(d) { return d._enPlayer != null ? d._enPlayer : (d._enPlayer = /^(?:player|opponent)$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant (?:player|opponent)\b/i.test(d.text || '')); }
+function enchantsPlayer(d) { const en = d && d.isAura !== false ? RKW.enchantOf(d) : null; return !!(en && en.player); }
 /** "Enchant opponent" (Tenuous Truce, 303.4a/702.5a): only an opponent of its controller is a legal player to enchant. */
-function enchantsOpp(d) { return d._enOpp != null ? d._enOpp : (d._enOpp = /^opponent$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant opponent\b/i.test(d.text || '')); }
-/**
- * "Enchant creature or planeswalker you control" (Kaya's Ghostform), "Enchant creature you control": an enchant line of card
- * types joined by "or", with who controls them. { types, who: 'you' | 'opp' | null }, or null for any other enchant line
- * (plain "Enchant creature" and the special shapes — lands, players, graveyard cards — keep their own paths).
- */
-function enchantSpec(d) {
-  if (d._enchSpec !== undefined) return d._enchSpec;
-  const en = String((d.keywords && d.keywords.get('enchant')) || '').trim().toLowerCase();
-  const T = '(?:creature|planeswalker|artifact|enchantment|permanent)';
-  const m = d.isAura ? new RegExp('^(' + T + '(?:,? or ' + T + ')*)(?: (you control|an opponent controls))?$').exec(en) : null;
-  const out = m && (/ or /.test(m[1]) || m[2]) ? { types: m[1].split(/,? or /), who: m[2] === 'you control' ? 'you' : m[2] ? 'opp' : null } : null;
-  try { Object.defineProperty(d, '_enchSpec', { value: out, enumerable: false, configurable: true }); } catch (_) {}
-  return out;
-}
+function enchantsOpp(d) { const en = RKW.enchantOf(d); return !!(en && en.opp); }
 // A face-down permanent's characteristics: one def each, with and without ward {2}.
 let FD_DEFS = null;
 function faceDownDef(ward) {

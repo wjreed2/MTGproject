@@ -1,6 +1,7 @@
 'use strict';
 // P17: does a search (read/search_library.js e.rd) find a land? (a land card, a basic land card, a Forest card …)
 const searchFindsLand = e => { if (!e || e.op !== 'search_library') return false; const rd = e.rd || require('./read/search_library').read(e, null, null); return !!(rd && rd.find && rd.find.alts && rd.find.alts.some(a => a.types.includes('land') || a.subs.some(x => require('./read/search_library').BASIC_TYPES.includes(x)))); };
+const RKWp = require('./read/keyword');   // P38c: what an Aura enchants (rdKw.enchant)
 const RS = require('./read/restriction');
 const RM = require('./read/add_mana');
 const RA = require('./read/activated');   // P11: ability costs read once (a.rd)
@@ -773,7 +774,7 @@ function makePilot(options) {
     }
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
-    if (d.isAura && /creature card in a graveyard/i.test(d.keywords.get('enchant') || '') && ![g].concat(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => h.you.graveyard.some(o => o.def.isCreature))) return -1;      // Animate Dead with nothing to raise (any graveyard)
+    if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).length) return -1;      // Animate Dead with nothing to raise (any graveyard)
     if (d.enchantLand && !landAuraHosts(g, d).length) return -1;     // Utopia Sprawl with no Forest
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
@@ -792,13 +793,12 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
-  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
+  const enCreature = d => { const en = RKWp.enchantOf(d); return !!(en && en.alts && en.alts.some(a => a.type === 'creature')); };
+  const shutsDown = d => d.isAura && enCreature(d) && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
-  /** The creature cards in every graveyard an "enchant creature card in a graveyard" Aura may target. */
-  const graveCreatureCards = (g, aura) => [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);
   /** The creature a bestowed Aura goes on: the commander, else the one with the most power (evasion first). */
   const bestowPick = (g, aura) => (g.bestowHosts(aura).sort((a, b) => (b.isCommander ? 50 : 0) + (g.hasKw(b, 'flying') || g.hasKw(b, 'trample') ? 2 : 0) + g.chars(b).power - (a.isCommander ? 50 : 0) - (g.hasKw(a, 'flying') || g.hasKw(a, 'trample') ? 2 : 0) - g.chars(a).power)[0] || null);
-  const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
+  const wantsHost = d => enCreature(d) && !d.roles.has('spot_removal') && !d.roles.has('stax');
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
   // The n cards we would discard (not `except`) are all worth little: madness to cast, lands we don't need.
@@ -2653,9 +2653,20 @@ function makePilot(options) {
     chooseAuraHost(g, aura) {
       // A bestowed Aura: on our own creature that gains most from it, the commander first.
       if (aura.def.bestowed) return bestowPick(g, aura);
+      // P38c: only what its enchant line allows (read/keyword.js rdKw.enchant; targeted when cast, Game#enchantHosts)
+      const pick = this.chooseAuraHost0(g, aura);
+      if (!RKWp.enchantOf(aura.def) || !g.enchantHosts) return pick;
+      const hs = g.enchantHosts(aura);
+      if (!hs.length || hs.includes(pick)) return hs.length ? pick : null;
+      const val = o => (o.zone !== 'battlefield' ? 0 : (o.isCommander ? 50 : 0) + ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 1));
+      const mine = hs.filter(o => (o.home || g) === g), theirs = hs.filter(o => (o.home || g) !== g);
+      const pool = shutsDown(aura.def) ? (theirs.length ? theirs : mine) : (mine.length ? mine : theirs);
+      return pool.sort((a, b) => val(b) - val(a))[0] || null;
+    },
+    chooseAuraHost0(g, aura) {
       // "Enchant creature card in a graveyard" (Animate Dead, Dance of the Dead): the card it will bring back, from any graveyard.
-      if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
-        const cands = graveCreatureCards(g, aura);
+      if ((RKWp.enchantOf(aura.def) || {}).card) {
+        const cands = g.enchantHosts(aura);
         return cands.length ? this.chooseCards(g, cands, 1, 'battlefield')[0] || null : null;
       }
       // A goad Aura (the Impetus cycle): on an opponent's biggest creature, which must then attack someone else.
