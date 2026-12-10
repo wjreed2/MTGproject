@@ -287,6 +287,7 @@ function legalTarget(g, x, ctx) {
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
+  if (ctx && cardTgtBlocks(g, x, ctx.src)) return false;                           // P44d: "can't be the target of …" printed on it
   // Protection from a quality (702.16b): no spell with that quality, and no ability from a source with it, can target it —
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
@@ -307,6 +308,29 @@ function hexFromBlocks(g, x, src) {
   // 'abilities' ("hexproof from activated and triggered abilities"): the source is not a spell on the stack
   const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'abilities' ? src.zone !== 'stack' : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
   return from.some(hit);
+}
+/**
+ * P44d: "This creature can't be the target of nongreen spells or abilities from nongreen sources / of blue or black spells /
+ * of abilities your opponents control / of spells unless it attacked or blocked this turn" (read/restriction.js tgtCard:
+ * rd.tgt, fields only). `src` = the spell (on the stack) or the ability's source; its controller is `g`.
+ */
+function cardTgtBlocks(g, x, src) {
+  if (!x || !src || !src.def || x.zone !== 'battlefield' || x.neutered || !(x.def.restrictions || []).length) return false;
+  const RS = require('./read/restriction'), xh = x.home || g, spell = src.zone === 'stack';
+  for (const r of x.def.restrictions) {
+    if (r.kind !== 'cant_be_targeted') continue;
+    const rd = RS.cardRead(r, x.def), t = rd && !rd.unread && rd.tgt;
+    if (!t) continue;
+    if (spell ? !t.spells : !t.abilities) continue;
+    if (t.opps && xh === g) continue;
+    const cols = src.def.colors || [];
+    if (t.colours && !t.colours.some(c => cols.includes(c))) continue;
+    if (t.nonColour && cols.includes(t.nonColour)) continue;
+    if (t.type && !(src.def.types && src.def.types.has(t.type))) continue;
+    if (t.when) { const T = xh._rulesT ? xh._rulesT() : null; if (T && !T.ruleOn(t, x, xh, null)) continue; }
+    return true;
+  }
+  return false;
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
 function hexFromOf(h, x) {
@@ -357,11 +381,15 @@ function chosen(g, e, ctx, compute) {
     let p = compute();
     // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
     // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
-    if (p && p.length && ctx.src && p.some(x => x && !x.kind && hexFromBlocks(g, x, ctx.src))) {
-      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => hexFromBlocks(g, x, ctx.src));
+    // (P44d: and a permanent whose printed "can't be the target of …" stops this one: cardTgtBlocks)
+    const tb = x => hexFromBlocks(g, x, ctx.src) || cardTgtBlocks(g, x, ctx.src);
+    if (p && p.length && ctx.src && p.some(x => x && !x.kind && tb(x))) {
+      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(tb);
       for (const x of hide) x._hexHide = true;
       try { p = compute(); } finally { for (const x of hide) delete x._hexHide; }
-      p = (p || []).filter(x => !(x && !x.kind && hexFromBlocks(g, x, ctx.src)));
+      const out = (p || []).filter(x => !(x && !x.kind && tb(x)));
+      for (const x of (p || []).filter(x => x && !x.kind && tb(x))) g.note(`    ${x.def.name} can't be the target of ${ctx.src.def.name}`);
+      p = out;
     }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x, ctx));
@@ -3553,6 +3581,20 @@ const OPS = {
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
     if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);
+    // "Reveal cards from the top … until you reveal a creature card. Put that card into your hand and the rest on the bottom in
+    // a random order" (Ajani, Valiant Protector): the cards up to the first that fits are revealed; that one goes, the rest go under
+    if (rd.form === 'until') {
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, {}));
+      const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
+      if (seen.length) g.revealed(seen, 'library');
+      g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
+      if (hit) { g.move(hit, rd.to, rd.to === 'battlefield' ? { tapped: !!rd.tapped } : undefined); (ctx.last = ctx.last || []).push(hit); }
+      const rest = seen.filter(o => o !== hit && L.includes(o));
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      L.push(...g.shuffle(rest.slice()) || rest);
+      g.dirty();
+      return !!hit;
+    }
     const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
     const apnap = list => { if (!T) return list; const a = T.games.indexOf(T.active); return list.slice().sort((x, y) => ((T.games.indexOf(x) - a + T.games.length) % T.games.length) - ((T.games.indexOf(y) - a + T.games.length) % T.games.length)); };
     // whose library
@@ -3580,7 +3622,7 @@ const OPS = {
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;
-        const ref = m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
+        const ref = m.ref === 'selfCounters' ? (ctx.src ? { mv: (ctx.src.counters || {})[m.kind] || 0 } : null) : m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
@@ -3624,7 +3666,7 @@ const OPS = {
       } else if (rd.find.each) {
         // "a Forest card and a Plains card": one card for each description, never the same card twice
         picks = [];
-        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
+        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
       } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
       // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen

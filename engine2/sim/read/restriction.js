@@ -692,10 +692,26 @@ function specOf(words) {
 function condOf(w, on) {
   w = w.trim(); let m;
   if ((m = /^defending player controls (an?|one|two|three|four|five) (or more )?(untapped )?(snow )?(artifact|enchantment|land|creature)s?$/.exec(w))) return { on, defCtl: { n: m[1] === 'a' || m[1] === 'an' ? 1 : NUM[m[1]], type: m[5], untapped: !!m[3], snow: !!m[4] } };
+  // P44d (attacking): "defending player controls an Island", "… a blue permanent", "… a creature with flying", "… an untapped
+  // creature with power 3 or greater"; "defending player is poisoned / is the monarch / has seven or more cards in their graveyard".
+  if ((m = /^defending player controls an? (plains|island|swamp|mountain|forest)$/.exec(w))) return { on, defCtl: { n: 1, sub: m[1] } };
+  if ((m = /^defending player controls an? (white|blue|black|red|green) permanent$/.exec(w))) return { on, defCtl: { n: 1, colour: COLW[m[1]] } };
+  if (/^defending player controls a creature with flying$/.test(w)) return { on, defCtl: { n: 1, type: 'creature', kw: 'flying' } };
+  if ((m = /^defending player controls an untapped creature with power (\w+) or (greater|less)$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, defCtl: { n: 1, type: 'creature', untapped: true, power: [m[2] === 'greater' ? '>=' : '<=', numW(m[1])] } };
+  if (/^defending player is poisoned$/.test(w)) return { on, defIs: { poisoned: true } };
+  if (/^defending player is the monarch$/.test(w)) return { on, defIs: { monarch: true } };
+  if ((m = /^defending player has (\w+) or more cards in their graveyard$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, defIs: { gy: numW(m[1]) } };
+  // "there is a Mountain on the battlefield", "there are five or more Islands on the battlefield", "there's another creature on
+  // the battlefield", "an enchantment is on the battlefield" (every player's permanents)
+  if ((m = /^there (?:is|are) (an?|one|two|three|four|five|six|seven) (?:or more )?(plains|islands?|swamps?|mountains?|forests?) on the battlefield$/.exec(w))) return { on, onBf: { n: numW(m[1] === 'an' ? 'a' : m[1]), sub: m[2].replace(/s$/, '').replace(/^plain$/, 'plains') } };
+  if (/^there'?s another creature on the battlefield$|^there is another creature on the battlefield$/.test(w)) return { on, onBf: { n: 1, type: 'creature', other: true } };
+  if ((m = /^an? (enchantment|artifact|creature) is on the battlefield$/.exec(w))) return { on, onBf: { n: 1, type: m[1] } };
+  if (/^an opponent has been dealt damage this turn$/.test(w)) return { on, oppHurt: true };
   if ((m = /^you control more (creatures|lands) than (?:attacking|defending) player$/.exec(w))) return { on, more: m[1].replace(/s$/, '') };
   if (/^(?:it'?s|it is) enchanted$/.test(w)) return { on, enchanted: true };
   if (/^(?:it'?s|it is) equipped$/.test(w)) return { on, equipped: true };
   if ((m = /^(?:her|his|its) power is (\w+) or less$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, powerLe: numW(m[1]) };
+  if (/\b(?:defending|attacking) player\b/.test(w)) return { unread: w };          // never the controller's own condition
   const B = require('./branch'), c = { text: 'if ' + w.replace(/^there are/, 'there are') };
   if (B.isRead(c) && B.read(c).k !== 'text') return { on, branch: c.text };
   return { unread: w };
@@ -761,6 +777,113 @@ function attCard(r, def) {
   if (when) { out.att.when = when; out.form += '+cond'; }
   return out;
 }
+// ── attacking: cant_attack / must_attack, and block requirements: must_block; cant_be_targeted (P44d) ─────────────────
+//   atk  rules on the ATTACKER this card is (508.1c): { who: 'self' | 'enchanted', never (with when: cond, decided for each
+//        defending player), alone, others: N (at least N other creatures must also attack), greater (a creature with greater
+//        power must also attack), also: spec (a creature that fits must also attack), notOwner (its owner, and planeswalkers
+//        its owner controls), notAgain (a player it already attacked this turn), notLast (it attacked during your last turn),
+//        notExtra (during extra turns) }. Game#cardAttackWhy (each attacker / defending player) and Game#attackAllBad (the whole
+//        declaration) read these.
+//   must  attack requirements (508.1d): { who: 'self' | 'all' (every creature), block: true ("attacks or blocks each combat if
+//        able": on the other players' turns it must block), ifOther: true (it attacks if a creature you control attacks),
+//        when: cond } (Game#mustAttackNow, Game#forceGoaded, Table#mustBlockNow).
+//   mblk  block requirements (509.1c): { who: 'self' | 'all' } (it blocks each combat if able) | { lure: 'one' } ("must be
+//        blocked if able": at least one creature blocks it) | { lure: 'all', spec? } ("all creatures [with flying] able to
+//        block it do so") (Table#declareBlocks, driver declareBlocks).
+//   tgt  { spells, abilities (which can't target it), colours: [...] (the spell / source has one of them) | nonColour: 'G',
+//        type: 'artifact' (an ability's source), opps: true (only its controller's opponents'), when: cond } (effects.js
+//        cardTgtBlocks, legalTarget).
+const ATK_COST = /\bunless (?:you|its controller|their controller) (?:pays?|sacrifices?|returns?|taps?)\b/;
+function atkCard(r, def) {
+  const t = cleanBlk(r, def); let m;
+  const kws = def && def.keywords && def.keywords.has ? def.keywords : new Map();
+  // "Defender" / "Defender, flying" filed as a restriction: the keyword's own part (Game#cantAttackWhy reads the keyword).
+  if (/^defender(?:,|$)/.test(t) && kws.has('defender')) return { form: 'by', by: 'keyword' };
+  // Propaganda, Collective Restraint: an attack tax on the players attacking you (Table#attackTax reads the card's lock).
+  if (/^creatures can'?t attack you unless their controller pays\b/.test(t)) {
+    const lk = locksIn(r.text).find(l => l.kind === 'attack_tax');
+    return lk ? { form: 'by', by: 'attack_tax' } : { unread: r.text };
+  }
+  if (/^(?:~ )?can'?t attack (?:its owner|its owner or planeswalkers its owner controls)$/.test(t)) return { form: 'owner', atk: { who: 'self', notOwner: true } };
+  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
+  const who = /^enchanted creature\b/.test(t) ? 'enchanted' : 'self';
+  const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
+  if (ATK_COST.test(body)) return { unread: r.text };                                 // a cost to attack (Phyrexian Marauder, Exalted Dragon)
+  if (/^can'?t attack(?: or block)?$/.test(body)) return { form: 'never', atk: { who, never: true } };
+  if (/^can'?t attack(?: or block)? alone$/.test(body)) return { form: 'alone', atk: { who, alone: true } };
+  if (/^can'?t attack unless at least two other creatures attack$/.test(body)) return { form: 'others', atk: { who, others: 2 } };
+  if (/^can'?t attack unless a creature with greater power also attacks$/.test(body)) return { form: 'greater', atk: { who, greater: true } };
+  if ((m = /^can'?t attack unless an? (white|blue|black|red|green) or (white|blue|black|red|green) creature also attacks$/.exec(body))) return { form: 'also', atk: { who, also: { any: [{ colour: COLW[m[1]] }, { colour: COLW[m[2]] }] } } };
+  if (/^can'?t attack a player it has already attacked this turn$/.test(body)) return { form: 'again', atk: { who, notAgain: true } };
+  if (/^can'?t attack if it attacked during your last turn$/.test(body)) return { form: 'last', atk: { who, notLast: true } };
+  if (/^can'?t attack during extra turns$/.test(body)) return { form: 'extra', atk: { who, notExtra: true } };
+  if ((m = /^can'?t attack(?: or block)? (unless|if) (.+)$/.exec(body))) {
+    const c = condOf(m[2], m[1] === 'if');
+    return c.unread ? { unread: r.text } : { form: 'cond', atk: { who, never: true, when: c } };
+  }
+  return { unread: r.text };
+}
+function mustCard(r, def) {
+  const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
+  let t = cleanBlk(r, def), m;
+  if (first && t.indexOf(first + ' attacks ') === 0) t = '~' + t.slice(first.length);     // "Zurgo attacks …" on Zurgo Helmsmasher
+  if (/^all creatures attack each combat if able$/.test(t)) return { form: 'all', must: { who: 'all' } };
+  if (/^if a creature you control attacks, this creature also attacks if able$/.test(t)) return { form: 'if_other', must: { who: 'self', ifOther: true } };
+  // "attacks that player this combat if able" (Raving Dead, Knight Rampager): the words of its own triggered ability's effect.
+  if (/\battacks that player this combat if able$/.test(t)) {
+    const w = lc(r.text).replace(/\.$/, '').trim().replace(/^this creature /, '');
+    const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(Boolean);
+    return abil.some(a => (a.effects || []).length && lc(a.text).includes(w)) ? { form: 'by', by: 'effect' } : { unread: r.text };
+  }
+  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
+  const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
+  if (/^attacks each combat if able$/.test(body)) return { form: 'each', must: { who: 'self' } };
+  if (/^attacks or blocks each combat if able$/.test(body)) return { form: 'or_block', must: { who: 'self', block: true } };
+  if ((m = /^attacks each combat if able unless (.+)$/.exec(body))) {
+    if (/\bnamed\b/.test(m[1])) return { unread: r.text };
+    const c = condOf(m[1], false);
+    return c.unread ? { unread: r.text } : { form: 'each+cond', must: { who: 'self', when: c } };
+  }
+  return { unread: r.text };
+}
+function mblkCard(r, def) {
+  const t = cleanBlk(r, def); let m;
+  if (/^all creatures block each combat if able$/.test(t)) return { form: 'all', mblk: { who: 'all' } };
+  if (/^all creatures able to block (?:this creature|~|it) do so$/.test(t)) return { form: 'lure', mblk: { lure: 'all' } };
+  if ((m = /^all (creatures with (?:flying|reach)) able to block (?:this creature|~|it) do so$/.exec(t))) { const s = specOf(m[1]); return s ? { form: 'lure_spec', mblk: { lure: 'all', spec: s } } : { unread: r.text }; }
+  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
+  const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
+  if (/^blocks each combat if able$/.test(body)) return { form: 'each', mblk: { who: 'self' } };
+  if (/^must be blocked if able$/.test(body)) return { form: 'one', mblk: { lure: 'one' } };
+  // Iron Golem: its must_attack entry holds the rule (must.block); this half is the same sentence.
+  if (/^attacks or blocks each combat if able$/.test(body)) return { form: 'by', by: 'must_attack' };
+  return { unread: r.text };
+}
+const COL_ANY = '(white|blue|black|red|green|nongreen|nonwhite|nonblue|nonblack|nonred)';
+function tgtCard(r, def) {
+  const t = cleanBlk(r, def); let m;
+  const kws = def && def.keywords && def.keywords.has ? def.keywords : new Map();
+  // "Shroud" / "Hexproof from white" filed as a restriction: the keyword's own part (P38b).
+  if (/^shroud$/.test(t)) return kws.has('shroud') ? { form: 'by', by: 'keyword' } : { unread: r.text };
+  if (/^hexproof from [a-z]+$/.test(t)) return require('./keyword').hexFrom(def).length ? { form: 'by', by: 'keyword' } : { unread: r.text };
+  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
+  let body = t.replace(new RegExp('^' + SUBJ + ' '), ''), when = null;
+  if ((m = /^(.+) unless (.+)$/.exec(body))) {
+    if (/^it attacked or blocked this turn$/.test(m[2])) when = { on: false, fought: true }; else return { unread: r.text };
+    body = m[1];
+  }
+  const col = w => w.startsWith('non') ? { nonColour: COLW[w.slice(3)] } : { colours: [COLW[w]] };
+  let x = null;
+  if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' spells or abilities from ' + COL_ANY + ' sources$').exec(body)) && m[1] === m[2]) x = Object.assign({ spells: true, abilities: true }, col(m[1]));
+  else if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' or ' + COL_ANY + ' spells$').exec(body)) && !m[1].startsWith('non') && !m[2].startsWith('non')) x = { spells: true, colours: [COLW[m[1]], COLW[m[2]]] };
+  else if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' spells$').exec(body))) x = Object.assign({ spells: true }, col(m[1]));
+  else if (/^can'?t be the target of spells$/.test(body)) x = { spells: true };
+  else if (/^can'?t be the target of abilities your opponents control$/.test(body)) x = { abilities: true, opps: true };
+  else if ((m = /^can'?t be the target of abilities from (artifact|enchantment|creature|land) sources your opponents control$/.exec(body))) x = { abilities: true, opps: true, type: m[1] };
+  if (!x) return { unread: r.text };
+  if (when) x.when = when;
+  return { form: (x.spells && x.abilities ? 'both' : x.spells ? 'spells' : 'abilities') + (when ? '+cond' : ''), tgt: x };
+}
 /** Does a creature fit a spec (blocker or attacker; `vs` the restricted creature, for powerVs)? Fields only. */
 function fitsSpec(spec, g, o, vg, vs) {
   const F = require('../filter');
@@ -790,6 +913,10 @@ const CARD_READ = {
   cant_untap: untapCard,
   players_cant: lockCard,
   max_one_spell: lockCard,
+  cant_attack: atkCard,
+  must_attack: mustCard,
+  must_block: mblkCard,
+  cant_be_targeted: tgtCard,
   // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
   cast_timing: timingCard,
 };
@@ -828,6 +955,11 @@ function parse(def) {
     const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
+    // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)
+    if (!def.rdr.blockReqRead) {
+      const req = lc(def.rdr.blockReq).replace(/\.$/, '').trim();
+      def.rdr.blockReqRead = (def.restrictions || []).some(r => (r.kind === 'must_block' || r.kind === 'must_attack') && !cardRead(r, def).unread && lc(r.text).includes(req.replace(/^[^,]*?(this creature|~)/, '$1').slice(-30)));
+    }
   }
 }
 /** A card's printed rules, read now if the def was built without the reader (a def made at runtime). */

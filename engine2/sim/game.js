@@ -424,7 +424,7 @@ class Game {
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
     return ch;
   }
-  hasKw(obj, kw) { return (kw === 'hexproof' && obj._hexHide === true) || this.chars(obj).keywords.has(kw); }
+  hasKw(obj, kw) { return ((kw === 'hexproof' || kw === 'shroud') && obj._hexHide === true) || this.chars(obj).keywords.has(kw); }
   /**
    * How many instances of keyword `kw` the permanent has (702.83b exalted, each triggers on its own): printed, plus each
    * static of yours that grants it to this permanent, plus each grant until end of turn. 0 when it has lost its abilities.
@@ -3194,7 +3194,78 @@ class Game {
     if (p && this.attackBar && this.attackBar.some(b => b.by === p.game && b.turn === this.turnKey)) return false;   // Sandswirl Wanderglyph
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
+    if (p && this.cardAttackWhy(o, p)) return false;                           // P44d: "can't attack unless defending player controls an Island" …
     return true;
+  }
+  /** P44d: the table whose rule helpers (Table#cardRules / ruleOn) read the card-level rules; a lone Game gets a stand-in. */
+  _rulesT() {
+    if (this.table) return this.table;
+    const TB = require('./table').Table, me = this;
+    return { games: [me], turnId: () => me.turnKey, cardRules: TB.prototype.cardRules, ruleOn: TB.prototype.ruleOn };
+  }
+  /** P44d: who owns `o` (a stolen or borrowed permanent: its owner's seat). */
+  ownerSeat(o) { return o && o.stolen && o.stolen.from ? o.stolen.from : this; }
+  /**
+   * P44d: why `o` can't attack the defending player `p` (an opp entry) by the cards' own printed attack rules (508.1c,
+   * read/restriction.js atkCard: rd.atk, fields only): the rule's words, or ''. With no `p`: why it can attack no one.
+   */
+  cardAttackWhy(o, p) {
+    const T = this._rulesT(), rules = T.cardRules(o, 'atk');
+    if (!rules.length) return '';
+    if (!p) {
+      const opps = this.table ? this.livingOpps() : [null];
+      let why = '';
+      for (const q of opps) { const w = this.cardAttackWhy(o, q || { game: null, none: true }); if (!w) return ''; why = why || w; }
+      return why;
+    }
+    const vg = p.game || null;
+    for (const { x, text } of rules) {
+      if (!T.ruleOn(x, o, this, vg)) continue;
+      if (x.never) return text;
+      if (x.notOwner && vg && this.ownerSeat(o) === vg) return text;
+      if (x.notAgain && vg && o.attackedAt && o.attackedAt.turn === T.turnId() && o.attackedAt.seats.includes(vg.seat)) return text;
+      if (x.notLast && (o.attackSeqs || []).includes((this.turnSeq || 0) - 1)) return text;
+      if (x.notExtra && this.extraTurnNow) return text;
+    }
+    return '';
+  }
+  /**
+   * P44d: the whole attack declaration (508.1c): "can't attack alone", "unless at least two other creatures attack", "unless a
+   * creature with greater power also attacks", "unless a black or green creature also attacks". The first attacker whose rule
+   * `all` breaks: { o, why }, or null.
+   */
+  attackAllBad(all) {
+    const T = this._rulesT();
+    for (const o of all) for (const { x, text } of T.cardRules(o, 'atk')) {
+      if (!T.ruleOn(x, o, this, null)) continue;
+      const others = all.filter(a => a !== o);
+      if (x.alone && !others.length) return { o, why: `${o.def.name}: ${text}` };
+      if (x.others && others.length < x.others) return { o, why: `${o.def.name}: ${text}` };
+      if (x.greater && !others.some(a => this.chars(a).power > this.chars(o).power)) return { o, why: `${o.def.name}: ${text}` };
+      if (x.also && !others.some(a => RS.fitsSpec(x.also, this, a, this, o))) return { o, why: `${o.def.name}: ${text}` };
+    }
+    return null;
+  }
+  /** P44d: attackers whose declaration rules are broken leave the declaration, one at a time, until it is legal. */
+  pruneAttackers(attackers) {
+    let out = attackers.slice();
+    for (let guard = 0; guard < 30 && out.length; guard++) {
+      const bad = this.attackAllBad(out);
+      if (!bad) break;
+      this.note(`    ${bad.o.def.name} does not attack: ${bad.why}`);
+      out = out.filter(o => o !== bad.o);
+      if (this.attackPlan) this.attackPlan.delete(bad.o);
+      if (this.walkerPlan) this.walkerPlan.delete(bad.o);
+    }
+    return out;
+  }
+  /** P44d: the attack requirements printed on cards (read/restriction.js mustCard: rd.must) that bind `o` now. */
+  cardMust(o) {
+    const T = this._rulesT(), out = T.cardRules(o, 'must').filter(({ x }) => T.ruleOn(x, o, this, null)).map(r => r.x);
+    for (const h of T.games) for (const s of h.bf) if (!s.neutered) for (const r of s.def.restrictions || []) {
+      const rd = RS.cardRead(r, s.def); if (rd && !rd.unread && rd.must && rd.must.who === 'all') out.push(rd.must);
+    }
+    return out;
   }
   /** Why `o` can't attack now, in plain words (the person's attack prompt), or null. */
   cantAttackWhy(o) {
@@ -3202,8 +3273,9 @@ class Game {
     if (o.tapped) return 'tapped';
     if (o.sick && !this.hasKw(o, 'haste')) return 'summoning sick';
     if (this.hasKw(o, 'defender') && !this.defenderMayAttack(o)) return 'it has defender';
-    if (o.def.cantAttack || this.hasKw(o, 'cant_attack')) return "it can't attack";
+    if (this.hasKw(o, 'cant_attack')) return "it can't attack";
     if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
+    { const w = this.cardAttackWhy(o); if (w) return w; }                     // P44d: its own printed rules (read/restriction.js atkCard)
     return null;
   }
   /** How many spells this player has cast this turn (any player's turn) that fit `ok(def)`. */
@@ -3216,6 +3288,7 @@ class Game {
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
+    if (this.cardMust(o).some(x => !x.ifOther)) return true;                   // P44d: "attacks each combat if able" printed (read/restriction.js mustCard)
     return this.hasKw(o, 'must_attack');
   }
   /** May this planeswalker be attacked? (The Aetherspark: not while it is attached to a creature.) */
@@ -3231,7 +3304,7 @@ class Game {
       const alt = this.livingOpps().filter(q => this.mayAttackAt(o, q)).sort((a, b) => a.life - b.life)[0];
       if (alt) { this.attackPlan.set(o, alt); if (this.walkerPlan) this.walkerPlan.delete(o); return true; }
       this.attackPlan.delete(o); if (this.walkerPlan) this.walkerPlan.delete(o);
-      this.note(`    ${o.def.name} can't attack ${p.name || p.game.name} (vow)`);
+      this.note(`    ${o.def.name} can't attack ${p.name || p.game.name} (${this.cardAttackWhy(o, p) || 'vow'})`);
       return false;
     });
   }
@@ -3243,7 +3316,9 @@ class Game {
     // Trench Behemoth's landfall: "attacks during its controller's next combat phase if able" — the first combat phase begun after it was chosen.
     const nextCombat = o => o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter;
     const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
-      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack'));
+      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack') && !this.cardAttackWhy(o));
+    // Ekundu Cyclops: "If a creature you control attacks, this creature also attacks if able" (P44d, rd.must.ifOther).
+    if (attackers.length) for (const o of this.bf) if (!goaded.includes(o) && !attackers.includes(o) && this.cardMust(o).some(x => x.ifOther) && !this.cantAttackWhy(o)) goaded.push(o);
     // Encore: each token copy attacks the opponent it was made for, if able.
     const enc = this.bf.filter(o => o.encoreAt && o.encoreKey === this.turnKey && !o.encoreAt.dead && this.isCreature(o) && !o.tapped && !o.pacified);
     // That combat phase is the one it had to attack in, if able, whether or not it could (it is then spent).
@@ -6229,7 +6304,7 @@ class Game {
     this.dirty();
   }
   yourTurn(extra) {
-    this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq;
+    this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     this._phase('untap');
     this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
@@ -6397,15 +6472,18 @@ class Game {
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
     let attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
+    // P44d: a creature that can't attack (508.1a/c: tapped, sick, defender, Pacifism, its printed "can't attack …") is never declared.
+    attackers = attackers.filter(o => { const w = this.cantAttackWhy(o); if (w) this.note(`    ${o.def.name} can't attack (${w})`); return !w; });
     if (this.table && attackers.length > 1 && this.table.locked(this, 'one_attacker')) {
       // "No more than one creature can attack each combat": send the biggest.
       attackers = attackers.slice().sort((a, b) => this.chars(b).power - this.chars(a).power).slice(0, 1);
       this.note(`    (only one creature may attack: ${this.table.locked(this, 'one_attacker')[0].o.def.name})`);
     }
     if (this.table) attackers = this.fixAttackTargets(this.forceGoaded(attackers));
+    attackers = this.pruneAttackers(attackers);                                // P44d: "can't attack alone" … (508.1c)
     if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);
     if (attackers.length) {
-      for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
+      for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (this.table) o.foughtTurn = this.table.turnId(); o.attackSeqs = (o.attackSeqs || []).concat(this.turnSeq).slice(-3); if (this.table) { const k = this.table.turnId(), pl = this.attackPlan && this.attackPlan.get(o); if (!o.attackedAt || o.attackedAt.turn !== k) o.attackedAt = { turn: k, seats: [] }; if (pl && pl.game) o.attackedAt.seats.push(pl.game.seat); } if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
       this.tappedNow(attackers.filter(o => o.tapped));
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       for (const o of attackers) this.noteDefending(o);
