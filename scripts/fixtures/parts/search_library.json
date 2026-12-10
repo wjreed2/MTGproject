@@ -4040,6 +4040,202 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Search for Glory",
+   "variation": "find: one card fitting any of three descriptions (the legendary one)",
+   "text": "Search your library for a snow permanent card, a legendary card, or a Saga card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Tiamat"
+      ]
+     }
+    },
+    {
+     "cast": "me:Search for Glory"
+    },
+    {
+     "where": {
+      "me:Tiamat": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Tiamat"
+    ]
+   }
+  },
+  {
+   "card": "Boundless Realms",
+   "variation": "count: up to X, where X is the number of lands you control (2)",
+   "text": "Search your library for up to X basic land cards, where X is the number of lands you control, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "cast": "me:Boundless Realms"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "battlefield",
+      "me:Swamp": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest x2",
+     "Plains",
+     "Island",
+     "Swamp"
+    ]
+   }
+  },
+  {
+   "card": "Harvest Season",
+   "variation": "count: up to X, where X is the number of tapped creatures you control (1 of 2)",
+   "text": "Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island"
+      ]
+     }
+    },
+    {
+     "cast": "me:Harvest Season"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Plains",
+     "Island"
+    ]
+   }
+  },
+  {
+   "card": "Traverse the Outlands",
+   "variation": "count: up to X, where X is the greatest power among creatures you control (3)",
+   "text": "Search your library for up to X basic land cards, where X is the greatest power among creatures you control. Put those cards onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island",
+       "Swamp",
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Traverse the Outlands"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "battlefield",
+      "me:Swamp": "battlefield",
+      "me:Mountain": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Plains",
+     "Island",
+     "Swamp",
+     "Mountain"
+    ]
+   }
+  },
+  {
+   "card": "Nightmare Incursion",
+   "variation": "count: up to X cards of target player's library, where X is the number of Swamps you control (2)",
+   "text": "Search target player's library for up to X cards, where X is the number of Swamps you control, and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Nightmare Incursion",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Serra Angel": "exile",
+      "op:Sol Ring": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Swamp x2"
+    ],
+    "op": [
+     "Hill Giant",
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   }
   }
  ]
 }
