@@ -353,7 +353,7 @@ console.log('deck cards');
   op.pilot._blocks = (dg, atts) => new Map(atts.map(a => [a, [mm]]));
   attackWith(t, me, [[nm, op]]);
   // NOT verified: "becomes a copy of that card until end of turn" is not modelled; the card stays blocking with that reason.
-  check('Nascent Metamorph: its trigger is heard on attack, and the copy it cannot make is recorded (the card stays blocking)', SK(me, 'Nascent Metamorph').some(r => /clone not modelled/.test(r)), SK(me, 'Nascent Metamorph'));
+  check('Nascent Metamorph: its trigger is heard on attack, and the copy it cannot make is recorded (the card stays blocking)', SK(me, 'Nascent Metamorph').some(r => /clone not (?:modelled|read)/.test(r)), SK(me, 'Nascent Metamorph'));
 }
 
 {

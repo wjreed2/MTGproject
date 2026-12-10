@@ -18,12 +18,28 @@
 //     pump               "gets +2/+2" against pump.p / pump.t
 //     duration           "until end of turn" / "until your next turn" against duration
 //     unread_sentence    a sentence of the card that no ability, effect, cost or restriction in the data quotes
+//     keyword_unprinted  an evergreen keyword in the face's keyword list that no line prints (only named in a sentence)
+//   (added by the P42 audit, scripts/playtest-reading-check-test.js; each is a kind of misreading a hand audit found)
+//     effect_type        an op whose verb the words never say ("put two of them into your hand" as draw; destroy for
+//                        "put ... into its owner's graveyard"; an ability's own cost reduction filed as its effect)
+//     trigger_event      "plays a land" as landfall, "connives" as draw, a static ability ("untap ... during each other
+//                        player's untap step", "as this enters") filed as a trigger
+//     target_invented    the data targets a player the words never target ("that player", "they", "an opponent")
+//     trigger_half       "whenever ~ attacks or blocks / enters or attacks ..." filed as one trigger
+//     effect_lost        "becomes a ... creature" / "in addition to its other types" with no type change in the data
 //
 //   NO FIELD (the text says something the data has no place for, so the engine can only get it from the words; these
 //   are counted, not held against the card: they are the work list for the part readers, engine2/sim/read/):
 //     optional           "you may …"
 //     modes_up_to        "choose up to one —"
 //     filter_text        a target filter with a free-text qualifier ("nonland", "with flying", …)
+//     target_in_amount   "for each card in target opponent's hand", "equal to target creature's power": a target
+//                        inside a quantity or a comparison
+//     two_objects        one effect naming two objects ("target creature you control fights another target creature",
+//                        "each creature you control deals 1 damage to that creature"): one filter cannot hold both
+//     target_aside       a target the effect does not act on ("choose target ...", "target opponent may have you ...",
+//                        "you and target opponent each ...")
+//     modes_instead      "if this spell was kicked, choose any number instead"
 //
 //   node scripts/playtest-reading-check.js [--write] [--sample N] [--code <code>] [--card "Name"] [--top N]
 //     --write    write engine2/fixtures/reading-flags.json (the WRONG flags by card; scripts/playtest-card-lock.js
@@ -77,11 +93,30 @@ function deep(effs, out = [], d = 0) {
 }
 /** A quoted ability inside the words ("… has '{T}: Draw a card'") is another ability's text: taken out before reading. */
 const unquote = t => String(t || '').replace(/"[^"]*"/g, ' ').replace(/“[^”]*”/g, ' ');
+/** The effects an effect's words also describe: a grant_ability's (or any effect's) nested sub / then / else effects. */
+const tree = e => [e, ...deep([].concat(e.sub || [], e.then || [], e.else || []))];
+const targets = x => { const tg = x && x.target, f = tg && tg.object; return !!(tg && (/^target_/.test(tg.who || '') || (f && !f.all) || tg.n_targets)); };
+/** "target" inside an amount or a comparison ("for each card in target opponent's hand", "equal to target creature's power"):
+ *  the data keeps such a player or object in the quantity (n.of) or the filter, with no place to say it is a target. */
+const AMOUNT_TARGET = /\b(?:if|for each|equal to|the number of|cards? in|power of|toughness of|greater than|less than|more than|the difference|damage dealt to)\b[^.;:]*?\btarget\b/g;
+/** A target the effect does not act on: chosen first and referred to later ("Choose target creature you control. Each
+ *  other creature ... becomes a copy of it"), a player who decides or pays ("target opponent may have you draw", "unless
+ *  target opponent sacrifices", "of target opponent's choice"), or a second player beside you ("you and target opponent
+ *  each draw"). The data holds the effect's own object or player, with no place for this one. */
+const CHOSEN_TARGET = /\bchoose (?:two |any )?target\b|\btarget (?:opponent|player)(?:'s)? (?:may|chooses)\b|\bchooses target\b|\bof target (?:opponent|player)'s choice\b|\bunless target\b|\btarget spell's controller\b|\byou and target (?:opponent|player)\b/;
+/** Words naming two different objects (a source and a victim, a thing and its host): one effect's one filter cannot hold both. */
+const CTRL = '(?:you control|you don\'t control|an opponent controls|your opponents control|opponents control)';
+const twoObjects = tl => (tl.match(/\b(?:target|each|all)\b/g) || []).length >= 2
+  || new RegExp(CTRL + ' (?:with [^.]*?)?(?:deals?|fights?|each deal)\\b').test(tl) || /\babilities of\b|\bthat targets\b/.test(tl);
 
+/** Keyword abilities a card has only when a line prints them (the data's keyword list also names keyword actions,
+ *  "Treasure", "Mill", "Scry", which no line need print). */
+const EVERGREEN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance', 'defender', 'flash', 'shroud', 'fear', 'intimidate', 'prowess', 'horsemanship', 'skulk', 'shadow', 'changeling', 'infect', 'wither', 'flanking', 'banding']);
 /** Check one face: { wrong: [{code, detail}], nofield: [{code, detail}] }. */
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
-  const W = (code, detail) => wrong.push({ code, detail: String(detail).slice(0, 200) });
+  let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
+  const W = (code, detail) => { const w = { code, detail: String(detail).slice(0, 200) }; Object.defineProperty(w, 'effect', { value: cur }); wrong.push(w); };
   const NF = (code, detail) => nofield.push({ code, detail: String(detail).slice(0, 120) });
   const blobParts = [];
   const abilities = Array.isArray(face.abilities) ? face.abilities : [];
@@ -89,6 +124,7 @@ function checkFace(face, oracle, kwNames) {
     if (!a) continue;
     blobParts.push(a.text || '');
     if (a.cost_text) blobParts.push(a.cost_text);
+    if (a.cost && typeof a.cost === 'object') blobParts.push([a.cost.mana, a.cost.other].filter(x => typeof x === 'string').join(', '));
     const all = deep(a.effects);
     for (const e of all) { blobParts.push(e.text || ''); if (e.condition && e.condition.text) blobParts.push(e.condition.text); if (e.token && e.token.abilities_text) blobParts.push(e.token.abilities_text); }
     const leaves = all.filter(e => !CONTAINERS.has(e.op));
@@ -96,6 +132,7 @@ function checkFace(face, oracle, kwNames) {
     const textUses = new Map(); for (const e of all) if (e.text) textUses.set(e.text, (textUses.get(e.text) || 0) + 1);
 
     for (const e of all) {
+      cur = e;
       // the words this effect is read from: its own, else its ability's when it is the ability's only effect
       const own = e.text ? String(e.text) : (leaves.length === 1 && !CONTAINERS.has(e.op) && all.length === 1 ? atext : '');
       const t = unquote(own), tl = t.toLowerCase();
@@ -110,6 +147,7 @@ function checkFace(face, oracle, kwNames) {
         if (up) NF('modes_up_to', head.trim().slice(-60));
         let want = null;
         if (up) want = num(up[1]);
+        else if (/\binstead\b/.test(head) && /choose (?:one or more|any number|both)/.test(head)) NF('modes_instead', head.trim().slice(-60)); // "if this spell was kicked, choose any number instead"
         else if (/choose one or both/.test(head)) want = 2;
         else if (/choose (one or more|any number)/.test(head)) want = e.modes.options.length;
         else if (!/\binstead\b/.test(head)) { const m = /choose (one|two|three|four)\b(?! or)/.exec(head); if (m) want = num(m[1]); }
@@ -127,20 +165,25 @@ function checkFace(face, oracle, kwNames) {
       // targets
       const multi = new RegExp('\\b(up to )?' + NUM + ' (?:other |another )?target\\b').exec(tl);
       const anyTarget = /\btarget\b/.test(tl);
-      if (multi && tg) {
+      if (multi && tg && twoObjects(tl)) NF('two_objects', multi[0]); // "target creature you control fights up to one target creature": two counts, one field
+      else if (multi && tg && tree(e).length > 1 && tree(e).slice(1).some(x => x.target && (x.target.n_targets || 1) === (num(multi[2]) || 1) && !!x.target.up_to === !!multi[1])) { /* a nested effect's target holds it */ }
+      else if (multi && tg) {
         const n = num(multi[2]);
         const have = tg.n_targets == null ? 1 : tg.n_targets;
         if (typeof n === 'number' && n > 1 && have !== n) W('targets_count', `"${multi[0]}" but n_targets is ${tg.n_targets == null ? 'not set' : tg.n_targets}: ${t.slice(0, 80)}`);
         if (multi[1] && !tg.up_to) W('targets_count', `"${multi[0]}" but up_to is not set: ${t.slice(0, 80)}`);
       }
-      if (anyTarget && !shared && !/\b(that|the|those|chosen|each|new|other) targets?\b/.test(tl) && !/\btargets\b/.test(tl)) {
-        const targets = tg && (/^target_/.test(tg.who || '') || (f && !f.all) || tg.n_targets);
-        if (!targets) W('target_lost', `the words target something, the data ${tg ? (f && f.all ? 'applies to all' : 'has no target object') : 'has no target'}: ${t.slice(0, 90)}`);
+      const tlBare = tl.replace(AMOUNT_TARGET, ' ');
+      if (anyTarget && !/\btarget\b/.test(tlBare)) NF('target_in_amount', (tl.match(AMOUNT_TARGET) || [''])[0].slice(0, 60));
+      else if (anyTarget && !tree(e).some(targets) && CHOSEN_TARGET.test(tl)) NF('target_aside', (CHOSEN_TARGET.exec(tl) || [''])[0].slice(0, 60));
+      else if (anyTarget && !tree(e).some(targets) && (!f || f.all) && twoObjects(tl)) NF('two_objects', 'target and ' + (/\b(?:each|all)\b[^.,;]{0,40}/.exec(tl) || [''])[0]);
+      else if (anyTarget && e.op !== 'grant_keyword' && !shared && !/\b(that|the|those|chosen|each|new|other|its) targets?\b/.test(tl) && !/\btargets\b|'s target\b/.test(tl)) {
+        if (!tree(e).some(targets)) W('target_lost', `the words target something, the data ${tg ? (f && f.all ? 'applies to all' : 'has no target object') : 'has no target'}: ${t.slice(0, 90)}`);
       }
 
       // who the effect is done to
       if (['draw', 'discard', 'mill', 'lose_life', 'gain_life', 'sacrifice_forced'].includes(e.op)) {
-        const m = /^(?:then )?(each opponent|each player|target opponent|target player)\b(?! may| who| chooses)/.exec(tl.trim());
+        const m = /^(?:then )?(each opponent|each player|target opponent|target player)\b(?! may| who| chooses| on your team)/.exec(tl.trim());
         if (m && !shared) {
           const want = m[1].replace(' ', '_'), got = (tg && tg.who) || 'you';
           if (got !== want) W('who', `"${m[1]} …" but who is ${got}: ${t.slice(0, 80)}`);
@@ -151,9 +194,14 @@ function checkFace(face, oracle, kwNames) {
       if (f && ownWords && !/\b(whenever|when|if|for each|as long as|unless|where x)\b/.test(tl)) {
         const m = /\b(?:target|each|all)\b[^.,;:]{0,60}?\b(you control|you don't control|an opponent controls|your opponents control|opponents control)\b/.exec(tl);
         const kinds = new Set((tl.match(/you don't control|an opponent controls|your opponents control|opponents control|you control/g) || []).map(x => x === 'you control' ? 'you' : 'opp'));
-        if (m && kinds.size === 1) {
+        const ctx = m ? tl.slice(Math.max(0, m.index - 30), m.index + m[0].length) : '';
+        if (m && kinds.size === 1 && /\b(?:number of|for each|equal to)\b/.test(ctx)) { /* the phrase counts things; it does not choose them */ }
+        else if (m && kinds.size === 1) {
           const want = [...kinds][0], got = f.controller || null;
-          if (got && got !== 'any' && got !== want) W('controller', `"${m[1]}" but the filter's controller is ${got}: ${t.slice(0, 80)}`);
+          const held = tree(e).some(x => { const xf = x.target && x.target.object; return xf && (xf.controller === want || (want === 'you' && x.target.who === 'you') || (xf.text && String(xf.text).toLowerCase().includes(m[1]))); });
+          if (held) { /* the filter holds it (a nested effect's, the "you" player's, or the filter's own words) */ }
+          else if (twoObjects(tl)) NF('two_objects', m[0].slice(0, 60));
+          else if (got && got !== 'any' && got !== want) W('controller', `"${m[1]}" but the filter's controller is ${got}: ${t.slice(0, 80)}`);
           else if (!got || got === 'any') W('controller', `"${m[1]}" but the filter has no controller: ${t.slice(0, 80)}`);
         }
       }
@@ -169,11 +217,14 @@ function checkFace(face, oracle, kwNames) {
       if (AMOUNT) {
         const hits = tl.match(new RegExp(AMOUNT.source, 'g')) || [];
         const m = AMOUNT.exec(tl);
-        if (m && hits.length === 1 && !shared && !(e.op === 'create_token' && /\bx\/x\b/.test(tl))) {
+        // words that are not this effect's amount: a keyword's reminder (connive, cumulative upkeep), a repeated process,
+        // or "each X deals 1 damage" (the data may count the sources)
+        const notAmount = /\bconnive|\bcumulative upkeep|\brepeats? this process|^each [^.]*? deals? /.test(tl);
+        if (m && hits.length === 1 && !shared && !notAmount && !(e.op === 'create_token' && /\bx\/x\b/.test(tl))) {
           const want = num(m[1]), n = e.n || null;
           const fixed = n && n.kind === 'fixed' ? n.value : (n == null ? 1 : null);
           if (typeof want === 'number' && fixed != null && fixed !== want) W('amount', `"${m[0]}" but n is ${n ? n.value : 'not set (one)'}: ${t.slice(0, 80)}`);
-          else if (typeof want === 'number' && n && n.kind !== 'fixed' && !/\bfor each\b|\bequal to\b|\bplus\b|\btimes\b|\bthat many\b|\btwice\b/.test(tl)) W('amount', `"${m[0]}" but n is not a fixed number (${n.kind}): ${t.slice(0, 80)}`);
+          else if (typeof want === 'number' && n && n.kind !== 'fixed' && !/\bfor each\b|\bequal to\b|\bplus\b|\btimes\b|\bthat many\b|\btwice\b/.test(tl + ' ' + String(n.formula || '').toLowerCase()) && !new RegExp('\\bfor each [^.]*, ' + m[0].trim()).test(atext.toLowerCase())) W('amount', `"${m[0]}" but n is not a fixed number (${n.kind}): ${t.slice(0, 80)}`);
           else if (want === 'X' && n && n.kind === 'fixed') W('amount', `"${m[0]}" but n is fixed at ${n.value}: ${t.slice(0, 80)}`);
         }
       }
@@ -184,30 +235,95 @@ function checkFace(face, oracle, kwNames) {
       }
 
       // how long
+      const durs = new Set(tree(e).map(x => x.duration).filter(Boolean));
+      // "until end of turn" that is not this effect's: a choice of ends ("or until any player rolls a 1, whichever comes
+      // first"), a payment's window ("may pay {2} ... to ignore this effect until end of turn")
+      const otherEnd = /\bor until\b|whichever comes first|\bpay\b[^.]*\buntil end of turn/.test(tl);
       if (e.duration) {
-        if (/until end of turn/.test(tl) && !shared && !/until your next turn|for as long as|as long as/.test(tl) && e.duration !== 'eot') W('duration', `"until end of turn" but duration is ${e.duration}: ${t.slice(0, 80)}`);
-        if (/until your next turn/.test(tl) && e.duration !== 'until_your_next_turn') W('duration', `"until your next turn" but duration is ${e.duration}: ${t.slice(0, 80)}`);
+        if (/until end of turn/.test(tl) && !shared && !otherEnd && !/until your next turn|for as long as|as long as/.test(tl) && !durs.has('eot')) W('duration', `"until end of turn" but duration is ${e.duration}: ${t.slice(0, 80)}`);
+        if (/until your next turn/.test(tl) && !durs.has('until_your_next_turn') && !(/until end of turn/.test(tl) && durs.has('eot'))) W('duration', `"until your next turn" but duration is ${e.duration}: ${t.slice(0, 80)}`);
       } else if (/until your next turn/.test(tl) && ['pump', 'grant_keyword', 'grant_ability', 'gain_control', 'restriction', 'set_pt'].includes(e.op)) W('duration', `"until your next turn" but no duration: ${t.slice(0, 80)}`);
     }
   }
+  // ability-level readings (P42 audit, docs in the head comment): the effect type, the trigger event, a target the words
+  // never name, a half of the trigger or of the effect that the data lost
+  for (const a of abilities) {
+    if (!a || !Array.isArray(a.effects)) continue;
+    const at = unquote(String(a.text || '')).replace(/\([^)]*\)/g, ' '), al = at.toLowerCase();
+    if (!al.trim()) continue;
+    const all = deep(a.effects);
+    cur = null;
+    const kwLine = (kwNames || []).concat((face.keywords || []).map(k => k && k.name)).filter(Boolean).some(k => al.trim().startsWith(String(k).toLowerCase()));
+    // the effect type: an op whose verb the words never say
+    for (const e of all) {
+      cur = e;
+      if (e.op === 'draw' && !kwLine && !/\bdraws?\b|\bdrawn\b|\bconniv|\bcycl/.test(al) && /\binto (?:your|their|its owner's) hand\b/.test(al)) W('effect_type', `draw, but the words put cards into a hand without drawing: ${at.trim().slice(0, 90)}`);
+      if (e.op === 'destroy' && !/\bdestroy/.test(al) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
+    }
+    cur = a.effects[0] || null;
+    // the trigger event
+    const ev = a.trigger && a.trigger.event;
+    if (a.kind === 'triggered' && ev === 'landfall' && /\bplays? a land\b/.test(al)) W('trigger_event', `landfall (a land entering), but the words say "plays a land": ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
+    // a target the words never name
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || ''))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
+    const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
+    const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];
+    if (a.kind === 'triggered' && two && abilities.filter(b => b && b.kind === 'triggered' && headOf(b) === headOf(a)).length < 2) W('trigger_half', `"${two[1]} or ${two[2]}", but the data has one trigger (${ev}): ${at.trim().slice(0, 90)}`);
+    // half an effect: a type the words give that the data never changes
+    if (/\bbecomes? (?:a|an) (?:\d+\/\d+ |x\/x )?[a-z ,]*\bcreature\b|\bin addition to its other (?:creature )?types\b/.test(al) && !/\bcopy\b/.test(al) && !/\bearthbend/.test(al) && !all.some(e => ['change_type', 'animate', 'clone', 'copy_permanent', 'transform_flip'].includes(e.op) || e.becomes || /\bbecomes?\b|\bin addition to its other\b/i.test(e.text || ''))) { cur = all[0] || null; W('effect_lost', `the words change a type, no effect of the data does: ${at.trim().slice(0, 90)}`); }
+  }
+  cur = null;
   for (const r of face.restrictions || []) blobParts.push((r && r.text) || '');
-  for (const k of ['additional', 'alternative']) for (const c of ((face.costs || {})[k]) || []) blobParts.push((c && (c.text || c.cost_text || c.name)) || '', JSON.stringify(c || ''));
+  for (const k of ['additional', 'alternative']) for (const c of ((face.costs || {})[k]) || []) blobParts.push((c && (c.text || c.cost_text || c.name)) || '', JSON.stringify(c || ''), c && c.condition && c.condition.text ? c.condition.text + ', ' + (c.text || '') : '');
   if (face.cdf) blobParts.push(typeof face.cdf === 'string' ? face.cdf : (face.cdf.text || JSON.stringify(face.cdf)));
   for (const k of face.keywords || []) blobParts.push(`${k.name} ${k.param || ''}`);
 
+  // a keyword the data lists that the card does not have: only named in a sentence ("search for a creature card with
+  // deathtouch, hexproof, reach, or trample", "Other Elves you control have trample") or a token's
+  const lines = String(oracle || '').split(/\n+/).map(l => l.replace(/\([^)]*\)/g, '').trim().toLowerCase()).filter(Boolean);
+  const itemsOf = l => l.split(/[,;]\s*/).map(x => x.trim());
+  for (const k of face.keywords || []) {
+    const kn = String((k && k.name) || '').toLowerCase().trim();
+    if (!kn || !lines.length || !EVERGREEN.has(kn)) continue;
+    const printed = lines.some(l => !/\.$/.test(l) && itemsOf(l).some(x => x === kn || x.startsWith(kn + ' ') || x.startsWith(kn + '—') || x.startsWith(kn + ' —') || x.startsWith(kn + ':')) || l.startsWith(kn));
+    if (!printed) { cur = null; W('keyword_unprinted', `the data lists the keyword ${k.name}, no line of the card prints it`); }
+  }
+
   // every sentence of the card is quoted somewhere in the data
-  const blob = norm(blobParts.join(' \n '));
+  // the same words said another way: the card's own name or "this card" for "this creature"; the frame of an additional cost
+  const name = String(face.face_name || '').toLowerCase(), short = name.split(/,| of the | the /)[0].trim();
+  const SELF = new RegExp('\\bthis (?:card|creature|permanent|land|artifact|enchantment|equipment|aura|vehicle|spell)\\b' + (name ? '|' + [name, short].filter(x => x.length > 2).map(x => norm(x).replace(/[^a-z0-9 ]/g, '.')).join('|') : ''), 'g');
+  const said = x => norm(x).replace(/^as an additional cost to cast this spell /, '').replace(SELF, 'this')
+    .replace(/\bas long as\b/g, 'if').replace(/\b(enter(?:s|ed)?) the battlefield\b/g, '$1');
+  const blob = said(blobParts.join(' \n '));
+  const bag = x => x.split(' ').sort().join(' ');
+  const bags = new Set(blobParts.flatMap(x => [x, ...sentencesOf(x)]).map(x => bag(said(x))));
   const kws = [...new Set([...(kwNames || []), ...((face.keywords || []).map(k => k && k.name).filter(Boolean))].map(k => String(k).toLowerCase()))];
+  let inReminder = false;
   for (const line of String(oracle || '').split(/\n+/)) {
-    const bare = line.replace(/\([^)]*\)/g, '').trim();
+    // reminder text that runs over several lines ("(As this Saga enters and after your draw" / "step, add a lore counter.")
+    const lt = line.trim();
+    if (inReminder) { if (/\)\s*$/.test(lt)) inReminder = false; continue; }
+    if (/^\(/.test(lt) && !/\)\s*$/.test(lt)) { inReminder = true; continue; }
+    // a period inside a name ("U.S.S. Reliant", "Lt. Arex", "Black Waltz No. 3") does not end a sentence
+    const bare = line.replace(/^[A-Z][^—.:•|]{0,40}?\s+—\s+(?=When|Whenever|At |As |If |Target |Each |You |\{)/, '').replace(/\b(?:[A-Z]|Lt|No|Dr|Mr|Mrs|Ms|St|Jr)\.(?= )/g, m => m.slice(0, -1)).replace(/\([^)]*\)/g, '').trim();
     if (!bare) continue;
     const bl = bare.toLowerCase();
     // a keyword line: "Flying, vigilance", "Equip {2}", "Ward—Pay 2 life.", "Flashback {2}{U}"
     if (kws.some(k => bl === k || bl.startsWith(k + ' ') || bl.startsWith(k + ',') || bl.startsWith(k + '—') || bl.startsWith(k + ' —') || bl.startsWith(k + ';'))) continue;
     for (const s of sentencesOf(bare)) {
-      const ns = norm(s);
+      const ns = said(s);
       if (ns.length < 12) continue;
       if (blob.includes(ns)) continue;
+      // a sentence of joined clauses ("X and Y", "X, then Y") the data quotes clause by clause, or a list in another order
+      const parts = ns.split(/ and | then | or /).filter(x => x.split(' ').length >= 3);
+      if (parts.length > 1 && parts.every(x => blob.includes(x))) continue;
+      if (bags.has(bag(ns))) continue;
       // quoted piecewise: at least 80% of its words, in runs of four, appear in the data
       const ws = ns.split(' '); let hit = 0, tot = 0;
       for (let i = 0; i + 4 <= ws.length; i++) { tot++; if (blob.includes(ws.slice(i, i + 4).join(' '))) hit++; }
