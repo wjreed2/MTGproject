@@ -35,14 +35,17 @@ function add(g, sh) {
   S.shields = temp(g).concat([sh]);
   return sh;
 }
+const SH = new WeakMap();
 function standing(g) {
   const out = [];
   for (const h of seatsOf(g)) for (const o of h.bf) {
     const list = o.def.rdPrev;
     if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
     // one record per rule of the permanent, the same object every time: an event remembers the shields it has been through (614.5)
-    if (!o.pvSh || o.pvSh.def !== o.def) { o.pvSh = list.filter(rd => rd.form === 'static').map(rd => ({ rd, obj: o, h })); o.pvSh.def = o.def; }
-    for (const sh of o.pvSh) { sh.h = h; out.push(sh); }
+    // (kept beside the permanent, not on it: the game copies its objects when it looks ahead)
+    let rec = SH.get(o);
+    if (!rec || rec.def !== o.def) { rec = { def: o.def, list: list.filter(rd => rd.form === 'static').map(rd => ({ rd, obj: o, h })) }; SH.set(o, rec); }
+    for (const sh of rec.list) { sh.h = h; out.push(sh); }
   }
   return out;
 }
