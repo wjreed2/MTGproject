@@ -13,7 +13,7 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 // Keywords the kernel implements (or that cannot matter with no opposing board).
 const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
-  'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'convoke', 'ascend', 'storm',
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
@@ -852,6 +852,15 @@ function keywordTriggers(def) {
       for (const a of atts) { if (g.walkerPlan && g.walkerPlan.has(a)) continue; const p = g.table ? g.attackPlan && g.attackPlan.get(a) : g.livingOpps()[0]; if (p && !p.dead) seen.add(p); }
       const n = seen.size; if (!n) return;
       g.addMod(s, { p: n, t: n, until: 'eot' }); g.note(`    melee: ${s.def.name} gets +${n}/+${n}`);
+    });
+  }
+  // Frenzy N (702.68a): "Whenever this creature attacks and isn't blocked, it gets +N/+0 until end of turn." Each instance
+  // triggers (a granted one too: Frenzy Sliver, Game#kwTrigRecs with its N).
+  if (kw.has('frenzy')) {
+    const n = parseInt(String(kw.get('frenzy') || (/\bfrenzy (\d+)/i.exec(def.text || '') || [])[1] || ''), 10);
+    if (Number.isFinite(n)) add('unblocked', { or_self: true }, 'Frenzy', () => true, (g, ctx) => {
+      const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+      g.addMod(s, { p: n, t: 0, until: 'eot' }); g.note(`    frenzy ${n}: ${s.def.name} gets +${n}/+0`);
     });
   }
   if (kw.has('dethrone')) {

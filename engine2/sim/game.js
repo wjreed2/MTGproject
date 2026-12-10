@@ -92,7 +92,7 @@ function noMaxHandDef(d) {
  */
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
-const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown']);
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy']);
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
@@ -2832,7 +2832,7 @@ class Game {
     for (const k of KW_TRIG) {
       if (!this.hasKw(o, k)) continue;
       const own = o.def.keywords.has(k) ? 1 : 0;
-      const vals = k === 'annihilator' || k === 'renown' ? this.kwParams(o, k).slice(own) : new Array(Math.max(0, this.kwInstances(o, k) - own)).fill(null);
+      const vals = k === 'annihilator' || k === 'renown' || k === 'frenzy' ? this.kwParams(o, k).slice(own) : new Array(Math.max(0, this.kwInstances(o, k) - own)).fill(null);
       for (const v of vals) (out = out || []).push(...keywordTriggerRecs(k, v));
     }
     return out;
