@@ -1451,7 +1451,9 @@ class Game {
     return o;
   }
   /** Cards shown to every player (a reveal): the live table shows them face up (engine2/live/driver.js sets onReveal). */
-  revealed(cards, from) { const cs = (cards || []).filter(Boolean); if (this.onReveal && cs.length) this.onReveal(cs, from || 'library'); }
+  revealed(cards, from) { const cs = (cards || []).filter(Boolean); for (const o of cs) o.knownTo = 'all'; if (this.onReveal && cs.length) this.onReveal(cs, from || 'library'); }
+  /** Cards one player looks at (P45: a look, not a reveal): known to that player only (o.knownTo, a Set of seats; 'all' once revealed). */
+  looked(cards, from, viewer) { const v = viewer || this; for (const o of (cards || []).filter(Boolean)) { if (o.knownTo === 'all') continue; if (!(o.knownTo instanceof Set)) o.knownTo = new Set(); o.knownTo.add(v.seat != null ? v.seat : v); } }
   /** A batch cap, raised for a live table (engine2/live sets table.liveCaps; a batch table has none). */
   capOf(k, d) { return (this.table && this.table.liveCaps && this.table.liveCaps[k]) || d; }
   /**
