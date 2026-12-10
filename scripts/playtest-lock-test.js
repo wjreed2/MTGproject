@@ -21,7 +21,7 @@ console.log('card lock');
     { kind: 'activated', text: '{T}: This creature deals 1 damage to any target.', effects: [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'any', n_targets: 1 }, text: 'This creature deals 1 damage to any target.' }] }, { kind: 'static', text: 'This creature has flying.', effects: [{ op: 'grant_keyword', keyword: 'flying', target: { who: 'you', object: { or_self: true } }, duration: 'permanent' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
     restrictions: [{ kind: 'enters_tapped', text: 'This creature enters tapped.' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
-  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:modal,words:static', ps);
+  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:cost:additional,words:modal,words:static', ps);
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
   check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');
@@ -102,6 +102,15 @@ console.log('reading check');
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
 }
 {
+  console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };
+  const plain = { name: 'Test Kami', keywords: new Map([['soulshift', '3']]), text: 'Soulshift 3 (When this creature dies, you may return target Spirit card with mana value 3 or less from your graveyard to your hand.)', abilities: [] };
+  check('soulshift X is words:keyword:soulshift', L.partsOf(odd).has('words:keyword:soulshift'), [...L.partsOf(odd)]);
+  check('soulshift 3 is plain keyword:soulshift', !L.partsOf(plain).has('words:keyword:soulshift') && L.partsOf(plain).has('keyword:soulshift'), [...L.partsOf(plain)]);
+  check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
+}
+{
   console.log('a card-level restriction whose words read/restriction.js leaves unread keeps the card out of verified (P44)');
   const L = require('./playtest-card-lock');
   const kw = new Map();
@@ -110,6 +119,21 @@ console.log('reading check');
   check('an unread card restriction adds the part words:restriction:<kind>', L.partsOf(odd).has('words:restriction:enters_tapped') && L.partsOf(odd).has('restriction:enters_tapped'), [...L.partsOf(odd)]);
   check('a read one does not', !L.partsOf(plain).has('words:restriction:enters_tapped') && L.partsOf(plain).has('restriction:enters_tapped'), [...L.partsOf(plain)]);
   check('so the unread card is not verified even when restriction:enters_tapped is, and the read one is', L.cleanState(odd, new Set(['restriction:enters_tapped']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['restriction:enters_tapped']), new Set(), true) === 'verified');
+}
+{
+  console.log('an additional or alternative cost line read/cost.js leaves unread keeps the card out of verified (P32)');
+  const L = require('./playtest-card-lock');
+  const kw = new Map();
+  const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard a card at random.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard a card at random.' }] };
+  const plainA = { name: 'Test Rites', keywords: kw, text: 'As an additional cost to cast this spell, sacrifice a creature.', abilities: [], additional: [{ kind: 'sacrifice', n: 1, what: { types: ['creature'], controller: 'you' }, text: 'As an additional cost to cast this spell, sacrifice a creature.' }] };
+  const oddB = { name: 'Test Surger', keywords: kw, text: 'Surge {1}{R}', abilities: [], alternative: [{ name: 'surge', cost: '{1}{R}', text: 'Surge {1}{R}' }] };
+  const plainB = { name: 'Test Will', keywords: kw, text: '', abilities: [], alternative: [{ name: 'substitute_cost', pay: [{ kind: 'pay_life', n: 1 }, { kind: 'exile_from_hand', n: 1, what: { colors: ['U'], other: true, zone: 'hand', controller: 'you' } }], text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost." }] };
+  check('an unread additional cost line adds the part words:cost:additional', L.partsOf(oddA).has('words:cost:additional') && L.partsOf(oddA).has('cost:additional'), [...L.partsOf(oddA)]);
+  check('a read one does not', !L.partsOf(plainA).has('words:cost:additional') && L.partsOf(plainA).has('cost:additional'), [...L.partsOf(plainA)]);
+  check('an unread alternative cost line adds the part words:cost:alternative', L.partsOf(oddB).has('words:cost:alternative'), [...L.partsOf(oddB)]);
+  check('a read one does not (Force of Will)', !L.partsOf(plainB).has('words:cost:alternative') && L.partsOf(plainB).has('cost:alternative'), [...L.partsOf(plainB)]);
+  const vp = new Set(['cost:additional', 'cost:alternative']);
+  check('so the unread cards are not verified even when the cost parts are, and the read ones are', L.cleanState(oddA, vp, new Set(), true) === 'ran' && L.cleanState(oddB, vp, new Set(), true) === 'ran' && L.cleanState(plainA, vp, new Set(), true) === 'verified' && L.cleanState(plainB, vp, new Set(), true) === 'verified');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

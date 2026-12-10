@@ -116,6 +116,7 @@ const TESTS = [
   "sim-playtest-vren-commander-test.js",
   "sim-part-storm-test.js",
   "sim-part-keyword-test.js",
+  "sim-part-keyword-p39-test.js",
   "sim-part-copy_spell-whose-test.js",
   "sim-part-free-condition-ai-test.js",
   "sim-playtest-rh-test.js",
@@ -177,6 +178,7 @@ const TESTS = [
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
   "sim-part-grant_ability-test.js",
+  "sim-part-cost-test.js scripts/fixtures/parts/cost.json",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

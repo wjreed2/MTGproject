@@ -290,7 +290,7 @@ function applyOp(m, op) {
       break;
     }
     case 'game_over': m.over = true; break;
-    default: break;      // say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
+    default: break;      // reveal, say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
   }
   return m;
 }

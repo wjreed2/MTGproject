@@ -226,8 +226,8 @@ const WORDS = [
   /^if it'?s attacking the player with the most life or tied for most life$/,   // 58
   /^(?:if|as long as) (?:this [a-z]+|it|~) has (fewer|less|more) than (\w+) ([a-z0-9+\/-]+) counters? on it$/,   // 59
   /^as long as the top card of your library is an? ([a-z]+) card$/,   // 60
-  /^(?:as long as|if) (this creature|it) is monstrous$/,   // 61
-  /^if (this creature|it) (isn'?t|is not) monstrous$/,   // 62
+  /^(?:as long as|if) (this creature is|it is|it'?s) (monstrous|renowned)$/,   // 61 (renowned: P39)
+  /^if (this creature|it) (isn'?t|is not) (monstrous|renowned)$/,   // 62
   /^as long as an opponent controls an? ([a-z]+)$/,   // 63
   /^during each of your turns$/,   // 64
   /^during your turn, as long as [a-z' ,-]+ has one or more ([a-z]+) counters on (him|her|it|them)$/,   // 65

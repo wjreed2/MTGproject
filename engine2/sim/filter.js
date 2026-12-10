@@ -1063,8 +1063,8 @@ function condition(g, cond, ctx) {
     if (sm && src && num(sm[2]) != null) { const v = (src.counters || {})[sm[3]] || 0; return sm[1] === 'more' ? v > num(sm[2]) : v < num(sm[2]); }
     sm = W(60);
     if (sm) { const c = g.you.library[0]; return !!c && (c.def.subLc.includes(sm[1]) || c.def.types.has(sm[1])); }
-    if (!!W(61)) return !!(src && src.monstrous);
-    if (!!W(62)) return !(src && src.monstrous);
+    sm = W(61); if (sm) return !!(src && src[sm[2]]);        // monstrous / renowned (P39)
+    sm = W(62); if (sm) return !(src && src[sm[3]]);
     sm = W(63);
     if (sm) return g.foreignBf().some(o => o.def.types.has(sm[1]) || o.def.subLc.includes(sm[1]));
     if (!!W(64)) return myTurn(g);
