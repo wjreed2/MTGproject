@@ -99,5 +99,15 @@ console.log('a qualifier no reader reads is not ignored: the lock keeps the card
   check('Tribal Forcemage: its pump and trample grant are unread (the lock gives words:pump / words:grant_keyword)', e.length === 2 && e.every(x => x.rd && /qualifier/.test(x.rd.unread || '')), e.map(x => x.rd));
   const d = effectsOf(up.def).find(x => x.op === 'destroy'); check('Ultimate Price: its destroy is read', !!(d.rd && !d.rd.unread), d.rd); }
 
+console.log('lock proof: Ringing Strike Mastery taps the creature it enters attached to (an opponent\'s)');
+{ const { t, g, put } = pod([['Ringing Strike Mastery'], ['Hill Giant']]);
+  const me = g[0], hg = put(g[1], 'Hill Giant'), rs = put(me, 'Ringing Strike Mastery', 'hand');
+  const pl = me.pilot; if (pl) pl.chooseAuraHost = () => hg;
+  const info = me.castable(rs, 'hand') || me.castable(rs, 'hand', { free: true });
+  if (info) { me.mana = 99; me.cast(rs, info, { aim: hg }); t.settle && t.settle(); while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve && it.resolve(); t.settle && t.settle(); } }
+  else { me.move(rs, 'battlefield'); rs.attachedTo = hg; me.emit && me.emit('etb', { obj: rs }); me.flush(); t.settle && t.settle(); while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve && it.resolve(); t.settle && t.settle(); } }
+  check('Ringing Strike Mastery is attached to Hill Giant', rs.attachedTo === hg, rs.attachedTo && rs.attachedTo.def.name);
+  check('Hill Giant is tapped', !!hg.tapped); }
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
