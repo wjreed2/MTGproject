@@ -3593,6 +3593,7 @@ for (const c of require('./fixtures/playtest-cards-wz.json').cards) if (!ALL.has
         if (p.kind === 'yesno' && p.what === 'may_pay' && /Relentless Dead/.test(p.text || '')) { pays.push(p.text); return { yes: true }; }
         return null; } }, { maxTurns: 1 });
   check('Relentless Dead (the person\'s): the {X} trigger asks for its target as it goes on the stack: Walking Corpse and Diregraf Ghoul offered (not itself: "another")', !!tq && ['Walking Corpse', 'Diregraf Ghoul'].every(n => tq.options.some(x => x.name === n)) && !tq.options.some(x => x.name === 'Relentless Dead'), tq && tq.options.map(x => x.name));
+  check('…the prompt names the card that asks ("Relentless Dead: Choose a card …")', !!tq && /^Relentless Dead: Choose a card/.test(tq.text || ''), tq && tq.text);
   check('…asked to pay {B} and to pay {2} (X = the chosen card\'s mana value)', pays.some(t => /\{B\}/.test(t)) && pays.some(t => /\{2\}/.test(t)), pays);
   check('…Relentless Dead back in hand; Walking Corpse on the battlefield; Diregraf Ghoul still in the graveyard', at(T, 0, 'Relentless Dead') === 'hand' && at(T, 0, 'Walking Corpse') === 'battlefield' && at(T, 0, 'Diregraf Ghoul') === 'graveyard', { rd: at(T, 0, 'Relentless Dead'), wc: at(T, 0, 'Walking Corpse'), dg: at(T, 0, 'Diregraf Ghoul') });
 }

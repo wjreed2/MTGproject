@@ -202,7 +202,9 @@ function exertGate(g, q) {
  */
 function makeHumanPilot(D) {
   const ai = makePilot({ interaction: 'fire' });
-  const forced = (cands, n) => cands.length <= n;          // nothing to choose: all of them
+  const forced = (cands, n) => cands.length <= n;
+  // "Relentless Dead: choose a card …": the card whose spell or ability is resolving, when the choice is its (driver.js onPush)
+  const whoAsks = g => { const it = D.resolving, o = (g && g.announcingSrc) || (it && (it.src || it.obj)); return o && o.def ? `${o.def.name}: ` : ''; };          // nothing to choose: all of them
   const P = {
     ai,
     // ── the person's own turn and windows (driver.js) ─────────────────────────
@@ -292,11 +294,11 @@ function makeHumanPilot(D) {
       if (n <= 0 || !cands.length) return [];
       const fromLibrary = cands.every(o => o.zone === 'library');
       if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
-      return D.choose({ what: 'cards', text: ask || `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+      return D.choose({ what: 'cards', text: ask || `${whoAsks(g)}Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
     chooseUpTo(g, cands, n, to) {
       if (n <= 0 || !cands.length) return [];
-      return D.choose({ what: 'cards', text: `Choose any number of cards, up to ${n}${to ? ' (to your ' + to + ')' : ''}`, cands, min: 0, max: n, dflt: ai.chooseUpTo(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+      return D.choose({ what: 'cards', text: `${whoAsks(g)}Choose any number of cards, up to ${n}${to ? ' (to your ' + to + ')' : ''}`, cands, min: 0, max: n, dflt: ai.chooseUpTo(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
