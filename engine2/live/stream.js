@@ -43,6 +43,7 @@ function statusOf(o, g) {
 function hiddenFace(o, zone) {
   if (o.faceDown && o.faceDown.def) return { real: o.faceDown.def.name, how: o.faceDown.how || 'morph' };
   if (zone === 'exile' && o.foretold) return { real: o.def.name, how: 'foretell' };
+  if (zone === 'exile' && o.exiledFaceDown) return { real: o.def.name, how: 'exiled_face_down' };   // hideaway, "exile … face down"
   return null;
 }
 function countersOf(o) {
@@ -86,7 +87,7 @@ class Stream {
     const hf = hiddenFace(o, zone);
     // a curse: the player it enchants ("player:N")
     const ep = bf && o.enchantsPlayer && o.enchantsPlayer.seat != null && !o.enchantsPlayer.eliminated ? 'player:' + o.enchantsPlayer.seat : null;
-    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
+    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : hf && hf.how === 'exiled_face_down' ? 'face-down card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
       attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : ep) : null, fd: hf ? hf.real : null, fdHow: hf ? hf.how : null };
   }
   scan() {
@@ -415,6 +416,8 @@ class Stream {
       if (op.type === 'move' && o.type === 'move' && !op.echo && !o.echo && o.seat === op.seat && o.from === op.from && o.to === op.to && o.toSeat === op.toSeat && o.card.name && o.card.name === op.card.name && !!o.card.token === !!op.card.token && !!o.tapped === !!op.tapped) {
         o.cards.push(op.card); o.text = o.text.replace(/^((?:[A-Z][^ ]*'s |Your )?)(\d+× )?/, (m0, w) => `${w}${o.cards.length}× `); return;
       }
+      // a life change is not folded back past a hit on that player: the hits are said first, then the life they cost
+      if (op.type === 'life' && o.type === 'combat_damage' && o.to && o.to.kind === 'player' && o.to.seat === op.seat) break;
       if (op.type === 'life' && o.type === 'life' && o.seat === op.seat && !!o.echo === !!op.echo) { o.delta += op.delta; o.life = op.life; o.text = `${this.who(op.seat)}: life ${op.life - o.delta} → ${op.life} (${o.delta >= 0 ? '+' : '−'}${Math.abs(o.delta)})`; return; }
       if (op.type === 'draw' && o.type === 'draw' && o.seat === op.seat) { o.count += op.count; o.text = `${this.who(op.seat)} ${op.seat === this.human ? 'draw' : 'draws'} ${plural(o.count, 'card')}`; return; }
       if ((op.type === 'poison' || op.type === 'cmd_damage') && o.type === op.type && o.seat === op.seat && o.fromSeat === op.fromSeat) { Object.assign(o, op, { weight: o.weight }); return; }

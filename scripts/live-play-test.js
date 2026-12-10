@@ -610,6 +610,21 @@ for (const playOn of [true, false]) {
   else check('…and with playOn: false the playtest ends there', res.humanOut && after.filter(op => op.type === 'turn').length === 0 && /you are out/.test(res.reason), { reason: res.reason, turnsAfter: after.filter(op => op.type === 'turn').length });
 }
 
+// 3i2. the combat that knocks a player out: each hit is said before the life it costs and before the elimination (a game
+// Will played, 9 Dec: the last attacker's hit was logged after "is out of the game").
+{
+  const { A } = scenario(deckOf([], 'Forest'), deckOf([CARDS.ogre, Object.assign({}, CARDS.ogre, { qty: 1 }), Object.assign({}, CARDS.ogre, { qty: 1 })].map((c, i) => Object.assign({}, c, { qty: 1, name: i ? 'Test Ogre ' + (i + 1) : c.name })), 'Mountain'),
+    { 0: {}, 1: { battlefield: ['Test Ogre', 'Test Ogre 2', 'Test Ogre 3'] }, after: T => { T.games[0].you.life = 12; for (const p of T.games[1].opps) if (p.game === T.games[0]) p.life = 12; } },
+    { ask(p) { return p.kind === 'blocks' ? { blocks: [] } : null; } }, { maxTurns: 2, playOn: false });
+  const out = A.ops.findIndex(op => op.type === 'eliminated' && op.seat === 0);
+  const hits = A.ops.map((op, i) => [op, i]).filter(([op]) => op.type === 'combat_damage' && op.to && op.to.kind === 'player' && op.to.seat === 0);
+  const lifeAt = A.ops.findIndex(op => op.type === 'life' && op.seat === 0 && op.life <= 0);
+  check('three 5/5s at a person on 12: three hits of 5 are said', hits.length === 3 && hits.every(([op]) => op.amount === 5), hits.map(([op]) => op.text));
+  check('…every hit before the life line that takes them to 0 or less, and before "is out of the game"', out > 0 && lifeAt > 0 && hits.every(([, i]) => i < lifeAt && i < out), { hits: hits.map(([, i]) => i), lifeAt, out, texts: A.ops.slice(Math.max(0, (hits[0] || [0, 0])[1] - 1), out + 1).map(op => op.type + ': ' + (op.text || '')) });
+  const ll = A.ops[lifeAt];
+  check('…and the life line counts all of it (12 -> -3)', ll && ll.life === -3, ll && ll.text);
+}
+
 // 3j. poison and player counters are absolute ops for every seat; the live caps are in force on a live table only.
 {
   const { A, T } = scenario(deckOf([], 'Mountain'), [deckOf([], 'Island'), deckOf([], 'Plains')],
@@ -1909,6 +1924,10 @@ for (const colour of ['red', 'green']) {
   const wh = T.games[0].bf.find(o => o.def.name === 'Windbrisk Heights');
   check('Windbrisk Heights (the person\'s): asked which of the top four to hide; that card is exiled under it', !!asked && asked.options.length === 4 && !!wh && !!wh.hidden && wh.hidden.def.name === picked && wh.hidden.zone === 'exile',
     { asked: asked && asked.options.map(o => o.name), picked, hidden: wh && wh.hidden && wh.hidden.def.name, refused: refusals(A) });
+  // …face down: no public op names the hidden card (only the person's own private prompt showed it)
+  const pub = A.ops.filter(op => !op.private && op.type !== 'ask' && op.kind !== 'choose');
+  const named = pub.filter(op => (op.text && picked && op.text.includes(picked)) || (op.card && op.card.name === picked) || (op.cards || []).some(c => c && c.name === picked));
+  check('…face down: no public op names it ("a face-down card" in exile)', !!picked && !named.length, named.map(op => op.type + ': ' + op.text));
 }
 
 {
