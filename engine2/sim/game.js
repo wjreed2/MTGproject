@@ -94,7 +94,7 @@ function noMaxHandDef(d) {
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown']);
-const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
@@ -150,6 +150,9 @@ class Game {
     for (const def of deck.defs) this.you.library.push(this.newObj(def, 'library'));
     this.commander = deck.commander ? this.newObj(deck.commander, 'command') : null;
     if (this.commander) { this.commander.isCommander = true; this.you.command.push(this.commander); }
+    // a second commander (partner with, 903.3c): its own command-zone object, its own tax (903.8) and commander damage (903.10a)
+    this.commander2 = deck.commander2 ? this.newObj(deck.commander2, 'command') : null;
+    if (this.commander2) { this.commander2.isCommander = true; this.you.command.push(this.commander2); }
   }
 
   // ── bookkeeping ───────────────────────────────────────────────────────────
@@ -1137,7 +1140,10 @@ class Game {
     // A planeswalker enters with its printed loyalty (306.5b): counters put on as it enters.
     // A battle enters with its printed defense (310.4b): damage dealt to it removes them (120.3h)
     if (d.types.has('battle') && d.defense != null && parseInt(d.defense, 10) > 0) entAdd('defense', parseInt(d.defense, 10));
-    if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) { const L = parseInt(d.loyalty, 10); if (L > 0) entAdd('loyalty', L); else (obj.counters = obj.counters || {}).loyalty = 0; }
+    // Compleated (702.150a): two fewer for each Phyrexian symbol paid with life as it was cast (read/keyword.js rd).
+    const phyCut = obj.phyLife && require('./read/keyword').kw(d, 'compleated') && !obj.neutered ? 2 * obj.phyLife : 0; obj.phyLife = 0;
+    if (phyCut) this.note(`    compleated: ${d.name} enters with ${phyCut} fewer loyalty`);
+    if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) { const L = parseInt(d.loyalty, 10) - phyCut; if (L > 0) entAdd('loyalty', L); else (obj.counters = obj.counters || {}).loyalty = 0; }
     // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
     if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
       const germ = d.keywords.has('living weapon');
@@ -1602,6 +1608,9 @@ class Game {
       if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
       const f = (e.target && e.target.object) || rec.a.applies_to;
       if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      // "During your turn, each … has flashback" (Return the Past): only while the condition holds; unread = not given
+      const cond = e.condition || rec.a.condition;
+      if (cond && F.condition(this, cond, { src, obj }) !== true) continue;
       return rd;
     }
     return null;
@@ -1764,7 +1773,8 @@ class Game {
     }
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
     if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.dirty(); this.note(`    your speed is ${this.speed}`); }
-    if (info && info.commander) opp.cmdDmg += n;
+    // 903.10a: 21 combat damage from the SAME commander; cmdDmg is the most any one of them has dealt
+    if (info && info.commander) { const by = opp.cmdBy || (opp.cmdBy = new Map()), k = (info.src && (info.src.ownerCard ? info.src.ownerCard.card : info.src)) || 'cmd'; by.set(k, (by.get(k) || 0) + n); opp.cmdDmg = Math.max(...by.values()); }
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
     this.turnDamage += n;
@@ -2876,6 +2886,8 @@ class Game {
     if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from)) return false;
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
     if (sp.commander && !obj.isCommander) return false;
+    if (sp.multi && !((d.colors || []).length > 1)) return false;
+    if (sp.legendary && !(d.supertypes && d.supertypes.has('legendary'))) return false;
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
     if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
@@ -3721,7 +3733,7 @@ class Game {
     if (mode === 'exile' && obj.playFree) base = parseCost('');                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
-    if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * this.you.commanderCasts;
+    if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);   // 903.8: per commander
     let cut = 0;
     const pipCut = [];
     const ctx = { src: null };
@@ -4386,6 +4398,7 @@ class Game {
     obj.manaKw = null;
     for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && obj.def.types.has(gr.on)) (obj.manaKw = obj.manaKw || []).push(gr.kw); }
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
+    obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
@@ -4487,7 +4500,7 @@ class Game {
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
-    if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
+    if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
@@ -6156,12 +6169,14 @@ class Game {
         for (const o of this.bf) for (let i = this.kwInstances(o, 'exalted'); i > 0; i--) this.queue.push({ src: o, rec: EXALTED_REC, evt: { obj: lone, controller: 'you', event: 'attack' } }); }
       // The Ring, level 2: whenever your Ring-bearer attacks, draw a card, then discard a card.
       if (this.ringLevel >= 2 && this.ringBearer && attackers.includes(this.ringBearer)) { this.note('    the Ring: draw, then discard'); this.draw(1); for (const o of this.pilot.chooseDiscard(this, 1, null)) this.discard(o); }
-      // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat.
+      // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat. Each instance, printed or
+      // granted with its N (Fire Nation Palace "gains firebending 4", Sozin's Comet), on its own (Game#kwParams).
       for (const o of attackers) {
-        if (!o.def.keywords.has('firebending') || !this.hasKw(o, 'firebending')) continue;
-        const n = /^\d+$/.test(String(o.def.keywords.get('firebending'))) ? +o.def.keywords.get('firebending') : 0;
-        if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
-        this.bend('fire');
+        if (!this.hasKw(o, 'firebending')) continue;
+        for (const n of this.kwParams(o, 'firebending')) {
+          if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
+          this.bend('fire');
+        }
       }
       this.emit('you_attack', { amount: attackers.length });
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
@@ -6381,7 +6396,7 @@ function striveCost(d) {
  * run (entwined): blocked with the reason until that part is modelled.
  */
 // K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
-const PLOT_READ = new Set([]);
+const PLOT_READ = new Set(['Make Your Own Luck']);   // P41: read/grant_keyword.js 'plotted'
 const K2_WRONG = {
   // K7d: found while verifying craft
   'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',

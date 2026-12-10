@@ -10,9 +10,11 @@
 // soulshift 4": two). A number that is not a plain digit ("soulshift X, where X is …") is unread. The code that runs them
 // (cards.js keywordTriggers, Game#_entered) reads rd.param / rd.n only.
 
-const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit'];
+const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit',
+  // P40
+  'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
-const NUMBERED = new Set(['soulshift', 'renown', 'fading']);
+const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {
@@ -32,6 +34,7 @@ function keywordItems(line) {
 
 /** Read one printed keyword of `def`. */
 function readOne(def, name, lines) {
+  if (SPECIAL[name]) return SPECIAL[name](def, lines);
   // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`; "Suspend X—…" (Aeon Chronicler) is not read
   if (name === 'suspend') {
     for (const l of lines) { const m = /^suspend (\d+)\s*[\u2014-]\s*((?:\{[^}]+\})+)$/i.exec(l.trim()); if (m) return { param: +m[1], restriction: null, cost: m[2] }; }
@@ -84,8 +87,8 @@ function renownTriggers(def) {
 
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
-  const lines = linesOf(def), rd = {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if (DONE.includes(n)) rd[n] = readOne(def, n, lines); }
+  const lines = linesOf(def), rd = def.rdKw || {};
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if (DONE.includes(n) && !(n in rd)) rd[n] = readOne(def, n, lines); }
   def.rdKw = rd;
   return def;
 }
@@ -97,4 +100,128 @@ function unreadOf(def) {
   return Object.entries(def.rdKw || {}).filter(([, v]) => v && v.unread).map(([k, v]) => [k, v.unread]);
 }
 
-module.exports = { parse, unreadOf, DONE, keywordItems, kw, renownTriggers };
+// ---------------------------------------------------------------------------------------------------------------------
+// P40: compleated, riot, ravenous (plain), fabricate N, backup N (+ the abilities below it), mobilize N / X, squad and
+// offspring [cost], outlast [cost], partner with [name], plot [cost], station (striations). Every wording decision of these
+// keywords is made here; k7c.js / k7d.js / cards.js / game.js read the fields only.
+//   fabricate: { param: N }                mobilize: { param: N } | { param: 'X', formula }
+//   squad / offspring: { cost: '<words>' } (cards.js parseOptCost pays it)   outlast / plot: { cost: '{1}{W}' } (mana only)
+//   partner with: { name }                 backup: { ns: [N…], grants: { kws, trig, acts } } (records of the card itself)
+//   station: { creatureAt, tiers: [{ n, text, kws }], recN: Map(record → N) }
+// A data record that is the keyword's own spelled-out copy is recognised by ownCopy(name, text) (the code drops those).
+const plain = name => (def, lines) => {
+  let n = 0;
+  for (const l of lines) { const items = keywordItems(l); if (items) n += items.filter(x => x === name).length; }
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => l.toLowerCase().includes(name)) || '(no printed line)' };
+};
+const MANA = /^(?:\{[^}x]+\})+$/i;
+/** "Squad {2}", "Squad—{1}, Discard a card.", "Offspring {1}{R}", "Outlast {W}", "Plot {2}{U}": the cost words after the name. */
+function costOf(def, lines, name, manaOnly) {
+  const p = String(def.keywords.get(name) || '').trim();
+  let words = null, line = null;
+  for (const l of lines) { const m = new RegExp('^' + name + '(?:\\s*[—–-]\\s*|\\s+)(.+?)\\.?$', 'i').exec(l); if (m) { words = m[1].trim(); line = l; break; } }
+  const cost = words || (p && !/^x$/i.test(p) ? p : null);
+  if (!cost) return { unread: lines.find(l => l.toLowerCase().includes(name)) || '(no printed line)' };
+  if (manaOnly && !MANA.test(cost.replace(/\s+/g, ''))) return { unread: line || cost };
+  if (!manaOnly && !MANA.test(cost.replace(/\s+/g, ''))) {
+    const pc = require('../cards').parseOptCost(cost);
+    if (!pc) return { unread: line || cost };
+  }
+  return { param: null, restriction: null, cost: manaOnly ? cost.replace(/\s+/g, '').toUpperCase() : cost, n: 1 };
+}
+const normLine = t => String(t || '').replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const STATION_KW = new Set(['flying', 'first strike', 'double strike', 'trample', 'lifelink', 'vigilance', 'haste', 'menace', 'deathtouch', 'reach', 'hexproof', 'indestructible']);
+const normS = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9+{}\/ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** The data's own readings of a station symbol as a condition ("9+", "as long as it has 8 or more charge counters"). */
+const STATION_COND = /^(?:at )?(\d+)\+?(?: charge counters?)?(?:;.*)?$|^(?:as long as (?:this \w+|it) has )?(\d+) or more charge counters(?: on it)?\b/i;
+const stationCondN = c => { const m = c && STATION_COND.exec(String(c.text || '').trim()); return m ? +(m[1] || m[2]) : null; };
+
+const SPECIAL = {
+  compleated: plain('compleated'), riot: plain('riot'), ravenous: plain('ravenous'),
+  mobilize(def, lines) {
+    const p = String(def.keywords.get('mobilize') || '').trim();
+    for (const l of lines) {
+      const m = /^mobilize (\d+)$/i.exec(l); if (m) return { param: +m[1], restriction: null, cost: null, n: 1 };
+      const x = /^mobilize x, where x is (.+?)\.?$/i.exec(l); if (x) return { param: 'X', formula: x[1], restriction: null, cost: null, n: 1 };
+    }
+    if (/^\d+$/.test(p)) return { param: +p, restriction: null, cost: null, n: 1 };
+    return { unread: lines.find(l => /mobilize/i.test(l)) || '(no printed line)' };
+  },
+  squad: (def, lines) => costOf(def, lines, 'squad', false),
+  offspring: (def, lines) => costOf(def, lines, 'offspring', false),
+  outlast: (def, lines) => costOf(def, lines, 'outlast', true),   // the printed one; "… have outlast {2}" is granted (grant_keyword, P41)
+  plot: (def, lines) => costOf(def, lines, 'plot', true),
+  'partner with'(def, lines) {
+    const p = String(def.keywords.get('partner with') || '').trim();
+    const l = lines.find(x => /^partner with\s+\S/i.test(x));
+    const nm = (p || (l ? l.replace(/^partner with\s+/i, '') : '')).replace(/\.$/, '').trim();
+    if (!nm) return { unread: l || '(no printed line)' };
+    return { param: null, name: /^itself$/i.test(nm) ? (def.frontName || def.name) : nm, restriction: null, cost: null, n: 1 };
+  },
+  backup(def) {
+    const raw = String(def.faceText || def.text || '').split('\n');
+    const i = raw.findIndex(l => /^\s*backup \d+/i.test(l));
+    if (i < 0) return { unread: '(no printed backup line)' };
+    const ns = [...raw[i].replace(/\([^)]*\)/g, '').matchAll(/\bbackup (\d+)/gi)].map(m => +m[1]);
+    const grants = { kws: [], trig: [], acts: [] }, unread = [];
+    for (const r0 of raw.slice(i + 1)) {
+      const line = normLine(r0); if (!line) continue;
+      const words = line.split(/,\s*/);
+      if (words.every(w => def.keywords.has(w))) { grants.kws.push(...words); continue; }
+      const same = r => { const t = normLine(r.a && r.a.text); return t === line || t.replace(/^[a-z' -]+ — /, '') === line.replace(/^[a-z' -]+ — /, ''); };
+      const tr = (def.triggers || []).find(same), ac = (def.activated || []).find(same);
+      if (tr) grants.trig.push(tr); else if (ac) grants.acts.push(ac); else unread.push(r0.replace(/\s*\([^)]*\)/g, '').trim());
+    }
+    if (unread.length) return { unread: 'granting: ' + unread.join(' / ') };
+    return { param: ns[0], ns, grants, restriction: null, cost: null, n: ns.length };
+  },
+  station(def) {
+    const printed = String(def.faceText || def.text || '');
+    if (!/(^|\n)\s*station\b/i.test(printed)) return { unread: '(no printed station line)' };
+    const at = /it'?s an artifact creature at (\d+)\+/i.exec(printed);
+    const creatureAt = at ? +at[1] : null, tiers = []; let cur = null;
+    for (const raw of printed.split('\n')) {
+      const line = raw.trim(); if (!line) continue;
+      const m = /^(\d+)\+\s*\|\s*(.*)$/.exec(line);
+      if (m) { cur = +m[1]; tiers.push({ n: cur, text: m[2], key: normS(m[2]) }); continue; }
+      if (cur != null) tiers.push({ n: cur, text: line, key: normS(line) });
+    }
+    if (creatureAt != null && !tiers.some(t => t.n === creatureAt)) tiers.push({ n: creatureAt, text: '', key: '', pt: true });
+    const recN = new Map(), seen = new Set();
+    for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) for (const r of def[k] || []) {
+      const t = String((r.a && r.a.text) || '').trim();
+      if (/^\s*station\b/i.test(t)) continue;
+      const pm = /^(\d+)\+\s*\|\s*(.*)$/.exec(t), key = normS(pm ? pm[2] : t);
+      const tier = tiers.find(x => x.key && (x.key === key || (key && x.key.startsWith(key)) || (key && key.startsWith(x.key))));
+      if (!tier && !pm) continue;
+      if (tier) seen.add(tier);
+      recN.set(r, tier ? tier.n : +pm[1]);
+    }
+    const unread = [];
+    for (const t of tiers) {
+      if (t.pt || seen.has(t)) continue;
+      const kws = t.text.replace(/\.$/, '').split(/,\s*|\s+and\s+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (kws.length && kws.every(k => STATION_KW.has(k))) { t.kws = kws; continue; }
+      unread.push(t.n + '+ | ' + t.text.slice(0, 60));
+    }
+    if (unread.length) return { unread: unread.join(' / ') };
+    return { param: null, creatureAt, tiers, recN, restriction: null, cost: null, n: 1 };
+  },
+};
+
+/** Is a card-data record with this text the keyword's own spelled-out copy (dropped: the rules' version runs)? */
+const OWN = {
+  offspring: /^\s*offspring\b|^when this creature enters, (?:if its offspring cost was paid, )?create a 1\/1 token copy of it/i,
+  squad: /^\s*squad\b|^when this creature enters, create that many tokens that are copies of it/i,
+  ravenous: /^ravenous\b|^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i,
+};
+function ownCopy(name, text) { const t = String(text || '').trim(); return (OWN[name] || new RegExp('^\\s*' + name + '\\b', 'i')).test(t); }
+/** "When this card becomes plotted, …" (a trigger on the event 'plotted'); "Whenever you activate this creature's outlast ability". */
+const PLOTTED = /^when this card becomes plotted\b/i, OUTLAST_TRIG = /^whenever you activate this creature'?s outlast ability\b/i;
+const isPlottedTrigger = t => PLOTTED.test(String(t || '').trim());
+const isOutlastTrigger = t => OUTLAST_TRIG.test(String(t || '').trim());
+
+module.exports = { parse, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+
