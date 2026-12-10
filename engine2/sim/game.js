@@ -2248,7 +2248,9 @@ class Game {
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
-    const tc = restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
+    // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
+    if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     if (rec.a.trigger.once_each_turn && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
@@ -2289,7 +2291,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;

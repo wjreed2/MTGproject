@@ -2095,6 +2095,148 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Flusterstorm",
+   "variation": "lock witness (P21): unless its controller pays (fixed {1}): an opponent with no untapped land can't pay",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Flusterstorm",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Counter target instant or sorcery spell unless its controller pays {1}. Storm"
+  },
+  {
+   "card": "Rebuff the Wicked",
+   "variation": "lock witness (P21): a target spell that targets a permanent you control",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Rebuff the Wicked",
+     "aimStack": "op:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Counter target spell that targets a permanent you control."
+  },
+  {
+   "card": "Drown in the Loch",
+   "variation": "lock witness (P21): mana value less than or equal to the cards in its controller's graveyard (first mode)",
+   "steps": [
+    {
+     "put": "op:Opt",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Forest",
+     "zone": "graveyard"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Drown in the Loch",
+     "aimStack": "op:Divination",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Choose one — • Counter target spell with mana value less than or equal to the number of cards in its controller's graveyard. • Destroy target creature with mana value less than or equal to the number of cards in its controller's graveyard."
+  },
+  {
+   "card": "Azorius Guildmage",
+   "variation": "lock witness (P21): an activated or triggered ability (activated)",
+   "steps": [
+    {
+     "put": "me:Azorius Guildmage"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Prodigal Pyromancer"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "activate": "op:Prodigal Pyromancer",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "activate": "me:Azorius Guildmage",
+     "k": 1,
+     "aimStack": "op:Prodigal Pyromancer"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "{2}{W}: Tap target creature. {2}{U}: Counter target activated ability."
   }
  ]
 }

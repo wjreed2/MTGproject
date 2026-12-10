@@ -22,6 +22,7 @@
 //   stackHas  { "seat:Card": n }     that many items of that card on the stack (copies counted)
 //   spells    { seat: n }            spells cast this turn (the storm count)
 //   imprint   { "seat:Holder": "seat:Card" }  the card exiled and imprinted on the permanent
+//   counterIs { "seat:Card": { kind: n } }  that many counters of that kind on it
 
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
@@ -245,6 +246,8 @@ function runRow(r) {
         const w = typeof want === 'string' ? (marks[k] || 0) + +want : want;
         check(`${tag}${k} = ${want}`, got === w, typeof want === 'string' ? got + ' (was ' + (marks[k] || 0) + ')' : got);
       }
+    } else if (st.counterIs) {
+      for (const [k, want] of Object.entries(st.counterIs)) { const { o } = bfRef(k); for (const [kind, n] of Object.entries(want)) { const got = o ? ((o.counters || {})[kind] || 0) : 'gone'; check(`${tag}${k} has ${n} ${kind} counter(s)`, got === n, got); } }
     } else if (st.where) {
       for (const [k, want] of Object.entries(st.where)) { const f = find(k); const got = f ? f.z : 'gone'; check(`${tag}${k} is in ${want}`, got === want, got); }
     } else if (st.faceDown) {

@@ -20,6 +20,7 @@
 //          'evt'     the trigger's own object ("copy that spell", "copy it": the spell just cast, the ability just activated)
 //          'self'    this spell, as it resolves ("you may copy this spell")
 //          'newest'  the newest other spell or ability of yours on the stack (older data with no target words)
+//          'all'     every spell you control on the stack, then every other activated and triggered ability you control
 //   n      { k: 'fixed', n } | { k: 'count', of } (the effect's own count, F.quantity) | { k: 'commander' } (times you've
 //          cast your commander from the command zone) | { k: 'storm_before' } (other instant and sorcery spells you've
 //          cast before it this turn) | { k: 'per_creature' } (one copy for each other creature you control the spell could
@@ -95,6 +96,8 @@ function classify(e, rd, w0, a, def) {
   let w = w0;
   const at = lc(a && a.text).replace(/\s*\([^)]*\)/g, '');
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // Ulalek's second clause, filed on its own: its meaning is on the copy effect before it (src 'all', spells and abilities)
+  if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   if (!w) return unread('(no words)');
@@ -133,6 +136,10 @@ function classify(e, rd, w0, a, def) {
     rd.spells = [{ types: ts, notTypes: [], colours: [] }]; rd.abilities = null; rd.what = 'spell';
     return set('copy');
   }
+  // Ulalek: every spell of yours on the stack, then every other activated and triggered ability of yours (707.10)
+  if (/^copy all spells you control, then copy all other activated and triggered abilities you control$/.test(w)) return set('copy', { what: 'spell_or_ability', src: 'all', ctl: 'you' });
+  if (/^copy all spells you control$/.test(w)) return set('copy', { what: 'spell', src: 'all', ctl: 'you' });
+  if (/^(?:for each card exiled this way, )?copy (?:it|that card),? and you may cast the copy without paying its mana cost$/.test(w)) return set('cast_copy', { of: 'last', free: true });
   // how many copies
   { let m;
     if ((m = / (twice|three times|four times|five times|x times|(\d+) times)$/.exec(w))) { rd.n = m[1] === 'x times' ? { k: 'count', of: 'x' } : { k: 'fixed', n: TIMES[m[1]] || +m[2] }; w = w.slice(0, m.index); }
@@ -141,6 +148,8 @@ function classify(e, rd, w0, a, def) {
     else if ((m = / for each other creature you control that the spell could target\. each copy targets a different one of them$/.exec(w)) || (m = / for each other creature you control that the spell could target$/.exec(w))) { rd.n = { k: 'per_creature' }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
     else if (/\bfor each\b|\bthat many\b|\bonce plus\b/.test(w)) return unread(w0); }
   w = w.trim();
+  // "[For each card exiled this way,] copy it, and you may cast the copy without paying its mana cost" (Mizzix's Mastery):
+  // the card an earlier clause exiled, copied and cast (form 'cast_copy', of 'last')
   // "Each other player copies that spell" (Hive Mind): each player other than the spell's controller makes a copy
   if (/^each other player copies (?:that spell|it)$/.test(w)) return set('copy', { src: 'evt', what: 'spell', copier: 'each_other', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null });
   // the trigger's object / this spell
@@ -204,7 +213,7 @@ function walkAbility(a, def) {
   if (es.some(e => e.rd && e.rd.form === 'noop')) for (const e of es) if (e.rd && e.rd.form === 'copy' && e.rd.newTargets === 'keep') e.rd.newTargets = 'may';
   // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter, Elite
   // Arcanist): the card exiled with this permanent, copied and cast (form 'cast_copy'); the "if you do" clause is this one's
-  // (rdDone: runList passes it by). Any other "cast the copy" wording is left unread.
+  // (rdDone: runList passes it by); "copy the exiled card" followed by anything else is left unread.
   const list = a.effects || [];
   for (const e of es) {
     if (!e.rd || e.rd.form !== 'by' || e.rd.by !== 'cast_copy') continue;
@@ -215,7 +224,8 @@ function walkAbility(a, def) {
     if (subs && /^(?:you may )?copy the exiled card$/.test(w) && said === 'you may cast the copy without paying its mana cost') {
       Object.assign(e.rd, { form: 'cast_copy', of: 'exiled_with', free: true }); delete e.rd.by;
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
-    } else { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
+    } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
+    // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)
   }
 }
 

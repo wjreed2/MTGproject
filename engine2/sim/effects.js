@@ -363,6 +363,8 @@ function copyStackSpell(g, item, n, why, opts) {
         copyTargets(g, item, cctx, d.statics.flatMap(rec => rec.a.effects || []), newT, spread, isCounter);
         if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) cctx.picked.set(k, [aim]);   // "each copy targets a different one of those creatures"
         for (const x of g.aimedBy(cctx)) spread.add(x);
+        // the copy's own creature targets, as the original's were recorded ("… attached to it": roles.js)
+        if (ic.aimed) cctx.aimed = g.aimedBy(cctx).filter(o => o && !isPlayerAim(o));
       }
       g.becameTargets(g.aimedBy(cctx), shadow, cctx);
       T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
@@ -372,7 +374,7 @@ function copyStackSpell(g, item, n, why, opts) {
     for (const o of g.bf.slice()) for (const rec of o.def.triggers || []) {
       const w = rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch;
       if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && d.isPermanent)) continue;
-      g.queue.push({ src: o, rec, evt: { obj: shadow, copy: true, controller: 'you' } });
+      g.queue.push({ src: o, rec, evt: { obj: shadow, copy: true, copyWatch: true, controller: 'you' } });
     }
   }
   return true;
@@ -3704,9 +3706,12 @@ const OPS = {
     // leaves the stack (Game#castCopyOf). Whether to cast it is asked there (pilot.mayCast).
     if (rd.form === 'cast_copy') {
       if (ctx.announcing || !ctx.src) return false;
-      const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
+      // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
+      const done = ctx.castCopied || (ctx.castCopied = new Set());
+      const ex = rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
+      done.add(card);
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
@@ -3729,6 +3734,7 @@ const OPS = {
     } else {
       if (ctx.announcing) return false;
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
+      else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
         const ev = ctx.evt || {};
         // (no table, no stack: a goldfish game's spell being cast is the event's object, still on the stack)
@@ -7247,7 +7253,7 @@ function runList(g, list, ctx) {
     // graveyard. Anything else the clause says ("then you may cast it", "its controller may put a creature card …") runs with
     // the countered card as "it".
     // the same clause as an effect of its own (Lapse of Certainty): the counter already sent the card there
-    if (e.rdCtr && !e.condition) { ctx.prevDid = !!ctx.countered; continue; }
+    if (e.rdCtr && !e.condition) { ctx.prevDid = !!ctx.countered; if (ctx.countered && COV.COV.on) COV.paid(e, g); continue; }
     // "If you do, you may cast the copy …" after "copy the exiled card" (read/copy_spell.js rdDone): the copy op cast it
     if (e.rdDone) continue;
     if (e.condition && !!RB.flow(e.condition, 28)) {
@@ -7256,6 +7262,7 @@ function runList(g, list, ctx) {
       // the "… instead" clauses (rdCtr) were the counter's destination (read/counter_spell.js rd.dest: Table#counter sent the
       // card there); the rest run with the countered card as "it"
       const sub = e.op === 'branch' && (e.sub || e.subs || []);
+      if (COV.COV.on) for (const s of (sub && sub.length ? sub : [e])) if (s.rdCtr) COV.paid(s, g);   // (done by the counter: Table#counter)
       const rest = (sub && sub.length ? sub : [e]).filter(s => !s.rdCtr).map(s => (s === e ? Object.assign({}, e, { op: e.op === 'branch' ? 'noop' : e.op, condition: null }) : s));
       ctx.last = [k.obj];
       if (rest.length) run(g, rest, Object.assign(ctx, { prevDid: undefined }));

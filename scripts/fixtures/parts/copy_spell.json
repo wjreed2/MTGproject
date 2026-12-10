@@ -1171,6 +1171,98 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Fiery Inscription",
+   "variation": "lock witness (P21): a cast trigger beside copies (an instant cast deals 2 to each opponent)",
+   "steps": [
+    {
+     "put": "me:Fiery Inscription"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Opt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "When this enchantment enters, the Ring tempts you. Whenever you cast an instant or sorcery spell, this enchantment deals 2 damage to each opponent."
+  },
+  {
+   "card": "Kalamax, the Stormsire",
+   "variation": "lock witness (P21): \"whenever you copy an instant spell\": the copy puts a +1/+1 counter on it",
+   "steps": [
+    {
+     "put": "me:Kalamax, the Stormsire",
+     "tapped": true
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "counterIs": {
+      "me:Kalamax, the Stormsire": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Whenever you cast your first instant spell each turn, if Kalamax is tapped, copy that spell. You may choose new targets for the copy. Whenever you copy an instant spell, put a +1/+1 counter on Kalamax."
+  },
+  {
+   "card": "Ulalek, Fused Atrocity",
+   "variation": "lock witness (P21): copy all spells you control, then every other activated and triggered ability you control (paid {C}{C})",
+   "text": "Devoid Whenever you cast an Eldrazi spell, you may pay {C}{C}. If you do, copy all spells you control, then copy all other activated and triggered abilities you control. You may choose new targets for the copies.",
+   "steps": [
+    {
+     "put": "me:Ulalek, Fused Atrocity"
+    },
+    {
+     "put": "me:Wastes"
+    },
+    {
+     "put": "me:Wastes#2"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "stack": "me:Eldrazi Mimic"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
