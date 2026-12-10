@@ -3258,7 +3258,24 @@ const OPS = {
         const pick = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
         return pick && cands.includes(pick) ? [pick] : [cands[0]];
       });
-      if (ctx.announcing) return false;
+      // "… target permanent or opponent" (rd.orOpp): an opponent instead, chosen as it goes on the stack (ctx.rcOpp)
+      if (ctx.announcing) {
+        if (rd.orOpp && ctx.rcOpp === undefined) {
+          const opps = g.livingOpps().filter(p => { const h = p.game || p; return h.you && (Object.values(h.you.pcounters || {}).some(v => v > 0) || h.you.poison > 0); });
+          const permBest = picks[0] && Object.values(picks[0].counters || {}).some(v => v > 0) && g.isForeign(picks[0]);
+          const want = opps.length && (g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may remove all counters from an opponent instead of a permanent') : !permBest);
+          ctx.rcOpp = want ? ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) : opps[0]) || opps[0]) : null;
+          if (ctx.rcOpp) { const pk = ctx.picked && ctx.picked.get(e); if (pk) pk.length = 0; g.note(`    targeting ${(ctx.rcOpp.game || ctx.rcOpp).name}`); }
+        }
+        return false;
+      }
+      if (rd.orOpp && ctx.rcOpp) {
+        const h = ctx.rcOpp.game || ctx.rcOpp; if (h.eliminated) return false;
+        const pc = h.you.pcounters || {}; let did = false;
+        for (const k of Object.keys(pc)) if (pc[k] > 0) { pc[k] = 0; did = true; }
+        if (h.you.poison > 0) { h.you.poison = 0; did = true; }
+        h.dirty(); g.note(`    ${h.name} loses all counters`); return did;
+      }
       objs = picks.slice(0, 1);
     } else {
       if (ctx.announcing) return false;

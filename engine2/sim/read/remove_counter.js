@@ -42,6 +42,8 @@ function readWords(s, e) {
   // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
   if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
+  // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)
+  if ((m = /^remove all counters from up to one target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: true, orOpp: true };
   if ((m = new RegExp('^remove all counters from (?:all|each) (?:permanents?|creatures?)$').exec(s))) return { form: 'any_kind', from: 'each', n: 'all' };
   if ((m = new RegExp('^remove all counters from ' + IT + '$').exec(s))) return { form: 'any_kind', from: 'it', n: 'all' };
   if ((m = new RegExp('^remove (?:all|those|all of the) ' + KIND + ' counters from ' + IT + '$').exec(s))) return { form: 'kind', from: 'it', kind: m[1], n: 'all' };

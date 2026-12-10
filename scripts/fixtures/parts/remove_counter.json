@@ -1007,6 +1007,68 @@
    ]
   },
   {
+   "card": "Mutated Cultist",
+   "variation": "all counters from up to one target permanent or opponent (the permanent)",
+   "text": "When you cast this spell, remove all counters from up to one target permanent or opponent.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "cast": "me:Mutated Cultist",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mutated Cultist",
+   "variation": "all counters from up to one target permanent or opponent (the opponent, the person chooses)",
+   "text": "When you cast this spell, remove all counters from up to one target permanent or opponent.",
+   "steps": [
+    {
+     "energy": {
+      "op": 3
+     }
+    },
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "cast": "me:Mutated Cultist"
+    },
+    {
+     "pcount": {
+      "op:energy": 0
+     }
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "targets": "Hill Giant"
+   }
+  },
+  {
    "card": "Clockwork Beetle",
    "variation": "tail: \"at end of combat\" (a delayed removal)",
    "text": "Whenever this creature attacks or blocks, remove a +1/+1 counter from it at end of combat.",
