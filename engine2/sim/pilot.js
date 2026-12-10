@@ -294,6 +294,7 @@ function makePilot(options) {
       else if (p.kind === 'sacrifice') { const c = g.bf.filter(x => p.fits(g, x)).map(o => o.def.isLand ? (g.landCount() < 7 ? 4 : 1.5) : (o.isToken && !g.isCreature(o) ? 0.5 : threat(g, o))).sort((a, b) => a - b); v += c.slice(0, p.n).reduce((s, x) => s + x, 0); }
       else if (p.kind === 'poison') v += (g.you.poison || 0) + p.n >= 10 ? 99 : 0.6 * p.n;
       else if (p.kind === 'evidence') v += 0.5 * Math.max(1, Math.ceil(p.n / 3));
+      else if (p.kind === 'waterbend') mana += Math.max(0, p.n - g.waterHelpers(null).length);   // what tapping helpers does not cover
       else if (p.kind === 'blight') { const c = g.bf.filter(x => g.isCreature(x)).map(o => g.chars(o).toughness <= p.n ? threat(g, o) : 0.7 * p.n).sort((a, b) => a - b); v += c[0] != null ? c[0] : 99; }
     }
     if (life) v += g.you.life - life <= 0 ? 99 : life / 3;

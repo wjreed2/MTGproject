@@ -136,6 +136,7 @@ function runRow(r) {
         const { g, o } = bfRef(k);
         if (want === 'dead') { check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} is gone from the battlefield`, !o, o && o.home.chars(o)); continue; }
         if (!o) { check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} is ${want}`, false, 'not on the battlefield'); continue; }
+        if (want === 'tapped' || want === 'untapped') { check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} is ${want}`, !!o.tapped === (want === 'tapped'), !!o.tapped); continue; }   // lock witness: Ringing Strike Mastery
         const c = o.home.chars(o), got = c.power + '/' + c.toughness;
         check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} is ${want}`, got === want, got);
       }

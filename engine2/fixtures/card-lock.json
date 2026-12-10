@@ -3627,10 +3627,6 @@
      "the deck check never saw this work: Raid — {1}{B}: Return this card from your graveyard to the battlefield.",
      "the engine can't yet do: Activate only if you attacked this turn."
     ],
-    "Deep Gnome Terramancer": [
-     "the deck check never saw this work: Mold Earth — Whenever one or more lands enter under an opponent's control without being played, you may search your library for a Plains card, put it onto the battlefield tapped, then shuffle.",
-     "the engine can't yet do: Mold Earth — Whenever one or more lands enter under an opponent's control without being played, you may search your library for a Plains card, put it onto the battlefield tapped, then shuffle."
-    ],
     "Felisa, Fang of Silverquill": [
      "the deck check never saw this work: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it.",
      "the engine can't yet do: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it."

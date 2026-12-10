@@ -2328,6 +2328,7 @@ class Game {
           if (rdL.unread) { this.skip(src.def.frontName || src.def.name, 'landfall trigger not read: ' + rdL.unread); continue; }
           if (!onBf && !(rdL.other === 'orSelf' && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!TLF.fits(this, rdL, evt, src, F)) continue;
+          if (rdL.some && evt.obj.etbGroup != null && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.obj && q.evt.obj.etbGroup === evt.obj.etbGroup)) continue;   // "one or more lands": once per group
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P31b: a "becomes the target" trigger decides from its reading only (read/trigger_becomes_target.js): what is aimed at,
