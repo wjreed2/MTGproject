@@ -151,6 +151,18 @@ for (const r of table.falloff) {
   }
 }
 
+{ // Daybreak Coronet: "Enchant creature with another Aura attached to it" — only such a creature; falls off when the other Aura goes
+  const { t, g, put, lands } = pod(['Daybreak Coronet', 'Rancor', 'Hill Giant', 'Llanowar Elves'], []); lands(g, BASICS, 3);
+  const hg = put(g, 'Hill Giant'), el = put(g, 'Llanowar Elves'), dc = put(g, 'Daybreak Coronet', 'hand');
+  check('Daybreak Coronet: no creature with an Aura, not castable', !g.castable(dc, 'hand'));
+  const r = put(g, 'Rancor', 'hand'); g.move(r, 'battlefield', { attachTo: hg }); g.flush();
+  check('Daybreak Coronet: may target only Hill Giant (it wears Rancor)', sameSet(g.enchantHosts(dc).map(o => o.def.name), ['Hill Giant']));
+  const p0 = g.chars(hg).power; g.cast(dc, g.castable(dc, 'hand')); resolveAll(t);
+  check('Daybreak Coronet: cast, it enchants Hill Giant: +3/+3, first strike, vigilance, lifelink', dc.attachedTo === hg && g.chars(hg).power === p0 + 3 && g.hasKw(hg, 'first strike') && g.hasKw(hg, 'vigilance') && g.hasKw(hg, 'lifelink'), { on: dc.attachedTo && dc.attachedTo.def.name, p: g.chars(hg).power });
+  g.move(r, 'graveyard'); for (let i = 0; i < 2; i++) g.sba(); resolveAll(t);
+  check('Daybreak Coronet: Rancor leaves, so it falls off (704.5m)', dc.zone !== 'battlefield', dc.zone);
+}
+
 console.log('enchant: put onto the battlefield without being cast, an Aura chooses its object without targeting (303.4f)');
 for (const r of table.untargeted) {
   const [, hn] = r.host.split(':');
