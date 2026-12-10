@@ -2071,7 +2071,7 @@ function makePilot(options) {
     chooseDungeon(g, names, maps) {
       if (!ex('venture')) return 0;
       // a deck that cares about completing one: the shortest; otherwise the most value per room
-      const finish = g.bf.concat(g.you.hand, g.you.library).some(o => /completed a dungeon/i.test(o.def.text || ''));
+      const finish = g.bf.concat(g.you.hand, g.you.library).some(o => o.def.rdDungeonPayoff);   // read/venture.js
       const len = n => { let k = 0, i = 0; while (maps[n][i] && maps[n][i].next.length) { i = maps[n][i].next[0]; k++; } return k; };
       const val = n => maps[n].reduce((t, r) => t + Math.max(0, effects.estimate(g, r.effects || [], {})), 0) / maps[n].length;
       let best = 0;

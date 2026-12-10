@@ -17,7 +17,9 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste', 'defender', 'hexproof', 'hexproof from',
   'indestructible', 'flash', 'ward',
   // P38c
-  'enchant', 'equip'];
+  'enchant', 'equip',
+  // P40b
+  'role token', 'craft'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
 
@@ -461,6 +463,94 @@ function equipFits(g, q, o) {
     && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)));
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// P40b: Role tokens (111.10j-r, 303.4i, 704.5y) and craft (702.167). Every wording decision is made here; roles.js,
+// read/create_token.js, read/attach.js and k7d.js read the fields only.
+//   role token: { roles: [{ kind, host: 'target' | 'that', upTo, other, whose }], n }   (rdKw['role token'])
+//   craft:      { cost: '{2}{W}', spec: matSpec(materials), n }                         (rdKw.craft)
+const ROLE_KINDS = ['cursed', 'monster', 'royal', 'sorcerer', 'virtuous', 'wicked', 'young hero'];
+const ROLE_SENT = /\bcreate an? (cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to ([^.;"]+)/i;
+const ROLE_TARGET = /^(up to one )?(another |other )?target creature( you control| an opponent controls| you don't control)?$/;
+/**
+ * One sentence that makes a Role: { kind, host, ... } or { kind, unread }; null when the sentence makes no Role.
+ *   host 'target'  "attached to [up to one] [another] target creature [you control | an opponent controls]": chosen as the
+ *                  spell or ability goes on the stack
+ *   host 'that'    "attached to it / that creature": the creature the ability names (the trigger's, the one just acted on)
+ * Unread: one Role for each of several creatures ("For each creature your opponents control, …", "For each of those
+ * creatures, … attached to it"), and any other creature ("up to one target attacking creature", "that Rat").
+ */
+function roleSentence(s) {
+  s = String(s || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const m = ROLE_SENT.exec(s);
+  if (!m) return null;
+  const kind = m[1], to = m[2].trim(), before = s.slice(0, m.index);
+  if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
+  const t = ROLE_TARGET.exec(to);
+  if (t) return { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[3] ? 'any' : t[3] === ' you control' ? 'you' : 'opp' };
+  if (/^(?:it|that creature)$/.test(to)) return { kind, host: 'that' };
+  return { kind, unread: 'the creature the Role is attached to: ' + to };
+}
+/** The Role a token description names (name "Monster Role" / "Wicked" with type Role / "Monster Role token"), else null. */
+function roleKindOf(tok, words) {
+  if (!tok) return null;
+  const name = String(tok.name || '').toLowerCase(), nm = name.replace(/\s+token$/, '').replace(/\s+role$/, '').trim();
+  if (ROLE_KINDS.includes(nm) && (/\brole\b/i.test(String(tok.types || '')) || /\brole\b/.test(name))) return nm;
+  const m = ROLE_SENT.exec(String(words || ''));
+  return m && /\brole\b/i.test(String(tok.types || '') + ' ' + name) ? m[1].toLowerCase() : null;
+}
+SPECIAL['role token'] = (def, lines) => {
+  const roles = [];
+  for (const l of lines) for (const s of l.split(/(?<=[.!])\s+/)) {
+    if (!/\brole token\b/i.test(s)) continue;
+    const r = roleSentence(s);
+    if (!r) return { unread: s };
+    if (r.unread) return { unread: r.unread };
+    roles.push(r);
+  }
+  if (!roles.length) return def.kwStub ? { roles, n: 0 } : { unread: '(no printed line)' };
+  return { param: null, restriction: null, cost: null, roles, n: roles.length };
+};
+
+// Craft (702.167a): "Craft with [materials] [cost]" means "[Cost], Exile this permanent, Exile [materials] from among
+// permanents you control and/or cards in your graveyard: Return this card to the battlefield transformed under its owner's
+// control. Activate only as a sorcery." Materials named by a type or subtype alone are permanents or cards (702.167b);
+// "cards" are graveyard cards only.
+//   spec: { n, orMore, cardsOnly, share, preds: [{ type } | { sub }], color, nonland, activated } | { each: [subtype…] }
+const CRAFT_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+const CRAFT_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const CRAFT_TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle'];
+function matSpec(text) {
+  const t = String(text || '').trim().toLowerCase();
+  // "a Dinosaur, a Merfolk, a Pirate, and a Vampire": one of each
+  if (/^an? [a-z]+(?:, an? [a-z]+)*,? and an? [a-z]+$/.test(t)) return { each: t.split(/,\s*(?:and\s+)?|\s+and\s+/).map(w => w.replace(/^an?\s+/, '').trim()), n: 0, text: t };
+  const m = /^(a|an|one|two|three|four|five|six|seven|eight)( or more)?(?:\s+(.*))?$/.exec(t) || ['', 'one', '', t];
+  const n = CRAFT_NUM[m[1]] || 1, orMore = !!m[2]; let rest = (m[3] || '').trim();
+  const spec = { n, orMore, text: t, cardsOnly: false, share: false, preds: [] };
+  if (/^that share a card type$/.test(rest)) { spec.share = true; return spec; }
+  if (/\bcards?$/.test(rest)) { spec.cardsOnly = true; rest = rest.replace(/\s*\bcards?$/, ''); }
+  const wa = /\s*with activated abilities$/.exec(rest); if (wa) { spec.activated = true; rest = rest.slice(0, wa.index); }
+  const col = /^(white|blue|black|red|green)\s+/.exec(rest); if (col) { spec.color = CRAFT_COL[col[1]]; rest = rest.slice(col[0].length); }
+  if (!rest) return spec;
+  const words = rest.split(/\s+and\/or\s+|\s+or\s+/).map(w => w.replace(/s$/, '').trim());
+  for (const w of words) { if (w === 'nonland') spec.nonland = true; else if (CRAFT_TYPES.includes(w)) spec.preds.push({ type: w }); else if (/^[a-z]+$/.test(w)) spec.preds.push({ sub: w }); else return null; }
+  return spec;
+}
+const CRAFT_LINE = /^craft with (.+?) ((?:\{[^}]+\})+)$/i;
+SPECIAL.craft = (def, lines) => {
+  const ls = lines.filter(l => /^craft with\b/i.test(l));
+  if (!ls.length) return { unread: lines.find(l => /\bcraft\b/i.test(l)) || '(no printed line)' };
+  const m = CRAFT_LINE.exec(ls[0]);
+  const spec = m && matSpec(m[1]);
+  if (!spec) return { unread: ls[0] };
+  return { param: null, restriction: null, cost: m[2].toUpperCase(), spec, n: 1 };
+};
+/** A card-data record that is craft's own spelled-out ability (k7d.js drops it; the keyword's record runs instead). */
+function craftOwnRecord(a) {
+  return !!a && (/^\s*craft with\b/i.test(String(a.text || '')) || /^exile this artifact[,.] exile\b/i.test(String((a.cost && a.cost.other) || '').trim()));
+}
+/** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
+function ownRecord(def, a) { return !!(def && def.keywords && def.keywords.has && def.keywords.has('craft')) && craftOwnRecord(a); }
+
 /** Is a card-data record with this text the keyword's own spelled-out copy (dropped: the rules' version runs)? */
 const OWN = {
   offspring: /^\s*offspring\b|^when this creature enters, (?:if its offspring cost was paid, )?create a 1\/1 token copy of it/i,
@@ -480,5 +570,5 @@ function hasFlash(def) { const r = def && def.keywords && def.keywords.has('flas
 /** Is a printed keyword of the card data not really the card's (rdKw[k].notPrinted: a "hexproof from" card's plain hexproof)? */
 function notPrinted(def, k) { const r = def && def.rdKw && def.rdKw[k]; return !!(r && r.notPrinted); }
 
-module.exports = { equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 

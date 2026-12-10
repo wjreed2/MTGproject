@@ -1,0 +1,377 @@
+{
+ "part": "keyword:role and keyword:craft (P40b)",
+ "note": "Reader rows: every catalogue card that makes a Role token (rdKw['role token'].roles[].host, or unread: a parked tail) and every craft card (rdKw.craft: cost and the materials' spec). Run by scripts/sim-part-keyword-p40b-test.js, which also plays both keywords on real cards.",
+ "reader": [
+  {
+   "card": "Not Dead After All",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Royal Treatment",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Monstrous Rage",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Gylwain, Casting Director",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Return Triumphant",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Vantress Transmuter // Croaking Curse",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Cursed Courtier",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Unassuming Sage",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Faunsbane Troll",
+   "kw": "role token",
+   "host": "that"
+  },
+  {
+   "card": "Charming Scoundrel",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Witch's Mark",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Lord Skitter's Blessing",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Ellivere of the Wild Court",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Twisted Fealty",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Spellbook Vendor",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Ferocious Werefox // Guard Change",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "The Witch's Vanity",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Curse of the Werefox",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Syr Armont, the Redeemer",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Gadwick's First Duel",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Shatter the Oath",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Spiteful Hexmage",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Eriette's Whisper",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Splashy Spellcaster",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Redtooth Genealogist",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Living Lectern",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Embereth Veteran",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Charmed Clothier",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Cut In",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Merry Bards",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Diminisher Witch",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Protective Parents",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Besotted Knight // Betroth the Beast",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Conceited Witch // Price of Beauty",
+   "kw": "role token",
+   "host": "target"
+  },
+  {
+   "card": "Asinine Antics",
+   "kw": "role token",
+   "unread": true
+  },
+  {
+   "card": "Twisted Sewer-Witch",
+   "kw": "role token",
+   "unread": true
+  },
+  {
+   "card": "Giant Inheritance",
+   "kw": "role token",
+   "unread": true
+  },
+  {
+   "card": "Become Brutes",
+   "kw": "role token",
+   "unread": true
+  },
+  {
+   "card": "Tithing Blade // Consuming Sepulcher",
+   "kw": "craft",
+   "want": {
+    "cost": "{4}{B}",
+    "n": 1,
+    "orMore": false,
+    "preds": [
+     {
+      "type": "creature"
+     }
+    ]
+   }
+  },
+  {
+   "card": "The Enigma Jewel // Locus of Enlightenment",
+   "kw": "craft",
+   "want": {
+    "n": 4,
+    "orMore": true,
+    "nonland": true,
+    "activated": true
+   }
+  },
+  {
+   "card": "Altar of the Wretched // Wretched Bonemass",
+   "kw": "craft",
+   "want": {
+    "n": 1,
+    "orMore": true,
+    "preds": [
+     {
+      "type": "creature"
+     }
+    ]
+   }
+  },
+  {
+   "card": "Unstable Glyphbridge // Sandswirl Wanderglyph",
+   "kw": "craft"
+  },
+  {
+   "card": "Clay-Fired Bricks // Cosmium Kiln",
+   "kw": "craft",
+   "want": {
+    "cost": "{5}{W}{W}",
+    "n": 1,
+    "preds": [
+     {
+      "type": "artifact"
+     }
+    ]
+   }
+  },
+  {
+   "card": "Braided Net // Braided Quipu",
+   "kw": "craft"
+  },
+  {
+   "card": "Eye of Ojer Taq // Apex Observatory",
+   "kw": "craft",
+   "want": {
+    "n": 2,
+    "share": true
+   }
+  },
+  {
+   "card": "Sunbird Standard // Sunbird Effigy",
+   "kw": "craft"
+  },
+  {
+   "card": "Master's Guide-Mural // Master's Manufactory",
+   "kw": "craft"
+  },
+  {
+   "card": "Ore-Rich Stalactite // Cosmium Catalyst",
+   "kw": "craft",
+   "want": {
+    "n": 4,
+    "orMore": true,
+    "cardsOnly": true,
+    "color": "R",
+    "preds": [
+     {
+      "type": "instant"
+     },
+     {
+      "type": "sorcery"
+     }
+    ]
+   }
+  },
+  {
+   "card": "Dire Flail // Dire Blunderbuss",
+   "kw": "craft"
+  },
+  {
+   "card": "Inverted Iceberg // Iceberg Titan",
+   "kw": "craft"
+  },
+  {
+   "card": "Spring-Loaded Sawblades // Bladewheel Chariot",
+   "kw": "craft"
+  },
+  {
+   "card": "Lodestone Needle // Guidestone Compass",
+   "kw": "craft"
+  },
+  {
+   "card": "Saheeli's Lattice // Mastercraft Raptor",
+   "kw": "craft"
+  },
+  {
+   "card": "Tetzin, Gnome Champion // The Golden-Gear Colossus",
+   "kw": "craft",
+   "want": {
+    "n": 6,
+    "orMore": false,
+    "preds": [
+     {
+      "type": "artifact"
+     }
+    ]
+   }
+  },
+  {
+   "card": "Throne of the Grim Captain // The Grim Captain",
+   "kw": "craft",
+   "want": {
+    "each": [
+     "dinosaur",
+     "merfolk",
+     "pirate",
+     "vampire"
+    ]
+   }
+  },
+  {
+   "card": "Waterlogged Hulk // Watertight Gondola",
+   "kw": "craft",
+   "want": {
+    "preds": [
+     {
+      "sub": "island"
+     }
+    ]
+   }
+  },
+  {
+   "card": "Oteclan Landmark // Oteclan Levitator",
+   "kw": "craft"
+  },
+  {
+   "card": "Paleontologist's Pick-Axe // Dinosaur Headdress",
+   "kw": "craft"
+  },
+  {
+   "card": "Visage of Dread // Dread Osseosaur",
+   "kw": "craft",
+   "want": {
+    "n": 2,
+    "orMore": false,
+    "preds": [
+     {
+      "type": "creature"
+     }
+    ]
+   }
+  },
+  {
+   "card": "Idol of the Deep King // Sovereign's Macuahuitl",
+   "kw": "craft"
+  },
+  {
+   "card": "Jade Seedstones // Jadeheart Attendant",
+   "kw": "craft"
+  },
+  {
+   "card": "Kaslem's Stonetree // Kaslem's Strider",
+   "kw": "craft"
+  }
+ ]
+}
