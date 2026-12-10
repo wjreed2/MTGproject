@@ -1234,6 +1234,7 @@ class Game {
           if (have >= f.need) continue;
           return true;
         }
+        case 'x_le': if ((obj.xPaid || 0) <= f.n) return true; continue;   // Slumbering Trudge (read/restriction.js)
         case 'if_lands': if (this.bf.filter(o => o !== obj && o.def.isLand).length >= f.n) return true; continue;
         case 'player_life': if (this.you.life <= f.n || this.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= f.n)) continue; return true;
         case 'not_your_turn': if (!this.table || this.table.active === this) continue; return true;

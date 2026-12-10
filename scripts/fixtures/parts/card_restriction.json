@@ -2849,6 +2849,14 @@
 "k": "cast_timing",
 "form": "by",
 "how": "read"
+},
+{
+"v": "if X is 2 or less (X as cast: 0 when it was not cast)",
+"card": "Slumbering Trudge",
+"form": "x_le",
+"how": "move",
+"tapped": true,
+"why": "X is 0"
 }
 ]
 }
