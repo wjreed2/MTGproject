@@ -418,7 +418,10 @@ console.log('Typed costs: Saruman (discard an enchantment, instant, or sorcery c
   const me = g[0], op = g[1];
   lands(me, put, 'Plains', 2);
   const yg = put(op, 'Ygra, Eater of All');
-  check('Ygra stays flagged for its other sentence (other creatures are Food: not modelled)', skipsOf(op, 'Ygra, Eater of All').some(r => /Food artifacts/.test(r)), skipsOf(op, 'Ygra, Eater of All'));
+  // "Other creatures are Food artifacts in addition to their other types" (read/change_type.js, layers.js): anyone's, not Ygra
+  { const hg0 = put(me, 'Hill Giant'); me.dirty();
+    check('Ygra: other creatures are Food artifacts in addition to their other types (still Giant creatures); Ygra is not', hg0.def.types.has('artifact') && hg0.def.types.has('creature') && hg0.def.subLc.includes('food') && hg0.def.subLc.includes('giant') && !yg.def.types.has('artifact') && !skipsOf(op, 'Ygra, Eater of All').length, { types: [...hg0.def.types], subs: hg0.def.subLc, skips: skipsOf(op, 'Ygra, Eater of All') });
+    me.move(hg0, 'library'); me.flush(); }
   castAt(me, put, 'Swords to Plowshares', yg);
   check('no Food: Swords countered', alive(yg), yg.zone);
   const { tokenDef } = require('../engine2/sim/cards');

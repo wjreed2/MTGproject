@@ -422,8 +422,8 @@ console.log('Curious Colossus — "…each creature target opponent controls los
   const giant = put(op, 'Hill Giant'), angel = put(op, 'Serra Angel'), wurm = put(op2, 'Craw Wurm');
   me.pilot.chooseOpponent = me.pilot.chooseTargetOpp = (gg, opps) => opps.find(p => p.game === op) || opps[0];
   const cc = put(me, 'Curious Colossus');
-  const hit = [giant, angel].every(o => o.neutered) ? op : wurm.neutered ? op2 : null;
-  check('one target opponent: only that player\'s creatures are changed', !!hit && (hit === op ? !wurm.neutered : ![giant, angel].some(o => o.neutered)), [giant.neutered && 1, angel.neutered && 1, wurm.neutered && 1]);
+  const hit = [giant, angel].every(o => o.blank) ? op : wurm.blank ? op2 : null;
+  check('one target opponent: only that player\'s creatures are changed', !!hit && (hit === op ? !wurm.blank : ![giant, angel].some(o => o.blank)), [giant.neutered && 1, angel.neutered && 1, wurm.neutered && 1]);
   const h = hit || op, mine = h === op ? [giant, angel] : [wurm];
   check('…each becomes a Coward in addition to its other types (still a Giant / Angel)', mine.every(o => F_hasSub(h, o, 'coward') && o.def.subLc.some(x => x !== 'coward' && F_hasSub(h, o, x))), mine.map(o => [o.def.name, F_hasSub(h, o, 'coward')]));
   check('…loses all abilities: Serra Angel has no flying or vigilance', h !== op || (!op.hasKw(angel, 'flying') && !op.hasKw(angel, 'vigilance')));

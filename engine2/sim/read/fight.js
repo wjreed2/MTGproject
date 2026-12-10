@@ -1,0 +1,102 @@
+'use strict';
+// Reader for the part fight (P26b, 10 Dec): who fights whom (701.14), read once when the card is loaded. effects.js OPS.fight
+// reads e.rd only:
+//
+//   who    the creature of the fight's first half:
+//          'self'        this creature ("this creature fights", "~ fights", "it fights" on its own trigger or ability)
+//          'target_own'  "target [Bear / attacking / …] creature you control fights" (a target of its own, chosen first;
+//                        rd.ownWords the words naming it, read by filter.js)
+//          'it'          the creature an earlier effect of the ability acted on ("Target creature you control gets +2/+2. It
+//                        fights …", "Put a +1/+1 counter on target creature you control. Then that creature fights …",
+//                        "Whenever a creature you control enters, you may have it fight …": the event's creature)
+//          'attached'    "enchanted creature fights" / "equipped creature fights" (the host)
+//          'target_any'  "target creature fights another target creature" (Clash of Titans)
+//   vs     the second creature, a target: 'not_yours' ("you don't control"), 'opp' ("an opponent controls"), 'defending'
+//          ("defending player controls"), 'other' ("another target creature": anyone's, not the first), 'other_yours'
+//          ("another target creature you control"), 'token' ("target creature token"), 'any' ("target creature")
+//   upTo   "up to one target creature" (none may be chosen)
+//   may    "you may have it fight"
+//   mutual 'fight' (each deals damage equal to its power to the other at once, 701.14b) | 'mutual' ("~ deals damage equal
+//          to its power to target creature. That creature deals damage equal to its power to ~", Predatory Urge: the same
+//          two damage events)
+//   unread the words, when not understood (the handler records a gap and does nothing)
+
+const { lc } = require('./clauses');
+
+const SELFW = "(?:this creature|~|it|he|she|they)";
+const VS = [
+  [/^target creature you don'?t control$/, 'not_yours'],
+  [/^target creature an opponent controls$/, 'opp'],
+  [/^target creature defending player controls$/, 'defending'],
+  [/^another target creature$/, 'other'],
+  [/^(?:one )?other target creature$/, 'other'],
+  [/^another target creature you control$/, 'other_yours'],
+  [/^target creature token$/, 'token'],
+  [/^target creature$/, 'any'],
+];
+
+function vsOf(w) {
+  let up = false;
+  w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
+  if (/^up to one other target creature$/.test(w)) return { vs: 'other', upTo: true };
+  for (const [re, k] of VS) if (re.test(w)) return { vs: k, upTo: up };
+  return null;
+}
+
+// The fight sentence of the ability: its own words, else the ability's one sentence with "fight".
+function wordsOf(e, a, def) {
+  const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
+  const norm = s => { let t = lc(s); if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); };
+  const own = norm(e.text).replace(/\.$/, '');
+  if (own && /\bfights?\b|\bfight\b/.test(own) && !/^fights\b/.test(own)) return own;
+  const ss = norm(a && a.text).split(/(?<=\.)\s+|\n|\s*•\s*/).map(s => s.replace(/\.$/, '').trim())
+    .map(s => s.replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove)\b/.test(m) ? '' : m)).replace(/^[a-z!' ]+ — /, '').replace(/^[ivx]+(?:, [ivx]+)* — /, ''))
+    .filter(s => /\bfights?\b|\bfight\b/.test(s));
+  return ss.length === 1 ? ss[0] : own.replace(/^fights\b/, 'it fights');
+}
+
+function readWords(s) {
+  let m;
+  s = s.replace(/^[a-z!' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b.*?, (?=(?:if [^,]*, )?(?:you may have |then )?(?:this creature|~|it|he|she|they|that creature|target|enchanted|equipped|up to)\b)/, '').replace(/^if [^,]*, /, '').replace(/^when you do, /, '').replace(/^then /, '').replace(/^and fights\b/, 'it fights').trim();
+  // "X deals damage equal to its power to target creature. That creature deals damage equal to its power to X"
+  // (filed whole as one fight by the data: both directions; Predatory Urge, Karplusan Yeti)
+  if ((m = /^(this creature|~|enchanted creature) deals damage equal to its power to (another target creature|target creature(?: you don'?t control| an opponent controls)?)\. that creature deals damage equal to its power to (?:this creature|~|that creature|enchanted creature)$/.exec(s))) {
+    const v = vsOf(m[2]); if (!v) return null;
+    return Object.assign({ who: m[1] === 'enchanted creature' ? 'attached' : 'self', mutual: 'mutual' }, v);
+  }
+  let may = false;
+  if ((m = /^you may have (.+?) fight (.+)$/.exec(s))) { may = true; s = m[1] + ' fights ' + m[2]; }
+  if (!(m = /^(.+?) fights? (.+)$/.exec(s))) return null;
+  const head = m[1], v = vsOf(m[2]);
+  if (!v) return null;
+  let who = null, ownWords = null;
+  if (new RegExp('^' + SELFW + '$').test(head)) who = /^(?:it|he|she|they)$/.test(head) ? 'it' : 'self';
+  else if (/^that creature$/.test(head)) who = 'it';
+  else if (/^(?:enchanted|equipped) creature$/.test(head)) who = 'attached';
+  else if ((m = /^target ((?:[a-z]+ )*?)(?:creature )?you control( with a \+1\/\+1 counter on it)?$/.exec(head))) { who = 'target_own'; ownWords = (m[1] + (m[2] || '')).trim() || null; }
+  else if (/^target creature$/.test(head) && v.vs === 'other') { who = 'target_any'; }
+  if (!who) return null;
+  return Object.assign({ who, mutual: 'fight', may }, ownWords ? { ownWords } : {}, v);
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'fight') return null;
+  const s = wordsOf(e, a, def);
+  const key = s + '|' + ((def && def.name) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function parse(def) {
+  if (!def) return def;
+  const { listOf } = require('./clauses');
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects, [])) if (e.op === 'fight') read(e, a, def);
+  }
+  return def;
+}
+module.exports = { read, parse, readWords, wordsOf };

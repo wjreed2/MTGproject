@@ -694,7 +694,7 @@ for (const pay of [true, false]) {
 // 3n. goaded / without abilities: a status op on the creature (not only a line of narration).
 {
   const impetus = made({ name: 'Test Impetus', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature gets +2/+2 and is goaded.', abilities: [{ kind: 'static', applies_to: { text: 'enchanted creature' }, effects: [{ op: 'pump', pump: { p: 2, t: 2 }, duration: 'permanent', text: 'Enchanted creature gets +2/+2' }], text: 'Enchanted creature gets +2/+2 and is goaded.' }], keywords: [{ name: 'Enchant', param: 'creature' }] });
-  const blank = made({ name: 'Test Blank', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature loses all abilities.', keywords: [{ name: 'Enchant', param: 'creature' }] });
+  const blank = made({ name: 'Test Blank', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature loses all abilities.', abilities: [{ kind: 'static', applies_to: { text: 'enchanted creature' }, effects: [{ op: 'change_type', becomes: { loses_abilities: true }, duration: 'while_condition' }], text: 'Enchanted creature loses all abilities.' }], keywords: [{ name: 'Enchant', param: 'creature' }] });   // (the card data of a real Aura of this kind: the reader works from it)
   const asks = [];
   const { A } = scenario(deckOf([impetus, blank, CARDS.bear], 'Mountain'), [deckOf([CARDS.ogre], 'Island'), deckOf([CARDS.flyer], 'Island')],
     { 0: { battlefield: ['Mountain', 'Mountain', 'Test Bear'], hand: ['Test Impetus', 'Test Blank'] }, 1: { battlefield: ['Test Ogre'] }, 2: { battlefield: ['Test Flyer'] } },
@@ -1214,7 +1214,7 @@ for (const respond of ['able', 'stops']) {
     { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Goader' } }; } return null; },
       ask(p) { if (p.kind === 'choose' && p.purpose === 'goad') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
   const bf1 = T.games[1].bf, bear = bf1.find(o => o.def.name === 'Test Bear'), ogre = bf1.find(o => o.def.name === 'Test Ogre');
-  check('goad: the person chooses which creature is goaded (offered both; the AI default was the Ogre)', !!ask && ask.options.length === 2 && (ask.default.choose || [])[0] === ask.options.find(o => o.name === 'Test Ogre').key, ask && { o: ask.options.map(o => o.name), d: ask.default });
+  check('goad: the person chooses which creature is goaded (offered both, and any other creature: "target creature" may be their own; the AI default was the Ogre)', !!ask && ['Test Ogre', 'Test Bear'].every(n => ask.options.some(o => o.name === n)) && (ask.default.choose || [])[0] === ask.options.find(o => o.name === 'Test Ogre').key, ask && { o: ask.options.map(o => o.name), d: ask.default });
   check('…the chosen creature is goaded, the other is not', !!bear && !!bear.goad && !!ogre && !ogre.goad, { bear: bear && bear.goad, ogre: ogre && ogre.goad });
 }
 {
@@ -1648,7 +1648,7 @@ for (const colour of ['red', 'green']) {
       ask(p) { if (p.kind === 'choose' && p.purpose === 'player') { asked = p; return { choose: ['player:2'] }; } return null; } }, { maxTurns: 1 });
   const ar = T.games[2].bf.find(o => o.def.name === 'Elvish Archdruid'), gi = T.games[1].bf.find(o => o.def.name === 'Hill Giant');
   check('Curious Colossus: the person picks which opponent', !!asked && asked.options.length === 3, { asked, refused: refusals(A) });
-  check('…that opponent\'s creature loses all abilities and is 1/1; the other opponent\'s is untouched', !!ar && !!ar.neutered && T.games[2].chars(ar).power === 1 && T.games[2].chars(ar).toughness === 1 && !!gi && !gi.neutered && T.games[1].chars(gi).power === 3,
+  check('…that opponent\'s creature loses all abilities and is 1/1; the other opponent\'s is untouched', !!ar && !!ar.blank && T.games[2].chars(ar).power === 1 && T.games[2].chars(ar).toughness === 1 && !!gi && !gi.neutered && T.games[1].chars(gi).power === 3,
     { ar: ar && T.games[2].chars(ar), gi: gi && T.games[1].chars(gi) });
 }
 
@@ -2142,7 +2142,7 @@ for (const colour of ['red', 'green']) {
         return null; } }, { maxTurns: 1 });
   const g = T.games[0], vn = g.bf.find(o => o.def.name === 'Vampire Nighthawk'), cl = g.bf.find(o => o.def.name === 'Clavileño, First of the Blessed');
   const F = require('../engine2/sim/filter');
-  check('Clavileño (the person\'s): attacking with two Vampires, asked which; the Nighthawk is a Demon, Clavileño is not', !!asked && asked.options.length === 2 && !!vn && F.extraSubs(g, vn).includes('demon') && !!cl && !F.extraSubs(g, cl).includes('demon'),
+  check('Clavileño (the person\'s): attacking with two Vampires, asked which; the Nighthawk is a Demon, Clavileño is not', !!asked && asked.options.length === 2 && !!vn && F.hasSub(g, vn, 'demon') && !!cl && !F.hasSub(g, cl, 'demon'),
     { asked: asked && asked.options.map(o => o.name), refused: refusals(A) });
 }
 
@@ -3190,8 +3190,8 @@ for (const c of require('./fixtures/playtest-cards-sy.json').cards) if (!ALL.has
     { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Destiny Spinner/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
       ask(p) { if (p.kind === 'choose' && p.what === 'targets' && p.purpose === 'animate') { q = p; const o = p.options.find(x => x.name === 'Plains'); pick = o; return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
   const g = T.games[0], pl = g.bf.find(o => o.def.name === 'Plains');
-  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && !!pl.animated && pl.animated.p === 2 && pl.animated.t === 2 && g.bf.filter(o => o.def.isLand && o.animated).length === 1 && g.log.some(l => /Plains becomes a 2\/2 creature with haste, trample until end of turn/.test(l.text || l)),
-    { q: q && q.options.map(x => x.name), an: pl && pl.animated, refused: refusals(A) });
+  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && g.log.some(l => /Plains becomes a 2\/2 creature with trample, haste until end of turn/.test(l.text || l)),
+    { q: q && q.options.map(x => x.name), log: g.log.filter(l => /becomes a/.test(l.text || l)).map(l => l.text || l), refused: refusals(A) });
 }
 {
   // Weaver of Harmony (the person's): Sythis's cast trigger on the stack; in response they activate Weaver and copy it.

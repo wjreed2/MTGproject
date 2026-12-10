@@ -351,6 +351,8 @@ function readByPrinted(e, a, def) {
     if (r.combatUnprev && /combat damage that would be dealt by creatures you control can'?t be prevented/.test(t)) return true;
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
   }
+  // P44b: the same words read as the card's own blocking rule (def.restrictions, Table#cardBlockWhy)
+  if (def && (def.restrictions || []).some(r => (r.kind === 'cant_block' || r.kind === 'cant_be_blocked') && r.rd && !r.rd.unread && r.text && t.includes(lc(r.text).replace(/\.$/, '')))) return true;
   if (e.restriction_kind === 'spend_only' || /spend this mana only|can'?t be spent/.test(t)) return true;   // Game#sources reads spendOnly (mana)
   if (/isn'?t a creature/.test(t) && def && def.notCreatureWhile) return true;                                 // a god's devotion clause: Game#isCreature
   return false;
@@ -442,15 +444,19 @@ function printed(def) {
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
   // Only the restrictions that are this permanent's own "enters tapped" (P44 cardRead): not a lock on others' permanents, not an
   // effect's or a keyword reminder's words the data also filed as the card's rule (Frontier Guide, Turncoat Kunoichi, Narfi).
+  const hasK = k => (def.restrictions || []).some(r => r.kind === k);
   const et = (def.restrictions || []).filter(r => r.kind === 'enters_tapped' && cardRead(r, def).self).map(r => r.text);
   if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
   return {
     locks: locksIn(staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')),
-    cantBlockSelf: /can'?t block\b/i.test(text) && !/can'?t block (creatures|more)/i.test(text),
-    unblockableSelf: !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(text),          // a leveler's is a level-gated keyword (k7e.js)
-    blockedPowerLe: pw ? +pw[1] : null,
-    blockOnlyFliers: new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
+    // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
+    // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
+    // was read as never blocking: Goblin Goon, Felhide Brawler).
+    cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(text) && !/can'?t block (creatures|more)/i.test(text),
+    unblockableSelf: !hasK('cant_be_blocked') && !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(text),          // a leveler's is a level-gated keyword (k7e.js)
+    blockedPowerLe: pw && !hasK('cant_be_blocked') ? +pw[1] : null,
+    blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
     cowards: /cowards can'?t block warriors/i.test(text),
     sidar: /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i.test(text),
     // "This spell can't be countered." / "<its name> can't be countered." — the card itself (Hexing Squelcher has both this and the next).
@@ -565,9 +571,146 @@ function timingCard(r, def) {
   }
   return { timing: null, unread: text };
 }
+// ── blocking: cant_block / cant_be_blocked (P44b) ─────────────────────────────────────────────────────────────────
+// One entry is read into fields Table#cardBlockWhy (each blocker / attacker pair, 509.1b) and Table#blockSetWhy /
+// Table#blockAllWhy (the whole declaration, 509.1c) decide from:
+//   blk  rules on the BLOCKER this card is: { who: 'self' | 'enchanted', never, only: spec (it can block only attackers
+//        that fit), not: spec (it can't block attackers that fit), alone, others: N (at least N other creatures must also
+//        block), greater: true (a creature with greater power must also block), when: cond }
+//   att  rules on the ATTACKER this card is: { who, never, not: spec (blockers that fit can't block it), only: spec (only
+//        blockers that fit can), min: N, max: N, when: cond }
+// spec = { any: [quality …] } (a blocker / attacker fits if it has any one), quality = { kw } | { colour } | { type } |
+//   { sub } | { token } | { legendary } | { power: ['>=' | '<=', N] } | { toughness: ['>=', N] } | { powerVs: '>' | '<' }
+//   (compared with the restricted creature's power) | { all: [quality …] }.
+// cond (on: true: "unless"/"as long as"/"if" switches it on, unless switches it off) = { on, branch: '<if words>' (read by
+// read/branch.js, decided by filter.condition for the card's controller) | defCtl: { n, type, untapped, snow } (defending
+// player controls …) | more: 'creature' | 'land' (you control more of them than the attacking player) | enchanted | equipped
+// | powerLe: N (its own power) }.
+const QUAL_WORD = [
+  [/^creatures with power (\w+) or (greater|less)$/, m => ({ power: [m[2] === 'greater' ? '>=' : '<=', numW(m[1])] })],
+  [/^creatures with toughness (\w+) or greater$/, m => ({ toughness: ['>=', numW(m[1])] })],
+  [/^creatures with greater power$/, () => ({ powerVs: '>' })],
+  [/^creatures with power greater than (?:this creature|~)'s power$/, () => ({ powerVs: '>' })],
+  [/^creatures with (flying|reach|horsemanship|defender|haste)$/, m => ({ kw: m[1] })],
+  [/^non-(wall|human) creatures$/, m => ({ nonSub: m[1] })],
+  [/^creature tokens$|^tokens$/, () => ({ token: true })],
+  [/^legendary creatures$/, () => ({ legendary: true })],
+  [/^(artifact|enchantment) creatures$/, m => ({ type: m[1] })],
+  [/^(white|blue|black|red|green) creatures$/, m => ({ colour: COLW[m[1]] })],
+  [/^(white|blue|black|red|green) creatures with power (\w+) or greater$/, m => ({ all: [{ colour: COLW[m[1]] }, { power: ['>=', numW(m[2])] }] })],
+  [/^(walls|humans|dinosaurs|saprolings|oxen|glimmers|knights|rogues|eldrazi scions|goblins|zombies)$/, m => ({ sub: m[1] === 'oxen' ? 'ox' : m[1] === 'eldrazi scions' ? 'scion' : m[1].replace(/s$/, '') })],
+];
+function numW(w) { return NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : NaN; }
+/** "creatures with flying or reach", "artifact creatures and/or white creatures", "knights or walls": a spec, or null. */
+function specOf(words) {
+  const w = lc(words).trim();
+  const one = x => { for (const [re, f] of QUAL_WORD) { const m = re.exec(x.trim()); if (m) { const q = f(m); return Object.values(q).some(v => Number.isNaN(v) || (Array.isArray(v) && Number.isNaN(v[1]))) ? null : q; } } return null; };
+  let q = one(w); if (q) return { any: [q] };
+  // "creatures with flying or reach" / "walls and/or creatures with flying" / "black and/or red creatures" / "knights or walls"
+  let m = /^creatures with (\w+) or (\w+)$/.exec(w); if (m) { const a = one('creatures with ' + m[1]), b = one('creatures with ' + m[2]); return a && b ? { any: [a, b] } : null; }
+  m = /^(white|blue|black|red|green) and\/or (white|blue|black|red|green) creatures$/.exec(w); if (m) return { any: [{ colour: COLW[m[1]] }, { colour: COLW[m[2]] }] };
+  const parts = w.split(/ and\/or | or /);
+  if (parts.length === 2) { const a = one(parts[0]), b = one(parts[1]); if (a && b) return { any: [a, b] }; }
+  return null;
+}
+/** The switch: "unless …" / "as long as …" / "if …" words into a cond, or { unread }. */
+function condOf(w, on) {
+  w = w.trim(); let m;
+  if ((m = /^defending player controls (an?|one|two|three|four|five) (or more )?(untapped )?(snow )?(artifact|enchantment|land|creature)s?$/.exec(w))) return { on, defCtl: { n: m[1] === 'a' || m[1] === 'an' ? 1 : NUM[m[1]], type: m[5], untapped: !!m[3], snow: !!m[4] } };
+  if ((m = /^you control more (creatures|lands) than (?:attacking|defending) player$/.exec(w))) return { on, more: m[1].replace(/s$/, '') };
+  if (/^(?:it'?s|it is) enchanted$/.test(w)) return { on, enchanted: true };
+  if (/^(?:it'?s|it is) equipped$/.test(w)) return { on, equipped: true };
+  if ((m = /^(?:her|his|its) power is (\w+) or less$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, powerLe: numW(m[1]) };
+  const B = require('./branch'), c = { text: 'if ' + w.replace(/^there are/, 'there are') };
+  if (B.isRead(c) && B.read(c).k !== 'text') return { on, branch: c.text };
+  return { unread: w };
+}
+const SUBJ = '(?:this creature|~|it|enchanted creature)';
+function cleanBlk(r, def) {
+  // An ability word ("Descend 8 —", "Titanic —") goes first; then the card's name, or the first word of it ("Gollum can't
+  // block" on Gollum the Abandoned), is ~.
+  const t = lc(r.text).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
+  const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
+  const s = selfWords(t, def);
+  return first && s.indexOf(first + ' can') === 0 ? '~' + s.slice(first.length) : s;
+}
+function blkCard(r, def) {
+  const t = cleanBlk(r, def); let m;
+  const who = /^enchanted creature\b/.test(t) ? 'enchanted' : 'self';
+  const S = new RegExp('^' + SUBJ + ' ');
+  if (!S.test(t) && !/^creatures with power less than/.test(t)) {
+    // Sidar Kondo's lock (def.rdr.sidar, Table#canBlock): read with the table-wide rules.
+    if (/^creatures your opponents control without flying or reach can'?t block creatures with power 2 or less$/.test(t)) return { form: 'by', by: 'lock' };
+    return { unread: r.text };
+  }
+  const body = t.replace(S, '');
+  // Den Protector: "Creatures with power less than this creature's power can't block it." (a rule on it as the attacker)
+  if (/^creatures with power less than (?:this creature|~)'s power can'?t block it$/.test(t)) return { form: 'att', att: { who, not: { any: [{ powerVs: '<' }] } } };
+  if (/^can'?t (?:attack or )?block$/.test(body) || /^can'?t block and can'?t be blocked$/.test(body)) return { form: 'never', blk: { who, never: true } };
+  if ((m = /^can block only (creatures with flying)$/.exec(body))) return { form: 'only', blk: { who, only: specOf(m[1]) } };
+  if ((m = /^can'?t block or be blocked by (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', blk: { who, not: s } } : { unread: r.text }; }
+  if ((m = /^can'?t (?:attack or )?block alone$/.exec(body))) return { form: 'alone', blk: { who, alone: true } };
+  if (/^can'?t block unless at least two other creatures block$/.test(body)) return { form: 'others', blk: { who, others: 2 } };
+  if (/^can'?t block unless a creature with greater power also blocks$/.test(body)) return { form: 'greater', blk: { who, greater: true } };
+  if ((m = /^can'?t (?:attack or )?block (unless|if) (.+)$/.exec(body))) {
+    const c = condOf(m[2], m[1] === 'if');
+    return c.unread ? { unread: r.text } : { form: 'cond', blk: { who, never: true, when: c } };
+  }
+  if ((m = /^can'?t block (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', blk: { who, not: s } } : { unread: r.text }; }
+  return { unread: r.text };
+}
+function attCard(r, def) {
+  const t = cleanBlk(r, def); let m;
+  const who = /^enchanted creature\b/.test(t) ? 'enchanted' : 'self';
+  // A landwalk filed as a restriction: the keyword's own part (Table#canBlock reads the keyword).
+  if (/^(?:snow |nonbasic |legendary )?(?:land|island|swamp|forest|mountain|plains|desert)walk$/.test(t)) return { form: 'by', by: 'keyword' };
+  if (/^can'?t be blocked$/.test(t)) return { form: 'never', att: { who, never: true } };
+  if (!new RegExp('^' + SUBJ + ' ').test(t)) {
+    if (/^creatures with power less than (?:this creature|~)'s power can'?t block it$/.test(t)) return { form: 'not', att: { who, not: { any: [{ powerVs: '<' }] } } };
+    return { unread: r.text };
+  }
+  let body = t.replace(new RegExp('^' + SUBJ + ' '), ''), when = null;
+  if (/^can'?t block and can'?t be blocked$/.test(body)) return { form: 'never', att: { who, never: true } };
+  if ((m = /^can'?t block or be blocked by (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', att: { who, not: s } } : { unread: r.text }; }
+  if ((m = /^(can'?t be blocked(?: by [^,]+?| except by [^,]+?)?) (as long as|if|unless) (.+)$/.exec(body))) {
+    const c = condOf(m[3], m[2] !== 'unless'); if (c.unread) return { unread: r.text };
+    when = c; body = m[1];
+  }
+  let out = null;
+  if (/^can'?t be blocked$/.test(body)) out = { form: 'never', att: { who, never: true } };
+  else if ((m = /^can'?t be blocked except by (\w+) or more creatures$/.exec(body)) && !Number.isNaN(numW(m[1]))) out = { form: 'min', att: { who, min: numW(m[1]) } };
+  else if ((m = /^can'?t be blocked by more than (\w+) creatures?$/.exec(body)) && !Number.isNaN(numW(m[1]))) out = { form: 'max', att: { who, max: numW(m[1]) } };
+  else if ((m = /^can'?t be blocked except by (.+)$/.exec(body))) { const s = specOf(m[1]); if (s) out = { form: 'only', att: { who, only: s } }; }
+  else if ((m = /^can'?t be blocked by (.+)$/.exec(body))) { const s = specOf(m[1]); if (s) out = { form: 'not', att: { who, not: s } }; }
+  if (!out) return { unread: r.text };
+  if (when) { out.att.when = when; out.form += '+cond'; }
+  return out;
+}
+/** Does a creature fit a spec (blocker or attacker; `vs` the restricted creature, for powerVs)? Fields only. */
+function fitsSpec(spec, g, o, vg, vs) {
+  const F = require('../filter');
+  const q1 = q => {
+    if (q.all) return q.all.every(q1);
+    const ch = g.chars(o);
+    if (q.kw) return ch.keywords.has(q.kw);
+    if (q.colour) return (o.def.colors || []).includes(q.colour);
+    if (q.type) return g.isCreature(o) && (o.def.types.has(q.type));
+    if (q.sub) return F.hasSub(g, o, q.sub);
+    if (q.nonSub) return !F.hasSub(g, o, q.nonSub);
+    if (q.token) return !!o.isToken;
+    if (q.legendary) return o.def.supertypes && o.def.supertypes.has('legendary');
+    if (q.power) return q.power[0] === '>=' ? ch.power >= q.power[1] : ch.power <= q.power[1];
+    if (q.toughness) return ch.toughness >= q.toughness[1];
+    if (q.powerVs) { const p = vg.chars(vs).power; return q.powerVs === '>' ? ch.power > p : ch.power < p; }
+    return false;
+  };
+  return spec.any.some(q1);
+}
 const CARD_READ = {
   enters_tapped: etCard,
   cant_be_countered: uncCard,
+  cant_block: blkCard,
+  cant_be_blocked: attCard,
   // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
   cast_timing: timingCard,
 };
@@ -613,4 +756,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { cardRead, CARD_READ, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
