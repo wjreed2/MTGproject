@@ -102,6 +102,15 @@ console.log('reading check');
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
 }
 {
+  console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };
+  const plain = { name: 'Test Kami', keywords: new Map([['soulshift', '3']]), text: 'Soulshift 3 (When this creature dies, you may return target Spirit card with mana value 3 or less from your graveyard to your hand.)', abilities: [] };
+  check('soulshift X is words:keyword:soulshift', L.partsOf(odd).has('words:keyword:soulshift'), [...L.partsOf(odd)]);
+  check('soulshift 3 is plain keyword:soulshift', !L.partsOf(plain).has('words:keyword:soulshift') && L.partsOf(plain).has('keyword:soulshift'), [...L.partsOf(plain)]);
+  check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
+}
+{
   console.log('a card-level restriction whose words read/restriction.js leaves unread keeps the card out of verified (P44)');
   const L = require('./playtest-card-lock');
   const kw = new Map();

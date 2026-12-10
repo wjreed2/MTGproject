@@ -23,6 +23,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
   'level up',   // K7e: k7e.js
+  'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
@@ -799,7 +800,7 @@ const KW_TRIG_RECS = new Map();
 function keywordTriggerRecs(k, param) {
   const key = k + '|' + (param == null ? '' : param);
   if (!KW_TRIG_RECS.has(key)) {
-    const stub = { name: k, text: '', keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
+    const stub = { name: k, text: '', kwStub: true, keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
     keywordTriggers(stub);
     for (const r of stub.triggers) r.granted = true;
     KW_TRIG_RECS.set(key, stub.triggers);
@@ -892,6 +893,55 @@ function keywordTriggers(def) {
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
     if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+  // P39: soulshift, renown, fading run from read/keyword.js's fields (rd.param, rd.n); the card data's own copies go.
+  const RK = require('./read/keyword');
+  RK.renownTriggers(def);
+  const dropKw = re => { for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim())); };
+  // Soulshift N (702.46a): "When this creature dies, you may return target Spirit card with mana value N or less from your
+  // graveyard to your hand." One trigger per instance (702.46b); the return is read/reanimate.js's (a target, chosen as it goes
+  // on the stack; none legal: not put on the stack, 603.3d).
+  if (kw.has('soulshift')) {
+    dropKw(/^soulshift\b/i);
+    const r = RK.kw(def, 'soulshift');
+    if (r) for (let i = 0; i < r.n; i++) {
+      const words = `you may return target Spirit card with mana value ${r.param} or less from your graveyard to your hand`;
+      def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
+        effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', text: words,
+          target: { who: 'you', object: { sub: ['Spirit'], controller: 'you', zone: 'graveyard', mv_cmp: { op: '<=', n: r.param } }, n_targets: 1 } }],
+        text: `Soulshift ${r.param} (When this creature dies, ${words}.)` }, idx: idx++, keyword: true, soulshift: r.param });
+    }
+  }
+  // Renown N (702.112a): "When this creature deals combat damage to a player, if it isn't renowned, put N +1/+1 counters on
+  // it and it becomes renowned." An intervening if (603.4): checked as it triggers and as it resolves. A new object is not
+  // renowned (Game#move, 400.7). Granted renown (Aragorn) comes here too (Game#kwTrigRecs).
+  if (kw.has('renown')) {
+    dropKw(/^renown\b/i);
+    const r = RK.kw(def, 'renown');
+    if (r) for (let i = 0; i < r.n; i++) {
+      const fresh = (g, ctx) => !!ctx.src && ctx.src.zone === 'battlefield' && !ctx.src.renowned && !!(ctx.evt && ctx.evt.opp);
+      def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' }, effects: [], text: 'Renown ' + r.param },
+        idx: idx++, keyword: true, check: fresh, run: (g, ctx) => {
+          const s = ctx.src; if (!fresh(g, ctx) || (s.home || g) !== g) return;
+          g.addCounter(s, '+1/+1', r.param); s.renowned = true; g.dirty();
+          g.note(`    renown ${r.param}: ${s.def.name} becomes renowned`);
+          g.emit('becomes_renowned', { obj: s, controller: 'you' });
+        } });
+    }
+  }
+  // Fading N (702.32a): "This permanent enters with N fade counters on it" and "At the beginning of your upkeep, remove a fade
+  // counter from this permanent. If you can't, sacrifice the permanent."
+  if (kw.has('fading')) {
+    dropKw(/^fading\b/i);
+    const r = RK.kw(def, 'fading');
+    if (r) {
+      def.entersWith = Object.assign({}, def.entersWith || {}, { fade: r.param * r.n });
+      for (let i = 0; i < r.n; i++) add('upkeep', null, 'Fading', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
+        const s = ctx.src; if (s.zone !== 'battlefield') return;
+        if (((s.counters || {}).fade || 0) > 0) { g.addCounter(s, 'fade', -1); g.note(`    fading: a fade counter comes off ${s.def.name} (${(s.counters || {}).fade || 0} left)`); }
+        else { g.note(`    fading: no fade counter to remove; ${s.def.name} is sacrificed`); g.sacrifice(s); }
+      });
+    }
+  }
   if (kw.has('vanishing')) {
     def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
     add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {
