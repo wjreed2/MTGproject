@@ -4755,13 +4755,44 @@ const OPS = {
     const rd = e.rd || RRD.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'roll_die: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
-    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage' / 'planar_advantage': replacements the rolls read (def.diceAdvantage / def.planarAdvantage)
-    const rolls = rollDiceN(g, rd.n, rd.sides, ctx);
+    // Squid Fire Knight: that player's next roll this turn is one die more, and this player ignores one (rollDiceN reads it)
+    if (rd.form === 'next_extra') {
+      const tg = pickGame(g, chosenPlayer(g, e, ctx));
+      if (ctx.announcing || !tg) return false;
+      tg.nextDiceExtra = { key: g.table ? g.table.turnId() : g.turnKey, by: g, src: ctx.src && ctx.src.def.name };
+      g.note(`    the next time ${tg.name} would roll dice this turn, they roll one more and ${g.name} ignores one`);
+      return true;
+    }
+    // Chaos Dragon: each player rolls; the opponents with the highest result can't be attacked by it this combat (Game#defenderFor)
+    if (rd.form === 'each') {
+      if (ctx.announcing) return false;
+      const who = g.table ? g.table.games.filter(x => !x.dead && !x.eliminated) : [g];
+      const res = who.map(x => [x, Math.max(...rollDiceN(x, 1, rd.sides, {}))]), top = Math.max(...res.map(x => x[1]));
+      ctx.oppHighest = res.filter(([x, v]) => x !== g && v === top).map(([x]) => x);
+      if (ctx.oppHighest.length && ctx.src && ctx.src.zone === 'battlefield') {
+        ctx.src.attackBan = { key: g.turnKey, games: ctx.oppHighest };
+        g.note(`    ${ctx.src.def.name} can't attack ${ctx.oppHighest.map(x => x.name).join(', ')} this combat (highest result)`);
+      }
+      if (ctx.next && ctx.next.op === 'restriction') ctx.skipNext = true;   // "…can't attack those players": done here
+      return true;
+    }
+    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage' / 'planar_advantage' / 'reroll' / 'adjust': what the rolls read (def.diceAdvantage, def.planarAdvantage, def.diceReroll, def.diceAdjust)
+    const rolls = rollDiceN(g, rd.n, rd.sides, ctx, rd.table);
     const kept = rd.keep === 'high' ? [Math.max(...rolls)] : rolls;
     if (rd.keep) { ctx.dice = kept; if (rd.sides === 20) ctx.d20 = kept[0]; g.note(`    kept ${kept[0]}`); }
+    let r = kept.length ? Math.max(...kept) : 0;
+    // "and add …" / "and subtract …" (706.2: the result is the roll changed): Wyll's Reversal, Gale's Redirection, The Deck of Many Things
+    if (rd.mod) {
+      const w = rd.mod.what, thatObj = () => { const x = (ctx.last || [])[0] || (ctx.picked ? [...ctx.picked.values()].flat()[0] : null); return x && (x.obj || x); };
+      const k = w === 'max_power' ? Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power)) : w === 'hand' ? g.you.hand.length : w === 'that_mv' ? ((thatObj() && thatObj().def && thatObj().def.mv) || 0) : 0;
+      r += rd.mod.sign * k;
+      g.note(`    result ${r} (${rd.mod.sign > 0 ? '+' : '-'}${k})`);
+    }
+    r = adjustDie(g, r, rd.table);
+    ctx.dieResult = r;
+    if (rd.mod && rd.sides === 20) ctx.d20 = r;
     if (!rd.table) return true;                 // the result is read by what follows ("equal to the result")
-    const r = kept.length ? Math.max(...kept) : 0;
-    const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= hi);
+    const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= (hi == null ? Infinity : hi));
     if (i < 0) return true;
     run(g, e.modes.options[i], ctx);
     return true;
@@ -5094,12 +5125,27 @@ function rollDice(g, m, ctx) {
   if (m[3] && /treasure/i.test(m[3])) n += ctx.treasureMana || 0;
   return rollDiceN(g, n, SIDES[m[2].toLowerCase()] || 6, ctx);
 }
-function rollDiceN(g, n, sides, ctx) {
+function rollDiceN(g, n, sides, ctx, table) {
   // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
   const extra = g.bf.some(o => !o.neutered && o.def.diceAdvantage) ? 1 : 0;   // read/roll_die.js 'advantage'
+  // Squid Fire Knight (read/roll_die.js 'next_extra'): one die more this once; its controller ignores one (the highest, unless it is their own roll)
+  const nx = g.nextDiceExtra && g.nextDiceExtra.key === (g.table ? g.table.turnId() : g.turnKey) ? g.nextDiceExtra : null;
+  if (nx) g.nextDiceExtra = null;
   let rolls = [];
-  for (let i = 0; i < n + extra; i++) rolls.push(1 + Math.floor(g.rng() * sides));
+  for (let i = 0; i < n + extra + (nx ? 1 : 0); i++) rolls.push(1 + Math.floor(g.rng() * sides));
   if (extra) { rolls.sort((a, b) => a - b); rolls = rolls.slice(1); }
+  if (nx) { rolls.sort((a, b) => a - b); const gone = nx.by === g ? rolls.shift() : rolls.pop(); g.note(`    ${nx.by.name} ignores a roll of ${gone} (${nx.src || 'one more die'})`); }
+  // Monitor Monitor (read/roll_die.js 'reroll'): once each turn, pay {1} to reroll the dice that came up low
+  const mm = g.bf.find(o => !o.neutered && o.def.diceReroll && (!o.used || o.used.reroll !== g.turnKey));
+  const low = rolls.map((r, i) => (table ? table.findIndex(([lo, hi]) => r >= lo && r <= (hi == null ? Infinity : hi)) < table.length - 1 : r <= sides / 2) ? i : -1).filter(i => i >= 0);
+  if (mm && low.length && rolls.length) {
+    const plan = g.planPay(parseCost('{1}'));
+    if (plan && (!g.pilot.chooseMayPay || !g.isHuman || g.pilot.chooseMayPay(g, ctx, { mana: '{1}', life: 0 }))) {
+      g.pay(plan); (mm.used = mm.used || {}).reroll = g.turnKey;
+      g.note(`    ${mm.def.name}: pays {1} and rerolls ${low.map(i => rolls[i]).join(', ')}`);
+      for (const i of low) rolls[i] = 1 + Math.floor(g.rng() * sides);
+    }
+  }
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
@@ -5107,6 +5153,17 @@ function rollDiceN(g, n, sides, ctx) {
   return rolls;
 }
 
+/** Xenosquirrels (read/roll_die.js 'adjust'): after a roll it may remove a +1/+1 counter to make the result 1 more or less; the AI does when
+ *  that moves the result up a row of the table. */
+function adjustDie(g, r, table) {
+  if (!table) return r;
+  const row = v => table.findIndex(([lo, hi]) => v >= lo && v <= (hi == null ? Infinity : hi));
+  const x = g.bf.find(o => !o.neutered && o.def.diceAdjust && ((o.counters || {})['+1/+1'] || 0) > 0);
+  if (!x || row(r + 1) <= row(r) || row(r + 1) < 0) return r;
+  x.counters['+1/+1']--; g.dirty();
+  g.note(`    ${x.def.name}: removes a +1/+1 counter, the result becomes ${r + 1}`);
+  return r + 1;
+}
 /**
  * Roll the planar die (901.3a): one Planeswalker face, one chaos face, four blank. This is no Planechase game: there is no
  * face-up plane for chaos to ensue on (311.7) and no planeswalking ability (901.8), so no face does anything. Abilities
