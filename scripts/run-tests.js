@@ -162,6 +162,8 @@ const TESTS = [
   "sim-part-extra_turn-test.js scripts/fixtures/parts/extra_turn.json",
   "sim-part-monarch-test.js scripts/fixtures/parts/become_monarch.json",
   "sim-part-monarch-test.js scripts/fixtures/parts/take_initiative.json",
+  "sim-part-coin-die-test.js scripts/fixtures/parts/flip_coin.json",
+  "sim-part-coin-die-test.js scripts/fixtures/parts/roll_die.json",
   "sim-part-counter-copy-test.js scripts/fixtures/parts/counter_spell.json",
   "sim-part-counter-copy-test.js scripts/fixtures/parts/copy_spell.json",
   "sim-part-sacrifice_forced-test.js scripts/fixtures/parts/sacrifice_forced.json",

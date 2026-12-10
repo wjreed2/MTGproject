@@ -4667,28 +4667,28 @@ const OPS = {
     if (R.CHOICES_ASSUMED.has(e.choice) || e.choice === 'player' || e.choice === 'opponent') return true;
     return skip(g, ctx, 'choice not modelled (' + (e.choice || '?') + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
   },
+  // Dice (706): the reader's form (read/roll_die.js e.rd): how many, which sides, the result table.
   roll_die(g, e, ctx) {
-    if (ctx.announcing) return false;
-    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
-    const sides = e.sides || +((/\bd(\d+)\b/i.exec(at) || [])[1]) || SIDES[((/\b(four|six|eight|ten|twelve|twenty)-sided\b/i.exec(at) || [])[1] || '').toLowerCase()] || 6;
-    let n = e.n ? F.quantity(g, e.n, ctx, 1) : 1;
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'number of dice: ' + ((e.n && e.n.formula) || at).slice(0, 60));
-    const rolls = rollDiceN(g, Math.min(n, 60), sides, ctx);
-    const opts = e.modes && e.modes.options;
-    if (!opts || !opts.length) return true;                 // the result is read by what follows ("equal to the result")
-    // The result table: each option's first effect carries its range ("1—9 | …", "20 | …").
-    const range = o => { const m = /^\s*(\d+)\s*(?:[—–-]\s*(\d+)|(\+))?\s*\|/.exec(String((o && o[0] && o[0].text) || '')); return m ? [+m[1], m[2] ? +m[2] : m[3] ? Infinity : +m[1]] : null; };
-    const rs = opts.map(range);
-    if (!rs.every(Boolean)) return skip(g, ctx, 'die result table unreadable');
-    const r = rolls.length ? Math.max(...rolls) : 0;
-    const i = rs.findIndex(([lo, hi]) => r >= lo && r <= hi);
+    const rd = e.rd || RRD.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'roll_die: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage': a replacement rollDiceN reads (def.diceAdvantage)
+    const rolls = rollDiceN(g, rd.n, rd.sides, ctx);
+    const kept = rd.keep === 'high' ? [Math.max(...rolls)] : rolls;
+    if (rd.keep) { ctx.dice = kept; if (rd.sides === 20) ctx.d20 = kept[0]; g.note(`    kept ${kept[0]}`); }
+    if (!rd.table) return true;                 // the result is read by what follows ("equal to the result")
+    const r = kept.length ? Math.max(...kept) : 0;
+    const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= hi);
     if (i < 0) return true;
-    run(g, opts[i], ctx);
+    run(g, e.modes.options[i], ctx);
     return true;
   },
+  // Coins (705): the reader's form (read/flip_coin.js e.rd). The effects under it are the win's.
   flip_coin(g, e, ctx) {
-    if (ctx.announcing) return false;
-    const c = F.flipCoins(g, ctx, ctx.src);
+    const rd = e.rd || RFC.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'flip_coin: ' + String(rd.unread).slice(0, 80)); }
+    if (ctx.announcing || rd.form === 'thumb') return false;   // Krark's Thumb: a replacement flipCoins reads (def.coinThumb)
+    if (rd.may && g.pilot.chooseMay && g.isHuman && !g.pilot.chooseMay(g, ctx, 'flip a coin')) return false;
+    const c = F.flipCoins(g, ctx, ctx.src, { until: rd.form === 'until' });
     if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
     return true;
   },
@@ -5010,7 +5010,7 @@ function rollDice(g, m, ctx) {
 }
 function rollDiceN(g, n, sides, ctx) {
   // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
-  const extra = g.bf.some(o => /instead roll that many dice plus one and ignore the lowest roll/i.test(o.def.text || '')) ? 1 : 0;
+  const extra = g.bf.some(o => !o.neutered && o.def.diceAdvantage) ? 1 : 0;   // read/roll_die.js 'advantage'
   let rolls = [];
   for (let i = 0; i < n + extra; i++) rolls.push(1 + Math.floor(g.rng() * sides));
   if (extra) { rolls.sort((a, b) => a - b); rolls = rolls.slice(1); }
@@ -5065,7 +5065,9 @@ const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
 const RGO = require('./read/goad');
 const RSK = require('./read/skip_step');
 const RXT = require('./read/extra_turn');
-const RBM = require('./read/become_monarch');   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
+const RBM = require('./read/become_monarch');
+const RRD = require('./read/roll_die');   // P26c: dice (e.rd)
+const RFC = require('./read/flip_coin');   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {

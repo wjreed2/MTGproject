@@ -488,6 +488,8 @@ function castOptions(def, entry) {
   require('./read/repeat_for_each').parse(def);   // P26b: what a "for each" / "N times" effect repeats (e.rd; after read/pump.js turned counted pumps into pumps)
   require('./read/fight').parse(def);             // P26b: who fights whom (e.rd)
   require('./read/proliferate').parse(def);       // P26b: how many times (e.rd)
+  require('./read/roll_die').parse(def);          // P26c: dice (e.rd, def.diceAdvantage)
+  require('./read/flip_coin').parse(def);         // P26c: coins (e.rd, def.coinThumb)
   require('./read/become_monarch').parse(def);    // P26c: the monarch and the initiative (e.rd)
   require('./read/extra_turn').parse(def);        // P26c: extra turns (e.rd)
   require('./read/skip_step').parse(def);         // P26c: which step / turn is skipped (e.rd, def.skipStatic)

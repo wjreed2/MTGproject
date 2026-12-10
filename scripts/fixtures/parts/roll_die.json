@@ -1,0 +1,323 @@
+{
+ "part": "roll_die",
+ "ops": [
+  "roll_die"
+ ],
+ "rows": [
+  {
+   "card": "Sylvan Shepherd",
+   "variation": "table d20 (1—9 / 10—19 / 20): the row for the result",
+   "text": "Whenever this creature attacks, roll a d20. 1—9 | You gain 1 life. 10—19 | You gain 2 life. 20 | You gain 5 life.",
+   "steps": [
+    {
+     "put": "me:Sylvan Shepherd"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "fire": "me:Sylvan Shepherd"
+    },
+    {
+     "count": {
+      "me:life": 41
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sylvan Shepherd",
+   "variation": "table d20 (1—9 / 10—19 / 20): the row for the result",
+   "text": "Whenever this creature attacks, roll a d20. 1—9 | You gain 1 life. 10—19 | You gain 2 life. 20 | You gain 5 life.",
+   "steps": [
+    {
+     "put": "me:Sylvan Shepherd"
+    },
+    {
+     "run": "rng:me:0.5"
+    },
+    {
+     "fire": "me:Sylvan Shepherd"
+    },
+    {
+     "count": {
+      "me:life": 42
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sylvan Shepherd",
+   "variation": "table d20 (1—9 / 10—19 / 20): the row for the result",
+   "text": "Whenever this creature attacks, roll a d20. 1—9 | You gain 1 life. 10—19 | You gain 2 life. 20 | You gain 5 life.",
+   "steps": [
+    {
+     "put": "me:Sylvan Shepherd"
+    },
+    {
+     "run": "rng:me:0.99"
+    },
+    {
+     "fire": "me:Sylvan Shepherd"
+    },
+    {
+     "count": {
+      "me:life": 45
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nothic",
+   "variation": "table d20 (dies): 10—19 draws two, loses 2",
+   "text": "When this creature dies, roll a d20. 1—9 | You draw a card and you lose 1 life. 10—19 | You draw two cards and you lose 2 life. 20 | …",
+   "steps": [
+    {
+     "put": "me:Nothic"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "rng:me:0.5"
+    },
+    {
+     "fire": "me:Nothic"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:life": 38
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cone of Cold",
+   "variation": "table d20 (spell): 1—9 taps all creatures your opponents control",
+   "text": "Roll a d20. 1—9 | Tap all creatures your opponents control. …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "cast": "me:Cone of Cold"
+    },
+    {
+     "expect": {
+      "Hill Giant tapped": "giantTapped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thunderwave",
+   "variation": "table d20 (spell): 1—9 deals 3 damage to each creature",
+   "text": "Roll a d20. 1—9 | Thunderwave deals 3 damage to each creature. …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "cast": "me:Thunderwave"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Copper Dragon",
+   "variation": "result read after: Treasures equal to the result",
+   "text": "Whenever this creature deals combat damage to a player, roll a d20. You create a number of Treasure tokens equal to the result.",
+   "steps": [
+    {
+     "put": "me:Ancient Copper Dragon"
+    },
+    {
+     "run": "rng:me:0.3"
+    },
+    {
+     "fire": "me:Ancient Copper Dragon",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Treasure Token": 7
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bucknard's Everfull Purse",
+   "variation": "result read after: d4 Treasures",
+   "text": "{1}, {T}: Roll a d4 and create a number of Treasure tokens equal to the result.",
+   "steps": [
+    {
+     "put": "me:Bucknard's Everfull Purse"
+    },
+    {
+     "run": "rng:me:0.6"
+    },
+    {
+     "activate": "me:Bucknard's Everfull Purse"
+    },
+    {
+     "count": {
+      "me:Treasure Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Netherese Puzzle-Ward",
+   "variation": "result read after: scry X (d4)",
+   "text": "At the beginning of your upkeep, roll a d4. Scry X, where X is the result.",
+   "steps": [
+    {
+     "put": "me:Netherese Puzzle-Ward"
+    },
+    {
+     "run": "rng:me:0.6"
+    },
+    {
+     "fire": "me:Netherese Puzzle-Ward"
+    }
+   ]
+  },
+  {
+   "card": "Barbarian Class",
+   "variation": "advantage: roll one more and ignore the lowest (1 and 20: 20 counts)",
+   "text": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
+   "steps": [
+    {
+     "put": "me:Barbarian Class"
+    },
+    {
+     "put": "me:Sylvan Shepherd"
+    },
+    {
+     "run": "rng:me:0.0,0.99"
+    },
+    {
+     "fire": "me:Sylvan Shepherd"
+    },
+    {
+     "count": {
+      "me:life": 45
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pixie Guide",
+   "variation": "advantage (a creature's)",
+   "text": "Grant an Advantage — If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
+   "steps": [
+    {
+     "put": "me:Pixie Guide"
+    },
+    {
+     "put": "me:Sylvan Shepherd"
+    },
+    {
+     "run": "rng:me:0.99,0.0"
+    },
+    {
+     "fire": "me:Sylvan Shepherd"
+    },
+    {
+     "count": {
+      "me:life": 45
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wyll, Blade of Frontiers",
+   "variation": "advantage (Wyll)",
+   "text": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
+   "steps": [
+    {
+     "put": "me:Wyll, Blade of Frontiers"
+    },
+    {
+     "put": "me:Sylvan Shepherd"
+    },
+    {
+     "run": "rng:me:0.5,0.0"
+    },
+    {
+     "fire": "me:Sylvan Shepherd"
+    },
+    {
+     "count": {
+      "me:life": 42
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mathise, Surge Channeler",
+   "variation": "table d20 with '1-9' hyphens: 10—19 you draw",
+   "text": "Whenever you cast an instant or sorcery spell with mana value 3 or greater, roll a d20. 1-9 | Each player draws a card. 10-19 | You draw a card. …",
+   "steps": [
+    {
+     "put": "me:Mathise, Surge Channeler"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "rng:me:0.5"
+    },
+    {
+     "fire": "me:Mathise, Surge Channeler"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Monitor Monitor",
+   "variation": "tail: unread (rerolls, each player rolls)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Monitor Monitor"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Chaos Dragon",
+   "variation": "tail: unread (rerolls, each player rolls)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Chaos Dragon"
+    }
+   ],
+   "unreadOk": true
+  }
+ ]
+}

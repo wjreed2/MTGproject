@@ -292,11 +292,12 @@ const cmp = (v, c) => c.op === '<=' ? v <= c.n : c.op === '>=' ? v >= c.n : c.op
  * Flip for an ability: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb
  * makes a win 3 in 4. The result is kept on ctx.coin for the ability's "if you win / lose the flip" clauses.
  */
-function flipCoins(g, ctx, src) {
-  const p = g.bf.some(o => /instead flip two coins and ignore one/i.test(o.def.text || '')) ? 0.75 : 0.5;
-  const until = /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
+function flipCoins(g, ctx, src, opts) {
+  const p = g.bf.some(o => !o.neutered && o.def.coinThumb) ? 0.75 : 0.5;   // Krark's Thumb (read/flip_coin.js 'thumb')
+  // "until you lose a flip": the reader's form when an op flips (opts.until); a bare condition's own words otherwise
+  const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
-  do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 2);
+  do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 60);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
@@ -710,6 +711,8 @@ function quantity(g, n, ctx, dflt) {
     if (/^for each time (?:it'?s|it has|your commander has|they'?ve) been cast from the command zone this game$/.test(ft)) return g.you.commanderCasts || 0;
     // "…gets +1/+1 for each other creature you control with the same name as that creature" (Mirror Box): about the creature pumped.
     if (/^for each other creature you control with the same name as that creature$/.test(ft)) { const o = ctx && ctx.obj; return o ? g.bf.filter(x => x !== o && g.isCreature(x) && x.def.name === o.def.name).length : 0; }
+    // "for each flip you won" (Crazed Firecat, Mirror March): the wins of the coin flip just made (flipCoins keeps them)
+    if (/^(?:for each|the number of) flips? you won$/.test(ft) && ctx && ctx.coin) return ctx.coin.w;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
     // "Roll a d20. You create a number of … equal to the result" (Ancient Gold Dragon): the roll just made (rollDiceN keeps it).
     if (/^(?:a number of [^,]*?)?(?:equal to )?the result(?: of (?:that|the) roll)?$/.test(ft) && ctx && ctx.dice && ctx.dice.length) return ctx.dice.reduce((a, b) => Math.max(a, b), 0);
