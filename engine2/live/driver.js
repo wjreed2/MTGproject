@@ -17,6 +17,7 @@
 
 const RS = require('../sim/read/restriction');
 const RA = require('../sim/read/activated');   // P11: an ability's cost and timing (a.rd)
+const RMODAL = require('../sim/read/modal');   // P43: modal effects (escalate)
 /** " (of: Elves)" — what a "tap N untapped X you control" cost taps, for the person's prompt. */
 const tapWords = (rd, n) => { const p = rd.parts.find(x => x.k === 'tap_others'); return p ? ' ' + RA.fwords(p.f, n) : ''; };
 const { Table } = require('../sim/table');
@@ -456,7 +457,7 @@ function makeDriver(c, port, hs) {
       // Buyback, entwine, replicate (K2): optional costs, each asked with the total it makes (the person's seat starts from
       // the cost without them: castable leaves them to the person). The parts that are not mana are paid as it is cast
       // (Game#cast asks which permanents / cards).
-      let optB = false, optE = false, optR = 0;
+      let optB = false, optE = false, optR = 0, optX = 0;
       if (a.mode !== 'free' && a.mode !== 'plot' && def.opt) {
         const partsText = sp => sp.parts.map(p => p.kind === 'life' ? `pay ${p.n} life` : p.kind === 'energy' ? `pay ${p.n} energy` : p.kind === 'sacrifice' ? `sacrifice ${p.n}` : p.kind === 'discard' ? `discard ${p.n}${p.random ? ' at random' : ''}` : `tap ${p.n}`).join(', ');
         const withOpt = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
@@ -472,6 +473,15 @@ function makeDriver(c, port, hs) {
           if (max) {
             optR = ev.replicate != null ? Math.max(0, Math.min(max, ev.replicate | 0)) : D.askNumber({ what: 'replicate', card: obj, text: `${def.name}: pay its replicate cost (${rp.text}) how many times? Each time makes a copy of the spell (0–${max})`, min: 0, max, dflt: 0 });
             if (optR) take(withOpt(rp, optR));
+          }
+        }
+        // Escalate (702.120a): how many modes beyond the first, each paying the escalate cost; which modes when they are chosen
+        const es = def.opt.escalate, esE = es && RMODAL.escalates(def);
+        if (es && esE) {
+          let max = 0; while (max < esE.modes.options.length - 1 && withOpt(es, max + 1)) max++;
+          if (max) {
+            optX = ev.escalate != null ? Math.max(0, Math.min(max, ev.escalate | 0)) : D.askNumber({ what: 'escalate', card: obj, text: `${def.name}: how many modes beyond the first? Each one pays its escalate cost (${es.text}) (0–${max})`, min: 0, max, dflt: 0 });
+            if (optX) take(withOpt(es, optX));
           }
         }
       }
@@ -589,7 +599,7 @@ function makeDriver(c, port, hs) {
       delete info.sac; delete info.liveMode;
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
-      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty;
+      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;

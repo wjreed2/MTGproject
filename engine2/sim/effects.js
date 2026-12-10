@@ -150,42 +150,121 @@ const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bo
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
-/** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
-const MORE_MODES = /^if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.?$/i;
-/** The "If you control a(n) X as you cast this spell, you may choose two/both instead" branch (the data may file only its "if" half as the condition). */
 /**
  * A play-from-exile permission that lasts "this turn" / "until end of turn" (playableUntil = this player's turnSeq) ends
  * with the turn it was given in — on another player's turn too, not at this player's next end step: Game#exilePlayable
  * also reads the table turn (o.playTurn). Longer permissions carry none.
  */
 function playTurn(g, o) { o.playTurn = o.playableUntil === g.turnSeq && g.table ? g.table.turnId() : null; }
-function moreModesOf(br) {
-  if (!br || br.op !== 'branch' || !br.condition) return null;
-  return MORE_MODES.exec(String(br.condition.text || '').trim()) || MORE_MODES.exec(String(br.text || '').trim());
-}
+/** The "If you control a commander as you cast this spell, you may choose both instead" branch after the modes (read/modal.js). */
+function moreModesOf(br) { return RMODAL.moreBranch(br); }
 /**
  * The modes of a modal effect that can be chosen now: every targeted effect of the mode has a legal target
- * (Game#targetsAvailable). Null when the question does not apply: the modes were fixed as it was cast (spree), the
- * "choice" is not a modal one, or the game cannot tell. A spell with no legal mode keeps them all (it should not have
- * been castable; nothing is taken away here).
+ * (Game#targetsAvailable), and a mode "that hasn't been chosen [this turn]" has not been (rd.unchosen). Null when the
+ * question does not apply: the modes were fixed as it was cast (spree, entwine), the "choice" is not a modal one, or the
+ * game cannot tell. A spell with no legal mode keeps them all (it should not have been castable; nothing is taken away here).
  */
 function legalModes(g, e, ctx) {
   if (!g.targetsAvailable || !e.modes || !e.modes.options || !ctx || !ctx.src) return null;
-  if (ctx.src.entwined || (ctx.src.spreePicks && ctx.src.def && ctx.src.def.keywords && ctx.src.def.keywords.has('spree'))) return null;
-  RMODAL.readModal(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '');
-  const legal = e.modes.options.map((_, i) => i).filter(i => RMODAL.legal(e, i) === true || g.targetsAvailable(e.modes.options[i], ctx.src, { notSelf: RMODAL.another(e, i), words: e.modes.options[i].filter(x => x && x.target && x.target.n_targets).length === 1 ? RMODAL.wordsOf(e, i) : '' }));     // words: the mode's sentence, for its one targeted effect when the data kept no text on it
+  if (ctx.src.entwined || (ctx.src.spreePicks && e.rd && e.rd.cost === 'spree')) return null;
+  RMODAL.readModal(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src.def);
+  const used = chosenBefore(g, e, ctx);
+  const legal = e.modes.options.map((_, i) => i).filter(i => !used.has(i) && (RMODAL.legal(e, i) === true || g.targetsAvailable(e.modes.options[i], ctx.src, { notSelf: RMODAL.another(e, i), words: e.modes.options[i].filter(x => x && x.target && x.target.n_targets).length === 1 ? RMODAL.wordsOf(e, i) : '' })));     // words: the mode's sentence, for its one targeted effect when the data kept no text on it
   if (!legal.length && ctx.spell) return null;
   return legal;
 }
-function moreModes(g, e, next, ctx) {
-  // (or only in the ability's own text: Will of the Abzan's data files no branch for the sentence)
-  const at = String((ctx && (ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text))) || '');
-  const m = moreModesOf(next) || /(?:^|\.\s+)(if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.)/i.exec(at) && MORE_MODES.exec(/(?:^|\.\s+)(if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.)/i.exec(at)[1]);
-  if (!m || !e.modes || (e.modes.choose || 1) >= 2) return e;
-  const w = m[1].toLowerCase();
-  // "a commander" (Jeska's Will): a commander on the battlefield under your control — any player's (903.3)
-  if (!(w === 'commander' ? F.controlsCommander(g) : g.bf.some(o => F.hasSub(g, o, w) || o.def.types.has(w)))) return e;
-  return Object.assign({}, e, { modes: Object.assign({}, e.modes, { choose: 2, upTo: true }) });
+/**
+ * "Choose one that hasn't been chosen [this turn]" (rd.unchosen): the modes this object has had chosen for this ability
+ * (while it stays the same object, 400.7), this turn only for 'turn'. Kept on the source in a Map keyed by the effect.
+ */
+function chosenBefore(g, e, ctx) {
+  const un = e.rd && e.rd.unchosen, src = ctx && ctx.src;
+  if (!un || !src) return new Set();
+  const m = src.modesChosen && src.modesChosen.get(e);
+  const turn = g.table ? g.table.turnId() : g.turnKey, entry = src.bfEntries || 0;
+  if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) return new Set();
+  return m.set;
+}
+function noteChosen(g, e, ctx, picks) {
+  const un = e.rd && e.rd.unchosen, src = ctx && ctx.src;
+  if (!un || !src || !picks.length) return;
+  const turn = g.table ? g.table.turnId() : g.turnKey, entry = src.bfEntries || 0;
+  src.modesChosen = src.modesChosen || new Map();
+  let m = src.modesChosen.get(e);
+  if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) src.modesChosen.set(e, m = { entry, turn, set: new Set() });
+  for (const i of picks) m.set.add(i);
+}
+/**
+ * How many modes may be chosen (read/modal.js): min / max from the words, widened by "If …, [you may] choose both /
+ * any number instead" when that holds as it is cast (rd.more), fixed by escalate (1 + the number of times its cost was paid).
+ */
+function modeCount(g, e, ctx) {
+  const rd = e.rd || {}, n = e.modes.options.length;
+  let min = rd.min != null ? rd.min : Math.max(1, e.modes.choose || 1), max = rd.max != null ? rd.max : Math.max(1, e.modes.choose || 1), free = false;
+  if (rd.more) {
+    const m = rd.more;
+    const holds = m.control ? (m.control === 'commander' ? F.controlsCommander(g) : g.bf.some(o => F.hasSub(g, o, m.control) || o.def.types.has(m.control))) : F.condition(g, { text: m.cond }, ctx) === true;
+    if (holds) { max = Math.min(n, m.max); if (m.may) free = true; else min = Math.min(max, m.min); }
+  }
+  if (rd.cost === 'escalate' && ctx && ctx.src && ctx.spell) { const k = 1 + (ctx.src.escalated || 0); min = max = Math.min(n, k); }
+  return { min: Math.min(min, max), max, free };
+}
+/**
+ * The modes chosen for a modal effect, as it is put on the stack (700.2a, 601.2b, 603.3c): who chooses (you, an opponent,
+ * at random), how many (modeCount), which can be (legalModes), the same one again only where the card says so (700.2d).
+ * Returns the picks in printed order (the modes are followed in the order written, 700.2: they resolve in that order).
+ */
+function pickModes(g, e, ctx) {
+  const rd = e.rd || {};
+  const fixed = entwinedModes(e, ctx);
+  if (fixed) return fixed;
+  if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks.slice().sort((x, y) => x - y);
+  const legal0 = legalModes(g, e, ctx);
+  const all = e.modes.options.map((_, i) => i);
+  const legal = legal0 || all;
+  const cnt = modeCount(g, e, ctx);
+  if (!legal.length) { g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); return []; }
+  const max = rd.repeat ? cnt.max : Math.min(cnt.max, legal.length), min = Math.min(cnt.min, max);
+  let picks;
+  if (rd.paw) {
+    // Seasons: modes paid with pawprints, up to the budget, the same mode again allowed: one pick at a time while it lasts
+    picks = []; let left = rd.budget;
+    for (let k = 0; k < 20 && left > 0; k++) {
+      const can = legal.filter(i => rd.paw[i] <= left);
+      if (!can.length) break;
+      const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: can, min: 0, max: 1, choose: 1, repeat: false, free: false, against: false, upTo: true }) });
+      const i = Number([].concat(g.pilot.chooseModes(g, sub, ctx) || [])[0]);
+      if (!can.includes(i)) break;
+      picks.push(i); left -= rd.paw[i];
+    }
+  } else if (rd.chooser === 'random') {
+    const rng = (g.table && g.table.rng) || g.rng || Math.random;
+    const pool = legal.slice(); picks = [];
+    while (picks.length < max && pool.length) picks.push(rd.repeat ? pool[Math.floor(rng() * pool.length)] : pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  } else {
+    // "An opponent chooses one": the controller names an opponent, who chooses (the AI: the opponent most hurt by the spell
+    // is not the point; the first living one in turn order); the chooser's seat is asked, values from the controller's side
+    let who = g, against = false;
+    if (rd.chooser === 'opponent') { const o = (g.livingOpps ? g.livingOpps() : [])[0]; if (o && o.game) { who = o.game; against = true; ctx.modeChooser = o; } }
+    const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal, min, max, choose: max, repeat: !!rd.repeat, free: cnt.free, against, chooser: against ? who : null, upTo: min < max }) });
+    const raw = against ? who.pilot.chooseModes(g, sub, Object.assign(Object.create(ctx), { modesFor: who })) : g.pilot.chooseModes(g, sub, ctx);
+    picks = [].concat(raw || []).map(Number).filter(i => legal.includes(i));
+    if (!rd.repeat) picks = [...new Set(picks)];
+    picks = picks.slice(0, max);
+    for (const i of legal) if (picks.length < min && (rd.repeat || !picks.includes(i))) picks.push(i);
+  }
+  picks.sort((x, y) => x - y);
+  noteChosen(g, e, ctx, picks);
+  return picks;
+}
+/** The effect lists of the chosen modes: a mode chosen again (700.2d) is its own copy, with targets of its own. */
+function modeLists(e, picks) {
+  const seen = new Set();
+  return picks.map(i => {
+    const o = e.modes.options[i] || [];
+    if (!seen.has(i)) { seen.add(i); return o; }
+    return o.map(x => { const c = Object.assign({}, x); if (x.rd) c.rd = x.rd; return c; });
+  });
 }
 const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
 /** A legal target for modular's "target artifact creature" (hexproof/shroud/protection of another player's aside). */
@@ -356,6 +435,7 @@ function copyStackSpell(g, item, n, why, opts) {
     const aim = opts.aims ? opts.aims[i] : null;
     const cctx = { src: shadow, x: ic.x, spell: true, want: aim || ic.want || null, aim: ic.aim || null };
     if (ic.modePicks) cctx.modePicks = new Map(ic.modePicks);
+  if (ic.modeLists) cctx.modeLists = new Map(ic.modeLists);   // a copy keeps the modes (707.10), a repeated mode's copy too
     // A copy of an Aura spell: its own target, chosen now (Game#auraCopyTarget); it becomes an Aura token attached to it.
     const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !tokenDef;
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
@@ -442,31 +522,32 @@ function announce(g, list, ctx) {
     const walk = (es, depth) => {
       for (const e of es || []) {
         if (ctx.announced.has(e) || (e && e.rdBy)) continue;
-        // "Create your choice of a Blood token, a Clue token, or a Food token" (Transmutation Font) is not a modal ability (700.2):
-        // the choice is made as it resolves (OPS.modal), not as it is put on the stack.
-        if (e.op === 'modal' && /\byour choice of\b/i.test(ctx.abilityText || '') && !/\bchoose (?:one|two|three|one or more)\b/i.test(ctx.abilityText || '')) continue;
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
-          ctx.announced.add(e);
-          // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
-          // A mode whose targets are not there cannot be chosen (601.2c for a spell, 602.2b an activated ability, 603.3c a
-          // trigger): the seat is offered the modes that can be, and only those (legalModes). Fixed beforehand (a copy keeps
-          // the modes of what it copies, 707.10; an entwined spell has every mode, 702.42a; spree's were paid for): as they are.
-          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx);
-          if (!picks) {
-            const em = moreModes(g, e, es[es.indexOf(e) + 1], ctx), legal = legalModes(g, e, ctx);
-            if (!legal || legal.length === e.modes.options.length) picks = g.pilot.chooseModes(g, em, ctx);
-            else if (!legal.length) { picks = []; g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); }
-            else {
-              // the same modes, numbered as on the card, with `modes.legal` naming the ones on offer (pilot / human chooseModes)
-              const sub = Object.assign({}, em, { modes: Object.assign({}, em.modes, { legal, choose: Math.min(em.modes.choose || 1, legal.length) }) });
-              picks = (g.pilot.chooseModes(g, sub, ctx) || []).filter(i => legal.includes(i)).sort((x, y) => x - y);
-            }
+          const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
+          // wording read/modal.js does not understand and the engine would play wrong: a gap, nothing chosen
+          if (RMODAL.blocked(e)) { ctx.announced.add(e); (ctx.modePicks = ctx.modePicks || new Map()).set(e, []); continue; }
+          // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
+          // vigilance or lifelink"), not modes (700.2): nothing is chosen now unless an option names a target
+          if (rd.at === 'resolve') {
+            // …one whose options name the same target ("you may tap or untap target permanent"): that target is chosen
+            // now, through the first option; which option is chosen as it resolves (OPS.modal moves the target to it)
+            const t0 = e.modes.options.findIndex(o => o.some(x => x && x.target && x.target.n_targets));
+            if (t0 < 0) continue;
+            ctx.announced.add(e); (ctx.modePicks = ctx.modePicks || new Map()).set(e, [t0]);
+            walk(e.modes.options[t0], depth + 1); continue;
           }
+          ctx.announced.add(e);
+          // Modes are chosen now (700.2a; a copy keeps the modes of what it copies, 707.10; an entwined spell has every
+          // mode, 702.42a; spree's were paid for): pickModes offers only the modes that can be chosen (601.2c, 602.2b, 603.3c)
+          const picks = (ctx.modePicks && ctx.modePicks.get(e)) || pickModes(g, e, ctx);
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
+          const lists = (ctx.modeLists && ctx.modeLists.get(e)) || modeLists(e, picks);
+          (ctx.modeLists = ctx.modeLists || new Map()).set(e, lists);
           if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
-          for (const i of picks) walk(e.modes.options[i], depth + 1);
+          // "An opponent chooses one — … creatures that player controls": that player is the one who chose (thatOppOf)
+          { const tw = g.thatOpp; if (ctx.modeChooser) g.thatOpp = ctx.modeChooser; try { for (const l of lists) walk(l, depth + 1); } finally { g.thatOpp = tw; } }
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
@@ -753,7 +834,7 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || null; }   // modeChooser: "An opponent chooses one — … that player controls" (pickModes)
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
 /**
@@ -3850,9 +3931,25 @@ const OPS = {
   },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
-    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next, ctx), ctx);      // chosen on announcement at a table
+    const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
+    if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
+    // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
+    let picks = ctx.modePicks && ctx.modePicks.get(e), lists = ctx.modeLists && ctx.modeLists.get(e);
+    if (picks && rd.at === 'resolve' && !ctx.announcing && picks.length === 1 && !(ctx.modeLists && ctx.modeLists.get(e))) {
+      // a choice made as it resolves (608.2d) whose option named a target: the target was chosen as it was put on the
+      // stack; the option is chosen now, aimed at that same target
+      const was = picks[0], now = (pickModes(g, e, ctx) || [])[0];
+      if (now != null && now !== was) {
+        const from = e.modes.options[was].find(x => ctx.picked && ctx.picked.has(x)), to = e.modes.options[now].find(x => x && x.target && x.target.n_targets);
+        if (from && to) { ctx.picked.set(to, ctx.picked.get(from)); ctx.announced.add(to); }
+        picks = [now]; lists = [e.modes.options[now]];
+      }
+    }
+    if (!picks) { picks = pickModes(g, e, ctx); lists = modeLists(e, picks); }
+    if (!lists) lists = modeLists(e, picks);
     let did = false;
-    for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
+    for (const l of lists) did = run(g, l, ctx) || did;
     return did;
   },
   branch(g, e, ctx) {
@@ -7963,4 +8060,4 @@ for (const op of Object.keys(OPS)) {
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
 }
-module.exports = { counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
