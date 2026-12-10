@@ -2513,11 +2513,37 @@ function makePilot(options) {
     /** "You may pay {X}. When you do, …" (Rose Room Treasurer): how much X (0 = decline). The AI pays all it can. */
     choosePayX(g, src, max, why) { return max; },
     /** Restless Vinestalk: whose creature gets base P/T p/t this turn — the opponents' biggest it shrinks, else nothing. */
-    chooseBasePT(g, cands, n, pt, src, mine) {
-      const size = o => { const ch = (o.home || g).chars(o); return ch.power + ch.toughness; };
-      // your own creature (Water Wings): the one it grows most, else the best one
-      if (mine) return cands.filter(o => !g.isForeign(o)).sort((a, b) => (size(a) - size(b)) || (threat(g, b) - threat(g, a))).slice(0, n);
-      return cands.filter(o => o.home && o.home !== g && size(o) > pt.p + pt.t).sort((a, b) => size(b) - size(a)).slice(0, n);
+    /** "Transform any number of …" (Tovolar): which of them turn — all of them. */
+    chooseTransforms(g, cands, src) { return cands.slice(); },
+    /**
+     * P23: the target(s) of an effect that changes what a permanent is (read/change_type.js). info: { harm, upTo, src, pt }.
+     * A change that hurts (abilities lost, a small base size, "isn't a creature") goes on the opponents' most dangerous
+     * permanent; one that helps (a land or artifact made a creature, a type added) on its own, untapped ones first.
+     */
+    chooseShapeTargets(g, cands, n, info) {
+      const foreign = o => !!(o.home && o.home !== g);
+      if (info && info.harm) {
+        const size = o => { const ch = (o.home || g).chars(o); return (ch.power || 0) + (ch.toughness || 0); };
+        const theirs = cands.filter(foreign).sort((a, b) => (threat(g, b) - threat(g, a)) || (size(b) - size(a)));
+        return theirs.slice(0, n);
+      }
+      const mine = cands.filter(o => !foreign(o));
+      // only a base size is set ("has base power and toughness 3/3"): an opponent's creature it shrinks, else one of its own it grows
+      if (info && info.onlyPT && typeof info.pt.p === 'number' && typeof info.pt.t === 'number') {
+        const size = o => { const ch = (o.home || g).chars(o); return (ch.power || 0) + (ch.toughness || 0); }, to = info.pt.p + info.pt.t;
+        const shrink = cands.filter(o => foreign(o) && size(o) > to).sort((a, b) => size(b) - size(a));
+        if (shrink.length) return shrink.slice(0, n);
+        return mine.filter(o => size(o) < to).sort((a, b) => (size(a) - size(b)) || (threat(g, b) - threat(g, a))).slice(0, n);
+      }
+      // a land or artifact made a creature: one that is not a creature yet; a tapped basic land first (its mana is spent, and
+      // the lands that still make mana stay out of combat)
+      if (info && info.animate) {
+        const basic = o => (o.def.supertypes && o.def.supertypes.has('basic') ? 1 : 0);
+        const pool = mine.filter(o => !g.isCreature(o));
+        return (pool.length ? pool : mine).sort((a, b) => ((b.tapped ? 1 : 0) - (a.tapped ? 1 : 0)) || (basic(b) - basic(a))).slice(0, n);
+      }
+      mine.sort((a, b) => ((a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)) || ((a.sick ? 1 : 0) - (b.sick ? 1 : 0)));
+      return mine.slice(0, n);
     },
     /** Unstable Glyphbridge: which creature of `h`'s survives — your best, an opponent's least. */
     chooseSpared(g, h, cands) {

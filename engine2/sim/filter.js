@@ -302,7 +302,9 @@ function flipCoins(g, ctx, src, opts) {
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
 }
+let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
 function matches(g, f, obj, src, ref, opts) {
+  LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
@@ -575,6 +577,10 @@ function quantity(g, n, ctx, dflt) {
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
   // Moraug: "+1/+0 for each time it has attacked this turn" — the creature being pumped.
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
+  // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
+  { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
+  // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
+  if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
@@ -781,11 +787,6 @@ function offBfCreature(d) {
  */
 function extraSubs(g, obj) {
   const d = obj.def, out = [];
-  if (d._selfSubs === undefined) {
-    d._selfSubs = [];
-    for (const rec of d.statics || []) for (const e of rec.a.effects || []) if (e.op === 'change_type' && e.condition && e.becomes && e.becomes.in_addition && !(e.becomes.types || []).length && (e.becomes.sub || []).length && /^as long as this creature\b/i.test(e.condition.text || '')) d._selfSubs.push({ cond: e.condition, subs: e.becomes.sub.map(lc) });
-  }
-  if (obj.zone === 'battlefield') for (const x of d._selfSubs) if (condition(obj.home || g, x.cond, { src: obj, obj }) === true) out.push(...x.subs);
   if (obj.zone !== 'battlefield' && offBfCreature(d)) out.push(offBfCreature(d).sub);
   // "…becomes a Demon in addition to its other types" (Clavileño): effects change_type, on this object while it stays.
   if (obj.addedSubs && obj.zone === 'battlefield') { const T = (obj.home || g).table, now = T ? T.turnId() : (obj.home || g).turnKey;
@@ -793,14 +794,18 @@ function extraSubs(g, obj) {
   // "… loses all abilities, becomes a Coward in addition to its other types …" (Curious Colossus): effects.js change_type sets obj.neutered.sub.
   if (obj.neutered && obj.neutered.sub && obj.zone === 'battlefield') out.push(...obj.neutered.sub);
   { const yc = yourTurnCreature(d); if (yc && obj.zone === 'battlefield' && condition(obj.home || g, yc.cond, { src: obj }) === true) out.push(yc.sub); }
-  if (d.isLand) { const h = obj.home || g; const r = h.rules && h.rules(); if (r && r.landSubs && r.landSubs.length) out.push(...r.landSubs); }
+  // Dune Chanter: "… and land cards you own that aren't on the battlefield are Deserts" (read/change_type.js rdOffLands; on the battlefield layers.js has it)
+  if (d.isLand && obj.zone !== 'battlefield') { const h = obj.home || g; for (const x of h.bf) if (x.def.rdOffLands && !x.faceDown) out.push(...x.def.rdOffLands); }
   return out;
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
 function subsOf(g, obj) {
+  LAYERS().fresh(g);
   const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
   const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
+  // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
+  if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
   return ex.length ? base.concat(ex) : base;
 }
 function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
@@ -862,7 +867,7 @@ function evalRd(g, rd, ctx, src) {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
         : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
       const n = g.you.graveyard.filter(o => !rd.words.length || (rd.or ? rd.words.some(w => one(o, w)) : rd.words.every(w => one(o, w)))).length;
-      return rd.no ? n === 0 : n >= rd.n;
+      return rd.no ? n === 0 : rd.lt ? n < rd.n : n >= rd.n;
     }
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
     case 'gy_mvs': return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n;
@@ -871,6 +876,8 @@ function evalRd(g, rd, ctx, src) {
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
     case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : r; }
     case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
+    // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
+    case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](h.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(pp => rd.colors.some(c => pp.includes(c))).length, 0), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;
@@ -1370,4 +1377,18 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+/**
+ * Can `quantity` work this amount out at all? Asked by a reader (read/set_pt.js) for a size that is counted, so that an
+ * amount with no reading marks its effect unread. The amount is tried on a stand-in game where every list is empty and
+ * every question answers: an amount `quantity` knows comes back as some value; one it does not comes back as nothing.
+ * An error while trying counts as known (the stand-in, not the amount, fell short).
+ */
+function countable(q) {
+  if (!q) return false;
+  const arr = []; const any = () => new Proxy(function () {}, {
+    get: (t, k) => (k === Symbol.iterator ? arr[Symbol.iterator].bind(arr) : k === Symbol.toPrimitive ? () => 0 : k === 'length' || k === 'size' ? 0 : typeof arr[k] === 'function' ? arr[k].bind(arr) : any()),
+    apply: () => any(), has: () => false,
+  });
+  try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
+}
+module.exports = { countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };

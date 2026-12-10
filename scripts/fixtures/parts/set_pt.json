@@ -1,0 +1,1716 @@
+{
+ "part": "set_pt",
+ "rows": [
+  {
+   "card": "Square Up",
+   "variation": "base power and toughness set to a number",
+   "text": "Target creature has base power and toughness 4/4 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "4/4",
+       "subs": [
+        "bear"
+       ],
+       "colors": "G"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quandrix Charm",
+   "variation": "base power and toughness set to a number",
+   "text": "Target creature has base power and toughness 5/5 until end of turn.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Quandrix Charm",
+     "modes": [
+      2
+     ],
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "5/5"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "6/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ovinize",
+   "variation": "base power and toughness set to a number",
+   "text": "Until end of turn, target creature loses all abilities and has base power and toughness 0/1.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Ovinize",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "0/1",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ],
+       "subs": [
+        "angel"
+       ],
+       "colors": "W"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "4/4",
+       "kws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Humility",
+   "variation": "base power and toughness set to a number",
+   "text": "All creatures lose all abilities and have base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "put": "me:Humility"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ],
+       "subs": [
+        "angel"
+       ]
+      },
+      "me:Elvish Archdruid": {
+       "pt": "1/1"
+      },
+      "me:Llanowar Elves": {
+       "pt": "1/1",
+       "tapsForMana": false
+      }
+     }
+    },
+    {
+     "leave": "me:Humility"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      },
+      "me:Llanowar Elves": {
+       "pt": "2/2",
+       "tapsForMana": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sudden Spoiling",
+   "variation": "base power and toughness set to a number",
+   "text": "Until end of turn, creatures target player controls lose all abilities and have base power and toughness 0/2.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Sudden Spoiling",
+     "aim": "player:op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "0/2",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Craw Wurm": {
+       "pt": "0/2"
+      },
+      "me:Grizzly Bears": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "put": "op:Hill Giant",
+     "why": "one that arrives afterwards is not affected (611.2c)"
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      },
+      "op:Craw Wurm": {
+       "pt": "6/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirror Entity",
+   "variation": "base power and toughness set to X",
+   "text": "Until end of turn, creatures you control have base power and toughness X/X and gain all creature types.",
+   "steps": [
+    {
+     "put": "me:Mirror Entity"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "activate": "me:Mirror Entity",
+     "x": 5,
+     "pool": 10
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/5"
+      },
+      "me:Mirror Entity": {
+       "pt": "5/5"
+      },
+      "op:Craw Wurm": {
+       "pt": "6/4"
+      }
+     }
+    },
+    {
+     "put": "me:Hill Giant",
+     "why": "one that arrives afterwards is not affected (611.2c)"
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "pt": "3/3",
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2"
+      },
+      "me:Mirror Entity": {
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Biomass Mutation",
+   "variation": "base power and toughness set to X",
+   "text": "Creatures you control have base power and toughness X/X until end of turn.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Biomass Mutation",
+     "x": 4
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "4/4"
+      },
+      "me:Llanowar Elves": {
+       "pt": "4/4"
+      },
+      "op:Craw Wurm": {
+       "pt": "6/4"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2"
+      },
+      "me:Llanowar Elves": {
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lair of the Hydra",
+   "variation": "base power and toughness set to X",
+   "text": "Until end of turn, this land becomes an X/X green Hydra creature. It's still a land. X can't be 0.",
+   "steps": [
+    {
+     "put": "me:Lair of the Hydra"
+    },
+    {
+     "activate": "me:Lair of the Hydra",
+     "x": 3
+    },
+    {
+     "is": {
+      "me:Lair of the Hydra": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "hydra"
+       ],
+       "colors": "G",
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Lair of the Hydra": {
+       "creature": false,
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cactus Preserve",
+   "variation": "base power and toughness set to X",
+   "text": "Until end of turn, this land becomes an X/X green Plant creature with reach, where X is the greatest mana value among your commanders. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Cactus Preserve"
+    },
+    {
+     "activate": "me:Cactus Preserve",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Cactus Preserve": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "plant",
+        "desert"
+       ],
+       "colors": "G",
+       "pt": "2/2",
+       "kws": [
+        "reach"
+       ]
+      }
+     },
+     "why": "the commander of this table's decks is Grizzly Bears: mana value 2"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Cactus Preserve": {
+       "creature": false,
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Destiny Spinner",
+   "variation": "X counted once as it resolves (608.2h)",
+   "text": "Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control.",
+   "steps": [
+    {
+     "put": "me:Destiny Spinner"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "activate": "me:Destiny Spinner",
+     "aim": "me:Forest"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "pt": "1/1",
+       "creature": true
+      }
+     }
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Destiny Spinner",
+     "why": "a second enchantment afterwards"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Psychosis Crawler",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Psychosis Crawler's power and toughness are each equal to the number of cards in your hand.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Shock",
+       "Opt",
+       "Giant Growth"
+      ]
+     }
+    },
+    {
+     "put": "me:Psychosis Crawler"
+    },
+    {
+     "is": {
+      "me:Psychosis Crawler": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "is": {
+      "me:Psychosis Crawler": {
+       "pt": "4/4"
+      }
+     }
+    },
+    {
+     "leave": "me:Psychosis Crawler",
+     "to": "graveyard"
+    },
+    {
+     "ptIn": {
+      "me:Psychosis Crawler": "4/4"
+     },
+     "why": "in the graveyard"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Psychosis Crawler"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Psychosis Crawler": "5/5"
+     },
+     "why": "in the hand (it counts itself)"
+    }
+   ]
+  },
+  {
+   "card": "Adeline, Resplendent Cathar",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Adeline's power is equal to the number of creatures you control.",
+   "steps": [
+    {
+     "ptIn": {
+      "me:Adeline, Resplendent Cathar": "0/4"
+     },
+     "why": "in the library, no creatures"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "ptIn": {
+      "me:Adeline, Resplendent Cathar": "1/4"
+     },
+     "why": "in the library"
+    },
+    {
+     "put": "me:Adeline, Resplendent Cathar"
+    },
+    {
+     "is": {
+      "me:Adeline, Resplendent Cathar": {
+       "pt": "2/4"
+      }
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "is": {
+      "me:Adeline, Resplendent Cathar": {
+       "pt": "3/4"
+      }
+     }
+    },
+    {
+     "leave": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Adeline, Resplendent Cathar": {
+       "pt": "2/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ashaya, Soul of the Wild",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Ashaya's power and toughness are each equal to the number of lands you control. Nontoken creatures you control are Forest lands in addition to their other types.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "ptIn": {
+      "me:Ashaya, Soul of the Wild": "1/1"
+     },
+     "why": "in the library"
+    },
+    {
+     "put": "me:Ashaya, Soul of the Wild"
+    },
+    {
+     "is": {
+      "me:Ashaya, Soul of the Wild": {
+       "pt": "2/2",
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "forest",
+        "elemental"
+       ],
+       "mana": "G"
+      }
+     }
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Ashaya, Soul of the Wild": {
+       "pt": "3/3"
+      },
+      "me:Grizzly Bears": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "forest",
+        "bear"
+       ],
+       "mana": "G",
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "leave": "me:Ashaya, Soul of the Wild"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "notTypes": [
+        "land"
+       ],
+       "notSubs": [
+        "forest"
+       ]
+      }
+     }
+    },
+    {
+     "ptIn": {
+      "me:Ashaya, Soul of the Wild": "1/1"
+     },
+     "why": "in the graveyard"
+    }
+   ]
+  },
+  {
+   "card": "Cultivator Colossus",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Its power and toughness are each equal to the number of lands you control.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Cultivator Colossus"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Cultivator Colossus": "2/2"
+     },
+     "why": "in the hand"
+    },
+    {
+     "put": "me:Cultivator Colossus",
+     "quiet": true
+    },
+    {
+     "is": {
+      "me:Cultivator Colossus": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "is": {
+      "me:Cultivator Colossus": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Cultivator Colossus",
+     "why": "a setter over the counted value (613.4a then 613.4b)"
+    },
+    {
+     "is": {
+      "me:Cultivator Colossus": {
+       "pt": "4/4"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Cultivator Colossus": {
+       "pt": "3/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lumra, Bellow of the Woods",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Its power and toughness are each equal to the number of lands you control.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Lumra, Bellow of the Woods"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Lumra, Bellow of the Woods": "2/2"
+     },
+     "why": "in the hand"
+    },
+    {
+     "put": "me:Lumra, Bellow of the Woods",
+     "quiet": true
+    },
+    {
+     "is": {
+      "me:Lumra, Bellow of the Woods": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "is": {
+      "me:Lumra, Bellow of the Woods": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Lumra, Bellow of the Woods",
+     "why": "a setter over the counted value (613.4a then 613.4b)"
+    },
+    {
+     "is": {
+      "me:Lumra, Bellow of the Woods": {
+       "pt": "4/4"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Lumra, Bellow of the Woods": {
+       "pt": "3/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consuming Aberration",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Consuming Aberration's power and toughness are each equal to the number of cards in your opponents' graveyards.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Shock",
+      "op:Opt"
+     ]
+    },
+    {
+     "ptIn": {
+      "me:Consuming Aberration": "2/2"
+     },
+     "why": "in the library"
+    },
+    {
+     "put": "me:Consuming Aberration"
+    },
+    {
+     "is": {
+      "me:Consuming Aberration": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Giant Growth",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "is": {
+      "me:Consuming Aberration": {
+       "pt": "3/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tarmogoyf",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
+   "steps": [
+    {
+     "ptIn": {
+      "me:Tarmogoyf": "0/1"
+     },
+     "why": "in the library"
+    },
+    {
+     "graveyard": [
+      "op:Shock",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "put": "me:Tarmogoyf"
+    },
+    {
+     "is": {
+      "me:Tarmogoyf": {
+       "pt": "2/3"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Sol Ring",
+      "op:Opt"
+     ]
+    },
+    {
+     "is": {
+      "me:Tarmogoyf": {
+       "pt": "3/4"
+      }
+     }
+    },
+    {
+     "leave": "me:Tarmogoyf"
+    },
+    {
+     "ptIn": {
+      "me:Tarmogoyf": "3/4"
+     },
+     "why": "in the graveyard (it is a creature card there)"
+    }
+   ]
+  },
+  {
+   "card": "Barrowgoyf",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Its power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Shock",
+      "me:Llanowar Elves",
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Barrowgoyf"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Barrowgoyf": "2/3"
+     },
+     "why": "in the hand"
+    },
+    {
+     "put": "me:Barrowgoyf"
+    },
+    {
+     "is": {
+      "me:Barrowgoyf": {
+       "pt": "2/3"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Forest"
+     ]
+    },
+    {
+     "is": {
+      "me:Barrowgoyf": {
+       "pt": "3/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Polygoyf",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Its power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Shock",
+      "me:Llanowar Elves",
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Polygoyf"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Polygoyf": "2/3"
+     },
+     "why": "in the hand"
+    },
+    {
+     "put": "me:Polygoyf"
+    },
+    {
+     "is": {
+      "me:Polygoyf": {
+       "pt": "2/3"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Forest"
+     ]
+    },
+    {
+     "is": {
+      "me:Polygoyf": {
+       "pt": "3/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nighthawk Scavenger",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Nighthawk Scavenger's power is equal to 1 plus the number of card types among cards in your opponents' graveyards.",
+   "steps": [
+    {
+     "put": "me:Nighthawk Scavenger"
+    },
+    {
+     "is": {
+      "me:Nighthawk Scavenger": {
+       "pt": "1/3"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Shock",
+      "op:Opt",
+      "op:Llanowar Elves",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "is": {
+      "me:Nighthawk Scavenger": {
+       "pt": "3/3"
+      }
+     },
+     "why": "two card types among three cards (yours do not count)"
+    }
+   ]
+  },
+  {
+   "card": "Square Up",
+   "variation": "base size under counters and pumps (613.4)",
+   "text": "Target creature has base power and toughness 4/4 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/3"
+      }
+     }
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "7/5",
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Giant Growth",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "10/8"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quandrix Charm",
+   "variation": "base size under counters and pumps (613.4)",
+   "text": "a pump given before the setter still applies after it",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Giant Growth",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/5"
+      }
+     }
+    },
+    {
+     "cast": "me:Quandrix Charm",
+     "modes": [
+      2
+     ],
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "8/8"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Humility",
+   "variation": "base size under counters and pumps (613.4)",
+   "text": "All creatures lose all abilities and have base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "me:Humility"
+    },
+    {
+     "is": {
+      "me:Craw Wurm": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Craw Wurm",
+     "why": "an Aura that came after Humility"
+    },
+    {
+     "is": {
+      "me:Craw Wurm": {
+       "pt": "5/3",
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Giant Growth",
+     "aim": "me:Craw Wurm"
+    },
+    {
+     "is": {
+      "me:Craw Wurm": {
+       "pt": "8/6"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ovinize",
+   "variation": "base size under counters and pumps (613.4)",
+   "text": "Until end of turn, target creature loses all abilities and has base power and toughness 0/1.",
+   "steps": [
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "put": "me:Llanowar Elves",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "pt": "5/3",
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Ovinize",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "pt": "4/3",
+       "notKws": [
+        "trample"
+       ],
+       "tapsForMana": false
+      },
+      "me:Elvish Archdruid": {
+       "pt": "2/2"
+      }
+     },
+     "why": "0/1, +1 lord, +1 counter, +2/+0 Aura; the trample given before the loss is lost (613.1f, timestamps)"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "pt": "5/3",
+       "kws": [
+        "trample"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twisted Image",
+   "variation": "switching power and toughness",
+   "text": "Switch target creature's power and toughness until end of turn.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Twisted Image",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "4/6"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "6/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Inside Out",
+   "variation": "switching power and toughness",
+   "text": "Switch target creature's power and toughness until end of turn.",
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "cast": "me:Inside Out",
+     "aim": "me:Vampire Nighthawk"
+    },
+    {
+     "is": {
+      "me:Vampire Nighthawk": {
+       "pt": "3/2"
+      }
+     }
+    },
+    {
+     "cast": "me:Giant Growth",
+     "aim": "me:Vampire Nighthawk",
+     "why": "a pump after the switch is applied before it (613.4c then 613.4d)"
+    },
+    {
+     "is": {
+      "me:Vampire Nighthawk": {
+       "pt": "6/5"
+      }
+     }
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Vampire Nighthawk",
+     "why": "and a setter"
+    },
+    {
+     "is": {
+      "me:Vampire Nighthawk": {
+       "pt": "7/7"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Vampire Nighthawk": {
+       "pt": "2/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "About Face",
+   "variation": "switching power and toughness",
+   "text": "Switch target creature's power and toughness until end of turn.",
+   "steps": [
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "cast": "me:About Face",
+     "aim": "me:Goblin Piker"
+    },
+    {
+     "is": {
+      "me:Goblin Piker": {
+       "pt": "1/2"
+      }
+     }
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Goblin Piker"
+    },
+    {
+     "is": {
+      "me:Goblin Piker": {
+       "pt": "1/4"
+      }
+     }
+    },
+    {
+     "cast": "me:Twisted Image",
+     "aim": "me:Goblin Piker",
+     "why": "switched twice: as it was"
+    },
+    {
+     "is": {
+      "me:Goblin Piker": {
+       "pt": "4/1"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Goblin Piker": {
+       "pt": "4/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Square Up",
+   "variation": "timestamps between two setters",
+   "text": "the later setter wins",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Quandrix Charm",
+     "modes": [
+      2
+     ],
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/5"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quandrix Charm",
+   "variation": "timestamps between two setters",
+   "text": "the later setter wins",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Quandrix Charm",
+     "modes": [
+      2
+     ],
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Humility",
+   "variation": "timestamps between two setters",
+   "text": "Humility and an Aura that sets a size: the later wins",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Kenrith's Transformation",
+     "attach": "op:Serra Angel",
+     "quiet": true
+    },
+    {
+     "put": "me:Humility"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "1/1",
+       "subs": [
+        "elk"
+       ],
+       "colors": "G"
+      }
+     }
+    },
+    {
+     "stamp": "me:Kenrith's Transformation",
+     "why": "the Aura now the later"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "3/3",
+       "subs": [
+        "elk"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirror Entity",
+   "variation": "timestamps between two setters",
+   "text": "the later setter wins",
+   "steps": [
+    {
+     "put": "me:Mirror Entity"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "activate": "me:Mirror Entity",
+     "x": 5,
+     "pool": 10
+    },
+    {
+     "cast": "me:Square Up",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "4/4"
+      },
+      "me:Mirror Entity": {
+       "pt": "5/5"
+      }
+     }
+    },
+    {
+     "activate": "me:Mirror Entity",
+     "x": 1
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "1/1"
+      },
+      "me:Mirror Entity": {
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ovinize",
+   "variation": "timestamps between two setters",
+   "text": "Humility then Ovinize",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Humility"
+    },
+    {
+     "cast": "me:Ovinize",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "0/1"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Square Up",
+   "variation": "the person chooses the target",
+   "text": "Target creature has base power and toughness 4/4 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Square Up"
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "is": {
+      "op:Craw Wurm": {
+       "pt": "4/4"
+      },
+      "me:Grizzly Bears": {
+       "pt": "2/2"
+      }
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Craw Wurm"
+    ]
+   }
+  },
+  {
+   "card": "Umaro, Raging Yeti",
+   "variation": "lock witness (P23): a mode chosen at random, the pump mode",
+   "text": "At the beginning of combat on your turn, choose one at random — • Other creatures you control get +3/+0 and gain trample until end of turn.",
+   "steps": [
+    {
+     "put": "me:Umaro, Raging Yeti",
+     "quiet": true
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Umaro, Raging Yeti",
+     "k": 0,
+     "rng": [
+      0
+     ]
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/2",
+       "kws": [
+        "trample"
+       ]
+      },
+      "me:Hill Giant": {
+       "pt": "6/3",
+       "kws": [
+        "trample"
+       ]
+      },
+      "me:Umaro, Raging Yeti": {
+       "pt": "6/6"
+      },
+      "op:Serra Angel": {
+       "pt": "4/4",
+       "notKws": [
+        "trample"
+       ]
+      }
+     },
+     "why": "the first of the three modes: other creatures you control"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2",
+       "notKws": [
+        "trample"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrecking Ball Arm",
+   "variation": "base power and toughness set to a number",
+   "text": "Equipped creature has base power and toughness 7/7 and can't be blocked by creatures with power 2 or less.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Wrecking Ball Arm",
+     "attach": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "7/7",
+       "subs": [
+        "bear"
+       ]
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Grizzly Bears": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "8/8"
+      }
+     },
+     "why": "the counter applies after the base size (613.4c)"
+    },
+    {
+     "leave": "me:Wrecking Ball Arm"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "3/3"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

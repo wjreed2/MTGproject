@@ -973,9 +973,17 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'pay_x', card: src, text: `${src ? src.def.name + ': y' : 'Y'}ou may pay {X} (up to ${max}; 0 for none). If you do, ${why || 'it happens'} (X = what you pay).`, min: 0, max, dflt: ai.choosePayX ? ai.choosePayX(g, src, max, why) : 0 });
     },
     /** Restless Vinestalk: up to n creatures that have base power and toughness p/t this turn. */
-    chooseBasePT(g, cands, n, pt, src, mine) {
+    /** "Transform any number of …": which of them turn. */
+    chooseTransforms(g, cands, src) {
       if (!cands.length) return [];
-      return D.choose({ what: 'targets', purpose: 'base_pt', text: `${src ? src.def.name + ': c' : 'C'}hoose ${mine ? '' : 'up to '}${n === 1 ? 'one creature' : n + ' creatures'}${mine ? ' you control' : ''} to have base power and toughness ${pt.p}/${pt.t} until end of turn`, cands, min: mine ? 1 : 0, max: n, dflt: ai.chooseBasePT(g, cands, n, pt, src, mine), source: src });
+      return D.choose({ what: 'targets', purpose: 'transform', text: `${src ? src.def.name + ': t' : 'T'}ransform any number of these`, cands, min: 0, max: cands.length, dflt: ai.chooseTransforms(g, cands, src), source: src });
+    },
+    /** P23: the target(s) of an effect that changes what a permanent is: any legal permanent of any player. */
+    chooseShapeTargets(g, cands, n, info) {
+      if (!cands.length || n <= 0) return [];
+      const min = info && info.upTo ? 0 : Math.min(1, cands.length);
+      const src = info && info.src, purpose = info && info.animate ? 'animate' : 'set_pt';
+      return D.choose({ what: 'targets', purpose, text: `${src ? src.def.name + ': c' : 'C'}hoose ${info && info.upTo ? 'up to ' : ''}${n === 1 ? 'one permanent' : n + ' permanents'} ${info && info.animate ? 'to become a creature' : 'to change'}`, cands, min, max: n, dflt: ai.chooseShapeTargets(g, cands, n, info || {}), source: src });
     },
     /** Unstable Glyphbridge: which creature of that player's survives. */
     chooseSpared(g, h, cands, src) {
