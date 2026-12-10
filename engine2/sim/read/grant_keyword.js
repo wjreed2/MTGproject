@@ -245,6 +245,31 @@ function read(e, a, def) {
   // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
   if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
+  // Cascade granted to spells (702.85c: each grant is its own instance; P41). A static: form 'spell_kw', `spell` = { type,
+  // non, sub, commander, mvMin, from, first } (Game#spellKwCount: "Sliver spells you cast have cascade", "Commander spells you
+  // cast", "Spells you cast with mana value 6 or greater", "Instant and sorcery spells you cast from your hand", "The first
+  // spell you cast [from exile] each turn"). An ability: form 'spell_next' ("The next [noncreature] spell you cast this turn
+  // has cascade": Game#spellNext) or 'spell_turn' ("as you cast spells from your hand this turn, they gain cascade").
+  if (rd.kw === 'cascade') {
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const zone = z => z ? z.replace(/^your /, '') : null;
+    let m;
+    if (kind === 'static' && (m = /^(?:(non)?([a-z]+(?: and [a-z]+)?) )?spells you cast(?: with mana value (\d+) or greater)?(?: from (exile|your graveyard|your hand))? have cascade\.?$/.exec(la))) {
+      const w = m[2] || null, TYPES = /^(creature|artifact|enchantment|instant|sorcery|planeswalker|battle|instant and sorcery|legendary)$/;
+      rd.form = 'spell_kw';
+      rd.spell = { type: w && !m[1] && TYPES.test(w) ? w : null, non: m[1] && w ? w : null, sub: w && !m[1] && w !== 'commander' && !TYPES.test(w) ? w.replace(/s$/, '') : null,
+        commander: w === 'commander', mvMin: m[3] ? +m[3] : null, from: zone(m[4]) };
+      return (e.rd = rd);
+    }
+    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has cascade\.?$/.exec(la))) {
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true }; return (e.rd = rd);
+    }
+    if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant|sorcery) )?spell you cast this turn has cascade\b/.exec(la))) {
+      rd.form = 'spell_next'; rd.spell = { type: m[1] ? null : m[2] || null, non: m[1] ? m[2] : null, from: null }; return (e.rd = rd);
+    }
+    if (kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
+    rd.unread = 'spells granted cascade: ' + la; return (e.rd = rd);
+  }
   if (!GRANT_READ.has(rd.kw) && !/^(blim:|extra_block:\d+$|block_any$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   if (rd.kw === 'crew' || rd.kw === 'annihilator') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
   if (rd.kw === 'mobilize') {

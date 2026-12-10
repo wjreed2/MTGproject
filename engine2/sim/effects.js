@@ -2876,6 +2876,15 @@ const OPS = {
       if (cs.length) g.note(`    ${cs.length} card${cs.length > 1 ? 's' : ''} in the graveyard gain escape until end of turn`);
       return cs.length > 0;
     }
+    // "The next noncreature spell you cast this turn has cascade" (Dark Apostle), "as you cast spells from your hand this turn,
+    // they gain cascade" (Yidris): for this turn (Game#spellGrantsNow)
+    if (rd.form === 'spell_next' || rd.form === 'spell_turn') {
+      if (ctx.announcing) return false;
+      const key = g.table ? g.table.turnId() : g.turnKey, k = rd.form === 'spell_next' ? 'spellNext' : 'spellTurn';
+      g[k] = (g[k] || []).filter(x => x.key === key).concat({ key, kw: rd.kw, spell: rd.spell });
+      g.note(rd.form === 'spell_next' ? `    the next ${rd.spell.non ? 'non' + rd.spell.non + ' ' : rd.spell.type ? rd.spell.type + ' ' : ''}spell ${g.name} casts this turn has ${rd.kw}` : `    spells ${g.name} casts from hand this turn have ${rd.kw}`);
+      return true;
+    }
     // "You may cast spells this turn as though they had flash" (Alchemist's Refuge): a permission for this turn (Game#flashOk)
     if (rd.form === 'flash_turn') {
       if (ctx.announcing) return false;

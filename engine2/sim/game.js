@@ -92,7 +92,7 @@ function noMaxHandDef(d) {
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve']);
-const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
@@ -2803,17 +2803,39 @@ class Game {
    * you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party Thrasher),
    * "Nonartifact spells you cast have improvise" (Inspiring Statuary): read/grant_keyword.js form 'spell_kw'.
    */
-  spellKw(obj, kw) {
-    const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x));
+  spellKw(obj, kw, from) { return this.spellKwCount(obj, kw, from, true) > 0; }
+  /** How many of this player's statics give the spell `obj` keyword `kw` (each is an instance: 702.85c cascade). `from` = the
+   *  zone it is cast from (default: where it is now). */
+  spellKwCount(obj, kw, from, one) {
+    let n = 0;
     for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword') continue;
       const rd = RD_GK.read(e, rec.a, src.def);
       if (rd.form !== 'spell_kw' || rd.kw !== kw || src.neutered || src.blank || !this.active(src, rec)) continue;
-      const sp = rd.spell;
-      if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && obj.zone !== sp.from)) continue;
-      return true;
+      if (!this.spellFits(obj, rd.spell, from)) continue;
+      if (++n && one) return n;
     }
-    return false;
+    return n;
+  }
+  /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
+  spellFits(obj, sp, from) {
+    const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
+    if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from)) return false;
+    if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
+    if (sp.commander && !obj.isCommander) return false;
+    if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
+    // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
+    if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
+    return true;
+  }
+  /** The spell grants an ability gave for this turn ("the next spell you cast this turn has cascade": g.spellNext, used up by
+   *  the first spell that fits; "as you cast spells from your hand this turn, they gain cascade": g.spellTurn). */
+  spellGrantsNow(obj, kw, from) {
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    this.spellNext = (this.spellNext || []).filter(x => x.key === now); this.spellTurn = (this.spellTurn || []).filter(x => x.key === now);
+    let n = this.spellTurn.filter(x => x.kw === kw && this.spellFits(obj, x.spell, from)).length;
+    for (const x of this.spellNext.slice()) if (x.kw === kw && this.spellFits(obj, x.spell, from)) { n++; this.spellNext.splice(this.spellNext.indexOf(x), 1); }
+    return n;
   }
   /**
    * May this player cast `def` as though it had flash, by a permission an ability gave: "You may cast spells this turn as
@@ -4393,7 +4415,7 @@ class Game {
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
-    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice() });
+    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom });
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -4444,7 +4466,8 @@ class Game {
     }
     this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
-    { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
+    // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
+    { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
