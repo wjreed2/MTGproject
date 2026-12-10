@@ -1029,6 +1029,13 @@ function makeHumanPilot(D) {
       if (!cands.length) return [];
       return D.choose({ what: 'sacrifice', text: `${src ? src.def.name + ': s' : 'S'}acrifice any number (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseSacAny(g, cands, src), source: src, suggest: false }) || [];
     },
+    /** Proliferate: the person chooses any number of permanents (anyone's) with counters, then says yes or no for each player. */
+    chooseProliferate(g, perms, players, src) {
+      const dflt = ai.chooseProliferate(g, perms, players, src);
+      const ps = perms.length ? D.choose({ what: 'proliferate', text: `${src ? src.def.name + ': p' : 'P'}roliferate: choose any number of permanents to get another counter of each kind they have`, cands: perms, min: 0, max: perms.length, dflt: dflt.perms, source: src }) : [];
+      const pl = players.filter(h => D.yesno({ what: 'proliferate_player', text: `Proliferate: give ${h === g ? 'yourself' : h.name} another ${[...Object.entries(h.you.pcounters || {}).filter(([, v]) => v > 0).map(([k]) => k), ...((h.you.poison || 0) > 0 ? ['poison'] : [])].join(' and ')} counter?`, dflt: dflt.players.includes(h) }));
+      return { perms: ps, players: pl };
+    },
     chooseKeepN(g, cs, n, src, opts) {
       const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are ${(opts && opts.verb) || 'destroyed'})`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });

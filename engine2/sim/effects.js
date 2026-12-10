@@ -2336,38 +2336,65 @@ const OPS = {
     }
     return any;
   },
-  /** One of your creatures and one of theirs deal damage equal to their power to each other. */
+  /**
+   * fight (701.14; P26b): read/fight.js has read who fights whom into e.rd; this reads only those fields. The first creature
+   * (rd.who) and the second (rd.vs, a target) deal damage equal to their power to each other at once (701.14b). If either is
+   * gone, no longer a creature, or (a target) no longer legal as it resolves, neither deals damage (701.14b, 608.2b).
+   */
   fight(g, e, ctx) {
     const T = g.table;
     if (!T) return false;
-    const text = (ctx.abilityText || '') + ' ' + (e.text || '');
-    const pw = o => Math.max(0, g.chars(o).power);
+    const rd = fightOf(e, ctx);
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'fight: ' + rd.unread); }
+    const pw = o => Math.max(0, (o.home || g).chars(o).power);
+    const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
     const own = g.bf.filter(o => g.isCreature(o));
-    // "Target creature you control fights target creature …": both chosen as it is cast (the creature of yours first).
-    const ownTarget = !(ctx.src && ctx.src.zone === 'battlefield' && g.isCreature(ctx.src) && !ctx.spell) && !(ctx.last || []).some(o => o && o.home === g && o.zone === 'battlefield' && g.isCreature(o)) && /\btarget creature you control\b/i.test(text);
-    const ownKey = FIGHT_OWN.get(e) || (FIGHT_OWN.set(e, { op: 'fight_own' }), FIGHT_OWN.get(e));
-    if (ownTarget) { chosen(g, ownKey, ctx, () => own.slice().sort((a, b) => pw(b) - pw(a)).slice(0, 1)); if (ctx.announcing && ctx.picked.has(ownKey)) ctx.announced.add(ownKey); }
-    const pinned = ownTarget && ctx.picked && ctx.announced && ctx.announced.has(ownKey) ? (ctx.picked.get(ownKey) || [])[0] : null;
-    const mine = pinned ? (pinned.zone === 'battlefield' && (pinned.home || g) === g ? pinned : null)
-      : ctx.src && ctx.src.zone === 'battlefield' && g.isCreature(ctx.src) && !ctx.spell ? ctx.src
-      : (ctx.last || []).find(o => o && o.home === g && o.zone === 'battlefield' && g.isCreature(o)) || own.sort((a, b) => pw(b) - pw(a))[0];
-    if (!mine) return false;
-    const lethal = o => g.chars(mine).keywords.has('deathtouch') ? pw(mine) > 0 : g.chars(o).toughness - o.damage <= pw(mine);
+    const all = () => own.concat(g.foreignBf().filter(isCr));
+    const canAim = o => (o.home || g) === g ? !g.hasKw(o, 'shroud') : !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud');
+    // the first creature: a target of its own (chosen first), or the creature the words name
+    let mine = null;
+    if (rd.who === 'target_own' || rd.who === 'target_any') {
+      const ownKey = FIGHT_OWN.get(e) || (FIGHT_OWN.set(e, { op: 'fight_own' }), FIGHT_OWN.get(e));
+      const f = rd.ownWords ? { text: rd.ownWords } : null;
+      const pool = () => (rd.who === 'target_any' ? all() : own).filter(o => canAim(o) && (!f || F.matches(g, f, o, ctx.src)));
+      const ps = chosen(g, ownKey, ctx, () => { const c = pool(); if (!c.length) return []; return g.isHuman && g.pilot.chooseOwnTargets ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'fight', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1) : c.slice().sort((a, b) => pw(b) - pw(a)).slice(0, 1); });
+      if (ctx.announcing) { if (ctx.picked.has(ownKey)) ctx.announced.add(ownKey); mine = (ctx.picked.get(ownKey) || [])[0] || null; }
+      else mine = ctx.announced && ctx.announced.has(ownKey) ? ps[0] || null : ps[0] || null;
+      if (!ctx.announcing && !mine) return false;          // the first target is gone or illegal: no fight
+    } else if (rd.who === 'self') mine = ctx.src;
+    else if (rd.who === 'attached') mine = ctx.src && ctx.src.attachedTo;
+    else if (rd.who === 'it') {
+      const ev = ctx.evt && ctx.evt.obj;
+      mine = (ctx.last || []).find(o => isCr(o) && (o.home || g) === g) || (ctx.aimed || []).find(o => isCr(o) && (o.home || g) === g)
+        || (isCr(ev) && (ev.home || g) === g ? ev : null) || (isCr(ctx.src) ? ctx.src : null);
+    }
+    if (!ctx.announcing && !isCr(mine)) return false;
+    const ref = isCr(mine) ? mine : own.slice().sort((a, b) => pw(b) - pw(a))[0];   // as it goes on the stack, "it" may not be known yet
+    // the second creature, a target
+    const dfd = rd.vs === 'defending' && ref && ref.defending && ref.defending.game;
+    const cands = () => (rd.vs === 'not_yours' || rd.vs === 'opp' ? g.foreignBf().filter(isCr)
+      : rd.vs === 'defending' ? g.foreignBf().filter(o => isCr(o) && (!dfd || o.home === dfd))
+      : rd.vs === 'other_yours' ? own.filter(o => o !== ref)
+      : rd.vs === 'token' ? all().filter(o => o.isToken)
+      : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim);
+    const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     const picks = chosen(g, e, ctx, () => {
-      const legal = () => g.foreignBf().filter(o => g.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
-      return g.pilot.chooseEnemyTargets(g, legal().filter(lethal), 1, 'damage', legal);
+      const c = cands(), foe = c.filter(o => (o.home || g) !== g);
+      let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
+      if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
+      return p;
     });
     if (ctx.announcing) return false;
-    for (const o of picks) {
-      if (mine.zone !== 'battlefield') break;
-      const back = pw(o);
-      g.note(`    ${mine.def.name} fights ${o.home.name}'s ${o.def.name}`);
-      // Both at once (701.14b): wither, infect, deathtouch and lifelink of each are read by Game#damageCreature.
-      g.damageCreature(o, pw(mine), mine);
-      if (!/deals damage equal to its power to/i.test(text)) (o.home || g).damageCreature(mine, back, o);   // a "bite" is one-way
-    }
+    const o = picks[0];
+    if (!o || !isCr(o) || !isCr(mine) || o === mine) return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `${mine.def.name} fights ${o.def.name}`)) return false;
+    const back = pw(o), fwd = pw(mine);
+    g.note(`    ${mine.def.name} fights ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}`);
+    // Both at once (701.14b): wither, infect, deathtouch and lifelink of each are read by Game#damageCreature.
+    (mine.home || g).damageCreature(o, fwd, mine);
+    (o.home || g).damageCreature(mine, back, o);
     g.dirty(); g.sba(); T.settle();
-    return picks.length > 0;
+    return true;
   },
   /** Take control of something an opponent controls — for good, or until end of turn (untapped and hasty when the card says so). */
   gain_control(g, e, ctx) {
@@ -3365,11 +3392,30 @@ const OPS = {
     }
     return did;
   },
+  /**
+   * proliferate (701.34; P26b): read/proliferate.js has read how many times into e.rd. Each time, the player chooses any
+   * number of permanents and/or players that have a counter (anyone's: pilot.chooseProliferate, the person is asked), and
+   * each chosen one gets one more counter of each kind it already has, through the usual counter replacements.
+   */
   proliferate(g, e, ctx) {
-    const times = Math.min(8, (F.quantity(g, e && e.n, ctx || {}, 1) || 1) * g.rules().proliferateMult);
+    const rd = (e && e.rd) || RPR.read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def) || {};
+    if (rd.unread) return ctx && ctx.announcing ? false : skip(g, ctx || {}, 'proliferate: ' + rd.unread);
+    if (rd.form === 'by' || (ctx && ctx.announcing)) return false;
+    const n0 = rd.n === 'data' ? F.quantity(g, e.n, ctx || {}, null) : rd.n;
+    if (n0 == null || !Number.isFinite(n0)) return skip(g, ctx || {}, 'proliferate: how many times');
+    const times = Math.min(8, n0 * g.rules().proliferateMult);
+    const has = c => Object.entries(c || {}).filter(([, v]) => v > 0).map(([k]) => k);
     for (let i = 0; i < times && !g.over; i++) {
-      for (const o of g.bf) if (o.counters) for (const k of Object.keys(o.counters)) if (o.counters[k] > 0 && k !== '-1/-1') g.addCounter(o, k, 1);
-      for (const o of g.livingOpps()) if (o.poison > 0) { o.poison++; g.checkOpp(o); }
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters).length);
+      const players = games.filter(h => has(h.you.pcounters).length || (h.you.poison || 0) > 0);
+      const pick = g.pilot.chooseProliferate ? g.pilot.chooseProliferate(g, perms, players, ctx && ctx.src) : { perms: [], players: [] };
+      const ps = (pick.perms || []).filter(o => perms.includes(o)), pl = (pick.players || []).filter(h => players.includes(h));
+      for (const o of ps) for (const k of has(o.counters)) (o.home || g).addCounter(o, k, 1, { by: g });
+      for (const h of pl) { for (const k of has(h.you.pcounters)) h.givePlayerCounter(k, 1, { by: g }); if ((h.you.poison || 0) > 0) h.givePlayerCounter('poison', 1, { by: g }); }
+      // the goldfish opponents' poison (no table): the AI gives each poisoned opponent one more
+      if (!g.table) for (const o of g.livingOpps()) if (o.poison > 0) { o.poison++; g.checkOpp(o); }
+      if (ps.length || pl.length) g.note(`    proliferates: ${ps.map(o => o.def.name).concat(pl.map(h => h.name)).join(', ')}`);
       g.emit('proliferated');
     }
     return true;
@@ -4946,6 +4992,9 @@ function exileCreatureTargets(g, src, own) {
 // ── exile (P10): the forms read/exile.js reads; fields only ──────────────────────────────────────────────────────────────
 const RD_EX = require('./read/exile');
 const RFE = require('./read/repeat_for_each');   // P26b: repeat_for_each wording (e.rd)
+const RPR = require('./read/proliferate');   // P26b: how many times (e.rd)
+const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
+const fightOf = (e, ctx) => e.rd || RFI.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
 /** The reading of a repeat_for_each (read when the card was loaded; an effect built at run time is read here). */
 const rfeOf = (e, ctx) => e.rd || RFE.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
 /**
