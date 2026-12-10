@@ -2880,6 +2880,12 @@ const OPS = {
     // "The next noncreature spell you cast this turn has cascade" (Dark Apostle), "as you cast spells from your hand this turn,
     // they gain cascade" (Yidris): for this turn (Game#spellGrantsNow)
     // "… it gains suspend" (Suspend, Epochrasite, Kang Prime): the card this ability just exiled (702.62b; Game#hasSuspend)
+    if (rd.form === 'plotted') {
+      if (ctx.announcing) return false;
+      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
+      for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
+      return cs.length > 0;
+    }
     if (rd.form === 'fb_turn') {
       if (ctx.announcing) return false;
       // the cards there as it resolves (611.2c), each castable this turn as Snapcaster's target is (obj.fbGrant)
