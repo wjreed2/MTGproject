@@ -154,6 +154,7 @@ const TESTS = [
   "sim-part-modal-legal-test.js",
   "sim-part-modal-test.js",
   "sim-part-branch-test.js",
+  "sim-part-conditions-test.js",
   "sim-part-exile-test.js scripts/fixtures/parts/exile.json",
   "sim-part-reanimate-test.js scripts/fixtures/parts/reanimate.json",
   "sim-part-destroy-test.js scripts/fixtures/parts/destroy.json",

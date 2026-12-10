@@ -71,7 +71,7 @@
   { "card": "Season of Weaving", "variation": "pawprint modes: up to five {P} worth, the same mode again", "expect": { "form": "modes", "budget": 5, "paw": [1, 2, 3] } },
   { "card": "Season of the Burrow", "variation": "pawprint modes: up to five {P} worth, the same mode again", "expect": { "form": "modes", "budget": 5, "paw": [1, 2, 3] } },
   { "card": "Pick Your Poison", "variation": "tail: modes that total N (a gap)", "expect": { "form": "unread", "parked": false } },
-  { "card": "Disciple of Perdition", "variation": "tail: an 'instead' condition the condition reader leaves (a gap)", "expect": { "form": "unread", "parked": false } },
+  { "card": "Disciple of Perdition", "variation": "you may choose both instead (condition read by P33: exactly 13 life)", "expect": { "form": "modes", "more": { "cond": "if you have exactly 13 life", "min": 2, "max": 2, "may": true } } },
   { "card": "Wild Shape", "variation": "tail: modes that are characteristics (a gap)", "expect": { "form": "unread", "parked": false } }
  ],
  "notModal": ["History of Benalia", "The Eldest Reborn", "Druid Class", "Wizard Class"]
