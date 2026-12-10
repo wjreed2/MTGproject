@@ -64,6 +64,13 @@ function readWords(s0, at, def) {
   if (/^pay an amount of \{e\} equal to that permanent's mana value\. if you do, gain control of it$/.test(s)) return { form: 'target', dur: 'perm', whose: 'any', n: 1, upTo: false, untap, haste, may: true, noun: 'artifact or creature', other: false, pay: 'energy_mv' };
   // "target opponent gains control of target permanent you control" (Zedruu)
   if ((m = /^target opponent gains control of target (permanent|creature|artifact|enchantment) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
+  // Donate / Harmless Offering / Rules of Acquisition / Blim: "target player" is the AI's opponent to give to (it is never
+  // worth giving to yourself); "that player" the player the ability already names (g.thatOpp)
+  if ((m = /^(target player|that player|target opponent) gains control of target (permanent|nonland permanent|creature|artifact|enchantment|land) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[2], dur: 'perm' };
+  // "each player gains control of all creatures they own" (Homeward Path), "gain control of all permanents you own" (Brand):
+  // the permanents another player controls go back to their owners (each owner's own, or only yours)
+  if ((m = /^(each player gains|gain|you gain) control of all (nontoken )?(creatures|permanents|nonland permanents) (they|you) own$/.exec(s)) && (m[4] === 'they') === /^each/.test(m[1]))
+    return { form: 'home', who: m[4] === 'they' ? 'each' : 'you', noun: m[3].replace(/s$/, ''), nontoken: !!m[2], dur: 'perm' };
   // exchanges
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control)?(?: with power 3 or less)?)$').exec(s))) {
     return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2], dur: 'perm' };

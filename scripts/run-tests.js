@@ -185,6 +185,7 @@ const TESTS = [
   "sim-part-lose_game-test.js scripts/fixtures/parts/explore.json",
   "sim-part-venture-test.js scripts/fixtures/parts/venture.json",
   "sim-part-venture-test.js scripts/fixtures/parts/phase_out.json",
+  "sim-part-targets-test.js",
   "sim-part-counter-copy-test.js scripts/fixtures/parts/counter_spell.json",
   "sim-part-counter-copy-test.js scripts/fixtures/parts/copy_spell.json",
   "sim-part-sacrifice_forced-test.js scripts/fixtures/parts/sacrifice_forced.json",
