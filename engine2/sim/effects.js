@@ -2557,6 +2557,7 @@ const OPS = {
     const tok = rd.token || e.token;
     switch (rd.form) {
       case 'modify': return false;                                   // a replacement: Game#rules reads it (616)
+      case 'attraction': if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false;   // 701.51a (read/create_token.js)
       case 'modify_until': {                                         // Kaya, Geist Hunter −2: doubling until end of turn
         if (ctx.announcing) return false;
         (g.tokenModsUntil = g.tokenModsUntil || []).push({ mod: rd.mod, until: g.table ? g.table.turnId() : g.turnKey });
