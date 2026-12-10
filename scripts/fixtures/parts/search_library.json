@@ -3870,6 +3870,44 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Circuitous Route",
+   "variation": "find: basic land cards and/or Gate cards (one of each)",
+   "text": "Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Azorius Guildgate",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Circuitous Route"
+    },
+    {
+     "where": {
+      "me:Azorius Guildgate": "battlefield",
+      "me:Forest": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Azorius Guildgate": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Azorius Guildgate",
+     "Forest"
+    ]
+   }
   }
  ]
 }

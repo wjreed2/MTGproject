@@ -182,6 +182,8 @@ function searchWords(s, rd) {
   { const om = /^(for (?:a|an) [a-z' -]+? card) or a card with ([a-z]+)\b/.exec(rest);
     if (om && FIND_KW.has(om[2])) { orKw = [om[2]]; rest = om[1] + rest.slice(om[0].length); } }
   rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
+  // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
+  rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
