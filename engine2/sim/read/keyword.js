@@ -692,5 +692,6 @@ function amassOf(e) {
   return r;
 }
 module.exports.amassOf = amassOf;
+module.exports.TOKEN_KW = new Set(Object.keys(TOKEN_WORD));
 module.exports.tokenForms = tokenForms;
 module.exports.tokenSentences = tokenSentences;
