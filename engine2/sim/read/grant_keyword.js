@@ -99,9 +99,11 @@ function read(e, a, def) {
   if (!e || e.op !== 'grant_keyword') return null;
   if (e.rd) return e.rd;
   const text = norm(e.text), at = norm(a && a.text), kind = a && a.kind;
-  const raw = norm(e.keyword).toLowerCase();
+  // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
+  const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
+  const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e), form: 'plain' };
-  const param = norm(e.keyword_param);
+  const param = pq ? pq[1] : norm(e.keyword_param);
   const who = e.target && e.target.who, f = e.target && e.target.object;
   // "Enchanted creature loses all abilities and is a …" (Witness Protection): blank.js swaps the host's def (def.blankAura)
   if (!raw && def && (def.blankAura || def.blankStatic) && /\bloses all abilities\b/i.test(text || at)) { rd.form = 'read_elsewhere'; rd.where = 'blank.js'; return (e.rd = rd); }
@@ -342,6 +344,8 @@ function read(e, a, def) {
     if (spells.length && spells.every(Boolean)) { rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd); }
     rd.unread = 'spells granted undaunted: ' + la; return (e.rd = rd);
   }
+  // the card's own "Trample over planeswalkers" line filed as a grant to itself (Thrasta): the printed keyword
+  if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(blim:|extra_block:\d+$|block_any$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

@@ -77,6 +77,10 @@ const E = require('../engine2/sim/effects');
   check('"from noncreature permanents": an Equipment yes, a creature no', hit('noncreature permanents', bs) && !hit('noncreature permanents', le));
   check('both qualities are read (not left unread)', !!RD_GK.read({ op: 'grant_keyword', keyword: 'protection', keyword_param: 'from noncreature permanents' }, {}, null).prot && !!RD_GK.read({ op: 'grant_keyword', keyword: 'protection', keyword_param: 'from creatures with two or more creature types' }, {}, null).prot);
 }
+{
+  const a = RD_GK.read({ op: 'grant_keyword', keyword: 'protection from white', target: { who: 'you', object: { text: 'enchanted creature' } } }, { kind: 'static', text: 'Enchanted creature gets +2/+1 and has protection from white.' }, null);
+  check('Strength of Lunacy (the data names it "protection from white"): read as protection, from white', a.form === 'protection' && a.prot === 'from white' && !a.unread, a);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
