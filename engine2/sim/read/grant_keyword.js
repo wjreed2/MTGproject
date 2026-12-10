@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -223,6 +223,9 @@ function read(e, a, def) {
   // = { type, non, from }
   if ((rd.kw === 'convoke' || rd.kw === 'improvise') && kind === 'static') {
     const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise)\.?$/i.exec(at);
+    // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
+    const m2 = !m && /^(multicolou?red|legendary creature) spells you cast have (convoke|improvise)\b/i.exec(at.replace(/\s*\(.*$/, ''));
+    if (m2) { rd.form = 'spell_kw'; rd.spell = /^multi/i.test(m2[1]) ? { type: null, non: null, from: null, multi: true } : { type: 'creature', non: null, from: null, legendary: true }; return (e.rd = rd); }
     if (!m) { rd.unread = 'spells granted ' + rd.kw + ': ' + at; return (e.rd = rd); }
     rd.form = 'spell_kw'; const ty = m[2] ? m[2].toLowerCase() : null; rd.spell = { type: m[1] ? null : ty, non: m[1] ? ty : null, from: m[3] ? m[3].toLowerCase().replace(/^your /, '') : null };
     return (e.rd = rd);
@@ -237,11 +240,19 @@ function read(e, a, def) {
   // 'fb_target' (obj.fbGrant, as Snapcaster's). Any other cost is not read.
   if (rd.kw === 'flashback') {
     const la = String(at || '').toLowerCase();
-    if (!/\bthe flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
+    if (!/\b(?:the|its) flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
     if (kind === 'static' && /\bcards? in your graveyard ha(?:s|ve) flashback\b/.test(la)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; return (e.rd = rd); }
-    if (kind !== 'static' && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
+    if ((kind !== 'static' || (def && !def.isPermanent)) && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
+  }
+  // "You may exile a nonland card from among them. If you do, it becomes plotted" (Make Your Own Luck): 'plotted', the card
+  // just exiled (Game#plot). Lilah's "exile that spell instead of putting it into your graveyard as it resolves" and
+  // Fblthp's "the top card of your library has plot" are not read.
+  if (rd.kw === 'plot') {
+    const la = String(at || '').toLowerCase();
+    if ((kind !== 'static' || (def && !def.isPermanent)) && /\bif you do, it becomes plotted\b/.test(la) && !/\binstead of putting it\b/.test(la)) { rd.form = 'plotted'; return (e.rd = rd); }
+    rd.unread = 'granted plot: ' + la.slice(0, 120); return (e.rd = rd);
   }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
   // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
@@ -333,7 +344,7 @@ function read(e, a, def) {
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)
-  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's
   // exception, with its number and its condition, is not read here
   if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) { rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd); }
@@ -345,7 +356,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
+  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
   if (rd.kw === 'mobilize') {
     const n = parseInt(param, 10), fm = norm(e.n && e.n.formula).toLowerCase();
     rd.mobilize = Number.isFinite(n) ? n : /^x$/i.test(param) && fm === 'its power' ? 'power' : null;

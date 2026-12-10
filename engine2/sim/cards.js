@@ -22,6 +22,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
+  'compleated',   // P40: Game#cast obj.phyLife, Game#_entered (702.150a)
   'level up',   // K7e: k7e.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
@@ -60,7 +61,6 @@ const KEYWORDS_MOOT = new Set([
 // beside each is what is missing.
 const KEYWORDS_UNREAD = new Map([
   ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
-  ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
 ]);
 // Keyword abilities the kernel runs only from the card data's own spelled-out ability (an ability of this kind whose
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
@@ -352,14 +352,12 @@ function kwCostText(def, kw) {
  */
 function plotOptions(def) {
   def.plot = null;
-  const own = String(def.faceText || def.text || '');
-  const p = def.keywords.get('plot'), m = /(?:^|\n)plot\s*((?:\{[^}]+\})+)/i.exec(own);
-  const raw = p && /^(?:\{[^}]+\})+$/.test(String(p).trim()) ? String(p).trim() : m ? m[1] : null;
-  if (raw && !/x/i.test(raw)) def.plot = raw.toUpperCase();
+  const RK = require('./read/keyword'), r = def.keywords.has('plot') ? RK.kw(def, 'plot') : null;   // P40: the cost is read/keyword.js's
+  if (r) def.plot = r.cost;
   def.alternative = (def.alternative || []).filter(a => a.name !== 'plot');
-  for (const r of def.triggers || []) {
-    if (!/^when this card becomes plotted\b/i.test(String(r.a.text || '').trim())) continue;
-    r.a.trigger = Object.assign({}, r.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
+  for (const t of def.triggers || []) {
+    if (!RK.isPlottedTrigger(t.a.text)) continue;
+    t.a.trigger = Object.assign({}, t.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
   }
 }
 /**
@@ -420,7 +418,7 @@ function exploreOptions(def) {
 /** Ravenous (702.156, Game#_entered + RAVENOUS_REC): the data's own copies of it (a trigger "Ravenous" / "If X is 5 or more") go. */
 function ravenousOptions(def) {
   if (!def.keywords.has('ravenous')) return;
-  const own = r => /^ravenous\b/i.test(String(r.a.text || '').trim()) || /^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i.test(String(r.a.text || '').trim());
+  const own = r => require('./read/keyword').ownCopy('ravenous', r.a.text);   // P40
   def.triggers = def.triggers.filter(r => !own(r)); def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
 }
 /**
@@ -460,7 +458,9 @@ function castOptions(def, entry) {
   altKeywordOptions(def);
   for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
-    const t = kwCostText(def, kw);
+    // offspring / squad (P40): the cost words are read/keyword.js's
+    const rk = (kw === 'offspring' || kw === 'squad') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;
+    const t = rk !== undefined ? (rk && rk.cost) : kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
     const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
