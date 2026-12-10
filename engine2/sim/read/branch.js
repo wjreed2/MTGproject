@@ -89,6 +89,8 @@ const READ = [
   [/^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/, m => ({ k: 'opp_cast_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/, m => ({ k: 'control_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
+  // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
+  [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
@@ -142,6 +144,10 @@ const READ = [
   [/^if a player lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'player_lost', n: num(m[1]) })],
   [/^if you (?:didn'?t|haven'?t) (?:lose|lost) life this turn$/, () => ({ k: 'turn', what: 'lost_none' })],
   [/^if you (?:haven'?t|didn'?t) cast a spell this turn$/, () => ({ k: 'turn', what: 'no_spell' })],
+  // P29: "if you've cast another spell this turn" (Sage of the Skies), "if you've cast two or more other spells this turn",
+  // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
+  [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
+  [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],
   [/^if you had a land enter the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'land_entered' })],
   [/^if you sacrificed an? ([a-z]+) this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],
@@ -314,7 +320,7 @@ const WORDS = [
   /^if it'?s night$/,   // 146
   /^if it'?s neither day nor night$/,   // 147
   /^if no spells were cast last turn$/,   // 148
-  /^if two or more spells were cast last turn$/,   // 149
+  /^if (?:two or more spells were cast|a player cast two or more spells) last turn$/,   // 149 (P29: one player's spells, the werewolves' Oracle wording)
   /^(?:whenever a creature )?attacks you or a planeswalker you control$/,   // 150
   /^if two (nonland )?cards that share (all their card types|a colou?r) were milled this way$/,   // 151
   /nonland/,   // 152

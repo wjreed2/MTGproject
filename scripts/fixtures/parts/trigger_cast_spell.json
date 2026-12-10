@@ -1,0 +1,2018 @@
+{
+"part": "trigger:cast_spell",
+"about": "Rows for scripts/sim-part-trigger_cast_spell-test.js. Each row: a seat-0 source (card) on the battlefield with whatever else is listed (s0 / s1), each seat with three lands of each colour (lands0 / lands1), then the casts in order (seat 1 = the opponent; from = the zone it is cast from; mode = the castable mode; x; target = a permanent's name or src). n = the instances of the source's cast trigger that go on the stack (its 'if' held). Cards from scripts/fixtures/parts/trigger_cast_spell-cards.json.",
+"rows": [
+{
+"v": "instant or sorcery",
+"card": "Guttersnipe",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 1,
+"s0": [
+"Guttersnipe"
+]
+},
+{
+"v": "instant or sorcery",
+"card": "Guttersnipe",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Guttersnipe"
+]
+},
+{
+"v": "instant or sorcery",
+"card": "Young Pyromancer",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 1,
+"s0": [
+"Young Pyromancer"
+]
+},
+{
+"v": "instant or sorcery",
+"card": "Young Pyromancer",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Young Pyromancer"
+]
+},
+{
+"v": "instant or sorcery",
+"card": "Talrand, Sky Summoner",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 1,
+"s0": [
+"Talrand, Sky Summoner"
+]
+},
+{
+"v": "instant or sorcery",
+"card": "Talrand, Sky Summoner",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Talrand, Sky Summoner"
+]
+},
+{
+"v": "creature spell",
+"card": "Beast Whisperer",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 1,
+"s0": [
+"Beast Whisperer"
+]
+},
+{
+"v": "creature spell",
+"card": "Beast Whisperer",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Beast Whisperer"
+]
+},
+{
+"v": "creature spell",
+"card": "Bontu's Monument",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 1,
+"s0": [
+"Bontu's Monument"
+]
+},
+{
+"v": "creature spell",
+"card": "Bontu's Monument",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Bontu's Monument"
+]
+},
+{
+"v": "creature spell",
+"card": "Oketra's Monument",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 1,
+"s0": [
+"Oketra's Monument"
+]
+},
+{
+"v": "creature spell",
+"card": "Oketra's Monument",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Oketra's Monument"
+]
+},
+{
+"v": "noncreature",
+"card": "Third Path Iconoclast",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Third Path Iconoclast"
+]
+},
+{
+"v": "noncreature",
+"card": "Third Path Iconoclast",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Third Path Iconoclast"
+]
+},
+{
+"v": "noncreature",
+"card": "Sprite Dragon",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Sprite Dragon"
+]
+},
+{
+"v": "noncreature",
+"card": "Sprite Dragon",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Sprite Dragon"
+]
+},
+{
+"v": "noncreature",
+"card": "Kykar, Wind's Fury",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Kykar, Wind's Fury"
+]
+},
+{
+"v": "noncreature",
+"card": "Kykar, Wind's Fury",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Kykar, Wind's Fury"
+]
+},
+{
+"v": "subtype (Aura)",
+"card": "Sram, Senior Edificer",
+"s0": [
+"Sram, Senior Edificer",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Rancor"
+}
+],
+"n": 1
+},
+{
+"v": "subtype (Aura)",
+"card": "Sram, Senior Edificer",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Sram, Senior Edificer"
+]
+},
+{
+"v": "subtype (Aura)",
+"card": "Kor Spiritdancer",
+"s0": [
+"Kor Spiritdancer",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Rancor"
+}
+],
+"n": 1
+},
+{
+"v": "subtype (Aura)",
+"card": "Kor Spiritdancer",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Kor Spiritdancer"
+]
+},
+{
+"v": "subtype (Elf)",
+"card": "Leaf-Crowned Visionary",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 1,
+"s0": [
+"Leaf-Crowned Visionary"
+]
+},
+{
+"v": "subtype (Elf)",
+"card": "Leaf-Crowned Visionary",
+"casts": [
+{
+"name": "Hill Giant"
+}
+],
+"n": 0,
+"s0": [
+"Leaf-Crowned Visionary"
+]
+},
+{
+"v": "subtype (Zombie)",
+"card": "Diregraf Colossus",
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0,
+"s0": [
+"Diregraf Colossus"
+]
+},
+{
+"v": "colour",
+"card": "Runaway Steam-Kin",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 1,
+"s0": [
+"Runaway Steam-Kin"
+]
+},
+{
+"v": "colour",
+"card": "Runaway Steam-Kin",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Runaway Steam-Kin"
+]
+},
+{
+"v": "colour",
+"card": "K'rrik, Son of Yawgmoth",
+"casts": [
+{
+"name": "Dark Ritual"
+}
+],
+"n": 1,
+"s0": [
+"K'rrik, Son of Yawgmoth"
+]
+},
+{
+"v": "colour",
+"card": "K'rrik, Son of Yawgmoth",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"K'rrik, Son of Yawgmoth"
+]
+},
+{
+"v": "colour",
+"card": "Gadwick, the Wizened",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Gadwick, the Wizened"
+]
+},
+{
+"v": "colour",
+"card": "Gadwick, the Wizened",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Gadwick, the Wizened"
+]
+},
+{
+"v": "multicoloured",
+"card": "General Ferrous Rokiric",
+"casts": [
+{
+"name": "Lightning Helix"
+}
+],
+"n": 1,
+"s0": [
+"General Ferrous Rokiric"
+]
+},
+{
+"v": "multicoloured",
+"card": "General Ferrous Rokiric",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"General Ferrous Rokiric"
+]
+},
+{
+"v": "multicoloured",
+"card": "Tome of the Guildpact",
+"casts": [
+{
+"name": "Lightning Helix"
+}
+],
+"n": 1,
+"s0": [
+"Tome of the Guildpact"
+]
+},
+{
+"v": "multicoloured",
+"card": "Tome of the Guildpact",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Tome of the Guildpact"
+]
+},
+{
+"v": "multicoloured",
+"card": "Jenson Carthalion, Druid Exile",
+"casts": [
+{
+"name": "Lightning Helix"
+}
+],
+"n": 1,
+"s0": [
+"Jenson Carthalion, Druid Exile"
+]
+},
+{
+"v": "multicoloured",
+"card": "Jenson Carthalion, Druid Exile",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Jenson Carthalion, Druid Exile"
+]
+},
+{
+"v": "colourless",
+"card": "Forsaken Monument",
+"casts": [
+{
+"name": "Sol Ring"
+}
+],
+"n": 1,
+"s0": [
+"Forsaken Monument"
+]
+},
+{
+"v": "colourless",
+"card": "Forsaken Monument",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Forsaken Monument"
+]
+},
+{
+"v": "colourless",
+"card": "Glaring Fleshraker",
+"casts": [
+{
+"name": "Sol Ring"
+}
+],
+"n": 1,
+"s0": [
+"Glaring Fleshraker"
+]
+},
+{
+"v": "colourless",
+"card": "Glaring Fleshraker",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Glaring Fleshraker"
+]
+},
+{
+"v": "colourless",
+"card": "Echoes of Eternity",
+"casts": [
+{
+"name": "Sol Ring"
+}
+],
+"n": 1,
+"s0": [
+"Echoes of Eternity"
+]
+},
+{
+"v": "colourless",
+"card": "Echoes of Eternity",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Echoes of Eternity"
+]
+},
+{
+"v": "mana value N or greater",
+"card": "Spider Manifestation",
+"casts": [
+{
+"name": "Shivan Dragon"
+}
+],
+"n": 1,
+"s0": [
+"Spider Manifestation"
+]
+},
+{
+"v": "mana value N or greater",
+"card": "Spider Manifestation",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Spider Manifestation"
+]
+},
+{
+"v": "mana value N or greater",
+"card": "Ascendant Packleader",
+"casts": [
+{
+"name": "Shivan Dragon"
+}
+],
+"n": 1,
+"s0": [
+"Ascendant Packleader"
+]
+},
+{
+"v": "mana value N or greater",
+"card": "Ascendant Packleader",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Ascendant Packleader"
+]
+},
+{
+"v": "mana value N or greater",
+"card": "Gandalf, Westward Voyager",
+"casts": [
+{
+"name": "Shivan Dragon"
+}
+],
+"n": 1,
+"s0": [
+"Gandalf, Westward Voyager"
+]
+},
+{
+"v": "mana value N or greater",
+"card": "Gandalf, Westward Voyager",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Gandalf, Westward Voyager"
+]
+},
+{
+"v": "mana value N or greater (X counts on the stack, 202.3e)",
+"card": "Spider Manifestation",
+"casts": [
+{
+"name": "Fireball",
+"x": 3
+}
+],
+"n": 1,
+"s0": [
+"Spider Manifestation"
+]
+},
+{
+"v": "mana value N or greater (X counts on the stack, 202.3e)",
+"card": "Spider Manifestation",
+"casts": [
+{
+"name": "Fireball",
+"x": 1
+}
+],
+"n": 0,
+"s0": [
+"Spider Manifestation"
+]
+},
+{
+"v": "with {X} in its cost",
+"card": "Elementalist's Palette",
+"casts": [
+{
+"name": "Fireball",
+"x": 1
+}
+],
+"n": 1,
+"s0": [
+"Elementalist's Palette"
+]
+},
+{
+"v": "with {X} in its cost",
+"card": "Elementalist's Palette",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Elementalist's Palette"
+]
+},
+{
+"v": "with {X} in its cost",
+"card": "Zaxara, the Exemplary",
+"casts": [
+{
+"name": "Fireball",
+"x": 1
+}
+],
+"n": 1,
+"s0": [
+"Zaxara, the Exemplary"
+]
+},
+{
+"v": "with {X} in its cost",
+"card": "Zaxara, the Exemplary",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Zaxara, the Exemplary"
+]
+},
+{
+"v": "with {X} in its cost",
+"card": "Owlin Spiralmancer",
+"casts": [
+{
+"name": "Fireball",
+"x": 1
+}
+],
+"n": 1,
+"s0": [
+"Owlin Spiralmancer"
+]
+},
+{
+"v": "with {X} in its cost",
+"card": "Owlin Spiralmancer",
+"casts": [
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 0,
+"s0": [
+"Owlin Spiralmancer"
+]
+},
+{
+"v": "power N or greater",
+"card": "Gwenna, Eyes of Gaea",
+"casts": [
+{
+"name": "Shivan Dragon"
+}
+],
+"n": 1,
+"s0": [
+"Gwenna, Eyes of Gaea"
+]
+},
+{
+"v": "power N or greater",
+"card": "Gwenna, Eyes of Gaea",
+"casts": [
+{
+"name": "Hill Giant"
+}
+],
+"n": 0,
+"s0": [
+"Gwenna, Eyes of Gaea"
+]
+},
+{
+"v": "historic",
+"card": "Jhoira, Weatherlight Captain",
+"casts": [
+{
+"name": "Sol Ring"
+}
+],
+"n": 1,
+"s0": [
+"Jhoira, Weatherlight Captain"
+]
+},
+{
+"v": "historic",
+"card": "Jhoira, Weatherlight Captain",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Jhoira, Weatherlight Captain"
+]
+},
+{
+"v": "historic",
+"card": "Teshar, Ancestor's Apostle",
+"casts": [
+{
+"name": "Sol Ring"
+}
+],
+"n": 1,
+"s0": [
+"Teshar, Ancestor's Apostle"
+]
+},
+{
+"v": "historic",
+"card": "Teshar, Ancestor's Apostle",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Teshar, Ancestor's Apostle"
+]
+},
+{
+"v": "historic",
+"card": "Glóin, Dwarf Emissary",
+"casts": [
+{
+"name": "Sol Ring"
+}
+],
+"n": 1,
+"s0": [
+"Glóin, Dwarf Emissary"
+]
+},
+{
+"v": "historic",
+"card": "Glóin, Dwarf Emissary",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Glóin, Dwarf Emissary"
+]
+},
+{
+"v": "your second spell each turn",
+"card": "Cori-Steel Cutter",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Cori-Steel Cutter"
+]
+},
+{
+"v": "your second spell each turn",
+"card": "Cori-Steel Cutter",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Cori-Steel Cutter"
+]
+},
+{
+"v": "your second spell each turn",
+"card": "Alphinaud Leveilleur",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Alphinaud Leveilleur"
+]
+},
+{
+"v": "your second spell each turn",
+"card": "Alphinaud Leveilleur",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Alphinaud Leveilleur"
+]
+},
+{
+"v": "your second spell each turn",
+"card": "Tomb of Horrors Adventurer",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Tomb of Horrors Adventurer"
+]
+},
+{
+"v": "your second spell each turn",
+"card": "Tomb of Horrors Adventurer",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Tomb of Horrors Adventurer"
+]
+},
+{
+"v": "your first spell each turn",
+"card": "Vial Smasher the Fierce",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Vial Smasher the Fierce"
+]
+},
+{
+"v": "your first spell each turn",
+"card": "Rodeo Pyromancers",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Rodeo Pyromancers"
+]
+},
+{
+"v": "your first spell each turn",
+"card": "Rashmi, Eternities Crafter",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Rashmi, Eternities Crafter"
+]
+},
+{
+"v": "your third spell each turn",
+"card": "Captain Ripley Vance",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Captain Ripley Vance"
+]
+},
+{
+"v": "your third spell each turn",
+"card": "Captain Ripley Vance",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Captain Ripley Vance"
+]
+},
+{
+"v": "your third spell each turn",
+"card": "Emeritus of Conflict",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Emeritus of Conflict"
+]
+},
+{
+"v": "your third spell each turn",
+"card": "Emeritus of Conflict",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Emeritus of Conflict"
+]
+},
+{
+"v": "your third spell each turn",
+"card": "Vance's Blasting Cannons",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Vance's Blasting Cannons"
+]
+},
+{
+"v": "your third spell each turn",
+"card": "Vance's Blasting Cannons",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Vance's Blasting Cannons"
+]
+},
+{
+"v": "your first instant (or sorcery) spell each turn",
+"card": "Arcane Bombardment",
+"casts": [
+{
+"name": "Llanowar Elves"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 1,
+"s0": [
+"Arcane Bombardment"
+]
+},
+{
+"v": "your first instant (or sorcery) spell each turn",
+"card": "Double Vision",
+"casts": [
+{
+"name": "Llanowar Elves"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 1,
+"s0": [
+"Double Vision"
+]
+},
+{
+"v": "your first instant spell each turn (2: its 'whenever you copy an instant spell' hears the copy it makes of Opt)",
+"card": "Kalamax, the Stormsire",
+"casts": [
+{
+"name": "Llanowar Elves"
+},
+{
+"name": "Opt"
+},
+{
+"name": "Lightning Bolt"
+}
+],
+"n": 2,
+"s0": [
+"Kalamax, the Stormsire"
+],
+"tapSrc": true
+},
+{
+"v": "a player casts their second spell each turn",
+"card": "Lotho, Corrupt Shirriff",
+"casts": [
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Lotho, Corrupt Shirriff"
+]
+},
+{
+"v": "an opponent casts",
+"card": "Rhystic Study",
+"casts": [
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 2,
+"s0": [
+"Rhystic Study"
+]
+},
+{
+"v": "an opponent casts",
+"card": "Rhystic Study",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Rhystic Study"
+]
+},
+{
+"v": "an opponent casts",
+"card": "Mystic Remora",
+"casts": [
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 2,
+"s0": [
+"Mystic Remora"
+]
+},
+{
+"v": "an opponent casts",
+"card": "Mystic Remora",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Mystic Remora"
+]
+},
+{
+"v": "an opponent casts their first noncreature spell each turn",
+"card": "Esper Sentinel",
+"casts": [
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 1,
+"s0": [
+"Esper Sentinel"
+]
+},
+{
+"v": "an opponent casts their first spell each turn",
+"card": "Mind's Dilation",
+"casts": [
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 1,
+"s0": [
+"Mind's Dilation"
+]
+},
+{
+"v": "an opponent casts their first spell each turn",
+"card": "Mind's Dilation",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Mind's Dilation"
+]
+},
+{
+"v": "a player casts",
+"card": "Forgotten Ancient",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 2,
+"s0": [
+"Forgotten Ancient"
+]
+},
+{
+"v": "a player casts",
+"card": "Managorger Hydra",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 2,
+"s0": [
+"Managorger Hydra"
+]
+},
+{
+"v": "a player casts",
+"card": "Niv-Mizzet, Parun",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Lightning Bolt",
+"seat": 1
+}
+],
+"n": 2,
+"s0": [
+"Niv-Mizzet, Parun"
+]
+},
+{
+"v": "enchanted player casts",
+"card": "Curse of Echoes",
+"enchant": 1,
+"casts": [
+{
+"name": "Opt",
+"seat": 1
+},
+{
+"name": "Opt"
+}
+],
+"n": 1,
+"s0": [
+"Curse of Echoes"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Vega, the Watcher",
+"casts": [
+{
+"name": "Faithless Looting",
+"from": "graveyard",
+"mode": "flashback"
+}
+],
+"n": 1,
+"s0": [
+"Vega, the Watcher"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Vega, the Watcher",
+"casts": [
+{
+"name": "Opt",
+"from": "exile"
+}
+],
+"n": 1,
+"s0": [
+"Vega, the Watcher"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Vega, the Watcher",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Vega, the Watcher"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Flaming Tyrannosaurus",
+"casts": [
+{
+"name": "Faithless Looting",
+"from": "graveyard",
+"mode": "flashback"
+}
+],
+"n": 1,
+"s0": [
+"Flaming Tyrannosaurus"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Flaming Tyrannosaurus",
+"casts": [
+{
+"name": "Opt",
+"from": "exile"
+}
+],
+"n": 1,
+"s0": [
+"Flaming Tyrannosaurus"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Flaming Tyrannosaurus",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Flaming Tyrannosaurus"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Keeper of Secrets",
+"casts": [
+{
+"name": "Faithless Looting",
+"from": "graveyard",
+"mode": "flashback"
+}
+],
+"n": 1,
+"s0": [
+"Keeper of Secrets"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Keeper of Secrets",
+"casts": [
+{
+"name": "Opt",
+"from": "exile"
+}
+],
+"n": 1,
+"s0": [
+"Keeper of Secrets"
+]
+},
+{
+"v": "from anywhere other than your hand",
+"card": "Keeper of Secrets",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Keeper of Secrets"
+]
+},
+{
+"v": "from your graveyard",
+"card": "Secrets of the Dead",
+"casts": [
+{
+"name": "Faithless Looting",
+"from": "graveyard",
+"mode": "flashback"
+}
+],
+"n": 1,
+"s0": [
+"Secrets of the Dead"
+]
+},
+{
+"v": "from your graveyard",
+"card": "Secrets of the Dead",
+"casts": [
+{
+"name": "Faithless Looting"
+}
+],
+"n": 0,
+"s0": [
+"Secrets of the Dead"
+]
+},
+{
+"v": "from your graveyard",
+"card": "Burning Vengeance",
+"casts": [
+{
+"name": "Faithless Looting",
+"from": "graveyard",
+"mode": "flashback"
+}
+],
+"n": 1,
+"s0": [
+"Burning Vengeance"
+]
+},
+{
+"v": "from your graveyard",
+"card": "Burning Vengeance",
+"casts": [
+{
+"name": "Faithless Looting"
+}
+],
+"n": 0,
+"s0": [
+"Burning Vengeance"
+]
+},
+{
+"v": "from your graveyard",
+"card": "Thalia's Geistcaller",
+"casts": [
+{
+"name": "Faithless Looting",
+"from": "graveyard",
+"mode": "flashback"
+}
+],
+"n": 1,
+"s0": [
+"Thalia's Geistcaller"
+]
+},
+{
+"v": "from your graveyard",
+"card": "Thalia's Geistcaller",
+"casts": [
+{
+"name": "Faithless Looting"
+}
+],
+"n": 0,
+"s0": [
+"Thalia's Geistcaller"
+]
+},
+{
+"v": "from exile",
+"card": "Nalfeshnee",
+"casts": [
+{
+"name": "Opt",
+"from": "exile"
+}
+],
+"n": 1,
+"s0": [
+"Nalfeshnee"
+]
+},
+{
+"v": "from exile",
+"card": "Nalfeshnee",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Nalfeshnee"
+]
+},
+{
+"v": "from exile",
+"card": "Quintorius Kand",
+"casts": [
+{
+"name": "Opt",
+"from": "exile"
+}
+],
+"n": 1,
+"s0": [
+"Quintorius Kand"
+]
+},
+{
+"v": "from exile",
+"card": "Quintorius Kand",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Quintorius Kand"
+]
+},
+{
+"v": "from exile",
+"card": "Appa, Steadfast Guardian",
+"casts": [
+{
+"name": "Opt",
+"from": "exile"
+}
+],
+"n": 1,
+"s0": [
+"Appa, Steadfast Guardian"
+]
+},
+{
+"v": "from exile",
+"card": "Appa, Steadfast Guardian",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Appa, Steadfast Guardian"
+]
+},
+{
+"v": "when you cast this spell (draws four; Kozilek itself left the hand)",
+"card": "Kozilek, Butcher of Truth",
+"hand": 3,
+"casts": [
+{
+"name": "Kozilek, Butcher of Truth"
+}
+],
+"n": 1
+},
+{
+"v": "when you cast this spell",
+"card": "Desolation Twin",
+"tokens": 1,
+"casts": [
+{
+"name": "Desolation Twin"
+}
+],
+"n": 1
+},
+{
+"v": "when you cast this spell",
+"card": "Artisan of Kozilek",
+"casts": [
+{
+"name": "Artisan of Kozilek"
+}
+],
+"n": 1
+},
+{
+"v": "when you cast this spell (only its own)",
+"card": "Kozilek, Butcher of Truth",
+"s0": [
+"Kozilek, Butcher of Truth"
+],
+"casts": [
+{
+"name": "Shivan Dragon"
+}
+],
+"n": 0
+},
+{
+"v": "that targets this creature",
+"card": "Hero of Iroas",
+"s0": [
+"Hero of Iroas",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "src"
+}
+],
+"n": 1
+},
+{
+"v": "that targets this creature",
+"card": "Hero of Iroas",
+"s0": [
+"Hero of Iroas",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "Hill Giant"
+}
+],
+"n": 0
+},
+{
+"v": "that targets this creature",
+"card": "Phalanx Leader",
+"s0": [
+"Phalanx Leader",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "src"
+}
+],
+"n": 1
+},
+{
+"v": "that targets this creature",
+"card": "Phalanx Leader",
+"s0": [
+"Phalanx Leader",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "Hill Giant"
+}
+],
+"n": 0
+},
+{
+"v": "that targets this creature",
+"card": "Zada, Hedron Grinder",
+"s0": [
+"Zada, Hedron Grinder",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "src"
+}
+],
+"n": 1
+},
+{
+"v": "that targets this creature",
+"card": "Zada, Hedron Grinder",
+"s0": [
+"Zada, Hedron Grinder",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "Hill Giant"
+}
+],
+"n": 0
+},
+{
+"v": "that targets a creature you control",
+"card": "Feather, the Redeemed",
+"s0": [
+"Feather, the Redeemed",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "Hill Giant"
+}
+],
+"n": 1
+},
+{
+"v": "that targets a creature you control",
+"card": "Feather, the Redeemed",
+"s0": [
+"Feather, the Redeemed"
+],
+"s1": [
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Lightning Bolt",
+"target": "Hill Giant",
+"targetSeat": 1
+}
+],
+"n": 0
+},
+{
+"v": "that targets a creature you control",
+"card": "Colleen Wing, Street Samurai",
+"s0": [
+"Colleen Wing, Street Samurai",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "Hill Giant"
+}
+],
+"n": 1
+},
+{
+"v": "that targets a creature you control",
+"card": "Colleen Wing, Street Samurai",
+"s0": [
+"Colleen Wing, Street Samurai"
+],
+"s1": [
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Lightning Bolt",
+"target": "Hill Giant",
+"targetSeat": 1
+}
+],
+"n": 0
+},
+{
+"v": "that targets a creature you control",
+"card": "Leyline of Resonance",
+"s0": [
+"Leyline of Resonance",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Giant Growth",
+"target": "Hill Giant"
+}
+],
+"n": 1
+},
+{
+"v": "that targets a creature you control",
+"card": "Leyline of Resonance",
+"s0": [
+"Leyline of Resonance"
+],
+"s1": [
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Lightning Bolt",
+"target": "Hill Giant",
+"targetSeat": 1
+}
+],
+"n": 0
+},
+{
+"v": "if N or more mana was spent",
+"card": "Prompto Argentum",
+"casts": [
+{
+"name": "Harmonize"
+}
+],
+"n": 1,
+"s0": [
+"Prompto Argentum"
+]
+},
+{
+"v": "if N or more mana was spent",
+"card": "Prompto Argentum",
+"casts": [
+{
+"name": "Divination"
+}
+],
+"n": 0,
+"s0": [
+"Prompto Argentum"
+]
+},
+{
+"v": "if N or more mana was spent",
+"card": "Sahagin",
+"casts": [
+{
+"name": "Harmonize"
+}
+],
+"n": 1,
+"s0": [
+"Sahagin"
+]
+},
+{
+"v": "if N or more mana was spent",
+"card": "Sahagin",
+"casts": [
+{
+"name": "Divination"
+}
+],
+"n": 0,
+"s0": [
+"Sahagin"
+]
+},
+{
+"v": "if N or more mana was spent",
+"card": "Blazing Bomb",
+"casts": [
+{
+"name": "Harmonize"
+}
+],
+"n": 1,
+"s0": [
+"Blazing Bomb"
+]
+},
+{
+"v": "if N or more mana was spent",
+"card": "Blazing Bomb",
+"casts": [
+{
+"name": "Divination"
+}
+],
+"n": 0,
+"s0": [
+"Blazing Bomb"
+]
+},
+{
+"v": "if you've cast another spell this turn",
+"card": "Sage of the Skies",
+"casts": [
+{
+"name": "Opt"
+},
+{
+"name": "Sage of the Skies"
+}
+],
+"n": 1
+},
+{
+"v": "if you've cast another spell this turn",
+"card": "Sage of the Skies",
+"casts": [
+{
+"name": "Sage of the Skies"
+}
+],
+"n": 0
+},
+{
+"v": "prowess-like (a keyword trigger is not doubled by the data)",
+"card": "Monastery Swiftspear",
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0,
+"s0": [
+"Monastery Swiftspear"
+]
+},
+{
+"v": "your first instant spell each turn (its own 'if Kalamax is tapped')",
+"card": "Kalamax, the Stormsire",
+"s0": [
+"Kalamax, the Stormsire"
+],
+"casts": [
+{
+"name": "Opt"
+}
+],
+"n": 0
+}
+]
+}
