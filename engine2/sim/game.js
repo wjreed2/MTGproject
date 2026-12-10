@@ -1,6 +1,7 @@
 'use strict';
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 const RM = require('./read/add_mana');
+const RD_COPY = require('./read/copy_spell');   // whose spell a copy effect may copy (e.rd.whose)
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
 //
 // Runs entirely from CardIR (no oracle-text regex on cards; the only text read is the
@@ -3716,7 +3717,7 @@ class Game {
     if (d.isAura && enchantSpec(d) && mode !== 'bestow' && !this.enchantHosts(obj).length) return null;
     // "Copy target creature spell you control" (Double Major): a spell of that kind of ours on the stack to target (601.2c).
     if (!d.isPermanent && this.table) { const ca = effects.copySpellAim(d);
-      if (ca && !this.table.stack.some(it => it.kind === 'spell' && it.g === this && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
+      if (ca && !this.table.stack.some(it => it.kind === 'spell' && (RD_COPY.read(ca.e, null).whose === 'any' || it.g === this) && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
@@ -4314,8 +4315,10 @@ class Game {
       // targets, you may choose new targets for the copy." — a triggered ability above the spell; the copy is not cast.
       // Storm on a permanent spell (702.40a; Amphibian Downpour): "When you cast this spell, copy it for each spell cast
       // before it this turn" — every player's spells; a trigger above the spell; the copies are not cast, each may have a
-      // new target and becomes a token. (An instant or sorcery with storm is repeated as it resolves: _resolveSpell.)
-      if (d.isPermanent && d.keywords.has('storm')) {
+      // new target and becomes a token. An instant or sorcery with storm (Grapeshot, Brain Freeze, Flusterstorm; or
+      // by Ral's emblem "Instant and sorcery spells you cast have storm") is copied the same way: each copy is its own
+      // spell on the stack, with its own targets, and can be countered by itself.
+      if (d.keywords.has('storm') || this.stormByEmblem(d)) {
         const n = this.table.games.reduce((k, h) => k + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1;
         if (n > 0) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') });
       }
@@ -4421,6 +4424,8 @@ class Game {
       } else if (host) obj.attachedTo = host;
     }
   }
+  /** Ral, Storm Conduit's emblem: "Instant and sorcery spells you cast have storm." */
+  stormByEmblem(d) { return (d.types.has('instant') || d.types.has('sorcery')) && (this.emblems || []).some(em => /^instant and sorcery spells you cast have storm/i.test(em.text || '')); }
   /**
    * A copy of an Aura spell (storm, replicate…; 707.10): its controller may choose a new target for it (the original's
    * otherwise); it resolves into an Aura token attached to that target (608.3f, 303.4a) — or, its target gone, into nothing.
@@ -4480,7 +4485,8 @@ class Game {
     } else {
       // Storm: once more for each spell cast before it this turn.
       // Storm counts every player's spells this turn; a storm counterspell's copies aim at the same spell (Flusterstorm).
-      const storm = d.keywords.has('storm') || ((d.types.has('instant') || d.types.has('sorcery')) && (this.emblems || []).some(em => /^instant and sorcery spells you cast have storm/i.test(em.text || '')));   // Ral's emblem
+      // (At a table storm is a trigger as the spell is cast: Game#cast. Without a table there is no stack: it is repeated here.)
+      const storm = !this.table && (d.keywords.has('storm') || this.stormByEmblem(d));
       const times = storm ? Math.max(1, this.table ? this.table.games.reduce((n, h) => n + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) : this.you.spellsThisTurn) : 1;
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
@@ -4649,7 +4655,7 @@ class Game {
       if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it))) return null; }
     // "Copy target instant or sorcery spell you control" (Twinning Staff): such a spell of ours on the stack to target (602.2b, 601.2c).
     { const ca = this.table && effects.copySpellAim({ statics: [{ a }] });
-      if (ca && !this.table.stack.some(it => it.kind === 'spell' && it.g === this && it.obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
+      if (ca && !this.table.stack.some(it => it.kind === 'spell' && (RD_COPY.read(ca.e, null).whose === 'any' || it.g === this) && it.obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
     // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
     // creature that could be its target there is no activation (601.2c).
     { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone);

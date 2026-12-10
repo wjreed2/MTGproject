@@ -48,6 +48,15 @@ function keepVal(g, o) {
   const ch = g.chars(o), d = o.def;
   return Math.max(1, (o.isCommander ? 40 + 6 * g.you.commanderCasts : 0) + ch.power + ch.toughness + 2 * ch.keywords.size + 3 * (d.triggers.length + d.activated.length + d.statics.length + d.manaAbilities.length) + (o.isToken ? -2 : 0));
 }
+/**
+ * How the AI casts a card from its hand: for nothing when the card says it may ("If you control a commander, you may cast
+ * this spell without paying its mana cost": Fierce Guardianship, Deadly Rollick, Flawless Maneuver, Deflecting Swat) and
+ * its condition holds now (Game#castable 'free_condition' reads the condition), otherwise for its cost.
+ */
+function handCast(g, o) {
+  if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
+  return g.castable(o, 'hand');
+}
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
   const fire = opt.interaction === 'fire';
@@ -276,7 +285,7 @@ function makePilot(options) {
     for (const o of g.you.hand) {
       const d = o.def;
       if (d.isLand || !d.cost || (!mine && !(d.types.has('instant') || d.keywords.has('flash')))) continue;
-      if (have - n >= d.mv || !g.castable(o, 'hand')) continue;
+      if (have - n >= d.mv || !handCast(g, o)) continue;
       best = Math.max(best, spellThreat(g, o));
     }
     return best;
@@ -299,7 +308,7 @@ function makePilot(options) {
     let best = null;
     for (const o of g.you.hand) {
       if (!holdRemoval(g, o.def) || !canHit(g, o.def, target)) continue;
-      const info = g.castable(o, 'hand');
+      const info = handCast(g, o);
       if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
     }
     return best;
@@ -853,7 +862,7 @@ function makePilot(options) {
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
     const add = (obj, mode) => {
       const pr = priority(g, obj); if (pr <= 0) return;
-      const info = g.castable(obj, mode); if (!info) return;
+      const info = mode === 'hand' ? handCast(g, obj) : g.castable(obj, mode); if (!info) return;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) return;
       out.push({ obj, info, pr });
     };
@@ -902,7 +911,7 @@ function makePilot(options) {
       if (!back || back.isLand || !(o.def.layout === 'modal_dfc' || o.def.layout === 'split' || o.def.layout === 'adventure') || back.keywords.has('aftermath')) continue;
       const pr = priority(g, { def: back, isCommander: false });
       // An adventure first whenever it is worth casting: the creature is still there afterwards.
-      if (pr <= 0 || (o.def.layout !== 'adventure' && pr <= priority(g, o) && g.castable(o, 'hand'))) continue;
+      if (pr <= 0 || (o.def.layout !== 'adventure' && pr <= priority(g, o) && handCast(g, o))) continue;
       const info = g.castable(o, 'back'); if (!info) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr });
@@ -977,7 +986,7 @@ function makePilot(options) {
     }
     for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
-    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
+    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.
     if (g.prowlKey === g.turnKey) for (const o of g.you.hand) {
       if (o.def.isLand || !g.prowlCost(o)) continue;
@@ -997,7 +1006,7 @@ function makePilot(options) {
       if (!o.def.plot || o.def.isLand) continue;
       const pr = priority(g, o); if (pr <= 0) continue;
       const trig = (o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'plotted');
-      if (!trig && g.castable(o, 'hand')) continue;
+      if (!trig && handCast(g, o)) continue;
       const info = g.castable(o, 'plot_exile'); if (!info) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr: trig ? Math.max(2, pr - 1) : 2 });
@@ -1974,7 +1983,7 @@ function makePilot(options) {
      */
     emergeWanted(g, obj, sac) {
       if (!ex('emerge') || !sac || sac.isCommander || priority(g, obj) <= 0) return false;
-      if (g.castable(obj, 'hand')) return false;
+      if (handCast(g, obj)) return false;
       const worth = sac.isToken ? 0 : (sac.def.mv || 0) + Math.max(0, g.chars(sac).power) / 2 + (sac.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies') ? -1 : 0);
       return worth < (obj.def.mv || 0) - 2;
     },
@@ -1983,7 +1992,7 @@ function makePilot(options) {
      * (it is exiled at the end step and cast again later from exile).
      */
     warpWanted(g, obj) {
-      if (!ex('warp') || priority(g, obj) <= 0 || g.castable(obj, 'hand')) return false;
+      if (!ex('warp') || priority(g, obj) <= 0 || handCast(g, obj)) return false;
       const d = obj.def;
       const etb = d.triggers.some(r => r.a.trigger && (r.a.trigger.event === 'etb' || r.a.trigger.event === 'attack'));
       return etb || d.keywords.has('haste') || /\bwhen (this creature|~|it) enters\b/i.test(d.text || '');
@@ -2653,7 +2662,7 @@ function makePilot(options) {
       for (const o of g.you.hand) {
         const ce = counterEffect(o.def);
         if (!ce || !(spellFits(ce.target && ce.target.object, spell, item, g) || giftCounterFits(o.def, spell, item, g))) continue;
-        const info = g.castable(o, 'hand');
+        const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
       return best;
@@ -2668,14 +2677,14 @@ function makePilot(options) {
         for (const o of g.you.hand) {
           const tk = trickOf(o.def);
           if (!tk || !(tk.t >= need || tk.kws.includes('indestructible'))) continue;
-          const info = g.castable(o, 'hand');
+          const info = handCast(g, o);
           if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
         }
         if (best) return best;
       }
       if (!target) for (const o of g.you.hand) {
         if (!phasesAll(o.def)) continue;
-        const info = g.castable(o, 'hand');
+        const info = handCast(g, o);
         if (info) return { obj: o, info };
       }
       for (const o of g.you.hand) {
@@ -2684,7 +2693,7 @@ function makePilot(options) {
         if (target && !pr.mass && pr.types.length && !pr.types.some(t => t === 'permanent' || target.def.types.has(t))) continue;
         const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
         if (!stops || (!target && !pr.kws.has('indestructible') && op === 'destroy')) continue;
-        const info = g.castable(o, 'hand');
+        const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
       return best;
@@ -2718,7 +2727,7 @@ function makePilot(options) {
           if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent || spellThreat(g, top.obj) < 4) return null;
           for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
-            const info = g.castable(o, 'hand');
+            const info = handCast(g, o);
             if (info) return { obj: o, info };
           }
           return null;                                            // otherwise let it resolve
@@ -2729,7 +2738,7 @@ function makePilot(options) {
           for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !/\b(?:change the target of|choose new targets for) target (?:spell|instant or sorcery spell)\b/i.test(o.def.text || '')) continue;
             // free when its condition holds (Deflecting Swat with a commander out), else paid
-            const info = g.castable(o, 'free_condition') || g.castable(o, 'hand');
+            const info = handCast(g, o);
             if (info) return { obj: o, info, aim: top };
           }
         }
@@ -2766,14 +2775,14 @@ function makePilot(options) {
       if (g.table.fog && g.table.fog.key === g.table.turnId()) return null;
       const FOG = /prevent all combat damage that would be dealt this turn/i;
       if (!this.combatHurts(g, fs)) return null;
-      for (const o of g.you.hand) if (!o.def.isPermanent && FOG.test(o.def.text || '')) { const info = g.castable(o, 'hand'); if (info) return { obj: o, info }; }
+      for (const o of g.you.hand) if (!o.def.isPermanent && FOG.test(o.def.text || '')) { const info = handCast(g, o); if (info) return { obj: o, info }; }
       for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '')) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
       return null;
     },
     /** Illusionist's Gambit: the same danger as a fog, and the attackers go at someone else in an extra combat. */
     chooseGambit(g, fs) {
       if (!this.combatHurts(g, fs)) return null;
-      for (const o of g.you.hand) if (!o.def.isPermanent && /remove all attacking creatures from combat/i.test(o.def.text || '')) { const info = g.castable(o, 'hand'); if (info) return { obj: o, info }; }
+      for (const o of g.you.hand) if (!o.def.isPermanent && /remove all attacking creatures from combat/i.test(o.def.text || '')) { const info = handCast(g, o); if (info) return { obj: o, info }; }
       return null;
     },
     /** The combat damage coming at us is lethal, or most of our life, or would kill several of our creatures. */
@@ -2817,7 +2826,7 @@ function makePilot(options) {
             return (bp >= c.toughness - a.damage && pw(a) < bt) || (pw(a) >= 3 && bt > pw(a));
           });
           if (!good) continue;
-          const info = g.castable(o, 'hand');
+          const info = handCast(g, o);
           if (info) return { obj: o, info };
         }
         return null;
@@ -2830,13 +2839,13 @@ function makePilot(options) {
         let target = null;
         for (const x of g.foreignBf()) if (canHit(g, o.def, x) && (!target || threat(g, x) > threat(g, target))) target = x;
         if (!target || threat(g, target) < need) continue;
-        const info = g.castable(o, 'hand');
+        const info = handCast(g, o);
         if (info && (!best || threat(g, target) > best.v)) best = { obj: o, info, target, v: threat(g, target) };
       }
       if (best) return best;
       if (w.next) for (const o of g.you.hand) {
         if (!o.def.isPermanent || !o.def.keywords.has('flash') || priority(g, o) <= 0) continue;
-        const info = g.castable(o, 'hand');
+        const info = handCast(g, o);
         if (info) return { obj: o, info };
       }
       return null;
@@ -2848,7 +2857,7 @@ function makePilot(options) {
      */
     chooseTrick(g, w) {
       const T = g.table, ag = w.ag, cards = [];
-      for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = g.castable(o, 'hand'); if (info) cards.push({ o, tk, info }); }
+      for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
       if (!cards.length) return null;
       const withMod = (obj, tk, fn) => {
         const add = [{ p: tk.p, t: tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));

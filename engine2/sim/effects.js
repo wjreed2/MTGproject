@@ -3521,14 +3521,18 @@ const OPS = {
     // "Copy target instant or sorcery spell": the spell is chosen as this is cast or goes on the stack.
     // (the data may keep only part of the sentence as the effect's text — Double Major's is "except it isn't legendary …" —
     // then the target's own object says it is a spell)
-    const aimedS = !orig && !!T && isTargeted(e) && (/\btarget\b[^.]*\bspell\b/i.test(e.text || '') || (!/\btarget\b/i.test(e.text || '') && ((e.target.object && e.target.object.types) || []).includes('spell')));
+    const aimedS = !orig && !!T && isTargeted(e) && (/\btarget\b[^.]*\bspell\b/i.test(e.text || '') || (!/\btarget\b/i.test(e.text || '') && ((e.target.object && e.target.object.types) || []).includes('spell')) || RD_COPY.read(e, null).onStack);
     if (ctx.announcing && !aimedS) return false;
     if (aimedS) {
       // The spell's kind is the target's own words: "target creature spell" (Double Major) is a permanent spell, "target
       // instant or sorcery spell" is not, "target spell" is either.
       const kindOk = o => copySpellKindOk(e, at, o);
       const pick = () => {
-        const cs = T.stack.slice().reverse().filter(x => x.kind === 'spell' && x.g === g && x.obj && kindOk(x.obj) && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell'));
+        // Whose spell: "…spell you control" is yours only; "Copy target instant or sorcery spell" (Twincast, Reverberate,
+        // Fork) is any player's (read/copy_spell.js). Your own come first, so a chooser that takes the first takes yours.
+        const whose = RD_COPY.read(e, null).whose;
+        const all = T.stack.slice().reverse().filter(x => x.kind === 'spell' && (whose === 'any' || x.g === g) && x.obj && x.obj.zone === 'stack' && kindOk(x.obj) && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell'));
+        const cs = all.filter(x => x.g === g).concat(all.filter(x => x.g !== g));
         const x = cs.length > 1 && g.pilot.chooseCopySpell ? g.pilot.chooseCopySpell(g, cs, ctx.src) : cs[0];
         return x && cs.includes(x) ? [x] : [];
       };
@@ -3567,7 +3571,10 @@ const OPS = {
       const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
       if (orig && orig.kicked) shadow.kicked = orig.kicked;
       if (orig && orig.bargained) shadow.bargained = true;   // …and bargained (702.166b)   // a copy copies the choices made casting it: kicked (707.10)
-      const cctx = { src: shadow, x: origItem ? origItem.ctx.x : ctx.x, spell: true, want: aim || (origItem && origItem.ctx.want) || null, aim: origItem ? origItem.ctx.aim : null };
+      // A copy of your own spell starts from the original's targets. A copy of another player's spell is yours to aim
+      // ("You may choose new targets for the copy"): their targets are no hint for you, so yours are chosen afresh.
+      const mine = !origItem || origItem.g === g;
+      const cctx = { src: shadow, x: origItem ? origItem.ctx.x : ctx.x, spell: true, want: aim || (mine && origItem && origItem.ctx.want) || null, aim: origItem && mine ? origItem.ctx.aim : null };
       const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
       if (T) {
         g.wantTarget = cctx.want; for (const rec of d.statics) announce(g, rec.a.effects, cctx); g.wantTarget = null;
@@ -4474,6 +4481,7 @@ function exileCreatureTargets(g, src, own) {
 
 // ── exile (P10): the forms read/exile.js reads; fields only ──────────────────────────────────────────────────────────────
 const RD_EX = require('./read/exile');
+const RD_COPY = require('./read/copy_spell');   // whose spell a copy effect may copy (e.rd.whose)
 // P13: a destroy's wording, read once (read/destroy.js); an effect built at run time is read here the same way.
 const RD_DE = require('./read/destroy');
 // ── P20: bounce / tuck / tap / untap read once (read/bounce.js, read/tuck.js, read/tap.js, read/untap.js) ──
