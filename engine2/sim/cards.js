@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
@@ -67,7 +67,7 @@ const KEYWORDS_UNREAD = new Map([
 // is recorded "keyword: <name>" by Game#audit.
 const KEYWORDS_SPELLED = new Map([
   ['job select', 'triggered'],
- ['craft', 'activated'], ['bloodrush', 'activated'],
+ ['bloodrush', 'activated'],   // (craft: k7d.js runs it from read/keyword.js rdKw.craft, P40b: KEYWORDS_MODELLED)
   ['reinforce', 'activated'],
 ]);
 /** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */
@@ -283,6 +283,8 @@ function buildDef(entry) {
   require('./read/grant_ability').parse(def);
   require('./read/cost').parse(def);            // P32: the card's additional / alternative cost lines and every cost_reduction / cost_increase (ac.rd, a.rd, e.rd)
   require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
+  require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
+  require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
   return def;
 }
 

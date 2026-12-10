@@ -11,6 +11,7 @@
 //          'host'     the wearer is attached to an object an earlier part of the ability or the trigger names, not a
 //                     target ("then attach this Equipment to it", "attach this Aura to it" after Animate Dead's return,
 //                     "attach it to that creature")
+//          'role'     the split-off "attached to …" of a Role token (P40b): create_token makes it attached (roles.js)
 //          'self_host' a wearer is put onto the battlefield attached to the card with the ability ("attached to this
 //                     creature", "attached to ~")
 //   wearer 'self'     the card with the ability (an Equipment or Aura)
@@ -86,6 +87,9 @@ function read(e, a, def, clause) {
   // the keyword lines whose own trigger makes a carrier and attaches the card to it (Job select's Hero, living weapon's Germ)
   const kwl = lc(a && a.text).replace(/\([^)]*\)/g, '').trim();
   if (KW_IT.has(kwl)) rd = { form: 'host', wearer: 'self', host: 'it', may: false, kw: kwl };
+  // P40b: the "attached to …" half of "create a Monster Role token attached to …", split off by the data: the Role is made
+  // attached by create_token (roles.js, rd.role of read/create_token.js); this effect does nothing of its own
+  if (!rd && /\brole token attached to\b/.test(lc(a && a.text)) && (!s || /^attached to\b|\brole token attached to\b/.test(s))) rd = { form: 'role', may: false };
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
