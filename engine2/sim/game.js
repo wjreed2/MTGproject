@@ -4566,6 +4566,9 @@ class Game {
   }
   _resolveSpell(obj, info, ctx) {
     const d = obj.def;
+    // Ascend on an instant or sorcery (702.131a): as it resolves, ten or more permanents give the city's blessing, whether or
+    // not the spell then asks about it (a later permanent's "if you have the city's blessing" sees it too).
+    if (!d.isPermanent && d.keywords && d.keywords.has('ascend') && !this.you.blessing && this.bf.length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
     if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick, ctx)) {
       // Bestow (702.103e): not countered — it stops being bestowed and resolves as an enchantment creature spell.
