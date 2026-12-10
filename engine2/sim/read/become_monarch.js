@@ -16,7 +16,7 @@ const PART = {
 
 function readWords(op, s) {
   const P = PART[op];
-  s = s.replace(/^then /, '').replace(/^(?:if [^,]*|when you do), /, '').replace(/^.*?(?:\band|,) (?=(?:you|target player|target opponent) (?:become|becomes|take|takes) the (?:monarch|initiative)\b)/, '').trim();
+  s = s.replace(/^then /, '').replace(/^(?:if [^,]*|when you do|otherwise), /, '').replace(/^.*?(?:\band|,) (?=(?:you|target player|target opponent) (?:become|becomes|take|takes) the (?:monarch|initiative)\b)/, '').trim();
   const m = P.re.exec(s);
   if (!m) return null;
   return { who: m[1] === 'you' ? 'you' : m[1] === 'target player' ? 'target_player' : 'target_opponent' };
@@ -30,8 +30,10 @@ function read(e, a, def) {
   // its own words or the ability: the one sentence that makes someone the monarch / gives the initiative ("you can't become
   // the monarch this turn" is a restriction, not this)
   const pick = t => sentences(t).map(x => x.replace(/\.$/, '')).filter(x => P.verb.test(x) && !/"/.test(x) && !/\bcan'?t\b/.test(x));
-  if (s && /\.\s/.test(s)) { const h = pick(s); s = h.length === 1 ? h[0] : s; }
-  if (!s && a && a.text) { const hit = pick(a.text); if (hit.length === 1) s = hit[0]; }
+  // several such sentences ("... if you're the monarch. Otherwise, you become the monarch."): the one that reads
+  const one = h => { if (h.length === 1) return h[0]; const r = h.filter(x => readWords(e.op, x)); return r.length === 1 ? r[0] : null; };
+  if (s && /\.\s/.test(s)) { const h = one(pick(s)); s = h || s; }
+  if (!s && a && a.text) { const hit = one(pick(a.text)); if (hit) s = hit; }
   // no words anywhere (an effect built from the data's fields alone): the fields say it
   if (!s && !lc(a && a.text) && (!e.target || !e.target.who || e.target.who === 'you')) s = e.op === 'take_initiative' ? 'you take the initiative' : 'you become the monarch';
   const key = e.op + '|' + s + '|' + ((def && def.name) || '');
@@ -48,6 +50,9 @@ function parse(def) {
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
     for (const e of listOf(a.effects, [])) if (PART[e.op]) read(e, a, def);
+    // a granted ability in quotes ('Slivers you control have "When this creature enters, ... you become the monarch."'):
+    // its effects are read against the granted ability's own words, the grant's text
+    for (const g of listOf(a.effects, [])) if (g.op === 'grant_ability' && g.text && g.sub) for (const e of listOf(g.sub, [])) if (PART[e.op]) read(e, { text: g.text }, def);
   }
   return def;
 }

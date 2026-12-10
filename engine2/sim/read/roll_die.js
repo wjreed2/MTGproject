@@ -2,13 +2,16 @@
 // Reader for the part roll_die (P26c, 10 Dec): how many dice of how many sides, which result counts, and the result table
 // (706), read once when the card is loaded. effects.js OPS.roll_die and rollDiceN read e.rd / def.diceAdvantage only:
 //
-//   form   'roll'       "roll a d20", "roll a six-sided die", "roll two d20 and ignore the lower roll" (rd.keep 'high')
+//   form   'planar'     "roll the planar die" (901.3a, 901.9: no plane in a Commander game, so no face does anything;
+//                       abilities that trigger on rolling dice still trigger, 706.7 / 901.9d, with no number)
+//          'planar_advantage'  Ichor Elixir (def.planarAdvantage)
+//          'roll'       "roll a d20", "roll a six-sided die", "roll two d20 and ignore the lower roll" (rd.keep 'high')
 //          'advantage'  "if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll"
 //                       (Barbarian Class, Wyll, Pixie Guide: def.diceAdvantage)
 //   sides, n, keep
 //   table  the result table: [[lo, hi], …] one per mode option ("1—9 |", "20 |", "1 or 2 —", "9 or less |", "10 or more |"),
 //          or null (the result is read by what follows: "equal to the result", "where X is the result")
-//   unread the words, when not understood (the handler records a gap and does nothing): planar dice, results with something
+//   unread the words, when not understood (the handler records a gap and does nothing): results with something
 //          added or subtracted, each player rolls, rerolls and changed results, "the next time … would roll".
 
 const { lc, sentences } = require('./clauses');
@@ -31,6 +34,10 @@ function readWords(s) {
   let m;
   s = s.replace(/^.*?(?:,? then|, and) (?=roll )/, '').replace(/^then /, '').trim();
   if (/^if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll$/.test(s)) return { form: 'advantage' };
+  // the planar die (901.3a: one Planeswalker face, one chaos face, four blank); Ichor Elixir's replacement rolls one more
+  // and ignores one (706.6: an ignored roll never happened)
+  if (/^roll the planar die$/.test(s)) return { form: 'planar', n: 1 };
+  if (/^if you would roll one or more planar dice, instead roll that many planar dice plus one and ignore one$/.test(s)) return { form: 'planar_advantage' };
   if ((m = /^roll (a|one|two|three|\d+) (?:d(\d+)|(four|six|eight|ten|twelve|twenty)-sided di(?:e|ce))( and ignore the lower roll)?(?: and (?!add |subtract ).+)?$/.exec(s))) {
     const n = NUM[m[1]] || +m[1], sides = m[2] ? +m[2] : SIDES[m[3]];
     if (m[4] && n !== 2) return null;
@@ -62,10 +69,10 @@ function read(e, a, def) {
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
-  def.diceAdvantage = false;
+  def.diceAdvantage = false; def.planarAdvantage = false;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; }
+    for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; }
   }
   return def;
 }

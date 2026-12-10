@@ -9,6 +9,9 @@ const table = require(process.argv[2] ? require('path').resolve(process.argv[2])
 const extra = new Proxy({}, { get: (_, k) => {
   const [kind, seat, list] = String(k).split(':');
   if (kind === 'rng') return c => { const g = c.G(seat), q = list.split(',').map(Number), r0 = g.rng; g.rng = () => (q.length ? q.shift() : r0()); };
+  // "watch:<seat>" counts that player's die_roll events from now; "dieEvents:<seat>:<n>" checks the count (planar ones too)
+  if (kind === 'watch') return c => { const g = c.G(seat); g._dieN = 0; if (!g._dieHook) { g._dieHook = true; const em = g.emit.bind(g); g.emit = (ev, o) => { if (ev === 'die_roll') g._dieN++; return em(ev, o); }; } };
+  if (kind === 'dieEvents') return c => { const got = c.G(seat)._dieN; return { ok: got === +list, det: got }; };
   if (kind === 'giantTapped') return c => { const { o } = c.bfRef('op:Hill Giant'); return { ok: !!o && o.tapped, det: o && o.tapped }; };
   return undefined;
 } });

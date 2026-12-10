@@ -362,17 +362,6 @@
    "unreadOk": true
   },
   {
-   "card": "Obeka, Splitter of Seconds",
-   "variation": "tail: unread",
-   "text": "",
-   "steps": [
-    {
-     "put": "me:Obeka, Splitter of Seconds"
-    }
-   ],
-   "unreadOk": true
-  },
-  {
    "card": "Ral Zarek",
    "variation": "tail: unread",
    "text": "",
@@ -382,6 +371,29 @@
     }
    ],
    "unreadOk": true
+  },
+  {
+   "card": "Obeka, Splitter of Seconds",
+   "variation": "upkeep, that many after this phase: Obeka's combat damage (2) gives two more upkeep steps after combat, in the same turn (500.8)",
+   "text": "Whenever Obeka deals combat damage to a player, you get that many additional upkeep steps after this phase.",
+   "steps": [
+    {
+     "put": "me:Obeka, Splitter of Seconds"
+    },
+    {
+     "run": "mark"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me": "seq:me",
+      "upkeeps:me:3": "upkeeps:me:3",
+      "op life 38": "life38:op"
+     }
+    }
+   ]
   }
  ]
 }

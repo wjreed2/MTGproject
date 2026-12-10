@@ -5,6 +5,7 @@
 //   "monarch:<seat>"     that player is the monarch, and no one else
 //   "init:<seat>"        that player has the initiative
 //   "drew:<seat>:<n>"    cards the player drew this turn
+//   "pt:<seat>:<Card>:<P>/<T>" its power/toughness
 //   "room:<seat>"        that player is in a dungeon (Undercity) room
 // Steps: "run": "hit:<seat>:<to>:<Card>" its creature deals 2 combat damage to that player; "run": "crown:<seat>" / "initiative:<seat>" makes that player the monarch / gives them the initiative first.
 const { runTable } = require('./sim-part-p26-run');
@@ -17,6 +18,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'hit') return c => { const [, , to, who] = String(k).split(':'); const g = c.G(seat), o = c.bfRef(seat + ':' + who).o; g.damageOpp(g.opps.find(p => p.game === c.G(to)), 2, { combat: true, src: o }); };
   // the card's first activated ability's effects, run as it resolves (its cost is the activated part's)
   if (kind === 'runAct') return c => { const nm = String(k).split(':').slice(2).join(':'); const { g, o } = c.bfRef(seat + ':' + nm); require('../engine2/sim/effects').run(g, o.def.activated[0].a.effects, { src: o, activated: true, rec: o.def.activated[0], abilityText: o.def.activated[0].a.text }); };
+  // "pt:<seat>:<Card>:<P>/<T>" its power and toughness now
+  if (kind === 'pt') return c => { const parts = String(k).split(':'); const want = parts.pop(); const { g, o } = c.bfRef(seat + ':' + parts.slice(2).join(':')); const ch = o && g.chars(o), got = ch && ch.power + "/" + ch.toughness; return { ok: got === want, det: got }; };
   if (kind === 'crown') return c => { c.G(seat).becomeMonarch(); };
   if (kind === 'initiative') return c => { c.t.initiative = c.G(seat); };
   if (kind === 'monarch') return c => { const who = c.t.games.filter(h => h.you.monarch).map(h => c.SEATS[c.t.games.indexOf(h)]); return { ok: who.join() === seat, det: who }; };

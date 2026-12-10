@@ -318,6 +318,75 @@
     }
    ],
    "unreadOk": true
+  },
+  {
+   "card": "Fractured Powerstone",
+   "variation": "planar die: rolled once, no plane so no face does anything (901.9), a die-roll event with no number (901.9d)",
+   "text": "{T}: Roll the planar die. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Fractured Powerstone"
+    },
+    {
+     "run": "watch:me"
+    },
+    {
+     "activate": "me:Fractured Powerstone"
+    },
+    {
+     "expect": {
+      "one die roll": "dieEvents:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fractured Powerstone",
+   "variation": "planar die: the Planeswalker face (rng 0) does nothing in a game without planes",
+   "text": "{T}: Roll the planar die. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Fractured Powerstone"
+    },
+    {
+     "run": "watch:me"
+    },
+    {
+     "run": "rng:me:0.0"
+    },
+    {
+     "activate": "me:Fractured Powerstone"
+    },
+    {
+     "expect": {
+      "one die roll": "dieEvents:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ichor Elixir",
+   "variation": "planar advantage: one more planar die, one ignored (706.6): still one roll counted",
+   "text": "If you would roll one or more planar dice, instead roll that many planar dice plus one and ignore one.",
+   "steps": [
+    {
+     "put": "me:Ichor Elixir"
+    },
+    {
+     "put": "me:Fractured Powerstone"
+    },
+    {
+     "run": "watch:me"
+    },
+    {
+     "activate": "me:Fractured Powerstone"
+    },
+    {
+     "expect": {
+      "one die roll": "dieEvents:me:1"
+     }
+    }
+   ]
   }
  ]
 }

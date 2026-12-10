@@ -6145,10 +6145,7 @@ class Game {
     this._phase('upkeep');
     const skipUp = this.skipsStep('upkeep');
     if (skipUp) this.note('upkeep step skipped'); else this.emit('upkeep');
-    if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
-    // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
-    // a triggered ability of each suspended card you own (Game#suspendTick)
-    this.suspendUpkeep();
+    this._upkeepTriggers();
     if (this.emblems) for (const em of this.emblems) { const m = /at the beginning of your upkeep, this emblem deals (\d+) damage to you/i.exec(em.text || ''); if (m) { this.note(`emblem (${em.from}): ${m[1]} damage`); this.loseLife(+m[1]); } }
     if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
@@ -6180,6 +6177,7 @@ class Game {
     while (this.phaseQ.length && !this.over && n++ < 30) {
       const ph = this.phaseQ.shift();
       if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
+      else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
       else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
     this.phaseQ = null;
@@ -6266,6 +6264,13 @@ class Game {
    * Additional phases (500.8, read/extra_combat.js): `phases` ('combat' / 'main') go in right after the current phase
    * (where 'after_first_combat': after the turn's first combat phase; 'after_main2': after the second main phase).
    */
+  /** The upkeep's own triggered abilities beyond Game#emit('upkeep'): the initiative's venture (725.2), suspend (702.62a). */
+  _upkeepTriggers() {
+    if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
+    // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
+    // a triggered ability of each suspended card you own (Game#suspendTick)
+    this.suspendUpkeep();
+  }
   addPhases(phases, where) {
     const q = this.phaseQ;
     if (!q) return false;

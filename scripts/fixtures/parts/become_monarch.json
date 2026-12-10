@@ -286,14 +286,58 @@
   },
   {
    "card": "Regal Sliver",
-   "variation": "tail: unread",
-   "text": "",
+   "variation": "granted in quotes: 'Otherwise, you become the monarch' (not the monarch: you become it)",
+   "text": "Sliver creatures you control have \"When this creature enters, Slivers you control get +1/+1 until end of turn if you're the monarch. Otherwise, you become the monarch.\"",
+   "steps": [
+    {
+     "run": "crown:op"
+    },
+    {
+     "put": "me:Regal Sliver"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Regal Sliver",
+   "variation": "granted in quotes: already the monarch, the Slivers get +1/+1 instead",
+   "text": "Sliver creatures you control have \"When this creature enters, Slivers you control get +1/+1 until end of turn if you're the monarch. Otherwise, you become the monarch.\"",
+   "steps": [
+    {
+     "run": "crown:me"
+    },
+    {
+     "put": "me:Regal Sliver"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me",
+      "Regal Sliver is 4/4": "pt:me:Regal Sliver:4/4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sliver Gravemother",
+   "variation": "granted in quotes: another Sliver with Regal Sliver's ability makes you the monarch",
+   "text": "Sliver creatures you control have \"When this creature enters, Slivers you control get +1/+1 until end of turn if you're the monarch. Otherwise, you become the monarch.\"",
    "steps": [
     {
      "put": "me:Regal Sliver"
+    },
+    {
+     "put": "me:Sliver Gravemother"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
     }
-   ],
-   "unreadOk": true
+   ]
   }
  ]
 }

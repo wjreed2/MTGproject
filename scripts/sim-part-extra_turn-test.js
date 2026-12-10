@@ -18,6 +18,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'runEff') return c => { const { g, o } = c.bfRef(seat + ':' + n); require('../engine2/sim/effects').run(g, o.def.triggers[0].a.effects, { src: o, trigger: true, rec: o.def.triggers[0], abilityText: o.def.triggers[0].a.text }); };
   if (kind === 'extras') return c => { const got = c.G(seat).you.extraTurns; return { ok: got === +n, det: got }; };
   if (kind === 'seq') return () => ({ ok: seq.join(',') === seat, det: seq.join(',') });
+  if (/^life\d+$/.test(kind)) return c => { const got = c.G(seat).you.life; return { ok: got === +kind.slice(4), det: got }; };
   if (kind === 'upkeeps') return c => { const got = ups.get(c.G(seat)) || 0; return { ok: got === +n, det: got }; };
   return undefined;
 } });

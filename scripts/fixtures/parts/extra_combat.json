@@ -541,6 +541,32 @@
     }
    ],
    "unreadOk": true
+  },
+  {
+   "card": "Commander's Plate",
+   "variation": "lock witness (the karlach deck's games changed with the extra-combat phase list): 'Equip commander {3}' attaches it to your commander, not to another creature",
+   "text": "Equip commander {3}",
+   "steps": [
+    {
+     "commander": "me"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Commander's Plate"
+    },
+    {
+     "activate": "me:Commander's Plate",
+     "k": 0,
+     "pool": 3
+    },
+    {
+     "expect": {
+      "on the commander": "att:me:Commander's Plate:Grizzly Bears"
+     }
+    }
+   ]
   }
  ]
 }

@@ -4006,6 +4006,7 @@ const OPS = {
     if (!h || h.eliminated) return false;
     const n = rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn count: ' + ((e.n && e.n.formula) || ''));
+    if (rd.form === 'upkeep' && rd.after === 'phase') { const k = Math.min(n, 30); if (k <= 0) return false; if (!g.addPhases(Array(k).fill('upkeep'))) return skip(g, ctx, 'extra upkeep steps: outside the turn\'s phase list'); g.note(`    ${k > 1 ? k + ' additional upkeep steps' : 'an additional upkeep step'} after this phase`); return true; }
     if (rd.form === 'upkeep') { for (let i = 0; i < Math.min(n, 60) && !g.over; i++) { g.note('    an additional upkeep step'); g.emit('upkeep'); } return n > 0; }
     const k = Math.min(n, 5);
     h.you.extraTurns += k;
@@ -4654,7 +4655,8 @@ const OPS = {
   roll_die(g, e, ctx) {
     const rd = e.rd || RRD.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'roll_die: ' + String(rd.unread).slice(0, 80)); }
-    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage': a replacement rollDiceN reads (def.diceAdvantage)
+    if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
+    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage' / 'planar_advantage': replacements the rolls read (def.diceAdvantage / def.planarAdvantage)
     const rolls = rollDiceN(g, rd.n, rd.sides, ctx);
     const kept = rd.keep === 'high' ? [Math.max(...rolls)] : rolls;
     if (rd.keep) { ctx.dice = kept; if (rd.sides === 20) ctx.d20 = kept[0]; g.note(`    kept ${kept[0]}`); }
@@ -5004,6 +5006,23 @@ function rollDiceN(g, n, sides, ctx) {
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
   for (const r of rolls) g.emit('die_roll', { amount: r, controller: 'you' });
   return rolls;
+}
+
+/**
+ * Roll the planar die (901.3a): one Planeswalker face, one chaos face, four blank. This is no Planechase game: there is no
+ * face-up plane for chaos to ensue on (311.7) and no planeswalking ability (901.8), so no face does anything. Abilities
+ * that trigger whenever a player rolls one or more dice trigger (706.7, 901.9d), with no number (the planar die has none).
+ * Ichor Elixir (def.planarAdvantage): one more die is rolled and one ignored, and an ignored roll never happened (706.6).
+ */
+function rollPlanar(g, n, ctx) {
+  const extra = g.bf.some(o => !o.neutered && o.def.planarAdvantage) ? 1 : 0;
+  const faces = [];
+  for (let i = 0; i < n + extra; i++) { const r = Math.floor(g.rng() * 6); faces.push(r === 0 ? 'planeswalker' : r === 1 ? 'chaos' : 'blank'); }
+  if (extra) faces.splice(faces.indexOf('blank') >= 0 ? faces.indexOf('blank') : 0, 1);   // all faces do the same here
+  ctx.planar = faces;
+  g.note(`    rolled the planar die: ${faces.join(', ')} (no plane: nothing happens)`);
+  for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you' });
+  return true;
 }
 
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;

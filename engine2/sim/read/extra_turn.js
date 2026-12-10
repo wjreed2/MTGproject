@@ -5,7 +5,8 @@
 //   form   'turn'    "[target player / target opponent / you] take(s) [an / two / N] extra turn[s] after this one"; each is
 //                    taken right after this turn, the most recently created first (500.7: Table#seatTurn, extraOrder)
 //          'upkeep'  "you get an additional upkeep step after this step" / "that many additional upkeep steps after this
-//                    phase" (each one an upkeep: its triggers trigger again)
+//                    phase" (each one an upkeep: its triggers trigger again; after: 'phase' puts them after the current
+//                    phase, Game#addPhases)
 //   who    'you' | 'target_player' | 'target_opponent'
 //   n      a number ("for each coin that comes up heads", "that many", "for each five counters" are unread: counted elsewhere)
 //   unread the words, when not understood (the handler records a gap and does nothing): additional beginning phases and
@@ -24,6 +25,12 @@ function readWords(s, e) {
     return { form: 'turn', who, n: num(m[2]) };
   }
   if (/^you get an additional upkeep step after this step$/.test(s)) return { form: 'upkeep', who: 'you', n: 1 };
+  // Obeka: "you get that many additional upkeep steps after this phase" (that many: the data's count, the damage dealt);
+  // they come right after the current phase (500.8, Game#addPhases)
+  if ((m = /^you get (an|one|two|three|that many) additional upkeep steps? after this phase$/.exec(s))) {
+    if (m[1] === 'that many' && !(e && e.n && e.n.formula)) return null;
+    return { form: 'upkeep', who: 'you', n: m[1] === 'that many' ? 'data' : num(m[1]), after: 'phase' };
+  }
   return null;
 }
 
