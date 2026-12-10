@@ -3470,6 +3470,7 @@ const OPS = {
       for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));
       if (rd.topN) pool = pool.slice(0, rd.topN);
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
+      if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
       let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }

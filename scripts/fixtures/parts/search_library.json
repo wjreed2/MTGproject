@@ -3598,6 +3598,92 @@
      "Llanowar Elves"
     ]
    }
+  },
+  {
+   "card": "Gate to the Afterlife",
+   "variation": "zones: your graveyard, hand, and/or library (found in hand); if the library is searched, shuffle",
+   "text": "Search your graveyard, hand, and/or library for a card named God-Pharaoh's Gift and put it onto the battlefield. If you search your library this way, shuffle.",
+   "steps": [
+    {
+     "put": "me:Gate to the Afterlife"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "God-Pharaoh's Gift"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "God-Pharaoh's Gift"
+      ]
+     }
+    },
+    {
+     "activate": "me:Gate to the Afterlife"
+    },
+    {
+     "where": {
+      "me:God-Pharaoh's Gift": "battlefield"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant x6",
+     "God-Pharaoh's Gift"
+    ]
+   }
+  },
+  {
+   "card": "Kassandra, Eagle Bearer",
+   "variation": "zones: your graveyard, hand, and library (found in the graveyard)",
+   "text": "When Kassandra enters, search your graveyard, hand, and library for a card named The Spear of Leonidas, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "graveyard": "me:The Spear of Leonidas"
+    },
+    {
+     "search": {
+      "me": [
+       "The Spear of Leonidas"
+      ]
+     }
+    },
+    {
+     "put": "me:Kassandra, Eagle Bearer"
+    },
+    {
+     "where": {
+      "me:The Spear of Leonidas": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "The Spear of Leonidas"
+    ]
+   }
   }
  ]
 }

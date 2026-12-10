@@ -158,6 +158,8 @@ function searchWords(s, rd) {
   rest = rest.slice(z[0].length).trim();
   if (zoneW === 'library') rd.zones = ['library'];
   else if (/^(?:library and\/or graveyard|graveyard and\/or library|library and graveyard|graveyard and library)$/.test(zoneW)) rd.zones = ['library', 'graveyard'];
+  // "Search your graveyard, hand, and/or library for a card named …" (Gate to the Afterlife, Kassandra): your own three zones
+  else if (whoseW === 'your' && /^graveyard, hand,? and(?:\/or)? library$/.test(zoneW)) rd.zones = ['library', 'graveyard', 'hand'];
   else { rd.unread = 'search zones: ' + zoneW; return rd; }
   // whose library, and who searches it
   if (whoseW === 'your') { rd.whose = subj === 'you' ? 'you' : null; rd.searcher = 'owner'; }
@@ -338,6 +340,12 @@ function read(e, a, def, done) {
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
     // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
     if (!rd.unread && rd.find && rd.find.sameName && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
+    // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
+    // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
+    if (!rd.unread && rd.zones && rd.zones.includes('hand')) {
+      if (/\battached to\b/.test(at)) rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
+      else if (/\bif you search your library this way, shuffle\b/.test(at)) rd.shuffle = true;
+    }
     // only a trigger's own object is on record as "that creature" (Remembrance); a card revealed from hand (Infernal Tutor)
     // or a target exiled first (Secret Salvage) is not handed to the search: those stay unread
     if (!rd.unread && rd.find && rd.find.sameName && !/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
