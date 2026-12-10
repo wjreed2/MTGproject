@@ -9,6 +9,9 @@ const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 // logged against the card — never approximated in the deck's favour.
 
 const F = require('./filter');
+const PV = require('./prevent');
+const PD = require('./read/prevent_damage');
+const RG = require('./read/regenerate');
 const { parseCost } = require('./mana');
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
@@ -557,6 +560,8 @@ function copySpellAim(d) {
   return null;
 }
 function isTargeted(e) {
+  if (e && e.op === 'regenerate' && e.rd && e.rd.who) return e.rd.who === 'target';   // read/regenerate.js
+  if (e && e.op === 'prevent_damage' && e.rd && e.rd.form === 'shield') return e.rd.to.k === 'target' || e.rd.to.k === 'divided' || !!(e.rd.from && e.rd.from.target) || e.rd.redirect === 'target';   // read/prevent_damage.js
   const t = e && e.target;
   if (!t) return false;
   if (e.rd && e.rd.gy && e.rd.form) return !!e.rd.targeted;      // P19: graveyard returns read once (read/reanimate.js)
@@ -3797,47 +3802,77 @@ const OPS = {
   },
 
   // ── vocab v7 ops: each used to be a text-only restriction / grant_ability ──
+  // Damage prevention and redirection for the turn (615, 614.9): a shield made from the reader's fields
+  // (read/prevent_damage.js e.rd), applied where damage would be dealt (prevent.js). No card words are read here.
   prevent_damage(g, e, ctx) {
     if (!g.table) return false;                 // a goldfish takes no damage
-    const T = g.table, f = e.target && e.target.object, who = e.target && e.target.who;
-    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
-    if (e.n) return skip(g, ctx, 'damage prevention shield of a set amount: ' + (e.text || ctx.abilityText || '').slice(0, 80));
-    // "Prevent all combat damage that would be dealt by target creature this turn": that creature deals none (chosen as it
-    // goes on the stack).
-    if (/dealt by (?:target|that|enchanted) creature/i.test(at) && f && !f.all) {
-      const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud')), 1, 'tap');
-      const [o] = /dealt by target creature/i.test(at) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
-      if (ctx.announcing || !o) return false;
-      o.preventByKey = T.turnId(); g.note(`    damage ${o.home.name}'s ${o.def.name} would deal this turn is prevented`);
-      return true;
-    }
-    // "Prevent all damage that black and/or red sources would deal to creatures you control this turn" (Surge of Salvation):
-    // any damage, combat or not, from a source of one of those colours to a creature you control as it would be dealt.
-    const cs = /damage that ((?:(?:white|blue|black|red|green)(?:,? (?:and\/or|or|and) )?)+) sources would deal\b(?: to creatures you control this turn)?/i.exec(at);
-    if (cs && f && f.all && f.controller === 'you' && (f.types || []).map(x => String(x).toLowerCase()).includes('creature')) {
-      if (ctx.announcing) return false;
-      const colours = [...cs[1].toLowerCase().matchAll(/white|blue|black|red|green/g)].map(m => COLOUR_OF[m[0]]);
-      (g.colourShields = (g.colourShields || []).filter(x => x.key === T.turnId())).push({ key: T.turnId(), colours });
-      g.note(`    damage ${cs[1].toLowerCase()} sources would deal to ${g.name}'s creatures this turn is prevented`);
-      return true;
-    }
-    // Damage to you (and your planeswalkers) this turn.
-    if (who === 'you' || (f && f.controller === 'you' && !(f.types || []).includes('creature') && !f.all && !f.n_targets)) {
-      if (ctx.announcing) return false;
-      g.preventAll = { key: T.turnId(), combat: !!e.combat_only };
-      g.note(`    all ${e.combat_only ? 'combat ' : ''}damage that would be dealt to ${g.name} this turn is prevented`);
-      return true;
-    }
-    // One creature of yours.
-    if (f && !f.all && (e.target.n_targets || /\btarget\b/i.test(e.text || ''))) {
-      const [o] = ownTargets(g, e, ctx);
-      if (ctx.announcing || !o) return false;
-      o.preventKey = T.turnId(); g.note(`    damage that would be dealt to ${o.def.name} this turn is prevented`);
-      return true;
-    }
-    // Everything else is a fog: all combat damage this turn (spared creature types read from the text).
+    const rd = pvRead(e, ctx);
+    if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'damage prevention not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.form !== 'shield') return false;     // a standing rule: prevent.js reads it from the permanent
+    const sh = { rd, h: g, obj: ctx.src || null };
+    const t = rd.to, f = rd.from || {};
+    const that = () => (ctx.last && ctx.last.find(o => o && o.zone === 'battlefield')) || (ctx.aimed && ctx.aimed.find(o => o && o.zone === 'battlefield')) || (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null);
+    let keyed = false;                          // the effect's own key holds its first target; a second has a key of its own
+    const keyOf = () => { if (!keyed) { keyed = true; return e; } if (!e.pvKey2) Object.defineProperty(e, 'pvKey2', { value: { op: 'prevent_damage', second: true }, enumerable: false }); if (ctx.announcing && ctx.announced) ctx.announced.add(e.pvKey2); return e.pvKey2; };
+    // ── who is protected ──
+    if (t.k === 'target' || t.k === 'divided') {
+      const what = t.k === 'divided' ? 'any' : t.what;
+      if (what === 'any' || what === 'player' || what === 'player_pw') {
+        let p;
+        if (ctx.pvPick && ctx.pvPick.has(e)) p = ctx.pvPick.get(e);
+        else {
+          if (g.pilot.chooseAnyTarget && what !== 'player') p = g.pilot.chooseAnyTarget(g, ctx, { n: null, text: '', playersOnly: false, who: 'any', filter: null, aim: { player: 'all', creature: what === 'any', planeswalker: true, battle: false } });
+          else if (what === 'player') { const q = chosenPlayer(g, e, ctx, () => (t.ctl === 'opp' ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : { self: true })); p = q === undefined ? (t.ctl === 'opp' ? null : { self: true }) : q; }
+          else p = { self: true };
+          if (ctx.announcing) { (ctx.pvPick = ctx.pvPick || new Map()).set(e, p || null); if (p && p.obj) notePick(p.obj, ctx); return false; }
+        }
+        if (!p) return false;
+        if (p.obj) { if (!legalTarget(g, p.obj, ctx)) return false; sh.toObj = p.obj; }
+        else { if (!playerLegal(g, p, ctx.src)) return false; sh.toPl = p.self ? g : p.opp.game; if (!sh.toPl) return false; }
+      } else {
+        const fitsT = o => { const h = o.home || g; return (what === 'permanent' || (what === 'creature' ? h.isCreature(o) : h.chars(o).types.has(what))) && pvAdj(h, o, t.adj) && !(t.other && o === ctx.src) && !(t.ctl === 'you' && h !== g) && !(t.ctl === 'opp' && h === g) && legalTarget(g, o, ctx); };
+        const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsT), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'protect', ctx).slice(0, 1) : (own.length ? g.pilot.chooseCreatures(g, own, 1, 'protect', ctx) : all).slice(0, 1); });
+        if (!ctx.announcing) { if (!o || o.zone !== 'battlefield') return false; sh.toObj = o; }
+      }
+    } else if (t.k === 'that') { if (!ctx.announcing) { const o = that(); if (o) sh.toObj = o; else if (ctx.tpLast && (ctx.tpLast.self || ctx.tpLast.opp)) sh.toPl = ctx.tpLast.self ? g : ctx.tpLast.opp.game; else return false; } }
+    else if (t.k === 'self') sh.toObj = ctx.src;
+    else if (t.k === 'host') sh.toObj = ctx.src && ctx.src.attachedTo;
+    // ── which sources ──
+    if (f.target) {
+      const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && legalTarget(g, o, ctx); };
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
+      if (!ctx.announcing) { if (!o) return false; sh.fromObj = o; }
+    } else if (f.that) { if (!ctx.announcing) { sh.fromObj = that(); if (!sh.fromObj) return false; } }
+    else if (f.self) sh.fromObj = ctx.src;
+    // ── where redirected damage goes ──
+    if (rd.redirect === 'target') {
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
+      if (!ctx.announcing) { if (!o) return false; sh.redirectObj = o; }
+    } else if (rd.redirect === 'chosen') { if (!ctx.announcing) { sh.redirectObj = that(); if (!sh.redirectObj) return false; } }
     if (ctx.announcing) return false;
-    return setFog(g, at);
+    // "a source of your choice": chosen as this resolves (not a target)
+    if (f.chosen) {
+      const T = g.table;
+      const fitsS = o => !!o && !!o.def && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
+      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o));
+      if (!cands.length) return false;
+      sh.fromObj = g.pilot.chooseSource ? g.pilot.chooseSource(g, cands, ctx) : cands[0];
+      if (!sh.fromObj) return false;
+    }
+    if (rd.amount === 'x') { const n = e.n != null ? F.quantity(g, e.n, ctx, null) : null; sh.amt = n != null ? n : (ctx.x || 0); if (!(sh.amt > 0)) return false; }
+    if (rd.pool) { sh.left = sh.amt != null ? sh.amt : rd.amount; if (!(sh.left > 0)) return false; }
+    // "those permanents": one shield for each permanent of the earlier effect's group, as it stands on resolution
+    if (t.k === 'those') {
+      const those = ctx.those ? ctx.those.filter(o => o && o.zone === 'battlefield') : g.bf.filter(o => F.matches(g, t.group, o, ctx.src));
+      for (const o of those) PV.add(g, Object.assign({}, sh, { toObj: o }));
+      if (those.length) g.note(`    all damage to ${those.map(o => o.def.name).join(', ')} this turn is prevented`);
+      return those.length > 0;
+    }
+    PV.add(g, sh);
+    const whom = sh.toObj ? ' to ' + sh.toObj.def.name : sh.toPl ? ' to ' + sh.toPl.name : t.k === 'you' ? ' to ' + g.name : '';
+    const by = sh.fromObj && sh.fromObj.def ? ' from ' + sh.fromObj.def.name : '';
+    g.note(`    ${rd.pool ? 'the next ' + sh.left : rd.once ? 'the next' : 'all'}${rd.combat === true ? ' combat' : rd.combat === false ? ' noncombat' : ''} damage${by}${whom} this turn is ${rd.redirect ? 'dealt to another instead' : 'prevented'}`);
+    return true;
   },
   change_type(g, e, ctx) {
     const b = e.becomes || {}, f = e.target && e.target.object;
@@ -3956,12 +3991,23 @@ const OPS = {
   become_monarch(g, e, ctx) { if (ctx.announcing || side(e, ctx, 'you') !== 'you') return false; g.becomeMonarch(); return true; },
   take_initiative(g, e, ctx) { return !ctx.announcing && side(e, ctx, 'you') === 'you' && takeInitiative(g, ctx); },
   venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
+  // A regeneration shield (701.19): which permanent is the reader's (read/regenerate.js e.rd.who).
   regenerate(g, e, ctx) {
-    if (ctx.announcing) return false;
-    const f = e.target && e.target.object;
-    if (f && f.controller === 'opp') return false;
+    const rd = e.rd && (e.rd.who || e.rd.unread) ? e.rd : RG.read(e, { text: ctx.abilityText || e.text, effects: [e] }, ctx.src && ctx.src.def);
+    if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'regenerate not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.who === 'by') return false;
     const key = g.table ? g.table.turnId() : g.turnKey;
-    const list = ownTargets(g, e, ctx);
+    let list = [];
+    if (rd.who === 'target') {
+      const fitsT = o => { const h = o.home || g; return (rd.what === 'permanent' || (rd.what === 'creature' ? h.isCreature(o) : h.chars(o).types.has(rd.what))) && pvAdj(h, o, (rd.adj || []).filter(a => !/^non/.test(a))) && !(rd.adj || []).some(a => /^non/.test(a) && (a === 'nonblack' ? require('./table').colourNow(o).includes('B') : h.chars(o).types.has(a.slice(3)))) && (!rd.sub || F.hasSub(h, o, rd.sub)) && (!rd.subs || rd.subs.some(sb => F.hasSub(h, o, sb))) && (!rd.colours || rd.colours.some(c => require('./table').colourNow(o).includes(c))) && !(rd.other && o === ctx.src) && !(rd.ctl === 'you' && h !== g) && legalTarget(g, o, ctx); };
+      list = chosen(g, e, ctx, () => { const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(fitsT), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'regenerate', ctx).slice(0, 1) : (own.length ? g.pilot.chooseCreatures(g, own, 1, 'regenerate', ctx) : []).slice(0, 1); });
+    }
+    if (ctx.announcing) return false;
+    if (rd.who === 'self') list = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
+    else if (rd.who === 'host') list = ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? [ctx.src.attachedTo] : [];
+    else if (rd.who === 'that') list = ((ctx.last && ctx.last.length ? ctx.last : ctx.aimed) || (ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [])).filter(o => o && o.zone === 'battlefield');
+    else if (rd.who === 'each') { const f = e.target && e.target.object; list = f ? g.bf.filter(o => F.matches(g, f, o, ctx.src)) : []; }
+    list = list.filter(o => o && o.zone === 'battlefield');
     for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1 } : { key, n: 1 }; }
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;
@@ -4357,14 +4403,26 @@ function animateLand(g, e, ctx) {
   return true;
 }
 
-// A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."
-const FOG = /prevent all combat damage that would be dealt this turn(?: by (non-([a-z]+) creatures|creatures other than ([a-z]+(?: and [a-z]+)*)))?/i;
-function setFog(g, text) {
-  if (!g.table) return false;
-  const fm = FOG.exec(text || '') || [];
-  const spared = (fm[2] || fm[3] || '').toLowerCase().split(/ and /).filter(Boolean).map(w => w.replace(/ves$/, 'f').replace(/s$/, ''));
-  g.table.fog = { key: g.table.turnId(), except: spared.length ? (sg, src) => spared.some(w => (src.zone === 'battlefield' ? F.hasSub(sg, src, w) : src.def.subLc.includes(w))) : null };
-  g.note('    all combat damage this turn is prevented' + (spared.length ? ' except by ' + spared.join('/') + 's' : ''));
+// The reader's fields for a prevention effect: read with the card (cards.js), else from the ability's words as it runs.
+function pvRead(e, ctx) {
+  if (e.rd && e.rd.form && e.rd.form !== 'unread') return e.rd;
+  const at = ctx.abilityText || e.text || '';
+  return PD.read(e, { kind: 'activated', text: PD.VERB.test(String(e.text || '').toLowerCase()) ? e.text : at, effects: [e] }, ctx.src && ctx.src.def);
+}
+const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)
+  : a === 'attacking' ? !!o.attacking : a === 'blocking' ? !!o.blocking : a === 'in_combat' ? !!(o.attacking || o.blocking) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
+  : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
+  : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : h.chars(o).types.has(a)));
+// A fog filed under another op ("Prevent all combat damage that would be dealt this turn [by non-Spider creatures]"): the
+// same reader, the same shield.
+function fogLine(e) {
+  if (e.rdFog === undefined) { const rd = PD.VERB.test(String(e.text || '').toLowerCase()) ? PD.readLine(e.text, null) : null; Object.defineProperty(e, 'rdFog', { value: rd && rd.dur === 'turn' && rd.combat === true && rd.to.k === 'any' && rd.amount === 'all' && !rd.redirect && !rd.noAssign && !rd.both && (!rd.from || (rd.from.creature && !rd.from.chosen && !rd.from.target && !rd.from.that && !rd.from.self)) ? Object.assign(rd, { form: 'shield' }) : null, enumerable: false, writable: true }); }
+  return e.rdFog;
+}
+function setFog(g, rd, src) {
+  if (!g.table || !rd) return false;
+  PV.add(g, { rd, h: g, obj: src || null });
+  g.note('    all combat damage this turn is prevented' + (rd.from && rd.from.notSubs ? ' except by ' + rd.from.notSubs.join('/') + 's' : ''));
   return true;
 }
 
@@ -6677,7 +6735,9 @@ function noteThose(g, e, ctx) {
 function thoseOp(g, e, ctx) {
   if (!ctx.those || ctx.removedAttackers) return e;            // (Illusionist's Gambit reads ctx.removedAttackers itself)
   const f = e.target.object;
-  return Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
+  const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
+  if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
+  return c;
 }
 function runList(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
@@ -7182,8 +7242,8 @@ function runList(g, list, ctx) {
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."
-    if (FOG.test(e.text || '') && e.op !== 'modal' && e.op !== 'branch') {
-      const d0 = !!g.table && !ctx.announcing && setFog(g, e.text);
+    if (e.op !== 'prevent_damage' && e.op !== 'modal' && e.op !== 'branch' && e.text && fogLine(e)) {
+      const d0 = !!g.table && !ctx.announcing && setFog(g, fogLine(e), ctx.src);
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // "Venture into the dungeon" / "you take the initiative", whatever op the extractor gave it.

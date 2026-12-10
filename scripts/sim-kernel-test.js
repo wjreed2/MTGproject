@@ -1754,12 +1754,12 @@ console.log('combat damage prevention: Fog Bank, Dolmen Gate, fogs, protection')
   check('…and the fog ends with the turn', !t.prevents(g, a, h, null));
   t.active = g;
   const hp = g.opps.find(p => p.game === h);
-  const half = put(h, 'Test Gate'); half.def = Object.assign({}, half.def, { text: 'If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up.', _prevTo: undefined });
+  const half = put(h, 'Test Gate'); half.def = Object.assign({}, half.def, { rdPrev: [require('../engine2/sim/read/prevent_damage').readLine('If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up.', null)] });
   const l0 = h.you.life; g.damageOpp(hp, 5, { damage: true, src: a });
   check('Gisela: half of 5 damage, rounded up, is prevented', h.you.life === l0 - 2, [l0, h.you.life]);
   const l1 = h.you.life; g.damageOpp(hp, 3, null);
   check('…loss of life is not damage', h.you.life === l1 - 3, [l1, h.you.life]);
-  const skin = put(g, 'Test Gate'); skin.def = Object.assign({}, skin.def, { text: 'If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.', _skinner: undefined });
+  const skin = put(g, 'Test Gate'); skin.def = Object.assign({}, skin.def, { rdPrev: [require('../engine2/sim/read/prevent_damage').readLine('If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.', null)] });
   const l2 = h.you.life, lib = h.you.library.length; g.damageOpp(hp, 4, { damage: true, src: a });
   check('The Mindskinner: no damage, the opponent mills (half of 4 after Gisela) instead', h.you.life === l2 && h.you.library.length === lib - 2, [l2, h.you.life, lib, h.you.library.length]);
 }
@@ -2999,8 +2999,10 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('prevent_damage to you: no damage reaches you this turn', g.you.life === l0, [l0, g.you.life]);
   const l1 = g.you.life; h.damageOpp(gp, 2, null);
   check('…loss of life is not damage', g.you.life === l1 - 2);
+  t.fog = null;
   E.run(g, [{ op: 'prevent_damage', n: { kind: 'fixed', value: 3 }, target: { who: 'any', n_targets: 1 } }], { src: scout, spell: true, abilityText: 'Prevent the next 3 damage that would be dealt to any target this turn.' });
-  check('…"prevent the next 3 damage" is a logged skip', [...(g.skips.get('Test Scout') || [])].some(r => /prevention shield/.test(r)));
+  { const l3 = g.you.life; h.damageOpp(gp, 5, { damage: true, src: runner }); h.damageOpp(gp, 2, { damage: true, src: runner });
+    check('…"prevent the next 3 damage" is a shield of 3 that is used up (615.7): 5 deals 2, then 2 deals 2', g.you.life === l3 - 4, [l3, g.you.life]); }
   // ── change_type: a manland ──
   const vt = put(g, 'Test Vault');
   E.run(g, vt.def.activated[0].a.effects, { src: vt, activated: true, abilityText: vt.def.activated[0].a.text });

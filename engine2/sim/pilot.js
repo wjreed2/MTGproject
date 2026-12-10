@@ -2444,6 +2444,17 @@ function makePilot(options) {
     },
     /** Umbra armor with a regeneration shield too (616.1): keep the Aura and regenerate when it can. */
     chooseUmbra(g, obj, auras, canRegen) { return canRegen ? null : auras[0]; },
+    /**
+     * Several replacement or prevention effects apply to one event (616.1): which first? `options` are their labels, in the
+     * order the AI would apply them; returns an index. (prevent.js, Game#move, Game#draw)
+     */
+    chooseReplacement(g, info, options) { return 0; },
+    /** "A source of your choice" (a prevention shield, 609.7): the opposing source that threatens most. */
+    chooseSource(g, cands, ctx) {
+      const foe = cands.filter(o => o.home && o.home !== g), pow = o => (o.zone === 'battlefield' && o.home && o.home.isCreature(o) ? o.home.chars(o).power : 0);
+      const pool = foe.length ? foe : cands;
+      return pool.slice().sort((a, b) => (b.attacking ? 100 : 0) + (b.zone !== 'battlefield' ? 50 : 0) + pow(b) - ((a.attacking ? 100 : 0) + (a.zone !== 'battlefield' ? 50 : 0) + pow(a)))[0] || null;
+    },
     /** Join forces: the player who cast it pays everything it can; another seat pays nothing (it would feed everyone). */
     chooseJoinForces(g, src, max, caster) { return g === caster ? max : 0; },
     chooseNumber(g, src, lo, hi) {
@@ -2751,6 +2762,22 @@ function makePilot(options) {
           return null;                                            // otherwise let it resolve
         }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
+        // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery
+        // spell", any player's; Game#castable refuses a copy spell that reads "you control"). Worth it when the copy does
+        // something for its new controller: cards, tokens, lands, an extra turn, or removal it aims itself. Never a sweeper
+        // (the original does that already) and never a counterspell.
+        if (top.kind === 'spell' && !top.copy && top.obj && !top.obj.def.isPermanent && (top.obj.def.mv || 0) >= 3 && ex('counter')) {
+          const effs = spellEffects(top.obj.def);
+          const GOOD = new Set(['draw', 'create_token', 'search_library', 'extra_turn', 'reanimate', 'return_from_gy', 'gain_life', 'add_mana']);
+          const AIMED = new Set(['destroy', 'exile', 'damage', 'bounce', 'gain_control']);
+          const worth = effs.length && !effs.some(e => e.op === 'counter_spell' || (e.target && e.target.object && e.target.object.all))
+            && effs.some(e => GOOD.has(e.op) || AIMED.has(e.op)) && effs.every(e => GOOD.has(e.op) || AIMED.has(e.op) || e.op === 'lose_life' || e.op === 'scry' || e.op === 'surveil' || e.op === 'branch');
+          if (worth) for (const o of g.you.hand) {
+            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            const info = handCast(g, o);
+            if (info) return { obj: o, info, aim: top };
+          }
+        }
         // Something of yours is its target: send it elsewhere (Redirect Lightning), or protect it.
         if (top.ctx && top.ctx.picked && [...top.ctx.picked.values()].flat().some(x => x && !x.kind && x.home === g && x.zone === 'battlefield')) {
           for (const o of g.you.hand) {

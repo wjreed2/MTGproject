@@ -155,10 +155,6 @@
     "Akroan Crusader": [
      "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, create a 1/1 red Soldier creature token with haste."
     ],
-    "Bandage": [
-     "the engine can't yet do: Prevent the next 1 damage that would be dealt to any target this turn.",
-     "the engine can't yet do: Prevent the next 1 damage that would be dealt to any target this turn. Draw a card."
-    ],
     "Birgi, God of Storytelling": [
      "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
     ],
@@ -711,8 +707,10 @@
     ],
     "Desperate Gambit": [
      "the deck check never saw this work: Choose a source you control and flip a coin.",
+     "the deck check never saw this work: If you lose the flip, the next time it would deal damage this turn, prevent that damage.",
      "the deck check never saw this work: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead.",
      "the engine can't yet do: Choose a source you control and flip a coin.",
+     "the engine can't yet do: Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage.",
      "the engine can't yet do: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead."
     ],
     "Double Vision": [
@@ -873,9 +871,6 @@
     "On Serra's Wings": [
      "the engine can't yet do: Enchanted creature is legendary, gets +1/+1, and has flying, vigilance, and lifelink."
     ],
-    "Pariah": [
-     "the engine can't yet do: All damage that would be dealt to you is dealt to enchanted creature instead."
-    ],
     "Pearl-Ear, Imperial Advisor": [
      "the deck check never saw this work: Whenever you cast an Aura spell that targets a modified permanent you control, draw a card.",
      "the engine can't yet do: Whenever you cast an Aura spell that targets a modified permanent you control, draw a card."
@@ -892,9 +887,6 @@
     ],
     "Umbra Mystic": [
      "the deck check never saw this work: Auras attached to permanents you control have umbra armor."
-    ],
-    "With Great Power . . .": [
-     "the engine can't yet do: All damage that would be dealt to you is dealt to enchanted creature instead."
     ]
    }
   },
@@ -1087,8 +1079,10 @@
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
      "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
+     "the deck check never saw this work: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control.",
      "the engine can't yet do: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
-     "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
+     "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
+     "the engine can't yet do: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
     ],
     "Court of Ambition": [
      "the deck check never saw this work: If you're the monarch, instead each opponent loses 6 life unless they discard two cards.",
@@ -1125,7 +1119,8 @@
     ],
     "Inkshield": [
      "the deck check never saw this work: Prevent all combat damage that would be dealt to you this turn.",
-     "the engine can't yet do: For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying."
+     "the engine can't yet do: For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying.",
+     "the engine can't yet do: Prevent all combat damage that would be dealt to you this turn. For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying."
     ],
     "Karazikar, the Eye Tyrant": [
      "the deck check never saw this work: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life.",
@@ -3593,8 +3588,7 @@
     ],
     "Ravenous Gigantotherium": [
      "the deck check never saw this work: Each of those creatures deals damage equal to its power to this creature.",
-     "the deck check never saw this work: When this creature enters, it deals X damage divided as you choose among up to X target creatures, where X is its power.",
-     "the engine can't yet do: Devour 3 (As this creature enters, you may sacrifice any number of creatures. It enters with three times that many +1/+1 counters on it.)"
+     "the deck check never saw this work: When this creature enters, it deals X damage divided as you choose among up to X target creatures, where X is its power."
     ],
     "Rupture Spire": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you pay {1}."
@@ -3954,8 +3948,10 @@
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
      "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
+     "the deck check never saw this work: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control.",
      "the engine can't yet do: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
-     "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
+     "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
+     "the engine can't yet do: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
     ],
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
@@ -3975,9 +3971,6 @@
     "Feather, Radiant Arbiter": [
      "the deck check never saw this work: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures.",
      "the engine can't yet do: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures."
-    ],
-    "Gideon's Sacrifice": [
-     "the engine can't yet do: Choose a creature or planeswalker you control."
     ],
     "Havoc Eater": [
      "the deck check never saw this work: When this creature enters, for each opponent, goad up to one target creature that opponent controls.",
@@ -5293,9 +5286,6 @@
     ],
     "Endless Swarm": [
      "the engine can't yet do: Epic"
-    ],
-    "Moldervine Cloak": [
-     "the engine can't yet do: Dredge 2 (If you would draw a card, you may mill two cards instead. If you do, return this card from your graveyard to your hand.)"
     ],
     "Nissa, Who Shakes the World": [
      "the deck check never saw this work: +1: Put three +1/+1 counters on up to one target noncreature land you control.",

@@ -12,6 +12,7 @@ Run everything locally:
 
 ```bash
 npm test          # engine + scanner suites (no DB/network needed)
+npm test -- sim   # only the scripts whose name contains a word (see scripts/run-tests.js)
 ```
 
 CI (GitHub Actions, see the **Actions** tab and the badge above) runs on every
