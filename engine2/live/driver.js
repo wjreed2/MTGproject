@@ -979,12 +979,19 @@ function makeDriver(c, port, hs) {
           const t = x.target, tk = typeof t === 'number' ? 'player:' + t : typeof t === 'string' ? (/^\d+$/.test(t) ? 'player:' + t : t) : t && t.key ? t.key : t && t.seat != null ? 'player:' + t.seat : null;
           const d = tk ? defs.find(y => y.key === tk || (y.kind === 'player' && tk === 'player:' + y.seat)) || defs.find(y => y.name.toLowerCase() === String(tk).toLowerCase()) : defs.length === 1 || defs.filter(y => y.kind === 'player').length === 1 ? defs.find(y => y.kind === 'player') : null;
           if (!d) { errs.push(`${o.def.name}: attack whom? (${tk || 'no target'} is not a player or planeswalker you can attack)`); continue; }
-          if (d._.opp && !g.mayAttackAt(o, d._.opp)) { errs.push(`${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter`); continue; }
+          if (d._.opp && !g.mayAttackAt(o, d._.opp)) {
+            const cw = g.cardAttackWhy(o, d._.opp);                       // P44d: its printed rule (read/restriction.js atkCard), in its words
+            errs.push(cw ? `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'} (${cw})` : o.vowAgainst ? `${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter` : `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'}`);
+            continue;
+          }
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
         // A creature that must attack this combat and can (goad, "attacks each combat if able"; 508.1d) must be in the declaration.
         for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack this combat if able`);
+        // P44d: "can't attack alone", "unless at least two other creatures attack" … (Game#attackAllBad, 508.1c); Ekundu Cyclops
+        { const bad = picks.size ? g.attackAllBad([...picks.keys()]) : null; if (bad) errs.push(bad.why); }
+        if (picks.size) for (const o of able) if (!picks.has(o) && g.cardMust(o).some(x => x.ifOther) && !(D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack: a creature you control attacks`);
         if (errs.length && tries < 3) { error = errs.join('; '); D.refuse('Attack: ' + error, { type: 'attack' }); ev = null; continue; }
         for (const [o, d] of picks) { g.attackPlan.set(o, d._.opp); if (d._.walker) g.walkerPlan.set(o, d._.walker); }
         // "You may exert it as it attacks": named with the declaration (`exert: [card…]`), else asked once taxes are paid.
@@ -1079,7 +1086,13 @@ function makeDriver(c, port, hs) {
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
         for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }
         // A creature of yours that must block and can (509.1c) must block.
-        { const blocking = new Set([].concat(...[...plan.values()])); for (const o of cands) if (!blocking.has(o) && g.hasKw(o, 'must_block') && attackers.some(a => T.canBlock(g, o, ag, a)) && !(one && blocking.size)) errs.push(`${o.def.name} must block this combat if able`); }
+        { const blocking = new Set([].concat(...[...plan.values()])); for (const o of cands) if (!blocking.has(o) && T.mustBlockNow(g, o) && attackers.some(a => T.canBlock(g, o, ag, a)) && !(one && blocking.size)) errs.push(`${o.def.name} must block this combat if able`); }
+        // P44d lures (Table#lures): "all creatures able to block it do so", "must be blocked if able" (509.1c)
+        if (!one) for (const a of attackers) for (const { x, text } of T.lures(a)) {
+          const ableL = cands.filter(b => T.canBlock(g, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, g, b, ag, a))), on = plan.get(a) || [];
+          if (x.lure === 'all') { for (const b of ableL) if (!on.includes(b) && ![...plan].some(([k, v]) => k !== a && v.includes(b) && T.lures(k).length)) errs.push(`${b.def.name} must block ${a.def.name} (${text})`); }
+          else if (x.lure === 'one' && !on.length && ableL.length) errs.push(`${a.def.name} must be blocked if able (${text})`);
+        }
         if (!errs.length) return plan;
         error = errs.join('; ');
         D.refuse('Blocks: ' + error, { type: 'blocks' });

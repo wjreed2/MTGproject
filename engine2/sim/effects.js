@@ -284,6 +284,7 @@ function legalTarget(g, x, ctx) {
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
+  if (ctx && cardTgtBlocks(g, x, ctx.src)) return false;                           // P44d: "can't be the target of …" printed on it
   // Protection from a quality (702.16b): no spell with that quality, and no ability from a source with it, can target it —
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
@@ -304,6 +305,29 @@ function hexFromBlocks(g, x, src) {
   // 'abilities' ("hexproof from activated and triggered abilities"): the source is not a spell on the stack
   const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'abilities' ? src.zone !== 'stack' : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
   return from.some(hit);
+}
+/**
+ * P44d: "This creature can't be the target of nongreen spells or abilities from nongreen sources / of blue or black spells /
+ * of abilities your opponents control / of spells unless it attacked or blocked this turn" (read/restriction.js tgtCard:
+ * rd.tgt, fields only). `src` = the spell (on the stack) or the ability's source; its controller is `g`.
+ */
+function cardTgtBlocks(g, x, src) {
+  if (!x || !src || !src.def || x.zone !== 'battlefield' || x.neutered || !(x.def.restrictions || []).length) return false;
+  const RS = require('./read/restriction'), xh = x.home || g, spell = src.zone === 'stack';
+  for (const r of x.def.restrictions) {
+    if (r.kind !== 'cant_be_targeted') continue;
+    const rd = RS.cardRead(r, x.def), t = rd && !rd.unread && rd.tgt;
+    if (!t) continue;
+    if (spell ? !t.spells : !t.abilities) continue;
+    if (t.opps && xh === g) continue;
+    const cols = src.def.colors || [];
+    if (t.colours && !t.colours.some(c => cols.includes(c))) continue;
+    if (t.nonColour && cols.includes(t.nonColour)) continue;
+    if (t.type && !(src.def.types && src.def.types.has(t.type))) continue;
+    if (t.when) { const T = xh._rulesT ? xh._rulesT() : null; if (T && !T.ruleOn(t, x, xh, null)) continue; }
+    return true;
+  }
+  return false;
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
 function hexFromOf(h, x) {
@@ -354,11 +378,15 @@ function chosen(g, e, ctx, compute) {
     let p = compute();
     // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
     // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
-    if (p && p.length && ctx.src && p.some(x => x && !x.kind && hexFromBlocks(g, x, ctx.src))) {
-      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => hexFromBlocks(g, x, ctx.src));
+    // (P44d: and a permanent whose printed "can't be the target of …" stops this one: cardTgtBlocks)
+    const tb = x => hexFromBlocks(g, x, ctx.src) || cardTgtBlocks(g, x, ctx.src);
+    if (p && p.length && ctx.src && p.some(x => x && !x.kind && tb(x))) {
+      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(tb);
       for (const x of hide) x._hexHide = true;
       try { p = compute(); } finally { for (const x of hide) delete x._hexHide; }
-      p = (p || []).filter(x => !(x && !x.kind && hexFromBlocks(g, x, ctx.src)));
+      const out = (p || []).filter(x => !(x && !x.kind && tb(x)));
+      for (const x of (p || []).filter(x => x && !x.kind && tb(x))) g.note(`    ${x.def.name} can't be the target of ${ctx.src.def.name}`);
+      p = out;
     }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x, ctx));
