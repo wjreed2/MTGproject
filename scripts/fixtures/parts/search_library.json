@@ -4565,6 +4565,49 @@
      "Serra Angel"
     ]
    }
+  },
+  {
+   "card": "Verdant Succession",
+   "variation": "whose: that creature's controller (your own creature: your library); same name as that creature",
+   "text": "Whenever a green nontoken creature dies, that creature's controller may search their library for a card with the same name as that creature, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Verdant Succession"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:Llanowar Elves": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves x2",
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }
