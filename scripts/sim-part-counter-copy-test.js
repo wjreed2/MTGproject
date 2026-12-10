@@ -114,6 +114,8 @@ function runRow(r) {
     if (aims.length || (st.aim && /^player:/.test(st.aim))) P.chooseAnyTarget = (gg, ctx, w) => { if (aims.length) { const o = aims.find(x => x.zone === 'battlefield'); return o ? { obj: o } : null; } const seat = st.aim.slice(7); return seat === SEATS[t.games.indexOf(gg)] ? { self: true } : { opp: gg.opps.find(q => q.game === G(seat)) }; };
     if (st.aim && /^player:/.test(st.aim)) { const seat = st.aim.slice(7); const p = seat === SEATS[t.games.indexOf(g)] ? { self: true } : { opp: g.opps.find(q => q.game === G(seat)) }; P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; }
     if (st.modes) P.chooseModes = () => st.modes.slice();
+    // spree (P43): the modes are fixed, and paid for, as it is cast (Game#castable asks chooseSpree), not when they are chosen
+    if (st.modes) P.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e); const picks = st.modes.filter(i => cs[i]); const cost = { generic: 0, pips: [] }; for (const i of picks) { cost.generic += cs[i].generic; cost.pips.push(...cs[i].pips); } return { picks, cost }; };
     if (st.keep) { const ks = [].concat(st.keep).map(refOf); P.chooseKeepN = (gg, c) => c.filter(x => ks.includes(x)); P.chooseKeep = (gg, c) => c.find(x => ks.includes(x)) || c[0]; }
   };
   for (const st of r.steps) {

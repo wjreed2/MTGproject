@@ -368,21 +368,42 @@ function makeHumanPilot(D) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from your graveyard`, cands, min: n, max: n, dflt: ai.chooseExileFromGraveyard(g, cands, n) });
     },
+    /**
+     * The person chooses modes (effects.pickModes sets e.modes: legal, min, max, repeat, against): a menu of exactly the
+     * modes that can be chosen, numbered as on the card (index = the mode's place on the card), at least `min` and at most
+     * `max`. A mode that may be chosen more than once (700.2d) is asked one pick at a time. "An opponent chooses one" asks
+     * the opponent's seat (against: for someone else's spell).
+     */
     chooseModes(g, e, ctx) {
-      if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
-      const opts = (e.modes && e.modes.options) || [];
-      const k = Math.max(1, (e.modes && e.modes.choose) || 1);
-      const legal = (e.modes && e.modes.legal) || opts.map((_, i) => i);                    // the modes with a legal target: only these are shown
-      const upTo1 = /\bchoose up to one\b/i.test(e.text || '');
-      if (legal.length <= k && !(e.modes && e.modes.upTo) && !upTo1) return legal.slice();    // "you may choose both instead" still asks: one or both
+      const rd = e.rd || {}, M = e.modes || {};
+      if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
+      const opts = M.options || [];
+      const legal = M.legal || opts.map((_, i) => i);                    // the modes with a legal target: only these are shown
+      const max = M.max != null ? M.max : Math.max(1, M.choose || 1), lo = M.min != null ? Math.min(M.min, max) : max;
+      if (!M.repeat && legal.length <= lo && lo === max) return legal.slice();     // nothing to choose ("you may choose both instead" still asks: one or both)
       const dflt = ai.chooseModes(g, e, ctx);
       const texts = opts.map((o, i) => (RMODAL.wordsOf(e, i) || o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
-      const upToOne = /\bchoose up to one\b/i.test(e.text || '');
-      const lo = upToOne ? 0 : e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
-      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })).filter(o => legal.includes(o.index)), default: { modes: dflt },
-        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${upToOne ? 'up to one mode' : lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
+      const menu = texts.map((text, index) => ({ index, text })).filter(o => legal.includes(o.index));
+      const card = ctx && ctx.src ? D.opt(ctx.src) : null, name = ctx && ctx.src ? ctx.src.def.name : '';
+      const whose = M.against && ctx && ctx.src ? ` (an opponent chooses for ${name})` : '';
+      const many = n => (n === 1 ? 'one' : n === 2 ? 'two' : String(n));
+      if (M.repeat) {
+        // the same mode more than once: one pick at a time
+        const picks = [];
+        while (picks.length < max) {
+          const left = picks.length >= lo ? 0 : 1;
+          const one = D.ask({ kind: 'modes', card, min: left, max: 1, options: menu, default: { modes: dflt[picks.length] != null ? [dflt[picks.length]] : [] },
+            text: `${name ? name + ': c' : 'C'}hoose mode ${picks.length + 1} of ${lo === max ? many(max) : 'up to ' + many(max)} (the same mode may be chosen again)${whose}` },
+          a => { const i = Number([].concat((a && a.modes) || [])[0]); return legal.includes(i) ? [i] : left ? (dflt[picks.length] != null ? [dflt[picks.length]] : [legal[0]]) : []; });
+          if (!one.length) break;
+          picks.push(one[0]);
+        }
+        return picks;
+      }
+      const what = lo === max ? (max === 1 ? 'one mode' : many(max) + ' modes') : lo === 0 ? 'up to ' + many(max) + (max === 1 ? ' mode' : ' modes') : many(lo) + ' or ' + (max >= legal.length && max > 2 ? 'more' : many(max)) + ' modes';
+      return D.ask({ kind: 'modes', card, min: lo, max, options: menu, default: { modes: dflt }, text: `${name ? name + ': c' : 'C'}hoose ${what}${whose}` }, a => {
         const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => legal.includes(i)))];
-        return picks.length >= lo && picks.length <= k ? picks : dflt;
+        return picks.length >= lo && picks.length <= max ? picks : dflt;
       });
     },
     /** Awaken: which land of theirs gets the counters (a target, chosen as the spell is cast). */
