@@ -332,7 +332,7 @@ function readAbility(a, def) {
       if (offBf) { r.sp.offBfLands = true; if (r.scope.k === 'each') r.scope = Object.assign({}, r.scope, { filter: { types: ['land'], controller: 'you', all: null }, whose: 'you' }); }
       if (unl) { if (r.scope.k !== 'it' || r.dur.k === 'static') { firstWords = firstWords || sents[idx]; used.delete(idx); continue; } r.sp.unlessIs = lc(unl[1]); }
       // the effect's condition in the card data is these words: the reader has them (the handler's condition gate stands aside)
-      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || r.dur.k === 'while_src') ? { condRead: true } : {})); done = true; break;
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter') ? { condRead: true } : {})); done = true; break;
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });

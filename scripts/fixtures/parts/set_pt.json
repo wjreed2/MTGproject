@@ -851,6 +851,104 @@
    ]
   },
   {
+   "card": "Barrowgoyf",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Its power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Shock",
+      "me:Llanowar Elves",
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Barrowgoyf"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Barrowgoyf": "2/3"
+     },
+     "why": "in the hand"
+    },
+    {
+     "put": "me:Barrowgoyf"
+    },
+    {
+     "is": {
+      "me:Barrowgoyf": {
+       "pt": "2/3"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Forest"
+     ]
+    },
+    {
+     "is": {
+      "me:Barrowgoyf": {
+       "pt": "3/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Polygoyf",
+   "variation": "counted value kept updating, in every zone (604.3)",
+   "text": "Its power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Shock",
+      "me:Llanowar Elves",
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Polygoyf"
+      ]
+     }
+    },
+    {
+     "ptIn": {
+      "me:Polygoyf": "2/3"
+     },
+     "why": "in the hand"
+    },
+    {
+     "put": "me:Polygoyf"
+    },
+    {
+     "is": {
+      "me:Polygoyf": {
+       "pt": "2/3"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "op:Forest"
+     ]
+    },
+    {
+     "is": {
+      "me:Polygoyf": {
+       "pt": "3/4"
+      }
+     }
+    }
+   ]
+  },
+  {
    "card": "Nighthawk Scavenger",
    "variation": "counted value kept updating, in every zone (604.3)",
    "text": "Nighthawk Scavenger's power is equal to 1 plus the number of card types among cards in your opponents' graveyards.",

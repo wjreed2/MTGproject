@@ -19,6 +19,7 @@
 //   fireTwice  "seat:Card"               its trigger `k` put on the stack twice before either resolves (701.28f)
 //   transformIt { "seat:Card": bool }    the game tries to transform it (Game#transform); did it?
 //   canActivate { "seat:Card": bool }, k   can its activated ability `k` be activated now (mana available)?
+//   logHas     { seat: "words" }        that seat's game log has a line with these words
 //   flipIt     { "seat:Card": bool }    the game tries to flip it (Game#flip); did it?
 //   sick       "seat:Card" | [..]        it came under its controller's control this turn (302.6)
 //   stamp      "seat:Card"               it gets a new timestamp now (613.7: as if it had just entered)
@@ -235,8 +236,9 @@ function runRow(r) {
       const rec = o.def.triggers[st.k || 0];
       for (let i = 0; i < 2; i++) g.queue.push({ src: o, rec, evt: Object.assign({ obj: o, controller: 'you' }, st.event ? { event: st.event } : {}) });
       settle();
-    } else if (st.transformIt) { for (const [k, want] of Object.entries(st.transformIt)) { const { g, o } = bfRef(k); if (st.aim || st.aims) aimPilot(g, st); const did = !!o && (o.home || g).transform(o); settle(); check(`${tag}${k} ${want ? 'transforms' : 'does not transform'}`, did === want, did); }
+    } else if (st.transformIt) { for (const [k, want] of Object.entries(st.transformIt)) { const { g, o } = bfRef(k); if (st.aim || st.aims || st.pickCard || 'may' in st) aimPilot(g, st); const did = !!o && (o.home || g).transform(o); settle(); check(`${tag}${k} ${want ? 'transforms' : 'does not transform'}`, did === want, did); }
     } else if (st.canActivate) { for (const [k, want] of Object.entries(st.canActivate)) { const { g, o } = bfRef(k); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const ok = !!o && !!g.activatable(o, o.def.activated[st.k || 0]); g.you.pool.length = 0; check(`${tag}ability ${st.k || 0} of ${k} ${want ? 'can' : 'cannot'} be activated`, ok === want, ok); }
+    } else if (st.logHas) { for (const [seat, want] of Object.entries(st.logHas)) { const lines = (G(seat).log || []).map(l => l.text); check(`${tag}${seat}'s log has "${want}"`, lines.some(l => l.includes(want)), lines.slice(-4)); }
     } else if (st.flipIt) { for (const [k, want] of Object.entries(st.flipIt)) { const { g, o } = bfRef(k); const did = !!o && (o.home || g).flip(o); settle(); check(`${tag}${k} ${want ? 'flips' : 'does not flip'}`, did === want, did); }
     } else if (st.sick) { for (const k of [].concat(st.sick)) { const { g, o } = bfRef(k); o.sick = true; (o.home || g).dirty(); }
     } else if (st.stamp) { for (const k of [].concat(st.stamp)) { const { g, o } = bfRef(k); o.ts = BLANK.stamp(o.home || g); (o.home || g).dirty(); } settle();

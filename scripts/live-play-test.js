@@ -692,7 +692,7 @@ for (const pay of [true, false]) {
 // 3n. goaded / without abilities: a status op on the creature (not only a line of narration).
 {
   const impetus = made({ name: 'Test Impetus', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature gets +2/+2 and is goaded.', abilities: [{ kind: 'static', applies_to: { text: 'enchanted creature' }, effects: [{ op: 'pump', pump: { p: 2, t: 2 }, duration: 'permanent', text: 'Enchanted creature gets +2/+2' }], text: 'Enchanted creature gets +2/+2 and is goaded.' }], keywords: [{ name: 'Enchant', param: 'creature' }] });
-  const blank = made({ name: 'Test Blank', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature loses all abilities.', keywords: [{ name: 'Enchant', param: 'creature' }] });
+  const blank = made({ name: 'Test Blank', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature loses all abilities.', abilities: [{ kind: 'static', applies_to: { text: 'enchanted creature' }, effects: [{ op: 'change_type', becomes: { loses_abilities: true }, duration: 'while_condition' }], text: 'Enchanted creature loses all abilities.' }], keywords: [{ name: 'Enchant', param: 'creature' }] });   // (the card data of a real Aura of this kind: the reader works from it)
   const asks = [];
   const { A } = scenario(deckOf([impetus, blank, CARDS.bear], 'Mountain'), [deckOf([CARDS.ogre], 'Island'), deckOf([CARDS.flyer], 'Island')],
     { 0: { battlefield: ['Mountain', 'Mountain', 'Test Bear'], hand: ['Test Impetus', 'Test Blank'] }, 1: { battlefield: ['Test Ogre'] }, 2: { battlefield: ['Test Flyer'] } },
