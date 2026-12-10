@@ -17,9 +17,8 @@ const STATION_TEXT = 'Station (Tap another creature you control: Put charge coun
 const stationRec = () => ({ a: { kind: 'activated', cost: { other: 'Tap another creature you control' }, activation_limit: 'sorcery_only',
   effects: [{ op: 'put_counter', counter_kind: 'charge', n: { kind: 'variable', formula: 'its power' }, target: { who: 'you', object: { or_self: true } }, text: 'Put charge counters equal to its power on this permanent' }],
   text: STATION_TEXT }, idx: 'station', station: true });
-// The data's own readings of a station symbol as a condition.
-const STATION_COND = /^(?:at )?(\d+)\+?(?: charge counters?)?(?:;.*)?$|^(?:as long as (?:this \w+|it) has )?(\d+) or more charge counters(?: on it)?\b/i;
-const condN = c => { const m = c && STATION_COND.exec(String(c.text || '').trim()); return m ? +(m[1] || m[2]) : null; };
+const RK = require('./read/keyword');
+const condN = c => RK.stationCondN(c);   // the data's own reading of a station symbol as a condition (read/keyword.js)
 
 /** Remove the station condition (any N) from an effect list, unwrapping branches it guarded. */
 function unguard(list) {
@@ -35,55 +34,28 @@ function unguard(list) {
   }
   return out;
 }
-const norm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9+{}\/ ]+/g, ' ').replace(/\s+/g, ' ').trim();
-
+/** Station from read/keyword.js's fields (P40): the striations, which record belongs to which, the creature threshold. */
 function stationParse(def) {
-  const printed = String(def.faceText || def.text || '');
-  if (!/(^|\n)\s*station\b/i.test(printed)) { if (def.keywords.has('station')) def.k7dUnread = (def.k7dUnread || []).concat('station: printed line not found'); return; }
-  const at = /it'?s an artifact creature at (\d+)\+/i.exec(printed);
-  def.stationCreatureAt = at ? +at[1] : null;
-  // striations: each line after the first "N+ |" belongs to the latest one
-  const tiers = []; let cur = null;
-  for (const raw of printed.split('\n')) {
-    const line = raw.trim(); if (!line) continue;
-    const m = /^(\d+)\+\s*\|\s*(.*)$/.exec(line);
-    if (m) { cur = +m[1]; tiers.push({ n: cur, text: m[2], key: norm(m[2]) }); continue; }
-    if (cur != null) tiers.push({ n: cur, text: line, key: norm(line) });
-  }
-  if (def.stationCreatureAt != null && !tiers.some(t => t.n === def.stationCreatureAt)) tiers.push({ n: def.stationCreatureAt, text: '', key: '', pt: true });
+  const r = RK.kw(def, 'station');
   // the data's own Station records go; the rules' one is added
-  for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) def[k] = (def[k] || []).filter(r => !/^\s*station\b/i.test(String((r.a && r.a.text) || '')));
+  const recN = r ? r.recN : new Map();
+  for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) def[k] = (def[k] || []).filter(x => !/^\s*station\b/i.test(String((x.a && x.a.text) || '')));
+  if (!r) { def.k7dUnread = (def.k7dUnread || []).concat('station: not read: ' + String(((def.rdKw || {}).station || {}).unread || '').slice(0, 80)); def.activated.push(stationRec()); return; }
+  def.stationCreatureAt = r.creatureAt;
   def.activated.push(stationRec());
-  // keywords printed in a striation are not the card's own (they come from the gated record)
-  const seen = new Set();
-  for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) for (const r of def[k] || []) {
-    const t = String((r.a && r.a.text) || '').trim();
-    const pm = /^(\d+)\+\s*\|\s*(.*)$/.exec(t);
-    const key = norm(pm ? pm[2] : t);
-    const tier = tiers.find(x => x.key && (x.key === key || (key && x.key.startsWith(key)) || (key && key.startsWith(x.key))));
-    if (!tier && !pm) continue;
-    const n = tier ? tier.n : +pm[1];
-    if (tier) seen.add(tier);
-    r.stationN = n;
-    r.a = Object.assign({}, r.a, { effects: unguard(r.a.effects) });
-    if (r.a.trigger && condN(r.a.trigger.condition) != null) r.a.trigger = Object.assign({}, r.a.trigger, { condition: null });
-    if (r.a.condition && condN(r.a.condition) != null) r.a = Object.assign({}, r.a, { condition: null });
+  for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) for (const x of def[k] || []) {
+    if (!recN.has(x)) continue;
+    x.stationN = recN.get(x);
+    x.a = Object.assign({}, x.a, { effects: unguard(x.a.effects) });
+    if (x.a.trigger && condN(x.a.trigger.condition) != null) x.a.trigger = Object.assign({}, x.a.trigger, { condition: null });
+    if (x.a.condition && condN(x.a.condition) != null) x.a = Object.assign({}, x.a, { condition: null });
   }
-  for (const t of tiers) {
-    if (t.pt || seen.has(t)) continue;
-    // a keyword list ("Flying, first strike"): a static of its own, gated by the striation
-    const kws = t.text.replace(/\.$/, '').split(/,\s*|\s+and\s+/).map(s => s.trim().toLowerCase()).filter(Boolean);
-    if (kws.length && kws.every(k => STATION_KW.has(k))) {
-      def.statics.push({ a: { kind: 'static', applies_to: { or_self: true }, effects: kws.map(k => ({ op: 'grant_keyword', keyword: k, duration: 'while_condition', target: { who: 'you', object: { or_self: true } } })), text: t.n + '+ | ' + t.text }, idx: 'station' + t.n, stationN: t.n });
-      continue;
-    }
-    def.k7dUnread = (def.k7dUnread || []).concat('station: "' + t.n + '+ | ' + t.text.slice(0, 60) + '" not read');
-  }
+  for (const t of r.tiers) if (t.kws) def.statics.push({ a: { kind: 'static', applies_to: { or_self: true }, effects: t.kws.map(k => ({ op: 'grant_keyword', keyword: k, duration: 'while_condition', target: { who: 'you', object: { or_self: true } } })), text: t.n + '+ | ' + t.text }, idx: 'station' + t.n, stationN: t.n });
   // keywords of a striation that the data also listed as the card's own
-  for (const t of tiers) for (const k of t.text.replace(/\.$/, '').split(/,\s*/).map(s => s.trim().toLowerCase())) if (STATION_KW.has(k) && def.keywords.has(k)) def.keywords.delete(k);
-  def.stationTiers = tiers;
+  for (const t of r.tiers) for (const k of t.kws || []) if (def.keywords.has(k)) def.keywords.delete(k);
+  def.stationTiers = r.tiers;
 }
-const STATION_KW = new Set(['flying', 'first strike', 'double strike', 'trample', 'lifelink', 'vigilance', 'haste', 'menace', 'deathtouch', 'reach', 'hexproof', 'indestructible']);
+const STATION_KW = RK.STATION_KW;
 
 /** Has this station permanent N or more charge counters (721.2a)? */
 const charged = (obj, n) => ((obj.counters || {}).charge || 0) >= n;
@@ -163,7 +135,7 @@ function craftParse(def) {
 
 function parse(def) {
   if (def.keywords.has('craft') || /(^|\n)\s*craft with /i.test(String(def.faceText || def.text || ''))) craftParse(def);
-  if (def.keywords.has('station') || /(^|\n)\s*station \(/i.test(String(def.faceText || def.text || ''))) stationParse(def);
+  if (def.keywords.has('station')) stationParse(def);
 }
 
 const KEYS = ['station', 'craft'];

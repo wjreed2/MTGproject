@@ -960,6 +960,7 @@ function makePilot(options) {
       }
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
+    if (g.commander2 && g.commander2.zone === 'command') add(g.commander2, 'command');   // partner with (903.3c)
     // Bestow: for the bestow cost whenever it can be paid and one of our creatures would take the bonus — it is never
     // worse than the creature, which stays behind if the host leaves — unless the Aura harms what it enchants
     // (Trickster's Elk). Otherwise it is cast as a creature (the ordinary option above).
