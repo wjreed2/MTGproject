@@ -41,7 +41,8 @@ const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
-const TE = require('./read/trigger_etb');   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
+const TE = require('./read/trigger_etb');
+const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
 const GA = require('./read/grant_ability');   // P24: granted abilities, read once (e.rd)
@@ -2234,13 +2235,24 @@ class Game {
             src.used = src.used || {}; if (src.used['eg' + rec.idx] === grp) continue; src.used['eg' + rec.idx] = grp;
           }
         }
-        const alias = rdE ? null : aliasOf(rec);
-        if (rdE) {}
+        // P29: a cast trigger decides from its reading only (read/trigger_cast_spell.js): who cast what, from where, when, which
+        // spell of the turn, what it targets, a copy or not.
+        const rdC0 = tr.event === 'cast_spell' && !rec.keyword ? CS.read(rec, src.def) : null, rdC = rdC0 && !rdC0.alias ? rdC0 : null;
+        if (rdC) {
+          if (event !== 'cast_spell' || !evt.obj) continue;
+          if (rdC.unread) { this.skip(src.def.frontName || src.def.name, 'cast trigger not read: ' + rdC.unread); continue; }
+          // off the battlefield: only the spell's own casting, eminence from the command zone, a graveyard ability from there
+          if (!onBf && !(rdC.self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!CS.fits(this, rdC, evt, src, F)) continue;
+          if (tr.once_each_turn && !rdC.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        const alias = rdE || rdC ? null : aliasOf(rec);
+        if (rdE || rdC) {}
         else if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
-        if (!rdE) {
-        // A copy of a spell is not cast: only "whenever you cast or copy …" / "…, or copy thereof" hears it.
-        if (evt.copy && !COPY_TRIG.test(rec.a.text || '')) continue;
+        if (!rdE && !rdC) {
+        // A copy of a spell is not cast (707.10): only a cast trigger read as "cast or copy" (P29) hears it.
+        if (evt.copy && !CS.hearsCopy(rec, src.def)) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
         // An opponent's draw / spell / permanent only counts for abilities that say so.
@@ -2269,20 +2281,9 @@ class Game {
           if (!who || evt.obj !== who || !(evt.spell && evt.spell.def && evt.spell.def.isAura)) continue;
           sub = null; auraAimed = true;
         }
-        if (event === 'cast_spell' && sub) {
-          // "Whenever you cast a spell from your graveyard / from your library": only casts from there.
-          if ((sub.zone === 'graveyard' || sub.zone === 'library' || sub.zone === 'exile') && evt.from !== sub.zone) continue;
-          // "Whenever you cast an instant or sorcery spell that targets only ~": the creature's own casting is not one.
-          if (sub.or_self && evt.obj === src && sub.types && sub.types.length && !sub.types.some(t => src.def.types.has(String(t).toLowerCase()))) continue;
-        }
         if (event === 'discard' && !evt.cycled && /^when you cycle\b/i.test(rec.a.text || '')) continue;
         // "Whenever you activate a loyalty ability": loyalty abilities only (Game#activateLoyalty says which)
         if (event === 'activates_ability' && sub && /\bloyalty abilit/i.test(sub.text || '')) { if (!evt.loyalty) continue; sub = Object.assign({}, sub, { text: null }); }      // a cycling trigger, not any discard
-        // Heroic and Feather: "whenever you cast a spell that targets this creature / a creature you control" — only such spells.
-        if (event === 'cast_spell' && evt.controller === 'you') {
-          const tt = spellTargetsClause(rec, src);
-          if (tt && !(evt.targets || []).some(x => (tt === 'self' ? x === src : this.bf.includes(x) && this.isCreature(x)))) continue;
-        }
         // "Whenever you put a lore counter on a Saga" (Sigurd): that kind of counter only — not the +1/+1 counter its own effect puts.
         if (event === 'counter_placed' && rec.a.trigger && rec.a.trigger.rdOnce && evt.first === false) continue;
         if (event === 'counter_placed' && evt.kind) {
@@ -2333,7 +2334,7 @@ class Game {
         this.queue.push({ src, rec, evt });
         if ((event === 'attack' || event === 'you_attack') && onBf && evt.controller !== 'opp') for (let i = this.rules().attackTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
-        if (event === 'cast_spell' && onBf && evt.controller === 'you' && evt.obj && (evt.obj.def.types.has('instant') || evt.obj.def.types.has('sorcery'))) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
+        if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
         if (onBf && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
           if (x.another && x.src === src) continue;
@@ -2358,7 +2359,7 @@ class Game {
       const gts = this.grants('grantTriggers');
       for (const k of gts) {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
-        if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
+        if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
         for (const h of holders) if (!this.lostSince(h, k.src.ts)) this.queue.push({ src: h, rec: k.rec, evt });
       }
@@ -2384,7 +2385,7 @@ class Game {
       const gts = this.grants('grantTriggers');
       for (const k of gts) {
         if (k.holder || k.event !== event || k.src.neutered) continue;
-        if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
+        if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
         if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
@@ -2422,17 +2423,18 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    if (rec.a.trigger.once_each_turn && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
+    const once = rec.a.trigger.once_each_turn && !castNth(rec);      // "their first … spell each turn" counts per caster (P29 nth)
+    if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
       const r = F.condition(this, tc, ctx);
       if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
       if (!r) return null;
     }
-    if (rec.a.trigger.once_each_turn && !doOnce) src.used['t' + rec.idx] = this.turnKey;
+    if (once && !doOnce) src.used['t' + rec.idx] = this.turnKey;
     return ctx;
   }
   /**
@@ -2463,7 +2465,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -3637,6 +3639,9 @@ class Game {
       const c = opts.length > 1 && needs.length && this.pilot.chooseSpendColour ? this.pilot.chooseSpendColour(this, obj, opts, needs, out.slice(), x) || opts[0] : opts[0];
       out.push(c);
     }
+    // P29: the units a snow source made ("if {S} of any of that spell's colors was spent to cast it", Boreal Outrider)
+    { const snow = id => { const s = id != null && this.bf.find(o => o.id === id); return !!(s && s.def.supertypes && s.def.supertypes.has('snow')); };
+      obj.spentSnow = units.map((x, i) => (snow(x.src) ? out[i] : null)).filter(Boolean); }
     return out;
   }
   /** The floating mana a payment spends, matched to where it was tapped from (legal.js tapForMana): those records, removed. */
@@ -4524,6 +4529,7 @@ class Game {
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom });
+    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -6536,21 +6542,6 @@ function konrad(rec, event) {
   if (rec._konrad == null) { const t = rec.a.text || ''; rec._konrad = (/creature card is put into a graveyard from anywhere other than the battlefield/i.test(t) ? 1 : 0) + (/creature card leaves your graveyard/i.test(t) ? 2 : 0); }
   return event === 'creature_card_gy' ? !!(rec._konrad & 1) : !!(rec._konrad & 2);
 }
-/** "…a spell that targets ~ / this creature" → 'self'; "…that targets a creature you control" → 'own'; else null. */
-function spellTargetsClause(rec, src) {
-  if (rec._stc !== undefined) return rec._stc;
-  const t = String(rec.a.text || '').replace(/^[^—]*— /, '');
-  let r = null;
-  if (/^whenever you cast (?:an? )?[a-z ]*spells? that targets? /i.test(t)) {
-    const nm = String(src.def.name || '').split(',')[0].toLowerCase();
-    const rest = t.toLowerCase();
-    if (/targets? (this creature|this permanent|~)\b/.test(rest) || (nm && rest.includes('targets ' + nm)) || (nm && rest.includes('target ' + nm))) r = 'self';
-    else if (/targets? (?:one or more )?(?:a )?creatures? you control/.test(rest)) r = 'own';
-  }
-  return (rec._stc = r);
-}
-// "Whenever you cast or copy an instant or sorcery spell" (magecraft), "…spell, or copy thereof": they hear a spell copy too.
-const COPY_TRIG = /\bcast or copy\b|\bor (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/i;
 // Trigger events the extraction names one way and the kernel emits another (vocabulary p13).
 // Exalted's trigger (Game#combatPhase queues it with the lone attacker as the event's object).
 const EXALTED_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Exalted' }, idx: 'exalted', keyword: true,
@@ -6666,6 +6657,8 @@ function actionEventCard(d) {
 const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
+function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
+function castNth(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.nth); }
 function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'etb' && !rec.keyword && tr.rdEtb && tr.rdEtb.condRead); }
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
@@ -6704,6 +6697,7 @@ function aliasOf(rec) {
   else if (/^whenever you (water|earth|fire|air)bend\b/.test(t.trim())) a = 'bend';
   else if (/^(whenever )?a player attacks with (\w+) or more creatures$/.test(t.trim())) a = 'player_attacks';      // Aurelia, the Law Above
   else if (/whenever you play a (card|land) from exile\b/i.test(String(rec.a.text || ''))) a = 'play_from_exile';
+  else if (rec.a.trigger.event === 'cast_spell' && /^whenever you roll one or more dice\b/i.test(String(rec.a.text || ''))) a = 'die_roll';    // Brazen Dwarf (the data files it as a cast trigger; read/trigger_cast_spell.js alias)
   else if (/^a spell or ability you control counters a spell$/.test(t.trim())) a = 'countered_spell';   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';
   else if (/^one or more cards leave your graveyard$/.test(t.trim())) a = 'leaves_gy';
