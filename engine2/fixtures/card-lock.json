@@ -3622,7 +3622,6 @@
      "the engine can't yet do: For each creature card exiled this way, create a 1/1 colorless Spirit creature token."
     ],
     "Swift Reconfiguration": [
-     "the deck check never saw this work: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.",
      "the engine can't yet do: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
     ],
     "Thopter Spy Network": [
@@ -3640,10 +3639,6 @@
    "problems": {
     "Cultivator of Blades": [
      "the engine can't yet do: Fabricate 2 (When this creature enters, put two +1/+1 counters on it or create two 1/1 colorless Servo artifact creature tokens.) Whenever this creature attacks, you may have other attacking creatures get +X/+X until end of turn, where X is this creature's power."
-    ],
-    "Harvest Season": [
-     "the deck check never saw this work: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle.",
-     "the engine can't yet do: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle."
     ],
     "Masked Admirers": [
      "the deck check never saw this work: Whenever you cast a creature spell, you may pay {G}{G}."
