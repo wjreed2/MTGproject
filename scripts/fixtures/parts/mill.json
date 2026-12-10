@@ -1455,6 +1455,218 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Maddening Cacophony",
+   "variation": "mill N / half, if kicked instead",
+   "text": "not kicked: each opponent mills 8",
+   "steps": [
+    {
+     "library": {
+      "op": 30
+     }
+    },
+    {
+     "cast": "me:Maddening Cacophony",
+     "kick": false
+    },
+    {
+     "count": {
+      "op:library": 22
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Maddening Cacophony",
+   "variation": "mill N / half, if kicked instead",
+   "text": "kicked: each opponent mills half (30 -> 15), not 8 too",
+   "steps": [
+    {
+     "library": {
+      "op": 30
+     }
+    },
+    {
+     "cast": "me:Maddening Cacophony",
+     "kick": true
+    },
+    {
+     "count": {
+      "op:library": 15
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Singularity Rupture",
+   "variation": "mill half their library (any number of target players)",
+   "text": "the chosen targets mill half",
+   "steps": [
+    {
+     "library": {
+      "op": 20,
+      "op2": 20
+     }
+    },
+    {
+     "cast": "me:Singularity Rupture"
+    },
+    {
+     "count": {
+      "op:library": 10,
+      "op2:library": 10
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Saheeli's Directive",
+   "variation": "the looked-at rest into the graveyard",
+   "text": "revealed cards not put onto the battlefield into the graveyard",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Saheeli's Directive",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:graveyard": "+3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Countryside Crusher",
+   "variation": "reveal the top card; while a land, into the graveyard",
+   "text": "two lands then a creature: two go",
+   "steps": [
+    {
+     "put": "me:Countryside Crusher"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Island",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Countryside Crusher",
+     "event": "upkeep"
+    },
+    {
+     "count": {
+      "me:graveyard": "+2"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant on top": "topIs"
+     },
+     "topIs": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Ruin Processor",
+   "variation": "a card an opponent owns from exile into their graveyard",
+   "text": "cast trigger: the exiled card goes, you gain 5",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "zone": "exile"
+    },
+    {
+     "put": "me:Ruin Processor"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Ruin Processor",
+     "event": "cast_spell"
+    },
+    {
+     "count": {
+      "op:graveyard": "+1",
+      "me:life": "+5"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Grist, the Hunger Tide",
+   "variation": "cards milled this way, read by the next step",
+   "text": "+1: Insect, mill a card; an Insect card milled: a loyalty counter and repeat",
+   "steps": [
+    {
+     "put": "me:Grist, the Hunger Tide"
+    },
+    {
+     "top": [
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "activate": "me:Grist, the Hunger Tide",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:graveyard": "+1",
+      "me:Insect Token": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

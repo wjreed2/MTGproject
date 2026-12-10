@@ -53,7 +53,10 @@ function clauseOf(w, verb, e, a) {
   let s = w.replace(/\s+/g, ' ').trim().replace(/^\d+(?:[—–-]\d+|\+)? \| /, '');
   const br = e && (e.condition || underBranch(a, e));
   for (let i = 0; i < 3; i++) s = s.replace(/^(?:then|and)\s+/, '').replace(/^(?:otherwise|if [^,]+|then if [^,]+), /, m => (br ? '' : m));
-  if (/^"|"/.test(s)) return null;                                     // a granted ability's words: grant_ability's
+  // a granted ability in quotes ("creatures you control have \"{t}: target player mills x cards …\"", Phenax): the effect is
+  // the granted ability's own; its words are the quoted ability's, after its cost
+  { const q = /"(?:[^"]*?: )?([^"]+?)\.?"\.?$/.exec(s); if (q && verb.test(q[1])) s = q[1].trim(); }
+  if (/"/.test(s)) return null;
   const parts = s.split(/\. |,? then |, and |,? and (?=(?:you|they|that player|he|she|each opponent|each player|target player|target opponent) )| and (?=(?:mills?|scr(?:y|ies)|surveils?|draws?|loses?|gains?|discards?|put)\b)|, (?=(?:draws?|loses?|discards?|mills?|you |target |each |that player ))/).map(x => x.trim()).filter(Boolean);
   const hit = parts.map((x, i) => [x, i]).filter(([x]) => verb.test(x));
   if (hit.length !== 1) return null;
@@ -93,6 +96,17 @@ function classify(e, rd, w0, a, def) {
   // a replacement of opponents' mills (Bruvac the Grandiloquent, The Water Crystal): Game#mill reads def.rdMillRep
   if (/^if an opponent would mill one or more cards, they mill twice that many cards instead$/.test(w)) return set('replace', { mult: 2 });
   if ((m0 = /^if an opponent would mill one or more cards, they mill that many cards plus (\w+) instead$/.exec(w)) && num(m0[1]) != null) return set('replace', { plus: num(m0[1]) });
+  // "If this spell was kicked, instead each opponent mills half their library" (Maddening Cacophony): this mill only when
+  // kicked (parse() marks the plain mill beside it rd.kicked 'not')
+  if ((m0 = /^if this spell was kicked, instead (.+)$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { kicked: 'only' }));
+  // dredge's reminder filed as a mill ("you may mill two cards instead", Moldervine Cloak): the keyword dredge does it (Game#draw)
+  if (/^you may mill (?:a card|\w+ cards) instead$/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('dredge')) return set('by', { by: 'dredge' });
+  // "any number of target players each mill …" (Singularity Rupture, Court of Cunning): chosen as it goes on the stack
+  if ((m0 = /^any number of target players each (mill .+)$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { who: 'target_players', count: { any: true } }));
+  // "reveal the top card of your library. if it's a land card, put it into your graveyard and repeat this process" (Countryside Crusher)
+  if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');
+  // "you may put a card an opponent owns from exile into that player's graveyard" (Ruin Processor, Blight Herder's kin)
+  if ((m0 = /^(you may )?put a card an opponent owns from exile into that player's graveyard$/.exec(w))) return set('exiled_opp', { n: 1, may: !!m0[1] });
   // a replacement's "instead" (Court of Cunning's monarch line, the dredge-like riders): not this part's to do
   if (/\binstead\b/.test(w)) return unread(w);
   // "you may mill two cards", "target player mills three cards", "half their library, rounded down"; the one clause of a
@@ -110,7 +124,7 @@ function classify(e, rd, w0, a, def) {
   if (e.condition || underBranch(a, e)) w = w.replace(/^(?:otherwise|if [^,]+), /, '');
   w = w.replace(/^(?:that player|the player|they) puts /, 'put ').replace(/^puts /, 'put ').replace(/^put (?:one|two|a card|up to (?:one|two)) of (?:them|those cards) into your hand and (?=the rest |the other )/, 'put ');
   let m;
-  if ((m = /^(?:(you may) )?(?:put |puts )?(all other cards revealed this way|all cards revealed this way|the revealed cards|the rest(?: of the revealed cards)?|the other(?: pile)?|the others|the rest of them) into (?:your|their|that player's|its owner's|their owners') graveyards?$/.exec(w))) return set('looked', { which: 'rest', may: !!m[1] });
+  if ((m = /^(?:(you may) )?(?:put |puts )?(all other cards revealed this way|all cards revealed this way|all cards revealed this way that weren't put onto the battlefield|the revealed cards|the rest(?: of the revealed cards)?|the other(?: pile)?|the others|the rest of them) into (?:your|their|that player's|its owner's|their owners') graveyards?$/.exec(w))) return set('looked', { which: 'rest', may: !!m[1] });
   if ((m = /^(?:(you may) )?put (it|that card|them|those cards) into (?:your|their|that player's|its owner's) graveyard$/.exec(w)) && !(e.zone_from === 'exile')) return set('looked', { which: m[2] === 'it' || m[2] === 'that card' ? 'it' : 'rest', may: !!m[1] });
   // "put one back and the rest into that player's graveyard" (Dimir Charm): the looker keeps `n` on top, the rest go
   if ((m = /^put (one|two) back and the rest into (?:your|their|that player's) graveyard$/.exec(w))) return set('looked', { which: 'keep', n: num(m[1]), may: false });
@@ -160,7 +174,9 @@ function parse(def) {
   if (!def) return def;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'mill') { const rd = read(e, a, def); if (rd && rd.form === 'replace') def.rdMillRep = { mult: rd.mult || null, plus: rd.plus || null }; }
+    const es = listOf(a.effects, []).filter(e => e.op === 'mill');
+    for (const e of es) { const rd = read(e, a, def); if (rd && rd.form === 'replace') def.rdMillRep = { mult: rd.mult || null, plus: rd.plus || null }; }
+    if (es.some(e => e.rd && e.rd.kicked === 'only')) for (const e of es) if (e.rd && e.rd.form === 'mill' && !e.rd.kicked) e.rd.kicked = 'not';
   }
   // the replacement line the data keeps as words only (Bruvac the Grandiloquent, The Water Crystal: no effect of their own)
   if (!def.rdMillRep) for (const l of lc(def.text).split(/\n|(?<=\.) /)) {

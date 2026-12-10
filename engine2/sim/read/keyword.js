@@ -518,7 +518,9 @@ function actionKw(name) {
       const a = rec && (rec.a || rec); if (!a) continue;
       for (const e of listOf(a.effects, [])) if (e.op === name) { const rd = e.rd || R.read(e, a, def); n++; if (!rd || rd.unread) return { unread: (rd && rd.unread) || String(e.text || a.text || name) }; }
       if (k === 'triggers' && a.trigger && (a.trigger.event === 'mill' ? name === 'mill' : a.trigger.event === 'scry_or_surveil' && name !== 'mill')) {
-        const t = R.trigger(rec, def); if (!t || t.unread) return { unread: String(a.text || '').split(',')[0] };
+        const head = String(a.text || '').split(',')[0];
+        if (!verb.test(head) && !/from (?:your|their|a) library/i.test(head)) continue;   // the data's event label for another head ("from anywhere")
+        const t = R.trigger(rec, def); if (!t || t.unread) return { unread: head };
         n++;
       }
     }

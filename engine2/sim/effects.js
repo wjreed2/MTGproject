@@ -824,8 +824,8 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 // a draw's own reading (read/draw.js) of who draws: several target players, a connive's creature, a chosen (not targeted) player
-const drawAnnounces = e => !!(e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
-const drawNotPlayerTarget = e => !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
+const drawAnnounces = e => !!(e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
+const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
 const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
@@ -1772,7 +1772,24 @@ function millOp(g, e, ctx) {
   const rd = e.rd || RML.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
   if (rd.unread) return skip(g, ctx, 'mill not read: ' + rd.unread);
-  if (ctx.announcing || rd.form === 'replace') return false;     // (a replacement: Game#mill applies def.rdMillRep)
+  if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }
+  if (ctx.announcing || rd.form === 'replace' || rd.form === 'by') return false;     // (a replacement: Game#mill applies def.rdMillRep; dredge: Game#draw)
+  if (rd.kicked && !!(ctx.src && ctx.src.kicked > 0) !== (rd.kicked === 'only')) return false;   // Maddening Cacophony
+  if (rd.form === 'repeat_land') {
+    // reveal the top card; while it is a land, into the graveyard and again (Countryside Crusher)
+    let k = 0;
+    for (let c = ctx.revealed && ctx.revealed[0]; c && c.zone === 'library' && c.def.isLand; c = g.you.library[0]) { if (k) g.revealed([c], 'library'); g.move(c, 'graveyard'); k++; if (k > 200) break; }
+    ctx.revealed = null; if (k) g.note(`    ${k} land${k === 1 ? '' : 's'} into the graveyard`);
+    return k > 0;
+  }
+  if (rd.form === 'exiled_opp') {
+    const cands = []; for (const h of (g.table ? g.table.games : [g])) if (h !== g) for (const o of h.you.exile) if (!o.stolen) cands.push([o, h]);
+    if (!cands.length || (rd.may && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words))) return false;
+    const objs = cands.map(x => x[0]);
+    const pick = (g.pilot.chooseCards ? (g.pilot.chooseCards(g, objs, 1, 'graveyard', 'Choose a card an opponent owns in exile to put into their graveyard') || [])[0] : null) || objs[0];
+    const h = cands.find(x => x[0] === pick)[1]; h.move(pick, 'graveyard'); g.note(`    ${pick.def.name} from exile into ${h.name}'s graveyard`);
+    return true;
+  }
   const ask = (h, text) => !(h.pilot && h.pilot.chooseMay) || ctx.mayAsked === e || !!h.pilot.chooseMay(h, ctx, text);
   if (rd.form === 'mill') {
     const seats = millSeats(g, e, ctx, rd);
