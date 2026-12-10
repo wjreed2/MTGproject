@@ -768,9 +768,9 @@ function finishDef(def) {
   for (const rec of def.statics) for (const e of rec.a.effects || []) {
     if (e.op === 'restriction' && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && (e.condition || rec.a.condition)) def.notCreatureWhile = e.condition || rec.a.condition;
   }
-  // "This creature can't attack …" about itself (not a Propaganda-style rule for opponents).
-  const selfName = lc(def.name).split(',')[0];
-  def.cantAttack = def.restrictions.some(r => r.kind === 'cant_attack' && (/^(this creature|it|~)\b/i.test(r.text) || lc(r.text).startsWith(selfName)));
+  // "This creature can't attack." about itself, with no condition (P44d: read/restriction.js atkCard; a "can't attack unless …"
+  // or "can't attack alone" card attacks when its rule allows it: Game#cardAttackWhy / attackAllBad).
+  def.cantAttack = def.restrictions.some(r => { if (r.kind !== 'cant_attack') return false; const rd = require('./read/restriction').cardRead(r, def); return !!(rd && rd.atk && rd.atk.who === 'self' && rd.atk.never && !rd.atk.when); });
   // A land with a basic land type taps for that colour even when the IR lists no ability.
   def.intrinsicMana = def.isLand ? def.subLc.filter(s => BASIC_LAND_MANA[s]).map(s => BASIC_LAND_MANA[s]) : [];
   if (def.isLand && lc(def.name) === 'wastes') def.intrinsicMana = ['C'];
