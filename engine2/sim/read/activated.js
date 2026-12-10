@@ -287,9 +287,12 @@ function readWith(a, line, selfName) {
     rd.zone = 'battlefield';
     if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
     else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
-    else if (/\b(return|put) this card from your graveyard\b/i.test(String(a.text || "")) && !c.sacrifice) {
+    else if (/\b(return|put) this card from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
+      // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
       const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
-      if (!o || m) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
+        || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
+      if (!o || m || sacOther) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;

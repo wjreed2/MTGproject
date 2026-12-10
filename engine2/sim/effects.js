@@ -559,6 +559,7 @@ function copySpellAim(d) {
 function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
+  if (e.rd && e.rd.gy && e.rd.form) return !!e.rd.targeted;      // P19: graveyard returns read once (read/reanimate.js)
   const words = (e.text || '') + ' ' + ((t.object && t.object.text) || '');
   if (/\btargets?\b/i.test(words)) return true;
   // "Mill four cards, then put up to two land cards from among them into your hand" (Silvan Rally): chosen on resolution
@@ -3106,91 +3107,13 @@ const OPS = {
   look_at(g, e, ctx) { return peek(g, e, ctx); },
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
-  return_from_gy(g, e, ctx) {
-    // The Enduring cycle filed as return_from_gy (Enduring Curiosity): back as an enchantment, as reanimate reads it.
-    if (e.zone_to === 'battlefield' && /\bit'?s not a creature\b|\bit'?s an enchantment\b/i.test(e.text || '')) return OPS.reanimate(g, e, ctx);
-    // The second half of a blink filed as a return from exile (Fleeting Spirit: "Exile this creature. Return it to the battlefield
-    // under its owner's control at the beginning of the next end step"): what the exile before it took comes back.
-    if (e.zone_from === 'exile' && e.zone_to === 'battlefield' && /^return (?:it|them|that card|those cards)\b/i.test(String(e.text || '').trim()) && (ctx.exiled || []).length) return OPS.reanimate(g, e, ctx);
-    return fromGraveyard(g, e, ctx, e.zone_to || 'hand');
-  },
+  // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
+  // blink's second half filed as a return from exile: the same sentence, the same reading)
+  return_from_gy(g, e, ctx) { return gyReturn(g, e, ctx); },
   reanimate(g, e, ctx) {
-    // "…then puts all cards they exiled this way onto the battlefield" (Living Death): each player's own cards, still in exile
-    // as the same objects, onto that player's battlefield, all at once.
-    if (e.zone_from === 'exile' && ctx.exiledEach && /\bcards they exiled this way\b/i.test(e.text || '')) {
-      if (ctx.announcing) return false;
-      const back = ctx.exiledEach.map(x => ({ h: x.h, cs: x.cards.filter(y => y.c.zone === 'exile' && (y.c.moves || 0) === y.moves).map(y => y.c) }));
-      ctx.exiledEach = null; ctx.last = [];
-      for (const { h, cs } of back) for (const c of cs) { h.move(c, 'battlefield'); if (c.zone === 'battlefield') { ctx.last.push(c); g.note(`    ${c.def.name} → ${h.name}'s battlefield`); } }
-      for (const { h } of back) h.flush();
-      return ctx.last.length > 0;
-    }
-    // "Return the top creature card of your graveyard to the battlefield" (Corpse Dance): no target; the newest creature card there.
-    if (/^the top creature card of your graveyard$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
-      if (ctx.announcing) return false;
-      const top = g.you.graveyard.slice().reverse().find(o => o.def.isCreature);
-      if (!top) return false;
-      g.note(`    return ${top.def.name} (the top creature card of the graveyard) to the battlefield`);
-      g.move(top, 'battlefield');
-      ctx.last = top.zone === 'battlefield' ? [top] : [];
-      return ctx.last.length > 0;
-    }
-    // Faceless Devourer (607.2a, linked abilities): "When this creature leaves the battlefield, return the exiled card to the
-    // battlefield under its owner's control": the card its enters ability exiled while it was there this time.
-    if (e.zone_from === 'exile' && ctx.src && ctx.src.linkedExile && (RD_EX.cardFacts(ctx.src.def).link === 'return' || /\bthe exiled cards?\b/i.test((e.text || '') + ' ' + ((e.target && e.target.object && e.target.object.text) || ''))) && /\bleaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/i.test(ctx.abilityText || ctx.src.def.text || '')) {
-      if (ctx.announcing) return false;
-      const src = ctx.src, back = src.linkedExile.filter(x => x.entry === (src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves);
-      src.linkedExile = null;
-      for (const x of back) { x.h.move(x.o, 'battlefield'); g.note(`    ${x.o.def.name} returns to ${x.h.name}'s battlefield`); }
-      ctx.last = back.map(x => x.o);
-      return back.length > 0;
-    }
-    // "When enchanted permanent dies or is put into exile, return that card to the battlefield under your control." (Kaya's
-    // Ghostform): the card the event put into exile, if it is still there (a new object otherwise, 400.7); another player's
-    // card comes onto your battlefield as yours (Game#borrow).
-    if (e.zone_from === 'exile' && !ctx.exiled && ctx.evt && ctx.evt.obj && ctx.evt.event !== 'etb' && /^(?:it|that card)$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && /\bis put into exile, return that card to the battlefield under your control\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || '')) {
-      if (ctx.announcing) return false;
-      const it = ctx.evt.obj;
-      if (it.isToken || it.zone !== 'exile') return false;
-      const owner = g.table ? g.table.games.find(h => !h.eliminated && h.you.exile.includes(it)) : g;
-      if (!owner) return false;
-      let p = it;
-      if (owner !== g) { p = g.borrow(owner, it, 'quiet'); if (!p) return false; }
-      g.move(p, 'battlefield');
-      if (p.zone !== 'battlefield') return false;
-      ctx.last = [p]; g.note(`    return ${it.def.name} → battlefield under ${g.name}'s control`);
-      return true;
-    }
-    // The second half of a blink: "…then return it to the battlefield".
-    if (e.zone_from === 'exile' || (ctx.exiled && /\b(it|them|that card|those cards|each of them)\b/i.test(e.text || ''))) {
-      if (ctx.announcing) return false;
-      // An opponent's card goes back to its owner's battlefield ("under its owner's control"), never into yours.
-      const mine = /under your control/i.test(e.text || '');
-      const back = (ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !mine));
-      if (!back.length) { ctx.blinked = []; return false; }                // a token (it is gone): nothing comes back, and nothing after this is about it
-      // "…with a +1/+1 counter on it" (Planar Incision): it enters with the counter (614.1c) — put on as it enters, under the
-      // rules of the player it enters for; the clause itself (put_counter, next) then finds it done (ctx.enteredWith).
-      const nx = ctx.next, nrd = nx && nx.op === 'put_counter' ? RD_PC.read(nx, null, ctx.src && ctx.src.def) : null;
-      const withK = nrd && nrd.form === 'with_return' ? { kind: nrd.kind || '+1/+1', n: F.quantity(g, nx.n, ctx, 1) || 1 } : null;
-      const delayed = /end step|end of turn/i.test(e.text || '');
-      const ret = () => { for (const o of back) if (o.zone === 'exile') (o.home && o.home !== g ? o.home : g).move(o, 'battlefield', { tapped: /\btapped\b/i.test(e.text || ''), putCounters: withK ? { [withK.kind]: withK.n } : undefined }); if (g.table) g.table.crossDirty = true; };
-      if (delayed) later(g, ctx, 'end', ret); else ret();
-      if (withK && !delayed) ctx.enteredWith = { e: nx, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
-      ctx.last = back; ctx.exiled = null;
-      ctx.blinked = delayed ? null : back.filter(o => o.zone === 'battlefield');
-      return true;
-    }
-    // The Enduring cycle: "return it to the battlefield … It's an enchantment. (It's not a creature.)"
-    if (/\bit'?s not a creature\b|\bit'?s an enchantment\b/i.test(e.text || '')) {
-      if (ctx.announcing) return false;
-      if (ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;        // "if it was a creature": not when it dies as the enchantment
-      const did = fromGraveyard(g, e, ctx, 'battlefield');
-      const back = [].concat(ctx.last || [], ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []).filter(o => o && o.zone === 'battlefield' && o.def.isCreature);
-      for (const o of back) { o.notCreature = true; g.note(`    ${o.def.name} is an enchantment now, not a creature`); }
-      g.dirty();
-      return did;
-    }
-    return fromGraveyard(g, e, ctx, 'battlefield');
+    const rd = rdGy(e, ctx);
+    if (rd && rd.wasCreature && ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;   // "if it was a creature": not when it dies as the enchantment
+    return gyReturn(g, e, ctx);
   },
   transform_flip(g, e, ctx) {
     // Craft: "Return this card transformed under its owner's control" — from exile, its back face up.
@@ -5325,154 +5248,387 @@ function populate(g, ctx) {
   if (ctx.last.length) g.note(`    populate: a token copy of ${pick.def.name}`);
   return ctx.last.length > 0;
 }
-function fromGraveyard(g, e, ctx, to) {
-  // Dread Slaver: "That creature is a black Zombie in addition to its other colors and types." A colour added to a permanent is
-  // not modelled (colours are read from the card everywhere): the card stays flagged rather than play as a non-black creature.
-  if (!ctx.announcing && /\bis an? (?:white|blue|black|red|green) [a-z]+ in addition to its other colou?rs\b/i.test(e.text || '')) return skip(g, ctx, 'a colour added to the returned creature is not modelled: ' + String(e.text).slice(0, 60));
-  // Targets ("return target creature card from your graveyard") are chosen as it goes on the stack: only the plain targeted
-  // case below picks then; every other form acts on resolution.
-  if (ctx.chosen && !(e.target && e.target.object)) {
-    if (ctx.announcing) return false;
-    const it = ctx.chosen;
-    if (it.zone !== 'graveyard') return false;
-    g.move(it, to === 'battlefield' ? 'battlefield' : to === 'library' ? 'library' : 'hand');
-    ctx.last = [it];
-    g.note(`    return ${it.def.name} → ${to}`);
-    return true;
+// ── graveyard returns (P19): every wording was read by read/reanimate.js (e.rd); these read fields only ──
+const RR = require('./read/reanimate');
+function rdGy(e, ctx) { return e.rd && e.rd.gy && e.rd.form ? e.rd : RR.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def); }
+/** The seat whose graveyard (or exile) holds `o` now, or null. */
+function holderOf(g, o, zone) {
+  const z = zone || 'graveyard';
+  if (g.you[z].includes(o)) return g;
+  return g.table ? g.table.games.find(h => !h.eliminated && h.you[z].includes(o)) || null : null;
+}
+/** Puts card `o` (in `owner`'s graveyard or exile) where rd says: the battlefield under rd.control's player (110.2; another
+ *  player's card comes onto your battlefield through Game#borrow), or its owner's hand / library (400.3). Returns the object on
+ *  the battlefield / in the zone, or null. */
+function putBack(g, o, owner, rd, ctx, extra) {
+  const to = rd.to;
+  if (to !== 'battlefield') {
+    owner.move(o, to === 'hand' ? 'hand' : 'library', to === 'bottom' ? { bottom: true } : undefined);
+    if (to === 'shuffle' && o.zone === 'library') owner.shuffle(owner.you.library);
+    return o.zone === (to === 'hand' ? 'hand' : 'library') ? o : null;
   }
-  const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
-  if (e.target && e.target.object && e.target.object.controller === 'opp') return false;
-  if (f.or_self && !f.types && !f.sub && !f.text) {                          // "return this card"
-    if (ctx.announcing) return false;
-    if (!(ctx.src && ctx.src.zone === 'graveyard')) return false;
-    if (to !== 'battlefield') { g.move(ctx.src, to === 'library' ? 'library' : to); return true; }
-    // "Return it to the battlefield tapped and transformed under its owner's control" (Ojer Taq): it enters tapped, and with
-    // its back face up (712.14: it enters transformed, so it never enters as its front face); the transform op that follows
-    // is then this. Under its owner's control: the owner's battlefield.
-    const o = ctx.src, all = (e.text || '') + ' ' + (ctx.abilityText || '');
-    const owner = g.table ? g.table.games.find(h => !h.eliminated && h.you.graveyard.includes(o)) || g : g;
-    const opts = {};
-    if (/\b(?:battlefield|it) tapped\b/i.test(all)) opts.tapped = true;
-    const nx = ctx.next, flip = /\btransformed\b/i.test(all) && (o.frontDef || o.def).backDef && (!nx || nx.op === 'transform_flip');
-    if (flip) { if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; } o.frontDef = o.def; o.def = o.def.backDef; if (nx) ctx.skipNext = true; }
-    owner.move(o, 'battlefield', opts);
-    if (flip && o.zone !== 'battlefield' && o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
-    if (o.zone === 'battlefield' && flip && nx) COV.paid(nx, g);   // the transform op it did
-    if (o.zone === 'battlefield') { ctx.last = [o]; g.note(`    return ${o.frontDef && flip ? o.frontDef.name + ' transformed (' + o.def.name + ')' : o.def.name} → battlefield${opts.tapped ? ' tapped' : ''}`); }
-    return o.zone === 'battlefield';
+  const opts = Object.assign({}, extra || {});
+  if (rd.tapped) opts.tapped = true;
+  const ctl = owner !== g && rd.control !== 'owner' ? g : owner;
+  // Grafdigger's Cage / Soulless Jailer (def.gyEnterLock): a card in a graveyard of the type it names can't enter the battlefield
+  if (o.zone === 'graveyard') {
+    const lock = g.bf.concat(g.foreignBf()).find(x => x.def.gyEnterLock && (x.def.gyEnterLock === 'permanent' ? o.def.isPermanent : x.def.gyEnterLock === 'creature' ? !!o.def.isCreature : o.def.types.has(x.def.gyEnterLock)));
+    if (lock) { g.note(`    ${o.def.name} can't enter the battlefield from a graveyard (${lock.def.name})`); return null; }
   }
-  // "Whenever a creature … dies, return it to the battlefield [with a flying counter on it]": that card, nothing else.
-  // (Also when only the target says so: Tergrid's "put that card from a graveyard" has no effect text, and used to return
-  // the best creature from its own graveyard instead.)
-  const it = ctx.evt && ctx.evt.obj && (/^(?:you may )?(?:return|put) (?:it|that card|that creature)\b/i.test((e.text || '').trim()) || /^(?:it|that card|that creature)$/i.test(String(f.text || '').trim())) ? ctx.evt.obj : null;
-  if (it) {
-    if (ctx.announcing || it.zone !== 'graveyard' || it.isToken) return false;
-    // Another player's card: "…under your control" comes onto your battlefield (Game#borrow: the card itself goes home when it
-    // leaves); with no controller named it returns under its owner's control (110.2).
-    const owner = g.table ? g.table.games.find(h => !h.eliminated && h.you.graveyard.includes(it)) : g;
-    if (!owner) return false;
-    if (owner !== g) {
-      const mine = /\bunder your control\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''));
-      if (to !== 'battlefield' || !mine) {
-        if (to === 'battlefield' && /\bunder (?:its|their) owner'?s'? control\b|^(?:you may )?return (?:it|that card|that creature) to the battlefield\.?$/i.test(String(e.text || '').trim())) { owner.move(it, 'battlefield'); ctx.last = [it]; g.note(`    return ${it.def.name} → ${owner.name}'s battlefield`); return true; }
-        g.skip(ctx.src ? ctx.src.def.name : '(kernel)', "another player's card from their graveyard: " + String(e.text || '').slice(0, 60)); return false;
+  // An Aura put onto the battlefield without being cast: its controller chooses what it enchants as it enters; with nothing it
+  // could enchant, it stays where it is (303.4f).
+  let pick = null;
+  // "…attached to enchanted creature" (Mantle of the Ancients, rd.attachHost): the creature the source Aura is on
+  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : undefined;
+  if (o.def.isAura && hostOf !== undefined) {
+    if (!hostOf) { g.note(`    ${o.def.name} has nothing to be attached to: it stays in the graveyard (303.4f)`); return null; }
+    pick = { auraPick: { host: hostOf } };
+  } else if (o.def.isAura && !rd.faceDownForest) {
+    if (o.def.auraNeedsHost) {
+      const shadow = Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' });
+      // (it is not cast and does not target: the controller must put it on something legal if there is anything, even its own creature)
+      let host = ctl.pilot.chooseAuraHost(ctl, shadow);
+      if (!host || host.zone !== 'battlefield') host = ctl.enchantHosts(shadow)[0] || null;
+      if (!host || host.zone !== 'battlefield') {
+        const ts = RR.auraTypes(o.def);
+        host = ts ? ctl.bf.concat(ctl.foreignBf()).find(x => x !== o && ts.some(t => t === 'permanent' || (t === 'creature' ? (x.home || ctl).isCreature(x) : x.def.types.has(t)))) || null : null;
       }
-      const opts = {};
-      if (/\b(?:battlefield|it) tapped\b/i.test(e.text || '')) opts.tapped = true;
-      const p = g.borrow(owner, it, 'quiet'); if (!p) return false;
-      g.move(p, 'battlefield', opts); ctx.last = [p];
-      g.note(`    return ${owner.name}'s ${it.def.name} → battlefield under ${g.name}'s control`);
+      if (!host || host === o || host.zone !== 'battlefield') { g.note(`    ${o.def.name} has nothing it could enchant: it stays in the graveyard (303.4f)`); return null; }
+      pick = { auraPick: { host } };
+    } else pick = {};
+  }
+  // Harold and Bob (rd.landAura): it enters as an Aura with no other abilities, on a land of that type its controller controls;
+  // with none, it stays (303.4f)
+  let landHost = null;
+  if (rd.landAura) {
+    const la = rd.landAura;
+    landHost = ctl.bf.find(x => x.def.isLand && !x.def.isCreature && (la.type === 'land' || (x.def.subLc || []).includes(la.type)) && !ctl.bf.some(y => y.attachedTo === x && y.def.landAuraGrant)) || ctl.bf.find(x => x.def.isLand && (la.type === 'land' || (x.def.subLc || []).includes(la.type)));
+    if (!landHost) { g.note(`    ${o.def.name} has no ${la.type} to enchant: it stays in the graveyard (303.4f)`); return null; }
+  }
+  let p = o, h = owner;
+  if (ctl !== owner) { p = g.borrow(owner, o, 'quiet'); if (!p) return null; h = g; }
+  if (rd.faceDownForest) h.putFaceDown(p, 'forest');
+  if (landHost) {
+    const d = p.def, key = '_landAura:' + rd.landAura.type;
+    p.def = d[key] || (d[key] = Object.assign(Object.create(d), { types: new Set(['enchantment']), isCreature: false, isLand: false, isArtifact: false, isAura: true, auraNeedsHost: true,
+      subtypes: ['Aura'], subLc: ['aura'], triggers: [], statics: [], activated: [], replacements: [], manaAbilities: [], gyAbilities: [], handAbilities: [], loyaltyAbilities: [],
+      keywords: new Map(), text: '', basePower: null, baseToughness: null, intrinsicMana: [], formBase: d.formBase || d, landAuraGrant: { n: rd.landAura.n, rad: rd.landAura.rad } }));
+  }
+  h.move(p, 'battlefield', opts);
+  if (p.zone !== 'battlefield') return null;
+  if (pick) { h._auraLand(p, pick); h.dirty(); }
+  if (landHost) { p.attachedTo = landHost; p.ts = require('./blank').stamp(h); h.dirty(); g.note(`    ${p.def.name} enchants ${landHost.def.name}: "{T}: Add ${rd.landAura.n} mana of any one color. You get ${rd.landAura.rad} rad counters."`); }
+  else if (hostOf && p.def.subLc && p.def.subLc.includes('equipment')) { p.attachedTo = hostOf; p.ts = require('./blank').stamp(h); h.dirty(); g.note(`    attach ${p.def.name} to ${hostOf.def.name}`); }
+  // "They're artifacts in addition to their other types" (The War in Heaven, rd.addType): this object, while it stays (formBase
+  // is its own card again when it leaves, Game#move)
+  if (rd.addType && !p.def.types.has(rd.addType)) { const d = p.def, key = '_plus:' + rd.addType; p.def = d[key] || (d[key] = Object.assign(Object.create(d), { types: new Set([...d.types, rd.addType]), formBase: d.formBase || d })); h.dirty(); }
+  // "tapped and attacking" (508.4: it was never declared as an attacker)
+  if (rd.attacking && h.combat) attackAs(h, p, null, ctx);
+  // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Game#move, as unearth's)
+  if (rd.leaveExile) p.unearthed = true;
+  // "That creature is a black Zombie in addition to its other colors and types" (Dread Slaver): layer 5 and 4, for as long as
+  // it stays on the battlefield (this object, 400.7)
+  if (rd.addColour) { const cols = (p.def.colors || []).filter(c => c !== rd.addColour).concat([rd.addColour]); h.recolor(p, cols, null, g); }
+  if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
+  if (rd.addColour || rd.addSub) h.dirty();
+  // "It's an enchantment. (It's not a creature.)" (the Enduring cycle)
+  if (rd.enchantment && p.def.isCreature) { p.notCreature = true; h.dirty(); g.note(`    ${p.def.name} is an enchantment now, not a creature`); }
+  return p;
+}
+/** "…with N <kind> counters on it": the put_counter op after it puts them on as it enters (614.1c), one counter event. */
+function withCountersOf(g, ctx, rd) {
+  const nx = ctx.next, nrd = nx && nx.op === 'put_counter' ? RD_PC.read(nx, null, ctx.src && ctx.src.def) : null;
+  // the return's own words say "with N <kind> counters on it" (rd.withCounters): the put_counter op after it is that, whatever
+  // that op's own (text-less) reading made of it
+  if (nrd && (nrd.form === 'with_return' || (rd && rd.withCounters))) { const kind = nrd.kind || '+1/+1', n = F.quantity(g, nx.n, ctx, 1) || 1; return { e: nx, kind, n, map: rd && rd.counters && rd.counters[kind] ? rd.counters : { [kind]: n } }; }   // (the words name every kind: Gilraen's two)
+  // the counters are in the return's own words, no op after it (rd.counters)
+  return rd && rd.counters ? { e: null, kind: Object.keys(rd.counters)[0], n: 0, map: rd.counters } : null;
+}
+function gyReturn(g, e, ctx) {
+  const rd = rdGy(e, ctx);
+
+  if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
+  if (rd.form === 'by') return false;
+  const where = rd.to === 'battlefield' ? 'battlefield' : rd.to === 'hand' ? 'hand' : 'library';
+  const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+  if (rd.to === 'battlefield' && !(f.types && f.types.length) && !f.sub && rd.form === 'pick') f.types = ['permanent'];
+
+  switch (rd.form) {
+    case 'each_exiled': {
+      // Living Death: each player's own cards, still in exile as the same objects, onto that player's battlefield, all at once.
+      if (ctx.announcing || !ctx.exiledEach) return false;
+      const back = ctx.exiledEach.map(x => ({ h: x.h, cs: x.cards.filter(y => y.c.zone === 'exile' && (y.c.moves || 0) === y.moves).map(y => y.c) }));
+      ctx.exiledEach = null; ctx.last = [];
+      for (const { h, cs } of back) for (const c of cs) { h.move(c, 'battlefield'); if (c.zone === 'battlefield') { ctx.last.push(c); g.note(`    ${c.def.name} → ${h.name}'s battlefield`); } }
+      for (const { h } of back) h.flush();
+      return ctx.last.length > 0;
+    }
+    case 'top': {
+      // "Return the top creature card of your graveyard to the battlefield" (Corpse Dance): no target; the newest creature card.
+      if (ctx.announcing) return false;
+      const top = g.you.graveyard.slice().reverse().find(o => o.def.isCreature);
+      if (!top) return false;
+      g.note(`    return ${top.def.name} (the top creature card of the graveyard) → ${where}`);
+      const p = putBack(g, top, g, rd, ctx);
+      ctx.last = p ? [p] : [];
+      return !!p;
+    }
+    case 'keyword': return false;   // a keyword's reminder text: the keyword does it (Game: unearth)
+    case 'opp_choose': {
+      // Rejoin the Fight: starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard
+      // that hasn't been chosen; each card chosen this way returns under your control
+      if (ctx.announcing) return false;
+      const f = e.target && e.target.object, left = g.you.graveyard.filter(o => !o.isToken && (!f || F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx.src)));
+      const got = [];
+      for (const p of g.table ? g.livingOpps() : []) {
+        if (!left.length) break;
+        const h = p.game, c = (h.pilot.chooseCards(h, left.slice(), 1, 'gift') || [])[0];
+        const one = left.includes(c) ? c : left[0];
+        left.splice(left.indexOf(one), 1); got.push(one);
+        g.note(`    ${h.name} chooses ${one.def.name}`);
+      }
+      ctx.last = [];
+      for (const o of got) { const q = putBack(g, o, g, Object.assign({}, rd, { control: 'you' }), ctx); if (q) ctx.last.push(q); }
+      if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → battlefield`);
+      return ctx.last.length > 0;
+    }
+    case 'opp_own': {
+      // Skullwinder: "then choose an opponent. That player returns a card from their graveyard to their hand" (chosen, not
+      // targeted; that player picks the card)
+      if (ctx.announcing) return false;
+      const p = g.table ? g.targetOpp() : null, h = p && p.game;
+      if (!h) return false;
+      const f = e.target && e.target.object, cands = h.you.graveyard.filter(o => !o.isToken && (!f || F.matches(h, Object.assign({}, f, { zone: null, controller: null }), o, ctx.src)));
+      if (!cands.length) return false;
+      const c = (h.pilot.chooseCards(h, cands, 1, 'hand') || [])[0] || cands[0];
+      const q = putBack(g, c, h, Object.assign({}, rd, { control: 'owner' }), ctx);
+      ctx.last = q ? [q] : [];
+      if (q) g.note(`    ${h.name} returns ${c.def.name} to their hand`);
+      return !!q;
+    }
+    case 'exiled_other': {
+      // Mimic Vat: every other card exiled with this one (the one just imprinted stays) to its owner's graveyard
+      if (ctx.announcing || !ctx.src) return false;
+      const src = ctx.src;
+      // (the card the exile before it just took is "this" one, not an other: ctx.exiled / the step before's)
+      const just = new Set([].concat(ctx.exiled || [], ctx.last || [], src.imprinted || []));
+      const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.map(o => ({ o, h }))).filter(x => (x.o.exiledWith === src || (src.vatPast || []).includes(x.o)) && !just.has(x.o));
+      for (const x of ex) x.h.move(x.o, 'graveyard');
+      src.vatPast = [...just].filter(o => o && o.zone === 'exile');
+      if (ex.length) g.note(`    ${ex.map(x => x.o.def.name).join(', ')} → graveyard`);
+      ctx.last = ex.map(x => x.o);
+      return ex.length > 0;
+    }
+    case 'linked': {
+      // Faceless Devourer (607.2a): the card its enters ability exiled while it was there this time.
+      if (ctx.announcing) return false;
+      const src = ctx.src;
+      if (!src) return false;
+      // (the cards its own exile linked, else the cards marked as exiled with it)
+      const back = src.linkedExile ? src.linkedExile.filter(x => x.entry === (src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves)
+        : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src).map(o => ({ o, h })));
+      src.linkedExile = null;
+      const dest = rd.to === 'hand' ? 'hand' : 'battlefield';
+      for (const x of back) { x.h.move(x.o, dest); g.note(`    ${x.o.def.name} returns to ${x.h.name}'s ${dest}`); }
+      ctx.last = back.map(x => x.o);
+      return back.length > 0;
+    }
+    case 'ghostform': {
+      // Kaya's Ghostform: the card the event put into exile, if it is still there (400.7), onto your battlefield.
+      if (ctx.announcing || !ctx.evt || !ctx.evt.obj || ctx.evt.event === 'etb') return false;
+      const it = ctx.evt.obj;
+      if (it.isToken || it.zone !== 'exile') return false;
+      const owner = holderOf(g, it, 'exile');
+      if (!owner) return false;
+      const p = putBack(g, it, owner, rd, ctx);
+      if (!p) return false;
+      ctx.last = [p]; g.note(`    return ${it.def.name} → battlefield under ${g.name}'s control`);
       return true;
     }
-    if (to === 'battlefield' && /\bface down\b[^.]*\.\s*it'?s an? forest land\b/i.test(e.text || '')) g.putFaceDown(it, 'forest');
-    const opts = {};
-    if (to === 'battlefield' && /\b(?:battlefield|it) tapped\b/i.test(e.text || '')) opts.tapped = true;      // "return it to the battlefield tapped" (Fake Your Own Death)
-    const nx = ctx.next;
-    // "… return it to the battlefield with N <kind> counters on it": put on as it enters (one counter event with the rest)
-    if (to === 'battlefield' && nx && nx.op === 'put_counter' && RD_PC.read(nx, null, ctx.src && ctx.src.def).form === 'with_return') {
-      const k = F.quantity(g, nx.n, ctx, 1) || 1;
-      opts.putCounters = { [RD_PC.read(nx).kind || '+1/+1']: k };
+    case 'blink': {
+      // The second half of a blink: the cards the exile before it took, still in exile. "Under your control" never puts an
+      // opponent's card onto your battlefield here (rd.mine: only your own come back).
+      if (ctx.announcing) return false;
+      const back = (ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
+      if (!back.length) { ctx.blinked = []; return false; }
+      const withK = withCountersOf(g, ctx, rd);
+      const ret = () => {
+        for (const o of back) if (o.zone === 'exile') {
+          const owner = holderOf(g, o, 'exile') || o.home || g;
+          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, withK ? { putCounters: withK.map } : undefined);
+        }
+        if (g.table) g.table.crossDirty = true;
+      };
+      if (rd.delay === 'end') later(g, ctx, 'end', ret); else ret();
+      if (withK && withK.e && rd.delay !== 'end') ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
+      ctx.last = back; ctx.exiled = null;
+      ctx.blinked = rd.delay === 'end' ? null : back.filter(o => o.zone === 'battlefield');
+      return true;
     }
-    g.move(it, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand', opts);
-    ctx.last = [it];
-    // the clause itself (put_counter, next) finds it done (ctx.enteredWith)
-    if (opts.putCounters) ctx.enteredWith = { e: nx, objs: [it], kind: Object.keys(opts.putCounters)[0] };
-    g.note(`    return ${it.def.name} → ${to}`);
-    return true;
-  }
-  if (to === 'battlefield' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
-  // "Return a creature card put into a graveyard this way … under your control" (Zero Point Ballad) / "any number of target
-  // creature cards with total mana value X or less from graveyards" (Ancient Brass Dragon): any player's graveyard; an
-  // opponent's card comes onto your battlefield as yours (Game#borrow), the card itself going home when it leaves.
-  // Animate Dead / Dance of the Dead: "Return enchanted creature card" — the Aura's enchant is "creature card in a
-  // graveyard": any player's.
-  const auraRaise = to === 'battlefield' && !!ctx.src && ctx.src.def.isAura && /enchant creature card in a graveyard/i.test(ctx.src.def.text || '') && /^enchanted creature card$/i.test(String(f.text || '').trim());
-  // Starfall Invocation: "a creature card put into your graveyard this way": only the destroyed ones that went to yours.
-  { const thisWay = /\bput into (?:a|your) graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), yours = /\bput into your graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), fromAll = auraRaise || /\b(?:from|in) (?:all )?graveyards\b|\b(?:from|in) a graveyard\b/i.test(e.text || '');
-    // "Choose target creature card in a graveyard …" (Grim Return): one target, chosen as it goes on the stack.
-    const tgt = fromAll && !auraRaise && !thisWay && /\btarget\b/i.test(e.text || '');
-    if ((thisWay || fromAll) && to === 'battlefield' && ctx.announcing && !tgt) return false;
-    if ((thisWay || fromAll) && to === 'battlefield') {
-      // the words still narrow it ("…that were put there from the battlefield this turn", Thrilling Encore), except "this way"
-      const ff = Object.assign({}, f, { text: thisWay || auraRaise ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
-      // Animate Dead: the card the Aura was cast at (its target), while it is still in that graveyard.
-      const aimed = auraRaise && g.table && ctx.src.enchantsCard ? ctx.src.enchantsCard : null;
-      const pool = aimed ? (aimed.zone === 'graveyard' ? [aimed] : []) : thisWay ? (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!yours || g.you.graveyard.includes(o))) : [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat();
-      const cands = pool.filter(o => o !== ctx.src && o.def.isPermanent && F.matches(o.home || g, ff, o, ctx.src));
-      // "with total mana value X or less": as many as fit under X, the biggest first.
-      const tm = /total mana value x or less/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '')) ? F.quantity(g, e.n, ctx, null) : null;
-      let picks;
-      if (tm != null) {
-        const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, 'battlefield'); picks = []; let left = tm;
-        for (const o of ranked) if (o.def.mv <= left) { picks.push(o); left -= o.def.mv; }
-      } else if (tgt) {
-        picks = chosen(g, e, ctx, () => g.pilot.chooseCards(g, cands, Math.min((e.target && e.target.n_targets) || 1, cands.length), 'battlefield'));
-        if (ctx.announcing) return false;
-        picks = picks.filter(o => o.zone === 'graveyard');
-      } else picks = (e.n && e.n.kind === 'count') || (e.target && e.target.object && e.target.object.all) || /\ball (?:creature|artifact|permanent)/i.test(e.text || '') ? cands.slice()
-        : g.pilot.chooseCards(g, cands, Math.min((e.n && F.quantity(g, e.n, ctx, 1)) || 1, cands.length), 'battlefield');
-      const tapped = /\b(?:battlefield|them|it) tapped\b/i.test(e.text || '');
-      ctx.last = [];
-      for (const o of picks) {
-        const owner = [g].concat(g.table ? g.livingOpps().map(p => p.game) : []).find(h => h.you.graveyard.includes(o));
-        if (!owner) continue;
-        if (owner === g) { g.move(o, 'battlefield', tapped ? { tapped: true } : undefined); ctx.last.push(o); continue; }
-        const p = g.borrow(owner, o, 'quiet'); if (!p) continue;
-        g.move(p, 'battlefield', tapped ? { tapped: true } : undefined); ctx.last.push(p);
+    case 'shuffle_gy': {
+      // "Target player shuffles their graveyard into their library" (Elixir, Primal Command)
+      if (ctx.announcing) return false;
+      const who = rd.who === 'each_player' ? [g].concat(g.table ? g.livingOpps().map(p => p.game) : []) : rd.who === 'target_player' && e.target && e.target.who === 'target_opponent' ? [(g.targetOpp() || {}).game].filter(Boolean) : [g];
+      let n = 0;
+      for (const h of who) { const cs = h.you.graveyard.slice(); for (const o of cs) h.move(o, 'library'); h.shuffle(h.you.library); n += cs.length; if (cs.length) g.note(`    ${h.name} shuffles ${cs.length} card${cs.length > 1 ? 's' : ''} from the graveyard into the library`); }
+      return n > 0;
+    }
+    case 'god': {
+      // The Ixalan Gods' own dies trigger: the card that died, its back face up, tapped, under its owner's control (712.14)
+      if (ctx.announcing) return false;
+      const ev = ctx.evt && ctx.evt.obj, oc = ev && ev.zone === 'gone' && ev.ownerCard;
+      const card = oc ? oc.card : ctx.src, h = oc ? oc.h : g;
+      const nx = ctx.next && ctx.next.op === 'transform_flip' ? ctx.next : null;
+      if (nx) ctx.skipNext = true;
+      if (!card || card.zone !== 'graveyard' || !(card.frontDef || card.def).backDef) return false;   // it left the graveyard (400.7)
+      if (card.frontDef) { card.def = card.frontDef; card.frontDef = null; }
+      card.frontDef = card.def; card.def = card.def.backDef;
+      h.move(card, 'battlefield', { tapped: true });
+      if (card.zone !== 'battlefield') { card.def = card.frontDef; card.frontDef = null; return false; }
+      if (nx) COV.paid(nx, g);     // (the transform is done: it entered back face up)
+      ctx.last = [card];
+      h.note(`    ${card.frontDef.name} returns to the battlefield tapped and transformed: ${card.def.name}`); h.audit(card);
+      return true;
+    }
+    case 'self': {
+      // "Return this card from your graveyard …": only while it is in a graveyard
+      if (ctx.announcing) return false;
+      const o = ctx.src;
+      if (!o || o.zone !== 'graveyard') return false;
+      const owner = holderOf(g, o) || g;
+      let flip = false;
+      const nx = ctx.next;
+      if (rd.to === 'battlefield' && rd.transformed && (o.frontDef || o.def).backDef && (!nx || nx.op === 'transform_flip')) {
+        if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
+        o.frontDef = o.def; o.def = o.def.backDef; flip = true;
+        if (nx) ctx.skipNext = true;
       }
-      for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy, when unattached)
-      if (ctx.last.length) g.note(`    onto the battlefield under your control: ${ctx.last.map(o => o.def.name).join(', ')}`);
+      const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
+      const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'owner' }), ctx, withK ? { putCounters: withK.map } : undefined);
+      if (flip && !p && o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
+      if (p && flip && nx) COV.paid(nx, g);
+      if (!p) return false;
+      if (withK && withK.e) ctx.enteredWith = { e: withK.e, objs: [p], kind: withK.kind };
+      ctx.last = [p];
+      g.note(`    return ${flip ? o.frontDef.name + ' transformed (' + o.def.name + ')' : o.def.name} → ${where}${rd.tapped ? ' tapped' : ''}${rd.attacking ? ' and attacking' : ''}`);
+      return true;
+    }
+    case 'chosen': case 'evt': {
+      // "Return it / that card …": the card an earlier "choose target … card" chose (ctx.chosen), else the event's card (a dies
+      // trigger's creature), else the cards the step before it found (milled / exiled this way), if still in the graveyard.
+      if (ctx.announcing) return false;
+      const lp = lastPick(ctx);
+      let its = ctx.chosen ? [ctx.chosen] : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
+      its = its.filter(o => o && o.zone === 'graveyard' && !o.isToken);
+      if (!its.length) return false;
+      const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
+      ctx.last = [];
+      for (const it of its) {
+        const owner = holderOf(g, it);
+        if (!owner) continue;
+        // with no controller named, a card put onto the battlefield from another player's graveyard is under the control of the
+        // player who put it there (110.2) — the card data says "under its owner's control" where the card does
+        if (owner !== g && rd.to === 'battlefield' && !rd.control && rd.noWords) { skip(g, ctx, "another player's card from their graveyard: under whose control is not in the card data"); continue; }
+        const p = putBack(g, it, owner, Object.assign({}, rd, { control: rd.control || (owner === g ? 'owner' : 'you') }), ctx, withK ? { putCounters: withK.map } : undefined);
+        if (!p) continue;
+        ctx.last.push(p);
+        g.note(`    return ${owner !== g ? owner.name + "'s " : ''}${it.def.name} → ${where}${rd.to === 'battlefield' && owner !== g && rd.control !== 'owner' ? ' under ' + g.name + "'s control" : ''}`);
+      }
+      if (withK && withK.e && ctx.last.length) ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind };
+      // "…, then return this card to the battlefield transformed under your control" (Journey to Eternity, rd.thenSelfTransformed)
+      if (rd.thenSelfTransformed && ctx.src && ctx.src.zone === 'graveyard' && (ctx.src.frontDef || ctx.src.def).backDef) {
+        const card = ctx.src, h = holderOf(g, card) || g;
+        if (card.frontDef) { card.def = card.frontDef; card.frontDef = null; }
+        card.frontDef = card.def; card.def = card.def.backDef;
+        const q = h === g ? (h.move(card, 'battlefield'), card) : (() => { const b = g.borrow(h, card, 'quiet'); if (b) g.move(b, 'battlefield'); return b; })();
+        if (!q || q.zone !== 'battlefield') { if (card.zone !== 'battlefield' && card.frontDef) { card.def = card.frontDef; card.frontDef = null; } }
+        else { g.note(`    ${card.frontDef.name} returns to the battlefield transformed: ${card.def.name}`); ctx.last.push(q); if (ctx.next && ctx.next.op === 'transform_flip') { ctx.skipNext = true; COV.paid(ctx.next, g); } }   // (the data's transform op after it is this)
+      }
       return ctx.last.length > 0;
-    } }
-  // "Put all land cards revealed this way into your hand" (Wrenn and Seven) filed as a return from the library: the cards
-  // just revealed that are still there, not the graveyard.
-  if (e.zone_from === 'library' && ctx.revealed && /\brevealed this way\b/i.test(e.text || '')) {
-    if (ctx.announcing) return false;
-    const rv = ctx.revealed.filter(o => o.zone === 'library' && F.matches(g, f, o, ctx.src));
-    const picks = (f.all || /^(?:put|return) (?:each|all)\b/i.test(String(e.text || '').trim())) ? rv : g.pilot.chooseCards(g, rv, Math.min(F.quantity(g, e.n, ctx, 1) || 1, rv.length), to);
-    for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', /\btapped\b/i.test(e.text || '') ? { tapped: true } : undefined);
-    ctx.last = picks;
-    if (picks.length) g.note(`    ${picks.map(o => o.def.name).join(', ')} → ${to}`);
-    return picks.length > 0;
+    }
+    case 'revealed': {
+      // "Put all land cards revealed this way into your hand" (Wrenn and Seven) filed as a return: the cards just revealed.
+      if (ctx.announcing || !ctx.revealed) return false;
+      const rv = ctx.revealed.filter(o => o.zone === 'library' && F.matches(g, f, o, ctx.src));
+      const picks = rd.all ? rv : g.pilot.chooseCards(g, rv, Math.min(F.quantity(g, e.n, ctx, 1) || 1, rv.length), where);
+      for (const o of picks) g.move(o, where, rd.tapped && where === 'battlefield' ? { tapped: true } : undefined);
+      ctx.last = picks;
+      if (picks.length) g.note(`    ${picks.map(o => o.def.name).join(', ')} → ${where}`);
+      return picks.length > 0;
+    }
   }
-  let cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
-  if (ctx.milled && FROM_REVEALED.test(e.text || '')) cands = cands.filter(o => ctx.milled.includes(o));   // "a card from among those cards"
-  let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
-  if (e.target && e.target.object && e.target.object.all) n = cands.length;
-  if (/^(?:put|return) (?:each|all)\b/i.test(String(e.text || '').trim()) && !/\btarget\b/i.test(e.text || '')) n = cands.length;   // "Put each creature card milled this way onto the battlefield"
+  // ── 'aura', 'this_way', 'pick': cards chosen from graveyards ──
+  // "Each player puts a creature card from their graveyard onto the battlefield" (Exhume): each player, in turn order, chooses
+  // from their own graveyard; the cards enter at the same time (603.6a), each under its owner's control.
+  if (rd.from === 'own') {
+    if (ctx.announcing) return false;
+    const seats0 = [g].concat(g.table ? g.livingOpps().map(p => p.game) : []).filter(h => rd.who !== 'each_opponent' || h !== g);
+    const picked = [];
+    for (const h of seats0) {
+      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }), o, ctx.src));
+      const k = rd.all ? cs.length : Math.min(rd.n || 1, cs.length);
+      const ps = rd.all ? cs : (h.pilot.chooseCards(h, cs, k, where) || []).filter(o => cs.includes(o)).slice(0, k);
+      for (const o of ps) picked.push({ h, o });
+    }
+    ctx.last = [];
+    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx); if (p) { ctx.last.push(p); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    return ctx.last.length > 0;
+  }
+  // whose graveyards
+  const seats = rd.form === 'aura' || rd.from === 'any' ? [g].concat(g.table ? g.livingOpps().map(p => p.game) : [])
+    : rd.from === 'opp' ? (g.table ? g.livingOpps().map(p => p.game) : [])
+    : rd.from === 'that' ? [((ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.tpNow && ctx.tpNow.game) || (g.thatOpp && g.thatOpp.game) || null)].filter(Boolean)
+    : [g];
+  let pool;
+  if (rd.form === 'aura') pool = ctx.src && ctx.src.enchantsCard ? (ctx.src.enchantsCard.zone === 'graveyard' ? [ctx.src.enchantsCard] : []) : [].concat(...seats.map(h => h.you.graveyard));
+  else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
+  else pool = [].concat(...seats.map(h => h.you.graveyard));
+  if (rd.milled) pool = pool.filter(o => (ctx.milled || []).includes(o));
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
+  let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
+  if (rd.all || rd.any || (e.target && e.target.object && e.target.object.all) || (e.n && e.n.kind === 'count' && !rd.targeted)) n = cands.length;
   if (!Number.isFinite(n)) n = cands.length;
-  // "Return a Zombie creature card at random from your graveyard" (Tomb Tyrant): nobody chooses.
-  const targeted = !!(e.target && (e.target.n_targets || /\btargets?\b/i.test((e.text || '') + ' ' + ((e.target.object && e.target.object.text) || '')))) && !/\bat random\b/i.test(e.text || '') && !(FROM_REVEALED.test(e.text || '') && !/\btargets?\b/i.test(e.text || ''));
-  if (ctx.announcing && !targeted) return false;
-  let picks = targeted ? chosen(g, e, ctx, () => g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to)) : /\bat random\b/i.test(e.text || '') ? randomPick(g, cands, Math.min(n, cands.length)) : g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
+  if (ctx.announcing && !rd.targeted) return false;
+  const choose = () => {
+    if (rd.totalMv) {
+      // "with total mana value X or less": as many as fit under X, the biggest first
+      // (rd.totalMv is the cap from the words; "x" is the data's amount. The number of cards is n: "up to three")
+      const tm = typeof rd.totalMv === 'number' ? rd.totalMv : F.quantity(g, e.n && e.n.kind !== 'fixed' ? e.n : null, ctx, null);
+      const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, where); const out = []; let left = tm == null ? Infinity : tm;
+      for (const o of ranked) if (out.length < n && o.def.mv <= left) { out.push(o); left -= o.def.mv; }
+      return out;
+    }
+    if (rd.differentMv || rd.differentNames) {
+      const out = [], seen = new Set();
+      for (const o of g.pilot.chooseCards(g, cands.slice(), cands.length, where)) { const k = rd.differentMv ? o.def.mv : o.def.name; if (!seen.has(k)) { seen.add(k); out.push(o); } }
+      return out.slice(0, n);
+    }
+    if (rd.all) return cands.slice();
+    const k = Math.min(n, cands.length);
+    return rd.upTo || rd.any ? (g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, cands, k, where) : g.pilot.chooseCards(g, cands, k, where);
+  };
+  let picks = rd.targeted ? chosen(g, e, ctx, choose) : rd.random ? randomPick(g, cands, Math.min(n, cands.length)) : choose();
   if (ctx.announcing) return false;
-  picks = picks.filter(o => o.zone === 'graveyard');
-  ctx.last = picks;
-  // "Return them to the battlefield tapped" (Brought Back, Othelm)
-  const tapOpts = to === 'battlefield' && /\b(?:battlefield|them|it) tapped\b/i.test(e.text || '') ? { tapped: true } : undefined;
-  for (const o of picks) g.move(o, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand', tapOpts);
-  if (picks.length) g.note(`    return ${picks.map(o => o.def.name).join(', ')} → ${to}`);
-  return picks.length > 0;
+  picks = (picks || []).filter(o => o && o.zone === 'graveyard');
+  const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
+  ctx.last = [];
+  for (const o of picks) {
+    const owner = holderOf(g, o);
+    if (!owner) continue;
+    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'you' }), ctx, withK ? { putCounters: withK.map } : undefined);
+    if (p) ctx.last.push(p);
+  }
+  if (withK && withK.e && ctx.last.length) ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind };
+  // "Put a +1/+1 counter on each of those creatures" (rd.thenCounters): on the ones returned, after they entered; that op is this
+  else if (rd.thenCounters && ctx.next && ctx.next.op === 'put_counter' && ctx.last.length) {
+    const on = ctx.last.filter(o => o.zone === 'battlefield');
+    for (const o of on) g.addCounter(o, rd.thenCounters, F.quantity(g, ctx.next.n, ctx, 1) || 1, { by: g });
+    ctx.enteredWith = { e: ctx.next, objs: on, kind: rd.thenCounters };
+  }
+  if (rd.to === 'battlefield') for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy)
+  if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + g.name + "'s control" : ''}`);
+  return ctx.last.length > 0;
 }
 
 const FIGHT_OWN = new WeakMap();
@@ -6564,23 +6720,6 @@ function runList(g, list, ctx) {
         g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
         const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
       } }
-    // "When Aclazotz dies, return it to the battlefield tapped and transformed under its owner's control" (the Ixalan Gods): the
-    // card enters with its back face up (712.14: no front-face enters ability, it is the land as it enters), tapped, under its
-    // owner's control; the IR's transform_flip after it is that same thing.
-    if (e.op === 'reanimate' && /^return it to the battlefield tapped and transformed under its owner'?s control\.?$/i.test(String(e.text || '').trim()) && ctx.trigger) {
-      if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const ev = ctx.evt && ctx.evt.obj, oc = ev && ev.zone === 'gone' && ev.ownerCard;
-      const card = oc ? oc.card : ctx.src, h = oc ? oc.h : g;
-      const nx = list[list.indexOf(e) + 1]; if (nx && nx.op === 'transform_flip') ctx.skipNext = true;
-      if (!card || card.zone !== 'graveyard' || !(card.frontDef || card.def).backDef) { ctx.prevDid = false; continue; }   // it left the graveyard (400.7)
-      if (card.frontDef) { card.def = card.frontDef; card.frontDef = null; }
-      card.frontDef = card.def; card.def = card.def.backDef;
-      h.move(card, 'battlefield', { tapped: true });
-      if (card.zone !== 'battlefield') { card.def = card.frontDef; card.frontDef = null; ctx.prevDid = false; continue; }
-      if (nx && nx.op === 'transform_flip') COV.paid(nx, g);     // (the transform is done: it entered back face up)
-      h.note(`    ${card.frontDef.name} returns to the battlefield tapped and transformed: ${card.def.name}`); h.audit(card);
-      ctx.last = [card]; ctx.prevDid = true; any = true; continue;
-    }
     // Tempting offer (Tempt with Vengeance): "Each opponent may create X 1/1 red Elemental creature tokens with haste." Each
     // opponent decides in turn order (the person is asked); those who do make the tokens; ctx.tempted counts them for "For each
     // opponent who does, create X …".
@@ -6639,8 +6778,8 @@ function runList(g, list, ctx) {
     if (e.op === 'branch' && /\bat the beginning of your next main phase, you may add\b/i.test(e.text || '') && !ctx.announcing) { if (F.condition(g, e.condition, ctx)) skip(g, ctx, 'mana added at the beginning of your next main phase'); ctx.prevDid = false; continue; }   // Scattering Stroke: no delayed mana
     // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
     // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.
-    if (!ctx.announcing && e.op === 'reanimate' && /^at the beginning of the next end step, return (that card|it|them|those cards|the exiled card)\b/i.test(String(e.text || '').trim()) && list.indexOf(e) < list.length - 1) {
-      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { text: String(e.text).replace(/^at the beginning of the next end step, r/i, 'R') });
+    if (!ctx.announcing && e.op === 'reanimate' && rdGy(e, ctx).leadDelay && list.indexOf(e) < list.length - 1) {
+      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { rd: Object.assign({}, e.rd, { delay: null, leadDelay: false }) });
       later(g, ctx, 'end', () => { ctx.prevDid = undefined; run(g, [now].concat(rest), ctx); });
       ctx.prevDid = true; any = true; break;
     }
@@ -6966,21 +7105,28 @@ function runList(g, list, ctx) {
     }
     // ("When The Scarab God dies, return it to its owner's hand at the beginning of the next end step": OPS.bounce, read/bounce.js 'later')
     { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
-        || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
+        || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
+        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && rdGy(e, ctx).delay === 'end' && rdGy(e, ctx).form !== 'blink' ? ['', 'the', 'end step'] : null)   // P19: read/reanimate.js
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });
-        if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null });   // drawn then, not delayed again
+        if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null, leadDelay: false });   // drawn / returned then, not delayed again
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
-        const fn = () => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: [later], carry }); };
+        const evt0 = later.rd && later.rd.gy && ctx.evt ? ctx.evt : undefined;
+        // a graveyard return delayed by its own words takes the riders of its sentence with it ("… with an additional +1/+1 counter
+        // on it at the beginning of the next end step. That creature is a black Zombie …", Grave Betrayal)
+        const rest = later.rd && later.rd.gy ? list.slice(list.indexOf(e) + 1) : [];
+        const fn = () => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, Object.assign({ effects: [later].concat(rest), carry }, evt0 ? { evt: evt0 } : {})); };
         // "your next upkeep / end step" is this player's own (Rally the Ancestors cast on another player's turn); "the next" is
         // whoever's comes first.
         const yours = /^your$/i.test(dl[1]);
         if (/end step/i.test(dl[2])) (yours ? g : ((g.table && g.table.active) || g)).endStep.push(fn);
         else if (yours) (g.atUpkeep = g.atUpkeep || []).push(fn);
         else (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(fn);
-        ctx.prevDid = true; any = true; continue;
+        ctx.prevDid = true; any = true;
+        if (rest.length) break;
+        continue;
       } }
     if (moreModesOf(e)) {     // read by the modes before it (moreModes)
       // it took effect only when a second mode was chosen (and the modes ran): coverage sees the clause then
@@ -7364,10 +7510,9 @@ function graveyardReady(g, list, ctx, min) {
   if (estimate(g, rest, ctx) > 0) return true;
   const src = ctx && ctx.src;
   return gy.some(e => {
-    const o = e.target && e.target.object;
-    if (!o || /\b(it|that card|that creature|those cards|them)\b/i.test(e.text || '') && !/\btarget\b/i.test(e.text || '')) return true;
+    const o = e.target && e.target.object, rd = rdGy(e, ctx || {});
+    if (!o || !rd || rd.form !== 'pick' && rd.form !== 'this_way' && rd.form !== 'aura') return true;
     const f = Object.assign({}, o, { zone: null, controller: null });
-    if (f.or_self && !f.types && !f.sub && !f.text) return true;
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));

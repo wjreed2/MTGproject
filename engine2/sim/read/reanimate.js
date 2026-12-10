@@ -1,0 +1,422 @@
+'use strict';
+// Reader for the parts reanimate and return_from_gy (P19, 9 Dec): every wording decision about an effect that returns or puts
+// a card from a graveyard (or, for a blink's second half, from exile) to the battlefield, a hand or a library is made here,
+// once, when the card is loaded. The handlers (effects.js OPS.reanimate, OPS.return_from_gy, fromGraveyard and runList's
+// cases for them) read only the fields written under `e.rd`. read/return_from_gy.js is the same reader for the other op
+// (one grammar: the two ops are one sentence shape with a different destination).
+//
+//   key        the words it was read from (an effect copied with other words is read again)
+//   words      the sentence it was read from (its own text, or the ability's sentence when the data gave it none)
+//   form       'pick'       cards chosen from a graveyard (targeted or not): `from`, `n`, `upTo`, `any`, `all`, `random`, `totalMv`,
+//                           `differentMv`, `milled` (only among the cards a step before milled / revealed)
+//              'self'       this card ("return this card from your graveyard"): only while it is in a graveyard
+//              'evt'        the card the trigger is about ("return it", "return that card"): the event's object, if it is still
+//                           in the graveyard (400.7)
+//              'chosen'     the card an earlier "choose target … card" picked (ctx.chosen; Meren, Stitch Together's "that card")
+//              'blink'      the second half of a blink: the cards the exile before it took, still in exile (`mine`: "under your
+//                           control" keeps an opponent's card off your battlefield)
+//              'each_exiled' Living Death: "puts all cards they exiled this way onto the battlefield" (each player's own)
+//              'linked'     Faceless Devourer: "return the exiled card", the card its enters ability exiled (607.2a)
+//              'ghostform'  Kaya's Ghostform: "return that card" after the event put it into exile
+//              'top'        "the top creature card of your graveyard" (Corpse Dance)
+//              'aura'       Animate Dead: "return enchanted creature card", the card the Aura was cast at
+//              'this_way'   "a creature card put into a/your graveyard this way" (`yours`)
+//              'revealed'   filed here but from the library: "put all land cards revealed this way into your hand"
+//              'god'        the Ixalan Gods' "return it to the battlefield tapped and transformed under its owner's control"
+//                           from its own dies trigger (the card that died, its back face up)
+//              'shuffle_gy' "target player shuffles their graveyard into their library"
+//              'by'         another part's code does it (`by`)
+//              'unread'     not understood: the handler records a gap and does nothing
+//   to         'battlefield' | 'hand' | 'library' (top) | 'bottom' | 'shuffle' (shuffled into the library)
+//   from       whose graveyard: 'you' | 'any' (a graveyard / graveyards / all graveyards) | 'opp' (an opponent's) | 'that'
+//              (that player's: the trigger's player)
+//   control    'you' | 'owner' (who controls a permanent put onto the battlefield; 110.2: no controller named = the
+//              player who put it there, i.e. you, except for "its owner's")
+//   targeted   the cards are targets, chosen as it goes on the stack
+//   n          how many: a number, or null when the data's e.n / n_targets says (X, "that many")
+//   upTo / any / all / random / totalMv ("with total mana value N or less") / differentMv ("each with a different mana value")
+//   tapped, attacking, transformed, faceDownForest, enchantment (Enduring: "It's an enchantment. (It's not a creature.)")
+//   addColour  'W'|'U'|'B'|'R'|'G' and addSub: "That creature is a black Zombie in addition to its other colors and types"
+//   delay      'end' (at the beginning of the next end step); restDelayed: the rest of the list goes with it (Phelia)
+//   wasCreature the data's "if it was a creature" (Enduring: not when it dies as the enchantment)
+//   unread     the words when they are not understood
+
+const lc = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+const NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const num = w => (w == null ? null : /^\d+$/.test(w) ? +w : NUM[w] != null ? NUM[w] : null);
+const NUMW = '(?:an|a|one|two|three|four|five|six|seven|eight|nine|ten|\\d+|x)';
+const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+
+const RETURN_VERB = /\b(?:return|returns|put|puts|shuffle|shuffles)\b/;
+// The sentences of an ability's text that return or put a card somewhere (reminder text and the activation cost removed).
+function clausesOf(at) {
+  const body = lc(at).replace(/\([^)]*\)/g, '');
+  const sents = body.split(/(?<=\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  for (let s of sents) {
+    s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[+−-]?\d+: /, '').replace(/^[a-z' .-]+ — /, '').trim();
+    if (/^[^"]*?:\s/.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
+    if (!RETURN_VERB.test(s) || !/\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(s)) continue;
+    out.push(s);
+  }
+  return out;
+}
+
+const keyOf = (e, a) => lc(e.text).replace(/\.$/, '') + '|' + lc(a && a.text).length + '|' + (e.op || '') + '|' + (e.zone_from || '') + '>' + (e.zone_to || '') + '|' + JSON.stringify((e.target && e.target.object) || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null) + '|' + (e.rdBy || '');
+
+const OPS = new Set(['reanimate', 'return_from_gy']);
+const PARENT = new WeakMap();   // an effect inside a branch → that branch (its condition may be the clause's trailing "if …")
+function listOf(effs, out) {
+  for (const e of effs || []) {
+    if (!e || typeof e !== 'object') continue;
+    out.push(e);
+    if (e.op === 'branch') for (const x of e.sub || []) if (x && typeof x === 'object') PARENT.set(x, e);
+    listOf(e.sub, out); listOf([].concat(e.then || []), out); listOf([].concat(e.else || []), out);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) listOf([].concat(o), out);
+  }
+  return out;
+}
+
+function read(e, a, def, cl) {
+  if (!e || !OPS.has(e.op)) return null;
+  const key = keyOf(e, a);
+  if (e.rd && e.rd.key === key) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const own = lc(e.text).replace(/\.$/, '');
+  const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
+  let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
+  // "Soulshift 4 (When this creature dies, you may return target Spirit card …)", "Recover {1}{G} (When a creature is put into
+  // your graveyard …)": a keyword the engine has no rule of its own for; its reminder text is the sentence
+  let wd = words;
+  if (!wd && a && /^(?:soulshift|recover)\b[^(]*$/.test(lc(a.text).trim())) {
+    const head = lc(a.text).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const km = new RegExp('(?:^|[\\n.] ?)' + head + '\\s*\\(([^)]+)\\)').exec(lc(def && def.text));
+    if (km) wd = km[1].replace(/\.$/, '').trim();
+  }
+  words = wd;
+  const rd = { key, own, words, form: null, gy: true };
+  e.rd = rd;
+  classify(e, rd, words, lc(a && a.text), def, a);
+  return rd;
+}
+
+// ── the sentence grammar ──────────────────────────────────────────────────────────────────────────────────────────────
+// Modifiers after the destination, in any order: they become fields; anything left over is unread.
+const MODS = [
+  [/^tapped and attacking\b/, rd => { rd.tapped = true; rd.attacking = true; }],
+  [/^tapped and transformed\b/, rd => { rd.tapped = true; rd.transformed = true; }],
+  [/^tapped\b/, rd => { rd.tapped = true; }],
+  [/^transformed\b/, rd => { rd.transformed = true; }],
+  [/^face down\b/, rd => { rd.faceDown = true; }],
+  [/^under your control\b/, rd => { rd.control = 'you'; }],
+  [/^under (?:its|their) owners?'?'? control\b/, rd => { rd.control = 'owner'; }],
+  [/^under (?:its|their) owner'?s'? control\b/, rd => { rd.control = 'owner'; }],
+  [/^at the beginning of the next end step\b/, rd => { rd.delay = 'end'; }],
+  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'end'; }],
+  // "with a +1/+1 counter on it", "with a finality counter on it": the put_counter op after it (read/put_counter.js form
+  // with_return) puts them on as it enters; the words only say so.
+  // When no put_counter op follows (Gilraen's "with a vigilance counter and a lifelink counter on it", The War in Heaven's
+  // necrodermis counter), the words are the counters: rd.counters { kind: n }.
+  [/^with (a|an|one|two|three|four|five|x|\d+) (?:additional )?([a-z0-9+/\-]+) counters?(?:,? and (a|an|one|two|three|\d+) ([a-z0-9+/\-]+) counters?)? on (?:it|them|each of them)\b/, (rd, m) => {
+    rd.withCounters = true; const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }; const c = {};
+    if (m[1] !== 'x') c[m[2]] = NUM[m[1]] || +m[1];
+    if (m[3]) c[m[4]] = NUM[m[3]] || +m[3];
+    if (Object.keys(c).length) rd.counters = c; }],
+  // "…, then return this card to the battlefield transformed under your control" (Journey to Eternity): the Aura itself after
+  [/^then return this card to the battlefield transformed under your control\b/, rd => { rd.thenSelfTransformed = true; }],
+  // Harold and Bob: "It's an Aura enchantment with enchant Forest you control and "Enchanted Forest has '{T}: Add three mana
+  // of any one color. You get two rad counters.'" Harold and Bob loses all other abilities." (rd.landAura)
+  [/^it'?s an aura enchantment with enchant (forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '\{t\}: add (one|two|three|four|five|\d+) mana of any one colou?r\. you get (one|two|three|\d+) rad counters?\.'"[.,]? [^.]+ loses all other abilities\b/, (rd, m) => {
+    const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
+  [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
+  [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
+  [/^attached to (?:it|that creature|this creature|a creature you control|target creature you control)\b/, rd => { rd.attached = true; }],
+  [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
+  [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
+  [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],
+  [/^it'?s an? forest land\b/, rd => { rd.faceDownForest = true; }],
+  // "… for each card discarded this way" / "for each opponent": the amount is the data's e.n (filter.quantity)
+  [/^for each [^.]+$/, rd => { rd.perEach = true; }],
+  // a trailing condition the data holds as the effect's condition ("… instead if there are seven or more cards in your graveyard")
+  [/^(?:instead )?if [^.]+$/, (rd, m) => { rd.condWords = m[0].replace(/^(?:instead )?if /, ''); if (/^instead/.test(m[0])) rd.instead = true; }],
+  [/^(?:that creature|it) is an? (?:white|blue|black|red|green) [a-z]+ in addition to its other colou?rs and types\b/, () => {}],   // rd.addColour / addSub, read in classify
+  // "where X is …": the amount is the data's e.n (filter.quantity), not these words
+  [/^where x is .+$/, rd => { rd.xWords = true; }],
+];
+function eatMods(rd, s) {
+  for (let guard = 0; guard < 12 && s; guard++) {
+    s = s.replace(/^(?:[,.]\s*|and\s+|then\s+)/, '').trim();
+    let hit = false;
+    for (const [re, f] of MODS) { const m = re.exec(s); if (m) { f(rd, m); s = s.slice(m[0].length).trim(); hit = true; break; } }
+    if (!hit) break;
+  }
+  return s.replace(/^[,.;]\s*/, '').trim();
+}
+
+// Whose graveyard: from the words, else the data.
+function fromOf(s, e) {
+  if (/\bfrom (?:all|each player'?s'?|every) graveyards?\b|\bin (?:all )?graveyards\b|\bfrom graveyards\b|\bfrom a graveyard\b|\bin a graveyard\b|\bfrom any graveyard\b/.test(s)) return 'any';
+  if (/\bfrom (?:an|target) opponent'?s graveyard\b|\bin (?:an|target) opponent'?s graveyard\b|\bfrom (?:each|all) opponents'? graveyards?\b/.test(s)) return 'opp';
+  if (/\bfrom (?:that|the defending|target) player'?s graveyard\b|\bin (?:that|target) player'?s graveyard\b|\bfrom their graveyard\b/.test(s)) return 'that';
+  if (/\bfrom your graveyard\b|\bin your graveyard\b|\bfrom your graveyard and\b/.test(s)) return 'you';
+  const c = e.target && e.target.object && e.target.object.controller;
+  return c === 'any' ? 'any' : c === 'opp' ? 'opp' : 'you';
+}
+
+// The object phrase ("target creature card", "up to two target …", "all land cards", "this card", "it"): fields, and
+// the leftover filter words (the data's target.object holds the filter itself; F.matches reads it).
+function objectOf(rd, o) {
+  let m;
+  if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
+  if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
+  if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
+  if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
+  if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }
+  if (/^the (?:last )?chosen cards?$/.test(o)) { rd.obj = 'chosen'; return true; }
+  if ((m = /^another (target )?(.+)$/.exec(o))) { rd.obj = 'pick'; rd.n = 1; rd.other = true; if (m[1]) rd.targeted = true; return fil(rd, m[2]); }
+  if (/^enchanted creature card$/.test(o)) { rd.obj = 'aura'; return true; }
+  if ((m = /^(?:(up to) )?(any number of|each of up to|x|that many|an?|one|two|three|four|five|six|seven|\d+)? ?(other )?target (.+)$/.exec(o))) {
+    rd.obj = 'pick'; rd.targeted = true;
+    if (m[1]) rd.upTo = true;
+    if (m[2] === 'any number of') { rd.any = true; rd.n = null; }
+    else if (m[2] === 'x' || m[2] === 'that many') rd.n = null;
+    else rd.n = m[2] ? num(m[2].replace('each of up to', '')) : 1;
+    return fil(rd, m[4]);
+  }
+  if ((m = /^(all|each) (.+)$/.exec(o))) { rd.obj = 'pick'; rd.all = true; return fil(rd, m[2]); }
+  if ((m = /^(?:(up to) )?(an?|one|two|three|four|five|x|that many|\d+|any number of) (.+)$/.exec(o))) {
+    rd.obj = 'pick';
+    if (m[1]) rd.upTo = true;
+    if (m[2] === 'any number of') { rd.any = true; rd.n = null; } else rd.n = m[2] === 'x' || m[2] === 'that many' ? null : num(m[2]);
+    return fil(rd, m[3]);
+  }
+  return false;
+}
+// The filter words: what the engine's filter can hold (the data's target.object), plus the qualifiers this reader names.
+function fil(rd, s) {
+  s = s.replace(/\bat random\b/, () => { rd.random = true; return ''; }).trim();
+  { const t = /\bwith (?:a )?total mana value (x|\d+) or less\b/.exec(s); if (t) rd.totalMv = t[1] === 'x' ? 'x' : +t[1]; }   // the cap itself ("x": the data's amount)
+  if (/\bthat each have a different mana value\b|\bwith different mana values\b/.test(s)) rd.differentMv = true;
+  if (/\bwith different names\b/.test(s)) rd.differentNames = true;
+  if (/\b(?:put into (?:a|your|graveyards?) graveyards? this way|put into graveyards this way|that died this way)\b/.test(s)) { rd.thisWay = true; rd.yours = /\bput into your graveyard this way\b/.test(s); }
+  if (/\b(?:milled|discarded|exiled|revealed) this way\b/.test(s)) rd.milled = true;
+  if (/\bfrom among (?:them|those cards|the milled cards|the cards milled this way|the revealed cards|the cards revealed this way)\b|\bmilled this way\b|\brevealed this way\b/.test(s)) rd.milled = true;
+  rd.what = s;
+  return /\bcards?\b|\bpermanents?\b|\bcreatures?\b|\bspells?\b/.test(s) || s === '';
+}
+
+const DEST = [
+  [/^(?:to|onto) the battlefield\b/, 'battlefield'],
+  [/^(?:to|into) (?:your|its owner'?s|their owner'?s|their owners'|their|that player'?s) hands?\b/, 'hand'],
+  [/^on top of (?:your|its owner'?s|their owner'?s|their) library\b/, 'library'],
+  [/^on the bottom of (?:your|its owner'?s|their owner'?s|their) library\b/, 'bottom'],
+  [/^(?:in|into) (?:your|its owner'?s|their owner'?s|their) library(?: in any order| in a random order)?\b/, 'shuffle'],
+  [/^(?:to|into) (?:its owner'?s|their owner'?s|their owners'|your) graveyards?\b(?! this way)/, 'graveyard'],   // Mimic Vat: from exile
+];
+
+// "return <object> [from <zone>] to <dest> <mods>" / "put <object> [from <zone>] onto the battlefield <mods>" /
+// "return from your graveyard to the battlefield <object>" (Agadeem's Awakening).
+const SENTENCE = /^(?:then |and )?(?:(you may|may) )?(?:(?:return|returns|put|puts|shuffle|shuffles) )(.+)$/;
+function grammar(rd, w) {
+  let s = w.replace(/\.$/, '').trim();
+  // a leading timing phrase: "at the beginning of the next end step, return …"
+  s = s.replace(/^at the beginning of (?:the|your) next end step, /, () => { rd.delay = 'end'; rd.leadDelay = true; return ''; });
+  s = s.replace(/^(?:you may (?:pay [^.]+?|sacrifice [^.]+?|exile [^.]+?)\. if you do, )/, () => { rd.paid = true; return ''; });
+  // the trigger's head and an intervening "if" the data holds as the trigger / condition: not the sentence's own words
+  s = s.replace(/^∞ — /, '');
+  for (let i = 0; i < 3; i++) {
+    const h = /^(?:when|whenever|at the beginning of|at end of)\b[^"]*?, (?=(?:if|you|return|put|then|target|each|and)\b)/.exec(s);
+    if (h) { s = s.slice(h[0].length); continue; }
+    const c = /^if (?!you do\b)[^,"]+, (?=(?:you|return|put|then|target|each|instead)\b)/.exec(s);
+    if (c) { rd.condWords = c[0].slice(3, -2); s = s.slice(c[0].length); continue; }
+    break;
+  }
+  s = s.replace(/^instead /, () => { rd.instead = true; return ''; });
+  // a die result's row ("1—9 | return …"): the roll part reads the row; the sentence is the rest
+  s = s.replace(/^\d+(?:—\d+|\+)? \| /, () => { rd.dieRow = true; return ''; });
+  // an earlier step in the same sentence ("mill three cards, then you may return …", "destroy all creatures, then return …"):
+  // that step is its own effect
+  { const t = /^(?:[^,"]*?(?:mill|discard|exile|destroy|sacrifice|surveil|draw)[^,"]*?), then (?=(?:you may )?(?:return|put)\b)/.exec(s); if (t) s = s.slice(t[0].length); }
+  // "choose [up to N] target <cards> in <graveyard>[ that …]. return it / them / the chosen card …": the choice is the object
+  { const c = /^choose ((?:up to (?:one|two|three|four|\d+) |any number of )?target .+? (?:in|from) (?:your graveyard|graveyards|a graveyard|an opponent'?s graveyard)(?: that [^.]+)?)\. (?:then )?((?:you may )?(?:return|put) )(?:it|them|each of them|that card|those cards|the chosen cards?) (.+)$/.exec(s);
+    if (c) { rd.chooseStep = true; s = c[2] + c[1].replace(/ in (your graveyard|graveyards|a graveyard|an opponent'?s graveyard)/, ' from $1') + ' ' + c[3]; } }
+  // "then choose an opponent. That player returns a card from their graveyard to their hand" (Skullwinder): the opponent is
+  // chosen as it resolves, not targeted
+  s = s.replace(/^(?:then )?choose an opponent\. (?=that player )/, () => { rd.chooseOpp = true; return ''; });
+  // "starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been
+  // chosen. Return each card chosen this way …" (Rejoin the Fight): the opponents choose, one card each
+  { const r = /^(?:then )?starting with the next opponent in turn order, each opponent chooses an? (.+?) in your graveyard that hasn'?t been chosen\. return each card chosen this way (.+)$/.exec(s);
+    if (r) { rd.oppChoose = true; s = 'return each ' + r[1] + ' from your graveyard ' + r[2]; } }
+  s = s.replace(/^then (?=you |each |that )/, '');
+  // the subject: "each player returns …", "that player returns …", "you return …"
+  s = s.replace(/^(each player|that player|target player|each opponent|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w.replace(' ', '_'); return ''; });
+  s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
+  const m = SENTENCE.exec(s);
+  if (!m) return 'no return sentence';
+  if (m[1]) rd.may = true;
+  let rest = m[2];
+  // "return from your graveyard to the battlefield any number of target creature cards …" (the object last)
+  { const r = /^from (your|a|all) graveyards? (to|onto) the battlefield (.+)$/.exec(rest); if (r) rest = r[3] + ' from ' + (r[1] === 'your' ? 'your graveyard' : 'a graveyard') + ' to the battlefield'; }
+  { const r = /^(to your hand|to the battlefield|onto the battlefield)((?: tapped| under your control)*) (.+?)( (?:from|in) (?:your graveyard|all graveyards|a graveyard|graveyards))?$/.exec(rest);
+    if (r && !/^(?:tapped|under|at the|with|attached|instead)\b/.test(r[3])) rest = r[3] + (r[4] || '') + ' ' + (r[1] === 'onto the battlefield' ? 'to the battlefield' : r[1]) + r[2]; }
+  // "shuffle your graveyard into your library"
+  if (/^(?:your|their) graveyards? into (?:your|their) library$/.test(rest)) { rd.obj = 'whole_gy'; rd.toWords = 'shuffle'; return null; }
+  // split "<object> [from <zone>] <dest> <mods>"
+  const z = /\s(from|in|exiled with) (?:your|a|all|an opponent'?s|target opponent'?s|that player'?s|target player'?s|each player'?s|their|graveyards|any)[a-z' ]*?(?:graveyards?|exile)(?=\s|$)/.exec(rest);
+  let dIdx = -1, dKind = null, dLen = 0;
+  for (const [re, k] of DEST) {
+    const re2 = new RegExp('\\s' + re.source.slice(1));
+    const dm = re2.exec(rest);
+    if (dm && (dIdx < 0 || dm.index < dIdx)) { dIdx = dm.index; dKind = k; dLen = dm[0].length; }
+  }
+  if (dIdx < 0) return 'no destination';
+  rd.toWords = dKind;
+  let obj = rest.slice(0, z && z.index < dIdx ? z.index : dIdx).trim();
+  if (z && z.index < dIdx) rd.fromWords = rest.slice(z.index, dIdx).trim();
+  rd.toOwner = /^\s(?:to|into|on top of|on the bottom of|in) (?:its owner'?s|their owner'?s|their owners'|their|that player'?s)\b/.test(rest.slice(dIdx, dIdx + dLen + 1));
+  let after = rest.slice(dIdx + dLen).trim();
+  // "under your control" can sit before the destination too ("put it under your control onto …" is rare; skip)
+  obj = obj.replace(/\s+under your control$/, () => { rd.control = 'you'; return ''; });
+  if (!objectOf(rd, obj)) return 'object: ' + obj;
+  after = eatMods(rd, after);
+  if (after) return 'after: ' + after;
+  return null;
+}
+
+function classify(e, rd, w, at, def, a) {
+  const to = e.zone_to === 'battlefield' ? 'battlefield' : e.zone_to === 'library' ? 'library' : e.zone_to === 'hand' ? 'hand' : e.zone_to || (e.op === 'reanimate' ? 'battlefield' : 'hand');
+  rd.to = to; rd.from = 'you'; rd.control = null; rd.n = 1;
+  const f = (e.target && e.target.object) || {};
+  const ft = lc(f.text);
+
+  // ── forms decided by what the sentence refers to ──
+  if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; return; }
+  if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }
+  if (/^the top creature card of your graveyard$/.test(ft) || /\bthe top creature card of your graveyard\b/.test(w)) { rd.form = 'top'; eatSimple(rd, w); return; }
+  if (e.zone_from === 'exile' && /\bleaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(at)) { rd.form = 'linked'; return; }
+  // Angel of Serenity: "When this creature leaves the battlefield, return the exiled cards to their owners' hands" (607.2a)
+  if (e.zone_from === 'exile' && /\bleaves the battlefield, return the exiled cards? to (?:their|its) owners?'?s?'? hands?\b/.test(at)) { rd.form = 'linked'; rd.to = 'hand'; return; }
+  if (e.zone_from === 'exile' && /^(?:it|that card)$/.test(ft) && /\bis put into exile, return that card to the battlefield under your control\b/.test(at)) { rd.form = 'ghostform'; rd.control = 'you'; return; }
+  if (e.zone_from === 'library' && /\brevealed this way\b/.test(w)) { rd.form = 'revealed'; rd.all = /^(?:put|return) (?:each|all)\b/.test(w) || !!f.all; rd.tapped = /\btapped\b/.test(w); return; }
+  if (/^target player shuffles (?:their|his or her) graveyard into their library$|^(?:each player|you) shuffles? (?:their|your) graveyard into (?:their|your) library$/.test(w)) { rd.form = 'shuffle_gy'; rd.to = 'shuffle'; rd.who = /^target player/.test(w) ? 'target_player' : /^each/.test(w) ? 'each_player' : 'you'; return; }
+  // the Ixalan Gods: from its own dies trigger, the card that died comes back with its back face up
+  if (e.op === 'reanimate' && a && a.kind === 'triggered' && /^return it to the battlefield tapped(?: and transformed)?(?: under its owner'?s control)?$/.test(w) && /\breturn it to the battlefield tapped and transformed under its owner'?s control\b/.test(at)) { rd.form = 'god'; rd.tapped = true; rd.transformed = true; rd.control = 'owner'; return; }
+
+  if (!w && /^(?:it|that card|that creature)$/.test(ft)) { rd.form = 'evt'; rd.noWords = true; return; }
+  // the effect of a keyword's reminder text ("Unearth {5}{B}{B}{B} (… Return this card from your graveyard to the battlefield …)"):
+  // the keyword does it (Game: unearth), not this op
+  if (!w && a && def && def.keywords && def.keywords.has && ['unearth', 'dredge'].some(k => new RegExp('^' + k + '\\b').test(lc(a.text)) && def.keywords.has(k))) { rd.form = 'keyword'; return; }
+  const why = grammar(rd, w);
+  if (rd.toWords && rd.toWords !== 'shuffle' && rd.toWords !== 'bottom' && rd.toWords !== to && !(to === 'library' && rd.toWords === 'library')) {
+    // the words say where it goes; the data's zone_to disagrees (a misfiled hand/battlefield): the words win
+    rd.to = rd.toWords;
+  } else if (rd.toWords === 'bottom' || rd.toWords === 'shuffle') rd.to = rd.toWords;
+  rd.from = rd.fromWords ? fromOf(rd.fromWords, e) : fromOf(w, e);
+  if ((rd.who === 'each_player' || rd.who === 'each_opponent') && /\btheir graveyard\b/.test(w)) rd.from = 'own';
+  if (!rd.control && rd.to === 'battlefield') rd.control = rd.obj === 'pick' || rd.obj === 'aura' || rd.obj === 'top' ? 'you' : null;
+
+  // "It's an enchantment. (It's not a creature.)" (the Enduring cycle)
+  if (/\bit'?s not a creature\b|\bit'?s an enchantment\b/.test(w + ' ' + at)) rd.enchantment = true;
+  // "That creature is a black Zombie in addition to its other colors and types" (Dread Slaver, Grave Betrayal)
+  { const m = /\b(?:that creature|it) is an? (white|blue|black|red|green) ([a-z]+) in addition to its other colou?rs and types\b/.exec(at); if (m) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
+  if (/\bface down\b[^.]*\.\s*it'?s an? forest land\b/.test(w + '. ' + at)) rd.faceDownForest = true;
+  if (/\bif it was a creature\b/.test(at)) rd.wasCreature = true;
+  // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Whip of Erebos, Gruesome Encore, Dreams
+  // of the Dead): a replacement on the object this returned, for as long as it stays (the op after it that carries those words
+  // is this, not one of its own)
+  if (rd.to === 'battlefield' && /\bif (?:it|that creature|the creature|that card) would leave the battlefield, exile it instead\b/.test(at)) {
+    rd.leaveExile = true;
+    for (const x of listOf(a && a.effects, [])) {
+      if (x === e || (x.op !== 'exile' && x.op !== 'restriction')) continue;
+      const xw = lc(x.text) + ' ' + lc(x.condition && x.condition.text);
+      if (/\bwould leave the battlefield\b/.test(xw) || /^exile it instead of putting it anywhere else\b/.test(lc(x.text))) x.rdBy = 'reanimate';
+    }
+  }
+  // "…to the battlefield. Put a +1/+1 counter on each of those creatures." (Smile at Death): the put_counter after it lands on
+  // what this returned, after it entered (not "enters with")
+  if (rd.to === 'battlefield' && /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.test(at)) rd.thenCounters = /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.exec(at)[1];
+
+  if (!why && rd.perEach) rd.n = null;
+  if (!why && rd.condWords && !e.condition && !(PARENT.get(e) && PARENT.get(e).condition) && !(a && (a.condition || (a.trigger && a.trigger.condition)))) rd.form = 'unread', rd.unread = 'a condition the data does not hold: ' + rd.condWords;
+  if (rd.form === 'unread') return;
+  if (why) {
+    // the data cut a clause off the sentence ("then return it", "tapped", "under your control") and the ability's sentence
+    // is the reading: a fragment's own words are not the sentence
+    rd.form = 'unread'; rd.unread = why + ' | ' + w.slice(0, 120);
+    return;
+  }
+
+  // ── which form ──
+  const anaph = rd.obj === 'that';
+  if (rd.obj === 'self' || (f.or_self && !f.types && !f.sub && !f.text && rd.obj !== 'that')) {
+    rd.form = 'self';
+    return;
+  }
+  if (rd.obj === 'aura') { rd.form = 'aura'; rd.from = 'any'; return; }
+  if (rd.obj === 'top') { rd.form = 'top'; return; }
+  if (rd.obj === 'chosen') { if (f.types || f.sub || e.target && e.target.n_targets) { rd.form = 'pick'; rd.targeted = true; rd.n = (e.target && e.target.n_targets) || null; } else rd.form = 'chosen'; return; }
+  if (rd.obj === 'whole_gy') { rd.form = 'shuffle_gy'; rd.to = 'shuffle'; rd.who = rd.who || 'you'; return; }
+  if (rd.oppChoose) { rd.form = 'opp_choose'; rd.control = 'you'; return; }
+  if (rd.chooseOpp && rd.who === 'that_player') { rd.form = 'opp_own'; rd.from = 'own'; return; }
+  // Mimic Vat: "return each other card exiled with this artifact to its owner's graveyard"
+  if (rd.obj === 'exiled' && rd.to === 'graveyard') { rd.form = 'exiled_other'; return; }
+  if (e.zone_from === 'exile' || rd.obj === 'exiled') {
+    rd.form = 'blink'; rd.mine = rd.control === 'you';
+    if (rd.control == null) rd.control = 'owner';
+    return;
+  }
+  if (rd.thisWay && rd.to === 'battlefield') { rd.form = 'this_way'; return; }
+  if (anaph) { rd.form = 'evt'; return; }
+  rd.form = 'pick';
+  if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }
+  if (rd.targeted && !rd.n && !rd.any) rd.n = null;
+}
+function eatSimple(rd, w) { if (/\btapped\b/.test(w)) rd.tapped = true; }
+
+// Every effect of these ops in an ability, matched to the ability's sentences in order (a text-less effect takes the next
+// sentence its neighbours did not claim).
+function walkAbility(a, def) {
+  const list = listOf(a.effects, []);
+  const ds = list.filter(e => OPS.has(e.op));
+  if (!ds.length) return;
+  const cl = clausesOf(a.text), used = new Set();
+  for (const e of ds) { const own = lc(e.text).replace(/\.$/, ''); if (!own || !RETURN_VERB.test(own)) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 24))); if (i >= 0) used.add(i); }
+  let k = 0;
+  for (const e of ds) {
+    const own = lc(e.text).replace(/\.$/, '');
+    let c = null;
+    if (!(RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own))) {
+      while (k < cl.length && used.has(k)) k++;
+      if (k < cl.length) { used.add(k); c = cl[k++]; } else if (cl.length) c = cl[cl.length - 1];
+      // a fragment ("tapped", "under your control"): the sentence that holds it
+      if (own && c && !c.includes(own)) { const j = cl.findIndex(x => x.includes(own)); if (j >= 0) c = cl[j]; }
+    }
+    read(e, a, def, c);
+  }
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+  // "Creature cards in graveyards and libraries can't enter the battlefield" (Grafdigger's Cage) / "Permanent cards in
+  // graveyards can't enter the battlefield" (Soulless Jailer): def.gyEnterLock = the card types it stops, while it is on the
+  // battlefield (Effects putBack reads it)
+  const lk = /(?:^|\n|\. )(creature|permanent|artifact|enchantment|land) cards in graveyards(?: and libraries)? can'?t enter the battlefield\b/i.exec(String(def.text || '').replace(/\([^)]*\)/g, ''));
+  def.gyEnterLock = lk ? lk[1].toLowerCase() : null;
+}
+
+/** At run time, an effect parse never saw (a copy, a granted ability): read its whole ability as parse would, then this one. */
+function readIn(e, a, def) {
+  if (a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) { try { walkAbility(a, def); } catch (_) { /* read alone below */ } }
+  return e.rd && e.rd.form && e.rd.key === keyOf(e, a) ? e.rd : read(e, a, def, null);
+}
+/** An Aura card's "Enchant <type>" as types any permanent of which it could enchant (303.4f, for an Aura put onto the
+ *  battlefield by a return): ['creature'], ['land'], ['artifact', 'creature']; null when the line is anything else. */
+function auraTypes(def) {
+  const en = String((def && def.keywords && def.keywords.get && def.keywords.get('enchant')) || '').trim().toLowerCase();
+  const T = '(?:creature|land|artifact|enchantment|planeswalker|permanent)';
+  return new RegExp('^' + T + '(?:,? or ' + T + ')*$').test(en) ? en.split(/,? or /) : null;
+}
+module.exports = { parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };

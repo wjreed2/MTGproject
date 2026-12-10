@@ -1,0 +1,2739 @@
+{
+ "part": "reanimate",
+ "rows": [
+  {
+   "card": "Dread Return",
+   "variation": "battlefield: your graveyard, one target",
+   "text": "Return target creature card from your graveyard to the battlefield. / Flashback—Sacrifice three creatures. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Dread Return"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "controls": {
+      "me:Serra Angel": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Karmic Guide",
+   "variation": "battlefield: your graveyard, one target (enters trigger)",
+   "text": "Flying, protection from black / Echo {3}{W}{W} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.) / When this creature enters, return target creature card from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Karmic Guide"
+    },
+    {
+     "fire": "me:Karmic Guide"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "controls": {
+      "me:Hill Giant": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unearth",
+   "variation": "battlefield: mana value N or less",
+   "text": "Return target creature card with mana value 3 or less from your graveyard to the battlefield. / Cycling {2} ({2}, Discard this card: Draw a card.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Unearth"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sevinne's Reclamation",
+   "variation": "battlefield: a permanent card, mana value N or less",
+   "text": "Return target permanent card with mana value 3 or less from your graveyard to the battlefield. If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. / Flashback {4}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Mind Stone",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Lightning Bolt",
+       "Hill Giant",
+       "Mind Stone"
+      ]
+     }
+    },
+    {
+     "cast": "me:Sevinne's Reclamation"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "battlefield",
+      "me:Hill Giant": "graveyard",
+      "me:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sun Titan",
+   "variation": "battlefield: a permanent card, mana value N or less (enters / attacks)",
+   "text": "Vigilance / Whenever this creature enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Sol Ring",
+      "me:Lightning Bolt",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Lightning Bolt",
+       "Serra Angel",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "put": "me:Sun Titan"
+    },
+    {
+     "fire": "me:Sun Titan"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield",
+      "me:Lightning Bolt": "graveyard",
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Regrowth",
+   "variation": "hand: your graveyard, any card",
+   "text": "Return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Regrowth"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "hand",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eternal Witness",
+   "variation": "hand: your graveyard, enters trigger",
+   "text": "When this creature enters, you may return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Wrath of God"
+     ]
+    },
+    {
+     "put": "me:Eternal Witness"
+    },
+    {
+     "fire": "me:Eternal Witness"
+    },
+    {
+     "where": {
+      "me:Wrath of God": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gravedigger",
+   "variation": "hand: a creature card only",
+   "text": "When this creature enters, you may return target creature card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Gravedigger"
+    },
+    {
+     "fire": "me:Gravedigger"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unnatural Restoration",
+   "variation": "hand: a permanent card",
+   "text": "Return target permanent card from your graveyard to your hand. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt",
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Lightning Bolt",
+       "Mind Stone"
+      ]
+     }
+    },
+    {
+     "cast": "me:Unnatural Restoration"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "hand",
+      "me:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kolaghan's Command",
+   "variation": "hand: a creature card (a mode)",
+   "text": "Choose two — / • Return target creature card from your graveyard to your hand. / • Target player discards a card. / • Destroy target artifact. / • Kolaghan's Command deals 2 damage to any target.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Kolaghan's Command",
+     "modes": [
+      0,
+      3
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Academy Ruins",
+   "variation": "library top: an artifact card",
+   "text": "{T}: Add {C}. / {1}{U}, {T}: Put target artifact card from your graveyard on top of your library.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Sol Ring",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Academy Ruins"
+    },
+    {
+     "activate": "me:Academy Ruins",
+     "k": 0
+    },
+    {
+     "topIs": {
+      "me": "Sol Ring"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hall of Heliod's Generosity",
+   "variation": "library top: an enchantment card",
+   "text": "{T}: Add {C}. / {1}{W}, {T}: Put target enchantment card from your graveyard on top of your library.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Pacifism",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Hall of Heliod's Generosity"
+    },
+    {
+     "activate": "me:Hall of Heliod's Generosity",
+     "k": 0
+    },
+    {
+     "topIs": {
+      "me": "Pacifism"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Noxious Revival",
+   "variation": "library top: from any graveyard, its owner's library",
+   "text": "({G/P} can be paid with either {G} or 2 life.) / Put target card from a graveyard on top of its owner's library.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Noxious Revival"
+    },
+    {
+     "topIs": {
+      "op": "Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reanimate",
+   "variation": "battlefield: any graveyard, an opponent's card under your control",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Reanimate"
+    },
+    {
+     "controls": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reanimate",
+   "variation": "battlefield: any graveyard, your own card",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Reanimate"
+    },
+    {
+     "controls": {
+      "me:Hill Giant": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necromancy",
+   "variation": "battlefield: any graveyard, an opponent's card under your control (Aura)",
+   "text": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step. / When this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature's controller sacrifices it.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Necromancy"
+    },
+    {
+     "controls": {
+      "op:Hill Giant": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Animate Dead",
+   "variation": "battlefield: any graveyard (Aura, enchant creature card in a graveyard)",
+   "text": "Enchant creature card in a graveyard / When this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it. / Enchanted creature gets -1/-0.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Animate Dead"
+    },
+    {
+     "controls": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Macabre Mockery",
+   "variation": "battlefield: an opponent's graveyard only",
+   "text": "Put target creature card from an opponent's graveyard onto the battlefield under your control. It gets +2/+0 and gains haste until end of turn. Sacrifice it at the beginning of the next end step.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Macabre Mockery"
+    },
+    {
+     "controls": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Puppeteer Clique",
+   "variation": "battlefield: an opponent's graveyard, gains haste",
+   "text": "Flying / When this creature enters, put target creature card from an opponent's graveyard onto the battlefield under your control. It gains haste. At the beginning of your next end step, exile it. / Persist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "put": "me:Puppeteer Clique"
+    },
+    {
+     "fire": "me:Puppeteer Clique"
+    },
+    {
+     "controls": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rise of the Dark Realms",
+   "variation": "battlefield: all creature cards from all graveyards under your control",
+   "text": "Put all creature cards from all graveyards onto the battlefield under your control.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "op:Serra Angel",
+      "op:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Rise of the Dark Realms"
+    },
+    {
+     "controls": {
+      "me:Hill Giant": "me",
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exhume",
+   "variation": "battlefield: each player, their own graveyard, under their control",
+   "text": "Each player puts a creature card from their graveyard onto the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Exhume"
+    },
+    {
+     "controls": {
+      "me:Hill Giant": "me",
+      "op:Serra Angel": "op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feign Death",
+   "variation": "battlefield: its owner's control, tapped, with a +1/+1 counter (the dies trigger it grants)",
+   "text": "Until end of turn, target creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\"",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Feign Death",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "controls": {
+      "me:Hill Giant": "me"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "counterKind": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Smile at Death",
+   "variation": "battlefield: up to two, power N or less",
+   "text": "At the beginning of your upkeep, return up to two target creature cards with power 2 or less from your graveyard to the battlefield. Put a +1/+1 counter on each of those creatures.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Serra Angel",
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Llanowar Elves",
+       "Serra Angel",
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "put": "me:Smile at Death"
+    },
+    {
+     "fire": "me:Smile at Death",
+     "event": "upkeep"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Savannah Lions": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Savannah Lions": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reveillark",
+   "variation": "battlefield: up to two, power N or less (leaves trigger)",
+   "text": "Flying / When this creature leaves the battlefield, return up to two target creature cards with power 2 or less from your graveyard to the battlefield. / Evoke {5}{W} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "put": "me:Reveillark"
+    },
+    {
+     "pick": {
+      "me": [
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "fire": "me:Reveillark"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brought Back",
+   "variation": "battlefield: put there from the battlefield this turn, tapped",
+   "text": "Choose up to two target permanent cards in your graveyard that were put there from the battlefield this turn. Return them to the battlefield tapped.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "leave": "me:Mind Stone"
+    },
+    {
+     "cast": "me:Brought Back"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Mind Stone": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Samwise the Stouthearted",
+   "variation": "hand: put there from the battlefield this turn",
+   "text": "Flash / When Samwise enters, choose up to one target permanent card in your graveyard that was put there from the battlefield this turn. Return it to your hand. Then the Ring tempts you.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "leave": "me:Serra Angel"
+    },
+    {
+     "put": "me:Samwise the Stouthearted"
+    },
+    {
+     "fire": "me:Samwise the Stouthearted"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Faith's Reward",
+   "variation": "battlefield: all, put there from the battlefield this turn",
+   "text": "Return to the battlefield all permanent cards in your graveyard that were put there from the battlefield this turn.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "leave": "me:Serra Angel"
+    },
+    {
+     "leave": "me:Mind Stone"
+    },
+    {
+     "cast": "me:Faith's Reward"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield",
+      "me:Mind Stone": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Life from the Loam",
+   "variation": "hand: up to three",
+   "text": "Return up to three target land cards from your graveyard to your hand. / Dredge 3 (If you would draw a card, you may mill three cards instead. If you do, return this card from your graveyard to your hand.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Island",
+      "me:Swamp",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Life from the Loam"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "me:graveyard": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Restless Dreams",
+   "variation": "hand: X target cards",
+   "text": "As an additional cost to cast this spell, discard X cards. / Return X target creature cards from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Restless Dreams",
+     "x": 2
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Splendid Reclamation",
+   "variation": "battlefield: all land cards, tapped",
+   "text": "Return all land cards from your graveyard to the battlefield tapped.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Island",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Splendid Reclamation"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Forest": true,
+      "me:Island": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aftermath Analyst",
+   "variation": "battlefield: all land cards, tapped (activated)",
+   "text": "When this creature enters, mill three cards. (Put the top three cards of your library into your graveyard.) / {3}{G}, Sacrifice this creature: Return all land cards from your graveyard to the battlefield tapped.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Swamp"
+     ]
+    },
+    {
+     "put": "me:Aftermath Analyst"
+    },
+    {
+     "activate": "me:Aftermath Analyst",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Swamp": "battlefield"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Forest": true,
+      "me:Swamp": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Replenish",
+   "variation": "battlefield: all enchantment cards; an Aura with nothing to enchant stays (303.4f)",
+   "text": "Return all enchantment cards from your graveyard to the battlefield. (Auras with nothing to enchant remain in your graveyard.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Holy Strength",
+      "me:Smile at Death"
+     ]
+    },
+    {
+     "cast": "me:Replenish"
+    },
+    {
+     "where": {
+      "me:Smile at Death": "battlefield",
+      "me:Holy Strength": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reassembling Skeleton",
+   "variation": "battlefield: this card, tapped (from the graveyard)",
+   "text": "{1}{B}: Return this card from your graveyard to the battlefield tapped.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Reassembling Skeleton"
+     ]
+    },
+    {
+     "activateGy": "me:Reassembling Skeleton"
+    },
+    {
+     "where": {
+      "me:Reassembling Skeleton": "battlefield"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Reassembling Skeleton": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phoenix Chick",
+   "variation": "battlefield: this card, tapped and attacking, with a +1/+1 counter",
+   "text": "Flying, haste / This creature can't block. / Whenever you attack with three or more creatures, you may pay {R}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking with a +1/+1 counter on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Phoenix Chick"
+     ]
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "attackWith": [
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "fireGy": "me:Phoenix Chick",
+     "event": "attack",
+     "pool": 3
+    },
+    {
+     "where": {
+      "me:Phoenix Chick": "battlefield"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Phoenix Chick": true
+     }
+    },
+    {
+     "attackingIs": {
+      "me:Phoenix Chick": true
+     }
+    },
+    {
+     "counterKind": {
+      "me:Phoenix Chick": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Warcry Phoenix",
+   "variation": "battlefield: this card, tapped and attacking",
+   "text": "Flying, haste / Whenever you attack with three or more creatures, you may pay {2}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Warcry Phoenix"
+     ]
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "attackWith": [
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "fireGy": "me:Warcry Phoenix",
+     "event": "attack",
+     "pool": 4
+    },
+    {
+     "where": {
+      "me:Warcry Phoenix": "battlefield"
+     }
+    },
+    {
+     "attackingIs": {
+      "me:Warcry Phoenix": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Persistent Marshstalker",
+   "variation": "battlefield: this card, tapped and attacking",
+   "text": "This creature gets +1/+0 for each other Rat you control. / Threshold — Whenever you attack with one or more Rats, if there are seven or more cards in your graveyard, you may pay {2}{B}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Persistent Marshstalker",
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "me:Llanowar Elves",
+      "me:Lightning Bolt",
+      "me:Savannah Lions",
+      "me:Gravedigger"
+     ]
+    },
+    {
+     "put": "me:Typhoid Rats"
+    },
+    {
+     "attackWith": [
+      "me:Typhoid Rats"
+     ]
+    },
+    {
+     "fireGy": "me:Persistent Marshstalker",
+     "event": "attack",
+     "pool": 3
+    },
+    {
+     "where": {
+      "me:Persistent Marshstalker": "battlefield"
+     }
+    },
+    {
+     "attackingIs": {
+      "me:Persistent Marshstalker": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Alesha, Who Smiles at Death",
+   "variation": "battlefield: power N or less, tapped and attacking",
+   "text": "First strike / Whenever Alesha attacks, you may pay {W/B}{W/B}. If you do, return target creature card with power 2 or less from your graveyard to the battlefield tapped and attacking.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "put": "me:Alesha, Who Smiles at Death"
+    },
+    {
+     "attackWith": [
+      "me:Alesha, Who Smiles at Death"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "fire": "me:Alesha, Who Smiles at Death",
+     "event": "attack",
+     "pool": 3
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "attackingIs": {
+      "me:Llanowar Elves": true
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Llanowar Elves": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rite of the Moth",
+   "variation": "battlefield: with a finality counter",
+   "text": "Return target creature card from your graveyard to the battlefield with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.) / Flashback {3}{W}{W}{B} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Rite of the Moth"
+    },
+    {
+     "counterKind": {
+      "me:Hill Giant": {
+       "finality": 1
+      }
+     }
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Persist",
+   "variation": "battlefield: nonlegendary, with a -1/-1 counter",
+   "text": "Return target nonlegendary creature card from your graveyard to the battlefield with a -1/-1 counter on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Persist"
+    },
+    {
+     "counterKind": {
+      "me:Serra Angel": {
+       "-1/-1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Whip of Erebos",
+   "variation": "rider: gains haste, exiled at the next end step, exiled if it would leave",
+   "text": "Creatures you control have lifelink. / {2}{B}{B}, {T}: Return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Whip of Erebos"
+    },
+    {
+     "activate": "me:Whip of Erebos",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "hasteIs": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Whip of Erebos",
+   "variation": "rider: if it would leave the battlefield, exile it instead",
+   "text": "Creatures you control have lifelink. / {2}{B}{B}, {T}: Return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Whip of Erebos"
+    },
+    {
+     "activate": "me:Whip of Erebos",
+     "k": 0
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shallow Grave",
+   "variation": "rider: the top creature card, gains haste, exiled at the next end step",
+   "text": "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Shallow Grave"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "hasteIs": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Postmortem Lunge",
+   "variation": "rider: gains haste, exiled at the next end step",
+   "text": "({B/P} can be paid with either {B} or 2 life.) / Return target creature card with mana value X from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Postmortem Lunge",
+     "x": 4
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "hasteIs": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goryo's Vengeance",
+   "variation": "rider: legendary only, gains haste, exiled at the next end step",
+   "text": "Return target legendary creature card from your graveyard to the battlefield. That creature gains haste. Exile it at the beginning of the next end step. / Splice onto Arcane {2}{B} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Alesha, Who Smiles at Death"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Alesha, Who Smiles at Death"
+      ]
+     }
+    },
+    {
+     "cast": "me:Goryo's Vengeance"
+    },
+    {
+     "where": {
+      "me:Alesha, Who Smiles at Death": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Alesha, Who Smiles at Death": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gruesome Encore",
+   "variation": "rider: an opponent's creature under your control; exiled if it would leave",
+   "text": "Put target creature card from an opponent's graveyard onto the battlefield under your control. It gains haste. Exile it at the beginning of the next end step. If that creature would leave the battlefield, exile it instead of putting it anywhere else.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Gruesome Encore"
+    },
+    {
+     "controls": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dreams of the Dead",
+   "variation": "rider: exiled if it would leave (activated)",
+   "text": "{1}{U}: Return target white or black creature card from your graveyard to the battlefield. That creature gains \"Cumulative upkeep {2}.\" If the creature would leave the battlefield, exile it instead of putting it anywhere else. (At the beginning of its controller's upkeep, that player puts an age counter on it, then sacrifices it unless they pay its upkeep cost for each age counter on it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "put": "me:Dreams of the Dead"
+    },
+    {
+     "activate": "me:Dreams of the Dead",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Savannah Lions": "battlefield"
+     }
+    },
+    {
+     "leave": "me:Savannah Lions"
+    },
+    {
+     "where": {
+      "me:Savannah Lions": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dread Slaver",
+   "variation": "rider: a black Zombie in addition, under your control",
+   "text": "Whenever a creature dealt damage by this creature this turn dies, return it to the battlefield under your control. That creature is a black Zombie in addition to its other colors and types.",
+   "steps": [
+    {
+     "put": "me:Dread Slaver"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "damageFrom": {
+      "src": "me:Dread Slaver",
+      "to": "op:Hill Giant",
+      "n": 3
+     }
+    },
+    {
+     "controls": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "colourIs": {
+      "op:Hill Giant": [
+       "B",
+       "R"
+      ]
+     }
+    },
+    {
+     "subIs": {
+      "op:Hill Giant": "zombie"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Death's Majesty",
+   "variation": "rider: a black Zombie in addition (loyalty)",
+   "text": "+1: Create a 2/2 black Zombie creature token. Mill two cards. / −3: Return target creature card from your graveyard to the battlefield. That creature is a black Zombie in addition to its other colors and types. / −7: Destroy all non-Zombie creatures.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "put": "me:Liliana, Death's Majesty",
+     "counters": {
+      "loyalty": 5
+     }
+    },
+    {
+     "activate": "me:Liliana, Death's Majesty",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "colourIs": {
+      "me:Serra Angel": [
+       "B",
+       "W"
+      ]
+     }
+    },
+    {
+     "subIs": {
+      "me:Serra Angel": "zombie"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grave Betrayal",
+   "variation": "rider: a black Zombie in addition, with a +1/+1 counter, at the next end step",
+   "text": "Whenever a creature you don't control dies, return it to the battlefield under your control with an additional +1/+1 counter on it at the beginning of the next end step. That creature is a black Zombie in addition to its other colors and types.",
+   "steps": [
+    {
+     "put": "me:Grave Betrayal"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "leave": "op:Serra Angel"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "controls": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "colourIs": {
+      "op:Serra Angel": [
+       "B",
+       "W"
+      ]
+     }
+    },
+    {
+     "subIs": {
+      "op:Serra Angel": "zombie"
+     }
+    },
+    {
+     "counterKind": {
+      "op:Serra Angel": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Retether",
+   "variation": "Aura: returned attached to a creature; one with nothing to enchant stays",
+   "text": "Return each Aura card from your graveyard to the battlefield. Only creatures can be enchanted this way. (Aura cards that can't enchant a creature on the battlefield remain in your graveyard.)",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "me:Holy Strength",
+      "me:Pacifism"
+     ]
+    },
+    {
+     "cast": "me:Retether"
+    },
+    {
+     "attachedTo": {
+      "me:Holy Strength": "me:Hill Giant",
+      "me:Pacifism": "me:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Retether",
+   "variation": "Aura: no creature to enchant, it stays in the graveyard",
+   "text": "Return each Aura card from your graveyard to the battlefield. Only creatures can be enchanted this way. (Aura cards that can't enchant a creature on the battlefield remain in your graveyard.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Holy Strength"
+     ]
+    },
+    {
+     "cast": "me:Retether"
+    },
+    {
+     "where": {
+      "me:Holy Strength": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sun Titan",
+   "variation": "Aura: returned attached to something legal",
+   "text": "Vigilance / Whenever this creature enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "me:Rancor"
+     ]
+    },
+    {
+     "put": "me:Sun Titan"
+    },
+    {
+     "fire": "me:Sun Titan"
+    },
+    {
+     "attachedTo": {
+      "me:Rancor": "me:Sun Titan"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodghast",
+   "variation": "this card: from your graveyard (landfall)",
+   "text": "This creature can't block. / This creature has haste as long as an opponent has 10 or less life. / Landfall — Whenever a land you control enters, you may return this card from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Bloodghast"
+     ]
+    },
+    {
+     "fireGy": "me:Bloodghast",
+     "event": "landfall",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Bloodghast": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Earthquake Dragon",
+   "variation": "this card: to hand from your graveyard (activated)",
+   "text": "This spell costs {X} less to cast, where X is the total mana value of Dragons you control. / Flying, trample / {2}{G}, Sacrifice a land: Return this card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Earthquake Dragon"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "mark": [
+      "me:battlefield"
+     ]
+    },
+    {
+     "activateGy": "me:Earthquake Dragon",
+     "sacrifice": "me:Forest"
+    },
+    {
+     "where": {
+      "me:Earthquake Dragon": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:battlefield": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nether Shadow",
+   "variation": "if this card is in your graveyard: three creature cards above it",
+   "text": "Haste / At the beginning of your upkeep, if this card is in your graveyard with three or more creature cards above it, you may put this card onto the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Nether Shadow",
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "fireGy": "me:Nether Shadow",
+     "event": "upkeep"
+    },
+    {
+     "where": {
+      "me:Nether Shadow": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nether Shadow",
+   "variation": "if this card is in your graveyard: not with fewer than three above it",
+   "text": "Haste / At the beginning of your upkeep, if this card is in your graveyard with three or more creature cards above it, you may put this card onto the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Nether Shadow",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "fireGy": "me:Nether Shadow",
+     "event": "upkeep"
+    },
+    {
+     "where": {
+      "me:Nether Shadow": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ichorid",
+   "variation": "if this card is in your graveyard: an opponent... you may exile a black creature card",
+   "text": "Haste / At the beginning of the end step, sacrifice this creature. / At the beginning of your upkeep, if this card is in your graveyard, you may exile a black creature card other than this card from your graveyard. If you do, return this card to the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Ichorid",
+      "me:Dread Slaver"
+     ]
+    },
+    {
+     "fireGy": "me:Ichorid",
+     "event": "upkeep"
+    },
+    {
+     "where": {
+      "me:Ichorid": "battlefield",
+      "me:Dread Slaver": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dread Return",
+   "variation": "gone: the target left the graveyard before resolution",
+   "text": "Return target creature card from your graveyard to the battlefield. / Flashback—Sacrifice three creatures. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Dread Return",
+     "hold": true
+    },
+    {
+     "moveNow": {
+      "me:Serra Angel": "exile"
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Serra Angel": "exile",
+      "me:Dread Return": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Regrowth",
+   "variation": "gone: the target left the graveyard before resolution",
+   "text": "Return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Regrowth",
+     "hold": true
+    },
+    {
+     "moveNow": {
+      "me:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reanimate",
+   "variation": "gone: the target left the graveyard before resolution (no life lost)",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Reanimate",
+     "hold": true
+    },
+    {
+     "moveNow": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dread Return",
+   "variation": "enters: the returned creature's enters trigger fires (Mulldrifter draws two)",
+   "text": "Return target creature card from your graveyard to the battlefield. / Flashback—Sacrifice three creatures. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Mulldrifter"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Dread Return"
+    },
+    {
+     "where": {
+      "me:Mulldrifter": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reanimate",
+   "variation": "enters: the returned creature's enters trigger fires (Eternal Witness)",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Eternal Witness",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Reanimate"
+    },
+    {
+     "where": {
+      "me:Eternal Witness": "battlefield",
+      "me:Lightning Bolt": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Karmic Guide",
+   "variation": "enters: the returned creature's enters trigger fires (Gravedigger)",
+   "text": "Flying, protection from black / Echo {3}{W}{W} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.) / When this creature enters, return target creature card from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Gravedigger",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Gravedigger",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Karmic Guide"
+    },
+    {
+     "fire": "me:Karmic Guide"
+    },
+    {
+     "where": {
+      "me:Gravedigger": "battlefield",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reanimate",
+   "variation": "lock: Grafdigger's Cage, creature cards in graveyards can't enter the battlefield",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "put": "op:Grafdigger's Cage"
+    },
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Reanimate"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dread Return",
+   "variation": "lock: Soulless Jailer, permanent cards in graveyards can't enter the battlefield",
+   "text": "Return target creature card from your graveyard to the battlefield. / Flashback—Sacrifice three creatures. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "steps": [
+    {
+     "put": "op:Soulless Jailer"
+    },
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Dread Return"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Regrowth",
+   "variation": "lock: Grafdigger's Cage does not stop a return to the hand",
+   "text": "Return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "put": "op:Grafdigger's Cage"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Regrowth"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feign Death",
+   "variation": "lock: Rest in Peace, the creature is exiled instead and does not return",
+   "text": "Until end of turn, target creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\"",
+   "steps": [
+    {
+     "put": "op:Rest in Peace"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Feign Death",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unearth",
+   "variation": "lock: Leyline of the Void, an opponent's card is exiled instead, nothing to return",
+   "text": "Return target creature card with mana value 3 or less from your graveyard to the battlefield. / Cycling {2} ({2}, Discard this card: Draw a card.)",
+   "steps": [
+    {
+     "put": "op:Leyline of the Void"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "blink: returns under its owner's control, enters trigger fires",
+   "text": "Exile target creature you control, then return it to the battlefield under its owner's control. / Rebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+   "steps": [
+    {
+     "put": "me:Mulldrifter"
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Ephemerate",
+     "aim": "me:Mulldrifter"
+    },
+    {
+     "where": {
+      "me:Mulldrifter": "battlefield",
+      "me:Ephemerate": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cloudshift",
+   "variation": "blink: returns under your control",
+   "text": "Exile target creature you control, then return that card to the battlefield under your control.",
+   "steps": [
+    {
+     "put": "me:Eternal Witness"
+    },
+    {
+     "graveyard": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Cloudshift",
+     "aim": "me:Eternal Witness"
+    },
+    {
+     "where": {
+      "me:Eternal Witness": "battlefield",
+      "me:Lightning Bolt": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flickerwisp",
+   "variation": "blink: an opponent's permanent back to its owner at the next end step",
+   "text": "Flying / When this creature enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Flickerwisp",
+     "quietPut": true
+    },
+    {
+     "fire": "me:Flickerwisp",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "controls": {
+      "op:Serra Angel": "op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Living Death",
+   "variation": "each player: their own exiled creature cards",
+   "text": "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Living Death"
+    },
+    {
+     "controls": {
+      "me:Hill Giant": "me",
+      "op:Serra Angel": "op"
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Enduring Curiosity",
+   "variation": "its owner's control, an enchantment, not a creature",
+   "text": "Flash / Whenever a creature you control deals combat damage to a player, draw a card. / When Enduring Curiosity dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)",
+   "steps": [
+    {
+     "put": "me:Enduring Curiosity"
+    },
+    {
+     "leave": "me:Enduring Curiosity"
+    },
+    {
+     "where": {
+      "me:Enduring Curiosity": "battlefield"
+     }
+    },
+    {
+     "notCreature": {
+      "me:Enduring Curiosity": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ojer Taq, Deepest Foundation",
+   "variation": "tapped and transformed, under its owner's control",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Ojer Taq, Deepest Foundation"
+    },
+    {
+     "leave": "me:Ojer Taq, Deepest Foundation"
+    },
+    {
+     "where": {
+      "me:Ojer Taq, Deepest Foundation": "battlefield"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Ojer Taq, Deepest Foundation": true
+     }
+    },
+    {
+     "controls": {
+      "me:Ojer Taq, Deepest Foundation": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Corpse Dance",
+   "variation": "the top creature card of your graveyard",
+   "text": "Buyback {2} (You may pay an additional {2} as you cast this spell. If you do, put this card into your hand as it resolves.) / Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Serra Angel",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Corpse Dance"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Regrowth",
+   "variation": "person: chooses which card returns",
+   "text": "Return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Regrowth"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "cards": "Hill Giant",
+    "targets": "Hill Giant",
+    "stack": "Hill Giant"
+   }
+  },
+  {
+   "card": "Reanimate",
+   "variation": "person: chooses an opponent's card from any graveyard",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Reanimate"
+    },
+    {
+     "controls": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "cards": "Serra Angel",
+    "targets": "Serra Angel",
+    "stack": "Serra Angel"
+   }
+  },
+  {
+   "card": "Life from the Loam",
+   "variation": "person: chooses up to three (takes two)",
+   "text": "Return up to three target land cards from your graveyard to your hand. / Dredge 3 (If you would draw a card, you may mill three cards instead. If you do, return this card from your graveyard to your hand.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Life from the Loam"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:graveyard": "-1"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "cards": [
+     "Forest",
+     "Island"
+    ],
+    "targets": [
+     "Forest",
+     "Island"
+    ],
+    "stack": [
+     "Forest",
+     "Island"
+    ]
+   }
+  },
+  {
+   "card": "Angel of Serenity",
+   "variation": "hand: the exiled cards return to their owners' hands when it leaves",
+   "text": "Flying / When this creature enters, you may exile up to three other target creatures from the battlefield and/or creature cards from graveyards. / When this creature leaves the battlefield, return the exiled cards to their owners' hands.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Angel of Serenity"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Angel of Serenity"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "leave": "me:Angel of Serenity"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Monster Manual",
+   "variation": "hand: a creature card milled this way (adventure)",
+   "text": "",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Lightning Bolt",
+      "me:Forest",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "cast": "me:Monster Manual",
+     "mode": "back"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lively Dirge",
+   "variation": "battlefield: up to two, total mana value 4 or less (spree)",
+   "text": "Spree (Choose one or more additional costs.) / + {1} — Search your library for a card, put it into your graveyard, then shuffle. / + {2} — Return up to two creature cards with total mana value 4 or less from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Savannah Lions",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Llanowar Elves",
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "cast": "me:Lively Dirge",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Savannah Lions": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Multani, Yavimaya's Avatar",
+   "variation": "hand: this card from your graveyard (returning two lands is the cost)",
+   "text": "Reach, trample / Multani gets +1/+1 for each land you control and each land card in your graveyard. / {1}{G}, Return two lands you control to their owner's hand: Return this card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Multani, Yavimaya's Avatar"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "activateGy": "me:Multani, Yavimaya's Avatar"
+    },
+    {
+     "where": {
+      "me:Multani, Yavimaya's Avatar": "hand",
+      "me:Forest": "hand",
+      "me:Island": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gilraen, Dúnedain Protector",
+   "variation": "battlefield at the next end step, under its owner's control, with a vigilance and a lifelink counter",
+   "text": "{2}, {T}: Exile another target creature you control. You may return that card to the battlefield under its owner's control. If you don't, at the beginning of the next end step, return that card to the battlefield under its owner's control with a vigilance counter and a lifelink counter on it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Gilraen, Dúnedain Protector"
+    },
+    {
+     "activate": "me:Gilraen, Dúnedain Protector",
+     "k": 0,
+     "aim": "me:Hill Giant",
+     "mayNo": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Hill Giant": {
+       "vigilance": 1,
+       "lifelink": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mantle of the Ancients",
+   "variation": "battlefield: Auras and Equipment, attached to enchanted creature",
+   "text": "Enchant creature you control / When this Aura enters, return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature. / Enchanted creature gets +1/+1 for each Aura and Equipment attached to it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "me:Holy Strength",
+      "me:Bonesplitter"
+     ]
+    },
+    {
+     "put": "me:Mantle of the Ancients",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Mantle of the Ancients"
+    },
+    {
+     "attachedTo": {
+      "me:Holy Strength": "me:Hill Giant",
+      "me:Bonesplitter": "me:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The War in Heaven",
+   "variation": "battlefield: up to three, total mana value 8 or less, a necrodermis counter, artifacts in addition",
+   "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.) / I — You draw three cards and you lose 3 life. / II — Mill three cards. / III — Choose up to three target creature cards with total mana value 8 or less in your graveyard. Return each of them to the battlefield with a necrodermis counter on it. They're artifacts in addition to their other types.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Savannah Lions",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "put": "me:The War in Heaven",
+     "counters": {
+      "lore": 2
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Savannah Lions": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Hill Giant": {
+       "necrodermis": 1
+      }
+     }
+    },
+    {
+     "typeIs": {
+      "me:Hill Giant": "artifact"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skullwinder",
+   "variation": "hand: yours (target), then a chosen opponent returns one of theirs",
+   "text": "Deathtouch / When this creature enters, return target card from your graveyard to your hand, then choose an opponent. That player returns a card from their graveyard to their hand.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "put": "me:Skullwinder"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "op:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rejoin the Fight",
+   "variation": "battlefield: each opponent chooses a creature card in your graveyard",
+   "text": "Mill three cards. Then starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen. Return each card chosen this way to the battlefield under your control.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "cast": "me:Rejoin the Fight"
+    },
+    {
+     "controls": {
+      "me:Savannah Lions": "me"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Journey to Eternity",
+   "variation": "battlefield: enchanted creature returns, then this card transformed",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Journey to Eternity",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Journey to Eternity": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Harold and Bob, First Numens",
+   "variation": "battlefield: an Aura on a Forest you control, no other abilities",
+   "text": "Reach, vigilance / When Harold and Bob dies, if it was a creature, return it to the battlefield. It's an Aura enchantment with enchant Forest you control and \"Enchanted Forest has '{T}: Add three mana of any one color. You get two rad counters.'\" Harold and Bob loses all other abilities.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Harold and Bob, First Numens"
+    },
+    {
+     "leave": "me:Harold and Bob, First Numens"
+    },
+    {
+     "where": {
+      "me:Harold and Bob, First Numens": "battlefield"
+     }
+    },
+    {
+     "notCreature": {
+      "me:Harold and Bob, First Numens": true
+     }
+    },
+    {
+     "attachedTo": {
+      "me:Harold and Bob, First Numens": "me:Forest"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mimic Vat",
+   "variation": "graveyard: each other card exiled with it goes to its owner's graveyard",
+   "text": "Imprint — Whenever a nontoken creature dies, you may exile that card. If you do, return each other card exiled with this artifact to its owner's graveyard. / {3}, {T}: Create a token that's a copy of a card exiled with this artifact. It gains haste. Exile it at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Mimic Vat"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "leave": "me:Savannah Lions"
+    },
+    {
+     "where": {
+      "me:Savannah Lions": "exile",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lokhust Heavy Destroyer",
+   "variation": "unearth: the keyword returns it (its reminder text is not an effect of its own)",
+   "text": "Flying / Enmitic Exterminator — When this creature enters, each player sacrifices a creature of their choice. / Unearth {5}{B}{B}{B} ({5}{B}{B}{B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lokhust Heavy Destroyer"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

@@ -2631,7 +2631,7 @@ function makePilot(options) {
     chooseGift(g, obj, opts) {
       // A board wipe whose promised gift returns "a creature card put into your graveyard this way" (Starfall Invocation):
       // worth an opponent's card when a nontoken creature of ours with mana value 3 or more would die.
-      if (spellEffects(obj.def).some(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') && (e.sub || []).some(x => x.op === 'reanimate' && /put into your graveyard this way/i.test(x.text || ''))))
+      if (spellEffects(obj.def).some(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') && (e.sub || []).some(x => x.op === 'reanimate' && x.rd && x.rd.form === 'this_way' && x.rd.yours)))
         return g.bf.some(o => g.isCreature(o) && !o.isToken && (o.def.mv || 0) >= 3);
       const ce = counterEffect(obj.def), aim = opts && opts.aim;
       if (!ce || !aim || aim.kind !== 'spell' || !aim.obj) return false;
