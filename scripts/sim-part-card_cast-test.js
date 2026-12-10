@@ -155,7 +155,7 @@ function lockRow(tag, r) {
   }
 }
 
-// proof rows (card-lock-proven.json): r.card on my battlefield dies (destroyed); r.back: it returns as its back face.
+// proof rows (card-lock-proven.json: Aclazotz, Deepest Betrayal): r.card on my battlefield dies (destroyed); r.back: it returns as its back face.
 function diesRow(tag, r) {
   const S = scene(Object.assign({}, r, { me: [], opp: [] })), { t, g } = S;
   const o = S.put(g, r.card);
