@@ -3608,7 +3608,7 @@ const OPS = {
       libs = h && !h.eliminated ? [h] : [];
     } else if (rd.whose === 'controller') {
       const o = ctx.removed || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
-      const h = ctx.thatController || (o && o.home) || null;
+      const h = ctx.thatController || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
       if (ctx.phantom || !h) return false;
       libs = h.eliminated ? [] : [h];
     } else if (rd.whose === 'that') {
