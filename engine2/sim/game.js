@@ -13,7 +13,7 @@ const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 // every state change is narrated through `note()` — the seam a future tabletop UI or a
 // human pilot plugs into.
 
-const { parseCost, cloneCost, phyWay, planPayment, spentNeeds, costsFor } = require('./mana');
+const { parseCost, cloneCost, phyWay, twoWay, planPayment, spentNeeds, costsFor } = require('./mana');
 const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
 const RPC = require('./read/put_counter');
@@ -28,6 +28,7 @@ const GIFT = require('./gift');
 const COPIES = require('./copies');
 const BLANK = require('./blank');
 const PUMP = require('./read/pump');
+const RC = require('./read/cost');   // P32: cost lines and cost effects read once
 const ST = require('./state-triggers');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -493,7 +494,7 @@ class Game {
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
-    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
+    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '') && !(d.additional || []).some(ac => String(ac.text || '').trim() === String(r.text || '').trim())) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.
     { const r = RS.rdr(d); if (r.blockReq && !r.blockReqRead) this.skip(name, 'block requirement not modelled: ' + r.blockReq.slice(0, 80)); }
@@ -558,7 +559,7 @@ class Game {
         }
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
-        if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (scopeFromText(e.text || rec.a.text) || /this spell costs/i.test((e.text || '') + (rec.a.text || '')))) continue;
+        if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (RC.read(e, rec.a, d).scope === 'spells' || RC.read(e, rec.a, d).scope === 'self')) continue;
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
@@ -3637,7 +3638,7 @@ class Game {
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
-    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && ((this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni') && this.active(o, r))) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
     if (mode === 'exile' && obj.playFree) base = parseCost('');                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
@@ -3646,38 +3647,37 @@ class Game {
     let cut = 0;
     const pipCut = [];
     const ctx = { src: null };
+    // Reductions are read once (read/cost.js, e.rd): scope 'spells' (another permanent's, for the spells it names), 'self'
+    // ("this spell costs"), 'affinity' (the keyword below), 'ability' (Game#abilityCut / read/activated.js). An unread one
+    // is a gap, never a guess; one that is another way to cast or an ability's (Bolas's Citadel, Training Grounds) is
+    // left to that path.
     for (const src of this._refresh().statics) for (const rec of src.def.statics) for (const e of rec.a.effects || []) {
-      if (e.op !== 'cost_reduction' || /this spell costs|^affinity for /i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
+      if (e.op !== 'cost_reduction') continue;
+      const rd = RC.read(e, rec.a, src.def);
+      if (rd.scope && rd.scope !== 'spells') continue;
       if (!this.active(src, rec)) continue;
-      if (/abilities you activate|this ability costs|equip cost|rather than pay (its|the) mana cost|foretell/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // abilities (abilityCut, equip, channel) or another way to cast (Bolas's Citadel)
-      let filter = rec.a.applies_to || (e.target && e.target.object);
-      if (!filter) { const sc = scopeFromText(e.text || rec.a.text); if (sc) filter = sc.filter; }
-      if (e.condition) { ctx.src = src; const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + e.condition.text.slice(0, 80)); continue; } }
-      if (!filter) { this.skip(src.def.name, 'cost reduction with no readable scope'); continue; }
-      // "… cost {2} less to cast if you had another Angel enter the battlefield under your control this turn" (Starnheim Aspirant): the clause the extraction drops.
-      if (!e.condition) {
-        if (src.def._hadEnter === undefined) { const m = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec(src.def.text || ''); src.def._hadEnter = m ? m[1].toLowerCase() : null; }
-        const kin = src.def._hadEnter;
-        if (kin && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, kin))) continue;
-      }
-      if (!F.matches(this, filter, obj, src)) continue;
+      if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
+      if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
+      if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;
       // "…cost {U} less" / "{1}{U} less": the coloured part comes off the coloured requirement (601.2f), never the generic.
-      { const cs = cutSymbols(e, rec); if (cs) { if (/\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + (e.text || ''))) { this.skip(src.def.name, 'coloured cost reduction for each: ' + String(e.text || rec.a.text || '').slice(0, 120)); continue; } cut += cs.generic; pipCut.push(...cs.pips); continue; } }
+      if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
       let amt = e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
     }
     for (const rec of d.statics) for (const e of rec.a.effects || []) {
-      if (e.op !== 'cost_reduction' || !/this spell costs|^affinity for /i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
+      if (e.op !== 'cost_reduction') continue;
+      const rd = RC.read(e, rec.a, d);
+      if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
+      if (rd.unread) { this.skip(d.name, rd.unread); continue; }
       // "…if <condition>": only when the condition can be read and holds.
-      if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { const r = F.condition(this, e.condition, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + e.condition.text.slice(0, 80)); continue; } }
-      { const cs = cutSymbols(e, rec); if (cs) { if (/\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + (e.text || '') + ' ' + (rec.a.text || ''))) { this.skip(d.name, 'coloured cost reduction for each: ' + String(e.text || rec.a.text || '').slice(0, 120)); continue; } cut += cs.generic; pipCut.push(...cs.pips); continue; } }
+      if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
       let amt = F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
-      const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
-      if (per) amt *= +per[1];
-      cut += amt;
+      cut += amt * (rd.per || 1);
     }
     // Affinity for <something>: one less for each you control.
     if (d.keywords.has('affinity')) {
@@ -3799,6 +3799,9 @@ class Game {
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
+    // An evoke cost that is not mana ("Evoke—Exile a white card from your hand": read/cost.js) is paid by the seat that
+    // chooses what to exile (legal.js substInfo / pilot.js pitchCast): never cast for nothing.
+    if (mode === 'evoke' && this._pitchEvoke !== obj && d.alternative.some(a => a.name === 'evoke' && RC.alternative(a, d).kind !== 'mode')) return null;
     if (mode === 'bestow') {
       // Bestow: an Aura spell with enchant creature, so a creature of theirs to target (601.2c). Only a bestow cost that
       // is mana alone is read ("Bestow—{R}, Collect evidence 6" is not: never cast for it).
@@ -3837,6 +3840,7 @@ class Game {
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
+      if ((d.additional || []).some(ac => String(ac.text || '').trim() === String(r.text || '').trim())) continue;   // the data's copy of an additional cost line (read/cost.js pays it)
       if (ALL_TARGETS.test(r.text || '')) { if (!this.allTargetsLegal(obj)) return null; continue; }
       return null;
     }
@@ -3859,22 +3863,22 @@ class Game {
         }
         if (!grp.some(ac => this.addlPayable(ac, obj))) return null; continue;
       }
-      const ac = grp[0];
-      if (ac.kind === 'kicker' || /you may/i.test(ac.text || '') || /^gift\b/i.test(ac.text || '')) continue;   // gift: promised or not as it is cast
-      const n = ac.n || 1;
-      if (ac.kind === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj).length < n) return null; }
-      else if (ac.kind === 'discard') { if (this.you.hand.filter(o => o !== obj).length < n) return null; }
-      else if (ac.kind === 'pay_life') { if (this.you.life <= n) return null; }
-      else if (ac.kind === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
-      else if (/^spree\b/i.test(ac.text || '')) continue;                                          // the mode costs are added below
-      else if (/^buyback\b/i.test(ac.text || '')) continue;                                        // optional: paid below when the mana allows
-      else if (striveCost(d)) continue;                                                          // strive: paid below, per extra target
-      else if (revealCost(ac)) {                                                                  // "reveal a Dinosaur card from your hand [or pay {1}]"
+      const ac = grp[0], ard = RC.additional(ac, d);
+      // (read/cost.js: what is paid here; kicker, gift, spree, buyback, strive and the optional ones are paid on their own paths)
+      if (ard.pay === 'none' || ard.pay === 'group') continue;
+      const n = ard.n || ac.n || 1;
+      if (ard.pay === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj).length < n) return null; }
+      else if (ard.pay === 'exile_gy') { if (this.gyCostCands(ard, obj).length < n) return null; }
+      else if (ard.pay === 'return_hand') { if (this.returnCostCands(ard, obj).length < n) return null; }
+      else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj).length < n) return null; }
+      else if (ard.pay === 'pay_life') { if (this.you.life <= n) return null; }
+      else if (ard.pay === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
+      else if (ard.pay === 'reveal') {                                                              // "reveal a Dinosaur card from your hand [or pay {1}]"
         const rc = revealCost(ac);
         if (!this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
       }
-      else if (beholdCost(ac)) { if (!this.beholdPick(beholdCost(ac), obj)) return null; }       // "behold an Elf [and exile it]"
-      else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ac.text || ac.kind)); return null; }
+      else if (ard.pay === 'behold') { if (!this.beholdPick(beholdCost(ac), obj)) return null; }       // "behold an Elf [and exile it]"
+      else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ard.unread || ac.text || ac.kind)); return null; }
     }
     // Buyback (702.27), entwine (702.42), replicate (702.56): optional costs paid as it is cast (K2). The pilot decides
     // (pilot.wantsOptional); the person's seat is asked in the live driver (castIntent), from this info.
@@ -4026,10 +4030,21 @@ class Game {
     }
     if ((d.keywords.has('convoke') || this.spellKw(obj, 'convoke')) && cost.generic > 0) {
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
+      // (creatures of a colour the spell's coloured symbols need are kept for those, below)
+      const paysPip = o => cost.pips.some(p => String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
+      idle.sort((a, b) => (paysPip(a) ? 1 : 0) - (paysPip(b) ? 1 : 0));
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
+      // 702.51a: a creature tapped for convoke pays {1} or one mana of its colour; with the mana left short, coloured
+      // symbols too (each by an idle creature of that colour not already tapped for it).
+      if (!this.planPay(cost, obj)) for (let i = cost.pips.length - 1; i >= 0; i--) {
+        const p = cost.pips[i], c = idle.find(o => !convoke.includes(o) && String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
+        if (c) { convoke.push(c); cost.pips.splice(i, 1); if (this.planPay(cost, obj)) break; }
+      }
     }
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
     let plan = this.planPay(cost, obj);
+    // Twobrid ({2/W}): each symbol its colour or {2} (107.4e); the colour while it pays, else {2} for as many as it takes.
+    for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
     if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
@@ -4180,6 +4195,10 @@ class Game {
     }
     return true;
   }
+  /** Graveyard cards that may pay "exile a creature card from your graveyard" (read/cost.js rd.types). */
+  gyCostCands(rd, obj) { return this.you.graveyard.filter(o => o !== obj && (!rd.types || rd.types.some(t => o.def.types.has(t)))); }
+  /** Permanents of ours that may pay "return a land you control to its owner's hand" (Deprive). */
+  returnCostCands(rd, obj) { return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t))))); }
   /** Can one simple additional cost (sacrifice, discard, pay life, tap) be paid for `obj`? */
   addlPayable(ac, obj) {
     const n = ac.n || 1;
@@ -4364,17 +4383,20 @@ class Game {
         if (!ac) continue;
         this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
       }
-      if (ac.kind === 'kicker' || /you may/i.test(ac.text || '') || /^gift\b/i.test(ac.text || '')) continue;
-      const n = ac.n || 1;
-      if (ac.kind === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
-      else if (ac.kind === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj)) { this.discard(o); obj.discardedFor.push(o); } }
-      else if (ac.kind === 'pay_life') { if (ac.n != null) this.loseLife(n, { pay: true }); }   // "pay X life" (n null): paid as X below
-      else if (ac.kind === 'tap_untapped') { const tp = this.tapCostPicks(ac, obj).slice(0, n); for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); }
-      else if (revealCost(ac)) {
+      const ard = RC.additional(ac, d);
+      if (ard.pay === 'none') continue;
+      const n = ard.n || ac.n || 1;
+      if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
+      if (ard.pay === 'return_hand') { const cands = this.returnCostCands(ard, obj), pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0]; if (pick) { this.note(`    ${d.name}: returns ${pick.def.name} to hand as its additional cost`); this.move(pick, 'hand'); } continue; }
+      if (ard.pay === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
+      else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj)) { this.discard(o); obj.discardedFor.push(o); } }
+      else if (ard.pay === 'pay_life') { if (ac.n != null) this.loseLife(n, { pay: true }); }   // "pay X life" (n null): paid as X below
+      else if (ard.pay === 'tap_untapped') { const tp = this.tapCostPicks(ac, obj).slice(0, n); for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); }
+      else if (ard.pay === 'reveal') {
         const rc = revealCost(ac), shown = this.you.hand.filter(o => o !== obj && rc.ok(o)).sort((a, b) => (b.def.basePower || 0) - (a.def.basePower || 0))[0];
         if (shown) { obj.revealed = shown; this.note(`    reveals ${shown.def.name}`); }
       }
-      else if (beholdCost(ac)) {
+      else if (ard.pay === 'behold') {
         const bc = beholdCost(ac), pick = this.beholdPick(bc, obj);
         if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }
       }
@@ -6236,7 +6258,8 @@ const exertSettled = q => Object.assign({}, q, { rec: Object.assign({}, q.rec, {
 
 // Triggers whose timing lives in their condition text rather than their event.
 // Syr Konrad's other two halves: a creature card reaching any graveyard from off the battlefield, or leaving yours.
-const monolith = d => (d._monolith == null ? (d._monolith = /once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand/i.test(d.text || '')) : d._monolith);
+// Darksteel Monolith's "once each turn, … {0} rather than … for a colorless spell" (read/cost.js by 'monolith').
+const monolith = d => (d._monolith == null ? (d._monolith = (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, d).by === 'monolith'))) : d._monolith);
 const oathOfTeferi = d => (d._oath == null ? (d._oath = /activate the loyalty abilities of planeswalkers you control twice each turn/i.test(d.text || '')) : d._oath);
 // "reveal a colorless creature card from your hand", "reveal a Dinosaur card from your hand or pay {1}".
 const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -6605,39 +6628,8 @@ function morphOf(def) {
 // "As this creature is turned face up, …" (Hooded Hydra's five counters).
 function faceUpReplacement(rec) { return RR.read(rec, null).form === 'face_up'; }
 
-/** A cost reduction that names coloured mana ("costs {1}{U} less", mana "{U}"): { generic, pips }, else null. */
-function cutSymbols(e, rec) {
-  const m = /[WUBRGC]/i.test(String(e.mana || '').replace(/[{}\d\s]/g, '')) ? e.mana : (/\bcosts? ((?:\{[^}]+\})+) less\b/i.exec((e.text || '') + ' ' + ((rec && rec.a.text) || '')) || [])[1];
-  if (!m) return null;
-  const syms = (String(m).match(/\{([^}]+)\}/g) || []).map(x => x.slice(1, -1).toUpperCase());
-  const pips = syms.filter(x => /^[WUBRGC]$/.test(x));
-  if (!pips.length) return null;
-  return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
-}
-
-
 const OBJECT_EVENTS = new Set(['etb', 'dies', 'ltb', 'attack', 'block', 'becomes_blocked', 'unblocked', 'deal_combat_damage',
   'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed']);
-
-// "Creature spells of the chosen type cost {2} less to cast." → a filter for the spells it covers.
-const SPELL_TYPES = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land', 'battle'];
-function scopeFromText(text) {
-  const m = /^(.*?)\bspells?\b(.*?)\bcosts? \{?\d+\}? less/i.exec(String(text || ''));
-  if (!m) return null;
-  const types = [], sub = [], rest = [];
-  (m[1] + ' ' + m[2]).replace(/\byou cast\b/gi, ' ').split(/\s+/).filter(Boolean).forEach((w, i) => {
-    const l = w.toLowerCase().replace(/[^a-z'-]/g, '');
-    if (!l) return;
-    if (SPELL_TYPES.includes(l)) types.push(l);
-    else if (i > 0 && /^[A-Z]/.test(w) || (i === 0 && /^[A-Z]/.test(w) && !/^(the|each|all|every|spells?|noncreature|nonland|historic|legendary)$/i.test(l) && !SPELL_TYPES.includes(l))) sub.push(l);
-    else rest.push(l);
-  });
-  const filter = {};
-  if (types.length) filter.types = types;
-  if (sub.length) filter.sub = sub;
-  if (rest.join(' ').trim()) filter.text = rest.join(' ');
-  return { filter };
-}
 
 function summarise(names) {
   const m = new Map();
