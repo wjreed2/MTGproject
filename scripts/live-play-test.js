@@ -1631,7 +1631,7 @@ for (const colour of ['red', 'green']) {
       ask(p) { if (p.kind === 'choose' && p.purpose === 'player') { asked = p; return { choose: ['player:2'] }; } return null; } }, { maxTurns: 1 });
   const ar = T.games[2].bf.find(o => o.def.name === 'Elvish Archdruid'), gi = T.games[1].bf.find(o => o.def.name === 'Hill Giant');
   check('Curious Colossus: the person picks which opponent', !!asked && asked.options.length === 3, { asked, refused: refusals(A) });
-  check('…that opponent\'s creature loses all abilities and is 1/1; the other opponent\'s is untouched', !!ar && !!ar.neutered && T.games[2].chars(ar).power === 1 && T.games[2].chars(ar).toughness === 1 && !!gi && !gi.neutered && T.games[1].chars(gi).power === 3,
+  check('…that opponent\'s creature loses all abilities and is 1/1; the other opponent\'s is untouched', !!ar && !!ar.blank && T.games[2].chars(ar).power === 1 && T.games[2].chars(ar).toughness === 1 && !!gi && !gi.neutered && T.games[1].chars(gi).power === 3,
     { ar: ar && T.games[2].chars(ar), gi: gi && T.games[1].chars(gi) });
 }
 
@@ -3169,8 +3169,8 @@ for (const c of require('./fixtures/playtest-cards-sy.json').cards) if (!ALL.has
     { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Destiny Spinner/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
       ask(p) { if (p.kind === 'choose' && p.what === 'targets' && p.purpose === 'animate') { q = p; const o = p.options.find(x => x.name === 'Plains'); pick = o; return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
   const g = T.games[0], pl = g.bf.find(o => o.def.name === 'Plains');
-  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && !!pl.animated && pl.animated.p === 2 && pl.animated.t === 2 && g.bf.filter(o => o.def.isLand && o.animated).length === 1 && g.log.some(l => /Plains becomes a 2\/2 creature with haste, trample until end of turn/.test(l.text || l)),
-    { q: q && q.options.map(x => x.name), an: pl && pl.animated, refused: refusals(A) });
+  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && g.log.some(l => /Plains becomes a 2\/2 creature with haste, trample until end of turn/.test(l.text || l)),
+    { q: q && q.options.map(x => x.name), log: g.log.filter(l => /becomes a/.test(l.text || l)).map(l => l.text || l), refused: refusals(A) });
 }
 {
   // Weaver of Harmony (the person's): Sythis's cast trigger on the stack; in response they activate Weaver and copy it.

@@ -211,6 +211,12 @@ function buildDef(entry) {
   }
   // A "prepare" card: a creature carrying a spell it can cast a copy of while it is prepared.
   def.prepDef = null;
+  // 710: a flip card's other half: its own name, text, types and size; colour and mana cost are the card's (710.1c).
+  if (face && def.otherFaces.length && def.layout === 'flip' && !entry.isBack) {
+    const fl = buildDef({ name: def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (flipped)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    fl.isFlip = true; fl.frontName = entry.name; fl.layout = 'flip'; fl.mv = def.mv; fl.colors = def.colors; fl.cost = def.cost; fl.backDef = null;
+    def.flipDef = fl;
+  }
   if (face && def.otherFaces.length && def.layout === 'prepare' && !entry.isBack) {
     def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     def.entersPrepared = /enters prepared/i.test(def.text || '');
@@ -261,6 +267,9 @@ function buildDef(entry) {
   require('./read/replacement').parse(def);     // P22: every replacement ability (a.rdRep, def.rdReps: zone changes, draws, auto-regeneration)
   // P24: every granted ability (who gets it, for how long, what it is), read once (e.rd). Last: the quoted ability's own
   // effects are read again by the readers above, with the quoted words as their ability's text.
+  require('./read/change_type').parse(def);     // P23: every "becomes / is / loses" sentence about types, colours, abilities and base size (e.rd, def.rdShape)
+  require('./read/set_pt').parse(def);          // P23: a card's own size (def.rdCda); the rest is read with its sentence by change_type
+  require('./read/transform_flip').parse(def);  // P23: transform, convert, flip, face up / down, return transformed (e.rd)
   require('./read/grant_ability').parse(def);
   return def;
 }
@@ -742,7 +751,7 @@ function finishDef(def) {
   // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
   def.notCreatureWhile = null;
   for (const rec of def.statics) for (const e of rec.a.effects || []) {
-    if ((e.op === 'restriction' || e.op === 'change_type') && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && (e.condition || rec.a.condition)) def.notCreatureWhile = e.condition || rec.a.condition;
+    if (e.op === 'restriction' && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && (e.condition || rec.a.condition)) def.notCreatureWhile = e.condition || rec.a.condition;
   }
   // "This creature can't attack …" about itself (not a Propaganda-style rule for opponents).
   const selfName = lc(def.name).split(',')[0];
@@ -1032,4 +1041,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

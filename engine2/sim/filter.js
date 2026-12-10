@@ -296,7 +296,9 @@ function flipCoins(g, ctx, src) {
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
 }
+let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
 function matches(g, f, obj, src, ref, opts) {
+  LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
@@ -764,11 +766,6 @@ function offBfCreature(d) {
  */
 function extraSubs(g, obj) {
   const d = obj.def, out = [];
-  if (d._selfSubs === undefined) {
-    d._selfSubs = [];
-    for (const rec of d.statics || []) for (const e of rec.a.effects || []) if (e.op === 'change_type' && e.condition && e.becomes && e.becomes.in_addition && !(e.becomes.types || []).length && (e.becomes.sub || []).length && /^as long as this creature\b/i.test(e.condition.text || '')) d._selfSubs.push({ cond: e.condition, subs: e.becomes.sub.map(lc) });
-  }
-  if (obj.zone === 'battlefield') for (const x of d._selfSubs) if (condition(obj.home || g, x.cond, { src: obj, obj }) === true) out.push(...x.subs);
   if (obj.zone !== 'battlefield' && offBfCreature(d)) out.push(offBfCreature(d).sub);
   // "…becomes a Demon in addition to its other types" (Clavileño): effects change_type, on this object while it stays.
   if (obj.addedSubs && obj.zone === 'battlefield') { const T = (obj.home || g).table, now = T ? T.turnId() : (obj.home || g).turnKey;
@@ -776,11 +773,13 @@ function extraSubs(g, obj) {
   // "… loses all abilities, becomes a Coward in addition to its other types …" (Curious Colossus): effects.js change_type sets obj.neutered.sub.
   if (obj.neutered && obj.neutered.sub && obj.zone === 'battlefield') out.push(...obj.neutered.sub);
   { const yc = yourTurnCreature(d); if (yc && obj.zone === 'battlefield' && condition(obj.home || g, yc.cond, { src: obj }) === true) out.push(yc.sub); }
-  if (d.isLand) { const h = obj.home || g; const r = h.rules && h.rules(); if (r && r.landSubs && r.landSubs.length) out.push(...r.landSubs); }
+  // Dune Chanter: "… and land cards you own that aren't on the battlefield are Deserts" (read/change_type.js rdOffLands; on the battlefield layers.js has it)
+  if (d.isLand && obj.zone !== 'battlefield') { const h = obj.home || g; for (const x of h.bf) if (x.def.rdOffLands && !x.faceDown) out.push(...x.def.rdOffLands); }
   return out;
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
 function subsOf(g, obj) {
+  LAYERS().fresh(g);
   const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
   const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
