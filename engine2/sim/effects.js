@@ -4056,6 +4056,9 @@ const OPS = {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const ff = Object.assign({}, f, { text: null });
     const from = e.zone_from, to = e.zone_to;
+    // what this puts is the "it" of the effects after it: when it puts nothing, nothing earlier is "it" (Cauldron Dance's
+    // "Its controller sacrifices it" after an empty "you may put a creature card from your hand")
+    if (!ctx.announcing && to === 'battlefield' && from === 'hand' && rd.form === 'put') ctx.last = [];
     switch (rd.form) {
       case 'none': return false;
       case 'by': return false;                       // another part's or keyword's code does it (rd.by)
