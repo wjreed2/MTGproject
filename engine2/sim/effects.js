@@ -1650,7 +1650,7 @@ function discardNow(g, e, ctx, rd) {
       if (rd.revealN !== undefined) {
         const rn = rd.revealN != null ? rd.revealN : Math.max(0, F.quantity(g, (ctx.prevEff && ctx.prevEff.n) || { kind: 'fixed', value: 1 }, ctx, 1) || 0);
         const shown = hand.length <= rn ? hand : (h.pilot.chooseReveal ? h.pilot.chooseReveal(h, rn, ctx.src) : hand.slice(0, rn)) || [];
-        h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+        h.revealed(shown, 'hand'); h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
         pool = shown.filter(o => hand.includes(o));
       }
       const want = Math.min(k, pool.length);
@@ -2822,9 +2822,9 @@ const OPS = {
       const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
       const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
       if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'
-      else if (land) { h.note(`    ${who.def.name} explores: reveals ${card.def.name} (a land) → hand`); h.move(card, 'hand'); }
+      else if (land) { h.revealed([card], 'library'); h.note(`    ${who.def.name} explores: reveals ${card.def.name} (a land) → hand`); h.move(card, 'hand'); }
       else {
-        h.note(`    ${who.def.name} explores: reveals ${card.def.name}`);
+        h.revealed([card], 'library'); h.note(`    ${who.def.name} explores: reveals ${card.def.name}`);
         if (still) h.addCounter(who, '+1/+1', 1);
         const away = h.pilot.chooseExploreGraveyard ? h.pilot.chooseExploreGraveyard(h, who, card) : !h.pilot.keepOnTop(h, card);
         if (away && card.zone === 'library') { h.move(card, 'graveyard'); h.note(`    ${card.def.name} → graveyard`); }
@@ -5387,6 +5387,7 @@ function peek(g, e, ctx) {
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fits(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
+      g.revealed(ctx.revealed, 'library');
       g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' of them ' + words.join(' ') : ' (no ' + words.join(' ') + ')'}`);
       return ctx.revealed.length > 0;
     } }
@@ -7756,7 +7757,7 @@ function runList(g, list, ctx) {
       if (e.op === 'reveal') {
         const top = oh.eliminated ? null : oh.you.library[0] || null;
         ctx.revealed = top ? [top] : []; ctx.last = top ? [top] : []; ctx.revealOwner = oh;
-        if (top) oh.note(`    ${oh.name} reveals ${top.def.name}`);
+        if (top) { oh.revealed([top], 'library'); oh.note(`    ${oh.name} reveals ${top.def.name}`); }
         did = !!top;
       } else {
         const c = ctx.revealOwner === oh && ctx.revealed && ctx.revealed[0];

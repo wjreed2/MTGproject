@@ -139,6 +139,11 @@ function partsOf(def) {
   }
   if (def && (def.additional || []).length) out.add('cost:additional');
   if (def && (def.alternative || []).length) out.add('cost:alternative');
+  // P32: a cost line is not an effect; an additional or alternative cost line read/cost.js leaves unread is never verified
+  // by "cost:additional" / "cost:alternative".
+  { let RC = null; try { RC = require('../engine2/sim/read/cost'); } catch (_) { RC = null; }
+    if (RC && RC.unreadAdditional(def)) out.add('words:cost:additional');
+    if (RC && RC.unreadAlternative(def)) out.add('words:cost:alternative'); }
   if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + String(k).toLowerCase());
   // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
   for (const [k] of require('../engine2/sim/read/keyword').unreadOf(def)) out.add('words:keyword:' + k);

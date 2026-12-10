@@ -40,7 +40,7 @@ const STEPS = ['untap', 'upkeep', 'draw', 'main1', 'combat', 'attackers', 'block
 const STEP_NAME = { untap: 'untap step', upkeep: 'upkeep', draw: 'draw step', main1: 'first main phase', combat: 'beginning of combat', attackers: 'declare-attackers step', blockers: 'declare-blockers step', damage: 'combat-damage step', end_combat: 'end of combat', main2: 'second main phase', end: 'end step', cleanup: 'cleanup step' };
 const ESCAPE = new Set(['board', 'ai_card', 'card', 'set_life', 'settings']);
 /** Batch caps raised for a live table (game.js / effects.js / table.js read `table.liveCaps`). Batch tables have none. */
-const LIVE_CAPS = { permanents: 500, triggeringCopies: 128, spellCopies: 100, tokenCopies: 100, actions: 300 };
+const LIVE_CAPS = { permanents: 500, spellCopies: 100, tokenCopies: 100, actions: 300 };
 
 /** The stack, telling the driver about everything put on it. */
 class LiveStack extends Array {
@@ -203,6 +203,14 @@ function playLive(config, port) {
     };
     // Combat damage to a player (or their planeswalker's controller): an op naming the attacker and the player.
     // (said from inside Game#damageOpp with the amount actually dealt, before the life it costs: not after the elimination)
+    // A reveal (Chaos Warp's top card, explore, a dig, a hand reveal): an op naming the cards, so the table can show them face up.
+    g.onReveal = function (cards, from) {
+      if (!D.S.live) return;
+      D.S.sync();
+      const names = cards.map(o => o.def.name), own = this === D.H;
+      D.S.push({ type: 'reveal', seat: this.seat, from, cards: cards.map(o => D.ref(o)),
+        text: `${own ? 'You reveal' : D.S.who(this.seat) + ' reveals'} ${names.length > 6 ? names.length + ' cards' : names.join(', ')}${from === 'hand' ? ' from ' + (own ? 'your' : 'their') + ' hand' : ''}`, weight: 1 });
+    };
     g.onCombatHit = function (opp, n, info) { if (D.S.live && opp && opp.game) { D.S.sync(); D.combatHitOp(this, info.src, opp.game, n); } };
   }
   // Start publishing before the first opening hand is drawn (the person's mulligan prompt comes after game_start).

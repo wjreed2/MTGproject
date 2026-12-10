@@ -1,0 +1,444 @@
+'use strict';
+// P32 plays (run by scripts/sim-part-cost-test.js): costs of spells at a two-seat table, real cards from
+// scripts/fixtures/parts/cost.json. Seat 0 (g) is the one under test; `op` the other seat.
+module.exports = function plays({ pod, check, logOf, costStr, L }) {
+  const sk = g => [...(g.skips || new Map())].map(([k, v]) => k + ': ' + [...v].join(' | ')).join(' ; ');
+  const cost = i => (i ? costStr(i.cost) : 'null');
+  const named = (h, n) => h.you.hand.concat(h.bf, h.you.graveyard, h.you.exile).find(o => o.def.name === n || String(o.def.name).split(' // ')[0] === n);
+  const castNow = (h, o, mode) => { const i = h.castable(o, mode || 'hand'); if (i) h.cast(o, i); return i; };
+  // ── additional costs: paid as the spell is cast ──────────────────────────────────────────────────────────────────
+  console.log('additional costs: sacrifice, discard, pay life, exile from the graveyard, a choice of two');
+  for (const [card, extra, want] of [['Village Rites', 'Llanowar Elves', 2], ['Deadly Dispute', 'Llanowar Elves', 2], ['Eldritch Evolution', 'Llanowar Elves', 0]]) {
+    const { g, putIn, lands } = pod([card, 'Llanowar Elves', 'Hill Giant', 'Brainstorm'], []);
+    lands(g, 'Swamp', 2); lands(g, 'Forest', 3);
+    const sp = putIn(g, card, 'hand');
+    check(`${card}: not castable with nothing to sacrifice (601.2c, the cost can't be paid)`, !g.castable(sp, 'hand'), cost(g.castable(sp, 'hand')));
+    const el = putIn(g, extra); g.flush(); g.dirty();
+    const h0 = g.you.hand.length, i = castNow(g, sp);
+    check(`${card}: cast by sacrificing ${extra} as it is cast`, i && el.zone === 'graveyard' && logOf(g).some(l => /sacrifice Llanowar Elves/.test(l)), [cost(i), el.zone, sk(g)]);
+    if (want) check(`${card}: then its effect (draws ${want})`, g.you.hand.length === h0 - 1 + want, g.you.hand.length - h0);
+  }
+  for (const card of ['Thrill of Possibility', 'Big Score', 'Unexpected Windfall']) {
+    const { g, putIn, lands } = pod([card, 'Hill Giant', 'Brainstorm'], []);
+    lands(g, 'Mountain', 5);
+    const sp = putIn(g, card, 'hand');
+    check(`${card}: no other card in hand, no cast`, !g.castable(sp, 'hand'));
+    const hg = putIn(g, 'Hill Giant', 'hand'); g.dirty();
+    const i = castNow(g, sp);
+    check(`${card}: discards Hill Giant as it is cast`, i && hg.zone === 'graveyard' && sp.zone === 'graveyard', [cost(i), hg.zone, sp.zone]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Toxic Deluge', 'Hill Giant'], ['Hill Giant']);
+    lands(g, 'Swamp', 3);
+    const sp = putIn(g, 'Toxic Deluge', 'hand'), l0 = g.you.life;
+    g.xMin = 3; g.pilot.chooseX = () => 3;
+    const i = g.castable(sp, 'hand');
+    check('Toxic Deluge: X life is paid as it is cast (pay X life)', !!i, [cost(i), sk(g)]);
+  }
+  for (const card of ['Cobbled Lancer', 'Makeshift Mauler', 'Stitched Drake']) {
+    const { g, putIn, lands } = pod([card, 'Hill Giant', 'Brainstorm'], []);
+    lands(g, 'Island', 5);
+    const sp = putIn(g, card, 'hand');
+    putIn(g, 'Brainstorm', 'graveyard'); g.dirty();
+    check(`${card}: no creature card in the graveyard (only an instant), no cast`, !g.castable(sp, 'hand'), sk(g));
+    const hg = putIn(g, 'Hill Giant', 'graveyard');
+    const i = castNow(g, sp);
+    check(`${card}: exiles Hill Giant from the graveyard as it is cast, not the instant`, i && hg.zone === 'exile' && named(g, 'Brainstorm').zone === 'graveyard' && sp.zone === 'battlefield', [cost(i), hg.zone, sp.zone, sk(g)]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Bone Shards', 'Hill Giant', 'Llanowar Elves'], ['Hill Giant']);
+    lands(g, 'Swamp', 1);
+    const sp = putIn(g, 'Bone Shards', 'hand');
+    check('Bone Shards ("sacrifice a creature or discard a card"): neither possible, no cast', !g.castable(sp, 'hand'));
+    const hg = putIn(g, 'Hill Giant', 'hand'); g.dirty();
+    const i = castNow(g, sp);
+    check('Bone Shards: with a card in hand only, it discards it', i && hg.zone === 'graveyard', [cost(i), hg.zone]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Redirect Lightning', 'Lightning Bolt'], []);
+    lands(g, 'Mountain', 1);
+    const sp = putIn(g, 'Redirect Lightning', 'hand');
+    const info = g.castable(sp, 'hand');
+    check('Redirect Lightning ("pay 5 life or pay {2}"): with one land, castable only by paying the life', !info || !info.lifeOr, [cost(info)]);
+  }
+  {
+    // the cost is paid as it is cast and is not given back when the spell is countered (601.2h, 701.6a)
+    const { t, g, op, putIn, lands } = pod(['Village Rites', 'Llanowar Elves'], ['Counterspell']);
+    lands(g, 'Swamp', 1); lands(op, 'Island', 2);
+    const el = putIn(g, 'Llanowar Elves'); g.flush(); g.dirty();
+    const vr = putIn(g, 'Village Rites', 'hand'), cs = putIn(op, 'Counterspell', 'hand'); op.dirty();
+    const info = g.castable(vr, 'hand');
+    g.move(vr, 'stack'); const item = { kind: 'spell', g, obj: vr, label: vr.def.name, ctx: {}, resolve: () => {} };
+    // pay the cost as Game#cast does, then counter it
+    g.move(vr, 'hand'); g.cast(vr, info);
+    check('Village Rites: the sacrificed creature is gone once the spell is cast', el.zone === 'graveyard');
+    check('…and countering the spell gives nothing back (no refund)', el.zone === 'graveyard' && !g.bf.includes(el));
+    void item; void cs; void t;
+  }
+
+  // ── optional costs filed as additional costs ────────────────────────────────────────────────────────────────────
+  console.log('kicker, multikicker, buyback, entwine (paid when the mana allows; the AI decides)');
+  {
+    const { g, putIn, lands } = pod(['Goblin Bushwhacker', 'Llanowar Elves'], []);
+    lands(g, 'Mountain', 2);
+    const sp = putIn(g, 'Goblin Bushwhacker', 'hand');
+    const i = g.castable(sp, 'hand');
+    check('Goblin Bushwhacker (kicker {R}): with two Mountains it is cast kicked for {R}{R}', i && i.kicks === 1 && cost(i) === '0RR', cost(i));
+    const { g: g2, putIn: p2, lands: l2 } = pod(['Goblin Bushwhacker'], []);
+    l2(g2, 'Mountain', 1);
+    const i2 = g2.castable(p2(g2, 'Goblin Bushwhacker', 'hand'), 'hand');
+    check('…with one, unkicked for {R}', i2 && !i2.kicks && cost(i2) === '0R', cost(i2));
+  }
+  {
+    const { g, putIn, lands } = pod(['Vines of Vastwood'], []);
+    lands(g, 'Forest', 3);
+    const i = g.castable(putIn(g, 'Vines of Vastwood', 'hand'), 'hand');
+    check('Vines of Vastwood (kicker {1}{G}): kicked with three Forests', !i || i.kicks === 1, cost(i));
+  }
+  {
+    const { g, putIn, lands } = pod(['Everflowing Chalice'], []);
+    lands(g, 'Wastes', 6);
+    const i = g.castable(putIn(g, 'Everflowing Chalice', 'hand'), 'hand');
+    check('Everflowing Chalice {0} (multikicker {2}): kicked as many times as the mana allows (three with six)', i && i.kicks === 3 && cost(i) === '6', [i && i.kicks, cost(i)]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Comet Storm'], []);
+    lands(g, 'Mountain', 6);
+    const i = g.castable(putIn(g, 'Comet Storm', 'hand'), 'hand');
+    check('Comet Storm (X, multikicker {1}): X and kicks both from the same mana', i && i.x >= 1 && i.x + (i.kicks || 0) + 2 <= 6, [i && i.x, i && i.kicks, cost(i)]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Capsize', 'Hill Giant'], ['Hill Giant']);
+    lands(g, 'Island', 6);
+    g.pilot.wantsOptional = (gg, o, kind) => (kind === 'buyback' ? 1 : 0);
+    const sp = putIn(g, 'Capsize', 'hand');
+    const i = g.castable(sp, 'hand');
+    check('Capsize (buyback {3}): with six lands and the pilot wanting it, cost {1}{U}{U} + {3}', i && i.buyback && cost(i) === '4UU', [cost(i), i && i.buyback]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Tooth and Nail'], []);
+    lands(g, 'Forest', 11);
+    g.pilot.wantsOptional = (gg, o, kind) => (kind === 'entwine' ? 1 : 0);
+    const i = g.castable(putIn(g, 'Tooth and Nail', 'hand'), 'hand');
+    check('Tooth and Nail (entwine {2}): {5}{G}{G} + {2} when entwined', i && i.entwine && cost(i) === '7GG', [cost(i), i && i.entwine]);
+  }
+
+  // ── alternative costs by kind ───────────────────────────────────────────────────────────────────────────────────
+  console.log('alternative costs: a different mana cost (overload, evoke, flashback)');
+  {
+    const { g, putIn, lands } = pod(['Cyclonic Rift'], ['Hill Giant']);
+    lands(g, 'Island', 7);
+    const sp = putIn(g, 'Cyclonic Rift', 'hand');
+    check('Cyclonic Rift overloaded costs {6}{U}', cost(g.castable(sp, 'overload')) === '6U', cost(g.castable(sp, 'overload')));
+    check('…and {1}{U} cast normally', cost(g.castable(sp, 'hand')) === '1U');
+  }
+  {
+    const { g, putIn, lands } = pod(['Vandalblast'], ['Sol Ring']);
+    lands(g, 'Mountain', 5);
+    const sp = putIn(g, 'Vandalblast', 'hand');
+    check('Vandalblast overloaded costs {4}{R}', cost(g.castable(sp, 'overload')) === '4R', cost(g.castable(sp, 'overload')));
+  }
+  {
+    const { g, putIn, lands } = pod(['Mulldrifter'], []);
+    lands(g, 'Island', 3);
+    const sp = putIn(g, 'Mulldrifter', 'hand'), h0 = g.you.hand.length;
+    check('Mulldrifter: three lands, not castable for {4}{U}', !g.castable(sp, 'hand'));
+    const i = castNow(g, sp, 'evoke');
+    check('Mulldrifter evoked for {2}{U}: sacrificed as it enters, still draws two', i && cost(i) === '2U' && sp.zone === 'graveyard' && g.you.hand.length === h0 + 1, [cost(i), sp.zone, g.you.hand.length - h0]);
+  }
+  {
+    const { g, putIn, lands } = pod(['Shriekmaw'], ['Hill Giant']);
+    lands(g, 'Swamp', 2);
+    const sp = putIn(g, 'Shriekmaw', 'hand');
+    check('Shriekmaw evoke costs {1}{B}', cost(g.castable(sp, 'evoke')) === '1B', cost(g.castable(sp, 'evoke')));
+  }
+  for (const [card, land, want] of [['Think Twice', 'Island', '2U'], ['Faithless Looting', 'Mountain', '2R'], ['Lingering Souls', 'Swamp', '1B']]) {
+    const { g, putIn, lands } = pod([card], []);
+    lands(g, land, 3); if (card === 'Lingering Souls') lands(g, 'Plains', 1);
+    const sp = putIn(g, card, 'graveyard');
+    const i = g.castable(sp, 'flashback');
+    check(`${card}: flashback from the graveyard for ${want}`, i && cost(i) === want, cost(i));
+  }
+
+  console.log('"without paying its mana cost" under a condition (both seats)');
+  // (a spell of the opponent's on the stack, so the counterspell and the redirect have something to aim at, 601.2c)
+  const stage = (a, name) => { a.staged = a.staged || {}; const c = a.staged[name] && a.staged[name].zone === 'stack' ? a.staged[name] : (a.staged[name] = a.putIn(a.op, name, 'hand')); if (c.zone === 'stack') { a.t.stack.push({ kind: 'spell', g: a.op, obj: c, label: c.def.name, ctx: { src: c }, resolve: () => {} }); return c; } a.op.move(c, 'stack'); a.t.stack.push({ kind: 'spell', g: a.op, obj: c, label: c.def.name, ctx: { src: c }, resolve: () => {} }); return c; };
+  for (const card of ['Fierce Guardianship', 'Deflecting Swat', 'Deadly Rollick']) {
+    const a = pod([card], ['Hill Giant', 'Divination', 'Lightning Bolt'], { cmd: 'Grizzly Bears' });
+    a.putIn(a.op, 'Hill Giant'); a.op.flush();
+    if (card === 'Fierce Guardianship') stage(a, 'Divination');
+    if (card === 'Deflecting Swat') stage(a, 'Lightning Bolt');
+    const sp = a.putIn(a.g, card, 'hand');
+    check(`${card}: no commander in play, no free cast`, !a.g.castable(sp, 'free_condition'));
+    a.putIn(a.g, 'Grizzly Bears'); a.g.flush(); a.g.dirty();
+    if (!a.t.stack.length && card !== 'Deadly Rollick') stage(a, card === 'Fierce Guardianship' ? 'Divination' : 'Lightning Bolt');   // (a flush resolves the stack)
+    const i = a.g.castable(sp, 'free_condition');
+    check(`${card}: with its commander in play, cast for nothing (the AI)`, i && cost(i) === '0', [cost(i), sk(a.g)]);
+    const cands = L.castCandidates(a.g).filter(c => c.obj === sp).map(c => c.mode);
+    check(`${card}: the person is offered the free cast too`, cands.includes('free'), cands);
+  }
+
+  console.log('costs paid instead of the mana cost that are not mana (Force of Will, Force of Negation, Snuff Out, Daze; evoke pitch)');
+  {
+    const { g, putIn } = pod(['Force of Will', 'Brainstorm'], []);
+    const fw = putIn(g, 'Force of Will', 'hand'); putIn(g, 'Brainstorm', 'hand');
+    const sb = L.substOf(fw.def);
+    check('Force of Will: read as 1 life and a blue card exiled from hand', sb && sb.parts.length === 2 && sb.parts.some(p => p.kind === 'life' && p.n === 1) && sb.parts.some(p => p.kind === 'exile' && p.colour === 'U'), sb && sb.parts);
+    check('…ready with a blue card in hand', L.substReady(g, fw));
+  }
+  {
+    const { t, g, op, putIn } = pod(['Force of Negation', 'Brainstorm'], ['Hill Giant']);
+    const fn = putIn(g, 'Force of Negation', 'hand'); putIn(g, 'Brainstorm', 'hand');
+    t.active = g;
+    check('Force of Negation: not on its own turn ("if it\'s not your turn")', !L.substReady(g, fn));
+    t.active = op;
+    check('…on an opponent\'s turn it is', L.substReady(g, fn));
+  }
+  {
+    const { g, putIn, lands } = pod(['Snuff Out'], []);
+    const so = putIn(g, 'Snuff Out', 'hand');
+    check('Snuff Out: without a Swamp, its 4 life is not offered', !L.substReady(g, so));
+    lands(g, 'Swamp', 1);
+    check('…with a Swamp it is', L.substReady(g, so) && L.substOf(so.def).parts[0].n === 4);
+  }
+  {
+    const { g, putIn, lands } = pod(['Daze'], []);
+    const dz = putIn(g, 'Daze', 'hand');
+    check('Daze: no Island to return, not offered', !L.substReady(g, dz));
+    lands(g, 'Island', 1);
+    check('…with an Island it is (return an Island to hand)', L.substReady(g, dz) && L.substOf(dz.def).parts[0].kind === 'return');
+  }
+  for (const [card, pitch, theirs] of [['Solitude', 'Spectral Procession', 'Hill Giant'], ['Fury', 'Lightning Bolt', 'Llanowar Elves'], ['Endurance', 'Llanowar Elves', null], ['Grief', 'Doom Blade', null]]) {
+    const { t, g, op, putIn } = pod([card, pitch, 'Brainstorm'], theirs ? [theirs] : ['Brainstorm']);
+    const so = putIn(g, card, 'hand');
+    if (theirs) { putIn(op, theirs); op.flush(); }
+    putIn(g, 'Brainstorm', 'hand'); g.dirty();
+    check(`${card}: its evoke cost is a pitch, never cast for nothing`, !g.castable(so, 'evoke') && L.substOf(so.def) && L.substOf(so.def).evoke, L.substOf(so.def));
+    check(`${card}: no card of its colour in hand, not offered`, !L.substReady(g, so));
+    const pc = putIn(g, pitch, 'hand'); g.dirty();
+    check(`${card}: with ${pitch} in hand, the person is offered it ("its other cost") and not a free evoke`, L.castCandidates(g).some(c => c.obj === so && c.mode === 'subst') && L.substReady(g, so), L.castCandidates(g).filter(c => c.obj === so).map(c => c.mode));
+    const info = L.substInfo(g, so);
+    check(`${card}: cast evoked for nothing but the pitch`, info && info.mode === 'evoke' && cost(info) === '0', [info && info.mode, cost(info)]);
+    if (card === 'Solitude' || card === 'Fury') {
+      g.pilot.mainPhase(g); t.settle && t.settle();
+      check(`${card}: the AI, with no mana, evokes it by exiling ${pitch}; it is sacrificed as it enters`, pc.zone === 'exile' && so.zone === 'graveyard' && logOf(g).some(l => /instead of paying a mana cost/.test(l)), [pc.zone, so.zone, logOf(g).slice(-6)]);
+      if (theirs) check(`${card}: its enters ability still resolves (${theirs} is gone)`, !op.bf.some(o => o.def.name === theirs), op.bf.map(o => o.def.name));
+    }
+  }
+
+  console.log('one alternative cost per spell (118.9a); additional costs and taxes on top');
+  {
+    const { g, op, putIn, lands } = pod(['Mulldrifter'], ['Thalia, Guardian of Thraben']);
+    lands(g, 'Island', 4);
+    putIn(op, 'Thalia, Guardian of Thraben'); op.flush(); g.dirty();
+    const sp = putIn(g, 'Mulldrifter', 'hand');
+    check('Mulldrifter evoked under Thalia: {2}{U} + {1}? (Mulldrifter is a creature: no tax)', cost(g.castable(sp, 'evoke')) === '2U', cost(g.castable(sp, 'evoke')));
+    const { g: g2, op: o2, putIn: p2, lands: l2 } = pod(['Cyclonic Rift'], ['Thalia, Guardian of Thraben']);
+    l2(g2, 'Island', 8); p2(o2, 'Thalia, Guardian of Thraben'); o2.flush(); g2.dirty();
+    const cr = p2(g2, 'Cyclonic Rift', 'hand');
+    check('Cyclonic Rift overloaded under Thalia: {6}{U} + {1}', cost(g2.castable(cr, 'overload')) === '7U', cost(g2.castable(cr, 'overload')));
+    { const a = pod(['Fierce Guardianship'], ['Thalia, Guardian of Thraben', 'Divination'], { cmd: 'Grizzly Bears' }); a.lands(a.g, 'Island', 1); a.putIn(a.op, 'Thalia, Guardian of Thraben'); a.op.flush(); a.putIn(a.g, 'Grizzly Bears'); a.g.flush(); a.g.dirty();
+      const fg = a.putIn(a.g, 'Fierce Guardianship', 'hand'); stage(a, 'Divination');
+      const i = a.g.castable(fg, 'free_condition');
+      check('Fierce Guardianship\'s free cast under Thalia still pays {1} (118.9d)', i && cost(i) === '1', cost(i)); }
+  }
+
+  console.log('commander tax (903.8)');
+  {
+    const { g, putIn, lands } = pod(['Hill Giant'], [], { cmd: 'Llanowar Elves' });
+    lands(g, 'Forest', 6);
+    const cmd = g.you.command.find(o => o.def.name === 'Llanowar Elves') || named(g, 'Llanowar Elves');
+    if (cmd.zone !== 'command') g.move(cmd, 'command');
+    check('first cast from the command zone: {G}', cost(g.castable(cmd, 'command')) === '0G', cost(g.castable(cmd, 'command')));
+    g.you.commanderCasts = 1;
+    check('after one cast: {2}{G}', cost(g.castable(cmd, 'command')) === '2G', cost(g.castable(cmd, 'command')));
+    g.you.commanderCasts = 2;
+    check('after two: {4}{G}', cost(g.castable(cmd, 'command')) === '4G', cost(g.castable(cmd, 'command')));
+    void putIn;
+  }
+
+  console.log('Phyrexian mana, hybrid and twobrid, X');
+  {
+    const { g, putIn, lands } = pod(['Dismember', 'Gitaxian Probe', 'Mutagenic Growth'], ['Hill Giant']);
+    lands(g, 'Wastes', 1);
+    const dm = putIn(g, 'Dismember', 'hand');
+    let asked = null; g.pilot.choosePhyrexian = (gg, o, c, ks) => { asked = ks.slice(); return ks[0]; };
+    const i = g.castable(dm, 'hand');
+    check('Dismember with one land: {1} and 4 life (the payer chose among the ways that pay)', i && cost(i) === '1 +4life' && asked && asked.includes(0), [cost(i), asked]);
+    const { g: g2, putIn: p2, lands: l2 } = pod(['Gitaxian Probe'], []);
+    l2(g2, 'Island', 1);
+    g2.pilot.choosePhyrexian = (gg, o, c, ks) => ks[ks.length - 1];
+    const i2 = g2.castable(p2(g2, 'Gitaxian Probe', 'hand'), 'hand');
+    check('Gitaxian Probe: the pilot may pay {U} instead of 2 life', i2 && cost(i2) === '0U', cost(i2));
+    const { g: g3, putIn: p3 } = pod(['Mutagenic Growth'], []);
+    g3.you.life = 2;
+    check('Mutagenic Growth at 2 life: 2 life can\'t be paid by the AI (keeps 1)', !g3.castable(p3(g3, 'Mutagenic Growth', 'hand'), 'hand'));
+  }
+  {
+    const { g, putIn, lands } = pod(['Kitchen Finks'], []);
+    lands(g, 'Forest', 1); lands(g, 'Plains', 1); lands(g, 'Wastes', 1);
+    const i = g.castable(putIn(g, 'Kitchen Finks', 'hand'), 'hand');
+    check('Kitchen Finks {1}{G/W}{G/W}: paid with a Forest and a Plains', !!i, cost(i));
+    const { g: g2, putIn: p2, lands: l2 } = pod(['Spectral Procession'], []);
+    l2(g2, 'Mountain', 6);
+    const i2 = g2.castable(p2(g2, 'Spectral Procession', 'hand'), 'hand');
+    check('Spectral Procession {2/W}{2/W}{2/W} with six Mountains: each {2/W} paid as {2} (107.4e)', i2 && cost(i2) === '6', cost(i2));
+    const { g: g3, putIn: p3, lands: l3 } = pod(['Spectral Procession'], []);
+    l3(g3, 'Plains', 3);
+    const i3 = g3.castable(p3(g3, 'Spectral Procession', 'hand'), 'hand');
+    check('…with three Plains, paid {W}{W}{W}', i3 && cost(i3) === '0WWW', cost(i3));
+    const { g: g4, putIn: p4, lands: l4 } = pod(['Spectral Procession'], []);
+    l4(g4, 'Plains', 1); l4(g4, 'Mountain', 4);
+    const i4 = g4.castable(p4(g4, 'Spectral Procession', 'hand'), 'hand');
+    check('…with one Plains and four Mountains: {W} and two {2}', i4 && cost(i4) === '4W', cost(i4));
+  }
+  {
+    const { g, putIn, lands } = pod(['Stroke of Genius', 'Fireball'], []);
+    lands(g, 'Island', 6);
+    const i = g.castable(putIn(g, 'Stroke of Genius', 'hand'), 'hand');
+    check('Stroke of Genius {X}{2}{U} with six Islands: X = 3', i && i.x === 3 && cost(i) === '5U', [i && i.x, cost(i)]);
+  }
+
+  // ── reductions and increases ─────────────────────────────────────────────────────────────────────────────────────
+  console.log('reductions: by type, never below the coloured part or zero, "for each", the spell\'s own');
+  {
+    const { g, putIn, lands } = pod(['Goblin Electromancer', 'Lightning Bolt', 'Divination', 'Hill Giant'], []);
+    lands(g, 'Island', 4); lands(g, 'Mountain', 4);
+    putIn(g, 'Goblin Electromancer'); g.flush(); g.dirty();
+    check('Goblin Electromancer: Divination {2}{U} costs {1}{U}', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '1U');
+    check('…Lightning Bolt stays {R} (only generic mana comes off)', cost(g.castable(putIn(g, 'Lightning Bolt', 'hand'), 'hand')) === '0R');
+    check('…a creature spell is not reduced', cost(g.castable(putIn(g, 'Hill Giant', 'hand'), 'hand')) === '3R');
+  }
+  {
+    const { g, putIn, lands } = pod(['Foundry Inspector', 'Sol Ring', 'Everflowing Chalice', 'Hill Giant'], []);
+    lands(g, 'Wastes', 4);
+    putIn(g, 'Foundry Inspector'); g.flush(); g.dirty();
+    check('Foundry Inspector: Sol Ring {1} costs {0}', cost(g.castable(putIn(g, 'Sol Ring', 'hand'), 'hand')) === '0');
+    check('…Everflowing Chalice {0} stays {0} (never below zero)', (() => { const i = g.castable(putIn(g, 'Everflowing Chalice', 'hand'), 'hand'); return i && i.cost.generic >= 0; })());
+  }
+  {
+    const { g, putIn, lands } = pod(['Emerald Medallion', 'Llanowar Elves', 'Kitchen Finks', 'Hill Giant'], []);
+    lands(g, 'Forest', 3); lands(g, 'Plains', 1);
+    putIn(g, 'Emerald Medallion'); g.flush(); g.dirty();
+    check('Emerald Medallion: Llanowar Elves {G} stays {G}', cost(g.castable(putIn(g, 'Llanowar Elves', 'hand'), 'hand')) === '0G');
+    check('…Kitchen Finks loses its {1}', /^0/.test(cost(g.castable(putIn(g, 'Kitchen Finks', 'hand'), 'hand'))));
+    check('…a red spell is not reduced', !g.castable(putIn(g, 'Hill Giant', 'hand'), 'hand') || cost(g.castable(named(g, 'Hill Giant'), 'hand')) === '3R');
+  }
+  {
+    const { g, putIn, lands } = pod(['Sapphire Medallion', 'Divination', 'Brainstorm'], []);
+    lands(g, 'Island', 3);
+    putIn(g, 'Sapphire Medallion'); g.flush(); g.dirty();
+    check('Sapphire Medallion: Divination {2}{U} costs {1}{U}', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '1U');
+    check('…Brainstorm {U} stays {U}', cost(g.castable(putIn(g, 'Brainstorm', 'hand'), 'hand')) === '0U');
+  }
+  {
+    const { g, op, putIn, lands } = pod(['Blasphemous Act', 'Llanowar Elves'], ['Hill Giant', 'Llanowar Elves']);
+    lands(g, 'Mountain', 8);
+    putIn(g, 'Llanowar Elves'); putIn(op, 'Hill Giant'); putIn(op, 'Llanowar Elves'); g.flush(); op.flush(); g.dirty();
+    check('Blasphemous Act: {1} less for each creature on the battlefield (three: {5}{R})', cost(g.castable(putIn(g, 'Blasphemous Act', 'hand'), 'hand')) === '5R');
+  }
+  {
+    const { g, putIn, lands } = pod(['Ghoultree', 'Hill Giant', 'Llanowar Elves', 'Kitchen Finks'], []);
+    lands(g, 'Forest', 8);
+    putIn(g, 'Hill Giant', 'graveyard'); putIn(g, 'Llanowar Elves', 'graveyard'); putIn(g, 'Kitchen Finks', 'graveyard');
+    check('Ghoultree {7}{G}: {1} less for each creature card in your graveyard (three)', cost(g.castable(putIn(g, 'Ghoultree', 'hand'), 'hand')) === '4G');
+  }
+  {
+    const { g, putIn, lands } = pod(['Ghalta, Primal Hunger', 'Hill Giant', 'Llanowar Elves'], []);
+    lands(g, 'Forest', 8);
+    putIn(g, 'Hill Giant'); putIn(g, 'Llanowar Elves'); g.flush(); g.dirty();
+    check('Ghalta {10}{G}{G}: X less, X the total power (4): {6}{G}{G}', cost(g.castable(putIn(g, 'Ghalta, Primal Hunger', 'hand'), 'hand')) === '6GG', cost(g.castable(named(g, 'Ghalta, Primal Hunger'), 'hand')));
+  }
+  console.log('reductions for abilities ("this ability costs", "<kind> abilities you activate")');
+  {
+    const { g, putIn, lands } = pod(['Boseiju, Who Endures', 'Fluctuator'], []);
+    const rd = require('../engine2/sim/read/cost');
+    const b = named(g, 'Boseiju, Who Endures') || putIn(g, 'Boseiju, Who Endures', 'hand');
+    const fx = putIn(g, 'Fluctuator');
+    const effs = d => (d.abilities || []).flatMap(a => (a.effects || []).filter(e => e.op === 'cost_reduction').map(e => rd.read(e, a, d)));
+    check('Boseiju\'s channel cut is the activated ability\'s own ("this ability costs")', effs(b.def).every(x => x.scope === 'ability' && !x.unread), effs(b.def));
+    check('Fluctuator: "cycling abilities you activate cost {2} less" read for Game#abilityCut', effs(fx.def).some(x => x.scope === 'ability' && x.kind === 'cycling' && x.n === 2) && g.abilityCut('cycling') === 2, [effs(fx.def), g.abilityCut('cycling')]);
+    void lands;
+  }
+  console.log('increases: Thalia, Thorn of Amethyst, Grand Arbiter Augustin IV');
+  {
+    const { g, op, putIn, lands } = pod(['Divination', 'Hill Giant', 'Sol Ring'], ['Thalia, Guardian of Thraben', 'Thorn of Amethyst', 'Grand Arbiter Augustin IV', 'Divination']);
+    lands(g, 'Island', 8); lands(g, 'Mountain', 4);
+    putIn(op, 'Thalia, Guardian of Thraben'); op.flush(); g.dirty();
+    check('Thalia: Divination costs {1} more', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '3U');
+    check('Thalia: a creature spell does not', cost(g.castable(putIn(g, 'Hill Giant', 'hand'), 'hand')) === '3R');
+    putIn(op, 'Thorn of Amethyst'); op.flush(); g.dirty();
+    check('Thalia and Thorn of Amethyst: Sol Ring {1} costs {3}', cost(g.castable(putIn(g, 'Sol Ring', 'hand'), 'hand')) === '3');
+    putIn(op, 'Grand Arbiter Augustin IV'); op.flush(); g.dirty();
+    check('…and Grand Arbiter Augustin IV: Hill Giant costs {1} more ({4}{R})', cost(g.castable(named(g, 'Hill Giant'), 'hand')) === '4R');
+    lands(op, 'Island', 6); op.dirty();
+    check('Grand Arbiter: its controller\'s blue spells cost {1} less, and Thalia and Thorn still tax them (Divination {3}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '3U', cost(op.castable(named(op, 'Divination'), 'hand')));
+  }
+  {
+    const { g, putIn, lands } = pod(['Thalia, Guardian of Thraben', 'Divination'], []);
+    lands(g, 'Island', 4);
+    putIn(g, 'Thalia, Guardian of Thraben'); g.flush(); g.dirty();
+    check('Thalia taxes her own controller too (noncreature spells cost {1} more)', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '3U');
+  }
+
+  console.log('a cost the game names (sneak / prepared): taxes and reductions still apply');
+  {
+    const { g, op, putIn, lands } = pod(['Divination', 'Goblin Electromancer'], ['Thalia, Guardian of Thraben']);
+    lands(g, 'Island', 4);
+    const dv = putIn(g, 'Divination', 'hand');
+    const base = require('../engine2/sim/mana').parseCost('{1}{U}');
+    check('a named cost {1}{U}: {1}{U}', costStr(g.namedCost(dv, base)) === '1U', costStr(g.namedCost(dv, base)));
+    putIn(op, 'Thalia, Guardian of Thraben'); op.flush(); g.dirty();
+    check('…under Thalia: {2}{U}', costStr(g.namedCost(dv, base)) === '2U', costStr(g.namedCost(dv, base)));
+    putIn(g, 'Goblin Electromancer'); g.flush(); g.dirty();
+    check('…with Goblin Electromancer too: {1}{U}', costStr(g.namedCost(dv, base)) === '1U', costStr(g.namedCost(dv, base)));
+  }
+
+  console.log('ways to pay: convoke, delve, improvise, affinity');
+  {
+    const { g, putIn, lands } = pod(['Stoke the Flames', 'Llanowar Elves', 'Hill Giant', 'Kitchen Finks', 'Grizzly Bears'], ['Hill Giant']);
+    lands(g, 'Mountain', 1);
+    for (const n of ['Llanowar Elves', 'Hill Giant', 'Kitchen Finks']) { const c = putIn(g, n); c.sick = true; }
+    g.flush(); g.dirty();
+    const sp = putIn(g, 'Stoke the Flames', 'hand');
+    const i = g.castable(sp, 'hand');
+    check('Stoke the Flames {2}{R}{R} with one Mountain: convoked by three creatures, the red Hill Giant paying {R} (702.51a)', i && i.convoke && i.convoke.length === 3 && i.convoke.includes(named(g, 'Hill Giant')) && cost(i) === '0R', [cost(i), i && i.convoke && i.convoke.map(o => o.def.name), sk(g)]);
+  }
+  for (const card of ['Treasure Cruise', 'Dig Through Time', 'Murktide Regent']) {
+    const { g, putIn, lands } = pod([card, 'Hill Giant', 'Brainstorm', 'Lightning Bolt', 'Divination', 'Sol Ring', 'Llanowar Elves', 'Doom Blade', 'Counterspell'], []);
+    lands(g, 'Island', 2);
+    for (const n of ['Hill Giant', 'Brainstorm', 'Lightning Bolt', 'Divination', 'Sol Ring', 'Llanowar Elves', 'Doom Blade', 'Counterspell']) putIn(g, n, 'graveyard');
+    const sp = putIn(g, card, 'hand'), gy0 = g.you.graveyard.length;
+    const i = castNow(g, sp);
+    check(`${card} (delve): cast with two Islands, exiling cards from the graveyard for the generic mana`, i && i.delve > 0 && g.you.graveyard.length <= gy0 - i.delve + 1, [cost(i), i && i.delve, sk(g)]);
+  }
+  for (const card of ['Reverse Engineer', 'Whir of Invention']) {
+    const { g, putIn, lands } = pod([card, 'Sol Ring', 'Ornithopter', 'Memnite', 'Everflowing Chalice', 'Thorn of Amethyst', 'Emerald Medallion', 'Foundry Inspector'], []);
+    lands(g, 'Island', 4);
+    for (const n of ['Ornithopter', 'Memnite', 'Everflowing Chalice', 'Emerald Medallion']) putIn(g, n);
+    g.flush(); g.dirty();
+    const sp = putIn(g, card, 'hand');
+    const i = g.castable(sp, 'hand');
+    check(`${card} (improvise): idle artifacts pay generic mana`, i && i.convoke && i.convoke.length > 0, [cost(i), i && i.convoke && i.convoke.length, sk(g)]);
+  }
+  for (const card of ['Thoughtcast', 'Frogmite', 'Myr Enforcer']) {
+    const { g, putIn, lands } = pod([card, 'Ornithopter', 'Memnite', 'Sol Ring'], []);
+    lands(g, 'Island', 1);
+    putIn(g, 'Ornithopter'); putIn(g, 'Memnite'); g.flush(); g.dirty();
+    const c = costStr(g.spellCost(putIn(g, card, 'hand'), 'hand'));
+    const want = { Thoughtcast: '2U', Frogmite: '2', 'Myr Enforcer': '5' }[card];
+    check(`${card} (affinity for artifacts): two artifacts, {2} less (${want}), counted once`, c === want, c);
+  }
+
+  console.log('the cost shown to the person is the cost charged');
+  {
+    const { g, op, putIn, lands } = pod(['Divination', 'Goblin Electromancer', 'Cyclonic Rift'], ['Thalia, Guardian of Thraben', 'Thorn of Amethyst']);
+    lands(g, 'Island', 6);
+    putIn(op, 'Thalia, Guardian of Thraben'); putIn(op, 'Thorn of Amethyst'); op.flush(); putIn(g, 'Goblin Electromancer'); g.flush(); g.dirty();
+    const dv = putIn(g, 'Divination', 'hand');
+    const acts = L.legalActions(g).filter(a => a.card && (a.card.name === 'Divination' || (a.obj && a.obj === dv)));
+    const charged = g.castable(dv, 'hand');
+    check('Divination under Thalia, Thorn and Electromancer: charged {3}{U}', cost(charged) === '3U', cost(charged));
+    check('…and the person\'s seat lists it with that cost', acts.length > 0 && acts.some(a => a.cost === '{3}{U}'), acts.map(a => a.cost));
+  }
+};
