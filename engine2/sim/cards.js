@@ -239,6 +239,7 @@ function buildDef(entry) {
       const { text, ...rest } = sub; r.a.trigger = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { subject: rest });
     }
   }
+  require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
   require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
@@ -491,6 +492,7 @@ function castOptions(def, entry) {
   plotOptions(def);
   require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
   require('./read/explore').parse(def);       // P26e: who explores, how many times (e.rd; def.exploreUnread)
+  require('./read/filter').mark(def);         // P34: a target qualifier no reader reads marks its effect unread (after every part reader)
   ravenousOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
