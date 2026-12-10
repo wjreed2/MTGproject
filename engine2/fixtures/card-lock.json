@@ -719,9 +719,6 @@
      "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell.",
      "the engine can't yet do: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
     ],
-    "Dualcaster Mage": [
-     "the deck check never saw this work: You may choose new targets for the copy."
-    ],
     "Fiery Gambit": [
      "the deck check never saw this work: Flip a coin until you lose a flip or choose to stop flipping.",
      "the deck check never saw this work: If you lose a flip, Fiery Gambit has no effect.",
@@ -807,9 +804,6 @@
     ],
     "Return the Favor": [
      "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
-    ],
-    "Reverberate": [
-     "the deck check never saw this work: Copy target instant or sorcery spell."
     ],
     "Risky Move": [
      "the deck check never saw this work: At the beginning of each player's upkeep, that player gains control of this enchantment.",
@@ -2443,9 +2437,6 @@
      "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
      "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
-    "Reiterate": [
-     "the deck check never saw this work: Copy target instant or sorcery spell."
-    ],
     "Simian Spirit Guide": [
      "the engine can't yet do: Exile this card from your hand: Add {R}."
     ],
@@ -3307,9 +3298,6 @@
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
      "the engine can't yet do: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand."
     ],
-    "Dualcaster Mage": [
-     "the deck check never saw this work: You may choose new targets for the copy."
-    ],
     "Epochrasite": [
      "the deck check never saw this work: When this creature dies, exile it with three time counters on it and it gains suspend.",
      "the engine can't yet do: This creature enters with three +1/+1 counters on it if you didn't cast it from your hand. When this creature dies, exile it with three time counters on it and it gains suspend."
@@ -3552,9 +3540,6 @@
     ],
     "Djinn Illuminatus": [
      "the engine can't yet do: Each instant and sorcery spell you cast has replicate."
-    ],
-    "Dualcaster Mage": [
-     "the deck check never saw this work: You may choose new targets for the copy."
     ],
     "Eon Frolicker": [
      "the deck check never saw this work: When this creature enters, if you cast it, target opponent takes an extra turn after this one.",
@@ -5435,6 +5420,7 @@
     "Scroll Rack": [
      "the deck check never saw this work: Put that many cards from the top of your library into your hand.",
      "the deck check never saw this work: Then look at the exiled cards and put them on top of your library in any order.",
+     "the deck check never saw this work: {1}, {T}: Exile any number of cards from your hand face down.",
      "the engine can't yet do: Then look at the exiled cards and put them on top of your library in any order.",
      "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order."
     ],
