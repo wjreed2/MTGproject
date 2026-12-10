@@ -147,7 +147,7 @@ const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target pla
 const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|x|any number of|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
 
-function searchWords(s, rd) {
+function searchWords(s, rd, e) {
   let m = WHO_RE.exec(s);
   if (!m) { rd.unread = 'search: ' + s.slice(0, 60); return rd; }
   const subj = m[1] || 'you'; rd.may = !!m[2];
@@ -202,6 +202,10 @@ function searchWords(s, rd) {
   const desc = descOf(f[3] || '');
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
   const find = desc.any ? {} : { alts: desc.alts };
+  // "up to X basic land cards, where X is the number of lands you control" (Boundless Realms, Nightmare Incursion, Traverse
+  // the Outlands): X is the data's amount (e.n, F.quantity), for the wordings it is known to count
+  { const wx = /^,? where x is (the number of (?:[a-z]+ )?[a-z]+ you control|the number of cards in your hand|the greatest power among creatures you control)$/.exec((f[5] || '').trim());
+    if (wx && f[2] === 'x' && e.n && e.n.kind) { rd.n = 'data'; f[5] = ''; } }
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (each) find.each = each;
   if (orKw) find.orKw = orKw;
@@ -355,7 +359,7 @@ function read(e, a, def, done) {
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
     rd._sibPre = all.filter(x => x && x !== e && !['search_library', 'reveal', 'look_at'].includes(x.op)).map(x => strip(clean(x.text, def))).filter(t => t.length > 3);
     rd._sib = all.filter(x => x && x !== e && x.op !== 'search_library').map(x => strip(clean(x.text, def)).replace(/^then /, '')).filter(t => t.length > 3);
-    searchWords(s.replace(/^then /, ''), rd);
+    searchWords(s.replace(/^then /, ''), rd, e);
     delete rd._sib; delete rd._sibPre;
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
