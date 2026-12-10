@@ -1390,6 +1390,8 @@ class Game {
     this._entered(o, opts || {});
     return o;
   }
+  /** Cards shown to every player (a reveal): the live table shows them face up (engine2/live/driver.js sets onReveal). */
+  revealed(cards, from) { const cs = (cards || []).filter(Boolean); if (this.onReveal && cs.length) this.onReveal(cs, from || 'library'); }
   /** A batch cap, raised for a live table (engine2/live sets table.liveCaps; a batch table has none). */
   capOf(k, d) { return (this.table && this.table.liveCaps && this.table.liveCaps[k]) || d; }
   /**
