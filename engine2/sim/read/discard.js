@@ -10,7 +10,8 @@
 //                       choose, `cf` the kind you may choose, `upTo`), else the discarding player (`f` the kind they must
 //                       discard: "discard a creature card")
 //            'hand'     a player discards their whole hand ("discard your hand", "all the cards in their hand")
-//            'rest'     a player keeps `keep` cards of their choice (a number, or 'x') and discards the rest
+//            'rest'     a player keeps `keep` cards of their choice (a number, 'x', or 'fewest': as many as the player with the fewest
+//                       cards in hand, the Balance family) and discards the rest
 //            'all_kind' a player discards every card in hand of a kind (`f`: "discards all nonland cards")
 //            'it'       the card an anaphor names ("if it isn't a land card, discard it": ctx.last / the event's card)
 //            'by'       another part's code does it (`by`: 'connive' / 'recruit' / 'learn' / 'unless' (a branch's "unless you
@@ -260,6 +261,10 @@ function classify(e, rd, w0, at, def, a) {
     return set('n', { who, n: num(pv[3]), caster: true, cf: Object.keys(cf).length ? cf : null, may: !!pv[1], upTo: !!pv[2] });
   }
 
+  // the Balance family: "Each player discards cards the same way" (Balancing Act), "Players discard cards and sacrifice
+  // creatures the same way" (Magus of the Balance), "Players sacrifice creatures and discard cards the same way" (Restore
+  // Balance): each player keeps as many cards as the player with the fewest in hand and discards the rest (keep 'fewest')
+  if (/^(?:each player discards cards|players discard cards(?: and sacrifice creatures)?|players sacrifice creatures and discard cards) the same way$/.test(w) || (/^players discard cards$/.test(w) && /\bdiscard cards and sacrifice creatures the same way\b/.test(at))) return set('rest', { who: 'each_player', keep: 'fewest' });
   // ---- "… chooses N cards in their hand and discards the rest" (Monomania, Breakthrough)
   { const rm = /^(?:(target player|that player|you) )?chooses? (an|a|one|two|three|four|five|x|\d+) cards? in (?:their|your) hand,? and discards? the rest$/.exec(w)
       || (/^(?:then )?discards? the rest$/.test(w) && /\bchooses? (an|a|one|two|three|four|five|x|\d+) cards? in (?:their|your) hand\b/.exec(at));

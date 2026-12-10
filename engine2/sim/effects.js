@@ -1663,12 +1663,13 @@ function discardNow(g, e, ctx, rd) {
   const T = g.table, rng = (T && T.rng) || g.rng || Math.random;
   const xNow = ctx.x != null ? ctx.x : F.quantity(g, { kind: 'x' }, ctx, null);
   const fitsF = f => o => RDI.fits(o, f, xNow);
+  const fewest = rd.keep === 'fewest' ? Math.min(...seats.filter(h => h && !h.eliminated).map(h => h.you.hand.length)) : null;   // the Balance family: counted before anyone discards
   for (const h of seats) {
     if (!h || h.eliminated) continue;
     const hand = h.you.hand.slice();
     let k;
     if (rd.form === 'hand' || rd.form === 'all_kind') k = hand.length;
-    else if (rd.form === 'rest') { const keep = rd.keep === 'x' ? (xNow || 0) : rd.keep; k = Math.max(0, hand.length - keep); }
+    else if (rd.form === 'rest') { const keep = rd.keep === 'x' ? (xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep; k = Math.max(0, hand.length - keep); }
     else if (rd.form === 'it') k = 1;
     else if (rd.half) k = rd.half === 'up' ? Math.ceil(hand.length / 2) : Math.floor(hand.length / 2);
     else if (rd.any) k = hand.length;
@@ -1689,7 +1690,7 @@ function discardNow(g, e, ctx, rd) {
     else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f));
     else if (rd.form === 'it') { const it = (ctx.last || []).concat(ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).find(o => o && o.zone === 'hand' && hand.includes(o)); picks = it ? [it] : []; }
     else if (rd.form === 'rest') {
-      const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep;
+      const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep;
       const kept = hand.length <= keep ? hand : (h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, hand, keep, ctx.src, { verb: 'discarded' }) : hand.slice(0, keep)) || [];
       picks = hand.filter(o => !kept.includes(o));
     } else if (rd.caster) {
