@@ -12,6 +12,7 @@
 //
 // To add a test: append its file name (plus any arguments) to TESTS. Each script must exit
 // non-zero on failure, need no DB/network, and be safe to run alongside the others.
+// Other scripts read the list with require('./run-tests').TESTS.
 
 const { spawn } = require("child_process");
 const os = require("os");
@@ -116,6 +117,9 @@ const TESTS = [
 
 // Started first, so the longest scripts overlap with everything else instead of running last.
 const SLOW = ["live-play-test.js", "sim-kernel-test.js", "playtest-vs-ai-test.js", "playtest-deck-check-test.js", "playtest-coverage-test.js"];
+
+module.exports = { TESTS };
+if (require.main !== module) return;
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter(a => a.startsWith("--")));
