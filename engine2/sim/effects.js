@@ -8706,13 +8706,13 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 { const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget };
   const c0 = OPS.create_token, a0 = OPS.attach;
   OPS.create_token = function (g, e, ctx) {
-    const kind = ROLES.kindOf(e);
-    if (kind) return ROLES.create(g, e, ctx, kind, RH);
+    const role = ROLES.roleOf(e, ctx);   // P40b: read/create_token.js rd.role
+    if (role) return ROLES.create(g, e, ctx, role, RH);
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
     if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && rd.form === 'copy' && rd.copy && rd.copy.of === 'target')) return false; }
     return c0.call(this, g, e, ctx);
   };
-  OPS.attach = function (g, e, ctx) { if (ctx.roleAttach && ctx.roleAttach.has(e)) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
+  OPS.attach = function (g, e, ctx) { if ((ctx.roleAttach && ctx.roleAttach.has(e)) || (e.rd && e.rd.form === 'role')) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
 }
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
