@@ -51,6 +51,7 @@ function cardKind(s0) {
     if (cl) { out.colours = cl[1].split(/,? or /); s = cl[2].trim(); } }
   { const cm = /^(colorless|multicolored|monocolored|white|blue|black|red|green) ?(.*)$/.exec(s); if (cm) { out.colour = cm[1]; s = cm[2].trim(); if (!s) return out; } }
   if (/^nonbasic land$/.test(s)) { out.types = ['land']; out.notBasic = true; return out; }   // Encroach
+  if (/^basic land$/.test(s)) { out.types = ['land']; out.basic = true; return out; }   // Thirst for Discovery
   // creature / card subtypes ("a Spirit or Arcane card": Psychic Spear): any of them
   { const ps = s.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean);
     if (ps.length && ps.every(p => !CARD_TYPES.includes(p) && !/^non/.test(p) && SUBS.has(p))) { out.subs = ps; return out; } }
@@ -79,6 +80,7 @@ function fits(o, f, x) {
   const d = o.def, has = t => (t === 'permanent' ? !!d.isPermanent : t === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : t === 'historic' ? !!((d.supertypes && d.supertypes.has('legendary')) || d.types.has('artifact') || (d.subLc || []).includes('saga')) : d.types.has(t));
   if (f.types && !f.types.some(has)) return false;
   if (f.notBasic && d.supertypes && d.supertypes.has('basic')) return false;
+  if (f.basic && !(d.supertypes && d.supertypes.has('basic'))) return false;
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
   if (f.colours) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if (!f.colours.some(c => (d.colors || []).includes(C[c]))) return false; }
   if (f.notTypes && f.notTypes.some(has)) return false;
