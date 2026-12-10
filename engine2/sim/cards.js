@@ -283,6 +283,8 @@ function buildDef(entry) {
   require('./read/grant_ability').parse(def);
   require('./read/cost').parse(def);            // P32: the card's additional / alternative cost lines and every cost_reduction / cost_increase (ac.rd, a.rd, e.rd)
   require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
+  require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
+  require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
   return def;
 }
 

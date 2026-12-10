@@ -1,0 +1,207 @@
+'use strict';
+// P35: every amount on a card ("3", X, "equal to its power", "for each creature you control", "that many", "half X,
+// rounded up", "twice that much", "the number of cards in your hand", "that card's mana value", "the greatest power among
+// …") read ONCE, by one reader, for every part.
+//
+//   read(n)     -> the amount's fields (cached on n.rda, non-enumerable):
+//                    what   'fixed' | 'x' | 'count' | 'carry' | 'stat' | 'among' | 'life' | 'special'
+//                    value  (fixed)
+//                    from   (x) 'paid': X as paid (0 when cast without paying its mana cost, 107.3b / 601.2f); 'words':
+//                           "X, where X is …" (the trigger's or ability's own definition, 107.3c)
+//                    count  (count) 'permanents' | 'cards' | 'counters' | 'players' | 'colours' | 'types' | 'times' | 'step'
+//                    zone, whose  (count) the zone counted and whose it is
+//                    stat   (stat / among) 'power' | 'toughness' | 'mv'
+//                    of     (stat) 'self' | 'it' | 'that' | 'sacrificed' | 'spell' | 'card' | 'discarded' | 'host'
+//                    lki    (stat) an object that has left is read as it last existed (608.2h, 113.7a)
+//                    agg    (among) 'greatest' | 'least' | 'total'
+//                    mult   2 (twice / double) or 0.5 (half), round 'up' | 'down', plus N (… plus N / minus N)
+//                    base   the words the wrappers wrap
+//                    words  the amount's words
+//                    unread the words, when filter.js quantity cannot work this amount out (the effect is then unread)
+//   lockOf(kind)-> 'resolve' (a spell's or ability's amount is fixed as it resolves, 608.2h) or 'continuous' (a static
+//                  ability's amount is counted again whenever it is applied, 611.3a)
+//   parse(def)  -> stamps n.rda on every amount of every effect (non-enumerable)
+//   mark(def)   -> an effect of a part in MARK whose amount is unread gets e.rd.unread = 'amount: <words>'
+//
+// filter.js quantity computes from these fields: the wrappers (mult / round / plus), "that many / that much" (the earlier
+// step's number, else the event's), stats with last known information, and a result below 0 counts as 0 (107.1b).
+// Wordings with no family of their own (what 'special') are still worked out by quantity's older branches, word for word.
+
+const lc = s => String(s || '').toLowerCase();
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
+const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
+
+// "X, where X is …", "equal to …", "damage equal to …": the amount's own words, without the frame
+function core(w) {
+  let s = lc(w).trim().replace(/\.$/, '').replace(/\s+/g, ' ');
+  for (let i = 0; i < 3; i++) {
+    const s0 = s;
+    s = s.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
+      .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '');
+    if (s === s0) break;
+  }
+  return s.trim();
+}
+
+// the wrappers a base amount sits in
+function unwrap(s) {
+  const f = { mult: 1, round: null, plus: 0 };
+  let m;
+  for (let i = 0; i < 3; i++) {
+    if ((m = /^(?:twice|double) (.+)$/.exec(s)) && !/^(?:twice|double) the number of .*\bcounters?\b/.test(s)) { f.mult *= 2; s = m[1]; continue; }
+    if ((m = /^half (.+?),? rounded (up|down)$/.exec(s))) { f.mult *= 0.5; f.round = m[2]; s = m[1]; continue; }
+    if ((m = /^triple (.+)$/.exec(s))) { f.mult *= 3; s = m[1]; continue; }
+    if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
+    break;
+  }
+  return Object.assign(f, { base: s });
+}
+
+const STAT = { power: 'power', toughness: 'toughness', 'mana value': 'mv' };
+const WHO = [
+  [/^(?:its|it's)$/, 'it'], [/^(?:this (?:creature|card|permanent|artifact|vehicle|enchantment)|~)'?s?$/, 'self'],
+  [/^that (?:creature|permanent|card|token)'?s?$/, 'that'], [/^that spell'?s?$/, 'spell'],
+  [/^the sacrificed (?:creature|permanent|artifact)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'],
+  [/^the discarded card'?s?$/, 'discarded'], [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
+];
+const whoOf = w => { for (const [re, k] of WHO) if (re.test(w)) return k; return null; };
+
+// a base's family (fields; no number yet)
+function family(s) {
+  let m;
+  if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
+  if (s === 'x') return { what: 'x', from: 'paid' };
+  if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
+  if ((m = /^up to (\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/.exec(s))) return { what: 'fixed', value: num(m[1]), upTo: true };   // the most; the effect's own reader decides the choice
+  if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
+  if ((m = /^(.+?) (power|toughness|mana value)$/.exec(s)) && whoOf(m[1].trim())) { const of = whoOf(m[1].trim()); return { what: 'stat', stat: STAT[m[2]], of, lki: of !== 'target' }; }
+  // "Elenda's power": the card's own name (no article, not a player, not a group)
+  if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s (power|toughness)$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|defending|attacking|equipped|enchanted|its|their|your|his|her)\b/.test(m[1])) return { what: 'stat', stat: STAT[m[2]], of: 'self', named: true, lki: true };
+  if ((m = /^the (power|toughness|mana value) of (.+)$/.exec(s))) { const w = m[2].replace(/^the /, ''); const of = /^discarded card$/.test(w) ? 'discarded' : /^target creature/.test(w) ? 'target' : /^(?:sacrificed|exiled|that) /.test(w) ? 'that' : null; if (of) return { what: 'stat', stat: STAT[m[1]], of, lki: of !== 'target' }; }
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] };
+  if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
+  if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
+  if ((m = /^(?:for each|the number of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
+  if (/^(?:for each|the number of) spells? you'?ve cast this turn$/.test(s)) return { what: 'count', count: 'spells', whose: 'you', when: 'this turn' };
+  if ((m = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of|the amount of) (.+)$/.exec(s))) {
+    const w = m[1];
+    const count = /\bcounters?\b/.test(w) && !/\bcounters? you have$/.test(w) ? 'counters'
+      : /\b(?:opponents?|players?)\b/.test(w) && !/\b(?:control|controls|graveyard|hand|library)\b/.test(w) ? 'players'
+      : /\bcolou?rs?\b/.test(w) ? 'colours' : /\b(?:card )?types?\b/.test(w) && /\bamong\b/.test(w) ? 'types'
+      : /\btimes?\b/.test(w) ? 'times' : /\bthis way$/.test(w) ? 'step'
+      : /\bcards?\b.*\b(?:hand|graveyards?|library|exile)\b|\bcards? in\b/.test(w) ? 'cards' : 'permanents';
+    const zone = /\bhand\b/.test(w) ? 'hand' : /\bgraveyards?\b/.test(w) ? 'graveyard' : /\blibrary\b/.test(w) ? 'library' : /\bexile\b/.test(w) ? 'exile' : count === 'permanents' ? 'battlefield' : null;
+    const whose = /\byour opponents?'?|\ban opponent\b|\bopponents? controls?\b/.test(w) ? 'opp' : /\byou control\b|\byour\b|\byou have\b/.test(w) ? 'you' : /\btarget (?:player|opponent)\b|\bthat player\b|\bthey control\b|\btheir\b/.test(w) ? 'player' : 'each';
+    return { what: 'count', count, zone, whose, noun: w };
+  }
+  return { what: 'special' };
+}
+
+// Can filter.js quantity work out a variable amount with these words? A stand-in game and context where every list is
+// empty and every question answers (filter.js countable's stand-in): an amount quantity has a branch for comes back as a value.
+let PROBE = null;
+function probe(words) {
+  const F = require('../filter');
+  if (!PROBE) {
+    const arr = []; const any = () => new Proxy(function () {}, {
+      get: (t, k) => (k === Symbol.iterator ? arr[Symbol.iterator].bind(arr) : k === Symbol.toPrimitive ? () => 0 : k === 'length' || k === 'size' ? 0 : typeof arr[k] === 'function' ? arr[k].bind(arr) : any()),
+      apply: () => any(), has: () => false,
+    });
+    PROBE = any;
+  }
+  const n = { kind: 'variable', formula: words };
+  Object.defineProperty(n, 'rda', { value: { what: 'probe' }, enumerable: false });   // the older branches only
+  try { const v = F.quantity(PROBE(), n, PROBE(), null); return v != null; } catch (_) { return true; }
+}
+
+function readOf(n) {
+  if (!n || typeof n !== 'object') return null;
+  if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
+  if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
+  if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
+  if (n.kind === 'count') {
+    const of = n.of || {};
+    { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
+    if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
+    const RF = require('./filter'), q = of.text ? RF.read(of) : null;
+    const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
+    if (q && q.unread) out.unread = of.text;
+    return out;
+  }
+  const words = String(n.formula || '').trim();
+  if (n.kind === 'x' && core(words) === 'x') return { what: 'x', from: 'paid', words };
+  if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
+  const s = core(words);
+  const w = unwrap(s);
+  const fam = family(w.base);
+  const out = Object.assign({}, fam, { words });
+  if (n.kind === 'x') { out.x = true; out.from = 'words'; }
+  if (w.mult !== 1) out.mult = w.mult;
+  if (w.round) out.round = w.round;
+  if (w.plus) out.plus = w.plus;
+  if (w.base !== s) out.base = w.base;
+  // readable: quantity has a way to count the base (its older branches, or this reader's own families below)
+  const own = OWN.some(f => f(out));
+  if (!own && !probe(out.base || s) && !probe(words)) out.unread = words;
+  return out;
+}
+// families quantity computes from the fields alone (no older branch needed)
+const OWN = [
+  r => r.what === 'fixed' || (r.what === 'x' && !r.x),
+  r => r.what === 'carry',
+  r => r.what === 'roll',
+  r => r.base === 'x',
+  r => r.what === 'life',
+  r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && r.of === 'self')),
+  r => r.what === 'stat' && r.of === 'self' && r.named,
+  r => r.what === 'among' && AMONG.test(r.among),
+  r => /^(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)$/.test(r.base || core(r.words || '')),   // the payment's colours (Game#settleSpent obj.spentAs)
+  r => r.what === 'count' && r.count === 'players' && !r.base && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(r.noun || ''),
+];
+
+function read(n) {
+  if (!n || typeof n !== 'object') return null;
+  if (Object.prototype.hasOwnProperty.call(n, 'rda')) return n.rda;
+  const r = readOf(n);
+  try { Object.defineProperty(n, 'rda', { value: r, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+  return r;
+}
+
+// "among" groups quantity counts: "[other] <types or subtypes, and/or> you control"
+const AMONG = /^(?:other )?[a-z ,/-]+? you control$/;
+
+const lockOf = kind => (kind === 'static' ? 'continuous' : 'resolve');
+
+const AMOUNT_KEYS = ['n', 'times'];
+function walk(effs, kind, fn) {
+  for (const e of effs || []) {
+    if (!e || typeof e !== 'object') continue;
+    for (const k of AMOUNT_KEYS) if (e[k] && typeof e[k] === 'object' && typeof e[k].kind === 'string') { const r = read(e[k]); if (r && !r.lock) r.lock = lockOf(kind); if (fn) fn(e, r, k); }
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), kind, fn);
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), kind, fn);
+  }
+}
+const KINDS = ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities'];
+function each(def, fn) {
+  for (const k of KINDS) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, (a.kind || (k === 'statics' ? 'static' : k)) === 'static' && def.isPermanent !== false && !(def.types && (def.types.has('instant') || def.types.has('sorcery'))) ? 'static' : 'resolve', fn); }
+}
+function parse(def) { each(def, null); }
+
+// Parts whose handler takes its number from filter.js quantity and whose reader leaves the amount's words to this one: an
+// unread amount makes the effect unread (the handler records the gap; the lock gives words:<op>). Added part by part, each
+// part's table run after (P34: a generic mark broke the parts that read their sentence whole).
+// (pump reads its counted amounts with its sentence, "strife counter on this enchantment": its own reader decides; draw, damage,
+// gain_life / lose_life mark their own 'draw amount: …' / 'amount: …')
+const MARK = { put_counter: rd => rd.form === 'put' || rd.form === 'enters_with', create_token: rd => rd.form === 'make' };   // draw, damage, gain_life / lose_life read their amount themselves (rd.unread 'draw amount: …')
+function mark(def) {
+  each(def, (e, r, k) => {
+    if (k !== 'n' || !r || !r.unread || !MARK[e.op]) return;
+    // the part reader's own amount (create_token's rd.n), and words that are no amount family at all ("a +1/+1 counter",
+    // "Devour 2", "explore": the data's words for the part's own reading) are the part reader's
+    if (r.what === 'special') return;
+    if (e.rd && e.rd.n && e.rd.n !== e.n) { const r2 = read(e.rd.n); if (!r2 || !r2.unread) return; }
+    if (e.rd && typeof e.rd === 'object' && !e.rd.unread && MARK[e.op](e.rd)) e.rd.unread = 'amount: ' + r.unread;
+  });
+}
+
+module.exports = { AMONG, read, parse, mark, lockOf, core, unwrap, family, probe, MARK };

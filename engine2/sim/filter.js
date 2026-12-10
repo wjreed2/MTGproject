@@ -21,6 +21,17 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // P35: "with mana value less than or equal to the number of cards in your hand", "power less than or equal to the number of
+  // creatures you control" (read first, whole: the words of the count are the amount's, not
+  // qualifiers of this filter): the count is an amount read/amount.js reads, counted for the source's controller as it is checked
+  { const re = /\b(?:with )?(mana value|power|toughness) (less than or equal to|less than|greater than or equal to|greater than|equal to) ((?:the number of|the greatest|the total) [a-z0-9+/' -]+?)(?=$|,)/;
+    const qm = re.exec(rest), AM = qm && require('./read/amount').read({ kind: 'variable', formula: qm[3] });
+    if (qm && AM && !AM.unread && !/^(?:carry|x)$/.test(AM.what)) {
+      const n = { kind: 'variable', formula: qm[3] }, cmp = qm[2];
+      preds.push((g, o, src) => { const h = (src && src.home) || g, k = quantity(h, n, { src }, null); if (k == null) return false;
+        const v = qm[1] === 'mana value' ? o.def.mv || 0 : ((o.home || g).chars ? (o.home || g).chars(o)[qm[1]] : o.def[qm[1]]);
+        return cmp === 'less than or equal to' ? v <= k : cmp === 'less than' ? v < k : cmp === 'greater than or equal to' ? v >= k : cmp === 'greater than' ? v > k : v === k; });
+      rest = rest.replace(re, ' '); } }
   // Winds of Rath: "creatures that aren't enchanted" — no Aura on it, whoever's (ahead of the plain 'enchanted' below, which would eat the word)
   { const ench = (g, o) => (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).some(x => x.attachedTo === o && x.def.isAura);
     eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) enchanted\b/g, (g, o) => !ench(g, o));
@@ -459,7 +470,9 @@ function controlClause(g, clause, src) {
 function num(w) { return WORD_NUM[w] != null ? WORD_NUM[w] : (/^\d+$/.test(w) ? +w : null); }
 
 // "+1/+1 for each artifact and/or enchantment you control" → how many.
-function countPhrase(g, phrase, src) {
+function countPhrase(g, phrase, src) { const os = phraseObjs(g, phrase, src); return os ? os.length : null; }
+/** The permanents you control a phrase like "artifacts and/or creatures", "nontoken Elves" names (null: a word not read). */
+function phraseObjs(g, phrase, src) {
   const alts = phrase.split(/\s+and\/or\s+|\s+and\s+|\s+or\s+|,\s*/).map(w => w.trim().replace(/^(an?|other|each) /, '')).filter(Boolean);
   const tests = [];
   for (const a of alts) {
@@ -478,7 +491,7 @@ function countPhrase(g, phrase, src) {
     }
     tests.push(o => preds.every(p => p(o)));
   }
-  return tests.length ? g.bf.filter(o => tests.some(tf => tf(o))).length : null;
+  return tests.length ? g.bf.filter(o => tests.some(tf => tf(o))) : null;
 }
 
 // Objects a filter ranges over (by its zone; battlefield by default).
@@ -507,8 +520,60 @@ function partySize(g) {
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
 
-/** Resolve an IR quantity to a number, or null when it cannot be read (caller skips + logs). */
+/**
+ * Resolve an IR quantity to a number, or null when it cannot be read (caller skips + logs). P35: the amount's fields come
+ * from read/amount.js (n.rda): the wrappers (twice, half rounded up / down, plus / minus N), "that many / that much" and the
+ * players counted are worked out from the fields here; anything below 0 counts as 0 (107.1b).
+ */
 function quantity(g, n, ctx, dflt) {
+  const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players')) return quantity0(g, n, ctx, dflt);
+  let v;
+  const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
+  if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
+  else if (it && it.what === 'carry' && it.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
+  else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
+  else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : null;   // "half X", "twice X": X as paid
+  else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
+  if (v == null && rda.what === 'carry') v = carried(ctx);
+  if (v == null || !Number.isFinite(v)) return v;
+  if (rda.mult && rda.mult !== 1) v = rda.round === 'up' ? Math.ceil(v * rda.mult) : rda.round === 'down' ? Math.floor(v * rda.mult) : v * rda.mult;
+  if (rda.plus) v += rda.plus;
+  return Math.max(0, v);                                                // 107.1b
+}
+/**
+ * "That many" / "that much": the number the earlier step of the same ability really did (ctx.amount: cards drawn or
+ * discarded, life lost, damage dealt, counters removed, permanents sacrificed — what happened, not what it said), else the
+ * number the triggering event carried (evt.amount: the damage dealt, the life gained or lost).
+ */
+/** The families read/amount.js reads that no older branch counts (undefined: not one of them). */
+function ownAmount(g, r, ctx) {
+  if (!r) return undefined;
+  const src = ctx && ctx.src;
+  if (r.what === 'life' && !r.mult) {
+    if (r.whose === 'you') return g.you.life;
+    const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
+    return h ? h.you.life : null;
+  }
+  if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
+  if (r.what === 'fixed' && r.upTo) return r.value;
+  if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
+  // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
+  if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
+  if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {
+    const m = /^(other )?(.+?) you control$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
+    if (!objs) return null;
+    const vals = objs.filter(o => !(m[1] && o === src)).map(o => r.stat === 'mv' ? (o.def.mv || 0) : g.isCreature(o) ? g.chars(o)[r.stat] : null).filter(x => x != null);
+    return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
+  }
+  return undefined;
+}
+function carried(ctx) {
+  if (ctx && ctx.amount != null) return ctx.amount;
+  if (ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  return null;
+}
+function quantity0(g, n, ctx, dflt) {
   // P13 (read/destroy.js): "for each creature [you controlled that was] destroyed this way": what the destroy really destroyed
   if (n && n.kind === 'destroyed_way') {
     if (n.unread) return null;
