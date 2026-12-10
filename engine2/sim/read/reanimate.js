@@ -116,11 +116,17 @@ const MODS = [
   [/^under (?:its|their) owner'?s'? control\b/, rd => { rd.control = 'owner'; }],
   [/^at the beginning of the next end step\b/, rd => { rd.delay = 'end'; }],
   [/^at the beginning of your next end step\b/, rd => { rd.delay = 'end'; }],
+  [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
+  [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
+  [/^under (?:her|his) owner'?s control\b/, rd => { rd.control = 'owner'; }],   // Hellcat
+  // "return target permanent card in an opponent's graveyard to the battlefield under their control" (Jailbreak): "their" is
+  // that card's owner; from your own graveyard it would be another player's control (The Beamtown Bullies: not read here)
+  [/^under their control\b/, rd => { if (/opponent/.test(rd.fromWords || '')) rd.control = 'owner'; else rd.controlUnread = true; }],
   // "with a +1/+1 counter on it", "with a finality counter on it": the put_counter op after it (read/put_counter.js form
   // with_return) puts them on as it enters; the words only say so.
   // When no put_counter op follows (Gilraen's "with a vigilance counter and a lifelink counter on it", The War in Heaven's
   // necrodermis counter), the words are the counters: rd.counters { kind: n }.
-  [/^with (a|an|one|two|three|four|five|x|\d+) (?:additional )?([a-z0-9+/\-]+) counters?(?:,? and (a|an|one|two|three|\d+) ([a-z0-9+/\-]+) counters?)? on (?:it|them|each of them)\b/, (rd, m) => {
+  [/^with (a|an|one|two|three|four|five|x|\d+) (?:additional )?([a-z0-9+/\-]+) counters?(?:,? and (a|an|one|two|three|\d+) ([a-z0-9+/\-]+) counters?)? on (?:it|them|each of them|him|her)\b/, (rd, m) => {
     rd.withCounters = true; const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }; const c = {};
     if (m[1] !== 'x') c[m[2]] = NUM[m[1]] || +m[1];
     if (m[3]) c[m[4]] = NUM[m[3]] || +m[3];
@@ -283,6 +289,7 @@ function grammar(rd, w) {
   if (!objectOf(rd, obj)) return 'object: ' + obj;
   after = eatMods(rd, after);
   if (after) return 'after: ' + after;
+  if (rd.controlUnread) return 'after: under their control';
   return null;
 }
 

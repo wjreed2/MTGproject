@@ -6563,10 +6563,10 @@ function gyReturn(g, e, ctx) {
         }
         if (g.table) g.table.crossDirty = true;
       };
-      if (rd.delay === 'end') later(g, ctx, 'end', ret); else ret();
-      if (withK && withK.e && rd.delay !== 'end') ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
+      if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep'
+      if (withK && withK.e && !rd.delay) ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
       ctx.last = back; ctx.exiled = null;
-      ctx.blinked = rd.delay === 'end' ? null : back.filter(o => o.zone === 'battlefield');
+      ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
       return true;
     }
     case 'shuffle_gy': {
@@ -8227,7 +8227,8 @@ function runList(g, list, ctx) {
     // ("When The Scarab God dies, return it to its owner's hand at the beginning of the next end step": OPS.bounce, read/bounce.js 'later')
     { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
-        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && rdGy(e, ctx).delay === 'end' && rdGy(e, ctx).form !== 'blink' ? ['', 'the', 'end step'] : null)   // P19: read/reanimate.js
+        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && rdGy(e, ctx).delay === 'end' && rdGy(e, ctx).form !== 'blink' ? ['', 'the', 'end step'] : null)
+        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /upkeep/i.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourUpkeep' ? 'your' : 'the', 'upkeep'] : null)   // P19: "at the beginning of your next upkeep" (Breathkeeper Seraph)   // P19: read/reanimate.js
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
