@@ -2305,10 +2305,6 @@
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
     ],
-    "Jaya's Immolating Inferno": [
-     "the deck check never saw this work: Jaya's Immolating Inferno deals X damage to each of up to three targets.",
-     "the engine can't yet do: Jaya's Immolating Inferno deals X damage to each of up to three targets."
-    ],
     "Simian Spirit Guide": [
      "the engine can't yet do: Exile this card from your hand: Add {R}."
     ],
@@ -4645,9 +4641,6 @@
     ],
     "Rakdos Joins Up": [
      "the deck check never saw this work: Whenever a legendary creature you control dies, Rakdos Joins Up deals damage equal to that creature's power to target opponent."
-    ],
-    "Rakdos, Lord of Riots": [
-     "the engine can't yet do: You can't cast Rakdos unless an opponent lost life this turn."
     ],
     "Rakdos, Patron of Chaos": [
      "the deck check never saw this work: At the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice."

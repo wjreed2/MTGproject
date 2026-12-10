@@ -84,6 +84,8 @@ const LOCKS = [
   // noncreature spell" (Deafening Silence), "…more than one non-Phyrexian spell" (Phyrexian Censor), "Each player who has cast a
   // nonartifact spell this turn can't cast additional nonartifact spells" (Ethersworn Canonist).
   [/each player can'?t cast more than one ((?:non-?[a-z]+ |[a-z]+ )?)spells? each turn/i, m => ({ kind: 'max_one', all: true, types: oneSpellTypes(m[1]) })],
+  // P44c: Moderation, Colfenor's Plans: "You can't cast more than one spell each turn." (binds only its controller: Table#locksOn)
+  [/(?:^|\n|\. )you can'?t cast more than one spell each turn/i, () => ({ kind: 'max_one', you: true, types: [] })],
   [/each opponent can'?t cast more than one ((?:non-?[a-z]+ |[a-z]+ )?)spells? each turn/i, m => ({ kind: 'max_one', types: oneSpellTypes(m[1]) })],
   [/each player who has cast a nonartifact spell this turn can'?t cast additional nonartifact spells/i, () => ({ kind: 'max_one', all: true, types: ['nonartifact'] })],
   // P8: "Activated abilities of creatures/artifacts [your opponents control] can't be activated" (Linvala, Keeper of Silence, Karn,
@@ -352,7 +354,7 @@ function readByPrinted(e, a, def) {
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
   }
   // P44b: the same words read as the card's own blocking rule (def.restrictions, Table#cardBlockWhy)
-  if (def && (def.restrictions || []).some(r => (r.kind === 'cant_block' || r.kind === 'cant_be_blocked') && r.rd && !r.rd.unread && r.text && t.includes(lc(r.text).replace(/\.$/, '')))) return true;
+  if (def && (def.restrictions || []).some(r => (r.kind === 'cant_block' || r.kind === 'cant_be_blocked' || r.kind === 'cant_untap') && r.rd && !r.rd.unread && r.text && t.includes(lc(r.text).replace(/\.$/, '')))) return true;
   if (e.restriction_kind === 'spend_only' || /spend this mana only|can'?t be spent/.test(t)) return true;   // Game#sources reads spendOnly (mana)
   if (/isn'?t a creature/.test(t) && def && def.notCreatureWhile) return true;                                 // a god's devotion clause: Game#isCreature
   return false;
@@ -449,7 +451,8 @@ function printed(def) {
   if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
   return {
-    locks: locksIn(staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')),
+    // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
+    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => !/^as long as\b/i.test(x.trim())).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
@@ -465,9 +468,11 @@ function printed(def) {
     spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
     // Leyline of Lifeforce: "Creature spells can't be countered." (every player's spells of that kind; Table#uncounterable)
     spellsUncounterableAll: (m => (m ? uncSpec(m[1]) : null))(/(?:^|\n|\. )((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells can'?t be countered\.?(?:$|\n)/i.exec(text)),
-    untapGlobal: glob ? glob[1].toLowerCase() : null,
-    untapSelf: /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
-    untapEnchanted: /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
+    // P44c: a card whose data files the rule as cant_untap is read by untapCard (Game#_untapLocks); these words-only flags are
+    // for cards without such an entry.
+    untapGlobal: glob && !hasK('cant_untap') ? glob[1].toLowerCase() : null,
+    untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
+    untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     noMaxHand: /\byou have no maximum hand size\b/i.test(noQuotes),
     noMaxHandAll: /(?:^|\n|\. )(?:players have|each player has) no maximum hand size\b/i.test(noQuotes),   // Anvil of Bogardan, Folio of Fancies: every player's
@@ -570,6 +575,76 @@ function timingCard(r, def) {
     return { timing: null, unread: text };
   }
   return { timing: null, unread: text };
+}
+// ── cast_only_if (P44c) ─────────────────────────────────────────────────────────────────────────────────────────
+// The data files under cast_only_if: (a) "Cast this spell only if <cond>" / "You can't cast ~ unless|if <cond>" / "You may cast
+// a legendary sorcery only if …" (205.4e): { form: 'cond', when: { on, branch } } (Game#castOnlyIfWhy decides it before the
+// spell is cast: filter.condition with ctx.beforeCast, so "another spell this turn" does not count this one); (b) a casting
+// time ("… only during the declare attackers step and only if you've been attacked this step"): { form: 'timing', timing }
+// (Game#castTimingWhy); (c) "you can't cast this spell unless you have legal choices for all its targets": { form: 'targets' };
+// (d) a copy of an additional cost line (read/cost.js pays it) or of an activated ability's "Activate only …" (read/activated.js
+// reads it from the ability): { form: 'by' }. The rest is unread.
+const ONLY_IF_ADDL = /^as an additional cost to cast this spell\b/;
+function onlyIfCard(r, def) {
+  const text = String(r.text || '');
+  const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
+  let t = selfWords(text, def).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
+  if (first) t = t.replace(new RegExp("^you can'?t cast " + esc(first) + '\\b'), "you can't cast ~");   // "You can't cast Rakdos unless …"
+  if (ONLY_IF_ADDL.test(t) && (def && def.additional || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
+  if (/^you can'?t cast this spell unless you have legal choices for all its targets$/.test(t)) return { form: 'targets' };
+  if (/^(?:activate|only if)\b/.test(t)) {
+    const RA = require('./activated');
+    const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
+    if (abil.some(a => lc(a.text).includes(t) && !(RA.read(a, def) || {}).unread)) return { form: 'by', by: 'activated' };
+    return { unread: text };
+  }
+  if (/^cast this spell only during\b/.test(t)) { const tm = timingOf(text); return tm && !tm.unread ? { form: 'timing', timing: tm } : { unread: text }; }
+  if (/^you can'?t cast ~ during your first, second, or third turns of the game$/.test(t)) return { form: 'timing', timing: { turn: null, when: null, step: null, attacked: false, notEarly: 3 } };
+  let m = /^cast this spell only if (.+)$/.exec(t) || /^you can'?t cast (?:this spell|~) (unless|if) (.+)$/.exec(t) || /^you may cast a legendary sorcery only if (.+)$/.exec(t);
+  if (!m) return { unread: text };
+  const on = m.length === 3 ? m[1] === 'unless' : true, w = m.length === 3 ? m[2] : m[1];
+  if (/\bthan each opponent\b|\bnamed\b/.test(w)) return { unread: text };          // not counted by the condition reader
+  const c = condOf(w, on);
+  if (c.unread || !c.branch) return { unread: text };
+  return { form: 'cond', when: c, legendarySorcery: /^you may cast a legendary sorcery/.test(t) || undefined };
+}
+// ── cant_untap (P44c) ───────────────────────────────────────────────────────────────────────────────────────────
+// rd.untap = { who: 'self' (this permanent) | 'enchanted' (what this Aura enchants) | 'all' (every permanent that fits: kinds
+// ['land' | 'creature' | 'artifact' | 'permanent'], colour), when: cond | { on, counter: '<kind>' } (this card has such a
+// counter on it) }. Game#_untapLocks reads the fields only (502.3). "… doesn't untap during your NEXT untap step" is the words
+// of an ability's effect (Tranquil Garden, Wavecrash Triton: read by that effect: form 'by'); "You may choose not to untap" and
+// conditions the condition reader leaves are unread.
+function untapCard(r, def) {
+  const t = cleanBlk(r, def); let m;
+  const w = lc(r.text).replace(/\.$/, '').trim();
+  if (/\bnext untap step$/.test(t)) {
+    const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(Boolean);
+    if (abil.some(a => (a.effects || []).length && lc(a.text).includes(w))) return { form: 'by', by: 'effect' };
+    return { unread: r.text };
+  }
+  let who = null, kinds = null, colour = null, rest = '';
+  if ((m = /^(?:this [a-z]+|~)(?: enters tapped and)? doesn'?t untap during your untap step(.*)$/.exec(t))) { who = 'self'; rest = m[1]; }
+  else if ((m = /^enchanted (?:creature|permanent|artifact|land) doesn'?t untap during (?:its controller'?s|your) untap step(.*)$/.exec(t))) { who = 'enchanted'; rest = m[1]; }
+  else if ((m = /^(?:(white|blue|black|red|green) )?(lands|creatures|artifacts|permanents) don'?t untap during their controllers'? untap steps?(.*)$/.exec(t))) { who = 'all'; colour = m[1] ? COLOUR_W[m[1]] : null; kinds = [m[2].replace(/s$/, '')]; rest = m[3]; }
+  if (!who) return { unread: r.text };
+  const x = { who }; if (kinds) x.kinds = kinds; if (colour) x.colour = colour;
+  rest = rest.trim();
+  if (rest) {
+    if ((m = /^if (?:it|this aura|this [a-z]+) has an? ([a-z]+) counter on it$/.exec(rest))) x.when = { on: true, counter: m[1] };
+    else { const c = /^(if|unless) (.+)$/.exec(rest); const cc = c && condOf(c[2], c[1] === 'if'); if (!cc || cc.unread || !cc.branch) return { unread: r.text }; x.when = cc; }
+  }
+  return { form: who + (x.when ? '+cond' : ''), untap: x };
+}
+// ── players_cant / max_one_spell (P44c): a rule on players the table's locks enforce (LOCKS; Table#locksOn / cantCastWhy /
+// locked). The entry is read when its whole sentence is such a lock and the card's printed locks (def.rdr.locks) hold it, so
+// Table sees it; a lock under a condition ("as long as this Equipment is attached", "as long as this creature is attacking")
+// or a kind LOCKS has no rule for (playing lands, paying life to cast, casting from graveyards) is unread.
+function lockCard(r, def) {
+  const text = String(r.text || ''), t = lc(text).trim();
+  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t)) return { unread: text };
+  const ls = locksIn(text), have = (rdr(def).locks || []).map(l => l.kind);
+  if (!ls.length || !ls.every(l => have.includes(l.kind))) return { unread: text };
+  return { form: 'lock', locks: ls.map(l => l.kind) };
 }
 // ── blocking: cant_block / cant_be_blocked (P44b) ─────────────────────────────────────────────────────────────────
 // One entry is read into fields Table#cardBlockWhy (each blocker / attacker pair, 509.1b) and Table#blockSetWhy /
@@ -711,6 +786,10 @@ const CARD_READ = {
   cant_be_countered: uncCard,
   cant_block: blkCard,
   cant_be_blocked: attCard,
+  cast_only_if: onlyIfCard,
+  cant_untap: untapCard,
+  players_cant: lockCard,
+  max_one_spell: lockCard,
   // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
   cast_timing: timingCard,
 };

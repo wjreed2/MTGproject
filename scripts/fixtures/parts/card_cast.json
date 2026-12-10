@@ -1,0 +1,1122 @@
+{
+ "part": "card_cast",
+ "rows": [
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Blizzard",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "note": "no snow land"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Blizzard",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "me": [
+    "Snow-Covered Forest"
+   ],
+   "cast": true
+  },
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Feast of Blood",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "me": [
+    "Vampire Nighthawk"
+   ],
+   "note": "one vampire"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Feast of Blood",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "me": [
+    "Vampire Nighthawk",
+    "Bloodghast"
+   ],
+   "opp": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Twice Upon a Time // Unlikely Meeting",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "note": "no Doctor"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Twice Upon a Time // Unlikely Meeting",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "me": [
+    "The Eleventh Doctor",
+    "The Tenth Doctor"
+   ]
+  },
+  {
+   "k": "cast_only_if",
+   "v": "legendary sorcery 205.4e",
+   "card": "Jaya's Immolating Inferno",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "note": "no legendary creature"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "legendary sorcery 205.4e",
+   "card": "Jaya's Immolating Inferno",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "me": [
+    "Isamaru, Hound of Konda"
+   ]
+  },
+  {
+   "k": "cast_only_if",
+   "v": "control",
+   "card": "Blizzard",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "who": "op",
+   "me": [
+    "Snow-Covered Forest"
+   ],
+   "note": "binds its caster: my snow land does not count for the opponent"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "died this turn",
+   "card": "Grim Wanderer",
+   "form": "cond",
+   "how": "cast",
+   "ok": false
+  },
+  {
+   "k": "cast_only_if",
+   "v": "died this turn",
+   "card": "Grim Wanderer",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "set": {
+    "died": 1
+   },
+   "cast": true
+  },
+  {
+   "k": "cast_only_if",
+   "v": "opponent lost life (cant cast unless)",
+   "card": "Rakdos, Lord of Riots",
+   "form": "cond",
+   "how": "cast",
+   "ok": false
+  },
+  {
+   "k": "cast_only_if",
+   "v": "opponent lost life (cant cast unless)",
+   "card": "Rakdos, Lord of Riots",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "set": {
+    "oppLost": 2
+   },
+   "cast": true
+  },
+  {
+   "k": "cast_only_if",
+   "v": "opponent lost life (cant cast unless)",
+   "card": "Rakdos, Lord of Riots",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "set": {
+    "selfLost": 2
+   },
+   "note": "only my own life loss: an opponent must lose life"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "another spell this turn (n-1 before casting)",
+   "card": "Illusory Angel",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "note": "first spell this turn"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "another spell this turn (n-1 before casting)",
+   "card": "Illusory Angel",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "set": {
+    "spells": 1
+   },
+   "cast": true
+  },
+  {
+   "k": "cast_only_if",
+   "v": "another spell this turn (n-1 before casting)",
+   "card": "Hewed Stone Retainers",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "note": "first spell this turn"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "another spell this turn (n-1 before casting)",
+   "card": "Hewed Stone Retainers",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "set": {
+    "spells": 1
+   },
+   "cast": true
+  },
+  {
+   "k": "cast_only_if",
+   "v": "another spell this turn (n-1 before casting)",
+   "card": "Skyshroud Condor",
+   "form": "cond",
+   "how": "cast",
+   "ok": false,
+   "note": "first spell this turn"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "another spell this turn (n-1 before casting)",
+   "card": "Skyshroud Condor",
+   "form": "cond",
+   "how": "cast",
+   "ok": true,
+   "set": {
+    "spells": 1
+   },
+   "cast": true
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Heavy Fog",
+   "form": "timing",
+   "how": "timing",
+   "ok": true,
+   "at": {
+    "phase": "combat",
+    "step": "attackers",
+    "attacked": "me"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Heavy Fog",
+   "form": "timing",
+   "how": "timing",
+   "ok": false,
+   "at": {
+    "phase": "combat",
+    "step": "attackers",
+    "attacked": "other"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Heavy Fog",
+   "form": "timing",
+   "how": "timing",
+   "ok": false,
+   "at": {
+    "phase": "main1"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Harsh Justice",
+   "form": "timing",
+   "how": "timing",
+   "ok": true,
+   "at": {
+    "phase": "combat",
+    "step": "attackers",
+    "attacked": "me"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Harsh Justice",
+   "form": "timing",
+   "how": "timing",
+   "ok": false,
+   "at": {
+    "phase": "combat",
+    "step": "attackers",
+    "attacked": "other"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Harsh Justice",
+   "form": "timing",
+   "how": "timing",
+   "ok": false,
+   "at": {
+    "phase": "main1"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Deep Wood",
+   "form": "timing",
+   "how": "timing",
+   "ok": true,
+   "at": {
+    "phase": "combat",
+    "step": "attackers",
+    "attacked": "me"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Deep Wood",
+   "form": "timing",
+   "how": "timing",
+   "ok": false,
+   "at": {
+    "phase": "combat",
+    "step": "attackers",
+    "attacked": "other"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "timing: declare attackers, attacked",
+   "card": "Deep Wood",
+   "form": "timing",
+   "how": "timing",
+   "ok": false,
+   "at": {
+    "phase": "main1"
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "first three turns",
+   "card": "Spider-Man 2099",
+   "form": "timing",
+   "how": "cast",
+   "ok": false,
+   "set": {
+    "turn": 2
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "first three turns",
+   "card": "Spider-Man 2099",
+   "form": "timing",
+   "how": "cast",
+   "ok": true,
+   "set": {
+    "turn": 4
+   }
+  },
+  {
+   "k": "cast_only_if",
+   "v": "all targets",
+   "card": "Decimate",
+   "form": "targets",
+   "how": "cast",
+   "ok": false,
+   "note": "no artifact, enchantment or land of opponents\u2026 no artifact on the table"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "filed copy (cost / ability)",
+   "card": "Abjure",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "k": "cast_only_if",
+   "v": "filed copy (cost / ability)",
+   "card": "Cabal Pit",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "k": "cant_untap",
+   "v": "self",
+   "card": "Mana Vault",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "held": [
+    "Mana Vault"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self",
+   "card": "Grim Monolith",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "held": [
+    "Grim Monolith"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self",
+   "card": "Basalt Monolith",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "held": [
+    "Basalt Monolith"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self",
+   "card": "Goblin Sharpshooter",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "held": [
+    "Goblin Sharpshooter"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self",
+   "card": "Nettle Sentinel",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "held": [
+    "Nettle Sentinel"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self",
+   "card": "Grimgrin, Corpse-Born",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "held": [
+    "Grimgrin, Corpse-Born"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self: binds only itself, not another player's step",
+   "card": "Mana Vault",
+   "form": "self",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Sol Ring"
+   ],
+   "step": "me",
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "enchanted (another player's Aura)",
+   "card": "Claustrophobia",
+   "form": "enchanted",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Hill Giant",
+    "Merfolk Looter"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "held": [
+    "Hill Giant"
+   ],
+   "free": [
+    "Merfolk Looter"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "enchanted (another player's Aura)",
+   "card": "Mesmerizing Dose",
+   "form": "enchanted",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Hill Giant",
+    "Merfolk Looter"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "held": [
+    "Hill Giant"
+   ],
+   "free": [
+    "Merfolk Looter"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "enchanted (another player's Aura)",
+   "card": "Bubble Snare",
+   "form": "enchanted",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Hill Giant",
+    "Merfolk Looter"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "held": [
+    "Hill Giant"
+   ],
+   "free": [
+    "Merfolk Looter"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "enchanted (another player's Aura)",
+   "card": "Tractor Beam",
+   "form": "enchanted",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Hill Giant",
+    "Merfolk Looter"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "held": [
+    "Hill Giant"
+   ],
+   "free": [
+    "Merfolk Looter"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "enchanted: lasts while the Aura is there",
+   "card": "Claustrophobia",
+   "form": "enchanted",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Hill Giant"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "gone": true,
+   "free": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "self: lasts while it is there",
+   "card": "Grim Monolith",
+   "form": "self",
+   "how": "untap",
+   "me": [
+    "Sol Ring"
+   ],
+   "gone": true,
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "if it has a depletion counter",
+   "card": "River Delta",
+   "form": "self+cond",
+   "how": "untap",
+   "counter": {
+    "kind": "depletion",
+    "n": 1
+   },
+   "held": [
+    "River Delta"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "if it has a depletion counter",
+   "card": "River Delta",
+   "form": "self+cond",
+   "how": "untap",
+   "free": [
+    "River Delta"
+   ],
+   "note": "no counter"
+  },
+  {
+   "k": "cant_untap",
+   "v": "if it has a depletion counter",
+   "card": "Lava Tubes",
+   "form": "self+cond",
+   "how": "untap",
+   "counter": {
+    "kind": "depletion",
+    "n": 1
+   },
+   "held": [
+    "Lava Tubes"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "if it has a depletion counter",
+   "card": "Lava Tubes",
+   "form": "self+cond",
+   "how": "untap",
+   "free": [
+    "Lava Tubes"
+   ],
+   "note": "no counter"
+  },
+  {
+   "k": "cant_untap",
+   "v": "if it has a depletion counter",
+   "card": "Land Cap",
+   "form": "self+cond",
+   "how": "untap",
+   "counter": {
+    "kind": "depletion",
+    "n": 1
+   },
+   "held": [
+    "Land Cap"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "if it has a depletion counter",
+   "card": "Land Cap",
+   "form": "self+cond",
+   "how": "untap",
+   "free": [
+    "Land Cap"
+   ],
+   "note": "no counter"
+  },
+  {
+   "k": "cant_untap",
+   "v": "if this Aura has a pupa counter",
+   "card": "Cocoon",
+   "form": "enchanted+cond",
+   "how": "untap",
+   "me": [
+    "Hill Giant"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "counter": {
+    "kind": "pupa",
+    "n": 3
+   },
+   "held": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "if this Aura has a pupa counter",
+   "card": "Cocoon",
+   "form": "enchanted+cond",
+   "how": "untap",
+   "me": [
+    "Hill Giant"
+   ],
+   "attach": [
+    "Hill Giant",
+    "me"
+   ],
+   "free": [
+    "Hill Giant"
+   ],
+   "note": "no pupa counter",
+   "counter": {
+    "kind": "pupa",
+    "n": 0
+   }
+  },
+  {
+   "k": "cant_untap",
+   "v": "if you control a Reflection",
+   "card": "Alirios, Enraptured",
+   "form": "self+cond",
+   "how": "untap",
+   "free": [
+    "Alirios, Enraptured"
+   ],
+   "note": "no Reflection",
+   "noTokens": true
+  },
+  {
+   "k": "cant_untap",
+   "v": "all: lands, every player",
+   "card": "Rising Waters",
+   "form": "all",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Forest",
+    "Hill Giant"
+   ],
+   "held": [
+    "Forest"
+   ],
+   "free": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "all: lands, every player",
+   "card": "Rising Waters",
+   "form": "all",
+   "how": "untap",
+   "owner": "me",
+   "me": [
+    "Forest",
+    "Sol Ring"
+   ],
+   "held": [
+    "Forest"
+   ],
+   "free": [
+    "Sol Ring"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "all: blue creatures",
+   "card": "Thelon's Curse",
+   "form": "all",
+   "how": "untap",
+   "owner": "op",
+   "me": [
+    "Merfolk Looter",
+    "Hill Giant"
+   ],
+   "held": [
+    "Merfolk Looter"
+   ],
+   "free": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "k": "cant_untap",
+   "v": "next untap step: the ability's effect",
+   "card": "Tranquil Garden",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "k": "cant_untap",
+   "v": "next untap step: the ability's effect",
+   "card": "Pinecrest Ridge",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "k": "cant_untap",
+   "v": "if you control a Reflection",
+   "card": "Alirios, Enraptured",
+   "form": "self+cond",
+   "how": "untap",
+   "held": [
+    "Alirios, Enraptured"
+   ],
+   "note": "its own Reflection token"
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't draw (every player, while it is there)",
+   "card": "Maralen of the Mornsong",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "act": "draw",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't draw (every player, while it is there)",
+   "card": "Maralen of the Mornsong",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "draw",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't draw (every player, while it is there)",
+   "card": "Omen Machine",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "act": "draw",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't draw (every player, while it is there)",
+   "card": "Omen Machine",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "draw",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't draw (every player, while it is there)",
+   "card": "Mornsong Aria",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "act": "draw",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't draw (every player, while it is there)",
+   "card": "Mornsong Aria",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "draw",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't gain life",
+   "card": "Forsaken Wastes",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "act": "gain",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't gain life",
+   "card": "Forsaken Wastes",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "gain",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't gain life",
+   "card": "Mornsong Aria",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "act": "gain",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "players can't gain life",
+   "card": "Mornsong Aria",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "gain",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "your opponents can't gain life (binds opponents only)",
+   "card": "Quakebringer",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "act": "gain",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "your opponents can't gain life (binds opponents only)",
+   "card": "Quakebringer",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "gain",
+   "ok": true
+  },
+  {
+   "k": "players_cant",
+   "v": "opponents can't cast spells during your turn",
+   "card": "Voice of Victory",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "turnOf": "op",
+   "act": "cast",
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "opponents can't cast spells during your turn",
+   "card": "Voice of Victory",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "turnOf": "me",
+   "act": "cast",
+   "ok": true,
+   "note": "on my own turn"
+  },
+  {
+   "k": "players_cant",
+   "v": "opponents can't cast spells during your turn",
+   "card": "Voice of Victory",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "op",
+   "turnOf": "op",
+   "act": "cast",
+   "ok": true,
+   "note": "its controller"
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn",
+   "card": "Moderation",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "cast",
+   "casts": 1,
+   "ok": false
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn",
+   "card": "Moderation",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "cast",
+   "casts": 0,
+   "ok": true,
+   "note": "the first spell"
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn: whom it binds",
+   "card": "Moderation",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "turnOf": "me",
+   "act": "cast",
+   "casts": 1,
+   "ok": true
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn",
+   "card": "Colfenor's Plans",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "cast",
+   "casts": 1,
+   "ok": false
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn",
+   "card": "Colfenor's Plans",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "cast",
+   "casts": 0,
+   "ok": true,
+   "note": "the first spell"
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn: whom it binds",
+   "card": "Colfenor's Plans",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "turnOf": "me",
+   "act": "cast",
+   "casts": 1,
+   "ok": true
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn",
+   "card": "Eidolon of Rhetoric",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "cast",
+   "casts": 1,
+   "ok": false
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn",
+   "card": "Eidolon of Rhetoric",
+   "form": "lock",
+   "how": "lock",
+   "owner": "me",
+   "actor": "me",
+   "act": "cast",
+   "casts": 0,
+   "ok": true,
+   "note": "the first spell"
+  },
+  {
+   "k": "max_one_spell",
+   "v": "one spell each turn: whom it binds",
+   "card": "Eidolon of Rhetoric",
+   "form": "lock",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "turnOf": "me",
+   "act": "cast",
+   "casts": 1,
+   "ok": false
+  },
+  {
+   "k": "players_cant",
+   "v": "conditional lock unread",
+   "card": "Conqueror's Flail",
+   "how": "lock",
+   "owner": "op",
+   "actor": "me",
+   "turnOf": "op",
+   "act": "cast",
+   "ok": true,
+   "note": "unequipped: no lock (and the entry is a parked tail)"
+  },
+  {
+   "k": "proof",
+   "v": "dies trigger (card-lock-proven)",
+   "card": "Aclazotz, Deepest Betrayal",
+   "how": "dies",
+   "back": "Temple of the Dead"
+  }
+ ]
+}
