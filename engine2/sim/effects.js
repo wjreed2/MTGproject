@@ -4647,15 +4647,21 @@ const OPS = {
     const key = g.table ? g.table.turnId() : g.turnKey;
     let list = [];
     if (rd.who === 'target') {
-      const fitsT = o => { const h = o.home || g; return (rd.what === 'permanent' || (rd.what === 'creature' ? h.isCreature(o) : h.chars(o).types.has(rd.what))) && pvAdj(h, o, (rd.adj || []).filter(a => !/^non/.test(a))) && !(rd.adj || []).some(a => /^non/.test(a) && (a === 'nonblack' ? require('./table').colourNow(o).includes('B') : h.chars(o).types.has(a.slice(3)))) && (!rd.sub || F.hasSub(h, o, rd.sub)) && (!rd.subs || rd.subs.some(sb => F.hasSub(h, o, sb))) && (!rd.colours || rd.colours.some(c => require('./table').colourNow(o).includes(c))) && !(rd.other && o === ctx.src) && !(rd.ctl === 'you' && h !== g) && legalTarget(g, o, ctx); };
+      const fitsT = o => { const h = o.home || g; if (rd.withCounter && !((o.counters || {})[rd.withCounter] > 0)) return false; if (rd.minPower != null && !(h.chars(o).power >= rd.minPower)) return false; return (rd.what === 'permanent' || (rd.what === 'creature' ? h.isCreature(o) : (h.chars(o).types || o.def.types).has(rd.what))) && pvAdj(h, o, (rd.adj || []).filter(a => !/^non/.test(a))) && !(rd.adj || []).some(a => /^non/.test(a) && (a === 'nonblack' ? require('./table').colourNow(o).includes('B') : h.chars(o).types.has(a.slice(3)))) && (!rd.sub || F.hasSub(h, o, rd.sub)) && (!rd.subs || rd.subs.some(sb => F.hasSub(h, o, sb))) && (!rd.colours || rd.colours.some(c => require('./table').colourNow(o).includes(c))) && !(rd.other && o === ctx.src) && !(rd.ctl === 'you' && h !== g) && legalTarget(g, o, ctx); };
       list = chosen(g, e, ctx, () => { const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(fitsT), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'regenerate', ctx).slice(0, 1) : (own.length ? g.pilot.chooseCreatures(g, own, 1, 'regenerate', ctx) : []).slice(0, 1); });
     }
     if (ctx.announcing) return false;
     if (rd.who === 'self') list = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
     else if (rd.who === 'host') list = ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? [ctx.src.attachedTo] : [];
-    else if (rd.who === 'that') list = ((ctx.last && ctx.last.length ? ctx.last : ctx.aimed) || (ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [])).filter(o => o && o.zone === 'battlefield');
+    else if (rd.who === 'that') list = ((ctx.last && ctx.last.length ? ctx.last : ctx.aimed) || (ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : (rd.minTough != null && ctx.picked ? [...ctx.picked.values()].flat().filter(o => o && !o.kind) : []))).filter(o => o && o.zone === 'battlefield');
     else if (rd.who === 'each') { const f = e.target && e.target.object; list = f ? g.bf.filter(o => F.matches(g, f, o, ctx.src)) : []; }
     list = list.filter(o => o && o.zone === 'battlefield');
+    if (rd.minTough != null) list = list.filter(o => (o.home || g).chars(o).toughness >= rd.minTough);   // Gore Vassal
+    if (rd.soft) {                                                    // Pyramids: the next destruction this turn only removes damage
+      for (const o of list) o.dmgShield = o.dmgShield && o.dmgShield.key === key ? { key, n: o.dmgShield.n + 1 } : { key, n: 1 };
+      if (list.length) g.note(`    ${list.map(o => o.def.name).join(', ')}: the next time it would be destroyed this turn, its damage is removed instead`);
+      return list.length > 0;
+    }
     for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1 } : { key, n: 1 }; }
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;

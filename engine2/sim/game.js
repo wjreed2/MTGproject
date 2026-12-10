@@ -1363,6 +1363,7 @@ class Game {
     const regen = !(opts && opts.noRegen) && !(this.table && obj.noRegenKey === this.table.turnId()) && this.regenShield(obj);
     if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
     if (regen && this.regenerate(obj)) return false;
+    if (!regen && obj.dmgShield && obj.dmgShield.n > 0 && this.regenerate(obj)) return false;   // Pyramids: not regeneration, so "can't be regenerated" doesn't stop it
     this.move(obj, 'graveyard', { commanderChoice: true }); return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
   /**
@@ -1393,6 +1394,12 @@ class Game {
   regenerate(obj) {
     const key = this.table ? this.table.turnId() : this.turnKey;
     const shield = !!(obj.regen && obj.regen.key === key && obj.regen.n > 0);
+    // Pyramids' shield (read/regenerate.js soft): the destruction is replaced by removing damage only (no tap, stays in combat)
+    if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered) && obj.dmgShield && obj.dmgShield.key === key && obj.dmgShield.n > 0) {
+      obj.dmgShield.n--; obj.damage = 0; obj.deathtouched = false; this.dirty();
+      this.note(`    ${obj.def.name}: its damage is removed instead of it being destroyed`);
+      return true;
+    }
     if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered)) return false;
     if (shield) obj.regen.n--;
     obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
