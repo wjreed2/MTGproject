@@ -139,7 +139,7 @@ function classifyStatic(rec, e) {
   if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
   if (e.op === 'prevent_damage') return e.rd && e.rd.form && !e.rd.unread ? { kind: 'read_elsewhere' } : null;   // read/prevent_damage.js; prevent.js applies it
-  if (e.op === 'goad') return /enchanted creature [^.]*\bis goaded\b/.test(lc(a.text)) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura goads its host
+  if (e.op === 'goad') return e.rd && e.rd.form === 'host' ? { kind: 'read_elsewhere' } : null;   // read/goad.js: the Aura (Game#_auraLand) or Equipment (Game#mustAttackNow) goads its host
   // What a permanent is or becomes (change_type, set_pt): read once (read/change_type.js, read/set_pt.js); layers.js applies
   // a shape, Game#_chars a characteristic-defining ability. An unread wording stays a gap.
   if (e.op === 'change_type' || e.op === 'set_pt') { const rd = e.rd; return rd && (rd.form || rd.parked) && !(rd.unread && !rd.parked) ? { kind: 'read_elsewhere' } : null; }

@@ -1214,7 +1214,7 @@ for (const respond of ['able', 'stops']) {
     { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Goader' } }; } return null; },
       ask(p) { if (p.kind === 'choose' && p.purpose === 'goad') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
   const bf1 = T.games[1].bf, bear = bf1.find(o => o.def.name === 'Test Bear'), ogre = bf1.find(o => o.def.name === 'Test Ogre');
-  check('goad: the person chooses which creature is goaded (offered both; the AI default was the Ogre)', !!ask && ask.options.length === 2 && (ask.default.choose || [])[0] === ask.options.find(o => o.name === 'Test Ogre').key, ask && { o: ask.options.map(o => o.name), d: ask.default });
+  check('goad: the person chooses which creature is goaded (offered both, and any other creature: "target creature" may be their own; the AI default was the Ogre)', !!ask && ['Test Ogre', 'Test Bear'].every(n => ask.options.some(o => o.name === n)) && (ask.default.choose || [])[0] === ask.options.find(o => o.name === 'Test Ogre').key, ask && { o: ask.options.map(o => o.name), d: ask.default });
   check('…the chosen creature is goaded, the other is not', !!bear && !!bear.goad && !!ogre && !ogre.goad, { bear: bear && bear.goad, ogre: ogre && ogre.goad });
 }
 {
