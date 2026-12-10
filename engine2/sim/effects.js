@@ -1691,7 +1691,7 @@ function discardNow(g, e, ctx, rd) {
   // what the effects after it read: "that many" (each seat's own count, ctx.amountBy keyed as draw.js reads it), "a card
   // discarded this way" (ctx.discarded), "if fewer than two cards were discarded this way" (ctx.discardedN), "each opponent who
   // can't" (ctx.couldntDiscard / couldntDiscardWho)
-  ctx.discarded = all; ctx.discardedN = all.length;
+  ctx.discarded = all; ctx.discardedN = all.length; ctx.discardedBy = by;   // ("each opponent who didn't discard a nonland card this way": lifeOp rd.oppIf)
   ctx.amountBy = new Map(); for (const [h, xs] of by) ctx.amountBy.set(seatOfGame(g, h) || h, xs.length);
   ctx.amount = seats.length === 1 ? all.length : (by.get(g) || all).length;
   ctx.couldntDiscard = couldnt; ctx.couldntDiscardWho = couldntWho; ctx.couldntWho = couldntWho;   // ("each opponent who can't loses 3 life": lifeOp)
@@ -6553,6 +6553,19 @@ function setLife(g, s, v) { const d = v - lifeOf(g, s); return d > 0 ? seatGain(
 /** May the life of one seat go `up` (gain) / down now (119.7-119.8; "can't gain life", "can't lose life")? */
 function lifeCan(g, s, up) { const h = lifeGame(g, s); if (!h) return !s.dead; return up ? !h.noGain() : !h.noLoss(); }
 
+/** Does the seat `s` meet a lose_life reader's `oppIf` (read/lose_life.js)? null when there is nothing to judge it by. */
+function oppIfOk(g, s, c, ctx) {
+  const h = s === g ? g : lifeGame(g, s);
+  if (c.didntDiscard) {
+    if (!ctx.discardedBy || !h) return null;
+    const xs = ctx.discardedBy.get(h) || [];
+    const d = c.didntDiscard;
+    return !xs.some(o => d.any || (d.nonland ? !o.def.isLand : d.type ? o.def.types.has(d.type) : true));
+  }
+  if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
+  if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }
+  return null;
+}
 function lifeOp(g, e, ctx) {
   const rd = rdLife(e, ctx);
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
@@ -6582,6 +6595,7 @@ function lifeOp(g, e, ctx) {
       for (const s of seats) {
         if (handless && (s === g ? g.you.hand.length : lifeGame(g, s) ? lifeGame(g, s).you.hand.length : s.hand) > 0) continue;
         if (cant && !(ctx.couldntWho || []).includes(s === g ? g : lifeGame(g, s))) continue;
+        if (rd.oppIf) { const ok = oppIfOk(g, s, rd.oppIf, ctx); if (ok == null) return skip(g, ctx, 'which players: nothing recorded to judge it by'); if (!ok) continue; }
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
         if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;

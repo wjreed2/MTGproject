@@ -123,6 +123,8 @@ function runRow(r) {
       for (const [seat, names] of Object.entries(st.handCards)) for (const n of names) put(seat + ':' + n, 'hand');
     } else if (st.life) {
       for (const [seat, n] of Object.entries(st.life)) G(seat).you.life = n;
+    } else if (st.poison) {             // poison counters on a seat: every other seat's record of it (opps[].poison) and its own
+      for (const [seat, n] of Object.entries(st.poison)) { const h = G(seat); h.you.poison = n; for (const x of t.games) for (const p of x.opps || []) if (p.game === h) p.poison = n; }
     } else if (st.cast) {
       const { g } = split(st.cast);
       aimPilot(g, st);
