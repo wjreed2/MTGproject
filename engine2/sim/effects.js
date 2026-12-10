@@ -4409,7 +4409,7 @@ const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('.
 // A fog filed under another op ("Prevent all combat damage that would be dealt this turn [by non-Spider creatures]"): the
 // same reader, the same shield.
 function fogLine(e) {
-  if (e.rdFog === undefined) { const rd = PD.VERB.test(String(e.text || '').toLowerCase()) ? PD.readLine(e.text, null) : null; Object.defineProperty(e, 'rdFog', { value: rd && rd.dur === 'turn' && rd.combat === true && rd.to.k === 'any' && rd.amount === 'all' && !rd.redirect ? Object.assign(rd, { form: 'shield' }) : null, enumerable: false, writable: true }); }
+  if (e.rdFog === undefined) { const rd = PD.VERB.test(String(e.text || '').toLowerCase()) ? PD.readLine(e.text, null) : null; Object.defineProperty(e, 'rdFog', { value: rd && rd.dur === 'turn' && rd.combat === true && rd.to.k === 'any' && rd.amount === 'all' && !rd.redirect && !rd.noAssign && !rd.both && (!rd.from || (rd.from.creature && !rd.from.chosen && !rd.from.target && !rd.from.that && !rd.from.self)) ? Object.assign(rd, { form: 'shield' }) : null, enumerable: false, writable: true }); }
   return e.rdFog;
 }
 function setFog(g, rd, src) {

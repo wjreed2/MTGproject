@@ -145,6 +145,7 @@ const DRAW = [
 // keywords whose reminder line the data sometimes files as a replacement: the keyword's own code runs them
 const KW_LINE = /^(devour|dredge|unleash|riot|bloodthirst|graft|modular|amplify|fading|vanishing|sunburst|tribute|fabricate|ravenous|infect|wither|hideaway|totem armor|umbra armor)\b/;
 
+const OPENING = /^if this card is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?/;
 /** One replacement ability, read: { form, cls, … } (cached on the ability). `def` is the card (null: read without it). */
 function read(rec, def) {
   const a = rec && rec.a;
@@ -170,7 +171,7 @@ function one(rec, def) {
   }
   // "If this card is in your opening hand [and you're not the starting player], you may begin the game with it on the
   // battlefield [with a <kind> counter on it]. [If you do, exile a card from your hand.]" (Game#openingHandActions)
-  if ((m = /^if this card is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?$/.exec(t))) return { form: 'opening_hand', openingHand: { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }, cls: { kind: 'read_elsewhere' } };
+  if ((m = OPENING.exec(t))) return { form: 'opening_hand', openingHand: { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }, cls: { kind: 'read_elsewhere' } };
   for (const [re, f] of GY) if ((m = re.exec(t))) { const gy = f(m); if (gy) return { form: 'gy', gy, cls: { kind: 'read_elsewhere' } }; }
   for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
   if (/^if ~ would be destroyed, regenerate it$/.test(t)) return { form: 'regen_auto', cls: { kind: 'read_elsewhere' } };
@@ -210,6 +211,8 @@ function parse(def) {
     if (rd.enterCost) out.enterCost = rd.enterCost;
     if (rd.day) out.day = true;
   }
+  // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns)
+  if (!out.openingHand) for (const a of def.abilities || []) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
   def.rdReps = out.gy.length || out.draw.length || out.regenAuto || out.enterCost || out.day || out.openingHand ? out : null;
   return def;
 }
