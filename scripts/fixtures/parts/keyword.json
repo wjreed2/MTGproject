@@ -1,0 +1,25 @@
+{
+ "part": "keyword",
+ "reader": [
+  { "keyword": "flying", "card": "Birds of Paradise" },
+  { "keyword": "flying", "card": "Ornithopter of Paradise" },
+  { "keyword": "flying", "card": "Mirkwood Bats" },
+  { "keyword": "reach", "card": "Six" },
+  { "keyword": "reach", "card": "Kodama of the West Tree" },
+  { "keyword": "reach", "card": "Ancient Greenwarden" },
+  { "keyword": "flying", "card": "Goddric, Cloaked Reveler", "unread": true }
+ ],
+ "blocks": [
+  { "attacker": "Birds of Paradise", "blocker": "Llanowar Elves", "legal": false, "why": " (it has flying)" },
+  { "attacker": "Ornithopter of Paradise", "blocker": "Elvish Mystic", "legal": false, "why": " (it has flying)" },
+  { "attacker": "Mirkwood Bats", "blocker": "Kodama of the West Tree", "legal": true },
+  { "attacker": "Birds of Paradise", "blocker": "Six", "legal": true },
+  { "attacker": "Ornithopter of Paradise", "blocker": "Ancient Greenwarden", "legal": true },
+  { "attacker": "Mirkwood Bats", "blocker": "Birds of Paradise", "legal": true },
+  { "attacker": "Birds of Paradise", "blocker": "Ornithopter of Paradise", "legal": true },
+  { "attacker": "Ornithopter of Paradise", "blocker": "Mirkwood Bats", "legal": true },
+  { "attacker": "Llanowar Elves", "blocker": "Birds of Paradise", "legal": true },
+  { "attacker": "Elvish Mystic", "blocker": "Six", "legal": true },
+  { "attacker": "Llanowar Elves", "blocker": "Kodama of the West Tree", "legal": true }
+ ]
+}

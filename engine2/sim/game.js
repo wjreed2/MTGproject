@@ -450,6 +450,7 @@ class Game {
     const name = d.frontName || d.name;
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
