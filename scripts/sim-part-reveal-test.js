@@ -27,6 +27,7 @@ const extra = {
   topPlayable: (c, st) => { const g = c.G(st.seat || 'me'); const o = g.you.library[0]; for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); let info = null; try { info = o && g.castFromOptions().some(x => x.obj === o); } catch (e) { info = null; } g.you.pool.length = 0; return { ok: !!info === st.playable, det: o && o.def.name + ' ' + !!info }; },
   two: c => { const g = c.G('me'); const keep = ['Opt', 'Hill Giant']; for (const o of g.you.library.slice()) if (!keep.includes(o.def.name) || g.you.library.filter(x => x.def.name === o.def.name).indexOf(o) > 0) { g.you.library.splice(g.you.library.indexOf(o), 1); o.zone = 'void'; } },
   untappedFV: c => { const o = c.bfRef('me:Flamekin Village').o; return { ok: !!o && !o.tapped, det: o && o.tapped }; },
+  chooseElf: c => { const o = c.bfRef('me:Icon of Ancestry').o; o.chosenType = 'Elf'; },
   noBasics: c => { const g = c.G('me'); for (const o of g.you.library.slice()) if (o.def.supertypes && o.def.supertypes.has('basic')) { g.you.library.splice(g.you.library.indexOf(o), 1); o.zone = 'void'; } },
   upkeep: (c, st) => { const g = c.G('me'); const o = c.bfRef('me:' + st.card).o; g.queue.push({ src: o, rec: o.def.triggers[st.k || 0], evt: { event: 'upkeep', controller: 'you' } }); },
 };

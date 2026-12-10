@@ -1466,6 +1466,113 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Heirloom Blade",
+   "variation": "reveal until you reveal a <kind> that shares a creature type with it",
+   "text": "Whenever equipped creature dies, you may reveal cards from the top of your library until you reveal a creature card that shares a creature type with it. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Heirloom Blade"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Elvish Visionary",
+      "me:Forest"
+     ]
+    },
+    {
+     "fire": "me:Heirloom Blade",
+     "evtObj": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Elvish Visionary": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "expect": {
+      "Opt and Hill Giant on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Icon of Ancestry",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order (of the chosen type)",
+   "text": "{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Icon of Ancestry"
+    },
+    {
+     "run": "chooseElf"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Elvish Visionary",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Icon of Ancestry"
+    },
+    {
+     "where": {
+      "me:Elvish Visionary": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sarinth Steelseeker",
+   "variation": "reveal the top card; if it is a <kind> (branch, P33) (look, then if it's a land, reveal it into the hand)",
+   "text": "Whenever an artifact you control enters, look at the top card of your library. If it's a land card, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard.",
+   "steps": [
+    {
+     "put": "me:Sarinth Steelseeker"
+    },
+    {
+     "top": [
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Sarinth Steelseeker",
+     "evtObj": "me:Sarinth Steelseeker"
+    },
+    {
+     "count": {
+      "me:hand": "1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

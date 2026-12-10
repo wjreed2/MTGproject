@@ -24,6 +24,7 @@
 //        'by'      read and done elsewhere: `by` 'search' (the search reveals what it finds, read/search_library.js rd.reveal),
 //                  'explore' (OPS.explore), 'cost' (an additional cost / "As this enters, you may reveal ..." enters-tapped
 //                  condition: game.js reads read/restriction.js / read/cost.js)
+//        'shuffle' "then shuffle" / "that player shuffles" filed as reveal: `whose`
 //        'unread'  not understood: the handler records a gap and does nothing
 //   whose    'you' | 'aim' (target player / opponent: chosen as it goes on the stack) | 'that' (that player) | 'each'
 //            (each player) | 'opps' (each opponent) | 'owner' (its owner / controller: runList's thatOwner)
@@ -35,7 +36,7 @@ const VERB = { reveal: /\breveals?\b|\brevealed\b/, look_at: /\blooks? at\b/ };
 
 const WHOSE = {
   your: 'you', 'target player\'s': 'aim', 'target opponent\'s': 'aim', 'that player\'s': 'that', 'each player\'s': 'each',
-  'each opponent\'s': 'opps', 'an opponent\'s': 'opp', 'defending player\'s': 'defending', 'its owner\'s': 'owner', 'its controller\'s': 'owner',
+  'each opponent\'s': 'opps', 'that opponent\'s': 'that', 'an opponent\'s': 'opp', 'defending player\'s': 'defending', 'its owner\'s': 'owner', 'its controller\'s': 'owner',
 };
 const SUBJ = { 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'each player': 'each', 'each opponent': 'opps', they: 'that', 'its controller': 'owner', 'its owner': 'owner', "that creature's controller": 'owner', 'an opponent': 'opp', 'defending player': 'defending' };
 const SUBJ_RE = '(target player|target opponent|that player|each player|each opponent|they|its controller|its owner|that creature\'s controller|an opponent|defending player)';
@@ -50,7 +51,7 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const at = clean(a && a.text, def);
-  const words = clean(VERB[e.op].test(own) || !cl ? own : cl, def).replace(/\.$/, '');
+  const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   e.rd = rd;
   classify(e, rd, words, at, a, def);
@@ -78,7 +79,13 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
   // an "if it's a <kind> card, ..." the data holds as the effect's condition (the branch reader, P33, reads it)
-  if (e.condition && /^if [^,]+, (?=(?:you may )?reveal\b)/.test(w)) w = w.replace(/^if [^,]+, /, '');
+  if ((e.condition || !rd.own) && /^if [^,]+, (?=(?:you may )?reveal\b)/.test(w)) w = w.replace(/^if [^,]+, /, '');
+  // "Then shuffle." / "that player shuffles" filed as reveal (Transmute Artifact)
+  if (/^(?:then )?shuffle$/.test(w)) return set('shuffle', { whose: 'you' });
+  if (/^(?:then )?that player shuffles$/.test(w)) return set('shuffle', { whose: 'that' });
+  // "each opponent reveals cards … until they reveal a land card, then puts those cards into their graveyard": the mill
+  // filed beside it does it (effects.js mill, Consuming Aberration)
+  if (/^each opponent reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
   // "As this land enters, you may reveal an Elemental card from your hand. If you don't, it enters tapped": the enters-tapped
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
@@ -88,7 +95,7 @@ function classify(e, rd, w0, at, a, def) {
   w = w.replace(/^you may /, '');
   let m;
   // "reveal it" / "reveal that card" / "reveal those cards": what the effect before found or drew
-  if ((m = /^reveal (it|them|that card|those cards|the card|the cards)( and put (?:it|that card|them) into your hand)?$/.exec(w))) return set('shown', { plural: /them|those|cards/.test(m[1]), toHand: !!m[2] });
+  if ((m = /^reveal (it|them|that card|those cards|the card|the cards)( and put (?:it|that card|them) into your hand)?$/.exec(w))) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return set('shown', { plural: /them|those|cards/.test(m[1]), toHand: !!m[2] && !(nx && nx.op === 'draw') }); }   // a draw filed after it puts the card (Sarinth Steelseeker)
   // "target opponent reveals a card at random from their hand"
   if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? a card at random from (?:their|your) hand$').exec(w))) {
     const whose = m[1] ? SUBJ[m[1]] : 'you';
@@ -109,7 +116,7 @@ function classify(e, rd, w0, at, a, def) {
     return set('from_hand', { find: { alts: d.alts }, n: m[1] === 'any number of' ? 'any' : num(m[1]) });
   }
   // the top N of a library
-  { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
+  { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
       let whose = WHOSE[m[5]];
       if (m[5] === 'their') whose = m[1] ? SUBJ[m[1]] : null;
@@ -130,12 +137,16 @@ function classify(e, rd, w0, at, a, def) {
     } }
   if ((m = /^(reveal|look at) that many cards from the top of your library$/.exec(w))) { if (!e.n) return unread(w); return set('top', { whose: 'you', n: null }); }
   // "reveal cards from the top of your library until you reveal a creature card"
+  const hitTo = /\. put that card into your hand$/.test(w) ? 'hand' : null;     // "… Put that card into your hand" in the same effect
+  w = w.replace(/\. put that card [^.]*$/, '');
+  let share = null;
+  if (/ cards? that shares a creature type with it$/.test(w)) { share = 'evt'; w = w.replace(/ that shares a creature type with it$/, ''); }
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);
     const want = m[1] === 'x' ? 'x' : num(m[1]);
     if (want === 'x' && !e.n) return unread(w);
-    return set('until', { whose: 'you', find: { alts: d.alts }, want, pub: true, shuffleFirst: /^shuffle/.test(w) });
+    return set('until', { whose: 'you', find: { alts: d.alts }, want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
   }
   // "until you reveal a number of Zombie creature cards equal to the number of Zombies sacrificed this way" (Empty the
   // Laboratory): the number is the amount's words (`wantWords`, worked out by filter.js quantity)
@@ -145,8 +156,12 @@ function classify(e, rd, w0, at, a, def) {
     return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: m[2], pub: true });
   }
   // a pick from among the cards just looked at (the destinations read/search_library.js reads)
+  if (/^(?:and )?(?:put )?the rest on the bottom of your library in (?:a random|any) order$/.test(w)) { const p = RSL.pickWords(w, {}); if (p.form === 'rest' && !p.unread) return set('pick', { pick: 'rest', rest: p.rest, pub: false }); }
   if (/\bfrom among them\b|\bof them\b|\bof those cards\b|\brevealed this way\b|^put that card\b/.test(w) && !/\bopponent\b|\bpiles?\b|\bthat player\b/.test(w)) {
-    let p; try { p = RSL.pickWords((rd.may ? 'you may ' : '') + w, {}); } catch (_) { p = { unread: w }; }
+    const chosen = / cards? of the chosen type\b/.test(w);
+    const w2 = w.replace(/ (cards?) of the chosen type\b/, ' $1').replace(/ and put the revealed cards into your hand$/, ' and put them into your hand');
+    let p; try { p = RSL.pickWords((rd.may ? 'you may ' : '') + w2, {}); } catch (_) { p = { unread: w }; }
+    if (chosen && p && !p.unread) { p.chosenType = true; if (p.find && p.find.any) p.find = { alts: [{ types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] }] }; }
     // "put all land cards revealed this way into your hand" (Mulch)
     if ((m = /^put all ([a-z ]+?) cards? revealed this way (into your hand|onto the battlefield|into your graveyard)$/.exec(w))) { const d = RSL.descOf(m[1]); if (d && !d.any) p = { form: 'among', n: 'all', find: { alts: d.alts }, to: /hand/.test(m[2]) ? 'hand' : /graveyard/.test(m[2]) ? 'graveyard' : 'battlefield' }; }
     if (p.unread || !p.form) { const f = e.target && e.target.object; const q = f && f.text ? require('./filter').qualifierUnread(f) : null; return unread(q ? 'qualifier: ' + q : w); }
@@ -154,7 +169,7 @@ function classify(e, rd, w0, at, a, def) {
     if ((m = /\b(non[a-z]+(?:, non[a-z]+)+) cards?\b/.exec(w)) && !/ or /.test(m[1]) && p.find && p.find.alts) p.find = { alts: [Object.assign({}, p.find.alts[0], { notTypes: [...new Set(p.find.alts.flatMap(x => x.notTypes))] })] };
     if (rd.may) p.may = true;
     if (p.form === 'among' && !p.to) return unread(w);
-    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may });
+    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType });
   }
   return unread(w);
 }
