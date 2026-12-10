@@ -427,8 +427,12 @@ function makeHumanPilot(D) {
       }
       const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
       const own = g.bf.filter(o => g.isCreature(o));
-      const theirs = T && harm ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.pacified && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
-      const cands = own.concat(theirs);
+      // Any creature it may legally enchant, whoever controls it (303.4a): an opponent's creature already under a
+      // pacifying Aura is a legal target too, and so is an opponent's creature for an Aura that helps. Your own come
+      // first; for an Aura that hinders, the opponents' do.
+      const theirs = T ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
+      const mine = own.filter(o => !g.hasKw(o, 'shroud'));
+      const cands = harm ? theirs.concat(mine) : mine.concat(theirs);
       if (!cands.length) return null;
       if (cands.length === 1) return cands[0];
       const d = ai.chooseAuraHost(g, aura);
