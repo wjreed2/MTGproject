@@ -1079,8 +1079,12 @@ class Game {
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
-    obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
-    if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
+    obj.sick = true; obj.enteredTurn = this.turn;
+    // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
+    // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
+    const untapLand = obj.def.isLand && this.rules().landsUntapped;
+    obj.tapped = !untapLand && (!!opts.tapped || this._entersTapped(obj));
+    if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -1198,6 +1202,10 @@ class Game {
           return true;
         }
         case 'if_lands': if (this.bf.filter(o => o !== obj && o.def.isLand).length >= f.n) return true; continue;
+        case 'player_life': if (this.you.life <= f.n || this.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= f.n)) continue; return true;
+        case 'not_your_turn': if (!this.table || this.table.active === this) continue; return true;
+        case 'early_turn': if ((!this.table || this.table.active === this) && this.turn <= f.n) continue; return true;
+        case 'opp_lands': if (this.livingOpps().reduce((n, p) => n + (p.game ? p.game.bf.filter(o => o.def.isLand).length : 0), 0) >= f.n) continue; return true;
         // "You may have this land enter tapped. If you do, …" (Mariposa Military Base): untapped, without the bonus.
         case 'may_tapped': continue;
         // Any other "unless <condition>": the condition reader decides; unreadable falls back to tapped.
@@ -2505,18 +2513,37 @@ class Game {
     h.note(`    ${obj.def.name} becomes plotted${why ? ' (' + why + ')' : ''}: its owner may cast it as a sorcery on a later turn without paying its mana cost`);
     h.emit('plotted', { obj });
   }
-  /** "Cast this spell only during …" (read/restriction.js timingOf: r.rd.timing). */
-  castTimingOk(r) {
+  /** "Cast this spell only during …" (read/restriction.js timingOf: r.rd.timing): the plain reason it can't be cast now, or null. */
+  castTimingWhy(r, name) {
     const tm = r && (r.rd ? r.rd.timing : RS.timingOf(r.text || r));
-    if (!tm) return true;
-    const T = this.table, step = T ? T.step : null, mine = T ? T.active === this : this.phase !== 'opp';
-    if (tm.blockers && step !== 'blockers') return false;
-    if (tm.attackers && step !== 'attackers') return false;
-    if (tm.combat && step !== 'attackers' && step !== 'blockers') return false;
-    if (tm.oppTurn && mine) return false;
-    if (tm.yourTurn && !mine) return false;
-    return true;
+    if (!tm) return null;
+    if (tm.unread) return `${name || 'This spell'} has a casting time the engine does not read`;
+    const T = this.table, ag = T ? T.active : (this.phase === 'opp' ? null : this), mine = ag === this;
+    const ph = ag ? ag.phase : this.phase, inCombat = !!(ag && ph === 'combat' && ag.combat), step = T ? T.step : null;
+    const blocked = !!(inCombat && ag.combat.blocked), declared = !!(inCombat && ag.combat.declared);
+    const say = w => `${name || 'This spell'} can be cast only ${w}`;
+    if (tm.notEarly && mine && this.turn <= tm.notEarly) return `${name || 'This spell'} can't be cast during your first ${tm.notEarly} turns of the game`;
+    if (tm.turn === 'yours' && !mine) return say('during your turn');
+    if (tm.turn === 'opp' && mine) return say("during an opponent's turn");
+    switch (tm.when) {
+      case 'combat': if (!inCombat) return say('during combat'); break;
+      case 'before_blockers': if (!inCombat || blocked) return say('during combat before blockers are declared'); break;
+      case 'after_blockers': if (!blocked) return say('during combat after blockers are declared'); break;
+      case 'declare_blockers': if (!(inCombat && step === 'blockers')) return say('during the declare blockers step'); break;
+      case 'declare_attackers': if (!(inCombat && step === 'attackers')) return say('during the declare attackers step'); break;
+      case 'before_damage': if (!(['upkeep', 'draw', 'main1'].includes(ph) || (inCombat && step !== 'damage'))) return say('before the combat damage step'); break;
+      case 'after_combat': if (!(['main2', 'end'].includes(ph) && ag && ag.combatsBegun)) return say('after combat'); break;
+      case 'before_attackers': if (!(['upkeep', 'draw', 'main1'].includes(ph) || (ph === 'combat' && !declared))) return say('before attackers are declared'); break;
+      case 'after_upkeep': if (['untap', 'upkeep'].includes(ph)) return say("during an opponent's turn after their upkeep step"); break;
+      case 'turn_before_blockers': if (!(['upkeep', 'draw', 'main1'].includes(ph) || (ph === 'combat' && !blocked))) return say('before blockers are declared'); break;
+      default: break;
+    }
+    if (tm.step === 'upkeep' && ph !== 'upkeep') return say(`during ${tm.turn === 'opp' ? "an opponent's" : 'your'} upkeep`);
+    if (tm.step === 'end' && ph !== 'end') return say('during your end step');
+    if (tm.attacked && !(inCombat && ag.combat.attackers.some(a => a.defending && a.defending.game === this))) return say("during the declare attackers step, and only if you've been attacked this step");
+    return null;
   }
+  castTimingOk(r) { return !this.castTimingWhy(r); }
   /** Decimate: every "target X" of the spell has something on the battlefield it may point at (a different one each). */
   allTargetsLegal(obj) {
     const effs = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e.target && e.target.object && !e.target.object.all && e.target.n_targets);
