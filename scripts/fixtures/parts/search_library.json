@@ -4413,6 +4413,41 @@
      "Forest"
     ]
    }
+  },
+  {
+   "card": "Dig Up",
+   "variation": "cleave's bracketed words read as cast normally: a basic land card, revealed",
+   "text": "Search your library for a [basic land] card, [reveal it,] put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Dig Up"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "logHas": {
+      "(revealed)": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Forest"
+    ]
+   }
   }
  ]
 }

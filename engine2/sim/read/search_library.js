@@ -309,8 +309,10 @@ function restOf(t, rd) {
  * `done` (from parse) is the set of sentences an earlier search effect of the same ability read already.
  */
 function read(e, a, def, done) {
-  const own = strip(clean(e.text, def));
-  let at = clean(a && a.text, def);
+  // cleave's bracketed words (702.148): cleave is never cast here (read/cost.js NOT_RUN), so the spell is read with them
+  const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
+  const own = strip(clean(unbr(e.text), def));
+  let at = clean(unbr(a && a.text), def);
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';
