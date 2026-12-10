@@ -99,6 +99,8 @@ function unreadBy(e, a, def) {
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
 const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice'];   // P27: the leaving events (read/trigger_leave.js)
+// P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
+const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
   const out = new Set();
@@ -107,9 +109,11 @@ function partsOf(def) {
   // P39b: a keyword that runs from the rules replaces the card data's spelled-out copies of it (k7e.js level up striations,
   // sunburst): def.rdKwSwap maps the ability's index to the record that runs instead (null: dropped, the keyword covers it).
   const swap = (def && def.rdKwSwap) || null;
+  const RKW = require('../engine2/sim/read/keyword');
   for (let a of (def && def.abilities) || []) {
     if (swap && swap.has(def.abilities.indexOf(a))) a = swap.get(def.abilities.indexOf(a));
     if (!a) continue;
+    if (RKW.ownRecord(def, a)) continue;   // P40b: the data's spelled-out craft ability (never run: k7d.js runs the keyword's own; keyword:craft)
     if (a.kind === 'triggered') {
       out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
       // A trigger whose head its event's reader leaves unread is never verified by "trigger:<event>": the part words:trigger:<event>
@@ -152,9 +156,9 @@ function partsOf(def) {
   { let RC = null; try { RC = require('../engine2/sim/read/cost'); } catch (_) { RC = null; }
     if (RC && RC.unreadAdditional(def)) out.add('words:cost:additional');
     if (RC && RC.unreadAlternative(def)) out.add('words:cost:alternative'); }
-  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + String(k).toLowerCase());
+  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + kwPart(k));
   // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
-  for (const [k] of require('../engine2/sim/read/keyword').unreadOf(def)) out.add('words:keyword:' + k);
+  for (const [k] of RKW.unreadOf(def)) out.add('words:keyword:' + kwPart(k));
   return out;
 }
 const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));

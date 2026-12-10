@@ -66,25 +66,9 @@ function stationCreature(obj) { const d = obj.def; return d.stationCreatureAt !=
 // you control and/or cards in your graveyard: Return this card to the battlefield transformed under its owner's control.
 // Activate only as a sorcery." Materials named by a type or subtype alone are permanents or cards (702.167b); "cards" are
 // graveyard cards only. matSpec reads the forms printed so far; anything else is recorded unread.
-const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
-const COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+// matSpec (the materials' words) is read/keyword.js's (P40b): rdKw.craft.spec.
+const matSpec = RK.matSpec;
 const TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle'];
-function matSpec(text) {
-  const t = String(text || '').trim().toLowerCase();
-  // "a Dinosaur, a Merfolk, a Pirate, and a Vampire": one of each
-  if (/^an? [a-z]+(?:, an? [a-z]+)*,? and an? [a-z]+$/.test(t)) return { each: t.split(/,\s*(?:and\s+)?|\s+and\s+/).map(w => w.replace(/^an?\s+/, '').trim()), n: 0, text: t };
-  const m = /^(a|an|one|two|three|four|five|six|seven|eight)( or more)?(?:\s+(.*))?$/.exec(t) || ['', 'one', '', t];
-  const n = NUMW[m[1]] || 1, orMore = !!m[2]; let rest = (m[3] || '').trim();
-  const spec = { n, orMore, text: t, cardsOnly: false, share: false, preds: [] };
-  if (/^that share a card type$/.test(rest)) { spec.share = true; return spec; }
-  if (/\bcards?$/.test(rest)) { spec.cardsOnly = true; rest = rest.replace(/\s*\bcards?$/, ''); }
-  const wa = /\s*with activated abilities$/.exec(rest); if (wa) { spec.activated = true; rest = rest.slice(0, wa.index); }
-  const col = /^(white|blue|black|red|green)\s+/.exec(rest); if (col) { spec.color = COLW[col[1]]; rest = rest.slice(col[0].length); }
-  if (!rest) return spec;
-  const words = rest.split(/\s+and\/or\s+|\s+or\s+/).map(w => w.replace(/s$/, '').trim());
-  for (const w of words) { if (w === 'nonland') spec.nonland = true; else if (TYPES.includes(w)) spec.preds.push({ type: w }); else if (/^[a-z]+$/.test(w)) spec.preds.push({ sub: w === 'merfolk' ? 'merfolk' : w }); else return null; }
-  return spec;
-}
 /** Does object o (a permanent you control, or a card in your graveyard) fit material word set `spec` (one of `each` if given)? */
 function fits(g, o, spec, word) {
   const d = o.def, onBf = o.zone === 'battlefield';
@@ -122,19 +106,18 @@ function craftDefault(g, spec, cands) {
   return xs.length >= spec.n ? xs.slice(0, spec.n) : null;
 }
 function craftParse(def) {
-  const printed = String(def.faceText || def.text || '');
-  const m = /(?:^|\n)\s*craft with (.+?) ((?:\{[^}]+\})+)/i.exec(printed);
-  for (const k of ['triggers', 'statics', 'activated', 'replacements']) def[k] = (def[k] || []).filter(r => !/^\s*craft with\b/i.test(String((r.a && r.a.text) || '')) && !/^exile this artifact[,.] exile\b/i.test(String((r.a && r.a.cost && r.a.cost.other) || '').trim()));
-  if (!m) { def.k7dUnread = (def.k7dUnread || []).concat('craft: printed line not found'); return; }
-  const spec = matSpec(m[1]);
-  if (!spec) { def.k7dUnread = (def.k7dUnread || []).concat('craft: materials not read: ' + m[1]); return; }
-  def.activated.push({ a: { kind: 'activated', cost: { mana: m[2].toUpperCase(), other: 'craft' }, activation_limit: 'sorcery_only',
+  // P40b: the printed line is read by read/keyword.js (rdKw.craft: cost, spec); the card data's own spelled-out craft
+  // ability is dropped (RK.craftOwnRecord) and this record runs instead. Unread: Game#audit records the keyword's gap.
+  for (const k of ['triggers', 'statics', 'activated', 'replacements']) def[k] = (def[k] || []).filter(r => !RK.craftOwnRecord(r.a));
+  const r = RK.kw(def, 'craft');
+  if (!r) return;
+  def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost, other: 'craft' }, activation_limit: 'sorcery_only',
     effects: [{ op: 'transform_flip', zone_from: 'exile', zone_to: 'battlefield', text: "Return this card transformed under its owner's control." }],
-    text: 'Craft with ' + m[1] + ' ' + m[2] }, idx: 'craft', craft: spec });
+    text: 'Craft with ' + r.spec.text + ' ' + r.cost }, idx: 'craft', craft: r.spec });
 }
 
 function parse(def) {
-  if (def.keywords.has('craft') || /(^|\n)\s*craft with /i.test(String(def.faceText || def.text || ''))) craftParse(def);
+  if (def.keywords.has('craft')) craftParse(def);
   if (def.keywords.has('station')) stationParse(def);
 }
 
@@ -147,6 +130,8 @@ const VERIFIED = new Set([
   'Deep Space 9', 'Evendo, Waking Haven',
   // craft
   'Oteclan Landmark', 'Oteclan Landmark // Oteclan Levitator', 'Tithing Blade', 'Tithing Blade // Consuming Sepulcher',
+  // P40b: scripts/sim-part-keyword-p40b-test.js
+  'Clay-Fired Bricks // Cosmium Kiln', 'Waterlogged Hulk // Watertight Gondola', 'Ore-Rich Stalactite // Cosmium Catalyst', "Paleontologist's Pick-Axe // Dinosaur Headdress",
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

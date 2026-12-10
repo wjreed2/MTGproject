@@ -151,6 +151,17 @@ console.log('reading check');
   check('Plot {1}{R} is plain keyword:plot', !L.partsOf(plain).has('words:keyword:plot') && L.partsOf(plain).has('keyword:plot'), [...L.partsOf(plain)]);
   check('backup granting a static ability is words:keyword:backup', L.partsOf(bk).has('words:keyword:backup'), [...L.partsOf(bk)]);
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:plot']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:plot']), new Set(), true) === 'verified');
+  // P40b: the data's keyword 'role token' is the part keyword:role; a Role sentence read/keyword.js leaves unread gives words:keyword:role
+  const rOdd = { name: 'Test Antics', keywords: new Map([['role token', null]]), text: 'For each creature your opponents control, create a Cursed Role token attached to that creature.', abilities: [] };
+  const rPlain = { name: 'Test Troll', keywords: new Map([['role token', null]]), text: 'When this creature enters, create a Monster Role token attached to it. (Enchanted creature gets +1/+1 and has trample.)', abilities: [] };
+  check('one Role for each creature is words:keyword:role', L.partsOf(rOdd).has('words:keyword:role') && L.partsOf(rOdd).has('keyword:role'), [...L.partsOf(rOdd)]);
+  check('a Role attached to it is plain keyword:role (not keyword:role token)', !L.partsOf(rPlain).has('words:keyword:role') && L.partsOf(rPlain).has('keyword:role') && !L.partsOf(rPlain).has('keyword:role token'), [...L.partsOf(rPlain)]);
+  // craft: the materials read, or words:keyword:craft; the data's own spelled-out craft ability counts under keyword:craft only
+  const cOdd = { name: 'Test Altar', keywords: new Map([['craft', null]]), text: 'Craft with a creature that has flying {3}', abilities: [] };
+  const own = { kind: 'activated', text: 'Craft with artifact {2}{U}', cost: { mana: '{2}{U}', other: 'Exile this artifact, Exile another artifact you control or an artifact card from your graveyard' }, effects: [{ op: 'transform_flip', rd: { unread: 'x' } }] };
+  const cPlain = { name: 'Test Needle', keywords: new Map([['craft', null]]), text: 'Craft with artifact {2}{U}', abilities: [own] };
+  check('craft with unread materials is words:keyword:craft', L.partsOf(cOdd).has('words:keyword:craft'), [...L.partsOf(cOdd)]);
+  check('Craft with artifact is plain keyword:craft and its data copy adds nothing', !L.partsOf(cPlain).has('words:keyword:craft') && L.partsOf(cPlain).has('keyword:craft') && !L.partsOf(cPlain).has('words:transform_flip') && !L.partsOf(cPlain).has('activated'), [...L.partsOf(cPlain)]);
 }
 {
   console.log('a card-level restriction whose words read/restriction.js leaves unread keeps the card out of verified (P44)');
