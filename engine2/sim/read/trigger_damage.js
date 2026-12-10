@@ -49,7 +49,7 @@ function selector(phrase, def, role) {
   if (/^enchanted player$/.test(p)) return pl((g, src, x) => !!src.enchantsPlayer && x === src.enchantsPlayer);
   const faces = [def.name, def.frontName].filter(Boolean).flatMap(n => String(n).split(' // '));   // P30: either face's name
   const names = faces.concat(faces.map(n => n.split(',')[0])).filter(Boolean).map(lc).map(n => n.replace(/^the /, ''));
-  if (/^(this (creature|permanent|artifact|enchantment|land|vehicle)|it|~)$/.test(p) || names.includes(p) || names.some(n => n.split(/[ ,]/)[0] === p && p.length > 3)) {
+  if (/^(this (creature|permanent|artifact|enchantment|land|vehicle)|it|~)$/.test(p) || names.includes(p) || names.some(n => n.split(/[ ,]/)[0] === p && p.length > 3) || names.some(n => n.startsWith(p + ' ') && p.length > 5)) {
     return { self: true, plural, test: (g, src, s) => s.obj === src };
   }
   if (/^your commander$/.test(p)) return { plural, test: (g, src, s) => !!s.obj && (s.obj.isCommander || !!(s.obj.stolen && s.obj.stolen.card && s.obj.stolen.card.isCommander)) && (s.ctl || g) === g };   // P30
@@ -85,7 +85,7 @@ function selector(phrase, def, role) {
   // An object: "a creature you control", "a Dragon you control", "a creature an opponent controls", "a creature you control
   // with flash or haste", "a permanent", "a Human", "a creature or planeswalker an opponent controls", "a blocking creature".
   if (plural && !/^(a|an|another|any) /.test(p)) p = 'a ' + p.replace(/\b(creature|permanent|planeswalker|artifact)s\b/g, '$1').replace(/^([a-z]+?)(e?s)\b/, (w, b, e) => TYPES.has(b) || TYPES.has(b + 'e') ? w : (e === 'es' && !/(ch|sh|x|s|o)$/.test(b) ? b + 'e' : b));
-  const gm = /^(?:a|an|another|any) (.+?)(?: (you control|an opponent controls|your opponents control|you don'?t control))?((?: with | that | other than ).+)?$/.exec(p);
+  const gm = /^(?:a|an|another|any) (.+?)(?: (you control|an opponent controls|your opponents control|you don'?t control))?((?: each with | with | that | other than ).+)?$/.exec(p);   // (Kutzil: "each with power greater than its base power")
   if (gm && !/\b(source|spell|player|opponent|you)\b/.test(gm[1])) {
     const words = gm[1].split(/\s+/), types = [], colors = [], rest = [];
     for (let i = 0; i < words.length; i++) {
@@ -181,10 +181,13 @@ function readRd(rec, def) {
   const text = String((rec.a && rec.a.text) || '');
   const t0 = lc(text).replace(/\([^)]*\)/g, '').trim();
   if (rec.keyword || /^(renown|poisonous|toxic|afflict)\b/.test(t0)) return { kw: t0.split(/\s/)[0] };
-  if (/\band whenever\b/i.test(text)) return { unread: 'two triggers in one: ' + t0.slice(0, 90) };
-  let h = headOf(text);
-  if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };
+  // "When Derevi enters and whenever a creature you control deals combat damage to a player": the damage half (the enters half
+  // is its own record, the etb reader's)
   let pair = null;
+  const text1 = text.replace(/^when [^,—]*? enters(?: the battlefield)? and (whenever )/i, (w, x) => { pair = true; return x; });
+  if (/\band whenever\b/i.test(text1)) return { unread: 'two triggers in one: ' + t0.slice(0, 90) };
+  let h = headOf(text1);
+  if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };
   { const m = PAIR.exec(h); if (m) { pair = true; h = m[1] + ' ' + m[2]; } }
   const sp = readSpec(h, def);
   if (!sp) return { unread: h.slice(0, 110) };

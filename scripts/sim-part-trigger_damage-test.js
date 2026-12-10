@@ -101,6 +101,7 @@ console.log('reader: wordings');
     ['Whenever an opponent is dealt 2 or more damage by a single source, draw a card.', { min: 2, bySource: true }],
     ['Whenever this creature enters or deals combat damage to a player, draw a card.', { from: 'self', pair: true }],
     ['Whenever your commander deals combat damage to a player, draw a card.', { from: 'filter', to: 'player' }],
+    ['When Test Card enters and whenever a creature you control deals combat damage to a player, draw a card.', { from: 'filter', to: 'player', pair: true }],
   ];
   for (const [text, want] of cases) {
     const rd = R(text);
