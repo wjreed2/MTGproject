@@ -2610,6 +2610,20 @@ function makePilot(options) {
         players: players.filter(h => (h === g ? Object.entries(h.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'poison' && k !== 'rad') && !(h.you.poison > 0) : (h.you.poison || 0) > 0)),
       };
     },
+    /** "For each kind of counter on target permanent or player, another counter of that kind" (Powerful Broker): a poisoned
+     *  opponent first, then its own permanent with the most helpful counters, else nothing worth doing (null). */
+    chooseCounterBoost(g, perms, seats) {
+      const HARM = new Set(['-1/-1', 'stun', 'age', 'doom', 'bounty', 'blight', 'fade', 'time', 'depletion', 'slumber', 'ice', 'pressure', 'infection', 'rot']);
+      const opp = seats.find(h => h !== g && (h.you.poison || 0) > 0);
+      if (opp) return opp;
+      const good = o => Object.entries(o.counters || {}).filter(([k, v]) => v > 0 && !HARM.has(k)).reduce((n, [, v]) => n + v, 0);
+      const mine = perms.filter(o => !g.isForeign(o) && good(o) > 0 && !((o.counters || {})['-1/-1'] > 0)).sort((a, b) => good(b) - good(a));
+      if (mine[0]) return mine[0];
+      return seats.includes(g) && Object.entries(g.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'poison' && k !== 'rad') && !(g.you.poison > 0) ? g : null;
+    },
+    /** Time travel (701.55a), for one card: a suspended card comes sooner (remove); a permanent keeps its time counters
+     *  working longer (add: vanishing lasts, Rotating Fireplace makes more mana). */
+    chooseTimeTravel(g, o) { return o.zone === 'exile' ? 'remove' : 'add'; },
     /** Craft: the default set (graveyard cards first, then tokens, then the cheapest permanents; the minimum number). */
     chooseCraft(g, obj, spec, cands, dflt) { return dflt; },
     /** "Each player chooses three nonland permanents they control" / "Choose up to one creature" (any controller: opts.any):

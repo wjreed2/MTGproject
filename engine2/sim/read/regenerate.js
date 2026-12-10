@@ -23,6 +23,14 @@ function readWords(t) {
   // "Regenerate target Insect, Rat, Spider, or Squirrel" (Swarmyard), "target black or green creature" (Orcish Healer)
   if ((m = /^regenerate target ([a-z]+(?:, [a-z]+)*,? or [a-z]+)$/.exec(t))) { const subs = m[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean); if (!subs.some(x => COL[x] || ADJ.has(x) || /^(creature|permanent|player)$/.test(x))) return { who: 'target', what: 'creature', adj: [], subs }; }
   if ((m = /^regenerate target (white|blue|black|red|green) or (white|blue|black|red|green) creature$/.exec(t))) return { who: 'target', what: 'creature', adj: [], colours: [COL[m[1]], COL[m[2]]] };
+  // "Regenerate target creature with a +1/+1 counter on it" (Sporeback Troll), "…with power 5 or greater" (Vagrant Plowbeasts)
+  if ((m = /^regenerate target creature with an? ([+\-0-9/a-z]+) counter on it$/.exec(t))) return { who: 'target', what: 'creature', adj: [], withCounter: m[1] };
+  if ((m = /^regenerate target creature with power (\d+) or greater$/.exec(t))) return { who: 'target', what: 'creature', adj: [], minPower: +m[1] };
+  // "Then if that creature's toughness is 1 or greater, regenerate it" (Gore Vassal): the creature the ability just changed
+  if ((m = /^if that creature'?s toughness is (\d+) or greater, regenerate it$/.exec(t))) return { who: 'that', minTough: +m[1] };
+  // "The next time target land would be destroyed this turn, remove all damage marked on it instead" (Pyramids): a shield
+  // that only removes damage (no tap, not out of combat: Game#regenerate, o.dmgShield)
+  if (/^the next time target land would be destroyed this turn, remove all damage marked on it instead$/.test(t)) return { who: 'target', what: 'land', adj: [], soft: true };
   if ((m = /^regenerate (another )?target (.+?)( you control)?$/.exec(t))) {
     const w = m[2].split(' '), noun = w.pop();
     if (!/^(creature|permanent|artifact|land)$/.test(noun) && !/^[a-z]+$/.test(noun)) return null;
@@ -37,12 +45,15 @@ function read(e, a, def) {
   if (!e || e.op !== 'regenerate') return null;
   const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const fix = x => x.replace(/^~ (?=target |another |each |all |enchanted |equipped |that |it$|them$)/, 'regenerate ');   // a card named Regenerate
-  const ss = PD.sentencesOf((a && a.text) || e.text || '', def).map(fix).flatMap(x => x.split(/(?:, then | and (?=regenerate))/)).map(x => x.replace(/\.$/, '').replace(/^you may /, '').replace(/^if you do, /, '').trim());
+  const short = def && def.name ? lc(def.name.split(/,| the /)[0]).trim() : '';
+  // "Regenerate Eron." (Eron the Relentless): the card's short name is ~
+  const fix = x => x.replace(/^~ (?=target |another |each |all |enchanted |equipped |that |it$|them$)/, 'regenerate ').replace(/^regenerate (.+?)(\.?)$/, (m0, w, dot) => (short && w === short ? 'regenerate ~' + dot : m0));   // a card named Regenerate
+  const ss = PD.sentencesOf((a && a.text) || e.text || '', def).map(fix).flatMap(x => x.split(/(?:, then | and (?=regenerate))/)).map(x => x.replace(/\.$/, '').replace(/^then /, '').replace(/^you may /, '').replace(/^if you do, /, '').trim());
   const own = fix(PD.norm(e.text, def).replace(/\.$/, '').trim());
   const mine = ss.filter(x => /^regenerate\b/.test(x));
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'regenerate');
-  const pick = /^regenerate\b/.test(own) ? own : mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)];
+  const pick = /^regenerate\b/.test(own) ? own : mine.length ? mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)]
+    : ss.find(x => /^if that creature'?s toughness is \d+ or greater, regenerate it$|^the next time target land would be destroyed this turn, remove all damage marked on it instead$/.test(x));
   let rd = pick ? readWords(pick) : null;
   // "…: Regenerate" with the words elsewhere ("{B}: Regenerate this creature" filed without text): the effect's own target
   if (!rd && !pick && e.target && e.target.object && e.target.object.or_self && !e.target.n_targets) rd = { who: 'self' };

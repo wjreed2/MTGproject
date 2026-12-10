@@ -2557,6 +2557,7 @@ const OPS = {
     const tok = rd.token || e.token;
     switch (rd.form) {
       case 'modify': return false;                                   // a replacement: Game#rules reads it (616)
+      case 'attraction': if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false;   // 701.51a (read/create_token.js)
       case 'modify_until': {                                         // Kaya, Geist Hunter −2: doubling until end of turn
         if (ctx.announcing) return false;
         (g.tokenModsUntil = g.tokenModsUntil || []).push({ mod: rd.mod, until: g.table ? g.table.turnId() : g.turnKey });
@@ -3451,11 +3452,55 @@ const OPS = {
   proliferate(g, e, ctx) {
     const rd = (e && e.rd) || RPR.read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def) || {};
     if (rd.unread) return ctx && ctx.announcing ? false : skip(g, ctx || {}, 'proliferate: ' + rd.unread);
+    const has = c => Object.entries(c || {}).filter(([, v]) => v > 0).map(([k]) => k);
+    // one target permanent or player, chosen as it goes on the stack (Powerful Broker, Skyship Plunderer): one more of each kind
+    if (rd.form === 'one') {
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const pHas = h => has(h.you.pcounters).length > 0 || (h.you.poison || 0) > 0;
+      const choose = () => {
+        const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters).length && legalTarget(g, o, ctx));
+        const seats = games.filter(pHas);
+        const pick = g.pilot.chooseCounterBoost ? g.pilot.chooseCounterBoost(g, perms, seats, ctx.src) : null;
+        (ctx.oneBoost = ctx.oneBoost || new Map()).set(e, pick && (perms.includes(pick) || seats.includes(pick)) ? pick : null);
+      };
+      if (ctx.announcing) { if (!(ctx.oneBoost && ctx.oneBoost.has(e))) { choose(); ctx.announced && ctx.announced.add(e); } return false; }
+      if (!(ctx.oneBoost && ctx.oneBoost.has(e))) choose();             // (no announce pass reached it: chosen now, as chosen() does)
+      const x = ctx.oneBoost.get(e);
+      if (!x) { g.note('    no permanent or player with counters to choose'); return false; }
+      if (x.you) {                                                     // a player (a Game)
+        if (x.eliminated) return false;
+        for (const k of has(x.you.pcounters)) x.givePlayerCounter(k, 1, { by: g });
+        if ((x.you.poison || 0) > 0 && !has(x.you.pcounters).includes('poison')) x.givePlayerCounter('poison', 1, { by: g });
+        g.note(`    ${x.name}: another counter of each kind`);
+        return true;
+      }
+      if (x.zone !== 'battlefield' || !legalTarget(g, x, ctx)) { g.note(`    ${x.def.name} is no longer a legal target`); return false; }
+      for (const k of has(x.counters)) (x.home || g).addCounter(x, k, 1, { by: g });
+      g.note(`    ${x.def.name}: another counter of each kind`);
+      return true;
+    }
+    // time travel (701.55a): each suspended card you own and each permanent you control with a time counter: add one, remove one,
+    // or leave it (pilot.chooseTimeTravel: 'add' | 'remove' | null). The last counter off a suspended card casts it (702.62a).
+    if (rd.form === 'time_travel') {
+      if (ctx.announcing) return false;
+      const items = g.you.exile.filter(o => g.suspendedNow(o)).concat(g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && (o.counters || {}).time > 0));
+      let any = false;
+      for (const o of items) {
+        const c = g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null;
+        if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); any = true; }
+        else if (c === 'remove') {
+          if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
+          else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
+          any = true;
+        }
+      }
+      if (any) g.dirty();
+      return any;
+    }
     if (rd.form === 'by' || (ctx && ctx.announcing)) return false;
     const n0 = rd.n === 'data' ? F.quantity(g, e.n, ctx || {}, null) : rd.n;
     if (n0 == null || !Number.isFinite(n0)) return skip(g, ctx || {}, 'proliferate: how many times');
     const times = Math.min(8, n0 * g.rules().proliferateMult);
-    const has = c => Object.entries(c || {}).filter(([, v]) => v > 0).map(([k]) => k);
     for (let i = 0; i < times && !g.over; i++) {
       const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
       const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters).length);
@@ -4685,15 +4730,21 @@ const OPS = {
     const key = g.table ? g.table.turnId() : g.turnKey;
     let list = [];
     if (rd.who === 'target') {
-      const fitsT = o => { const h = o.home || g; return (rd.what === 'permanent' || (rd.what === 'creature' ? h.isCreature(o) : h.chars(o).types.has(rd.what))) && pvAdj(h, o, (rd.adj || []).filter(a => !/^non/.test(a))) && !(rd.adj || []).some(a => /^non/.test(a) && (a === 'nonblack' ? require('./table').colourNow(o).includes('B') : h.chars(o).types.has(a.slice(3)))) && (!rd.sub || F.hasSub(h, o, rd.sub)) && (!rd.subs || rd.subs.some(sb => F.hasSub(h, o, sb))) && (!rd.colours || rd.colours.some(c => require('./table').colourNow(o).includes(c))) && !(rd.other && o === ctx.src) && !(rd.ctl === 'you' && h !== g) && legalTarget(g, o, ctx); };
+      const fitsT = o => { const h = o.home || g; if (rd.withCounter && !((o.counters || {})[rd.withCounter] > 0)) return false; if (rd.minPower != null && !(h.chars(o).power >= rd.minPower)) return false; return (rd.what === 'permanent' || (rd.what === 'creature' ? h.isCreature(o) : (h.chars(o).types || o.def.types).has(rd.what))) && pvAdj(h, o, (rd.adj || []).filter(a => !/^non/.test(a))) && !(rd.adj || []).some(a => /^non/.test(a) && (a === 'nonblack' ? require('./table').colourNow(o).includes('B') : h.chars(o).types.has(a.slice(3)))) && (!rd.sub || F.hasSub(h, o, rd.sub)) && (!rd.subs || rd.subs.some(sb => F.hasSub(h, o, sb))) && (!rd.colours || rd.colours.some(c => require('./table').colourNow(o).includes(c))) && !(rd.other && o === ctx.src) && !(rd.ctl === 'you' && h !== g) && legalTarget(g, o, ctx); };
       list = chosen(g, e, ctx, () => { const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(fitsT), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'regenerate', ctx).slice(0, 1) : (own.length ? g.pilot.chooseCreatures(g, own, 1, 'regenerate', ctx) : []).slice(0, 1); });
     }
     if (ctx.announcing) return false;
     if (rd.who === 'self') list = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
     else if (rd.who === 'host') list = ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? [ctx.src.attachedTo] : [];
-    else if (rd.who === 'that') list = ((ctx.last && ctx.last.length ? ctx.last : ctx.aimed) || (ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [])).filter(o => o && o.zone === 'battlefield');
+    else if (rd.who === 'that') list = ((ctx.last && ctx.last.length ? ctx.last : ctx.aimed) || (ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : (rd.minTough != null && ctx.picked ? [...ctx.picked.values()].flat().filter(o => o && !o.kind) : []))).filter(o => o && o.zone === 'battlefield');
     else if (rd.who === 'each') { const f = e.target && e.target.object; list = f ? g.bf.filter(o => F.matches(g, f, o, ctx.src)) : []; }
     list = list.filter(o => o && o.zone === 'battlefield');
+    if (rd.minTough != null) list = list.filter(o => (o.home || g).chars(o).toughness >= rd.minTough);   // Gore Vassal
+    if (rd.soft) {                                                    // Pyramids: the next destruction this turn only removes damage
+      for (const o of list) o.dmgShield = o.dmgShield && o.dmgShield.key === key ? { key, n: o.dmgShield.n + 1 } : { key, n: 1 };
+      if (list.length) g.note(`    ${list.map(o => o.def.name).join(', ')}: the next time it would be destroyed this turn, its damage is removed instead`);
+      return list.length > 0;
+    }
     for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1 } : { key, n: 1 }; }
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;
@@ -4787,13 +4838,44 @@ const OPS = {
     const rd = e.rd || RRD.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'roll_die: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
-    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage' / 'planar_advantage': replacements the rolls read (def.diceAdvantage / def.planarAdvantage)
-    const rolls = rollDiceN(g, rd.n, rd.sides, ctx);
+    // Squid Fire Knight: that player's next roll this turn is one die more, and this player ignores one (rollDiceN reads it)
+    if (rd.form === 'next_extra') {
+      const tg = pickGame(g, chosenPlayer(g, e, ctx));
+      if (ctx.announcing || !tg) return false;
+      tg.nextDiceExtra = { key: g.table ? g.table.turnId() : g.turnKey, by: g, src: ctx.src && ctx.src.def.name };
+      g.note(`    the next time ${tg.name} would roll dice this turn, they roll one more and ${g.name} ignores one`);
+      return true;
+    }
+    // Chaos Dragon: each player rolls; the opponents with the highest result can't be attacked by it this combat (Game#defenderFor)
+    if (rd.form === 'each') {
+      if (ctx.announcing) return false;
+      const who = g.table ? g.table.games.filter(x => !x.dead && !x.eliminated) : [g];
+      const res = who.map(x => [x, Math.max(...rollDiceN(x, 1, rd.sides, {}))]), top = Math.max(...res.map(x => x[1]));
+      ctx.oppHighest = res.filter(([x, v]) => x !== g && v === top).map(([x]) => x);
+      if (ctx.oppHighest.length && ctx.src && ctx.src.zone === 'battlefield') {
+        ctx.src.attackBan = { key: g.turnKey, games: ctx.oppHighest };
+        g.note(`    ${ctx.src.def.name} can't attack ${ctx.oppHighest.map(x => x.name).join(', ')} this combat (highest result)`);
+      }
+      if (ctx.next && ctx.next.op === 'restriction') ctx.skipNext = true;   // "…can't attack those players": done here
+      return true;
+    }
+    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage' / 'planar_advantage' / 'reroll' / 'adjust': what the rolls read (def.diceAdvantage, def.planarAdvantage, def.diceReroll, def.diceAdjust)
+    const rolls = rollDiceN(g, rd.n, rd.sides, ctx, rd.table);
     const kept = rd.keep === 'high' ? [Math.max(...rolls)] : rolls;
     if (rd.keep) { ctx.dice = kept; if (rd.sides === 20) ctx.d20 = kept[0]; g.note(`    kept ${kept[0]}`); }
+    let r = kept.length ? Math.max(...kept) : 0;
+    // "and add …" / "and subtract …" (706.2: the result is the roll changed): Wyll's Reversal, Gale's Redirection, The Deck of Many Things
+    if (rd.mod) {
+      const w = rd.mod.what, thatObj = () => { const x = (ctx.last || [])[0] || (ctx.picked ? [...ctx.picked.values()].flat()[0] : null); return x && (x.obj || x); };
+      const k = w === 'max_power' ? Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power)) : w === 'hand' ? g.you.hand.length : w === 'that_mv' ? ((thatObj() && thatObj().def && thatObj().def.mv) || 0) : 0;
+      r += rd.mod.sign * k;
+      g.note(`    result ${r} (${rd.mod.sign > 0 ? '+' : '-'}${k})`);
+    }
+    r = adjustDie(g, r, rd.table);
+    ctx.dieResult = r;
+    if (rd.mod && rd.sides === 20) ctx.d20 = r;
     if (!rd.table) return true;                 // the result is read by what follows ("equal to the result")
-    const r = kept.length ? Math.max(...kept) : 0;
-    const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= hi);
+    const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= (hi == null ? Infinity : hi));
     if (i < 0) return true;
     run(g, e.modes.options[i], ctx);
     return true;
@@ -5126,12 +5208,27 @@ function rollDice(g, m, ctx) {
   if (m[3] && /treasure/i.test(m[3])) n += ctx.treasureMana || 0;
   return rollDiceN(g, n, SIDES[m[2].toLowerCase()] || 6, ctx);
 }
-function rollDiceN(g, n, sides, ctx) {
+function rollDiceN(g, n, sides, ctx, table) {
   // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
   const extra = g.bf.some(o => !o.neutered && o.def.diceAdvantage) ? 1 : 0;   // read/roll_die.js 'advantage'
+  // Squid Fire Knight (read/roll_die.js 'next_extra'): one die more this once; its controller ignores one (the highest, unless it is their own roll)
+  const nx = g.nextDiceExtra && g.nextDiceExtra.key === (g.table ? g.table.turnId() : g.turnKey) ? g.nextDiceExtra : null;
+  if (nx) g.nextDiceExtra = null;
   let rolls = [];
-  for (let i = 0; i < n + extra; i++) rolls.push(1 + Math.floor(g.rng() * sides));
+  for (let i = 0; i < n + extra + (nx ? 1 : 0); i++) rolls.push(1 + Math.floor(g.rng() * sides));
   if (extra) { rolls.sort((a, b) => a - b); rolls = rolls.slice(1); }
+  if (nx) { rolls.sort((a, b) => a - b); const gone = nx.by === g ? rolls.shift() : rolls.pop(); g.note(`    ${nx.by.name} ignores a roll of ${gone} (${nx.src || 'one more die'})`); }
+  // Monitor Monitor (read/roll_die.js 'reroll'): once each turn, pay {1} to reroll the dice that came up low
+  const mm = g.bf.find(o => !o.neutered && o.def.diceReroll && (!o.used || o.used.reroll !== g.turnKey));
+  const low = rolls.map((r, i) => (table ? table.findIndex(([lo, hi]) => r >= lo && r <= (hi == null ? Infinity : hi)) < table.length - 1 : r <= sides / 2) ? i : -1).filter(i => i >= 0);
+  if (mm && low.length && rolls.length) {
+    const plan = g.planPay(parseCost('{1}'));
+    if (plan && (!g.pilot.chooseMayPay || !g.isHuman || g.pilot.chooseMayPay(g, ctx, { mana: '{1}', life: 0 }))) {
+      g.pay(plan); (mm.used = mm.used || {}).reroll = g.turnKey;
+      g.note(`    ${mm.def.name}: pays {1} and rerolls ${low.map(i => rolls[i]).join(', ')}`);
+      for (const i of low) rolls[i] = 1 + Math.floor(g.rng() * sides);
+    }
+  }
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
@@ -5139,6 +5236,17 @@ function rollDiceN(g, n, sides, ctx) {
   return rolls;
 }
 
+/** Xenosquirrels (read/roll_die.js 'adjust'): after a roll it may remove a +1/+1 counter to make the result 1 more or less; the AI does when
+ *  that moves the result up a row of the table. */
+function adjustDie(g, r, table) {
+  if (!table) return r;
+  const row = v => table.findIndex(([lo, hi]) => v >= lo && v <= (hi == null ? Infinity : hi));
+  const x = g.bf.find(o => !o.neutered && o.def.diceAdjust && ((o.counters || {})['+1/+1'] || 0) > 0);
+  if (!x || row(r + 1) <= row(r) || row(r + 1) < 0) return r;
+  x.counters['+1/+1']--; g.dirty();
+  g.note(`    ${x.def.name}: removes a +1/+1 counter, the result becomes ${r + 1}`);
+  return r + 1;
+}
 /**
  * Roll the planar die (901.3a): one Planeswalker face, one chaos face, four blank. This is no Planechase game: there is no
  * face-up plane for chaos to ensue on (311.7) and no planeswalking ability (901.8), so no face does anything. Abilities
