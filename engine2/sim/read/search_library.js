@@ -237,6 +237,9 @@ const PICK_RE = new RegExp('^(?:then )?(?:you may )?(?:(reveal) )?' + COUNT.repl
 
 function pickWords(s, rd) {
   let m;
+  // "Discover 4." (701.57a) filed as a search (Hidden Courtyard, Buried Treasure): the discover code in run() does it
+  // (form 'discover', n); "Discover X, where …" and "discover again for the same value" stay unread
+  if ((m = /^discover (\d+)$/.exec(s))) { rd.form = 'discover'; rd.n = +m[1]; return rd; }
   if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
   if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {

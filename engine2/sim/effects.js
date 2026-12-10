@@ -7936,7 +7936,8 @@ function runList(g, list, ctx) {
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
-    { const dm = e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd;
+    { const dm = (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd)
+        || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd);   // "Discover 4." filed as a search (read/search_library.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;

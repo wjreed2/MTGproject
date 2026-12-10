@@ -3684,6 +3684,74 @@
      "The Spear of Leonidas"
     ]
    }
+  },
+  {
+   "card": "Walk with the Ancestors",
+   "variation": "discover 4 filed as a search: a land passed to the bottom, the first nonland of mana value 4 or less cast free",
+   "text": "Return up to one target permanent card from your graveyard to your hand. Discover 4.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Serra Angel",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Walk with the Ancestors"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "library",
+      "me:Forest": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Primordial Gnawer",
+   "variation": "discover 3 on a dies trigger: the mana value 4 card passed, the 2 cast free",
+   "text": "When this creature dies, discover 3.",
+   "steps": [
+    {
+     "put": "me:Primordial Gnawer"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "leave": "me:Primordial Gnawer"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   }
   }
  ]
 }
