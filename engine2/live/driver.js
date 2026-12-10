@@ -1215,7 +1215,9 @@ function makeDriver(c, port, hs) {
     onPush(item) {
       const orig = item.resolve, S = D.S;
       item.resolve = () => {
-        const r = item.g && item.g.isHuman && S.live ? D.resolveHuman(item, orig) : orig();
+        // what is resolving, so a plain card choice it asks for can say whose ability asks (human.js chooseCards)
+        const was = D.resolving; D.resolving = item;
+        let r; try { r = item.g && item.g.isHuman && S.live ? D.resolveHuman(item, orig) : orig(); } finally { D.resolving = was; }
         if (S.live && item.kind !== 'spell') D.abilityOp(item, 'resolve');
         return r;
       };
