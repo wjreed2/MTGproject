@@ -515,7 +515,7 @@
     ],
     "Clockspinning": [
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
-     "the engine can't yet do: Choose a counter on target permanent or suspended card."
+     "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
     "Deep-Sea Kraken": [
      "the deck check never saw this work: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it.",
@@ -561,7 +561,8 @@
      "the engine can't yet do: At the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase."
     ],
     "Shivan Sand-Mage": [
-     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
+     "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
     ],
     "Sphinx of the Second Sun": [
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
@@ -593,7 +594,8 @@
     "Timecrafting": [
      "the deck check never saw this work: • Put X time counters on target permanent with a time counter on it or suspended card.",
      "the deck check never saw this work: • Remove X time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Put X time counters on target permanent with a time counter on it or suspended card."
+     "the engine can't yet do: • Put X time counters on target permanent with a time counter on it or suspended card.",
+     "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
      "the deck check never saw this work: Time travel."
@@ -1738,7 +1740,9 @@
     ],
     "Garnet, Princess of Alexandria": [
      "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
-     "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way."
+     "the deck check never saw this work: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control.",
+     "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
+     "the engine can't yet do: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control."
     ],
     "Historian's Boon": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
@@ -1817,7 +1821,8 @@
     "Aether Refinery": [
      "the deck check never saw this work: If you do, create an X/X black Aetherborn creature token, where X is the amount of {E} paid this way.",
      "the deck check never saw this work: {T}: You get {E}, then you may pay one or more {E}.",
-     "the engine can't yet do: If you do, create an X/X black Aetherborn creature token, where X is the amount of {E} paid this way."
+     "the engine can't yet do: If you do, create an X/X black Aetherborn creature token, where X is the amount of {E} paid this way.",
+     "the engine can't yet do: {T}: You get {E}, then you may pay one or more {E}."
     ],
     "Aether Revolt": [
      "the deck check never saw this work: Whenever you get one or more {E}, this enchantment deals that much damage to any target.",
@@ -1826,7 +1831,8 @@
     "Aether Spike": [
      "the deck check never saw this work: Counter that spell unless its controller pays {1} for each {E} paid this way.",
      "the deck check never saw this work: You get {E}{E} (two energy counters), then you may pay any amount of {E}.",
-     "the engine can't yet do: Counter that spell unless its controller pays {1} for each {E} paid this way."
+     "the engine can't yet do: Counter that spell unless its controller pays {1} for each {E} paid this way.",
+     "the engine can't yet do: You get {E}{E} (two energy counters), then you may pay any amount of {E}."
     ],
     "Aethersquall Ancient": [
      "the deck check never saw this work: Pay eight {E}: Return all other creatures to their owners' hands.",
@@ -1870,9 +1876,7 @@
      "the deck check never saw this work: Galvanic Discharge deals that much damage to that permanent."
     ],
     "Guide of Souls": [
-     "the deck check never saw this work: When you do, put two +1/+1 counters and a flying counter on target attacking creature.",
      "the deck check never saw this work: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).",
-     "the deck check never saw this work: Whenever you attack, you may pay {E}{E}{E}.",
      "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
     ],
     "HELIOS One": [
@@ -1890,9 +1894,6 @@
     ],
     "Liberty Prime, Recharged": [
      "the deck check never saw this work: Whenever Liberty Prime attacks or blocks, sacrifice it unless you pay {E}{E} (two energy counters)."
-    ],
-    "Lightning Runner": [
-     "the deck check never saw this work: Whenever this creature attacks, you get {E}{E} (two energy counters), then you may pay eight {E}."
     ],
     "Localized Destruction": [
      "the deck check never saw this work: If you do, each creature you control with power equal to the amount of {E} paid this way gains indestructible until end of turn."
@@ -2147,7 +2148,7 @@
     ],
     "Clockspinning": [
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
-     "the engine can't yet do: Choose a counter on target permanent or suspended card."
+     "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
     "Dance of the Manse": [
      "the deck check never saw this work: If X is 6 or more, those permanents are 4/4 creatures in addition to their other types.",
@@ -2158,7 +2159,9 @@
     ],
     "Garnet, Princess of Alexandria": [
      "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
-     "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way."
+     "the deck check never saw this work: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control.",
+     "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
+     "the engine can't yet do: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control."
     ],
     "Goldberry, River-Daughter": [
      "the deck check never saw this work: If you do, draw a card.",
@@ -2214,7 +2217,8 @@
     ],
     "Sigurd, Jarl of Ravensthorpe": [
      "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
-     "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
+     "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature.",
+     "the engine can't yet do: Boast — {1}: Put a lore counter on target Saga you control or remove one from it."
     ],
     "Starfield of Nyx": [
      "the deck check never saw this work: As long as you control five or more enchantments, each other non-Aura enchantment you control is a creature in addition to its other types and has base power and base toughness each equal to its mana value.",
@@ -2594,8 +2598,10 @@
      "the engine can't yet do: This spell can't be countered. +2: Each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\" −3: Chandra deals 3 damage to each non-Elemental creature. −X: Chandra deals X damage to target creature or planeswalker. If a permanent dealt damage this way would die this turn, exile it instead."
     ],
     "Chandra, Legacy of Fire": [
+     "the deck check never saw this work: 0: Remove a loyalty counter from each of any number of permanents you control.",
      "the deck check never saw this work: Exile that many cards from the top of your library.",
      "the deck check never saw this work: You may play them this turn.",
+     "the engine can't yet do: 0: Remove a loyalty counter from each of any number of permanents you control.",
      "the engine can't yet do: Exile that many cards from the top of your library."
     ],
     "Chandra, Torch of Defiance": [
@@ -3242,7 +3248,8 @@
     ],
     "Overseer of Vault 76": [
      "the deck check never saw this work: At the beginning of combat on your turn, you may remove three quest counters from among permanents you control.",
-     "the deck check never saw this work: When you do, put a +1/+1 counter on each creature you control and they gain vigilance until end of turn."
+     "the deck check never saw this work: When you do, put a +1/+1 counter on each creature you control and they gain vigilance until end of turn.",
+     "the engine can't yet do: At the beginning of combat on your turn, you may remove three quest counters from among permanents you control."
     ],
     "Paladin Elizabeth Taggerdy": [
      "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power.",
@@ -3558,7 +3565,8 @@
      "the engine can't yet do: An opponent separates those cards into two piles."
     ],
     "Lavabrink Floodgates": [
-     "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
+     "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it.",
+     "the engine can't yet do: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
     ],
     "Melek, Izzet Paragon": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell from your library, copy it."

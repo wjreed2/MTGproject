@@ -3200,12 +3200,39 @@ const OPS = {
     (o.home || g).sba();
     return true;
   },
+  /**
+   * remove_counter (P26): read/remove_counter.js has read the words into e.rd; this reads only those fields. rd.form 'kind'
+   * takes counters of one kind from this permanent / the one the ability names / a target / each permanent of the data's
+   * filter; 'any_kind' counters of any kinds (the ability's controller chooses which, at most rd.n in all, "up to": none
+   * is allowed); 'player' a player's own counters (122.1: poison, energy …); 'energy' pays energy (107.14: a player pays
+   * only what they have; "if you do" reads whether it was paid); 'move' / 'move_any' are the first half of a move.
+   */
   remove_counter(g, e, ctx) {
-    if (e.rdMove) return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
-    const kind = e.counter_kind || '+1/+1';
+    const rd = e.rd || RRC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+    if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'remove counters: ' + rd.unread);
+    if (rd.form === 'by') return false;
+    if (rd.form === 'move') return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
+    const kind = rd.kind || e.counter_kind || '+1/+1';
+    if (rd.form === 'energy') {
+      if (ctx.announcing) return false;
+      const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0, n = rd.n;
+      if (have < n) { g.note(`    can't pay ${n} energy (has ${have})`); return false; }
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may pay ' + n + ' energy')) return false;
+      pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
+      return true;
+    }
+    if (rd.form === 'player') {
+      if (ctx.announcing) return false;
+      const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
+      const tp = ctx.tpNow;
+      const hs = rd.who === 'each_opponent' ? games.filter(h => h !== g) : tp ? [tp.self ? g : tp.opp && (tp.opp.game || null)].filter(Boolean) : [((g.targetOpp && g.targetOpp()) || {}).game].filter(Boolean);
+      let did = false;
+      for (const h of hs) { const pc = h.you.pcounters || {}; for (const k of Object.keys(pc)) if ((!rd.kind || rd.kind === k) && pc[k] > 0) { pc[k] = 0; did = true; } if (h.you.poison > 0 && (!rd.kind || rd.kind === 'poison')) { h.you.poison = 0; did = true; } h.dirty(); g.note(`    ${h.name} loses all ${rd.kind ? rd.kind + ' ' : ''}counters`); }
+      return did;
+    }
     // "Move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient): how many and where
     // is the pilot's (or the person's) call; the put_counter after this reads ctx.moveCounters.
-    if (/^any number of\b/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && e.target.object && e.target.object.or_self) {
+    if (rd.form === 'move_any') {
       if (ctx.announcing) return false;
       ctx.moveCounters = [];                                     // read below even when nothing moves
       const src = ctx.src, have = (src && src.zone === 'battlefield' && (src.counters || {})[kind]) || 0;
@@ -3218,42 +3245,66 @@ const OPS = {
       ctx.moveCounters = plan;
       return true;
     }
-    // "Remove up to three counters from target permanent" (Glissa Sunslayer): no kind named, so counters of any kinds; the
-    // target is any permanent on the table; how many of which kind (at most N in all; "up to": none is allowed) is the
-    // choice of the ability's controller as it resolves.
-    { const tf = e.target && e.target.object, tx = String(e.text || '');
-      if (g.table && e.target && (!tf || (!tf.or_self && !tf.all && tf.controller !== 'you')) && !e.counter_kind && /\btarget\b/i.test(tx) && /\bcounters? from target\b/i.test(tx) && !/\b(?:\+1\/\+1|-1\/-1|loyalty|charge|time|stun|lore|oil|shield)\b/i.test(tx)) {
-        const picks = chosen(g, e, ctx, () => {
-          const f = Object.assign({}, tf || {}, { controller: null, up_to: null });
-          const cands = g.bf.concat(g.foreignBf()).filter(o => (!tf || tf.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx));
-          if (!cands.length) return [];
-          const pick = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
-          return pick && cands.includes(pick) ? [pick] : [cands[0]];
-        });
-        if (ctx.announcing) return false;
-        const o = picks[0];
-        if (!o) return false;
-        const n = /\bremove all counters\b/i.test(tx) ? Infinity : F.quantity(g, e.n, ctx, 1);   // Vampire Hexmage: every one
-        if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || tx));
-        const upTo = /\bup to\b/i.test(tx);
-        const have = Object.entries(o.counters || {}).filter(([, k]) => k > 0);
-        if (!have.length) return false;
-        let plan = n === Infinity ? [] : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!upTo, ctx.src) : null;
-        let left = n; const done = [];
-        for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
-        if (!upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
-        const h = o.home || g;
-        for (const [k, m] of done) h.addCounter(o, k, -m);
-        g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
-        return done.length > 0;
-      } }
-    // "Then if there are three or more bloodline counters on it, remove those counters" (Edgar Markov's Coffin): every
-    // counter of that kind the condition counted, i.e. all of them.
-    const all = /^(?:those counters|all(?: of them)?|all [a-z+\/0-9-]+ counters)$/i.test(String((e.n && e.n.formula) || '').trim()) || /\bremove (?:all|those) (?:[a-z+\/0-9-]+ )?counters\b/i.test(e.text || '');
-    const n = all ? Infinity : F.quantity(g, e.n, ctx, 1) || 1;
-    const targets = ownTargets(g, e, ctx, { creatures: false }).filter(o => o.counters && o.counters[kind] > 0);
-    for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
-    return targets.length > 0;
+    const amount = () => (rd.n === 'all' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
+    // which permanents
+    let objs;
+    if (rd.from === 'target') {
+      const tf = e.target && e.target.object;
+      const picks = chosen(g, e, ctx, () => {
+        const f = Object.assign({}, tf || {}, { controller: (tf && tf.controller) || null, up_to: null, text: null });
+        const cands = g.bf.concat(g.foreignBf()).filter(o => (!tf || tf.controller !== 'opp' || g.isForeign(o)) && (!tf || tf.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx));
+        if (!cands.length) return [];
+        if (rd.form === 'kind') { const best = cands.filter(o => ((o.counters || {})[kind] || 0) > 0); const pool = best.length ? best : cands; const pick = kind === '-1/-1' || kind === 'stun' ? (pool.find(o => !g.isForeign(o)) || pool[0]) : (pool.find(o => g.isForeign(o)) || pool[0]); const ch = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, pool, ctx.src) : pick; return [cands.includes(ch) ? ch : pick]; }
+        const pick = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
+        return pick && cands.includes(pick) ? [pick] : [cands[0]];
+      });
+      // "… target permanent or opponent" (rd.orOpp): an opponent instead, chosen as it goes on the stack (ctx.rcOpp)
+      if (ctx.announcing) {
+        if (rd.orOpp && ctx.rcOpp === undefined) {
+          const opps = g.livingOpps().filter(p => { const h = p.game || p; return h.you && (Object.values(h.you.pcounters || {}).some(v => v > 0) || h.you.poison > 0); });
+          const permBest = picks[0] && Object.values(picks[0].counters || {}).some(v => v > 0) && g.isForeign(picks[0]);
+          const want = opps.length && (g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may remove all counters from an opponent instead of a permanent') : !permBest);
+          ctx.rcOpp = want ? ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) : opps[0]) || opps[0]) : null;
+          if (ctx.rcOpp) { const pk = ctx.picked && ctx.picked.get(e); if (pk) pk.length = 0; g.note(`    targeting ${(ctx.rcOpp.game || ctx.rcOpp).name}`); }
+        }
+        return false;
+      }
+      if (rd.orOpp && ctx.rcOpp) {
+        const h = ctx.rcOpp.game || ctx.rcOpp; if (h.eliminated) return false;
+        const pc = h.you.pcounters || {}; let did = false;
+        for (const k of Object.keys(pc)) if (pc[k] > 0) { pc[k] = 0; did = true; }
+        if (h.you.poison > 0) { h.you.poison = 0; did = true; }
+        h.dirty(); g.note(`    ${h.name} loses all counters`); return did;
+      }
+      objs = picks.slice(0, 1);
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
+      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else objs = ownTargets(g, e, ctx, { creatures: false });
+    }
+    const n = amount();
+    if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
+    let did = false;
+    for (const o of objs) {
+      const h = o.home || g;
+      if (rd.form === 'kind') {
+        const have = (o.counters || {})[kind] || 0; const m = Math.min(n, have);
+        if (m > 0) { h.addCounter(o, kind, -m); did = true; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
+        continue;
+      }
+      // any kinds: every one for "all"; otherwise the controller of the ability chooses (pilot.chooseCountersToRemove)
+      const have = Object.entries(o.counters || {}).filter(([, k]) => k > 0);
+      if (!have.length) continue;
+      const plan = n === Infinity ? have.map(([k, c]) => [k, c]) : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!rd.upTo, ctx.src) : null;
+      let left = n; const done = [];
+      for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
+      if (!rd.upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
+      for (const [k, m] of done) h.addCounter(o, k, -m);
+      g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
+      if (done.length) did = true;
+    }
+    return did;
   },
   proliferate(g, e, ctx) {
     const times = Math.min(8, (F.quantity(g, e && e.n, ctx || {}, 1) || 1) * g.rules().proliferateMult);
@@ -6522,6 +6573,7 @@ function mayPay(g, ctx, list) {
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
+  if (/\{E\}/i.test(m[1] || '')) return null;   // energy (107.14) is a player's counters: the remove_counter effect pays it (read/remove_counter.js form 'energy')
   if (cost && cost.x) return null;          // "you may pay {X}. If you do": the X is read by runList's branches (Relentless Dead, Well of Lost Dreams)
   // Live play: the person decides (and pays) for their own ability.
   if (g.pilot.chooseMayPay) {
@@ -6612,6 +6664,7 @@ function braidsEnd(g, ctx, list) {
 const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
 const EMBLEMS_READ = GA.EMBLEMS_READ;   // the emblems the kernel reads (read/grant_ability.js)
 // ── damage (P6): what read/damage.js read into e.rd, dealt (CR 120) ─────────────────────────────────────────────────
+const RRC = require('./read/remove_counter');
 const RDMG = require('./read/damage');
 const dmgRead = (e, ctx) => (e.rd && e.rd.form ? e.rd : RDMG.read(e, ctx && ctx.rec ? ctx.rec.a : { text: ctx && ctx.abilityText }, (ctx && ctx.src && ctx.src.def) || {}, ctx && ctx.trigger ? 'triggered' : 'static', null, String((ctx && ctx.abilityText) || '').toLowerCase(), null, ''));
 // One key per target of an effect with several (slot 0 is the effect itself: Redirect Lightning, the stack display and
