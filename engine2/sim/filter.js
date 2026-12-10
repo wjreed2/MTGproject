@@ -806,6 +806,7 @@ function evalRd(g, rd, ctx, src) {
       const gy = (src && (src.home || g).you && (src.home || g).you.graveyard) || g.you.graveyard;
       const i = src ? gy.indexOf(src) : -1;
       if (i < 0) return false;
+      if (rd.onlyCreature) return gy.every(o => o === src || !o.def.isCreature);
       if (rd.above == null) return true;
       return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
     }

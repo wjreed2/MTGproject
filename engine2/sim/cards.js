@@ -238,6 +238,14 @@ function buildDef(entry) {
   require('./read/tap').parse(def);             // P20: every tap wording (what is tapped, frozen, optional), read once (e.rd)
   require('./read/untap').parse(def);           // P20: every untap wording (what is untapped; untap steps of other players: def.rdUntapSteps), read once (e.rd)
   require('./read/reanimate').parse(def);       // P19: graveyard returns (reanimate + return_from_gy): which cards, from whose graveyard, where to, how (e.rd)
+  // A trigger that brings its own card back from the graveyard works from there ("At the beginning of your upkeep, if this
+  // card is the only creature card in your graveyard, you may return this card to the battlefield", Nether Spirit): the
+  // reader says so (form 'self' from the graveyard); a trigger for the card dying or leaving is not one of these.
+  for (const rec of def.triggers || []) {
+    const a = rec.a, ev = a && a.trigger && a.trigger.event;
+    if (rec.gy || !ev || ev === 'dies' || ev === 'ltb' || ev === 'to_graveyard' || ev === 'put_into_graveyard') continue;
+    if ((a.effects || []).some(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.rd && e.rd.form === 'self' && e.rd.gy && e.rd.obj === 'self')) { rec.gy = true; def.hasGyTrigger = true; }
+  }
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
   require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)
   require('./read/replacement').parse(def);     // P22: every replacement ability (a.rdRep, def.rdReps: zone changes, draws, auto-regeneration)
