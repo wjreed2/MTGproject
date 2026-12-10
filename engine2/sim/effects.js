@@ -3952,13 +3952,23 @@ const OPS = {
     if (k > 0) g.note(`    ${h === g ? 'you take' : h.name + ' takes'} ${k > 1 ? k + ' extra turns' : 'an extra turn'} after this one`);
     return k > 0;
   },
+  // Additional combat phases (500.8): the reader's form (read/extra_combat.js e.rd); Game#addPhases puts them in the turn
+  // of the player whose turn it is, right after the current phase (or the one named).
   extra_combat(g, e, ctx) {
-    if (ctx && ctx.removedFrom) { if (ctx.announcing) return false; ctx.removedFrom.extraCombats++; return true; }   // Illusionist's Gambit: the attacking player's
-    const k = e.n && e.n.kind === 'fixed' && e.n.value > 1 ? Math.min(e.n.value, 5) : 1;   // Full Throttle: "two additional combat phases"
-    // "After this main phase, there are two additional combat phases" cast in the second main phase: they follow it (Game#yourTurn).
-    if (g.phase === 'main2' && (!g.table || g.table.active === g) && /\bafter this main phase\b/i.test(e.text || ctx.abilityText || '')) { if (ctx.announcing) return false; g.extraPost = (g.extraPost || 0) + k; return true; }
-    if (g.phase !== 'combat' && g.phase !== 'main1') return false;
-    g.extraCombats += k; return true;
+    const rd = e.rd || RXC.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra combat: ' + String(rd.unread).slice(0, 80)); }
+    if (ctx.announcing) return false;
+    const ag = (ctx && ctx.removedFrom) || (g.table && g.table.active) || g;   // Illusionist's Gambit: the attacking player's turn
+    if (rd.onlyIn === 'main' && !/^main/.test(ag.phase)) return false;
+    if (rd.onlyIn === 'combat' && ag.phase !== 'combat') return false;
+    if (rd.onlyIn === 'first_combat' && !(ag.phase === 'combat' && ag.combat && ag.combat.index === 0)) return false;
+    const k = Math.min(rd.n || 1, 5), ph = [];
+    for (let i = 0; i < k; i++) ph.push('combat');
+    if (rd.main) ph.push('main');
+    ag.extraCombats = (ag.extraCombats || 0) + k;          // (a turn driven combat by combat, outside Game#yourTurn, counts these)
+    if (ag.phaseQ) ag.addPhases(ph, rd.where);
+    ag.note(`    ${k > 1 ? k + ' additional combat phases' : 'an additional combat phase'}${rd.main ? ' and a main phase' : ''}${rd.where === 'after_main2' ? ' after the second main phase' : rd.where === 'after_first_combat' ? ' after the first combat' : ' after this phase'}`);
+    return true;
   },
   win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
   lose_game(g, e, ctx) {
@@ -5067,7 +5077,8 @@ const RSK = require('./read/skip_step');
 const RXT = require('./read/extra_turn');
 const RBM = require('./read/become_monarch');
 const RRD = require('./read/roll_die');   // P26c: dice (e.rd)
-const RFC = require('./read/flip_coin');   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
+const RFC = require('./read/flip_coin');
+const RXC = require('./read/extra_combat');   // P26c: additional combat phases (e.rd)   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {

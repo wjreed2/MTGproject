@@ -6082,6 +6082,7 @@ class Game {
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
     this.flush();
     if (this.over) return this._endTurnStats();
+    this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
     this._phase('main1');
     this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
     this.radStep();
@@ -6096,11 +6097,15 @@ class Game {
     }
     this.pilot.mainPhase(this); this.flush();
     if (this.skipNext && this.skipNext.all_combat > 0) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
-    for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) { if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(c); }
-    if (!this.over) { this._phase('main2'); this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
-    // additional combat phases after the second main phase (Full Throttle cast there); no main phase follows them (505.1a)
-    for (let c = 0; c < (this.extraPost || 0) && c < 6 && !this.over; c++) this.combatPhase(this.extraCombats + 1 + c);
-    this.extraPost = 0;
+    // The phases after the first main phase (500.8): additional phases go in right after the phase that made them
+    // (Game#addPhases), the most recently made first; an additional main phase is a postcombat main phase (505.1a).
+    let ci = 0, n = 0;
+    while (this.phaseQ.length && !this.over && n++ < 30) {
+      const ph = this.phaseQ.shift();
+      if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
+      else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+    }
+    this.phaseQ = null;
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
@@ -6179,6 +6184,19 @@ class Game {
   }
   /** "Skip your next turn" (500.11): used up by the next turn this player would take. */
   skipsTurn() { if (this.skipNext && this.skipNext.turn > 0) { this.skipNext.turn--; this.note('turn skipped'); return true; } return false; }
+  /**
+   * Additional phases (500.8, read/extra_combat.js): `phases` ('combat' / 'main') go in right after the current phase
+   * (where 'after_first_combat': after the turn's first combat phase; 'after_main2': after the second main phase).
+   */
+  addPhases(phases, where) {
+    const q = this.phaseQ;
+    if (!q) return false;
+    let at = 0;
+    if (where === 'after_first_combat' && this.phase !== 'combat') { at = q.indexOf('combat') + 1; if (at === 0) return false; }
+    else if (where === 'after_main2' && this.phase !== 'main2') { at = q.indexOf('main2') + 1; if (at === 0) return false; }
+    q.splice(at, 0, ...phases);
+    return true;
+  }
   combatPhase(index) {
     this._phase('combat');
     this.combatsBegun = (this.combatsBegun || 0) + 1;                        // "attacks during its controller's next combat phase if able" counts these
