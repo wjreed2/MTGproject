@@ -1672,6 +1672,8 @@ function discardNow(g, e, ctx, rd) {
     else if (rd.form === 'rest') { const keep = rd.keep === 'x' ? (xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep; k = Math.max(0, hand.length - keep); }
     else if (rd.form === 'it') k = 1;
     else if (rd.half) k = rd.half === 'up' ? Math.ceil(hand.length / 2) : Math.floor(hand.length / 2);
+    else if (rd.third) k = Math.ceil(hand.length / 3);                                      // Pox (round up)
+    else if (rd.nFrom === 'drawn') k = ctx.amount || 0;                                     // Messenger Jays: as many as were drawn
     else if (rd.any) k = hand.length;
     else if (rd.n != null) k = rd.n;
     else { const q = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }), 1); if (q == null || !Number.isFinite(q)) { skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || rd.words)); continue; } k = Math.max(0, q); }
@@ -1704,7 +1706,9 @@ function discardNow(g, e, ctx, rd) {
         pool = shown.filter(o => hand.includes(o));
       }
       const want = Math.min(k, pool.length);
-      picks = want <= 0 ? [] : (g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, h, pool, want, { may: rd.may, upTo: rd.upTo, src: ctx.src }) : pool.slice(0, want)) || [];
+      // "discard a card of target opponent's choice" (Rakdos Augermage, rd.byOpp): that opponent picks from your hand
+      const cg = rd.byOpp ? ((ctx.tpPick ? [...ctx.tpPick.values()].map(p => pickGame(g, p)).find(x => x && x !== g) : null) || (g.livingOpps()[0] && g.livingOpps()[0].game) || g) : g;
+      picks = want <= 0 ? [] : (cg.pilot.chooseFromHand ? cg.pilot.chooseFromHand(cg, h, pool, want, { may: rd.may, upTo: rd.upTo, src: ctx.src }) : pool.slice(0, want)) || [];
       picks = picks.filter(o => pool.includes(o)).slice(0, want);
       if (pool.length && !picks.length && !rd.may && !rd.upTo) picks = pool.slice(0, want);
     } else if (rd.random) {
