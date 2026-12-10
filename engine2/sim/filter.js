@@ -861,6 +861,8 @@ function evalRd(g, rd, ctx, src) {
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
     case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : r; }
     case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
+    // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
+    case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](h.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(pp => rd.colors.some(c => pp.includes(c))).length, 0), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;

@@ -128,6 +128,8 @@ const READ = [
   }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   [/^if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
+  // ---- devotion (700.5): "As long as your devotion to white [and red] is less than five, ~ isn't a creature" (the Gods)
+  [/^as long as your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))? is less than (\w+)\b/, m => (num(m[3]) == null ? null : { k: 'devotion', colors: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]), cmp: '<', n: num(m[3]) })],
   // ---- life totals
   [/you have (\w+) or (more|less) life$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: m[2] === 'more' ? '>=' : '<=', n: num(m[1]) })],
   [/^as long as an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]) })],
