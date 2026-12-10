@@ -3790,6 +3790,86 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Daru Cavalier",
+   "variation": "find: a card named ~ (the data's own words lost the name)",
+   "text": "When this creature enters, you may search your library for a card named Daru Cavalier, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Daru Cavalier"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Daru Cavalier"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Daru Cavalier",
+     "accept": true
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Daru Cavalier x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Wretched Throng",
+   "variation": "find: a card named ~ on a dies trigger",
+   "text": "When this creature dies, you may search your library for a card named Wretched Throng, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wretched Throng"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Wretched Throng"
+      ]
+     }
+    },
+    {
+     "leave": "me:Wretched Throng"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wretched Throng x2",
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }

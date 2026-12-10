@@ -327,6 +327,9 @@ function read(e, a, def, done) {
     const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
     if (k > 0) s = s.slice(k);
   }
+  // the data's own words dropped "for a card named <this card>" (Daru Cavalier, Wretched Throng, Screaming Seahawk): the
+  // ability's sentence has them
+  if (/\bsearch your library, reveal it\b/.test(s)) { const full = ss.find(x => /\bsearch your library for a card named ~, reveal it\b/.test(x)); if (full) s = full.slice(full.search(/(?:you may )?search your library for/)); }
   if (/\b(?:search|searches)\b/.test(s)) {
     if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
     // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")
