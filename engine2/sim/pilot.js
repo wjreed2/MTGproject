@@ -1125,7 +1125,10 @@ function makePilot(options) {
           && g.foreignBf().some(o => F.matches(g, Object.assign({}, effs[0].target.object, { controller: null }), o, obj) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && threat(g, o) >= 6);
         // A combo deck: a sacrifice outlet that puts a wanted piece into the graveyard.
         const comboSac = c.sacrifice && comboPlan(g) && comboState(g).missing.length && g.bf.some(o => o !== obj && comboWanted(g, o.def) && F.matches(g, Object.assign({}, c.sacrifice, { other: false }), o, obj));
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac) continue;
+        // A permanent that cashes itself in for tokens (Crowded Crypt: a 2/2 for each corpse counter): when it makes at least two
+        // (none at all with no counters: F.quantity reads the count as the ability would resolve).
+        const tokenSac = selfSac && effs.length && effs.every(e => e.op === 'create_token') && effs.reduce((n, e) => n + (F.quantity(g, e.n, { src: obj }, 1) || 0), 0) >= 2;
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac) continue;
         // Not when drawing or milling yourself would run the library out.
         if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.

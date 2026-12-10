@@ -610,6 +610,21 @@ for (const playOn of [true, false]) {
   else check('…and with playOn: false the playtest ends there', res.humanOut && after.filter(op => op.type === 'turn').length === 0 && /you are out/.test(res.reason), { reason: res.reason, turnsAfter: after.filter(op => op.type === 'turn').length });
 }
 
+// 3i2. the combat that knocks a player out: each hit is said before the life it costs and before the elimination (a game
+// Will played, 9 Dec: the last attacker's hit was logged after "is out of the game").
+{
+  const { A } = scenario(deckOf([], 'Forest'), deckOf([CARDS.ogre, Object.assign({}, CARDS.ogre, { qty: 1 }), Object.assign({}, CARDS.ogre, { qty: 1 })].map((c, i) => Object.assign({}, c, { qty: 1, name: i ? 'Test Ogre ' + (i + 1) : c.name })), 'Mountain'),
+    { 0: {}, 1: { battlefield: ['Test Ogre', 'Test Ogre 2', 'Test Ogre 3'] }, after: T => { T.games[0].you.life = 12; for (const p of T.games[1].opps) if (p.game === T.games[0]) p.life = 12; } },
+    { ask(p) { return p.kind === 'blocks' ? { blocks: [] } : null; } }, { maxTurns: 2, playOn: false });
+  const out = A.ops.findIndex(op => op.type === 'eliminated' && op.seat === 0);
+  const hits = A.ops.map((op, i) => [op, i]).filter(([op]) => op.type === 'combat_damage' && op.to && op.to.kind === 'player' && op.to.seat === 0);
+  const lifeAt = A.ops.findIndex(op => op.type === 'life' && op.seat === 0 && op.life <= 0);
+  check('three 5/5s at a person on 12: three hits of 5 are said', hits.length === 3 && hits.every(([op]) => op.amount === 5), hits.map(([op]) => op.text));
+  check('…every hit before the life line that takes them to 0 or less, and before "is out of the game"', out > 0 && lifeAt > 0 && hits.every(([, i]) => i < lifeAt && i < out), { hits: hits.map(([, i]) => i), lifeAt, out, texts: A.ops.slice(Math.max(0, (hits[0] || [0, 0])[1] - 1), out + 1).map(op => op.type + ': ' + (op.text || '')) });
+  const ll = A.ops[lifeAt];
+  check('…and the life line counts all of it (12 -> -3)', ll && ll.life === -3, ll && ll.text);
+}
+
 // 3j. poison and player counters are absolute ops for every seat; the live caps are in force on a live table only.
 {
   const { A, T } = scenario(deckOf([], 'Mountain'), [deckOf([], 'Island'), deckOf([], 'Plains')],
