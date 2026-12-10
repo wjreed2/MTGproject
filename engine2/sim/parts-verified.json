@@ -69,7 +69,7 @@
       "loses all abilities (blank.js, incl. 'named ...')"
     ],
     "cards_in_table": 69,
-    "unread_wordings": 150,
+    "unread_wordings": 146,
     "test": "scripts/sim-part-grant_keyword-test.js",
     "reader": "engine2/sim/read/grant_keyword.js",
     "verified": "2026-12-09",
