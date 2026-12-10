@@ -1,0 +1,3332 @@
+{
+ "part": "card_block",
+ "rows": [
+  {
+   "v": "can't block (alone)",
+   "card": "Carrion Feeder",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Carrion Feeder"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Carrion Feeder"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "can't block (alone)",
+   "card": "Gravecrawler",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Gravecrawler"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Gravecrawler"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "can't block (alone)",
+   "card": "Bloodghast",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Bloodghast"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Bloodghast"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "can't block (alone)",
+   "card": "Skrelv, Defector Mite",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Skrelv, Defector Mite"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Skrelv, Defector Mite"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "can't block (alone)",
+   "card": "Gollum the Abandoned",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Gollum the Abandoned"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Gollum the Abandoned"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "can't block (alone)",
+   "card": "Vigean Hydropon",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Vigean Hydropon"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Vigean Hydropon"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "can't block (alone)",
+   "card": "Changeling Outcast",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Changeling Outcast"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Changeling Outcast"
+   ],
+   "ok": false,
+   "why": "can't"
+  },
+  {
+   "v": "binds only itself: another creature of its controller blocks",
+   "card": "Carrion Feeder",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Carrion Feeder",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "binds only itself: another creature of its controller blocks",
+   "card": "Gravecrawler",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Gravecrawler",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "binds only itself: another creature of its controller blocks",
+   "card": "Bloodghast",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Bloodghast",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "enchanted creature can't block",
+   "card": "Dreadful Apathy",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Dreadful Apathy"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": false,
+   "attach": [
+    "Dreadful Apathy",
+    "Savannah Lions"
+   ],
+   "why": "can't"
+  },
+  {
+   "v": "enchanted: its other creatures are not bound",
+   "card": "Dreadful Apathy",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Hill Giant",
+    "Dreadful Apathy"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Elite Vanguard"
+   ],
+   "ok": true,
+   "attach": [
+    "Dreadful Apathy",
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "enchanted: the Aura gone, it blocks again",
+   "card": "Dreadful Apathy",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Dreadful Apathy"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": true,
+   "attach": [
+    "Dreadful Apathy",
+    "Savannah Lions"
+   ],
+   "gone": "Dreadful Apathy"
+  },
+  {
+   "v": "enchanted creature can't block",
+   "card": "Captured by Lagacs",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Captured by Lagacs"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": false,
+   "attach": [
+    "Captured by Lagacs",
+    "Savannah Lions"
+   ],
+   "why": "can't"
+  },
+  {
+   "v": "enchanted: its other creatures are not bound",
+   "card": "Captured by Lagacs",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Hill Giant",
+    "Captured by Lagacs"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Elite Vanguard"
+   ],
+   "ok": true,
+   "attach": [
+    "Captured by Lagacs",
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "enchanted: the Aura gone, it blocks again",
+   "card": "Captured by Lagacs",
+   "k": "cant_block",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Captured by Lagacs"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "ok": true,
+   "attach": [
+    "Captured by Lagacs",
+    "Savannah Lions"
+   ],
+   "gone": "Captured by Lagacs"
+  },
+  {
+   "v": "can block only creatures with flying: not a creature without",
+   "card": "Shacklegeist",
+   "k": "cant_block",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Shacklegeist"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Shacklegeist"
+   ],
+   "ok": false,
+   "why": "only creatures with flying"
+  },
+  {
+   "v": "can block only creatures with flying: a flier",
+   "card": "Shacklegeist",
+   "k": "cant_block",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Shacklegeist"
+   ],
+   "op": [
+    "Serra Angel"
+   ],
+   "pair": [
+    "Serra Angel",
+    "Shacklegeist"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can block only creatures with flying: not a creature without",
+   "card": "Etherium Pteramander",
+   "k": "cant_block",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Etherium Pteramander"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Etherium Pteramander"
+   ],
+   "ok": false,
+   "why": "only creatures with flying"
+  },
+  {
+   "v": "can block only creatures with flying: a flier",
+   "card": "Etherium Pteramander",
+   "k": "cant_block",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Etherium Pteramander"
+   ],
+   "op": [
+    "Serra Angel"
+   ],
+   "pair": [
+    "Serra Angel",
+    "Etherium Pteramander"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can block only creatures with flying: not a creature without",
+   "card": "Cloud Pirates",
+   "k": "cant_block",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Cloud Pirates"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Cloud Pirates"
+   ],
+   "ok": false,
+   "why": "only creatures with flying"
+  },
+  {
+   "v": "can block only creatures with flying: a flier",
+   "card": "Cloud Pirates",
+   "k": "cant_block",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Cloud Pirates"
+   ],
+   "op": [
+    "Serra Angel"
+   ],
+   "pair": [
+    "Serra Angel",
+    "Cloud Pirates"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with power N or greater",
+   "card": "Ironclaw Orcs",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Ironclaw Orcs"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Ironclaw Orcs"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with power N or greater: a smaller one",
+   "card": "Ironclaw Orcs",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Ironclaw Orcs"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Ironclaw Orcs"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with power N or greater",
+   "card": "Goblin Mutant",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Goblin Mutant"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Goblin Mutant"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with power N or greater: a smaller one",
+   "card": "Goblin Mutant",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Goblin Mutant"
+   ],
+   "op": [
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Goblin Mutant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with power N or greater",
+   "card": "Brassclaw Orcs",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Brassclaw Orcs"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Brassclaw Orcs"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with power N or greater: a smaller one",
+   "card": "Brassclaw Orcs",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Brassclaw Orcs"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Brassclaw Orcs"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with power N or greater",
+   "card": "Zurgo Bellstriker",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Zurgo Bellstriker"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Zurgo Bellstriker"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with power N or greater: a smaller one",
+   "card": "Zurgo Bellstriker",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Zurgo Bellstriker"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Zurgo Bellstriker"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with power N or less",
+   "card": "Sunweb",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Sunweb"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Sunweb"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with power N or less: a bigger one",
+   "card": "Sunweb",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Sunweb"
+   ],
+   "op": [
+    "Craw Wurm"
+   ],
+   "pair": [
+    "Craw Wurm",
+    "Sunweb"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with power N or less",
+   "card": "Cyclops Tyrant",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Cyclops Tyrant"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Cyclops Tyrant"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with power N or less: a bigger one",
+   "card": "Cyclops Tyrant",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Cyclops Tyrant"
+   ],
+   "op": [
+    "Craw Wurm"
+   ],
+   "pair": [
+    "Craw Wurm",
+    "Cyclops Tyrant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block <colour> creatures",
+   "card": "Gibbering Hyenas",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Gibbering Hyenas"
+   ],
+   "op": [
+    "Scathe Zombies"
+   ],
+   "pair": [
+    "Scathe Zombies",
+    "Gibbering Hyenas"
+   ],
+   "ok": false,
+   "why": "black"
+  },
+  {
+   "v": "can't block <colour> creatures: another colour",
+   "card": "Gibbering Hyenas",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Gibbering Hyenas"
+   ],
+   "op": [
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Gibbering Hyenas"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block <type> creatures",
+   "card": "Hinterland Drake",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Hinterland Drake"
+   ],
+   "op": [
+    "Memnite"
+   ],
+   "pair": [
+    "Memnite",
+    "Hinterland Drake"
+   ],
+   "ok": false,
+   "why": "artifact"
+  },
+  {
+   "v": "can't block <type> creatures: not that type",
+   "card": "Hinterland Drake",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Hinterland Drake"
+   ],
+   "op": [
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Hinterland Drake"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block <subtype>",
+   "card": "Hunted Ghoul",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Hunted Ghoul"
+   ],
+   "op": [
+    "Elite Vanguard"
+   ],
+   "pair": [
+    "Elite Vanguard",
+    "Hunted Ghoul"
+   ],
+   "ok": false,
+   "why": "humans"
+  },
+  {
+   "v": "can't block <subtype>: another subtype",
+   "card": "Hunted Ghoul",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Hunted Ghoul"
+   ],
+   "op": [
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Hunted Ghoul"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block creatures with greater power than its own",
+   "card": "Spitfire Handler",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Spitfire Handler"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Spitfire Handler"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block creatures with greater power than its own: equal",
+   "card": "Spitfire Handler",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Spitfire Handler"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Spitfire Handler"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block <colour> creatures with power N or greater",
+   "card": "Orcish Veteran",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Orcish Veteran"
+   ],
+   "op": [
+    "Elite Vanguard"
+   ],
+   "pair": [
+    "Elite Vanguard",
+    "Orcish Veteran"
+   ],
+   "ok": false,
+   "why": "white"
+  },
+  {
+   "v": "can't block <colour> creatures with power N or greater: small, not white",
+   "card": "Orcish Veteran",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Orcish Veteran"
+   ],
+   "op": [
+    "Llanowar Elves"
+   ],
+   "pair": [
+    "Llanowar Elves",
+    "Orcish Veteran"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block <colour> creatures with power N or greater: big, not white",
+   "card": "Orcish Veteran",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Orcish Veteran"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Orcish Veteran"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block or be blocked by power N or greater (block half)",
+   "card": "Sneaky Homunculus",
+   "k": "cant_block",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Sneaky Homunculus"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Sneaky Homunculus"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "can't block alone",
+   "card": "Mogg Flunkies",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Mogg Flunkies",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Mogg Flunkies"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Mogg Flunkies"
+   ]
+  },
+  {
+   "v": "can't block alone: with another blocker (any attacker)",
+   "card": "Mogg Flunkies",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Mogg Flunkies",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Mogg Flunkies"
+     ]
+    ],
+    [
+     "Raging Goblin",
+     [
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": true,
+   "aiOut": [],
+   "aiIn": [
+    "Mogg Flunkies"
+   ]
+  },
+  {
+   "v": "can't block alone",
+   "card": "Wojek Bodyguard",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Wojek Bodyguard",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Wojek Bodyguard"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Wojek Bodyguard"
+   ]
+  },
+  {
+   "v": "can't block alone: with another blocker (any attacker)",
+   "card": "Wojek Bodyguard",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Wojek Bodyguard",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Wojek Bodyguard"
+     ]
+    ],
+    [
+     "Raging Goblin",
+     [
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": true,
+   "aiOut": [],
+   "aiIn": [
+    "Wojek Bodyguard"
+   ]
+  },
+  {
+   "v": "can't block alone",
+   "card": "Bonded Horncrest",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Bonded Horncrest",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Bonded Horncrest"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Bonded Horncrest"
+   ]
+  },
+  {
+   "v": "can't block alone: with another blocker (any attacker)",
+   "card": "Bonded Horncrest",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Bonded Horncrest",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Bonded Horncrest"
+     ]
+    ],
+    [
+     "Raging Goblin",
+     [
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": true,
+   "aiOut": [],
+   "aiIn": [
+    "Bonded Horncrest"
+   ]
+  },
+  {
+   "v": "can't block alone",
+   "card": "Craven Hulk",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Craven Hulk",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Craven Hulk"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Craven Hulk"
+   ]
+  },
+  {
+   "v": "can't block alone: with another blocker (any attacker)",
+   "card": "Craven Hulk",
+   "k": "cant_block",
+   "form": "alone",
+   "how": "set",
+   "me": [
+    "Craven Hulk",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Craven Hulk"
+     ]
+    ],
+    [
+     "Raging Goblin",
+     [
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": true,
+   "aiOut": [],
+   "aiIn": [
+    "Craven Hulk"
+   ]
+  },
+  {
+   "v": "can't block unless at least two other creatures block",
+   "card": "Orcish Conscripts",
+   "k": "cant_block",
+   "form": "others",
+   "how": "set",
+   "me": [
+    "Orcish Conscripts",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Orcish Conscripts",
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "two other",
+   "aiOut": [
+    "Orcish Conscripts"
+   ],
+   "aiIn": [
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "can't block unless at least two other creatures block: three block",
+   "card": "Orcish Conscripts",
+   "k": "cant_block",
+   "form": "others",
+   "how": "set",
+   "me": [
+    "Orcish Conscripts",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Orcish Conscripts",
+      "Savannah Lions",
+      "Elite Vanguard"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless a creature with greater power also blocks",
+   "card": "Okk",
+   "k": "cant_block",
+   "form": "greater",
+   "how": "set",
+   "me": [
+    "Okk",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Okk",
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "greater power",
+   "aiOut": [
+    "Okk"
+   ]
+  },
+  {
+   "v": "can't block unless a creature with greater power also blocks: Craw Wurm beside it",
+   "card": "Okk",
+   "k": "cant_block",
+   "form": "greater",
+   "how": "set",
+   "me": [
+    "Okk",
+    "Craw Wurm"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "set": [
+    [
+     "Hill Giant",
+     [
+      "Okk"
+     ]
+    ],
+    [
+     "Raging Goblin",
+     [
+      "Craw Wurm"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: off",
+   "card": "Marauding Boneslasher",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Marauding Boneslasher",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Marauding Boneslasher"
+   ],
+   "ok": false,
+   "why": "unless"
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: on",
+   "card": "Marauding Boneslasher",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Marauding Boneslasher",
+    "Scathe Zombies"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Marauding Boneslasher"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: off",
+   "card": "Felhide Brawler",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Felhide Brawler",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Felhide Brawler"
+   ],
+   "ok": false,
+   "why": "unless"
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: off",
+   "card": "Howlpack Wolf",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Howlpack Wolf",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Howlpack Wolf"
+   ],
+   "ok": false,
+   "why": "unless"
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: off",
+   "card": "Mindless Null",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Mindless Null",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Mindless Null"
+   ],
+   "ok": false,
+   "why": "unless"
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: on",
+   "card": "Mindless Null",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Mindless Null",
+    "Vampire Interloper"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Mindless Null"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: off",
+   "card": "Olog-hai Crusher",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Olog-hai Crusher",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Olog-hai Crusher"
+   ],
+   "ok": false,
+   "why": "unless"
+  },
+  {
+   "v": "can't block unless you control (another) <subtype>: on",
+   "card": "Olog-hai Crusher",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Olog-hai Crusher",
+    "Raging Goblin"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Olog-hai Crusher"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless you control more creatures than attacking player",
+   "card": "Goblin Goon",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Goblin Goon"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Goblin Goon"
+   ],
+   "ok": false,
+   "why": "more creatures"
+  },
+  {
+   "v": "… more creatures: you do",
+   "card": "Goblin Goon",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Goblin Goon",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Goblin Goon"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless you control more creatures than attacking player",
+   "card": "Mogg Toady",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Mogg Toady"
+   ],
+   "op": [
+    "Hill Giant",
+    "Raging Goblin"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Mogg Toady"
+   ],
+   "ok": false,
+   "why": "more creatures"
+  },
+  {
+   "v": "… more creatures: you do",
+   "card": "Mogg Toady",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Mogg Toady",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Mogg Toady"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block unless you control more lands than attacking player",
+   "card": "Monstrous Hound",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Monstrous Hound",
+    "Forest"
+   ],
+   "op": [
+    "Hill Giant",
+    "Mountain"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Monstrous Hound"
+   ],
+   "ok": false,
+   "why": "more lands"
+  },
+  {
+   "v": "… more lands: you do",
+   "card": "Monstrous Hound",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Monstrous Hound",
+    "Forest",
+    "Forest x2"
+   ],
+   "op": [
+    "Hill Giant",
+    "Mountain"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Monstrous Hound"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't block if you control an untapped land",
+   "card": "Veteran Brawlers",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Veteran Brawlers",
+    "Forest"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Veteran Brawlers"
+   ],
+   "ok": false,
+   "why": "untapped land"
+  },
+  {
+   "v": "… every land tapped",
+   "card": "Veteran Brawlers",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Veteran Brawlers",
+    "Forest"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Veteran Brawlers"
+   ],
+   "ok": true,
+   "tap": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't block if you control an untapped land",
+   "card": "Branded Brawlers",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Branded Brawlers",
+    "Forest"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Branded Brawlers"
+   ],
+   "ok": false,
+   "why": "untapped land"
+  },
+  {
+   "v": "… every land tapped",
+   "card": "Branded Brawlers",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Branded Brawlers",
+    "Forest"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Branded Brawlers"
+   ],
+   "ok": true,
+   "tap": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't block unless you have N or more cards in hand",
+   "card": "Vantress Gargoyle",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Vantress Gargoyle"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Vantress Gargoyle"
+   ],
+   "ok": false,
+   "hand": 2,
+   "why": "cards in hand"
+  },
+  {
+   "v": "… four cards",
+   "card": "Vantress Gargoyle",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Vantress Gargoyle"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Vantress Gargoyle"
+   ],
+   "ok": true,
+   "hand": 4
+  },
+  {
+   "v": "can't attack or block unless you have N or more cards in hand",
+   "card": "Kefnet the Mindful",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Kefnet the Mindful"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Kefnet the Mindful"
+   ],
+   "ok": false,
+   "hand": 3,
+   "why": "cards in hand"
+  },
+  {
+   "v": "… seven cards",
+   "card": "Kefnet the Mindful",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Kefnet the Mindful"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Kefnet the Mindful"
+   ],
+   "ok": true,
+   "hand": 7
+  },
+  {
+   "v": "can't attack or block unless you have one or fewer cards in hand",
+   "card": "Hazoret the Fervent",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Hazoret the Fervent"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Hazoret the Fervent"
+   ],
+   "ok": false,
+   "hand": 3,
+   "why": "cards in hand"
+  },
+  {
+   "v": "… one card",
+   "card": "Hazoret the Fervent",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "pair",
+   "me": [
+    "Hazoret the Fervent"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "pair": [
+    "Hill Giant",
+    "Hazoret the Fervent"
+   ],
+   "ok": true,
+   "hand": 1
+  },
+  {
+   "v": "Sidar Kondo's lock: read with the table-wide rules",
+   "card": "Sidar Kondo of Jamuraa",
+   "k": "cant_block",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "v": "can't block ... unless you pay: a tail",
+   "card": "Hipparion",
+   "k": "cant_block",
+   "form": null,
+   "how": "read",
+   "unread": true
+  },
+  {
+   "v": "if an enchantment is on the battlefield: a tail",
+   "card": "Wirecat",
+   "k": "cant_block",
+   "form": null,
+   "how": "read",
+   "unread": true
+  },
+  {
+   "v": "black creatures can't block (a lock on everyone's): a tail",
+   "card": "Razorjaw Oni",
+   "k": "cant_block",
+   "form": null,
+   "how": "read",
+   "unread": true
+  },
+  {
+   "v": "can't be blocked",
+   "card": "Silent Hallcreeper",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Silent Hallcreeper"
+   ],
+   "pair": [
+    "Silent Hallcreeper",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "can't be blocked"
+  },
+  {
+   "v": "can't be blocked",
+   "card": "Triton Shorestalker",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Triton Shorestalker"
+   ],
+   "pair": [
+    "Triton Shorestalker",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "can't be blocked"
+  },
+  {
+   "v": "can't be blocked",
+   "card": "Invisible Stalker",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Invisible Stalker"
+   ],
+   "pair": [
+    "Invisible Stalker",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "can't be blocked"
+  },
+  {
+   "v": "can't be blocked",
+   "card": "Etrata, the Silencer",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Etrata, the Silencer"
+   ],
+   "pair": [
+    "Etrata, the Silencer",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "can't be blocked"
+  },
+  {
+   "v": "can't be blocked",
+   "card": "Changeling Outcast",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Changeling Outcast"
+   ],
+   "pair": [
+    "Changeling Outcast",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "can't be blocked"
+  },
+  {
+   "v": "binds only itself: its controller's other attacker can be blocked",
+   "card": "Silent Hallcreeper",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Silent Hallcreeper",
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "binds only itself: its controller's other attacker can be blocked",
+   "card": "Triton Shorestalker",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Triton Shorestalker",
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "binds only itself: its controller's other attacker can be blocked",
+   "card": "Invisible Stalker",
+   "k": "cant_be_blocked",
+   "form": "never",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Invisible Stalker",
+    "Savannah Lions"
+   ],
+   "pair": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with power N or less",
+   "card": "Glissa's Retriever",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Llanowar Elves"
+   ],
+   "op": [
+    "Glissa's Retriever"
+   ],
+   "pair": [
+    "Glissa's Retriever",
+    "Llanowar Elves"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "… a bigger blocker",
+   "card": "Glissa's Retriever",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Glissa's Retriever"
+   ],
+   "pair": [
+    "Glissa's Retriever",
+    "Craw Wurm"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with power N or less",
+   "card": "Greater Sandwurm",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Llanowar Elves"
+   ],
+   "op": [
+    "Greater Sandwurm"
+   ],
+   "pair": [
+    "Greater Sandwurm",
+    "Llanowar Elves"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "… a bigger blocker",
+   "card": "Greater Sandwurm",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Greater Sandwurm"
+   ],
+   "pair": [
+    "Greater Sandwurm",
+    "Craw Wurm"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with power N or less",
+   "card": "Brushfire Elemental",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Llanowar Elves"
+   ],
+   "op": [
+    "Brushfire Elemental"
+   ],
+   "pair": [
+    "Brushfire Elemental",
+    "Llanowar Elves"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "… a bigger blocker",
+   "card": "Brushfire Elemental",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Brushfire Elemental"
+   ],
+   "pair": [
+    "Brushfire Elemental",
+    "Craw Wurm"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with power N or greater",
+   "card": "Beloved Princess",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Beloved Princess"
+   ],
+   "pair": [
+    "Beloved Princess",
+    "Craw Wurm"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "… a smaller blocker",
+   "card": "Beloved Princess",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Llanowar Elves"
+   ],
+   "op": [
+    "Beloved Princess"
+   ],
+   "pair": [
+    "Beloved Princess",
+    "Llanowar Elves"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with power N or greater",
+   "card": "Exit Specialist",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Exit Specialist"
+   ],
+   "pair": [
+    "Exit Specialist",
+    "Craw Wurm"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "… a smaller blocker",
+   "card": "Exit Specialist",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Llanowar Elves"
+   ],
+   "op": [
+    "Exit Specialist"
+   ],
+   "pair": [
+    "Exit Specialist",
+    "Llanowar Elves"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with power N or greater",
+   "card": "Duskmantle Operative",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Duskmantle Operative"
+   ],
+   "pair": [
+    "Duskmantle Operative",
+    "Craw Wurm"
+   ],
+   "ok": false,
+   "why": "power"
+  },
+  {
+   "v": "… a smaller blocker",
+   "card": "Duskmantle Operative",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Llanowar Elves"
+   ],
+   "op": [
+    "Duskmantle Operative"
+   ],
+   "pair": [
+    "Duskmantle Operative",
+    "Llanowar Elves"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by <colour> creatures",
+   "card": "Vine Mare",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Scathe Zombies"
+   ],
+   "op": [
+    "Vine Mare"
+   ],
+   "pair": [
+    "Vine Mare",
+    "Scathe Zombies"
+   ],
+   "ok": false,
+   "why": "creatures"
+  },
+  {
+   "v": "… another colour blocks",
+   "card": "Vine Mare",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Vine Mare"
+   ],
+   "pair": [
+    "Vine Mare",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by <colour> creatures",
+   "card": "Shield Mare",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Shield Mare"
+   ],
+   "pair": [
+    "Shield Mare",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "creatures"
+  },
+  {
+   "v": "… another colour blocks",
+   "card": "Shield Mare",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Shield Mare"
+   ],
+   "pair": [
+    "Shield Mare",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by <colour> creatures",
+   "card": "Sootwalkers",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Sootwalkers"
+   ],
+   "pair": [
+    "Sootwalkers",
+    "Savannah Lions"
+   ],
+   "ok": false,
+   "why": "creatures"
+  },
+  {
+   "v": "… another colour blocks",
+   "card": "Sootwalkers",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Sootwalkers"
+   ],
+   "pair": [
+    "Sootwalkers",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by artifact creatures",
+   "card": "Basalt Golem",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Memnite"
+   ],
+   "op": [
+    "Basalt Golem"
+   ],
+   "pair": [
+    "Basalt Golem",
+    "Memnite"
+   ],
+   "ok": false,
+   "why": "artifact"
+  },
+  {
+   "v": "… a non-artifact blocks",
+   "card": "Basalt Golem",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Basalt Golem"
+   ],
+   "pair": [
+    "Basalt Golem",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by artifact creatures",
+   "card": "Argothian Sprite",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Memnite"
+   ],
+   "op": [
+    "Argothian Sprite"
+   ],
+   "pair": [
+    "Argothian Sprite",
+    "Memnite"
+   ],
+   "ok": false,
+   "why": "artifact"
+  },
+  {
+   "v": "… a non-artifact blocks",
+   "card": "Argothian Sprite",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Argothian Sprite"
+   ],
+   "pair": [
+    "Argothian Sprite",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by artifact creatures",
+   "card": "Fen Hauler",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Memnite"
+   ],
+   "op": [
+    "Fen Hauler"
+   ],
+   "pair": [
+    "Fen Hauler",
+    "Memnite"
+   ],
+   "ok": false,
+   "why": "artifact"
+  },
+  {
+   "v": "… a non-artifact blocks",
+   "card": "Fen Hauler",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Fen Hauler"
+   ],
+   "pair": [
+    "Fen Hauler",
+    "Savannah Lions"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by Walls",
+   "card": "Juggernaut",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Wall of Stone"
+   ],
+   "op": [
+    "Juggernaut"
+   ],
+   "pair": [
+    "Juggernaut",
+    "Wall of Stone"
+   ],
+   "ok": false,
+   "why": "walls"
+  },
+  {
+   "v": "… a non-Wall blocks",
+   "card": "Juggernaut",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Juggernaut"
+   ],
+   "pair": [
+    "Juggernaut",
+    "Craw Wurm"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by Walls",
+   "card": "Bog Rats",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Wall of Stone"
+   ],
+   "op": [
+    "Bog Rats"
+   ],
+   "pair": [
+    "Bog Rats",
+    "Wall of Stone"
+   ],
+   "ok": false,
+   "why": "walls"
+  },
+  {
+   "v": "… a non-Wall blocks",
+   "card": "Bog Rats",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Bog Rats"
+   ],
+   "pair": [
+    "Bog Rats",
+    "Craw Wurm"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by Walls",
+   "card": "Rampart Crawler",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Wall of Stone"
+   ],
+   "op": [
+    "Rampart Crawler"
+   ],
+   "pair": [
+    "Rampart Crawler",
+    "Wall of Stone"
+   ],
+   "ok": false,
+   "why": "walls"
+  },
+  {
+   "v": "… a non-Wall blocks",
+   "card": "Rampart Crawler",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Rampart Crawler"
+   ],
+   "pair": [
+    "Rampart Crawler",
+    "Craw Wurm"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by creatures with flying",
+   "card": "Skyscythe Engulfer",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Skyscythe Engulfer"
+   ],
+   "pair": [
+    "Skyscythe Engulfer",
+    "Serra Angel"
+   ],
+   "ok": false,
+   "why": "flying"
+  },
+  {
+   "v": "can't be blocked by creatures with flying",
+   "card": "Gnat Alley Creeper",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Gnat Alley Creeper"
+   ],
+   "pair": [
+    "Gnat Alley Creeper",
+    "Serra Angel"
+   ],
+   "ok": false,
+   "why": "flying"
+  },
+  {
+   "v": "creatures with power less than its power can't block it",
+   "card": "Feasting Hobbit",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Ornithopter"
+   ],
+   "op": [
+    "Feasting Hobbit"
+   ],
+   "pair": [
+    "Feasting Hobbit",
+    "Ornithopter"
+   ],
+   "ok": false,
+   "why": "power less"
+  },
+  {
+   "v": "creatures with power less than its power can't block it",
+   "card": "Battering Wurm",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Ornithopter"
+   ],
+   "op": [
+    "Battering Wurm"
+   ],
+   "pair": [
+    "Battering Wurm",
+    "Ornithopter"
+   ],
+   "ok": false,
+   "why": "power less"
+  },
+  {
+   "v": "creatures with power less than its power can't block it",
+   "card": "Den Protector",
+   "k": "cant_block",
+   "form": "att",
+   "how": "pair",
+   "me": [
+    "Ornithopter"
+   ],
+   "op": [
+    "Den Protector"
+   ],
+   "pair": [
+    "Den Protector",
+    "Ornithopter"
+   ],
+   "ok": false,
+   "why": "power less"
+  },
+  {
+   "v": "can't be blocked by creatures with greater power",
+   "card": "Prehistoric Pet",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Prehistoric Pet"
+   ],
+   "pair": [
+    "Prehistoric Pet",
+    "Craw Wurm"
+   ],
+   "ok": false,
+   "why": "greater power"
+  },
+  {
+   "v": "can't be blocked by creatures with greater power",
+   "card": "Ant-Man, Elusive Avenger",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "pair",
+   "me": [
+    "Craw Wurm"
+   ],
+   "op": [
+    "Ant-Man, Elusive Avenger"
+   ],
+   "pair": [
+    "Ant-Man, Elusive Avenger",
+    "Craw Wurm"
+   ],
+   "ok": false,
+   "why": "greater power"
+  },
+  {
+   "v": "can't be blocked except by creatures with flying or reach",
+   "card": "Signal Pest",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Signal Pest"
+   ],
+   "pair": [
+    "Signal Pest",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "except"
+  },
+  {
+   "v": "… a reach creature blocks",
+   "card": "Signal Pest",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Giant Spider"
+   ],
+   "op": [
+    "Signal Pest"
+   ],
+   "pair": [
+    "Signal Pest",
+    "Giant Spider"
+   ],
+   "ok": true
+  },
+  {
+   "v": "… a flier blocks",
+   "card": "Signal Pest",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Signal Pest"
+   ],
+   "pair": [
+    "Signal Pest",
+    "Serra Angel"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by creatures with flying or reach",
+   "card": "Spire Tracer",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Spire Tracer"
+   ],
+   "pair": [
+    "Spire Tracer",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "except"
+  },
+  {
+   "v": "… a reach creature blocks",
+   "card": "Spire Tracer",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Giant Spider"
+   ],
+   "op": [
+    "Spire Tracer"
+   ],
+   "pair": [
+    "Spire Tracer",
+    "Giant Spider"
+   ],
+   "ok": true
+  },
+  {
+   "v": "… a flier blocks",
+   "card": "Spire Tracer",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Spire Tracer"
+   ],
+   "pair": [
+    "Spire Tracer",
+    "Serra Angel"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by creatures with flying or reach",
+   "card": "Orchard Spirit",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Orchard Spirit"
+   ],
+   "pair": [
+    "Orchard Spirit",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "except"
+  },
+  {
+   "v": "… a reach creature blocks",
+   "card": "Orchard Spirit",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Giant Spider"
+   ],
+   "op": [
+    "Orchard Spirit"
+   ],
+   "pair": [
+    "Orchard Spirit",
+    "Giant Spider"
+   ],
+   "ok": true
+  },
+  {
+   "v": "… a flier blocks",
+   "card": "Orchard Spirit",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Orchard Spirit"
+   ],
+   "pair": [
+    "Orchard Spirit",
+    "Serra Angel"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by creatures with flying",
+   "card": "Silhana Ledgewalker",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Giant Spider"
+   ],
+   "op": [
+    "Silhana Ledgewalker"
+   ],
+   "pair": [
+    "Silhana Ledgewalker",
+    "Giant Spider"
+   ],
+   "ok": false,
+   "why": "except"
+  },
+  {
+   "v": "… a flier blocks",
+   "card": "Silhana Ledgewalker",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Silhana Ledgewalker"
+   ],
+   "pair": [
+    "Silhana Ledgewalker",
+    "Serra Angel"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by creatures with flying",
+   "card": "Treetop Rangers",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Giant Spider"
+   ],
+   "op": [
+    "Treetop Rangers"
+   ],
+   "pair": [
+    "Treetop Rangers",
+    "Giant Spider"
+   ],
+   "ok": false,
+   "why": "except"
+  },
+  {
+   "v": "… a flier blocks",
+   "card": "Treetop Rangers",
+   "k": "cant_be_blocked",
+   "form": "only",
+   "how": "pair",
+   "me": [
+    "Serra Angel"
+   ],
+   "op": [
+    "Treetop Rangers"
+   ],
+   "pair": [
+    "Treetop Rangers",
+    "Serra Angel"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by three or more creatures",
+   "card": "Pathrazer of Ulamog",
+   "k": "cant_be_blocked",
+   "form": "min",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Pathrazer of Ulamog"
+   ],
+   "set": [
+    [
+     "Pathrazer of Ulamog",
+     [
+      "Hill Giant",
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "three or more",
+   "aiOut": [
+    "Hill Giant",
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "… three block",
+   "card": "Pathrazer of Ulamog",
+   "k": "cant_be_blocked",
+   "form": "min",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Pathrazer of Ulamog"
+   ],
+   "set": [
+    [
+     "Pathrazer of Ulamog",
+     [
+      "Hill Giant",
+      "Savannah Lions",
+      "Elite Vanguard"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by three or more creatures",
+   "card": "Troll of Khazad-dûm",
+   "k": "cant_be_blocked",
+   "form": "min",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Troll of Khazad-dûm"
+   ],
+   "set": [
+    [
+     "Troll of Khazad-dûm",
+     [
+      "Hill Giant",
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "three or more",
+   "aiOut": [
+    "Hill Giant",
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "… three block",
+   "card": "Troll of Khazad-dûm",
+   "k": "cant_be_blocked",
+   "form": "min",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Troll of Khazad-dûm"
+   ],
+   "set": [
+    [
+     "Troll of Khazad-dûm",
+     [
+      "Hill Giant",
+      "Savannah Lions",
+      "Elite Vanguard"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked except by three or more creatures",
+   "card": "Guile",
+   "k": "cant_be_blocked",
+   "form": "min",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Guile"
+   ],
+   "set": [
+    [
+     "Guile",
+     [
+      "Hill Giant",
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "three or more",
+   "aiOut": [
+    "Hill Giant",
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "… three block",
+   "card": "Guile",
+   "k": "cant_be_blocked",
+   "form": "min",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions",
+    "Elite Vanguard"
+   ],
+   "op": [
+    "Guile"
+   ],
+   "set": [
+    [
+     "Guile",
+     [
+      "Hill Giant",
+      "Savannah Lions",
+      "Elite Vanguard"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked by more than one creature",
+   "card": "Sunder Shaman",
+   "k": "cant_be_blocked",
+   "form": "max",
+   "how": "set",
+   "me": [
+    "Hill Giant",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Sunder Shaman"
+   ],
+   "set": [
+    [
+     "Sunder Shaman",
+     [
+      "Hill Giant",
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "more than one",
+   "aiOut": [
+    "Savannah Lions"
+   ],
+   "aiIn": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "… one blocks",
+   "card": "Sunder Shaman",
+   "k": "cant_be_blocked",
+   "form": "max",
+   "how": "set",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Sunder Shaman"
+   ],
+   "set": [
+    [
+     "Sunder Shaman",
+     [
+      "Hill Giant"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked as long as defending player controls <a type>: on",
+   "card": "Bouncing Beebles",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant",
+    "Memnite"
+   ],
+   "op": [
+    "Bouncing Beebles"
+   ],
+   "pair": [
+    "Bouncing Beebles",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "… off",
+   "card": "Bouncing Beebles",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Bouncing Beebles"
+   ],
+   "pair": [
+    "Bouncing Beebles",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked as long as defending player controls <a type>: on",
+   "card": "Neurok Spy",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant",
+    "Memnite"
+   ],
+   "op": [
+    "Neurok Spy"
+   ],
+   "pair": [
+    "Neurok Spy",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "… off",
+   "card": "Neurok Spy",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Neurok Spy"
+   ],
+   "pair": [
+    "Neurok Spy",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "can't be blocked as long as defending player controls <a type>: on",
+   "card": "Bubbling Beebles",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant",
+    "Dreadful Apathy"
+   ],
+   "op": [
+    "Bubbling Beebles"
+   ],
+   "pair": [
+    "Bubbling Beebles",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "… off",
+   "card": "Bubbling Beebles",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Bubbling Beebles"
+   ],
+   "pair": [
+    "Bubbling Beebles",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "… an untapped land: on",
+   "card": "Hazy Homunculus",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant",
+    "Forest"
+   ],
+   "op": [
+    "Hazy Homunculus"
+   ],
+   "pair": [
+    "Hazy Homunculus",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "untapped land"
+  },
+  {
+   "v": "… an untapped land: off (tapped)",
+   "card": "Hazy Homunculus",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant",
+    "Forest"
+   ],
+   "op": [
+    "Hazy Homunculus"
+   ],
+   "pair": [
+    "Hazy Homunculus",
+    "Hill Giant"
+   ],
+   "ok": true,
+   "tap": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't be blocked as long as there are N or more cards in your graveyard: on",
+   "card": "Cephalid Inkmage",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Cephalid Inkmage"
+   ],
+   "pair": [
+    "Cephalid Inkmage",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "gy": 7,
+   "why": "graveyard"
+  },
+  {
+   "v": "… off",
+   "card": "Cephalid Inkmage",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Cephalid Inkmage"
+   ],
+   "pair": [
+    "Cephalid Inkmage",
+    "Hill Giant"
+   ],
+   "ok": true,
+   "gy": 2
+  },
+  {
+   "v": "can't be blocked as long as you control no other creatures: on",
+   "card": "Jeskai Infiltrator",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Jeskai Infiltrator"
+   ],
+   "pair": [
+    "Jeskai Infiltrator",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "no other creatures"
+  },
+  {
+   "v": "… off",
+   "card": "Jeskai Infiltrator",
+   "k": "cant_be_blocked",
+   "form": "never+cond",
+   "how": "pair",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Jeskai Infiltrator",
+    "Raging Goblin"
+   ],
+   "pair": [
+    "Jeskai Infiltrator",
+    "Hill Giant"
+   ],
+   "ok": true
+  },
+  {
+   "v": "landwalk filed as a restriction: the keyword's part",
+   "card": "Street Wraith",
+   "k": "cant_be_blocked",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "v": "landwalk filed as a restriction: the keyword's part",
+   "card": "Whispering Shade",
+   "k": "cant_be_blocked",
+   "form": "by",
+   "how": "read"
+  },
+  {
+   "v": "enchanted creatures: a tail",
+   "card": "Temple Thief",
+   "k": "cant_be_blocked",
+   "form": null,
+   "how": "read",
+   "unread": true
+  },
+  {
+   "v": "can't be blocked by (creature) tokens",
+   "card": "Rubblebelt Runner",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "read"
+  },
+  {
+   "v": "can't be blocked by (creature) tokens",
+   "card": "Duskwatch Hunter",
+   "k": "cant_be_blocked",
+   "form": "not",
+   "how": "read"
+  }
+ ]
+}
