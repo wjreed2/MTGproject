@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -347,6 +347,14 @@ function read(e, a, def) {
   // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's
   // exception, with its number and its condition, is not read here
   if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) { rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd); }
+  // Equip [cost] granted to Equipment (Astor "Equipment you control have equip {1}"): rd.n = the cost, kept in kwParam;
+  // Game#grantedAbilities builds the ability. Making other things Equipment first (Blood / Clue tokens, The Irencrag) is not read.
+  if (rd.kw === 'equip') {
+    if (/\bequipment in addition to\b|\bbecome an? (?:legendary )?equipment\b/i.test(at)) { rd.unread = 'equip granted to what becomes Equipment: not read'; return (e.rd = rd); }
+    const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bequip\s*((?:\{[^}]+\})+)/i.exec(at);
+    if (!c) { rd.unread = 'equip cost not read: ' + (param || at); return (e.rd = rd); }
+    rd.n = c[1].toUpperCase();
+  }
   // Outlast [cost] granted (Enduring Sliver "other Sliver creatures you control have outlast {2}"): rd.n = the cost, kept
   // in kwParam; Game#grantedAbilities builds the ability. The card's own "Outlast {2}" line filed as a grant: k7c builds it.
   if (rd.kw === 'outlast') {
