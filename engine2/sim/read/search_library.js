@@ -143,7 +143,7 @@ function qualOf(q, find) {
 }
 
 // ---------------------------------------------------------------------------------------------------- the search sentence
-const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|they|he or she) )?(may )?(?:search|searches) /;
+const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|that creature's controller|that land's controller|they|he or she) )?(may )?(?:search|searches) /;
 const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
 const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|x|any number of|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
@@ -168,7 +168,7 @@ function searchWords(s, rd, e) {
   if (whoseW === 'your') { rd.whose = subj === 'you' ? 'you' : null; rd.searcher = 'owner'; }
   else if (/^(?:their|his or her)$/.test(whoseW)) {
     rd.searcher = 'owner';
-    rd.whose = { 'each player': 'each', 'each opponent': 'opps', 'each other player': 'opps', 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'its controller': 'controller', 'its owner': 'controller', 'their controller': 'controller', they: 'that', 'he or she': 'that' }[subj] || null;
+    rd.whose = { 'each player': 'each', 'each opponent': 'opps', 'each other player': 'opps', 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'its controller': 'controller', "that creature's controller": 'controller', "that land's controller": 'controller', 'its owner': 'controller', 'their controller': 'controller', they: 'that', 'he or she': 'that' }[subj] || null;
   } else if (subj === 'you' && /^(?:target player's|target opponent's)$/.test(whoseW)) { rd.whose = 'aim'; rd.searcher = 'you'; }
   else if (subj === 'you' && /^(?:its controller's|its owner's)$/.test(whoseW)) { rd.whose = 'controller'; rd.searcher = 'you'; }
   else if (subj === 'you' && whoseW === "that player's") { rd.whose = 'that'; rd.searcher = 'you'; }
@@ -354,8 +354,8 @@ function read(e, a, def, done) {
   // Tempt with Discovery: "For each opponent who searches a library this way, search your library for …" (701.23h: one search for that many)
   if (/^for each opponent who searches a library this way, /.test(s)) { rd.per = 'searchers'; s = s.replace(/^for each opponent who searches a library this way, /, ''); }
   // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
-  if (!/^(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |they |he or she )?(?:may )?search/.test(s)) {
-    const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
+  if (!/^(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?search/.test(s)) {
+    const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
     if (k > 0) s = s.slice(k);
   }
   // the data's own words dropped "for a card named <this card>" (Daru Cavalier, Wretched Throng, Screaming Seahawk): the
