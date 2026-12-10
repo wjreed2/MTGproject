@@ -2428,6 +2428,17 @@ function makePilot(options) {
     },
     /** Umbra armor with a regeneration shield too (616.1): keep the Aura and regenerate when it can. */
     chooseUmbra(g, obj, auras, canRegen) { return canRegen ? null : auras[0]; },
+    /**
+     * Several replacement or prevention effects apply to one event (616.1): which first? `options` are their labels, in the
+     * order the AI would apply them; returns an index. (prevent.js, Game#move, Game#draw)
+     */
+    chooseReplacement(g, info, options) { return 0; },
+    /** "A source of your choice" (a prevention shield, 609.7): the opposing source that threatens most. */
+    chooseSource(g, cands, ctx) {
+      const foe = cands.filter(o => o.home && o.home !== g), pow = o => (o.zone === 'battlefield' && o.home && o.home.isCreature(o) ? o.home.chars(o).power : 0);
+      const pool = foe.length ? foe : cands;
+      return pool.slice().sort((a, b) => (b.attacking ? 100 : 0) + (b.zone !== 'battlefield' ? 50 : 0) + pow(b) - ((a.attacking ? 100 : 0) + (a.zone !== 'battlefield' ? 50 : 0) + pow(a)))[0] || null;
+    },
     /** Join forces: the player who cast it pays everything it can; another seat pays nothing (it would feed everyone). */
     chooseJoinForces(g, src, max, caster) { return g === caster ? max : 0; },
     chooseNumber(g, src, lo, hi) {

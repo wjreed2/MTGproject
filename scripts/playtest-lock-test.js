@@ -82,5 +82,15 @@ console.log('reading check');
   check('an effect its reader left unread adds the part words:<effect type>', L.partsOf(def).has('words:grant_keyword') && !L.partsOf(ok).has('words:grant_keyword'), [...L.partsOf(def)]);
   check('so the card is not verified even when the part itself is', L.cleanState(def, new Set(['grant_keyword']), new Set(), true) === 'ran' && L.cleanState(ok, new Set(['grant_keyword']), new Set(), true) === 'verified');
 }
+{
+  console.log('an unread replacement ability keeps the card out of verified (P22)');
+  const L = require('./playtest-card-lock');
+  const kw = new Map();
+  const odd = { name: 'Test Oddity', keywords: kw, abilities: [{ kind: 'replacement', text: 'If a player would flip a coin, that player dances instead.', effects: [] }] };
+  const plain = { name: 'Test Shade', keywords: kw, abilities: [{ kind: 'replacement', text: 'If this creature would die, exile it instead.', effects: [] }] };
+  check('a replacement ability its reader left unread adds the part words:replacement', L.partsOf(odd).has('words:replacement') && L.partsOf(odd).has('replacement'), [...L.partsOf(odd)]);
+  check('a replacement ability that is read does not', !L.partsOf(plain).has('words:replacement') && L.partsOf(plain).has('replacement'), [...L.partsOf(plain)]);
+  check('so the unread card is not verified even when "replacement" is, and the read one is', L.cleanState(odd, new Set(['replacement']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['replacement']), new Set(), true) === 'verified');
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

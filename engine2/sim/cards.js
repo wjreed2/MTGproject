@@ -240,6 +240,9 @@ function buildDef(entry) {
   require('./read/copy_spell').parse(def);      // P21: every copy wording (what is copied, how many, new targets, who copies), read once (e.rd)
   require('./read/counter_spell').parse(def);   // P21: every counter wording (what may be countered, unless, where the card goes), read once (e.rd)
   require('./read/reanimate').parse(def);       // P19: graveyard returns (reanimate + return_from_gy): which cards, from whose graveyard, where to, how (e.rd)
+  require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
+  require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)
+  require('./read/replacement').parse(def);     // P22: every replacement ability (a.rdRep, def.rdReps: zone changes, draws, auto-regeneration)
   return def;
 }
 

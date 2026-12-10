@@ -19,6 +19,7 @@
 
 const { Game } = require('./game');
 const F = require('./filter');
+const PV = require('./prevent');
 const { makeOpponent } = require('./opponent');
 const { planPayment } = require('./mana');
 const effects = require('./effects');
@@ -40,34 +41,13 @@ const COLOUR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
  * or protection from the source.
  */
 function preventsCombat(T, sg, src, vg, victim) {
-  if (T.unpreventable(sg, true)) return false;                       // Questing Beast, Sunspine Lynx: can't be prevented
-  const f = T.fog;
-  if (f && f.key === T.turnId() && !(f.except && f.except(sg, src))) return true;
-  if (src.preventByKey === T.turnId()) return true;                   // a v7 prevent_damage on the damage this creature deals
-  const st = src.def._fogBy != null ? src.def._fogBy : (src.def._fogBy = /prevent all combat damage that would be dealt (to and dealt by|by) this creature/i.test(src.def.text || ''));
-  if (st && !src.neutered) return true;
-  if (!victim) return false;
-  const vt = victim.def._fogTo != null ? victim.def._fogTo : (victim.def._fogTo = /prevent all combat damage that would be dealt to (and dealt by )?this creature/i.test(victim.def.text || ''));
-  if (vt && !victim.neutered) return true;
-  if (victim.preventKey === T.turnId()) return true;                 // a v7 prevent_damage aimed at this creature, this turn
-  if (colourShield(vg, victim, src)) return true;
-  if (vg.staticShield && vg.staticShield(victim, true)) return true;   // Emmara Tandris: a static shield over permanents vg controls
-  if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all (?:combat )?damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
-  // Losheel: "…to attacking artifact creatures you control".
-  if (victim.attacking && victim.def.types.has('artifact') && vg.bf.some(o => (o.def._gateArt != null ? o.def._gateArt : (o.def._gateArt = /prevent all combat damage that would be dealt to attacking artifact creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
+  // a shield that prevents all of it and is not used up (prevent.js: a fog, Fog Bank, Dolmen Gate, a creature's own turn shield)
+  if (PV.full(sg, src, victim ? { obj: victim } : { pl: vg }, true)) return true;
+  if (!victim || T.unpreventable(sg, true)) return false;            // Questing Beast, Sunspine Lynx: can't be prevented
   return protectedFrom(vg, victim, src);
 }
-/**
- * "Prevent all damage that black and/or red sources would deal to creatures you control this turn" (Surge of Salvation):
- * `vg.colourShields` = [{ key, colours }]. Which creatures is decided as the damage would be dealt (they are the ones
- * vg controls then); the source counts if it has any of the colours.
- */
-function colourShield(vg, victim, src) {
-  const T = vg && vg.table, list = vg && vg.colourShields;
-  if (!T || !list || !list.length || !victim || !src || !src.def || !vg.isCreature(victim) || (victim.home || vg) !== vg) return false;
-  const cols = colourNow(src);
-  return list.some(s => s.key === T.turnId() && s.colours.some(c => cols.includes(c)));
-}
+/** (kept for callers: turn shields by colour are prevent.js shields now) */
+function colourShield() { return false; }
 /** A source's colours now: on the battlefield its characteristics (chars), elsewhere the card's. */
 function colourNow(src) {
   const h = src.home;
@@ -189,6 +169,9 @@ class Table {
     return false;
   }
   prevents(sg, src, vg, victim) { return preventsCombat(this, sg, src, vg, victim); }
+  /** A fog this turn ({ key, except } | null), from the turn shields (prevent.js); setting it to null ends them. */
+  get fog() { return PV.fogOf(this); }
+  set fog(v) { if (!v && this.games && this.games[0]) PV.clear(this.games[0]); }
   turnId() { return this.round + ':' + (this.active ? this.active.seat : -1); }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.round, phase: 'table', text }); }
 
@@ -769,7 +752,7 @@ class Table {
       let back = 0, backC = 0, dt = false;
       const aShield = a.sh > 0 && hitters.some(x => x.p > 0 && !preventsCombat(this, dg, x.b, ag, att));
       if (aShield) { a.sh--; a.shUsed++; }
-      for (const x of hitters) { if (x.p <= 0 || aShield || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
+      for (const x of hitters) { if (x.p <= 0 || aShield || preventsCombat(this, dg, x.b, ag, att)) continue; const n = PV.apply(dg, x.p, x.b, { obj: att }, { combat: true, peek: !apply }); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
       const toX = new Map();
       if (aHits) {
         let power = a.p;
@@ -779,7 +762,7 @@ class Table {
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
           if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
-          if (give > 0) { power -= give; if (!x.safe) { const n = dg.allButOne(x.b, give); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
+          if (give > 0) { power -= give; if (!x.safe) { const n = PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
         if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
       }
