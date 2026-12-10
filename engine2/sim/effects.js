@@ -3015,6 +3015,7 @@ const OPS = {
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
     if (rd.form === 'suspect') {
       for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
+      if (rd.passOn && targets.length && ctx.src && ctx.src.suspected) { ctx.src.suspected = false; g.dirty(); g.note(`    ${ctx.src.def.name} is no longer suspected`); }   // Frantic Scapegoat
       g.dirty(); return targets.length > 0;
     }
     let mod;

@@ -103,5 +103,24 @@ const cantBlock = (t, h, o, att, ag) => !t.canBlock(h, o, ag, att);
   const info = g.castable(o, 'hand'); if (!info) console.log('    (not castable)', JSON.stringify([...(g.skips.get("It Doesn't Add Up") || [])])); if (info) { g.cast(o, info); settle(t); }
   check("It Doesn't Add Up: the creature returned to the battlefield is suspected", hg.zone === 'battlefield' && isSus(g, hg), [hg.zone, !!hg.suspected]);
 }
+{
+  // Agrus Kos: "choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it."
+  const { t, g } = pod(['Agrus Kos, Spirit of Justice'], [], null, ['Hill Giant']);
+  const opp = t.games[1], hg = put(opp, 'Hill Giant');
+  g.pilot.chooseEnemyTargets = () => [hg]; g.pilot.chooseCreatures = () => [hg];
+  const ak = put(g, 'Agrus Kos, Spirit of Justice'); settle(t);
+  check('Agrus Kos enters: Hill Giant is not suspected, so it is suspected', hg.zone === 'battlefield' && isSus(opp, hg), [hg.zone, !!hg.suspected]);
+  g.queue.push({ src: ak, rec: ak.def.triggers.find(r => r.a.trigger.event === 'attack'), evt: { obj: ak, controller: 'you' } }); settle(t);
+  check('…it attacks: Hill Giant is suspected, so it is exiled', hg.zone === 'exile', hg.zone);
+}
+{
+  // Frantic Scapegoat: suspected as it enters; another creature enters: it may suspect that one, and is no longer suspected
+  const { t, g } = pod(['Frantic Scapegoat', 'Hill Giant'], []);
+  const fs = put(g, 'Frantic Scapegoat'); settle(t);
+  check('Frantic Scapegoat enters suspected', isSus(g, fs), !!fs.suspected);
+  g.pilot.chooseCreatures = (gg, c) => c.filter(x => x.def.name === 'Hill Giant');
+  const hg = put(g, 'Hill Giant'); settle(t);
+  check('…Hill Giant enters: Hill Giant is suspected and Frantic Scapegoat no longer is', isSus(g, hg) && !fs.suspected, [!!hg.suspected, !!fs.suspected]);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

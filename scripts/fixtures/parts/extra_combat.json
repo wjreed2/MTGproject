@@ -533,14 +533,13 @@
   },
   {
    "card": "Zariel, Archduke of Avernus",
-   "variation": "tail: unread",
+   "variation": "an emblem's quoted ability: \"After this phase, there is an additional combat phase\" read (the emblem itself is grant_ability's)",
    "text": "",
    "steps": [
     {
      "put": "me:Zariel, Archduke of Avernus"
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Commander's Plate",
@@ -608,6 +607,48 @@
     {
      "expect": {
       "Hill Giant destroyed": "gone:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tifa, Martial Artist",
+   "variation": "if it's the first combat phase of your turn: yes in the first",
+   "text": "Whenever one or more creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. If it's the first combat phase of your turn, there is an additional combat phase after this phase.",
+   "steps": [
+    {
+     "put": "me:Tifa, Martial Artist"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Tifa, Martial Artist"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tifa, Martial Artist",
+   "variation": "if it's the first combat phase of your turn: not in the second",
+   "text": "Whenever one or more creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. If it's the first combat phase of your turn, there is an additional combat phase after this phase.",
+   "steps": [
+    {
+     "put": "me:Tifa, Martial Artist"
+    },
+    {
+     "run": "at:me:combat:1:main2"
+    },
+    {
+     "fire": "me:Tifa, Martial Artist"
+    },
+    {
+     "expect": {
+      "q:me:main2": "q:me:main2"
      }
     }
    ]
