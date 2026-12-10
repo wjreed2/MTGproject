@@ -1,0 +1,586 @@
+{
+ "part": "cant_lose",
+ "ops": [
+  "cant_lose"
+ ],
+ "rows": [
+  {
+   "card": "Platinum Angel",
+   "variation": "you can't lose the game (and your opponents can't win the game): a permanent's static",
+   "text": "You can't lose the game\u2026",
+   "steps": [
+    {
+     "put": "me:Platinum Angel"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: still in": "in:me"
+     }
+    },
+    {
+     "leave": "me:Platinum Angel"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "gone: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Herald of Eternal Dawn",
+   "variation": "you can't lose the game (and your opponents can't win the game): a permanent's static",
+   "text": "You can't lose the game\u2026",
+   "steps": [
+    {
+     "put": "me:Herald of Eternal Dawn"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: still in": "in:me"
+     }
+    },
+    {
+     "leave": "me:Herald of Eternal Dawn"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "gone: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lich's Mastery",
+   "variation": "you can't lose the game (and your opponents can't win the game): a permanent's static",
+   "text": "You can't lose the game\u2026",
+   "steps": [
+    {
+     "put": "me:Lich's Mastery"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: still in": "in:me"
+     }
+    },
+    {
+     "leave": "me:Lich's Mastery"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "gone: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phyrexian Unlife",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Phyrexian Unlife"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lich",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Lich"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Transcendence",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Transcendence"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lich's Tomb",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Lich's Tomb"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul Echo",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Soul Echo"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Georgiou, Terran Emperor",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Georgiou, Terran Emperor"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Marina Vendrell's Grimoire",
+   "variation": "you don't lose the game for having 0 or less life (704.5a only)",
+   "text": "You don't lose the game for having 0 or less life.",
+   "steps": [
+    {
+     "put": "me:Marina Vendrell's Grimoire"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "0 life: still in": "in:me"
+     }
+    },
+    {
+     "run": "poison:me:10"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "10 poison: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abyssal Persecutor",
+   "variation": "you can't win the game and your opponents can't lose the game",
+   "text": "You can't win the game and your opponents can't lose the game.",
+   "steps": [
+    {
+     "put": "me:Abyssal Persecutor"
+    },
+    {
+     "run": "life:op:0"
+    },
+    {
+     "run": "life:op2:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "op in": "in:op",
+      "op2 in": "in:op2",
+      "nobody won": "over:no"
+     }
+    },
+    {
+     "leave": "me:Abyssal Persecutor"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "gone: op out": "out:op",
+      "me won": "won:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Angel's Grace",
+   "variation": "this turn (a spell): can't lose the game / can't win the game this turn",
+   "text": "You can't lose the game this turn and your opponents can't win the game this turn. \u2026",
+   "steps": [
+    {
+     "cast": "me:Angel's Grace"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "in this turn": "in:me"
+     }
+    },
+    {
+     "run": "nextTurn"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "next turn: out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Everybody Lives!",
+   "variation": "this turn (a spell): can't lose the game / can't win the game this turn",
+   "text": "\u2026 players can't lose the game or win the game this turn.",
+   "steps": [
+    {
+     "cast": "me:Everybody Lives!"
+    },
+    {
+     "run": "life:op:0"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "op in": "in:op",
+      "me in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Courageous Resolve",
+   "variation": "this turn (a spell): can't lose the game / can't win the game this turn (fateful hour: if you have 5 or less life)",
+   "text": "Fateful hour \u2014 If you have 5 or less life, \u2026 you can't lose the game this turn, and your opponents can't win the game this turn.",
+   "steps": [
+    {
+     "run": "life:me:5"
+    },
+    {
+     "cast": "me:Courageous Resolve"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Courageous Resolve",
+   "variation": "this turn (a spell): can't lose the game / can't win the game this turn (more than 5 life: nothing)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "run": "life:me:6"
+    },
+    {
+     "cast": "me:Courageous Resolve"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "out": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Worship",
+   "variation": "damage that would reduce your life total to less than 1 reduces it to 1 (read by prevent_damage: form 'by')",
+   "text": "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+   "steps": [
+    {
+     "put": "me:Worship"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "life:me:3"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "life 1": "hp:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angel of Grace",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Cloudsteel Kirin",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "The Book of Exalted Deeds",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Gideon of the Trials",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Pact Weapon",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "The Golden Throne",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Exquisite Archangel",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Lich's Mirror",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}

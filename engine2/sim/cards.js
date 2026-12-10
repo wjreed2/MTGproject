@@ -360,61 +360,6 @@ function plotOptions(def) {
     t.a.trigger = Object.assign({}, t.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
   }
 }
-/**
- * Monstrosity (701.37, K7): an activated ability "<cost>: Monstrosity N|X[, where X is …]." runs the one op
- * `{ op: 'monstrosity', n }` (effects.js: if it isn't monstrous, N +1/+1 counters and it becomes monstrous;
- * 'becomes_monstrous' with the N). `def.monstrosityRead` false: an ability's extra words not read (its own cost
- * reduction), flagged by Game#audit. "When this creature [enters or] becomes monstrous" triggers on 'becomes_monstrous'.
- */
-function monstrosityOptions(def) {
-  def.monstrosityRead = null;
-  for (const r of def.activated || []) {
-    const m = /^(?:\{[^}]+\})+(?:,[^:]*)?:\s*monstrosity (\d+|x)(?:, where x is ([^.]+))?\.(.*)$/i.exec(String(r.a.text || '').replace(/\s*\([^)]*\)\s*$/, '').trim());
-    if (!m) continue;
-    const n = /^x$/i.test(m[1]) ? (m[2] ? { kind: 'variable', formula: m[2].trim() } : { kind: 'x' }) : { kind: 'fixed', value: +m[1] };
-    r.a.effects = [{ op: 'monstrosity', n, text: 'Monstrosity ' + m[1].toUpperCase() + (m[2] ? ', where X is ' + m[2].trim() : '') }];
-    def.monstrosityRead = def.monstrosityRead !== false && !m[3].trim();     // "This ability costs {1} less …" is not read
-  }
-  const add = [];
-  for (const r of def.triggers || []) {
-    const t = /^when (?:this creature|[^,]+?) (enters or )?becomes monstrous,/i.exec(String(r.a.text || '').replace(/^[a-z' ]+ — /i, '').trim());
-    if (!t) continue;
-    const tr = Object.assign({}, r.a.trigger, { event: 'becomes_monstrous', subject: { or_self: true }, condition: null, controller_scope: 'you' });
-    if (t[1]) add.push(Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: tr }), idx: r.idx + ':m' }));   // the enters one stays as it is
-    else r.a.trigger = tr;
-  }
-  if (add.length) def.triggers = def.triggers.concat(add);
-}
-/**
- * Explore (701.44, EV2): an ability whose whole effect is "<it|he|she|this creature|that creature|its name> explores[, then it
- * explores again| X times]." or "target creature you control explores[, then it explores again]." runs the one op
- * `{ op: 'explore', who, times, target }` (effects.js), whatever the data filed for it (a reveal, a counter, a look). `who`:
- * 'self' (the source), 'evt' (the creature the trigger is about: "that creature", or "it" after "whenever a creature …
- * enters"), 'target'. Any other ability that has something explore is not read: def.exploreUnread (flagged by Game#audit).
- */
-const EXPLORE_TIMES = '(?:, then (?:it|he|she) explores again| x times)?';
-function exploreOptions(def) {
-  def.exploreUnread = [];
-  const nm = String(def.name || '').split(' // ')[0], first = nm.split(/,| of | the /)[0].trim();
-  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const self = new RegExp('^(it|he|she|this creature|this permanent|that creature|' + esc(nm) + (first && first !== nm ? '|' + esc(first) : '') + ') explores' + EXPLORE_TIMES + '\\.$', 'i');
-  const tgt = new RegExp('^target creature you control explores' + EXPLORE_TIMES + '\\.$', 'i');
-  for (const list of ['triggers', 'activated', 'statics']) for (const r of def[list] || []) {
-    const t = String(r.a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    let body = t;
-    if (list === 'triggers') { const h = /^(?:[^—,]+ — )?(?:when|whenever|at)\b[^,]*, (.*)$/i.exec(t); if (h) body = h[1]; }
-    else if (list === 'activated') { const i = t.indexOf(': '); if (i > 0) body = t.slice(i + 2); body = body.replace(/\s*activate only as a sorcery\.$/i, ''); }
-    if (!/\bexplores?\b/i.test(body)) continue;
-    const m = self.exec(body), tm = !m && tgt.exec(body);
-    if (!m && !tm) { def.exploreUnread.push(t); continue; }
-    const times = /explores again/i.test(body) ? { kind: 'fixed', value: 2 } : / x times/i.test(body) ? { kind: 'x' } : { kind: 'fixed', value: 1 };
-    const sub = list === 'triggers' && r.a.trigger && r.a.trigger.subject;
-    const who = tm ? 'target' : /^that creature$/i.test(m[1]) || (/^it$/i.test(m[1]) && list === 'triggers' && sub && !sub.or_self && /^(?:[^—,]+ — )?whenever (?:a|an|another) [^,]*\benters\b/i.test(t)) ? 'evt' : 'self';
-    const e = { op: 'explore', who, times, text: body };
-    if (tm) e.target = { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
-    r.a.effects = [e];
-  }
-}
 /** Ravenous (702.156, Game#_entered + RAVENOUS_REC): the data's own copies of it (a trigger "Ravenous" / "If X is 5 or more") go. */
 function ravenousOptions(def) {
   if (!def.keywords.has('ravenous')) return;
@@ -512,6 +457,9 @@ function castOptions(def, entry) {
   require('./read/goad').parse(def);              // P26c: what is goaded, for how long (e.rd)
   require('./read/attach').parse(def);            // P25: what is attached to what (e.rd)
   require('./read/gain_control').parse(def);      // P25: who gains control of what, for how long (e.rd)
+  require('./read/lose_game').parse(def);         // P26e: who loses the game (e.rd)
+  require('./read/cant_lose').parse(def);         // P26e: who can't lose / can't win the game (e.rd)
+  require('./read/win_game').parse(def);          // P26e: who wins the game (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw']) require('./read/trigger_' + ev).parse(def);   // P31: whose step each step trigger hears, read once
@@ -540,8 +488,8 @@ function castOptions(def, entry) {
   }
   spliceCipherCasualty(def, entry);
   plotOptions(def);
-  monstrosityOptions(def);
-  exploreOptions(def);
+  require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
+  require('./read/explore').parse(def);       // P26e: who explores, how many times (e.rd; def.exploreUnread)
   ravenousOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {

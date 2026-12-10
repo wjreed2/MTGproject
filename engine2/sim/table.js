@@ -204,8 +204,8 @@ class Table {
     if (g.eliminated || this.over) return;
     // "You can't lose the game and your opponents can't win the game" (Herald of Eternal Dawn, Platinum Angel): while it
     // stays, a lethal life total, poison, commander damage or an empty library does not put them out (a concession does).
-    if (!/conced/i.test(String(reason || '')) && this.cantLose(g)) {
-      if (g.cantLoseNoted !== this.turnId()) { g.cantLoseNoted = this.turnId(); this.note(`  ${g.name} can't lose the game (${this.cantLose(g).def.name})`); }
+    if (!/conced/i.test(String(reason || '')) && this.cantLose(g, reason)) {
+      if (g.cantLoseNoted !== this.turnId()) { g.cantLoseNoted = this.turnId(); this.note(`  ${g.name} can't lose the game (${this.cantLose(g, reason).def.name})`); }
       return;
     }
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
@@ -226,10 +226,44 @@ class Table {
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }
-  /** The permanent that says its controller can't lose the game, if any. */
-  cantLose(g) { return g.bf.find(o => !o.neutered && (o.def._cantLose !== undefined ? o.def._cantLose : (o.def._cantLose = /\byou can'?t lose the game\b/i.test(o.def.text || '')))) || null; }
-  /** Someone's permanent says "your opponents can't win the game". */
-  cantWin(g) { return this.games.some(h => h !== g && !h.eliminated && h.bf.some(o => !o.neutered && /\byour opponents can'?t win the game\b/i.test(o.def.text || ''))); }
+  /**
+   * What stops `g` losing the game (104.3a-b), if anything: a permanent's static, read by read/cant_lose.js ("you can't lose
+   * the game", "your opponents can't lose the game", "you don't lose the game for having 0 or less life": only a loss for
+   * 0 or less life, 704.5a) or a spell's ban for this turn (OPS.cant_lose). Returns that permanent (or { def: { name } }).
+   */
+  cantLose(g, reason) {
+    const life = /^life total\b/.test(String(reason || ''));
+    for (const b of this.loseBans || []) if (b.turn === this.turnId() && b.lose.has(g.seat)) return { def: { name: b.name } };
+    return this._cantStatic(g, x => x.who, x => !x.life0 || life);
+  }
+  /** Something says `g` can't win the game: an opponent's "your opponents can't win", its own "you can't win", or a ban. */
+  cantWin(g) {
+    for (const b of this.loseBans || []) if (b.turn === this.turnId() && b.win.has(g.seat)) return true;
+    return !!this._cantStatic(g, x => x.noWin, () => true);
+  }
+  _cantStatic(g, whoOf, ok) {
+    const RCL = require('./read/cant_lose'), F = require('./filter');
+    for (const h of this.games) {
+      if (h.eliminated) continue;
+      for (const o of h.bf) {
+        if (o.neutered || o.phasedOut || o.faceDown) continue;
+        for (const { rd, e } of RCL.statics(o.def)) {
+          const w = whoOf(rd);
+          if (!(w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) || !ok(rd)) continue;
+          if (rd.cond && F.condition(h, e.condition, { src: o, obj: o }) !== true) continue;
+          return o;
+        }
+      }
+    }
+    return null;
+  }
+  /** The game is a draw (104.4a): nobody wins. */
+  drawGame(reason) {
+    if (this.over) return;
+    this.over = true; this.winner = null; this.reason = 'draw: ' + reason;
+    for (const x of this.games) { x.over = true; x.won = false; }
+    this.note(`= the game is a draw (${reason})`);
+  }
   declare(g, reason) {
     if (this.over) return;
     if (reason !== 'last player standing' && this.cantWin(g)) { g.note(`  ${g.name} can't win the game (an opponent's permanent says so)`); return; }
@@ -274,7 +308,7 @@ class Table {
       try { for (const g of this.games) { if (g.eliminated) continue; g.dirty(); if (g.sbaPass()) any = true; } } finally { this.lookBack = null; }
       if (!any) break;
     }
-    for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+    for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); }   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
     for (const g of this.living()) g.stateTriggers();                // 603.8, checked with the state-based actions
   }
 
@@ -463,7 +497,7 @@ class Table {
   collect() {
     for (let pass = 0; pass < 20 && !this.over; pass++) {
       for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
-      for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+      for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); }   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
       this.crossDirty = false;
       let any = false;
       for (const g of this.orderFrom(this.active)) {
