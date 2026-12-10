@@ -184,6 +184,9 @@ function searchWords(s, rd, e) {
   if (!each) { const om = /^for ((?:(?:a|an) [a-z' -]+? card, )+)or (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (om) { const ws = om[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([om[2]]);
       if (ws.length >= 3 && ws.every(w => { const d = descOf(w); return d && !d.any; })) rest = 'for a ' + ws.join(' or ') + ' card' + rest.slice(om[0].length); } }
+  // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
+  if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b)/.exec(rest);
+    if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each
   if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
@@ -334,7 +337,7 @@ function read(e, a, def, done) {
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
   // a text-less piece of "search … for a white card, a blue card, …, and a green card" (Conflux): the first piece reads the list
-  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
+  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
@@ -351,7 +354,7 @@ function read(e, a, def, done) {
   }
   // the data's own words dropped "for a card named <this card>" (Daru Cavalier, Wretched Throng, Screaming Seahawk): the
   // ability's sentence has them
-  if (/\bsearch your library, reveal it\b/.test(s)) { const full = ss.find(x => /\bsearch your library for a card named ~, reveal it\b/.test(x)); if (full) s = full.slice(full.search(/(?:you may )?search your library for/)); }
+  if (/\bsearch(?: your library)?, reveal (?:it|them)\b/.test(s)) { const full = ss.find(x => /\bsearch your library for (?:a card|up to \w+ cards) named ~, reveal (?:it|them)\b/.test(x)); if (full) s = full.slice(full.search(/(?:you may )?search your library for/)); }
   if (/\b(?:search|searches)\b/.test(s)) {
     if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
     // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")

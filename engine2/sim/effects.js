@@ -3551,7 +3551,7 @@ const OPS = {
       } else if (rd.find.each) {
         // "a Forest card and a Plains card": one card for each description, never the same card twice
         picks = [];
-        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
+        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
       } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
       // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen

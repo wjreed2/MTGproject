@@ -4448,6 +4448,77 @@
      "Forest"
     ]
    }
+  },
+  {
+   "card": "Alpine Houndmaster",
+   "variation": "find: a card named X and/or a card named Y (one of each name)",
+   "text": "When this creature enters, you may search your library for a card named Alpine Watchdog and/or a card named Igneous Cur, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Alpine Watchdog",
+       "Igneous Cur"
+      ]
+     }
+    },
+    {
+     "put": "me:Alpine Houndmaster"
+    },
+    {
+     "where": {
+      "me:Alpine Watchdog": "hand",
+      "me:Igneous Cur": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Alpine Watchdog",
+     "Igneous Cur"
+    ]
+   }
+  },
+  {
+   "card": "Skyshroud Sentinel",
+   "variation": "find: up to three cards named ~ (the data's own words lost them)",
+   "text": "When this creature enters, you may search your library for up to three cards named Skyshroud Sentinel, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Skyshroud Sentinel",
+       "Skyshroud Sentinel"
+      ]
+     }
+    },
+    {
+     "put": "me:Skyshroud Sentinel"
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Skyshroud Sentinel x3"
+    ]
+   }
   }
  ]
 }
