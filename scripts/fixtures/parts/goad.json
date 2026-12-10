@@ -479,6 +479,53 @@
    ]
   },
   {
+   "card": "Spectacular Showdown",
+   "variation": "it: goad each creature that had a double strike counter put on it this way (the AI's own creature: goaded by its controller, which asks nothing of it)",
+   "text": "Put a double strike counter on target creature, then goad each creature that had a double strike counter put on it this way.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Spectacular Showdown"
+    },
+    {
+     "counters": {
+      "me:Craw Wurm": {
+       "double strike": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "goaded:me:Craw Wurm:me": "goaded:me:Craw Wurm:me",
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Taunting Sliver",
+   "variation": "target (granted to Slivers: 'When this creature enters, goad target creature an opponent controls')",
+   "text": "Sliver creatures you control have \"When this creature enters, goad target creature an opponent controls.\"",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Taunting Sliver"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
    "card": "Disrupt Decorum",
    "variation": "all: goad all creatures you don't control (every opponent's, none of yours)",
    "text": "Goad all creatures you don't control.",

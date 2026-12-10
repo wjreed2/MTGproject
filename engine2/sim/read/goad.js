@@ -34,6 +34,9 @@ function readWords(s) {
   const forever = /\bfor the rest of the game$/.test(s);
   // "goad up to one target creature you don't control and put a +1/+1 counter on this creature": the other half is put_counter's
   s = s.replace(/^(goad (?:up to one )?target creature[a-z' ]*?) and put .+$/, '$1');
+  // "goad each creature that had a double strike counter / counters put on it this way": the creatures the counter effect
+  // before it acted on (its target, or each player's choice)
+  if (/^(?:.*?,? then )?goad each creature that had an? [a-z0-9+/ -]+ counter put on it this way$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
@@ -69,6 +72,9 @@ function read(e, a, def, clause) {
   if (!e || e.op !== 'goad') return null;
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   let s = lc(clause != null ? clause : e.text).replace(/\.$/, '');
+  // a granted ability ('Sliver creatures you control have "When this creature enters, goad target creature …"'): its own
+  // words, read as the ability the grant gives (its trigger head cut)
+  { const q = /^[^"]* (?:have|has|gain|gains) "([^"]+)"\.?$/.exec(s); if (q) { const inner = sentences(q[1]).map(x => x.replace(/\.$/, '')).filter(x => GOAD.test(x)); if (inner.length === 1) s = inner[0]; } }
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
