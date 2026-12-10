@@ -7,6 +7,7 @@
 //
 //   rd = {
 //     whose     whose land: 'you' | 'opp' | 'any' | 'enchanted' (enchanted player controls)
+//     notPlayed "without being played": only a land put onto the battlefield; some: "one or more" (once per group entering together)
 //     played    "plays a land" / "you play a card" (a land is played): only a land played, not one put onto the battlefield
 //     subs      land subtypes, any of: ['forest'] ("a Forest you control"); a subtype noun alone means a land of that type
 //     basic     true "a basic land" / false "a nonbasic land"
@@ -49,6 +50,8 @@ function readPiece(p) {
     const s = sing(m[2]); if (!s) return null;
     rd.whose = 'any'; if (s !== 'land') rd.subs = [s]; return rd;
   }
+  // Deep Gnome Terramancer: "one or more lands enter under an opponent's control without being played" (once per group entering together)
+  if (/^one or more lands enter(?: the battlefield)? under an opponent's control without being played$/.test(p)) return { whose: 'opp', notPlayed: true, some: true };
   // "[this land or] (a|another) [basic|nonbasic] (land|Forest|Gate) [you control|an opponent controls|enchanted player controls] enters [tapped] [the battlefield] [under (your|an opponent's) control] [from …] [during your turn]"
   if ((m = /^(this land or )?(a|an|another) (basic |nonbasic )?([a-z]+)( you control| an opponent controls| enchanted player controls)? enters(?: the battlefield)?( tapped)?( under (?:your|an opponent's) control)?( from exile| from your graveyard| from a graveyard| from anywhere other than your hand)?( during your turn)?$/.exec(p))) {
     const s = sing(m[4]); if (!s) return null;
@@ -120,6 +123,7 @@ function fits(G, rd, evt, src, F) {
   if (rd.whose === 'opp' && mine) return false;
   if (rd.whose === 'enchanted' && !(src.enchantsPlayer && src.enchantsPlayer === owner)) return false;
   if (rd.played && !evt.played) return false;
+  if (rd.notPlayed && evt.played) return false;
   if (rd.other === 'another' && o === src) return false;
   const H = owner || G;
   if (rd.subs && !rd.subs.some(s => F.hasSub(H, o, s))) return false;

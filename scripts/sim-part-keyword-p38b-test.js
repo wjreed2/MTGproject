@@ -271,6 +271,7 @@ console.log('ward (702.21): an opponent\'s spell or ability that targets it is c
     ['Adrix and Nev, Twincasters', '{2}', 'mana', 'Swords to Plowshares'], ['Miirym, Sentinel Wyrm', '{2}', 'mana', 'Swords to Plowshares'], ['Kitesail Larcenist', '{1}', 'mana', 'Swords to Plowshares'],
     ['Hexing Squelcher', 'Pay 2 life', 'life', 'Swords to Plowshares'], ['Valgavoth, Harrower of Souls', 'Pay 2 life', 'life', 'Swords to Plowshares'], ['Sedgemoor Witch', 'Pay 3 life', 'life', 'Swords to Plowshares'],
     ['Maha, Its Feathers Night', 'Discard a card', 'discard', 'Swords to Plowshares'], ['Vein Ripper', 'Sacrifice a creature', 'sacrifice', 'Swords to Plowshares'], ['Gisa, the Hellraiser', '{2}, Pay 2 life', 'mana+life', 'Swords to Plowshares'],
+    ['The Unagi of Kyoshi Island', 'Waterbend {4}', 'waterbend', 'Swords to Plowshares'],
   ];
   for (const [card, text, kind] of rows) {
     const d = sim.loadDeck(deckOf([card])).unique.find(x => x.name === card), v = d.rdKw && d.rdKw.ward;
@@ -298,7 +299,7 @@ console.log('ward (702.21): an opponent\'s spell or ability that targets it is c
       const x = put(g, card);
       const life0 = op.you.life, hand0 = op.you.hand.length;
       if (kind === 'discard') { const c = op.you.library.find(q => q.def.name === 'Elvish Mystic'); op.move(c, 'hand'); }   // a card to discard
-      const r = castAt(t, g, op, x, pays, kind === 'sacrifice' ? ['Hill Giant'] : null);
+      const r = castAt(t, g, op, x, pays, kind === 'sacrifice' ? ['Hill Giant'] : kind === 'waterbend' ? ['Elvish Mystic'] : null);
       const paid = kind === 'life' || kind === 'mana+life' ? op.you.life < life0 : kind === 'sacrifice' ? !op.bf.some(o => o.def.name === 'Hill Giant') : true;
       check(`${card}: the opponent is asked to pay ${text}; ${pays ? 'pays: the spell resolves (exiled)' : 'refuses: the spell is countered'}`,
         r.cast && r.asked.length === 1 && (pays ? x.zone === 'exile' && paid : x.zone === 'battlefield' && op.you.graveyard.some(c => c.def.name === 'Swords to Plowshares')), { cast: r.cast, asked: r.asked, zone: x.zone, life: op.you.life });
