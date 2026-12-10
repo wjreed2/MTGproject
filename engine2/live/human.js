@@ -1023,6 +1023,20 @@ function makeHumanPilot(D) {
       const pl = players.filter(h => D.yesno({ what: 'proliferate_player', text: `Proliferate: give ${h === g ? 'yourself' : h.name} another ${[...Object.entries(h.you.pcounters || {}).filter(([, v]) => v > 0).map(([k]) => k), ...((h.you.poison || 0) > 0 ? ['poison'] : [])].join(' and ')} counter?`, dflt: dflt.players.includes(h) }));
       return { perms: ps, players: pl };
     },
+    /** "For each kind of counter on target permanent or player, another counter of that kind" (Powerful Broker): the person picks one. */
+    chooseCounterBoost(g, perms, seats, src) {
+      const opts = perms.concat(seats), dflt = ai.chooseCounterBoost(g, perms, seats, src);
+      if (!opts.length) return null;
+      const name = x => (x.you ? (x === g ? 'yourself' : x.name) : x.def.name);
+      const i = D.pickOne({ card: src, what: 'counter_boost', text: `${src ? src.def.name + ': ' : ''}another counter of each kind on which permanent or player?`, options: opts.map(name), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    /** Time travel (701.55a): for each suspended card and each permanent with a time counter, add one, remove one, or leave it. */
+    chooseTimeTravel(g, o, src) {
+      const dflt = ai.chooseTimeTravel(g, o, src), opts = ['add', 'remove', null];
+      const i = D.pickOne({ card: o, what: 'time_travel', text: `Time travel: ${o.def.name} (${(o.counters || {}).time || 0} time counter${((o.counters || {}).time || 0) === 1 ? '' : 's'}${o.zone === 'exile' ? ', suspended' : ''})`, options: ['Add a time counter', 'Remove a time counter', 'Leave it'], dflt: opts.indexOf(dflt) });
+      return opts[i] === undefined ? dflt : opts[i];
+    },
     chooseKeepN(g, cs, n, src, opts) {
       const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are ${(opts && opts.verb) || 'destroyed'})`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });
