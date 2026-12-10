@@ -504,6 +504,7 @@ function castOptions(def, entry) {
   require('./read/fight').parse(def);             // P26b: who fights whom (e.rd)
   require('./read/proliferate').parse(def);       // P26b: how many times (e.rd)
   require('./read/goad').parse(def);              // P26c: what is goaded, for how long (e.rd)
+  require('./read/attach').parse(def);            // P25: what is attached to what (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw']) require('./read/trigger_' + ev).parse(def);   // P31: whose step each step trigger hears, read once

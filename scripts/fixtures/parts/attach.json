@@ -1,0 +1,1221 @@
+{
+ "part": "attach",
+ "ops": [
+  "attach"
+ ],
+ "cards": "./fixtures/parts/p25-cards.json",
+ "rows": [
+  {
+   "card": "Swiftfoot Boots",
+   "variation": "equip: attached to the creature chosen as it is activated, then moved to another",
+   "text": "Equip",
+   "steps": [
+    {
+     "put": "me:Swiftfoot Boots"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "activate": "me:Swiftfoot Boots",
+     "k": 0,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Swiftfoot Boots:me:Hill Giant": "on:me:Swiftfoot Boots:me:Hill Giant"
+     }
+    },
+    {
+     "activate": "me:Swiftfoot Boots",
+     "k": 0,
+     "aim": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Swiftfoot Boots:me:Serra Angel": "on:me:Swiftfoot Boots:me:Serra Angel"
+     }
+    },
+    {
+     "leave": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "free:me:Swiftfoot Boots": "free:me:Swiftfoot Boots"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Greaves",
+   "variation": "equip: attached to the creature chosen as it is activated, then moved to another",
+   "text": "Equip",
+   "steps": [
+    {
+     "put": "me:Lightning Greaves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "activate": "me:Lightning Greaves",
+     "k": 0,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Lightning Greaves:me:Hill Giant": "on:me:Lightning Greaves:me:Hill Giant"
+     }
+    },
+    {
+     "activate": "me:Lightning Greaves",
+     "k": 0,
+     "aim": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Lightning Greaves:me:Serra Angel": "on:me:Lightning Greaves:me:Serra Angel"
+     }
+    },
+    {
+     "leave": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "free:me:Lightning Greaves": "free:me:Lightning Greaves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skullclamp",
+   "variation": "equip: attached to the creature chosen as it is activated, then moved to another",
+   "text": "Equip",
+   "steps": [
+    {
+     "put": "me:Skullclamp"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "activate": "me:Skullclamp",
+     "k": 0,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Skullclamp:me:Hill Giant": "on:me:Skullclamp:me:Hill Giant"
+     }
+    },
+    {
+     "activate": "me:Skullclamp",
+     "k": 0,
+     "aim": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Skullclamp:me:Serra Angel": "on:me:Skullclamp:me:Serra Angel"
+     }
+    },
+    {
+     "leave": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "free:me:Skullclamp": "free:me:Skullclamp"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bonesplitter",
+   "variation": "equip: only a creature you control (an opponent's creature is never a choice)",
+   "text": "Equip",
+   "steps": [
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "cant:me:Bonesplitter:0": "cant:me:Bonesplitter:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swiftfoot Boots",
+   "variation": "equip: only a creature you control (an opponent's creature is never a choice)",
+   "text": "Equip",
+   "steps": [
+    {
+     "put": "me:Swiftfoot Boots"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "cant:me:Swiftfoot Boots:0": "cant:me:Swiftfoot Boots:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skullclamp",
+   "variation": "equip: only a creature you control (an opponent's creature is never a choice)",
+   "text": "Equip",
+   "steps": [
+    {
+     "put": "me:Skullclamp"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "cant:me:Skullclamp:0": "cant:me:Skullclamp:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Brawler",
+   "variation": "can't be equipped: equip is refused, an attached Equipment becomes unattached (704.5n)",
+   "text": "This creature can't be equipped.",
+   "steps": [
+    {
+     "put": "me:Goblin Brawler"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "expect": {
+      "cant:me:Bonesplitter:0": "cant:me:Bonesplitter:0"
+     }
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Bonesplitter",
+     "aim": "me:Goblin Brawler"
+    },
+    {
+     "expect": {
+      "free:me:Bonesplitter": "free:me:Bonesplitter"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Brawler",
+   "variation": "can't be equipped: an Equipment attached to it anyway becomes unattached as a state-based action",
+   "text": "This creature can't be equipped.",
+   "steps": [
+    {
+     "put": "me:Goblin Brawler"
+    },
+    {
+     "put": "me:Skullclamp",
+     "attach": "me:Goblin Brawler"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "free:me:Skullclamp": "free:me:Skullclamp"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Embercleave",
+   "variation": "target: \"attach it to target creature you control\" (its enters trigger; targeted)",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Troll Ascetic"
+    },
+    {
+     "put": "me:Embercleave"
+    },
+    {
+     "fire": "me:Embercleave",
+     "aim": "me:Troll Ascetic"
+    },
+    {
+     "expect": {
+      "on:me:Embercleave:me:Troll Ascetic": "on:me:Embercleave:me:Troll Ascetic"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Maul of the Skyclaves",
+   "variation": "target: \"attach it to target creature you control\" (its enters trigger; targeted)",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Troll Ascetic"
+    },
+    {
+     "put": "me:Maul of the Skyclaves"
+    },
+    {
+     "fire": "me:Maul of the Skyclaves",
+     "aim": "me:Troll Ascetic"
+    },
+    {
+     "expect": {
+      "on:me:Maul of the Skyclaves:me:Troll Ascetic": "on:me:Maul of the Skyclaves:me:Troll Ascetic"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cliffhaven Kitesail",
+   "variation": "target: \"attach it to target creature you control\" (its enters trigger; targeted)",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Troll Ascetic"
+    },
+    {
+     "put": "me:Cliffhaven Kitesail"
+    },
+    {
+     "fire": "me:Cliffhaven Kitesail",
+     "aim": "me:Troll Ascetic"
+    },
+    {
+     "expect": {
+      "on:me:Cliffhaven Kitesail:me:Troll Ascetic": "on:me:Cliffhaven Kitesail:me:Troll Ascetic"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Biorganic Carapace",
+   "variation": "target: \"attach it to target creature you control\" (its enters trigger; targeted)",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Troll Ascetic"
+    },
+    {
+     "put": "me:Biorganic Carapace"
+    },
+    {
+     "fire": "me:Biorganic Carapace",
+     "aim": "me:Troll Ascetic"
+    },
+    {
+     "expect": {
+      "on:me:Biorganic Carapace:me:Troll Ascetic": "on:me:Biorganic Carapace:me:Troll Ascetic"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Maul of the Skyclaves",
+   "variation": "target: only a creature you control; aimed at an opponent's creature it attaches to nothing",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Maul of the Skyclaves"
+    },
+    {
+     "fire": "me:Maul of the Skyclaves",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "free:me:Maul of the Skyclaves": "free:me:Maul of the Skyclaves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cliffhaven Kitesail",
+   "variation": "target: only a creature you control; aimed at an opponent's creature it attaches to nothing",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Cliffhaven Kitesail"
+    },
+    {
+     "fire": "me:Cliffhaven Kitesail",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "free:me:Cliffhaven Kitesail": "free:me:Cliffhaven Kitesail"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Embercleave",
+   "variation": "target: only a creature you control; aimed at an opponent's creature it attaches to nothing",
+   "text": "When this Equipment enters, attach it to target creature you control.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Embercleave"
+    },
+    {
+     "fire": "me:Embercleave",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "free:me:Embercleave": "free:me:Embercleave"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Black Mage's Rod",
+   "variation": "host: Job select (create a Hero token, then attach this to it)",
+   "text": "Job select",
+   "steps": [
+    {
+     "put": "me:Black Mage's Rod"
+    },
+    {
+     "fire": "me:Black Mage's Rod"
+    },
+    {
+     "expect": {
+      "onTok:me:Black Mage's Rod": "onTok:me:Black Mage's Rod"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dancer's Chakrams",
+   "variation": "host: Job select (create a Hero token, then attach this to it)",
+   "text": "Job select",
+   "steps": [
+    {
+     "put": "me:Dancer's Chakrams"
+    },
+    {
+     "fire": "me:Dancer's Chakrams"
+    },
+    {
+     "expect": {
+      "onTok:me:Dancer's Chakrams": "onTok:me:Dancer's Chakrams"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Machinist's Arsenal",
+   "variation": "host: Job select (create a Hero token, then attach this to it)",
+   "text": "Job select",
+   "steps": [
+    {
+     "put": "me:Machinist's Arsenal"
+    },
+    {
+     "fire": "me:Machinist's Arsenal"
+    },
+    {
+     "expect": {
+      "onTok:me:Machinist's Arsenal": "onTok:me:Machinist's Arsenal"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cursed Windbreaker",
+   "variation": "host \"that creature\": the face-down creature manifest dread made",
+   "text": "When this Equipment enters, manifest dread, then attach this Equipment to that creature.",
+   "steps": [
+    {
+     "put": "me:Cursed Windbreaker"
+    },
+    {
+     "fire": "me:Cursed Windbreaker"
+    },
+    {
+     "expect": {
+      "onCr:me:Cursed Windbreaker": "onCr:me:Cursed Windbreaker"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Conductive Machete",
+   "variation": "host \"that creature\": the face-down creature manifest dread made",
+   "text": "When this Equipment enters, manifest dread, then attach this Equipment to that creature.",
+   "steps": [
+    {
+     "put": "me:Conductive Machete"
+    },
+    {
+     "fire": "me:Conductive Machete"
+    },
+    {
+     "expect": {
+      "onCr:me:Conductive Machete": "onCr:me:Conductive Machete"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shielded by Faith",
+   "variation": "host \"that creature\" with may: the creature that entered",
+   "text": "Whenever a creature enters, you may attach this Aura to that creature.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Shielded by Faith",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "fire": "me:Shielded by Faith",
+     "evtObj": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Shielded by Faith:me:Serra Angel": "on:me:Shielded by Faith:me:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hero's Blade",
+   "variation": "host \"it\" with may: the creature that triggered it",
+   "text": "Whenever a legendary creature you control enters, you may attach this Equipment to it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Thalia, Guardian of Thraben"
+    },
+    {
+     "put": "me:Hero's Blade"
+    },
+    {
+     "fire": "me:Hero's Blade",
+     "evtObj": "me:Thalia, Guardian of Thraben"
+    },
+    {
+     "expect": {
+      "on:me:Hero's Blade:me:Thalia, Guardian of Thraben": "on:me:Hero's Blade:me:Thalia, Guardian of Thraben"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hero's Blade",
+   "variation": "host \"it\" with may: declined, nothing is attached",
+   "text": "Whenever a legendary creature you control enters, you may attach this Equipment to it.",
+   "steps": [
+    {
+     "put": "me:Thalia, Guardian of Thraben"
+    },
+    {
+     "put": "me:Hero's Blade"
+    },
+    {
+     "fire": "me:Hero's Blade",
+     "evtObj": "me:Thalia, Guardian of Thraben",
+     "decline": true
+    },
+    {
+     "expect": {
+      "free:me:Hero's Blade": "free:me:Hero's Blade"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magnetic Snuffler",
+   "variation": "self_host: \"return target Equipment card from your graveyard to the battlefield attached to this creature\"",
+   "text": "When this creature enters, return target Equipment card from your graveyard to the battlefield attached to this creature.",
+   "steps": [
+    {
+     "graveyard": "me:Bonesplitter"
+    },
+    {
+     "put": "me:Magnetic Snuffler"
+    },
+    {
+     "fire": "me:Magnetic Snuffler",
+     "aim": "me:Bonesplitter"
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Magnetic Snuffler": "on:me:Bonesplitter:me:Magnetic Snuffler"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Detainment Spell",
+   "variation": "target: an Aura moved to another creature (any controller)",
+   "text": "{N}: Attach this Aura to target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Detainment Spell",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Detainment Spell:op:Hill Giant": "on:me:Detainment Spell:op:Hill Giant"
+     }
+    },
+    {
+     "activate": "me:Detainment Spell",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "on:me:Detainment Spell:op:Llanowar Elves": "on:me:Detainment Spell:op:Llanowar Elves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stasis Cell",
+   "variation": "target: an Aura moved to another creature (any controller)",
+   "text": "{N}: Attach this Aura to target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Stasis Cell",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Stasis Cell:op:Hill Giant": "on:me:Stasis Cell:op:Hill Giant"
+     }
+    },
+    {
+     "activate": "me:Stasis Cell",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "on:me:Stasis Cell:op:Llanowar Elves": "on:me:Stasis Cell:op:Llanowar Elves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Detainment Spell",
+   "variation": "target: protection from white is no legal target (702.16b); the Aura stays",
+   "text": "{1}{W}: Attach this Aura to target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Black Knight"
+    },
+    {
+     "put": "me:Detainment Spell",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Detainment Spell",
+     "aim": "op:Black Knight"
+    },
+    {
+     "expect": {
+      "on:me:Detainment Spell:op:Hill Giant": "on:me:Detainment Spell:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stasis Cell",
+   "variation": "target: an opponent's hexproof creature is no legal target; the Aura stays",
+   "text": "{3}{U}: Attach this Aura to target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Troll Ascetic"
+    },
+    {
+     "put": "me:Stasis Cell",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Stasis Cell",
+     "aim": "op:Troll Ascetic"
+    },
+    {
+     "expect": {
+      "on:me:Stasis Cell:op:Hill Giant": "on:me:Stasis Cell:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Felidar Umbra",
+   "variation": "target: moved to target creature you control",
+   "text": "{1}{W}: Attach this Aura to target creature you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Felidar Umbra",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Felidar Umbra",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Felidar Umbra:me:Serra Angel": "on:me:Felidar Umbra:me:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lion Sash",
+   "variation": "target: reconfigure (attach to target creature you control); not a creature while attached",
+   "text": "Reconfigure {2}",
+   "steps": [
+    {
+     "put": "me:Lion Sash"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Lion Sash",
+     "k": 1,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Lion Sash:me:Hill Giant": "on:me:Lion Sash:me:Hill Giant",
+      "notCreature:me:Lion Sash": "notCreature:me:Lion Sash"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Animate Dead",
+   "variation": "host \"it\": the Aura is attached to the creature it returned (from any graveyard)",
+   "text": "Return enchanted creature card to the battlefield under your control and attach this Aura to it.",
+   "steps": [
+    {
+     "graveyard": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Animate Dead",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Animate Dead:op:Serra Angel": "on:me:Animate Dead:op:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dance of the Dead",
+   "variation": "host \"it\": the Aura is attached to the creature it returned (from any graveyard)",
+   "text": "Return enchanted creature card to the battlefield under your control and attach this Aura to it.",
+   "steps": [
+    {
+     "graveyard": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Dance of the Dead",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Dance of the Dead:op:Serra Angel": "on:me:Dance of the Dead:op:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necromancy",
+   "variation": "host \"it\": the enchantment becomes an Aura attached to the creature it returned",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it.",
+   "steps": [
+    {
+     "graveyard": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Necromancy",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Necromancy:op:Serra Angel": "on:me:Necromancy:op:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pacifism",
+   "variation": "704.5m: its creature leaves; the Aura is put into its owner's graveyard",
+   "text": "Enchant creature",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Pacifism",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Pacifism": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rancor",
+   "variation": "704.5m: its creature leaves; the Aura is put into its owner's graveyard",
+   "text": "Enchant creature",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Rancor": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anti-Magic Aura",
+   "variation": "704.5m: its creature leaves; the Aura is put into its owner's graveyard",
+   "text": "Enchant creature",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Anti-Magic Aura",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Anti-Magic Aura": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anti-Magic Aura",
+   "variation": "can't be enchanted by other Auras: another Aura can't be moved onto it, and one put there falls off (704.5m)",
+   "text": "Enchanted creature can't be the target of spells and can't be enchanted by other Auras.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Anti-Magic Aura",
+     "attach": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Detainment Spell",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Detainment Spell",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "on:me:Detainment Spell:op:Hill Giant": "on:me:Detainment Spell:op:Hill Giant"
+     }
+    },
+    {
+     "put": "me:Pacifism",
+     "attach": "op:Llanowar Elves"
+    },
+    {
+     "sba": true
+    },
+    {
+     "where": {
+      "me:Pacifism": "graveyard",
+      "me:Anti-Magic Aura": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consecrate Land",
+   "variation": "can't be enchanted by other Auras: an Aura put onto the land falls off (704.5m)",
+   "text": "Enchanted land has indestructible and can't be enchanted by other Auras.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Consecrate Land",
+     "attach": "me:Forest"
+    },
+    {
+     "put": "me:Wild Growth",
+     "attach": "me:Forest"
+    },
+    {
+     "sba": true
+    },
+    {
+     "where": {
+      "me:Wild Growth": "graveyard",
+      "me:Consecrate Land": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Replenish",
+   "variation": "303.4f: Auras returned by Replenish choose what they enchant as they enter (hexproof does not stop it)",
+   "text": "Return all enchantment cards from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "put": "op:Troll Ascetic"
+    },
+    {
+     "graveyard": "me:Pacifism"
+    },
+    {
+     "cast": "me:Replenish"
+    },
+    {
+     "expect": {
+      "on:me:Pacifism:op:Troll Ascetic": "on:me:Pacifism:op:Troll Ascetic"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Retether",
+   "variation": "303.4f: each Aura returned enchants a creature it can enchant",
+   "text": "Return each Aura card from your graveyard to the battlefield. Only creatures can be enchanted this way.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": "me:Rancor"
+    },
+    {
+     "cast": "me:Retether"
+    },
+    {
+     "expect": {
+      "on:me:Rancor:me:Hill Giant": "on:me:Rancor:me:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sun Titan",
+   "variation": "303.4f: an Aura returned by Sun Titan enchants something as it enters",
+   "text": "Whenever this creature enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "put": "op:Troll Ascetic"
+    },
+    {
+     "graveyard": "me:Pacifism"
+    },
+    {
+     "put": "me:Sun Titan"
+    },
+    {
+     "fire": "me:Sun Titan",
+     "aim": "me:Pacifism"
+    },
+    {
+     "expect": {
+      "on:me:Pacifism:op:Troll Ascetic": "on:me:Pacifism:op:Troll Ascetic"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bonesplitter",
+   "variation": "704.5n: its creature leaves; the Equipment stays, attached to nothing",
+   "text": "Equipped creature …",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Bonesplitter",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "free:me:Bonesplitter": "free:me:Bonesplitter"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swiftfoot Boots",
+   "variation": "704.5n: its creature leaves; the Equipment stays, attached to nothing",
+   "text": "Equipped creature …",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Swiftfoot Boots",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "free:me:Swiftfoot Boots": "free:me:Swiftfoot Boots"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Greaves",
+   "variation": "704.5n: its creature leaves; the Equipment stays, attached to nothing",
+   "text": "Equipped creature …",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Lightning Greaves",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "free:me:Lightning Greaves": "free:me:Lightning Greaves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ajani's Chosen",
+   "variation": "host \"the token\": the Aura that entered is attached to the Cat token just made",
+   "text": "Whenever an enchantment you control enters, create a 2/2 white Cat creature token. If that enchantment is an Aura, you may attach it to the token.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Ajani's Chosen"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Ajani's Chosen",
+     "evtObj": "me:Rancor"
+    },
+    {
+     "expect": {
+      "onTok:me:Rancor": "onTok:me:Rancor"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mithril Coat",
+   "variation": "target: \"target legendary creature you control\" (a nonlegendary one is no choice)",
+   "text": "When Mithril Coat enters, attach it to target legendary creature you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Thalia, Guardian of Thraben"
+    },
+    {
+     "put": "me:Mithril Coat"
+    },
+    {
+     "fire": "me:Mithril Coat",
+     "aims": [
+      "me:Hill Giant",
+      "me:Thalia, Guardian of Thraben"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Mithril Coat:me:Thalia, Guardian of Thraben": "on:me:Mithril Coat:me:Thalia, Guardian of Thraben"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cryoshatter",
+   "variation": "an Aura spell cast end to end: targeted as it is cast, attached as it resolves",
+   "text": "Enchant creature",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Cryoshatter",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Cryoshatter:op:Serra Angel": "on:me:Cryoshatter:op:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pacifism",
+   "variation": "an Aura spell cast end to end: targeted as it is cast, attached as it resolves",
+   "text": "Enchant creature",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Pacifism",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Pacifism:op:Serra Angel": "on:me:Pacifism:op:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rancor",
+   "variation": "an Aura spell cast end to end: targeted as it is cast, attached as it resolves",
+   "text": "Enchant creature",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Rancor",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Rancor:me:Hill Giant": "on:me:Rancor:me:Hill Giant"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -2028,7 +2028,7 @@ class Game {
         // owner's graveyard. Read from rdKw.enchant (read/keyword.js).
         if (d.isAura && !d.bestowed && !o.enchantsPlayer && !o.enchantsCard) {
           const host = o.attachedTo || (o.pacifies && !o.pacifies.notCreature ? o.pacifies : null) || o.goads;
-          if (host && host.zone === 'battlefield' && !host.kind && RKW.enchantFits(this, o, host) === false) {
+          if (host && host.zone === 'battlefield' && !host.kind && (RKW.enchantFits(this, o, host) === false || require('./read/attach').cantEnchant(this, o, host))) {
             this.note(`    ${d.name} is put into its owner's graveyard: ${host.def.name} is no longer something it can enchant (704.5m)`); this.move(o, 'graveyard'); changed = true; continue;
           }
         }
@@ -2036,8 +2036,8 @@ class Game {
         // on the battlefield.
         if (d.isEquipment && !d.isCreature && o.attachedTo && !o.attachedTo.kind) {
           const host = o.attachedTo;
-          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host)) {
-            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} is not a creature (704.5n)`); this.dirty(); changed = true;
+          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host) || require('./read/attach').cantEquip(host)) {
+            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} ${require('./read/attach').cantEquip(host) ? "can't be equipped" : 'is not a creature'} (704.5n)`); this.dirty(); changed = true;
           }
         }
         // 702.16c/d, 704.5m/n: an Aura or Equipment attached to a permanent with protection from one of its qualities —
@@ -4745,6 +4745,7 @@ class Game {
     const untargeted = opts ? !!opts.untargeted : !!this.auraUntargeted;
     if (rd.card) return RKW.enchantCardFits(aura, o, rd) && (o.home || this).you.graveyard.includes(o);
     if (!RKW.enchantFits(this, aura, o, rd)) return false;
+    if (require('./read/attach').cantEnchant(this, aura, o)) return false;   // "can't be enchanted by other Auras" (P25)
     if (untargeted) return true;
     const h = o.home || this;
     if (h.hasKw(o, 'shroud')) return false;
@@ -4825,6 +4826,9 @@ class Game {
         // Only blanked (Fresh Start: "gets -5/-0 and loses all abilities"): attached for real too, so its own static reaches across.
         if (blank && !still && !moon) obj.attachedTo = host;
         if (moon) { host.notCreature = true; host.pacified = obj; }
+        // (P25) an Aura on an opponent's permanent IS attached to it (303.4, 701.3): what it enchants, what 704.5m and
+        // "attached to" read; the pacify / neuter marks above stay as the restriction's own record
+        if (!moon) obj.attachedTo = host;
         if (!still && !blank) host.pacified = obj;
         host.home.dirty();
         this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);

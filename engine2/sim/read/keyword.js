@@ -450,6 +450,7 @@ function isEquipLine(text) { return EQUIP_LINE.test(String(text || '').trim().re
 function equipFits(g, q, o) {
   if (!q) return false;
   const F = require('../filter');
+  if (require('./attach').cantEquip(o)) return false;                 // "~ can't be equipped" (P25)
   return (!q.legendary || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.commander || !!o.isCommander) && (!q.token || !!o.isToken)
     && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)));
 }

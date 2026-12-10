@@ -21,6 +21,7 @@ const BLANK_STAMP = g => require('./blank').stamp(g);   // 613.7: a grant's time
 const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
 const RD_PC = require('./read/put_counter');
+const RAT = require('./read/attach');
 const RD_CT = require('./read/create_token');
 const RD_CS = require('./read/counter_spell');   // P21: counter wordings read once (e.rd)
 const RD_CPS = require('./read/copy_spell');   // P21: copy wordings read once (e.rd)
@@ -3830,58 +3831,82 @@ const OPS = {
   },
 
   attach(g, e, ctx) {
-    // Announced (a target of its own): equip's creature was chosen as the ability was activated (ctx.equipHost);
-    // "attach it to target creature you control" picks now. Nothing is attached until it resolves.
-    if (ctx.announcing) {
-      if (ctx.equipHost) { chosen(g, e, ctx, () => [ctx.equipHost]); return false; }
-      const f0 = e.target && e.target.object, src0 = ctx.src;
-      const RKWe = require('./read/keyword');
-      const eq0 = ctx.equipText ? RKWe.equipQualOf(src0.def, ctx.equipText) : undefined;
-      const cands0 = g.bf.filter(o => g.isCreature(o) && o !== src0 && o !== (src0 && src0.attachedTo) && F.matches(g, f0, o, src0) && (eq0 === undefined || (RKWe.equipFits(g, eq0, o) && legalTarget(g, o, { src: src0 }))));   // (equip targets: protection from its colour stops it, 702.16b)
-      chosen(g, e, ctx, () => (cands0.length ? g.pilot.chooseCreatures(g, cands0, 1, 'attach', ctx).slice(0, 1) : []));
-      return false;
-    }
-    let src = ctx.src;
+    // P25: every wording decision is read/attach.js's (e.rd); this reads fields only. Attaching (701.3): an Aura or Equipment
+    // moves onto an object it may legally be attached to; an Equipment only a creature (301.5c), an Aura what its enchant
+    // line allows (303.4); one that can't be attached there stays where it is (701.3b). Nothing is attached until it
+    // resolves; a target is chosen as the ability goes on the stack.
+    const rd = RAT.of(e, ctx);
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'attach: ' + rd.unread); }
+    if (rd.form === 'enchant') return false;                                           // the enchant line: rdKw.enchant (P38c)
+    const RKW = require('./read/keyword');
     const wearable = o => !!o && o.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura);
-    // "…you may attach it to target creature" on a card that is not itself an Equipment or Aura:
-    // "it" is the Equipment the ability made or is about, never the card with the ability.
-    if (src && !wearable(src)) src = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null);
-    if (!src || src.zone !== 'battlefield') return false;
-    // "Put that card onto the battlefield attached to Light-Paws": the card with the ability wears it.
-    if (ctx.src && ctx.src !== src && ctx.src.zone === 'battlefield' && g.isCreature(ctx.src)) {
-      const nm = String(ctx.src.def.name).toLowerCase().split(',')[0];
-      if (String(e.text || '').toLowerCase().includes('attached to ' + nm) || /\battached to this creature\b/i.test(e.text || '')) {
-        src.attachedTo = ctx.src; src.ts = require('./blank').stamp(g); g.dirty();
-        g.note(`    attach ${src.def.name} to ${ctx.src.def.name}`);
-        return true;
-      }
-    }
-    const f = e.target && e.target.object;
-    // "Equip commander" / "Equip legendary creature": only that kind of creature.
-    // (P38c: an equip ability's qualifier, read/keyword.js rdKw.equip; only a creature you control: g.bf)
-    const RKq = require('./read/keyword'), eqText = ctx.src === src ? ctx.equipText || (src.def.isEquipment && RKq.isEquipLine(e.text) ? e.text : null) : null;
-    const isEquip = !!eqText;
-    const eq = isEquip ? RKq.equipQualOf(src.def, eqText) : null;
-    if (isEquip && !eq) return false;
-    const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, isEquip ? Object.assign({}, f, { controller: null }) : f, o, src) && (!eq || require('./read/keyword').equipFits(g, eq, o)));
-    const that = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && /\bthat creature\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && cands.includes(ctx.evt.obj) ? ctx.evt.obj : null;
-    // An Aura that just returned a creature (Animate Dead, Necromancy) goes on that creature and no other.
-    const raised = !e.target || !e.target.object || (e.target.object.or_self && /\bto it\.?$/i.test(String(e.text || '').trim())) ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
-    if (src.def.isAura && (require('./read/keyword').enchantOf(src.def) || {}).card && !raised) return false;   // (rdKw.enchant: a card in a graveyard)
-    // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); gone, or no
-    // longer a legal target, and the ability does nothing.
-    if (ctx.equipHost && ctx.src === src && !ctx.announcing) {
-      if (!cands.includes(ctx.equipHost)) { g.note(`    ${src.def.name}: ${ctx.equipHost.def.name} is no longer there to equip`); return false; }
-      src.attachedTo = ctx.equipHost; src.ts = require('./blank').stamp(g); g.dirty();
-      g.note(`    attach ${src.def.name} to ${ctx.equipHost.def.name}`);
+    const fits = (w, o) => !!w && !!o && o !== w && o.zone === 'battlefield' && (w.def.isAura
+      ? (RKW.enchantOf(w.def) && !RKW.enchantOf(w.def).card ? g.enchantOk(w, o, { untargeted: true }) === true : (o.home || g).isCreature(o))   // (Animate Dead's "creature card in a graveyard": the creature it returned)
+      : (o.home || g).isCreature(o) && !RAT.cantEquip(o));
+    const put = (w, h) => {
+      if (w.attachedTo === h) return false;                                            // already there: nothing happens (701.3b)
+      w.attachedTo = h; w.ts = require('./blank').stamp(g); g.dirty();
+      g.note(`    attach ${w.def.name} to ${h.def.name}`);
       return true;
+    };
+    // The wearer: the card with the ability, or the Equipment / Aura an earlier effect made or put (or the trigger's object).
+    const wearer = () => rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
+      ? (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null)
+      : ctx.src;
+    if (rd.form === 'equip') {
+      // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); its qualifier
+      // is rdKw.equip's. Gone, or no longer a legal target, and the ability does nothing.
+      const src = ctx.src;
+      const eq = src ? RKW.equipQualOf(src.def, ctx.equipText || e.text || 'Equip') : null;
+      const cands = eq ? g.bf.filter(o => g.isCreature(o) && o !== src && RKW.equipFits(g, eq, o) && legalTarget(g, o, { src })) : [];
+      if (ctx.announcing) { chosen(g, e, ctx, () => (ctx.equipHost ? [ctx.equipHost] : cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : [])); return false; }
+      if (!wearable(src) || !eq) return false;
+      // (the data gave some equips no target: then it is chosen now)
+      const host = ctx.equipHost || chosen(g, e, ctx, () => (cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : []))[0];
+      if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
+      return put(src, host);
     }
-    const aimed = ctx.picked && ctx.announced && ctx.announced.has(e);
-    const [host] = that ? [that] : raised ? [raised] : aimed ? chosen(g, e, ctx, () => []).filter(o => cands.includes(o)) : g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
-    if (!host) return false;
-    src.attachedTo = host; src.ts = require('./blank').stamp(g); g.dirty();
-    g.note(`    attach ${src.def.name} to ${host.def.name}`);
-    return true;
+    if (rd.form === 'target') {
+      // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
+      const f = (e.target && e.target.object) || { types: ['creature'] };
+      const ff = Object.assign({}, f, { controller: null });
+      const pool = rd.whose === 'you' ? g.bf : rd.whose === 'opp' ? g.foreignBf() : g.bf.concat(g.foreignBf());
+      const w0 = wearer();
+      const q = rd.quals || [];
+      const cands = pool.filter(o => o !== w0 && o.zone === 'battlefield' && (rd.kind === 'permanent' || (o.home || g).isCreature(o))
+        && (!q.includes('legendary') || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.includes('nontoken') || !o.isToken) && F.matches(o.home || g, ff, o, ctx.src) && legalTarget(g, o, { src: w0 || ctx.src }) && (!w0 || fits(w0, o)));
+      const picks = chosen(g, e, ctx, () => {
+        const c = cands.filter(o => !w0 || o !== w0.attachedTo);
+        if (!c.length) return [];
+        return rd.whose === 'you' ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : g.pilot.chooseEnemyTargets(g, c, 1, 'attach').slice(0, 1);
+      });
+      if (ctx.announcing) return false;
+      const w = wearer(), host = (picks || []).find(o => cands.includes(o));
+      if (!w || !host || !fits(w, host)) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
+      return put(w, host);
+    }
+    if (ctx.announcing) return false;
+    if (rd.form === 'self_host') {
+      // "… onto the battlefield attached to this creature / to ~": the card with the ability wears it
+      const w = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null), h = ctx.src;
+      if (!w || !h || h.zone !== 'battlefield' || !fits(w, h)) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${h.def.name}`)) return false;
+      return put(w, h);
+    }
+    if (rd.form === 'host') {
+      // "[then] attach this Equipment / Aura to it / that creature": the object the ability just made or returned (Animate
+      // Dead, Job select's Hero), else the trigger's object; not a target (no hexproof check).
+      const w = wearer();
+      if (!w || w.zone !== 'battlefield') return false;
+      const last = (ctx.last || []).filter(o => o && o !== w && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj !== w && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
+      const host = rd.host === 'that' ? evo || last[0] : last[0] || evo;
+      if (!host || !fits(w, host)) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
+      return put(w, host);
+    }
+    return skip(g, ctx, 'attach: form ' + rd.form);
   },
   play_from_zone(g, e, ctx) {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
