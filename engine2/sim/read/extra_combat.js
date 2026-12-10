@@ -18,7 +18,7 @@ const VERB = /\badditional combat phases?\b/;
 function readWords(s) {
   let m, onlyIn = null;
   s = s.replace(/^then /, '').replace(/^if you (?:do|pay), /, '').replace(/^.*?\band (?=after this phase\b)/, '').trim();
-  if ((m = /^if it'?s (your main phase|your combat phase|the first combat phase of the turn), /.exec(s))) { onlyIn = /main/.test(m[1]) ? 'main' : /first/.test(m[1]) ? 'first_combat' : 'combat'; s = s.slice(m[0].length); }
+  if ((m = /^if it'?s (your main phase|your combat phase|the first combat phase of (?:the|your) turn), /.exec(s))) { onlyIn = /main/.test(m[1]) ? 'main' : /first/.test(m[1]) ? 'first_combat' : 'combat'; s = s.slice(m[0].length); }
   const tail = '(an|one|two|three) additional combat phases?(,? followed by an additional main phase)?';
   if ((m = new RegExp('^after this (?:main |combat )?phase, there(?: is| are|\'s) ' + tail + '$').exec(s))) return { n: num(m[1]), main: !!m[2], where: 'now', onlyIn };
   if ((m = new RegExp('^there(?: is| are|\'s) ' + tail.replace('(,? followed', ' after this phase(,? followed') + '$').exec(s))) return { n: num(m[1]), main: !!m[2], where: 'now', onlyIn };
@@ -32,6 +32,9 @@ function read(e, a, def) {
   const own = lc(e.text).replace(/\.$/, '');
   let s = own && VERB.test(own) ? own : '';
   if (a && a.text) { const hit = sentences(a.text).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x) && !/"/.test(x)); if (hit.length === 1 && (!s || hit[0].includes(s) || s.includes('after this'))) s = hit[0]; }
+  // an emblem's quoted ability (Zariel, Archduke of Avernus: "… After this phase, there is an additional combat phase."): the
+  // words inside the quotes; the emblem itself is grant_ability's
+  if (!s && a && a.text && e.inGrant !== false) { const q = /"([^"]+)"/.exec(String(a.text)); const hit = q ? sentences(q[1]).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x)) : []; if (hit.length === 1) s = hit[0]; }
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
