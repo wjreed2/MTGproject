@@ -55,7 +55,36 @@ function keepVal(g, o) {
  */
 function handCast(g, o) {
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
-  return g.castable(o, 'hand');
+  const paid = g.castable(o, 'hand');
+  return paid || pitchCast(g, o);
+}
+/**
+ * A cost paid in place of the mana cost that is not mana ("pay 1 life and exile a blue card from your hand rather than pay
+ * this spell's mana cost": Force of Will, Force of Negation, Snuff Out, Daze), for the AI when it cannot pay the mana.
+ * Read by the same reader the person's seat uses (live/legal.js substOf / substInfo); what pays is the least worth
+ * keeping. The returned cast info carries `substPay`, which Game#cast pays as the spell is cast. null when it cannot,
+ * or when the life would leave it at 5 or less.
+ */
+function pitchCast(g, o) {
+  if (!o || o.zone !== 'hand' || !o.def || !(o.def.alternative || []).length) return null;
+  let L; try { L = require('../live/legal'); } catch (_) { return null; }
+  const sb = L.substOf(o.def);
+  if (!sb) return null;
+  const life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
+  if (life && g.you.life - life <= 5) return null;
+  const info = L.substInfo(g, o);
+  if (!info) return null;
+  const used = new Set(), substPay = [];
+  const keep = c => (c.isCommander ? 100 : 0) + (c.def.isLand ? (g.bf.filter(x => x.def.isLand).length < 5 ? 6 : 1) : 2 + (c.def.mv || 0)) + (c.isToken ? -3 : 0);
+  for (const part of sb.parts) {
+    if (part.kind === 'life') continue;
+    const cands = L.substCands(g, o, part).filter(c => !used.has(c)).sort((x, y) => keep(x) - keep(y));
+    if (cands.length < part.n) return null;
+    const objs = cands.slice(0, part.n);
+    for (const c of objs) used.add(c);
+    substPay.push({ part, objs });
+  }
+  return Object.assign(info, { substPay, substText: sb.text });
 }
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
@@ -2746,6 +2775,22 @@ function makePilot(options) {
           return null;                                            // otherwise let it resolve
         }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
+        // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery
+        // spell", any player's; Game#castable refuses a copy spell that reads "you control"). Worth it when the copy does
+        // something for its new controller: cards, tokens, lands, an extra turn, or removal it aims itself. Never a sweeper
+        // (the original does that already) and never a counterspell.
+        if (top.kind === 'spell' && !top.copy && top.obj && !top.obj.def.isPermanent && (top.obj.def.mv || 0) >= 3 && ex('counter')) {
+          const effs = spellEffects(top.obj.def);
+          const GOOD = new Set(['draw', 'create_token', 'search_library', 'extra_turn', 'reanimate', 'return_from_gy', 'gain_life', 'add_mana']);
+          const AIMED = new Set(['destroy', 'exile', 'damage', 'bounce', 'gain_control']);
+          const worth = effs.length && !effs.some(e => e.op === 'counter_spell' || (e.target && e.target.object && e.target.object.all))
+            && effs.some(e => GOOD.has(e.op) || AIMED.has(e.op)) && effs.every(e => GOOD.has(e.op) || AIMED.has(e.op) || e.op === 'lose_life' || e.op === 'scry' || e.op === 'surveil' || e.op === 'branch');
+          if (worth) for (const o of g.you.hand) {
+            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            const info = handCast(g, o);
+            if (info) return { obj: o, info, aim: top };
+          }
+        }
         // Something of yours is its target: send it elsewhere (Redirect Lightning), or protect it.
         if (top.ctx && top.ctx.picked && [...top.ctx.picked.values()].flat().some(x => x && !x.kind && x.home === g && x.zone === 'battlefield')) {
           for (const o of g.you.hand) {

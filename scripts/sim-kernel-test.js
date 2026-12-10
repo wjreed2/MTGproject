@@ -2089,7 +2089,8 @@ console.log('granted abilities compiled from their text');
   // In play: an Aura granting the lifegain trigger.
   const promise = card('Test Promise', { mana_cost: '{2}{W}', types: T(['Enchantment'], ['Aura']), colors: ['W'], abilities: [
     { kind: 'static', effects: [{ op: 'attach', target: { who: 'any' }, text: 'Enchant creature' }], text: 'Enchant creature' },
-    { kind: 'static', effects: [{ op: 'grant_ability', duration: 'permanent', text: 'has "Whenever you gain life, put that many +1/+1 counters on this creature."' }], text: 'Enchanted creature has "Whenever you gain life, put that many +1/+1 counters on this creature."' }] });
+    { kind: 'static', applies_to: { types: ['creature'], text: 'enchanted creature' }, effects: [{ op: 'grant_ability', duration: 'while_condition', target: { who: 'any', object: { types: ['creature'], text: 'enchanted creature' } }, granted: { kind: 'triggered', event: 'lifegain' },
+      sub: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'variable', formula: 'that many' }, target: { who: 'you', object: { or_self: true } } }], text: 'Whenever you gain life, put that many +1/+1 counters on this creature.' }], text: 'Enchanted creature has "Whenever you gain life, put that many +1/+1 counters on this creature."' }] });   // the shape the card data gives Light of Promise
   const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } });
   const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([promise, ox]) }));
   const o = put('Test Ox'), a = put('Test Promise');

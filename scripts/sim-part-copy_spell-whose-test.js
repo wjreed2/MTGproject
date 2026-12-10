@@ -134,5 +134,47 @@ console.log('an opponent\'s counterspell');
   check('Twincast on their Counterspell, the copy aimed at it: your Divination resolves', a && b && g.you.hand.length - h0 === 0 && dv.zone === 'graveyard' && cs.zone === 'graveyard', [a, b, g.you.hand.length - h0, dv.zone, cs.zone]);
 }
 
+/** The AI itself deciding (its real respond): seat 1 holds `copier` with mana open, seat 2 casts `theirs` on its own turn. */
+function aiPlay(copier, theirs, o) {
+  o = o || {};
+  const seats = [[copier], [theirs].concat(o.theirOthers || [])].map((l, i) => ({ deck: sim.loadDeck(deckOf(l)), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; for (const c of x.you.hand.slice()) x.move(c, 'library'); }
+  const [g, op] = t.games;
+  t.active = op; op.pilot.respond = () => null;
+  const putIn = (h, name, zone) => { const ob = ['library', 'hand', 'command', 'graveyard'].map(z => h.you[z].find(x => x.def.name === name)).find(Boolean); if (!ob) throw new Error('not in deck: ' + name); h.move(ob, zone || 'battlefield'); return ob; };
+  const cp = putIn(g, copier, 'hand');
+  const mine = (o.theirOthers || []).map(n => putIn(op, n));
+  for (let i = 0; i < (o.mana == null ? 8 : o.mana); i++) g.you.pool.push('WUBRG');
+  const g0 = { hand: g.you.hand.length, life: g.you.life }, op0 = { hand: op.you.hand.length, life: op.you.life };
+  const sp = putIn(op, theirs, 'hand');
+  for (let i = 0; i < 8; i++) op.you.pool.push('WUBRG');
+  op.cast(sp, op.castable(sp, 'hand'));
+  for (const x of t.games) x.flush();
+  return { g, op, cp, sp, g0, op0, theirBoard: mine, log: g.log.map(l => l.text || String(l)) };
+}
+console.log('the AI copies an opponent\'s spell when the copy is worth having');
+{
+  const r = aiPlay('Twincast', 'Divination');
+  check('Twincast in hand, an opponent casts Divination: the AI copies it and draws two', r.cp.zone === 'graveyard' && r.g.you.hand.length - r.g0.hand === 1, [r.cp.zone, r.g.you.hand.length - r.g0.hand, r.log.slice(-4)]);
+  check('…and the opponent still draws their two', r.op.you.hand.length - r.op0.hand === 2, r.op.you.hand.length - r.op0.hand);
+}
+{
+  const r = aiPlay('Reverberate', 'Divination', { mana: 0 });
+  check('no mana: nothing is cast', r.cp.zone === 'hand' && r.g.you.hand.length === r.g0.hand);
+}
+{
+  const r = aiPlay('Twincast', 'Shock');
+  check('a cheap spell (Shock, mana value 1) is not worth a card: not copied', r.cp.zone === 'hand', r.cp.zone);
+}
+{
+  const r = aiPlay('Increasing Vengeance', 'Divination');
+  check('Increasing Vengeance ("spell you control") is never cast on an opponent\'s spell', r.cp.zone === 'hand', r.cp.zone);
+}
+{
+  const r = aiPlay('Twincast', 'Counterspell', { noCast: true });
+  check('a counterspell is never copied this way', r.cp.zone === 'hand', r.cp.zone);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

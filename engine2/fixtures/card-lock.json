@@ -10,7 +10,8 @@
      "the deck check never saw this work: −3: Distribute three +1/+1 counters among up to three target creatures.",
      "the deck check never saw this work: −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\"",
      "the engine can't yet do: Compleated",
-     "the engine can't yet do: Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.) +1: Reveal the top card of your library. If it's a creature or planeswalker card, put it into your hand. Otherwise, you may put it on the bottom of your library. −3: Distribute three +1/+1 counters among up to three target creatures. They gain vigilance until end of turn. −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\""
+     "the engine can't yet do: Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.) +1: Reveal the top card of your library. If it's a creature or planeswalker card, put it into your hand. Otherwise, you may put it on the bottom of your library. −3: Distribute three +1/+1 counters among up to three target creatures. They gain vigilance until end of turn. −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\"",
+     "the engine can't yet do: −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\""
     ],
     "Contaminant Grafter": [
      "the deck check never saw this work: Corrupted — At the beginning of your end step, if an opponent has three or more poison counters, draw a card, then you may put a land card from your hand onto the battlefield."
@@ -1642,7 +1643,8 @@
      "the deck check never saw this work: If you exiled a nonland card this way, create a Treasure token."
     ],
     "Chandra, Torch of Defiance": [
-     "the deck check never saw this work: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\""
+     "the deck check never saw this work: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\"",
+     "the engine can't yet do: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\""
     ],
     "Dauthi Voidwalker": [
      "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
@@ -2558,7 +2560,8 @@
     "Kaito, Cunning Infiltrator": [
      "the deck check never saw this work: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito.",
      "the deck check never saw this work: −9: You get an emblem with \"Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.\"",
-     "the engine can't yet do: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito."
+     "the engine can't yet do: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito.",
+     "the engine can't yet do: −9: You get an emblem with \"Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.\""
     ],
     "Ominous Seas": [
      "the deck check never saw this work: Remove eight foreshadow counters from this enchantment: Create an 8/8 blue Kraken creature token."
@@ -2597,7 +2600,8 @@
     "Chandra, Torch of Defiance": [
      "the deck check never saw this work: +1: Exile the top card of your library.",
      "the deck check never saw this work: If you don't, Chandra deals 2 damage to each opponent.",
-     "the deck check never saw this work: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\""
+     "the deck check never saw this work: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\"",
+     "the engine can't yet do: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\""
     ],
     "Elspeth, Sun's Champion": [
      "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
@@ -2667,7 +2671,8 @@
      "the deck check never saw this work: Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker."
     ],
     "Teferi, Hero of Dominaria": [
-     "the deck check never saw this work: −8: You get an emblem with \"Whenever you draw a card, exile target permanent an opponent controls.\""
+     "the deck check never saw this work: −8: You get an emblem with \"Whenever you draw a card, exile target permanent an opponent controls.\"",
+     "the engine can't yet do: −8: You get an emblem with \"Whenever you draw a card, exile target permanent an opponent controls.\""
     ],
     "Teferi, Master of Time": [
      "the engine can't yet do: You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant."
@@ -2953,7 +2958,8 @@
      "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
     ],
     "Duskmantle Guildmage": [
-     "the deck check never saw this work: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life."
+     "the deck check never saw this work: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life.",
+     "the engine can't yet do: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life."
     ],
     "Fractured Sanity": [
      "the deck check never saw this work: When you cycle this card, each opponent mills four cards."
@@ -3055,7 +3061,8 @@
      "the deck check never saw this work: If you do, target creature gets -X/-X until end of turn."
     ],
     "Ob Nixilis Reignited": [
-     "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
+     "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
+     "the engine can't yet do: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
     "Skyfire Phoenix": [
      "the deck check never saw this work: When you cast your commander, return this card from your graveyard to the battlefield."
@@ -3287,7 +3294,8 @@
     ],
     "Daretti, Scrap Savant": [
      "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"",
-     "the engine can't yet do: Daretti, Scrap Savant can be your commander."
+     "the engine can't yet do: Daretti, Scrap Savant can be your commander.",
+     "the engine can't yet do: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\""
     ],
     "Dormant Volcano": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
@@ -3480,9 +3488,6 @@
     "Diffusion Sliver": [
      "the deck check never saw this work: Whenever a Sliver creature you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}."
     ],
-    "Firewake Sliver": [
-     "the engine can't yet do: All Slivers have \"{1}, Sacrifice this permanent: Target Sliver creature gets +2/+2 until end of turn.\""
-    ],
     "Harsh Mercy": [
      "the deck check never saw this work: Each player chooses a creature type.",
      "the engine can't yet do: Destroy all creatures that aren't of a type chosen this way."
@@ -3490,17 +3495,8 @@
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
-    "Hibernation Sliver": [
-     "the engine can't yet do: All Slivers have \"Pay 2 life: Return this permanent to its owner's hand.\""
-    ],
-    "Hollowhead Sliver": [
-     "the engine can't yet do: Sliver creatures you control have \"{T}, Discard a card: Draw a card.\""
-    ],
     "Lazotep Sliver": [
      "the deck check never saw this work: Sliver creatures you control have afflict 2. Whenever a nontoken Sliver you control dies, amass Slivers 2."
-    ],
-    "Necrotic Sliver": [
-     "the engine can't yet do: All Slivers have \"{3}, Sacrifice this permanent: Destroy target permanent.\""
     ],
     "Realmwalker": [
      "the engine can't yet do: You may cast creature spells of the chosen type from the top of your library."
@@ -4248,9 +4244,6 @@
      "the deck check never saw this work: It's a black Zombie in addition to its other colors and types.",
      "the engine can't yet do: It's a black Zombie in addition to its other colors and types."
     ],
-    "Necrotic Sliver": [
-     "the engine can't yet do: All Slivers have \"{3}, Sacrifice this permanent: Destroy target permanent.\""
-    ],
     "Nihiloor": [
      "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor."
     ],
@@ -4668,7 +4661,8 @@
      "the engine can't yet do: • Target player gains X life, where X is the greatest power among creatures they control."
     ],
     "Ob Nixilis Reignited": [
-     "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
+     "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
+     "the engine can't yet do: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
     "Old Stickfingers": [
      "the deck check never saw this work: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order."
@@ -5292,7 +5286,8 @@
      "the deck check never saw this work: It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.",
      "the deck check never saw this work: −8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.",
      "the engine can't yet do: +1: Put three +1/+1 counters on up to one target noncreature land you control.",
-     "the engine can't yet do: It becomes a 0/0 Elemental creature with vigilance and haste that's still a land."
+     "the engine can't yet do: It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.",
+     "the engine can't yet do: −8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle."
     ],
     "Nissa's Triumph": [
      "the deck check never saw this work: If you control a Nissa planeswalker, instead search your library for up to three land cards."

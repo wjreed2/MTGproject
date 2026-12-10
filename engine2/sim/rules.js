@@ -118,63 +118,8 @@ function manaPersists(rec, e) { return RM.persists(lc(e.text) + ' ' + lc(rec.a.t
 function staticShields() { return []; }
 function lockKinds(text) { return RS.lockKinds(text); }
 
-/** Kernel trigger events a granted trigger can use (vocab event → the event the kernel emits). */
-const GRANT_OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped' };
-const GRANT_PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
-/**
- * A granted ability in the v7 shape: grant_ability { granted: { kind, event, cost_* }, sub: [effects] }.
- * Returns the same kinds the text path does (grant_trigger, grant_activated, grant_mana) plus grant_static
- * (read in Game#continuous), or null when the shape is one the kernel cannot run.
- */
-function structuredGrant(rec, e, f, text) {
-  const gr = e.granted, sub = e.sub || [];
-  if (!gr || !gr.kind) return null;
-  const a = rec.a;
-  const before = lc(String(a.text || '').split('"')[0]);
-  const attached = /\b(enchanted|equipped) (creature|permanent|land|artifact)\b/.test(before) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
-  const filter = attached ? null : (Object.keys(f).length ? f : null);
-  if (!attached && !filter) return null;
-  const qt = grantedText(e.text || a.text);
-  const cond = e.condition || null;                                   // "As long as you control six or more lands, lands you control have …": Game#rules checks it
-  if (gr.kind === 'static') {
-    if (!sub.length || (e.condition && sub.some(x => x.condition))) return null;
-    return sub.every(x => x.op === 'pump' && x.pump || x.op === 'grant_keyword' && x.keyword || restrictionKeywords(x, a)) ? { kind: 'grant_static' } : null;
-  }
-  if (!sub.length) return null;
-  if (gr.kind === 'triggered') {
-    const ev = GRANT_OBJECT_EVENTS[gr.event];
-    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: sub, text: e.text || a.text } } };
-    if (GRANT_PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: e.text || a.text } } };
-    return null;
-  }
-  if (gr.kind === 'activated' || gr.kind === 'mana') {
-    const other = lc(gr.cost_other).trim();
-    const sac = /^sacrifice (this|it)\b/.test(other);
-    if (other && !sac) return null;
-    if (/\{q\}/i.test(gr.cost_mana || '')) return null;
-    const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase() || null;
-    if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
-      const am = sub.find(x => x.op === 'add_mana');
-      if (!am || mana) return null;
-      // restricted mana (Nexos: "Spend this mana only on costs that contain {X}"): granted with the restriction read
-      let only = null;
-      if (sub.some(x => x.op === 'restriction') || /spend this mana only|can'?t be spent/.test(qt)) {
-        const sp = RM.spend(RM.spendSentence(qt) || (sub.find(x => x.op === 'restriction') || {}).text || '');
-        if (sp.unread || sp.freeze) return null;
-        only = sp;
-      }
-      const k = RM.kindOf(am, qt), rd = am.rd || RM.read(am, qt);
-      const n = am.n && am.n.kind === 'fixed' ? am.n.value : rd.n || 1;
-      if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
-      const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
-      // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only } : null;
-    }
-    if (sac) return null;
-    return { kind: 'grant_activated', filter, attached, cost: { tap: !!gr.cost_tap, mana }, effects: sub, text: e.text || a.text, condition: cond };
-  }
-  return null;
-}
+// Granted abilities (the part grant_ability, P24) are read once by read/grant_ability.js: e.rd.st is what a static one gives.
+const GA = require('./read/grant_ability');
 
 /** Classify a replacement ability → { kind, … } | null: the reader's (read/replacement.js). */
 function classifyReplacement(rec) { return require('./read/replacement').read(rec, null).cls || null; }
@@ -182,6 +127,7 @@ function classifyReplacement(rec) { return require('./read/replacement').read(re
 /** Classify one effect of a static ability → { kind, … } | null. */
 function classifyStatic(rec, e) {
   const a = rec.a;
+  if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
   const text = lc(e.text) + ' ' + lc(a.text);
   const f = (e.target && e.target.object) || a.applies_to || {};
   const types = (f.types || []).map(lc);
@@ -189,7 +135,6 @@ function classifyStatic(rec, e) {
   // Ranar's free foretell (castable 'foretell_exile').
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere' };
   // "You may play an additional land on each of your turns" — filed under restriction, grant_ability or (v7) play_from_zone.
-  if (e.op === 'grant_ability') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
   // ── a restriction in a static ability: read once (read/restriction.js e.rd.st) ──
   if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
@@ -216,7 +161,7 @@ function classifyStatic(rec, e) {
   }
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
   if (/creatures you control can boast twice during each of your turns rather than once/.test(text)) return { kind: 'read_elsewhere' };   // Game#activatable (Birgi)
-  if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'extra_trigger') {
+  if (e.op === 'branch' || e.op === 'extra_trigger') {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin
     // Veyran: "If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, …"
@@ -241,73 +186,6 @@ function classifyStatic(rec, e) {
       return null;
     }
   }
-  // The extraction files "you may play an additional land" under more than one op (Exploration arrives as a restriction).
-  if (e.op === 'grant_ability') {
-    let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
-    if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 };
-    if (types.length === 1 && types[0] === 'land' && /\{t\}: add one mana of any colou?r/.test(text)) return { kind: 'lantern' };
-    if ((f.sub || []).map(lc).includes('treasure') && /add two mana of any one colou?r/.test(text)) return { kind: 'treasure_double' };
-    // Nothing a sorcery-speed pilot with no blockers to face can use.
-    if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
-    // "If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time" (Isshin).
-    if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(lc(e.condition && e.condition.text) + ' ' + text)) return { kind: 'attack_trigger_extra' };
-    // "Each land is a Swamp in addition to its other land types."
-    // "Nontoken creatures you control are Forest lands in addition to their other types" (Ashaya).
-    if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };
-    m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
-    if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
-    // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
-    const ct = lc(e.condition && e.condition.text) + ' ' + text;
-    if (/entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger/.test(ct)) { const x = require('./read/trigger_etb').extraOf(ct); return x && !x.unread ? x : null; }
-    // v7: the granted ability's shape and effects are structured — prefer them to the quoted words.
-    if (e.granted) { const sg = structuredGrant(rec, e, f, text); if (sg) return sg; }
-    // A granted ability the IR left as text: compiled from the quoted words (compileGranted).
-    if (!(e.sub && e.sub.length) && !/\bsacrifice\b/.test(lc(e.text))) {
-      const cg = compileGranted(e.text || a.text);
-      if (cg) {
-        const before = lc(String(a.text || '').split('"')[0]);
-        const attached = /\b(enchanted|equipped) (creature|permanent|land|artifact)\b/.test(before) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
-        const filter = attached ? null : (Object.keys(f).length ? f : null);
-        if (attached || filter) {
-          if (cg.trigger) return { kind: 'grant_trigger', filter, attached, event: cg.trigger.event, holder: !!cg.holder, rec: { granted: true, idx: 'gt:' + grantedText(e.text || a.text).slice(0, 60), check: cg.check || undefined, a: { trigger: cg.trigger, effects: cg.effects, text: grantedText(e.text || a.text) } } };
-          if (cg.cost) return { kind: 'grant_activated', filter, attached, cost: cg.cost, effects: cg.effects, text: grantedText(e.text || a.text) };
-        }
-      }
-    }
-    // A granted trigger: 'has "Whenever this creature attacks, create a Treasure token."'
-    {
-      const q = /(?:^|")\s*(?:has |have |gains? )?"?when(?:ever)? (?:this creature|this permanent|it) (attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to a player|enters|blocks)\b/.exec(lc(e.text) || '');
-      if (q && e.sub && e.sub.length) {
-        const attached = /^(enchanted|equipped) /.test(text.trim()) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
-        const filter = attached ? null : (Object.keys(f).length ? f : null);
-        if (attached || filter) {
-          const event = /^attacks/.test(q[1]) ? 'attack' : /^dies/.test(q[1]) ? 'dies' : /^deals combat/.test(q[1]) ? 'deal_combat_damage' : /^deals/.test(q[1]) ? 'deals_damage' : /^enters/.test(q[1]) ? 'etb' : 'block';
-          return { kind: 'grant_trigger', filter, attached, event, rec: { granted: true, idx: 'gt', a: { trigger: { event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: e.text || a.text } } };
-        }
-      }
-    }
-    // Granted abilities: 'have "{T}: Add {G}."' / 'have "{T}: Target player mills X cards…"'
-    m = /"?((?:\{[^}]+\}(?:, )?)+)(, sacrifice this (?:artifact|token|creature|permanent))?: ([^"]+?)\.?"?\s*$/.exec(lc(e.text) || lc(a.text));
-    if (m) {
-      const syms = m[1].match(/\{[^}]+\}/g) || [];
-      const tap = syms.includes('{t}');
-      const mana = syms.filter(x => x !== '{t}').join('').toUpperCase();
-      if (syms.some(x => x === '{q}')) return null;
-      const attached = /^(enchanted|equipped) /.test(text.trim()) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
-      const filter = attached ? null : (Object.keys(f).length ? f : null);
-      if (!attached && !filter) return null;
-      const add = /^add (.+)$/.exec(m[3].trim());
-      if (add && !mana) {
-        const rd = RM.read({ mana: add[1] }, ''), k = rd.colours, n = rd.n || 1;
-        if (k !== 'fixed' && k !== 'any' && k !== 'identity') return null;
-        const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
-        if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: k !== 'fixed', anyColour: k === 'any', oneColour: !!rd.oneColour, units, n };
-        return null;
-      }
-      if (!m[2] && e.sub && e.sub.length) return { kind: 'grant_activated', filter, attached, cost: { tap, mana: mana || null }, effects: e.sub, text: e.text || a.text };
-    }
-    return null;
-  }
   // P15: a standing permission, read once by read/play_from_zone.js (rd.st); this only turns its words into tests
   if (e.op === 'play_from_zone') {
     const rd = require('./read/play_from_zone').read(e, a, null) || {};
@@ -324,4 +202,4 @@ function classifyStatic(rec, e) {
   return null;
 }
 
-module.exports = { staticShields, classifyReplacement, classifyStatic, compileGranted, restrictionKeywords, classifyRestriction, structuredGrant, manaPersists, CHOICES_ASSUMED };
+module.exports = { staticShields, classifyReplacement, classifyStatic, compileGranted, restrictionKeywords, classifyRestriction, manaPersists, CHOICES_ASSUMED };

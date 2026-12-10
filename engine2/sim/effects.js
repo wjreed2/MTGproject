@@ -16,6 +16,8 @@ const { parseCost } = require('./mana');
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 const RS = require('./read/restriction');   // P8: restriction wordings read once (e.rd)
+const GA = require('./read/grant_ability');
+const BLANK_STAMP = g => require('./blank').stamp(g);   // 613.7: a grant's timestamp (what it gave before the permanent lost all abilities is gone)   // P24: granted abilities read once (e.rd)
 const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
 const RD_PC = require('./read/put_counter');
@@ -495,7 +497,7 @@ function announce(g, list, ctx) {
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
         { const dk = e.op === 'draw' && e.rd ? (e.rd.diff && e.rd.diff.tgt ? e.rd.diff : e.rd.chooserPick || null) : null;
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
-        const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e) || isDrawWatch(e);     // Snapcaster Mage   // Tamiyo's +1
+        const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
@@ -3382,132 +3384,150 @@ const OPS = {
     if (!o.frontDef && !o.def.backDef) return skip(g, ctx, 'transform (no other face in the card data)');
     return g.transform(o);
   },
+  // P24: what is given, to what and for how long is read once (read/grant_ability.js); this reads `rd` only.
   grant_ability(g, e, ctx) {
     const text = e.text || '';
-    // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
-    // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
-    if (/^flashback$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + (ctx.abilityText || ''))) {
-      // The card is the target: chosen as it goes on the stack (Snapcaster's trigger, the Flashback spell).
-      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
-      const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
-      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
-      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
-      o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
-      g.note(`    ${o.def.name} gains flashback until end of turn`);
-      return true;
-    }
-    // "The tokens are goaded for the rest of the game" (Rendmaw): the other players' tokens just made.
-    if (/^goad$/i.test(String(e.keyword || '')) || /\b(are|is) goaded\b/i.test(text)) {
-      if (!g.table || ctx.announcing) return false;
-      const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, all: null });
-      const hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && o.enteredTurn === g.turn && F.matches(g, f, o, ctx.src));
-      for (const o of hit) o.home.goad(o, g, /rest of the game|permanent/i.test(text + ' ' + (e.duration || '')));
-      if (hit.length) g.note(`    goads ${hit.length} creature${hit.length > 1 ? 's' : ''}`);
-      return hit.length > 0;
-    }
-    // Suspect (Murders at Karlov Manor): "suspect target creature" — it has menace and can't block for as long as
-    // it is suspected. Nelly Borca suspects another player's best attacker, then "goad all suspected creatures".
-    if (/^(then )?suspect (up to one )?(target creature|it|that creature)\b/i.test(text.trim())) {
-      if (ctx.announcing) return false;
-      let o = /\btarget\b/i.test(text) ? null : (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : (ctx.last || [])[0]);
-      if (!o && g.table) {
-        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !x.suspected && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud'));
-        o = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0] || null;
+    const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+    switch (rd.form) {
+      // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
+      // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
+      case 'flashback': {
+        // The card is the target: chosen as it goes on the stack (Snapcaster's trigger, the Flashback spell).
+        const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+        const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
+        const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
+        if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+        o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
+        g.note(`    ${o.def.name} gains flashback until end of turn`);
+        return true;
       }
-      if (!o || o.zone !== 'battlefield') return false;
-      o.suspected = true; (o.home || g).dirty(); g.dirty();
-      g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`);
-      return true;
-    }
-    if (/^(then )?goad all suspected creatures\.?$/i.test(text.trim())) {
-      if (!g.table || ctx.announcing) return false;
-      const hit = g.foreignBf().filter(o => o.suspected && (o.home || g).isCreature(o));
-      for (const o of hit) o.home.goad(o, g);
-      if (hit.length) g.note(`    goads ${hit.length} suspected creature${hit.length > 1 ? 's' : ''}`);
-      return hit.length > 0;
-    }
-    if (/\bbecomes? the monarch\b/i.test(text)) {
-      if (side(e, ctx, 'you') !== 'you') return false;
-      g.becomeMonarch();
-      return true;
-    }
-    if (/\bbecomes? a coward\b/i.test(text)) {
-      // Gornog: the defending player's best blocker becomes a Coward (and Cowards can't block Warriors).
-      if (!g.table || ctx.announcing) return false;
-      const opp = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp();
-      if (!opp) return false;
-      const og = opp.game, c = og.bf.filter(o => og.isCreature(o) && !o.coward && !og.hasKw(o, 'hexproof') && !og.hasKw(o, 'shroud'))
-        .sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0) || og.chars(y).power + og.chars(y).toughness - og.chars(x).power - og.chars(x).toughness)[0];
-      if (!c) return false;
-      c.coward = true; og.dirty(); g.dirty();
-      g.note(`    ${og.name}'s ${c.def.name} becomes a Coward`);
-      return true;
-    }
-    if (/additional lands? this turn/i.test(text)) return extraLandThisTurn(g, e, ctx);
-    if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return OPS.goad(g, e, ctx);   // pre-v7 goad as a grant
-    // v7: a granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of turn'):
-    // its effects, aimed where the grant is.
-    if (e.granted && e.granted.kind === 'static' && (e.sub || []).length && e.sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || R.restrictionKeywords(x, { text })) && !e.sub.some(x => x.condition)) {
-      let did = false;
-      for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
-      return did;
-    }
-    // "Until end of turn, whenever a creature you control with power 2 or less deals combat damage to a player, draw a card"
-    // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
-    { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(String(text).trim());
-      if (m && e.granted && e.granted.kind === 'triggered' && e.granted.event === 'deal_combat_damage' && (e.sub || []).length && untilOf(e) === 'eot' && side(e, ctx, 'you') === 'you') {
+      // "The tokens are goaded for the rest of the game" (Rendmaw): the other players' tokens just made.
+      case 'goaded': {
+        if (!g.table || ctx.announcing) return false;
+        const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, all: null });
+        const hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && o.enteredTurn === g.turn && F.matches(g, f, o, ctx.src));
+        for (const o of hit) o.home.goad(o, g, rd.forGood);
+        if (hit.length) g.note(`    goads ${hit.length} creature${hit.length > 1 ? 's' : ''}`);
+        return hit.length > 0;
+      }
+      // Suspect (Murders at Karlov Manor): "suspect target creature" — it has menace and can't block for as long as
+      // it is suspected. Nelly Borca suspects another player's best attacker, then "goad all suspected creatures".
+      case 'suspect': {
         if (ctx.announcing) return false;
-        const max = m[1] != null ? +m[1] : Infinity, now = g.table ? g.table.turnId() : g.turnKey;
+        let o = rd.targeted ? null : (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : (ctx.last || [])[0]);
+        if (!o && g.table) {
+          const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !x.suspected && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud'));
+          o = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0] || null;
+        }
+        if (!o || o.zone !== 'battlefield') return false;
+        o.suspected = true; (o.home || g).dirty(); g.dirty();
+        g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`);
+        return true;
+      }
+      case 'goad_suspected': {
+        if (!g.table || ctx.announcing) return false;
+        const hit = g.foreignBf().filter(o => o.suspected && (o.home || g).isCreature(o));
+        for (const o of hit) o.home.goad(o, g);
+        if (hit.length) g.note(`    goads ${hit.length} suspected creature${hit.length > 1 ? 's' : ''}`);
+        return hit.length > 0;
+      }
+      case 'monarch':
+        if (side(e, ctx, 'you') !== 'you') return false;
+        g.becomeMonarch();
+        return true;
+      case 'coward': {
+        // Gornog: the defending player's best blocker becomes a Coward (and Cowards can't block Warriors).
+        if (!g.table || ctx.announcing) return false;
+        const opp = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp();
+        if (!opp) return false;
+        const og = opp.game, c = og.bf.filter(o => og.isCreature(o) && !o.coward && !og.hasKw(o, 'hexproof') && !og.hasKw(o, 'shroud'))
+          .sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0) || og.chars(y).power + og.chars(y).toughness - og.chars(x).power - og.chars(x).toughness)[0];
+        if (!c) return false;
+        c.coward = true; og.dirty(); g.dirty();
+        g.note(`    ${og.name}'s ${c.def.name} becomes a Coward`);
+        return true;
+      }
+      case 'extra_land_turn': return extraLandThisTurn(g, e, ctx);
+      case 'goad': return OPS.goad(g, e, ctx);   // goad filed as a grant
+      // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
+      // turn'): its effects, aimed where the grant is.
+      case 'static_now': {
+        let did = false;
+        for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
+        return did;
+      }
+      // "Until end of turn, whenever a creature you control with power 2 or less deals combat damage to a player, draw a card"
+      // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
+      case 'player_trigger': {
+        if (side(e, ctx, 'you') !== 'you') break;
+        if (ctx.announcing) return false;
+        const max = rd.maxPower != null ? rd.maxPower : Infinity, now = g.table ? g.table.turnId() : g.turnKey;
         const rec = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true } }, effects: e.sub, text }, idx: 'whenever:' + (ctx.src ? ctx.src.id : 0), granted: true };
         (g.untilEotWhen = g.untilEotWhen || []).push({ turn: now, src: ctx.src, rec, test: evt => { const o = evt.obj, p = o.zone === 'battlefield' ? g.chars(o).power : o.lastPower; return (o.home || g) === g && p <= max; } });
         g.note(`    until end of turn: ${text.slice(0, 90)}`);
         return true;
-      } }
-    // A granted triggered ability, in quotation marks ('Target creature gets +2/+0 and gains "When this creature dies,
-    // return it to the battlefield tapped …"' — Fake Your Own Death): the creature carries the trigger (obj.gained) until
-    // the end of the turn (or for good); Game#emit fires it from there, dying included. "Target creature gets … and
-    // gains …" is one target: the one the effect beside it picked.
-    if (e.granted && e.granted.kind === 'triggered' && e.granted.event && (e.sub || []).length && /^(eot|permanent|next_turn)$/.test(untilOf(e))) {
-      if (ctx.announcing) return false;
-      const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
-      let hosts = null;
-      if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
-      if (!hosts && ctx.aimed && ctx.aimed.length) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
-      // "It gains …" / "That Vampire gains …" after an effect that picked it (Clavileño): that one.
-      if (!hosts && /^(?:it|that [a-z]+)$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.last && ctx.last.length) hosts = ctx.last.filter(o => o.zone === 'battlefield');
-      if (!hosts) hosts = ownTargets(g, e, ctx);
-      if (!hosts.length) return false;
-      // "Until your next turn" (Tamiyo, Field Researcher): while the granting player's turn count stays where it is.
-      const T = g.table, until = untilOf(e) === 'permanent' ? null : untilOf(e) === 'next_turn' ? { by: g, seq: g.turnSeq || 0 } : (T ? T.turnId() : g.turnKey);
-      const rec = { a: { kind: 'triggered', trigger: { event: e.granted.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + e.granted.event, granted: true };
-      for (const o of hosts) {
-        (o.gained = o.gained || []).push({ event: e.granted.event, rec, until, entry: o.bfEntries || 0, by: g });
-        g.note(`    ${o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
       }
-      return true;
-    }
-    // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
-    // for as long as it stays on the battlefield.
-    if (e.granted && (e.granted.kind === 'mana' || e.granted.kind === 'activated') && (e.sub || []).length && e.target && e.target.object && e.target.object.or_self && untilOf(e) === 'permanent' && ctx.src && ctx.src.zone === 'battlefield') {
-      if (ctx.announcing) return false;
-      const o = ctx.src, mana = e.granted.kind === 'mana' || e.sub.every(x => x.op === 'add_mana');
-      const rec = { a: { kind: mana ? 'mana' : 'activated', cost: Object.assign({}, e.granted.cost_mana ? { mana: e.granted.cost_mana } : {}, e.granted.cost_tap ? { tap: true } : {}), effects: e.sub, text }, idx: 'gained:' + (mana ? 'mana' : 'act') + ':' + text, granted: true, entry: o.bfEntries || 0 };
-      const key = mana ? 'gainedMana' : 'gainedActs';
-      o[key] = (o[key] || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
-      g.dirty();
-      g.note(`    ${o.def.name} gains "${text.slice(0, 70)}"`);
-      return true;
-    }
-    // An emblem the kernel reads (Game#spellCost, Game#_resolveSpell): Tamiyo's free casting, Ral's storm.
-    { const em = /\byou get an emblem with "([^"]+)"/i.exec([text, ctx.abilityText].find(t => /\byou get an emblem with "/i.test(t || '')) || '');
-      if (em && EMBLEMS_READ.some(re => re.test(em[1]))) {
+      // A granted triggered ability, in quotation marks ('Target creature gets +2/+0 and gains "When this creature dies,
+      // return it to the battlefield tapped …"' — Fake Your Own Death): the creature carries the trigger (obj.gained) until
+      // the end of the turn (or for good); Game#emit fires it from there, dying included. "Target creature gets … and
+      // gains …" is one target: the one the effect beside it picked.
+      case 'trigger': {
+        const hosts = grantHosts(g, e, ctx, rd);
         if (ctx.announcing) return false;
-        (g.emblems = g.emblems || []).push({ text: em[1], from: cardName(ctx), effects: e.sub || [] }); g.dirty();   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
-        g.note(`    you get an emblem: ${em[1].slice(0, 70)}`);
+        if (!hosts.length) return false;
+        // "Until your next turn" (Tamiyo, Field Researcher): while the granting player's turn count stays where it is.
+        const until = grantUntil(g, rd);
+        const rec = { a: { kind: 'triggered', trigger: rd.step ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        for (const o of hosts) {
+          (o.gained = o.gained || []).push({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
+          (o.home || g).dirty();
+          g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
         return true;
-      } }
+      }
+      // 'Until end of turn, target creature gains "{T}: Return target nonland permanent to its owner's hand."' (Retraction
+      // Helix): the creature has the ability (obj.gainedActs; Game#grantedAbilities) until the grant ends. Its controller
+      // activates it; its cost and timing are read like a printed ability's (read/activated.js).
+      case 'activated': {
+        const hosts = grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const until = grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) };
+          o.gainedActs = (o.gainedActs || []).filter(r => r.entry === (o.bfEntries || 0)).concat([rec]);
+          (o.home || g).dirty();
+          g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
+        g.dirty();
+        return true;
+      }
+      // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
+      // for as long as it stays on the battlefield.
+      case 'self_ability': {
+        if (!ctx.src || ctx.src.zone !== 'battlefield') break;
+        if (ctx.announcing) return false;
+        const o = ctx.src, mana = rd.mana;
+        const rec = { a: { kind: mana ? 'mana' : 'activated', cost: rd.a.cost, effects: e.sub, text }, idx: 'gained:' + (mana ? 'mana' : 'act') + ':' + text, granted: true, entry: o.bfEntries || 0 };
+        const key = mana ? 'gainedMana' : 'gainedActs';
+        o[key] = (o[key] || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+        g.dirty();
+        g.note(`    ${o.def.name} gains "${text.slice(0, 70)}"`);
+        return true;
+      }
+      // An emblem the kernel reads (Game#spellCost, Game#_resolveSpell): Tamiyo's free casting, Ral's storm.
+      case 'emblem': {
+        if (ctx.announcing) return false;
+        if (side(e, ctx, 'you') !== 'you') break;
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [] }, rd.how === 'static' ? e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        return true;
+      }
+      // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
+      case 'draw_watch': return drawWatch(g, e, ctx, rd);
+      default: break;
+    }
     if (e.granted) return skip(g, ctx, 'granted ' + e.granted.kind + ' ability on resolution not modelled: ' + (text || (ctx.abilityText || '')).slice(0, 80));
-    return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
+    return skip(g, ctx, (rd.unreadKind === 'emblem' ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
   },
 
   attach(g, e, ctx) {
@@ -6492,7 +6512,7 @@ function braidsEnd(g, ctx, list) {
 }
 
 const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
-const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i];
+const EMBLEMS_READ = GA.EMBLEMS_READ;   // the emblems the kernel reads (read/grant_ability.js)
 // ── damage (P6): what read/damage.js read into e.rd, dealt (CR 120) ─────────────────────────────────────────────────
 const RDMG = require('./read/damage');
 const dmgRead = (e, ctx) => (e.rd && e.rd.form ? e.rd : RDMG.read(e, ctx && ctx.rec ? ctx.rec.a : { text: ctx && ctx.abilityText }, (ctx && ctx.src && ctx.src.def) || {}, ctx && ctx.trigger ? 'triggered' : 'static', null, String((ctx && ctx.abilityText) || '').toLowerCase(), null, ''));
@@ -7721,7 +7741,7 @@ function estimate(g, list, ctx) {
         for (const r of o.def.triggers || []) if (r.a.trigger && r.a.trigger.event === 'becomes_monstrous') v += estimate(g, r.a.effects, ctx);
         if ((o.def.statics || []).some(r => /\bis monstrous\b/i.test(r.a.text || ''))) v += 2;
         break; }
-      case 'grant_ability': if (/monarch/i.test(e.text || '')) v += 2; break;
+      case 'grant_ability': if (GA.of(e).form === 'monarch') v += 2; break;
       case 'become_monarch': if (s == null || s === 'you') v += 2; break;
       case 'take_initiative': case 'venture': v += 2.5; break;
       case 'goad': if (g.table) v += 1; break;
@@ -7868,21 +7888,34 @@ COV.wrapOps(OPS);
 // delayed triggered ability of the ability's controller (603.7), not an ability of the creatures: "you" stays Tamiyo's
 // controller whoever controls them. Game#_damageTriggers sets it off (once per creature per combat damage step, any
 // recipient); it ends as that player's next turn begins.
-const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
-function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.test(String(e.text || '').trim()) && !!(e.target && e.target.object); }
-{ const grant0 = OPS.grant_ability;
-  OPS.grant_ability = function (g, e, ctx) {
-    if (!isDrawWatch(e) || !g.table) return grant0(g, e, ctx);
-    const n = (e.target && e.target.n_targets) || 2;
-    const legal = () => g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
-    const picks = chosen(g, e, ctx, () => { const c = legal(); return c.length ? (g.pilot.chooseCreatures(g, c, Math.min(n, c.length), 'draw_watch', ctx) || []).slice(0, n) : []; });
-    if (ctx.announcing) return false;
-    if (!picks.length) return false;
-    (g.dmgWatch = g.dmgWatch || []).push({ src: ctx.src, objs: new Map(picks.map(o => [o, o.moves || 0])), seq: g.turnSeq,
-      rec: { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: (e.sub || []).length ? e.sub : [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever either of those creatures deals combat damage, you draw a card.' }, idx: 'delayed:draw_watch', granted: true, delayed: true } });
-    g.note(`    until your next turn, whenever ${picks.map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(' or ')} deals combat damage, you draw a card`);
-    return true;
-  };
+/**
+ * P24: the permanents a granted ability goes on. "Target creature gets +2/+0 and gains …" is one target: the one the effect
+ * beside it picked. "It gains …" after an effect that picked it: that one. A target of its own is chosen as the spell or
+ * ability goes on the stack (any player's permanent is legal, 115.1) and rechecked as it resolves.
+ */
+function grantHosts(g, e, ctx, rd) {
+  const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
+  let hosts = null;
+  if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
+  if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+  if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
+  if (!hosts) hosts = ownTargets(g, e, ctx, { anyController: true });
+  return hosts || [];
+}
+/** How long a one-shot grant lasts, as the kernel keeps it: null for good, a turn id, or { by, seq } until that player's next turn. */
+function grantUntil(g, rd) { const T = g.table; return rd.until === 'permanent' ? null : rd.until === 'next_turn' ? { by: g, seq: g.turnSeq || 0 } : (T ? T.turnId() : g.turnKey); }
+function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && GA.of(e).form === 'draw_watch'; }
+function drawWatch(g, e, ctx, rd) {
+  if (!g.table) return skip(g, ctx, 'grant_ability not modelled: ' + String(e.text || '').slice(0, 80));
+  const n = rd.n;
+  const legal = () => g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+  const picks = chosen(g, e, ctx, () => { const c = legal(); return c.length ? (g.pilot.chooseCreatures(g, c, Math.min(n, c.length), 'draw_watch', ctx) || []).slice(0, n) : []; });
+  if (ctx.announcing) return false;
+  if (!picks.length) return false;
+  (g.dmgWatch = g.dmgWatch || []).push({ src: ctx.src, objs: new Map(picks.map(o => [o, o.moves || 0])), seq: g.turnSeq,
+    rec: { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: (e.sub || []).length ? e.sub : [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever either of those creatures deals combat damage, you draw a card.' }, idx: 'delayed:draw_watch', granted: true, delayed: true } });
+  g.note(`    until your next turn, whenever ${picks.map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(' or ')} deals combat damage, you draw a card`);
+  return true;
 }
 
 // P12 (603.6a): what one op puts onto the battlefield enters together. Its etb / landfall events wait until the op is done

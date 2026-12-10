@@ -41,6 +41,7 @@ const RDI = require('./read/discard');   // P18: discards (Game#discard: madness
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
+const GA = require('./read/grant_ability');   // P24: granted abilities, read once (e.rd)
 const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
@@ -211,6 +212,8 @@ class Game {
     }
     // "As long as this card is in your graveyard and …" (Anger): a static that works from the graveyard.
     for (const o of this.you.graveyard) if (o.def.statics.some(isGyStatic)) c.statics.push(o);
+    // An emblem with a static ability (114.1, 114.4): a source in the command zone for the rest of the game.
+    for (const em of this.emblems || []) if (em.obj) c.statics.push(em.obj);
     return c;
   }
   continuous() {
@@ -220,7 +223,7 @@ class Game {
     for (const src of c.statics) for (const rec of src.def.statics) {
       const a = rec.a;
       if (!this.active(src, rec)) continue;
-      if (src.zone !== 'battlefield' && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
+      if (src.zone !== 'battlefield' && !src.emblem && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
       // "Enchanted creature loses all abilities and is a blue Frog creature …" (blank.js): what the enchanted permanent is
       // while this is attached is its def (Game#_chars credits the sentence when it reads that permanent).
       if (rec.blank && (src.def.blankAura || src.def.blankStatic)) { if (COV.COV.on) COV.staticListed(src, rec, this); continue; }
@@ -244,10 +247,19 @@ class Game {
         const rk = e.op === 'restriction' ? R.restrictionKeywords(e, a) : null;
         if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // v7: a granted static ability ('All Slivers have "This creature gets +1/+1 as long as you control a Swamp."'): the grantees have it.
-        if (e.op === 'grant_ability' && e.granted && e.granted.kind === 'static' && (R.classifyStatic(rec, e) || {}).kind === 'grant_static') {
+        if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'grant_static') {
+          // The permanent that has the static is its source: "you" in it is that permanent's controller and "this creature"
+          // the permanent (holder: its conditions are asked of it). A static about other permanents ('Commander creatures
+          // you own have "Creature tokens you control get +2/+2."', Rune of Might's 'it has "Equipped creature gets +1/+1
+          // and has trample."') works from each permanent that has it (GA rd.st.outward).
+          const st = GA.of(e, a, src.def).st;
+          const holders = st.outward ? (st.attached ? (src.attachedTo && this.bf.includes(src.attachedTo) && F.matches(this, Object.assign({}, filter, { text: null }), src.attachedTo, src) ? [src.attachedTo] : []) : this.bf.filter(o => F.matches(this, filter, o, src))) : null;
           for (const x of e.sub || []) {
             const xs = R.restrictionKeywords(x, a) ? R.restrictionKeywords(x, a).map(kw => ({ op: 'grant_keyword', keyword: kw, condition: x.condition })) : [x];
-            for (const y of xs) out.push({ src, e: Object.assign({}, y, { target: null, condition: y.condition || e.condition }), filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) });
+            for (const y of xs) {
+              if (holders) { for (const h of holders) { const hf = y.target.object; out.push({ src: h, e: Object.assign({}, y, { target: null, condition: y.condition || null }), filter: hf, self: false, rec, cross: everyones(hf) || attachedAway(this, h, hf) }); } continue; }
+              out.push({ src, e: Object.assign({}, y, { target: null, condition: y.condition || e.condition }), filter, self: !filter, holder: !!(y.condition && !e.condition), cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) });
+            }
           }
           continue;
         }
@@ -292,7 +304,7 @@ class Game {
     for (const { sg, ce } of xs) {
       const e = ce.e;
       if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
-      if (e.condition && F.condition(sg, e.condition, { src: ce.src, obj }) !== true) continue;
+      if (e.condition && (ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : F.condition(sg, e.condition, { src: ce.src, obj })) !== true) continue;
       if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
       if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def), ce.src); continue; }
       if (e.op !== 'pump') continue;
@@ -355,7 +367,7 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
-      if (e.condition) { ctx.src = src; const cr = this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
+      if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
       if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }
@@ -513,8 +525,15 @@ class Game {
     for (const rec of d.statics) {
       if (rec.blank && d.blankStatic && d.blankStatic.rec === rec) continue;   // blank.js: tokens you control lose all abilities and are N/N
       for (const e of rec.a.effects || []) {
+        // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
+        if (e.op === 'grant_ability') {
+          if (GA.of(e, rec.a, d).st) continue;
+          if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
+          this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
+          continue;
+        }
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
-        if ((e.op === 'untap' && e.rd && e.rd.form === 'step') || (e.op === 'grant_ability' && (e.sub || []).length && e.sub.every(x => x.op === 'untap' && x.rd && x.rd.form === 'step'))) continue;   // Game#_othersUntap (read/untap.js; granted: Urban Burgeoning)
+        if (e.op === 'untap' && e.rd && e.rd.form === 'step') continue;   // Game#_othersUntap (read/untap.js; granted: Urban Burgeoning)
         if (/activate the loyalty abilities of planeswalkers you control twice each turn/i.test(e.text || rec.a.text || '')) continue;   // loyaltyOptions
         if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
         if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
@@ -689,16 +708,59 @@ class Game {
     if (sp.chosenType) { const t = m.obj && (m.obj.chosenType || h.chosenType); if (!t || !F.hasSub(sh, src, String(t).toLowerCase())) return false; }
     return true;
   }
+  /**
+   * P24: this player gets an emblem (114.1). `em` = { text, from, effects }; with `statics` (the quoted static ability's own
+   * effects: pumps and keyword grants over a group) the emblem is also a standing source in the command zone
+   * (Game#_refresh → Game#continuous), so it covers what arrives later too. Emblems have no characteristics (114.3) and
+   * nothing removes them.
+   */
+  addEmblem(em, statics) {
+    if (statics && statics.length) {
+      const name = 'Emblem (' + (em.from || '') + ')';
+      const rec = { a: { kind: 'static', effects: statics, text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
+      em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
+        def: { name, frontName: name, text: em.text, statics: [rec], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subLc: [], colors: [], isPermanent: false } };
+    }
+    (this.emblems = this.emblems || []).push(em);
+    this.dirty();
+    this.note(`    you get an emblem: ${String(em.text || '').slice(0, 70)}`);
+    return em;
+  }
+  /**
+   * The standing grants that reach this player's permanents (113.6: the permanent has the ability, whoever's card gave it,
+   * and its controller controls it): this player's own, another player's "All Slivers have …" / "Other Zombies have …",
+   * and what another player's Aura or Equipment gives the permanent of this player's it is on. kind: 'grantActivated' |
+   * 'grantMana' | 'grantTriggers'.
+   */
+  grants(kind) {
+    const own = this.rules()[kind], T = this.table;
+    if (!T || T.games.length < 2) return own;
+    if (!this._xg || this._xg.epoch !== T.epoch) this._xg = { epoch: T.epoch };
+    let out = this._xg[kind];
+    if (out) return out;
+    out = own;
+    for (const s of T.games) {
+      if (s === this || s.eliminated) continue;
+      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k); }
+    }
+    return (this._xg[kind] = out);
+  }
+  /** Did this permanent lose all abilities after timestamp `ts` (613.7: what it was given before that is gone; what it is given later it has)? */
+  lostSince(obj, ts) {
+    if (obj.blank ? (ts || 0) < obj.blank.ts : (obj.blankLeftTs && obj.zone !== 'battlefield' && (ts || 0) < obj.blankLeftTs)) return true;
+    if (obj.neutered && obj.neutered.aura && (ts || 0) < (obj.neutered.aura.ts || 0)) return true;
+    return false;
+  }
   /** Abilities other permanents grant to this one ("Creatures you control have '{T}: …'"). */
   grantedAbilities(obj) {
     const out = [];
-    for (const k of this.rules().grantActivated) {
+    for (const k of this.grants('grantActivated')) {
       if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
-      if (obj.blank && (k.src.ts || 0) < obj.blank.ts) continue;             // given before it lost all abilities (blank.js)
-      out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
+      if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
+      out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
-    if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (rec.until == null || (rec.until === now && rec.entry === (obj.bfEntries || 0))) out.push(rec); }   // backup's grants last until end of turn (K7c)
+    if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
     if (inh) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
@@ -892,7 +954,7 @@ class Game {
     // An Aura had made it a plain 1/1 (blank.js): it leaves as that (what saw it leave saw no abilities) and is its own card
     // again everywhere else; Auras on other players' battlefields let go of it too (it is a new object if it returns).
     let blankLeft = null;
-    if (from === 'battlefield' && obj.blank) { blankLeft = obj.def; BLANK.lift(this, obj); }
+    if (from === 'battlefield' && obj.blank) { blankLeft = obj.def; obj.blankLeftTs = obj.blank.ts; BLANK.lift(this, obj); }   // blankLeftTs: what it had been given before it lost its abilities does not see it leave either (lostSince)
     const transformedLeft = from === 'battlefield' && to !== 'battlefield' ? obj.transformedDef : null;
     let backLeft = null;   // a transformed permanent leaves as its back face: what sees it leave (its own abilities too) sees that face (603.10a)
     if (from === 'battlefield' && this.table) for (const h of this.table.games) if (h !== this) for (const o of h.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = h.turnKey; o.lastHostEntry = obj.bfEntries || 0; h.dirty(); }
@@ -958,6 +1020,7 @@ class Game {
     return true;
   }
   _entered(obj, opts) {
+    obj.blankLeftTs = null;
     obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
@@ -2225,12 +2288,12 @@ class Game {
     // "Whenever you gain life" / "whenever you cast a spell that shares a creature type with this creature",
     // given to creatures: each creature that has it triggers.
     if (evt.controller === 'you') {
-      const gts = this.rules().grantTriggers;
+      const gts = this.grants('grantTriggers');
       for (const k of gts) {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
         if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
         const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
-        for (const h of holders) this.queue.push({ src: h, rec: k.rec, evt });
+        for (const h of holders) if (!this.lostSince(h, k.src.ts)) this.queue.push({ src: h, rec: k.rec, evt });
       }
     }
     // A trigger the object gained on its own (a spell gave it, in quotation marks: Fake Your Own Death): this battlefield
@@ -2238,15 +2301,25 @@ class Game {
     if (evt.obj && evt.obj.gained && evt.obj.gained.length && (evt.obj.home || this) === this) {
       const now = this.table ? this.table.turnId() : this.turnKey;
       evt.obj.gained = evt.obj.gained.filter(k => k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq));
-      for (const k of evt.obj.gained) if (k.event === event && k.entry === (evt.obj.bfEntries || 0)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+      for (const k of evt.obj.gained) if (k.event === event && k.entry === (evt.obj.bfEntries || 0) && !(k.ts && this.lostSince(evt.obj, k.ts))) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+    }
+    // …and one about its controller's step ('That permanent gains "At the beginning of your end step, sacrifice this
+    // permanent."', Terminal Velocity): each permanent of this player's that carries one.
+    if ((event === 'end_step' || event === 'upkeep') && !evt.obj && evt.controller === 'you') {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
+        if (k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
+        if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        this.queue.push({ src: o, rec: k.rec, evt });
+      }
     }
     if (evt.obj && evt.controller === 'you' && evt.obj.home === this) {
-      const gts = this.rules().grantTriggers;
+      const gts = this.grants('grantTriggers');
       for (const k of gts) {
         if (k.holder || k.event !== event || k.src.neutered) continue;
         if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
-        if (on) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+        if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
       // What a Role (any player's) attached to it says in quotation marks: Sorcerer's and Young Hero's "Whenever this
       // creature attacks" (roles.js). Young Hero's "if its toughness is 3 or less" is checked now and as it resolves.
@@ -2616,10 +2689,10 @@ class Game {
       }
     }
     // Triggers an Equipment, Aura or lord gives in quotation marks ("equipped creature has 'whenever this creature deals damage …'").
-    for (const k of this.rules().grantTriggers) {
+    for (const k of this.grants('grantTriggers')) {
       if (k.holder || !isDmg(k.event) || k.src.neutered) continue;
       const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
-      for (const h of holders) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
+      for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
     }
   }
   /**
@@ -2651,10 +2724,10 @@ class Game {
       }
     }
     // Triggers an Equipment, Aura or lord gives in quotation marks ("equipped creature has 'whenever this creature blocks …'").
-    for (const k of this.rules().grantTriggers) {
+    for (const k of this.grants('grantTriggers')) {
       if (!isBlk(k.event) || k.src.neutered) continue;
       const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
-      for (const h of holders) for (const evt of BE.instances(this, h, k.rec, info)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
+      for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of BE.instances(this, h, k.rec, info)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
     }
     // Keyword triggers of this player's creatures.
     const mineNow = o => o.zone === 'battlefield' && this.bf.includes(o);
@@ -3192,7 +3265,8 @@ class Game {
       if (obj.neutered && obj.neutered.land) { if (!obj.tapped) out.push({ id: obj.id, obj, units: ['C'] }); continue; }
       // A land set to a basic land type until end of turn (Moonbow Illusionist, 305.7): only that type's mana ability.
       { const lt = obj.mods && obj.mods.find(m => m.landType); if (lt && d.isLand) { const u = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[lt.landType]; if (u && !obj.tapped) out.push({ id: obj.id, obj, units: [u] }); continue; } }
-      const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
+      const gm = this.grants('grantMana');
+      const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a)
       const manaRecs = d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities;
@@ -4169,6 +4243,15 @@ class Game {
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
+    // A cost paid in place of the mana cost that is not mana (the AI's: pilot.js pitchCast; the person's is paid by the
+    // live driver before this): each part is paid now, as the spell is cast.
+    for (const { part, objs } of info.substPay || []) for (const o of objs) {
+      if (part.kind === 'sacrifice' && o.zone === 'battlefield') { this.note(`sacrifice ${o.def.name} instead of paying a mana cost`); this.sacrifice(o); }
+      else if (part.kind === 'exile' && o.zone === 'hand') { this.note(`exile ${o.def.name} from hand instead of paying a mana cost`); this.move(o, 'exile'); }
+      else if (part.kind === 'return' && o.zone === 'battlefield') { this.note(`return ${o.def.name} to hand instead of paying a mana cost`); this.move(o, 'hand'); }
+      else if (part.kind === 'discard' && o.zone === 'hand') { this.note(`discard ${o.def.name} instead of paying a mana cost`); this.discard(o); }
+      else if (part.kind === 'tap' && o.zone === 'battlefield') { o.tapped = true; this.dirty(); if (this.tappedNow) this.tappedNow([o]); this.note(`tap ${o.def.name} instead of paying a mana cost`); }
+    }
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life, { pay: true });
     // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if
