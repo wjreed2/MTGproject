@@ -1,0 +1,1460 @@
+{
+ "part": "mill",
+ "ops": [
+  "mill",
+  "scry",
+  "surveil"
+ ],
+ "cards": "./fixtures/parts/p46-cards.json",
+ "rows": [
+  {
+   "card": "Stitcher's Supplier",
+   "variation": "mill N (you)",
+   "text": "mill 3",
+   "steps": [
+    {
+     "put": "me:Stitcher's Supplier"
+    },
+    {
+     "mark": [
+      "me:graveyard",
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Stitcher's Supplier"
+    },
+    {
+     "count": {
+      "me:graveyard": "+3",
+      "me:library": "-3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Armored Skaab",
+   "variation": "mill N (you)",
+   "text": "mill 4",
+   "steps": [
+    {
+     "put": "me:Armored Skaab"
+    },
+    {
+     "mark": [
+      "me:graveyard",
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Armored Skaab"
+    },
+    {
+     "count": {
+      "me:graveyard": "+4",
+      "me:library": "-4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Old Rutstein",
+   "variation": "mill N (you); cards milled this way read next",
+   "text": "mill a card; if a land card was milled this way, create a Treasure",
+   "steps": [
+    {
+     "put": "me:Old Rutstein"
+    },
+    {
+     "top": [
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Old Rutstein"
+    },
+    {
+     "count": {
+      "me:graveyard": "+1",
+      "me:Treasure Token": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mental Note",
+   "variation": "mill N (you)",
+   "text": "mill 2 then draw",
+   "steps": [
+    {
+     "mark": [
+      "me:graveyard",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Mental Note"
+    },
+    {
+     "count": {
+      "me:graveyard": "+3",
+      "me:library": "-4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Stitcher's Supplier",
+   "variation": "library smaller than N",
+   "text": "mill 3 with 2 cards in the library: both go (701.17b)",
+   "steps": [
+    {
+     "put": "me:Stitcher's Supplier"
+    },
+    {
+     "library": {
+      "me": 2
+     }
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Stitcher's Supplier"
+    },
+    {
+     "count": {
+      "me:graveyard": "+2",
+      "me:library": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thought Scour",
+   "variation": "mill N (target player)",
+   "text": "target player mills 2 (an opponent)",
+   "steps": [
+    {
+     "mark": [
+      "op:graveyard",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Thought Scour",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+2",
+      "me:library": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thought Scour",
+   "variation": "mill N (target player)",
+   "text": "target player mills 2 (yourself)",
+   "steps": [
+    {
+     "mark": [
+      "me:graveyard",
+      "op:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Thought Scour",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:graveyard": "+3",
+      "op:graveyard": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hedron Crab",
+   "variation": "mill N (target player)",
+   "text": "landfall: target player mills 3",
+   "steps": [
+    {
+     "put": "me:Hedron Crab"
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Hedron Crab",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thought Scour",
+   "variation": "mill N (target player) with Bruvac (replacement)",
+   "text": "Bruvac on your side doubles the opponent's mill: 4",
+   "steps": [
+    {
+     "put": "me:Bruvac the Grandiloquent"
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Thought Scour",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Traumatize",
+   "variation": "mill half their library",
+   "text": "half of 21, rounded down",
+   "steps": [
+    {
+     "library": {
+      "op": 21
+     }
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Traumatize",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+10",
+      "op:library": 11
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Cut Your Losses",
+   "variation": "mill half their library",
+   "text": "half of 21, rounded down",
+   "steps": [
+    {
+     "library": {
+      "op": 21
+     }
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Cut Your Losses",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+10",
+      "op:library": 11
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fleet Swallower",
+   "variation": "mill half their library",
+   "text": "half of 21, rounded up",
+   "steps": [
+    {
+     "put": "me:Fleet Swallower"
+    },
+    {
+     "library": {
+      "op": 21
+     }
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Fleet Swallower",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+11",
+      "op:library": 10
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Kitsune's Technique",
+   "variation": "mill half their library",
+   "text": "half of 21, rounded up",
+   "steps": [
+    {
+     "library": {
+      "op": 21
+     }
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Kitsune's Technique",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+11",
+      "op:library": 10
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Ruin Crab",
+   "variation": "mill N (each opponent)",
+   "text": "each opponent mills 3",
+   "steps": [
+    {
+     "put": "me:Ruin Crab"
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "op2:graveyard",
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Ruin Crab"
+    },
+    {
+     "count": {
+      "op:graveyard": "+3",
+      "op2:graveyard": "+3",
+      "me:graveyard": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Manic Scribe",
+   "variation": "mill N (each opponent)",
+   "text": "each opponent mills 3",
+   "steps": [
+    {
+     "put": "me:Manic Scribe"
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "op2:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Manic Scribe"
+    },
+    {
+     "count": {
+      "op:graveyard": "+3",
+      "op2:graveyard": "+3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Psychic Corrosion",
+   "variation": "mill N (each opponent)",
+   "text": "whenever you draw, each opponent mills 2",
+   "steps": [
+    {
+     "put": "me:Psychic Corrosion"
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "op2:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Psychic Corrosion",
+     "event": "draw"
+    },
+    {
+     "count": {
+      "op:graveyard": "+2",
+      "op2:graveyard": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Mindwrack Harpy",
+   "variation": "mill N (each player)",
+   "text": "each player mills 3",
+   "steps": [
+    {
+     "put": "me:Mindwrack Harpy"
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Mindwrack Harpy"
+    },
+    {
+     "count": {
+      "op:graveyard": "+3",
+      "me:graveyard": "+3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Shadow Kin",
+   "variation": "mill N (each player)",
+   "text": "each player mills 3",
+   "steps": [
+    {
+     "put": "me:Shadow Kin"
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "op:library",
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Shadow Kin"
+    },
+    {
+     "count": {
+      "op:graveyard": "+3",
+      "op:library": "-3",
+      "me:library": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Syr Konrad, the Grim",
+   "variation": "mill N (each player)",
+   "text": "{1}{B}: each player mills a card",
+   "steps": [
+    {
+     "put": "me:Syr Konrad, the Grim"
+    },
+    {
+     "mark": [
+      "op:library",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Syr Konrad, the Grim"
+    },
+    {
+     "count": {
+      "op:library": "-1",
+      "me:library": "-1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Balustrade Spy",
+   "variation": "reveal until a land, then into the graveyard",
+   "text": "target player reveals until a land; those cards into their graveyard",
+   "steps": [
+    {
+     "put": "me:Balustrade Spy"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Llanowar Elves",
+      "op:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Balustrade Spy",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+3"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Consuming Aberration",
+   "variation": "reveal until a land, then into the graveyard",
+   "text": "each opponent reveals until a land",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Swamp",
+      "op2:Swamp"
+     ]
+    },
+    {
+     "put": "me:Consuming Aberration"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Forest"
+     ]
+    },
+    {
+     "top": [
+      "op2:Island"
+     ]
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "op2:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Consuming Aberration"
+    },
+    {
+     "count": {
+      "op:graveyard": "+2",
+      "op2:graveyard": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Undercity Informer",
+   "variation": "reveal until a land, then into the graveyard",
+   "text": "{1}, sacrifice a creature: target player reveals until a land",
+   "steps": [
+    {
+     "put": "me:Undercity Informer"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Llanowar Elves",
+      "op:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "activate": "me:Undercity Informer",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Grisly Salvage",
+   "variation": "the looked-at rest into the graveyard",
+   "text": "reveal 5, one creature or land to hand, the rest into the graveyard",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Forest",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Grisly Salvage"
+    },
+    {
+     "count": {
+      "me:graveyard": "+5",
+      "me:hand": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Forbidden Alchemy",
+   "variation": "the looked-at rest into the graveyard",
+   "text": "look at 4, one to hand, the rest into the graveyard",
+   "steps": [
+    {
+     "mark": [
+      "me:graveyard",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Forbidden Alchemy"
+    },
+    {
+     "count": {
+      "me:graveyard": "+4",
+      "me:hand": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mulch",
+   "variation": "the looked-at rest into the graveyard",
+   "text": "reveal 4, lands to hand, the rest into the graveyard",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Mulch"
+    },
+    {
+     "count": {
+      "me:graveyard": "+3",
+      "me:hand": "+2"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Forest": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Jace, the Living Guildpact",
+   "variation": "N of the looked-at cards into the graveyard",
+   "text": "+1: look at the top two, put one of them into your graveyard",
+   "steps": [
+    {
+     "put": "me:Jace, the Living Guildpact"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Jace, the Living Guildpact",
+     "loyalty": 0,
+     "pickCard": "Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:graveyard": "+1",
+      "me:library": "-1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dune Chanter",
+   "variation": "cards milled this way, read by the next step",
+   "text": "{T}: mill 2, gain 1 life for each land milled this way",
+   "steps": [
+    {
+     "put": "me:Dune Chanter"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Dune Chanter"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Untouched by Death",
+   "variation": "cards milled this way, read by the next step",
+   "text": "+1: mill 3; if a Zombie card was milled, each opponent loses 2 and you gain 2",
+   "steps": [
+    {
+     "put": "me:Liliana, Untouched by Death"
+    },
+    {
+     "top": [
+      "me:Armored Skaab"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Liliana, Untouched by Death",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "op:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Opt",
+   "variation": "scry N (the person puts it on the bottom)",
+   "text": "scry 1, then draw",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant on the bottom": "bottom"
+     },
+     "bottom": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Preordain",
+   "variation": "scry N (the person keeps both, orders the top)",
+   "text": "scry 2, then draw",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Preordain"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant on top": "topIs"
+     },
+     "topIs": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": [],
+    "order": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Preordain",
+   "variation": "scry N (the person orders the bottom)",
+   "text": "scry 2: both to the bottom, in the chosen order",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Forest"
+     ]
+    },
+    {
+     "cast": "me:Preordain"
+    },
+    {
+     "where": {
+      "me:Forest": "hand"
+     }
+    },
+    {
+     "expect": {
+      "bottom order": "bottom"
+     },
+     "bottom": [
+      "Hill Giant",
+      "Llanowar Elves"
+     ],
+     "ordered": true
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ],
+    "order": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Temple of Epiphany",
+   "variation": "scry N (an AI seat)",
+   "text": "enters: scry 1",
+   "steps": [
+    {
+     "put": "me:Temple of Epiphany"
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Temple of Epiphany"
+    },
+    {
+     "count": {
+      "me:library": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Consider",
+   "variation": "surveil N (the person: into the graveyard)",
+   "text": "surveil 1, then draw",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Consider"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Undercity Sewers",
+   "variation": "surveil N (the person: back on top)",
+   "text": "enters: surveil 1",
+   "steps": [
+    {
+     "put": "me:Undercity Sewers"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Undercity Sewers"
+    },
+    {
+     "expect": {
+      "Hill Giant on top": "topIs"
+     },
+     "topIs": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": []
+   }
+  },
+  {
+   "card": "Notion Rain",
+   "variation": "surveil N (an AI seat)",
+   "text": "surveil 2, draw 2, lose 2 life",
+   "steps": [
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Notion Rain"
+    },
+    {
+     "count": {
+      "me:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Lazav, the Multifarious",
+   "variation": "surveil N (an AI seat)",
+   "text": "enters: surveil 1",
+   "steps": [
+    {
+     "put": "me:Lazav, the Multifarious"
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Lazav, the Multifarious"
+    },
+    {
+     "count": {
+      "me:library": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Arwen Und\u00f3miel",
+   "variation": "whenever you scry (once per scry)",
+   "text": "Opt: one +1/+1 counter",
+   "steps": [
+    {
+     "put": "me:Arwen Und\u00f3miel"
+    },
+    {
+     "cast": "me:Opt",
+     "aims": [
+      "me:Arwen Und\u00f3miel"
+     ]
+    },
+    {
+     "counters": {
+      "me:Arwen Und\u00f3miel": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Arwen Und\u00f3miel",
+   "variation": "whenever you scry: not a surveil",
+   "text": "Consider: no counter",
+   "steps": [
+    {
+     "put": "me:Arwen Und\u00f3miel"
+    },
+    {
+     "cast": "me:Consider",
+     "aims": [
+      "me:Arwen Und\u00f3miel"
+     ]
+    },
+    {
+     "counters": {
+      "me:Arwen Und\u00f3miel": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Arwen Und\u00f3miel",
+   "variation": "scry 0 does nothing and does not trigger (701.22b)",
+   "text": "Oath of Jace's upkeep scry X with no planeswalkers",
+   "steps": [
+    {
+     "put": "me:Arwen Und\u00f3miel"
+    },
+    {
+     "put": "me:Oath of Jace"
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Oath of Jace",
+     "k": 1,
+     "event": "upkeep"
+    },
+    {
+     "counters": {
+      "me:Arwen Und\u00f3miel": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "count": {
+      "me:library": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dimir Spybug",
+   "variation": "whenever you surveil (once per surveil)",
+   "text": "Consider: one counter",
+   "steps": [
+    {
+     "put": "me:Dimir Spybug"
+    },
+    {
+     "cast": "me:Consider"
+    },
+    {
+     "counters": {
+      "me:Dimir Spybug": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dimir Spybug",
+   "variation": "whenever you surveil: not a scry",
+   "text": "Opt: no counter",
+   "steps": [
+    {
+     "put": "me:Dimir Spybug"
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "counters": {
+      "me:Dimir Spybug": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mirko, Obsessive Theorist",
+   "variation": "whenever you surveil (once per surveil)",
+   "text": "Notion Rain (surveil 2): one counter",
+   "steps": [
+    {
+     "put": "me:Mirko, Obsessive Theorist"
+    },
+    {
+     "cast": "me:Notion Rain"
+    },
+    {
+     "counters": {
+      "me:Mirko, Obsessive Theorist": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sidisi, Brood Tyrant",
+   "variation": "one or more creature cards into your graveyard from your library: once per action",
+   "text": "Stitcher's Supplier mills two creatures: one Zombie",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "put": "me:Sidisi, Brood Tyrant"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 0
+     }
+    },
+    {
+     "put": "me:Stitcher's Supplier"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Mountain"
+     ]
+    },
+    {
+     "fire": "me:Stitcher's Supplier"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sidisi, Brood Tyrant",
+   "variation": "one or more ... from your library: a surveil is heard",
+   "text": "Notion Rain surveils two creatures away: one Zombie",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "put": "me:Sidisi, Brood Tyrant"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Notion Rain"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Colossal Grave-Reaver",
+   "variation": "one or more creature cards into your graveyard from your library: once per action",
+   "text": "Stitcher's Supplier: one of them returns",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "put": "me:Colossal Grave-Reaver"
+    },
+    {
+     "put": "me:Stitcher's Supplier"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Mountain"
+     ]
+    },
+    {
+     "fire": "me:Stitcher's Supplier"
+    },
+    {
+     "expect": {
+      "exactly one of them returned": "oneBack"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Unshakable Tail",
+   "variation": "one or more creature cards into your graveyard from your library: once per action",
+   "text": "Stitcher's Supplier mills two creatures: one token",
+   "steps": [
+    {
+     "top": [
+      "me:Forest"
+     ]
+    },
+    {
+     "put": "me:Unshakable Tail"
+    },
+    {
+     "put": "me:Stitcher's Supplier"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Mountain"
+     ]
+    },
+    {
+     "fire": "me:Stitcher's Supplier"
+    },
+    {
+     "expect": {
+      "one token made": "oneToken"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

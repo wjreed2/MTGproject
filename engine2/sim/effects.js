@@ -1751,44 +1751,112 @@ function discardNow(g, e, ctx, rd) {
   return all.length > 0;
 }
 
+/** A spell's printed lines that carry a verb (its keyword lines left out): the words a copied effect is read from again. */
+function srcLines(ctx, re) { return String((ctx.src && ctx.src.def.text) || '').split('\n').filter(l => re.test(l)).join(' '); }
+const RML = require('./read/mill');   // P46: mill wordings read once (e.rd)
+/** The game a library card belongs to (an opponent's revealed card is moved by its owner's game). */
+function libGame(g, o) { for (const h of (g.table ? g.table.games : [g])) if (h.you.library.includes(o)) return h; return null; }
+/** The seats an effect names (read/draw.js's vocabulary; the target chosen as it went on the stack, ctx.tpNow). */
+function millSeats(g, e, ctx, rd) {
+  const tp = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
+  if ((rd.who === 'target_player' || rd.who === 'target_opponent') && tp) return tp.self ? (g.eliminated ? [] : [g]) : tp.opp && !tp.opp.dead ? [tp.opp] : [];
+  if (rd.who === 'target_player' && !g.table) return [g];
+  return drawSeats(g, e, ctx, rd);
+}
+/**
+ * Mill (701.17, P46): every decision is read once by read/mill.js (e.rd); this reads fields only. A player mills N: the top N
+ * cards of their library into their graveyard, as one event (Game#mill; fewer when the library is smaller, 701.17b; none
+ * and no event for 0). ctx.milled / ctx.milledBy / ctx.amount keep what went ("cards milled this way", "that many").
+ */
+function millOp(g, e, ctx) {
+  const rd = e.rd || RML.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
+  if (!rd) return false;
+  if (rd.unread) return skip(g, ctx, 'mill not read: ' + rd.unread);
+  if (ctx.announcing || rd.form === 'replace') return false;     // (a replacement: Game#mill applies def.rdMillRep)
+  const ask = (h, text) => !(h.pilot && h.pilot.chooseMay) || ctx.mayAsked === e || !!h.pilot.chooseMay(h, ctx, text);
+  if (rd.form === 'mill') {
+    const seats = millSeats(g, e, ctx, rd);
+    if (!seats) return skip(g, ctx, 'mill: who mills, ' + rd.who);
+    const all = [], by = new Map();
+    for (const s of seats) {
+      const h = seatGame(g, s);
+      const libN = h ? h.you.library.length : (s.library || 0);
+      let n = rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || rd.words));
+      n = Math.max(0, n);
+      if (!n) { by.set(s, []); continue; }
+      if (rd.may && !ask(rd.chooser === 'self' ? g : (h || g), rd.words)) { by.set(s, []); continue; }
+      if (!h) { s.library = Math.max(0, (s.library || 0) - n); g.checkOpp(s); continue; }
+      const got = h.mill(n);
+      if (h !== g || seats.length > 1) g.note(`    ${h.name} mills ${got.length}`);
+      by.set(s, got); all.push(...got);
+      if (h !== g) g.checkOpp(s);
+    }
+    ctx.milled = all; ctx.milledBy = by; ctx.amount = all.length;
+    ctx.amountBy = new Map([...by].map(([s, xs]) => [s, xs.length]));
+    return all.length > 0;
+  }
+  if (rd.form === 'until') {
+    // the reveal beside it turned the cards over (ctx.revealed); a reveal the data left to the mill (read/reveal.js 'by'): here
+    let cards = ctx.revealed ? ctx.revealed.filter(o => o.zone === 'library') : null;
+    if (!cards) {
+      cards = [];
+      for (const s of millSeats(g, e, ctx, rd) || []) {
+        const h = seatGame(g, s); if (!h) continue;
+        const lib = h.you.library, at = lib.findIndex(c => c.def.isLand), k = at < 0 ? lib.length : at + 1;
+        const xs = lib.slice(0, k); if (xs.length) h.revealed(xs, 'library'); cards.push(...xs);
+      }
+    }
+    return toGraveyards(g, cards, ctx);
+  }
+  if (rd.form === 'looked') {
+    const looked = (ctx.revealed || []).filter(o => o.zone === 'library');
+    let cards = looked;
+    if (rd.which === 'it') cards = ctx.revealHit && looked.includes(ctx.revealHit) ? [ctx.revealHit] : looked.length === 1 ? looked : [];
+    if (rd.which === 'pick') {
+      const n = Math.min(rd.n, looked.length), h = looked.length ? libGame(g, looked[0]) || g : g;
+      let picks = n && h.pilot.chooseCards ? h.pilot.chooseCards(h, looked, n, 'graveyard', 'Choose ' + n + ' to put into the graveyard') || [] : looked.slice(0, n);
+      picks = [...new Set(picks)].filter(o => looked.includes(o)).slice(0, n);
+      for (const o of looked) if (picks.length < n && !picks.includes(o)) picks.push(o);
+      cards = picks;
+    }
+    if (rd.which === 'keep') {
+      const n = Math.min(rd.n, looked.length), h = looked.length ? libGame(g, looked[0]) || g : g;
+      let keep = n && g.pilot.chooseCards ? g.pilot.chooseCards(g, looked, n, 'library', 'Choose ' + n + ' to put back') || [] : looked.slice(0, n);
+      keep = [...new Set(keep)].filter(o => looked.includes(o)).slice(0, n);
+      for (const o of looked) if (keep.length < n && !keep.includes(o)) keep.push(o);
+      cards = looked.filter(o => !keep.includes(o)); void h;
+    }
+    if (!cards.length) { if (rd.which !== 'pick') ctx.revealed = null; return false; }
+    if (rd.may && !ask(g, rd.words)) return false;
+    const r = toGraveyards(g, cards, ctx);
+    ctx.revealed = rd.which === 'pick' ? looked.filter(o => !cards.includes(o) && o.zone === 'library') : null;
+    return r;
+  }
+  if (rd.form === 'exiled') {
+    // Valakut Exploration: the cards its own exile marked, wherever they are exiled; "that much" is how many went (ctx.amount)
+    let n = 0;
+    for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
+    ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
+    return n > 0;
+  }
+  return skip(g, ctx, 'mill: form ' + rd.form);
+}
+/** Cards from libraries into their owners' graveyards (not a mill: no "mills" trigger, 701.17a). ctx.milled keeps them. */
+function toGraveyards(g, cards, ctx) {
+  const done = [];
+  const bs = new Map();
+  for (const o of cards) { const h = libGame(g, o); if (!h) continue; if (!bs.has(h)) bs.set(h, { events: [] }); const wb = h._gyBatch; h._gyBatch = bs.get(h); try { h.move(o, 'graveyard'); } finally { h._gyBatch = wb; } done.push(o); }
+  if (done.length) g.note(`    ${done.length} card${done.length === 1 ? '' : 's'} into the graveyard`);
+  for (const h of new Set(done.map(o => o.home || null).filter(Boolean))) if (h !== g && h.flush) h.flush();
+  ctx.milled = done; ctx.amount = done.length;
+  return done.length > 0;
+}
 const PUMP = require('./read/pump');
 const OPS = {
   draw(g, e, ctx) { return drawOp(g, e, ctx); },
   discard(g, e, ctx) { return discardOp(g, e, ctx); },
-  mill(g, e, ctx) {
-    // "Target player mills": the pilot points it at an opponent.
-    const s = e.target && e.target.who === 'target_player' ? 'opp1' : side(e, ctx, 'you');
-    // "Each opponent reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard" (Consuming Aberration).
-    if (e.n && /^until they reveal a land card$/i.test(String(e.n.formula || '').trim()) && g.table) {
-      if (ctx.announcing) return false;
-      let total = 0;
-      for (const o of oppsFor(g, s === 'you' ? 'opp1' : s)) {
-        const h = o.game; if (!h) continue;
-        const lib = h.you.library, at = lib.findIndex(c => c.def.isLand), k = at < 0 ? lib.length : at + 1;
-        for (const c of lib.slice(0, k)) h.move(c, 'graveyard');
-        if (k) g.note(`    ${h.name} turns over ${k} card${k > 1 ? 's' : ''} into the graveyard`);
-        total += k; g.checkOpp(o);
-      }
-      ctx.revealed = null;
-      return total > 0;
-    }
-    if (ctx.revealed && FROM_REVEALED.test(e.text || '') || (ctx.revealed && e.n && e.n.kind === 'variable')) {
-      const rest = ctx.revealed.filter(o => o.zone === 'library');
-      for (const o of rest) g.move(o, 'graveyard');
-      ctx.revealed = null;
-      return rest.length > 0;
-    }
-    if (e.n && e.n.kind === 'variable' && /half (their|that player'?s|his or her) library/i.test(e.n.formula || '')) {
-      const up = /rounded up/i.test(e.n.formula);
-      for (const o of oppsFor(g, s === 'you' ? 'opp1' : s)) { o.library -= up ? Math.ceil(o.library / 2) : Math.floor(o.library / 2); g.checkOpp(o); }
-      return true;
-    }
-    const n = F.quantity(g, e.n, ctx, 1);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    if (s === 'you' || s === 'all') { const was = new Set(g.you.graveyard); g.mill(n); ctx.milled = g.you.graveyard.filter(o => !was.has(o)); }
-    for (const o of oppsFor(g, s)) { if (n > 0 && !ctx.announcing) g.note(`    ${o.game ? o.game.name : 'opponent'} mills ${n}`); if (o.game && !ctx.announcing) o.game.mill(n); else o.library -= n; g.checkOpp(o); }
-    return n > 0;
-  },
+  mill(g, e, ctx) { return millOp(g, e, ctx); },
   /** Damage an effect deals (P6): read/damage.js has read the words into e.rd; this reads only those fields (dealDamage). */
   damage(g, e, ctx) { return dealDamage(g, e, ctx); },
   /** An Incubator token transformed: a 0/0 Phyrexian artifact creature with its counters. */
@@ -3409,7 +3477,7 @@ const OPS = {
    * only what they have; "if you do" reads whether it was paid); 'move' / 'move_any' are the first half of a move.
    */
   remove_counter(g, e, ctx) {
-    const rd = e.rd || RRC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+    const rd = e.rd || RRC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'remove counters: ' + rd.unread);
     if (rd.form === 'by') return false;
     if (rd.form === 'move') return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
@@ -3614,7 +3682,7 @@ const OPS = {
    * the instruction, the shuffle and "searches" triggers still apply). Picks from cards just looked at are rd.form 'among'.
    */
   search_library(g, e, ctx) {
-    const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+    const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
     if (rd.form === 'replace' || ctx.announcing) return false;
@@ -6148,7 +6216,7 @@ function peek(g, e, ctx) {
  */
 function scryCards(g, n, away) {
   const cards = g.you.library.slice(0, n);
-  if (!cards.length) return;
+  if (!cards.length) return { top: [], gone: [] };
   const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
   const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
   const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));
@@ -6157,17 +6225,40 @@ function scryCards(g, n, away) {
   const lib = g.you.library;
   for (const o of cards) lib.splice(lib.indexOf(o), 1);
   lib.unshift(...top, ...gone);
-  for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); }
+  const wasB = g._gyBatch; g._gyBatch = { events: [] };     // one event: "whenever one or more cards are put into your graveyard from your library" hears it once
+  try { for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); } } finally { g._gyBatch = wasB; }
   if (g.opts.trace) g.note(`    ${away === 'graveyard' ? 'surveil' : 'scry'} ${cards.length}: ${top.length} on top${gone.length ? ', ' + gone.length + (away === 'graveyard' ? ' into the graveyard' : ' on the bottom') : ''}`);
   g.dirty();
+  return { top, gone };
 }
+const RSC = require('./read/scry');   // P46: scry / surveil wordings read once (e.rd)
+/**
+ * Scry / surveil (701.22, 701.25; P46): read/scry.js has read who, how many and "may" into e.rd; this reads fields only. Each
+ * such player looks at the top N of their own library and decides (their pilot; the person is asked). Scry 0 / surveil 0 is
+ * no event (701.22b, 701.25b): nothing happens and "whenever you scry / surveil" does not trigger. A smaller library: the
+ * cards there are. Each player's action is one event (one 'scry_or_surveil' emit, `kind` 'scry' | 'surveil', `bottom` /
+ * `gone` how many went away).
+ */
 function scryLike(g, e, ctx, away) {
-  if (side(e, ctx, 'you') !== 'you') return false;
-  const n = F.quantity(g, e.n, ctx, 1);
-  if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'scry amount');
-  scryCards(g, n, away);
-  g.emit('scry_or_surveil');
-  return true;
+  const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
+  if (!rd) return false;
+  if (rd.unread) return skip(g, ctx, e.op + ' not read: ' + rd.unread);
+  if (ctx.announcing) return false;
+  const seats = millSeats(g, e, ctx, rd);
+  if (!seats) return skip(g, ctx, e.op + ': who, ' + rd.who);
+  let any = false;
+  for (const s of seats) {
+    const h = seatGame(g, s); if (!h) continue;
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, e.op + ' amount: ' + ((e.n && e.n.formula) || rd.words));
+    if (n <= 0) continue;                                                     // scry 0: no scry event (701.22b)
+    if (rd.may && h.pilot && h.pilot.chooseMay && ctx.mayAsked !== e && !h.pilot.chooseMay(h, ctx, (h === g ? '' : h.name + ': ') + rd.words)) continue;
+    const r = scryCards(h, n, away);
+    h.emit('scry_or_surveil', { kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length });
+    if (h !== g && h.flush) h.flush();
+    any = true;
+  }
+  return any;
 }
 
 /**
@@ -6800,7 +6891,7 @@ function gyReturn(g, e, ctx) {
   if (rd.form === 'aura') pool = ctx.src && ctx.src.enchantsCard ? (ctx.src.enchantsCard.zone === 'graveyard' ? [ctx.src.enchantsCard] : []) : [].concat(...seats.map(h => h.you.graveyard));
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
-  if (rd.milled) pool = pool.filter(o => (ctx.milled || []).includes(o));
+  if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
   const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
@@ -8765,29 +8856,6 @@ function graveyardReady(g, list, ctx, min) {
 // P45: a pick of a kind from the looked-at cards filed as draw / bounce (read/reveal.js destinations: e.rdLook).
 for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) { if (e.rdLook && !ctx.announcing) return pickLooked(g, e, e.rdLook, ctx); return f0.call(this, g, e, ctx); }; }
 
-// After "reveal … until you reveal a … card" (peek): "put that card into your hand" and "all other cards revealed this way
-// into your graveyard" (Hermit Druid).
-{ const mill0 = OPS.mill;
-  OPS.mill = function (g, e, ctx) {
-    if (ctx.revealed && /^all other cards revealed this way$|^the rest$/i.test(String((e.n && e.n.formula) || '').trim())) {
-      if (ctx.announcing) return false;
-      const rest = ctx.revealed.filter(o => o.zone === 'library'); ctx.revealed = null;
-      for (const o of rest) g.move(o, 'graveyard');
-      if (rest.length) g.note(`    ${rest.length} other revealed card${rest.length === 1 ? '' : 's'} into the graveyard`);
-      return rest.length > 0;
-    }
-    // "…if there are cards exiled with this enchantment, put them into their owner's graveyard, then this enchantment deals
-    // that much damage to each opponent" (Valakut Exploration): the cards its own exile marked, wherever they are exiled;
-    // "that much" is how many went (ctx.amount).
-    if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/i.test(String(e.text || '').trim()) && /\bexiled with (?:this \w+|~)\b/i.test(String(ctx.abilityText || ''))) {
-      if (ctx.announcing) return false;
-      let n = 0;
-      for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
-      ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
-      return n > 0;
-    }
-    return mill0.call(this, g, e, ctx);
-  }; }
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
 { const exile0 = OPS.exile;
   OPS.exile = function (g, e, ctx) {

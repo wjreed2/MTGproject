@@ -21,7 +21,9 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P39b
   'level up', 'sunburst',
   // P40b
-  'role token', 'craft'];
+  'role token', 'craft',
+  // P46: the keyword actions (SPECIAL actionKw)
+  'mill', 'scry', 'surveil'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
 
@@ -500,6 +502,33 @@ function roleKindOf(tok, words) {
   const m = ROLE_SENT.exec(String(words || ''));
   return m && /\brole\b/i.test(String(tok.types || '') + ' ' + name) ? m[1].toLowerCase() : null;
 }
+// P46: the keyword actions mill / scry / surveil. The data names the keyword on every card whose text does the action; the
+// action itself is the effect op of the same name (read/mill.js, read/scry.js). The keyword is read when every such effect
+// is read, every trigger on the action is one those readers read, and no printed line does the action some other way
+// (a granted ability in quotes, a line with no effect of its own). A line that only pays it as a cost ("{T}, Mill a card:")
+// is read/activated.js's. Reminder text naming it (dredge, a Role's reminder) is no use of it.
+function actionKw(name) {
+  const verb = name === 'mill' ? /\bmills?\b|\bmilled\b/i : name === 'scry' ? /\bscr(?:y|ies)\b/i : /\bsurveils?\b/i;
+  return (def) => {
+    const { listOf } = require('./clauses');
+    const R = name === 'mill' ? require('./mill') : require('./scry');
+    const lines = linesOf(def).filter(l => verb.test(l));
+    let n = 0;
+    for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+      const a = rec && (rec.a || rec); if (!a) continue;
+      for (const e of listOf(a.effects, [])) if (e.op === name) { const rd = e.rd || R.read(e, a, def); n++; if (!rd || rd.unread) return { unread: (rd && rd.unread) || String(e.text || a.text || name) }; }
+      if (k === 'triggers' && a.trigger && (a.trigger.event === 'mill' ? name === 'mill' : a.trigger.event === 'scry_or_surveil' && name !== 'mill')) {
+        const t = R.trigger(rec, def); if (!t || t.unread) return { unread: String(a.text || '').split(',')[0] };
+        n++;
+      }
+    }
+    if (!lines.length) return { param: null, restriction: null, cost: null, n };
+    const loose = lines.filter(l => /"/.test(l) || (!n && !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));
+    if (loose.length) return { unread: loose[0] };
+    return { param: null, restriction: null, cost: null, n };
+  };
+}
+SPECIAL.mill = actionKw('mill'); SPECIAL.scry = actionKw('scry'); SPECIAL.surveil = actionKw('surveil');
 SPECIAL['role token'] = (def, lines) => {
   const roles = [];
   for (const l of lines) for (const s of l.split(/(?<=[.!])\s+/)) {
