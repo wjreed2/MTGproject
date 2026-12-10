@@ -501,7 +501,8 @@ function castOptions(def, entry) {
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./read/pump').parse(def);          // P2: what each "gets +N/+N" says (e.rd), read once
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
-  require('./read/trigger_etb').parse(def);    // P12: when each enters trigger fires (who, what, how many, from where), read once
+  require('./read/trigger_etb').parse(def);
+  require('./read/trigger_cast_spell').parse(def);   // P29: when each cast trigger fires (who cast what, from where, which spell of the turn), read once    // P12: when each enters trigger fires (who, what, how many, from where), read once
   // "Creatures attacking your opponents and/or planeswalkers they control get +2/+0" (Roar of Resistance): every such creature,
   // not one target (the data files no "all" for it).
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) (function walk(es) { for (const e of es || []) {

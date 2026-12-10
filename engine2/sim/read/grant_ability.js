@@ -193,7 +193,7 @@ function staticOf(a, e, def) {
   {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin
-    if (/if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'spell_trigger_extra' };   // Veyran
+    { const x = require('./trigger_cast_spell').extraOf(ct); if (x) return x; }   // Veyran (P29: read/trigger_cast_spell.js)
     // "If a triggered ability of a Shaman or another Wizard you control / equipped creature / a creature you control with
     // power 2 or less triggers, that ability triggers an additional time" (Harmonic Prodigy, Wizard's Staff, Delney).
     const sm = /if a triggered ability of (.+?) triggers, that ability triggers an additional time/.exec(lc(a.text) + ' ' + lc(e.text));

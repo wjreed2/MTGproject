@@ -22,6 +22,10 @@ console.log('card lock');
     restrictions: [{ kind: 'enters_tapped', text: 'This creature enters tapped.' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
   check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:cost:additional,words:modal,words:static', ps);
+  // P29: a cast trigger whose head the reader leaves unread gives the card words:trigger:cast_spell; a read one does not
+  { const cs = (text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: 'cast_spell' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+    check('a read cast trigger: trigger:cast_spell only', cs('Whenever you cast a noncreature spell, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you cast a noncreature spell, draw a card.'));
+    check('an unread cast trigger head adds words:trigger:cast_spell', cs('Whenever you expend 4, draw a card.') === 'draw,trigger:cast_spell,words:trigger:cast_spell', cs('Whenever you expend 4, draw a card.')); }
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
   check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');

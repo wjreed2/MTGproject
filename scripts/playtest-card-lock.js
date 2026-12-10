@@ -108,6 +108,8 @@ function partsOf(def) {
       out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
       // P12: an enters trigger whose head read/trigger_etb.js leaves unread is never verified by "trigger:etb".
       if (a.trigger && a.trigger.event === 'etb' && require('../engine2/sim/read/trigger_etb').read({ a }, def).unread) out.add('words:trigger:etb');
+      // P29: a cast trigger whose head read/trigger_cast_spell.js leaves unread is never verified by "trigger:cast_spell".
+      if (a.trigger && a.trigger.event === 'cast_spell' && require('../engine2/sim/read/trigger_cast_spell').read({ a }, def).unread) out.add('words:trigger:cast_spell');
     }
     else if (a.kind === 'activated') {
       out.add('activated');
