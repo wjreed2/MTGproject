@@ -1,0 +1,179 @@
+'use strict';
+// Reader for the parts copy_permanent and clone (P25b, 10 Dec): every wording decision about copying a permanent (707) is
+// made here, once, when the card is loaded. The data files the same sentences under either op, so both read the same way
+// (read/clone.js re-exports this). effects.js OPS.copy_permanent / OPS.clone, read/replacement.js (the "enter as a copy"
+// replacement) and Game#_entered read only the fields written under `e.rd`:
+//
+//   form   'enter'     "You may have this creature enter as a copy of <what>[, except …]" / "As this enters, you may have it
+//                      become a copy of <what> [until end of turn]": a replacement (614.1c); the choice is made as it enters
+//                      (Game#_entered), not a target, so hexproof does not stop it
+//          'token'     "create a token that's a copy of <what>[, except …]": tokens with the copiable values (707.2) of the
+//                      object `copy.of` names (create_token's copy reading, read/create_token.js: of, except, leave, eachOpp)
+//          'populate'  populate (701.36a): a copy of a creature token you control; `n` times
+//          'each'      "For each <type> you control, create a token that's a copy of it" (Saheeli, the Gifted): `each`
+//                      { type, non }, `haste` (those tokens gain haste), `leave` (exiled at the next end step)
+//          'one_of_them' "create a token that's a copy of one of them" (Twilight Diviner): one of the permanents that entered
+//                      together with the one the trigger is about and meet its head
+//   (form 'enter')
+//   whose  'you' | 'opp' | 'any'   whose permanents it may copy
+//   tapped it enters tapped (Callidus Assassin)
+//   untilEot it is a copy only until end of turn (Cursed Mirror)
+//   except { notLegendary, pt [p, t] (Quicksilver Gargantuan), addSubs, addTypes, kw [keywords], abilities (quoted: the copier's def.cloneGrants when copies.js took them off the card, else built from the words), counters
+//          {kind: n} with `when` 'creature'|'planeswalker' (Spark Double), vehicleCrew }
+//   (form 'token')
+//   copy, tapped, attacking (create_token's fields); who: 'controller' (the copied permanent's controller creates it)
+//   unread the words, when not understood: the handler records a gap (Game#skip) and does nothing, never a guess
+//
+// parse(def) is called from cards.js; read(e, a, def) is also called lazily (the lock, handlers for effects built at run time).
+
+const CT = require('./create_token');
+const norm = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+const lc = s => norm(s).toLowerCase();
+const OPS = new Set(['copy_permanent', 'clone']);
+const NUM = { once: 1, twice: 2, two: 2, three: 3, four: 4, five: 5 };
+const TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'equipment', 'vehicle', 'aura']);
+
+/** The "enter as a copy" sentence of a replacement → the enter reading, or { unread }. */
+function enterOf(text, def) {
+  let s = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  s = s.replace(/^[a-z' ]+ — /, '');                                       // an ability word (Callidus Assassin's "Polymorphine —")
+  const rd = { form: 'enter' };
+  let m = /^(?:you may have )?(?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters?( tapped)? as a copy of (.+)$/.exec(s.replace(/^you may have /, ''))
+    || /^as (?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters(?: the battlefield)?, you may have it become a copy of (.+)$/.exec(s);
+  if (!m) return { form: 'enter', unread: 'enter as a copy: ' + s.slice(0, 100) };
+  let tail = m.length === 3 ? m[2] : m[1];
+  if (m.length === 3 && m[1]) rd.tapped = true;
+  if (/^as /.test(s)) { const u = /^(.+?) until end of turn(.*)$/.exec(tail); if (u) { rd.untilEot = true; tail = u[1] + u[2]; } }
+  const ex = /^(.+?),? except (.+)$/.exec(tail);
+  const what = ex ? ex[1] : tail;
+  // what it may copy: "any creature on the battlefield", "a creature you control", "a creature an opponent controls",
+  // "an artifact or creature you control", "any artifact or enchantment on the battlefield"
+  const w = /^(?:a|an|any) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(what);
+  if (!w || !w[2].split(/, or |, | or /).every(x => TYPES.has(x))) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
+  const ts = w[2].split(/, or |, | or /), CARD = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker'];
+  rd.filter = ts.includes('permanent') ? { types: ['permanent'] } : Object.assign({ types: ts.filter(x => CARD.includes(x)) }, ts.some(x => !CARD.includes(x)) ? { sub: ts.filter(x => !CARD.includes(x)).map(x => x.charAt(0).toUpperCase() + x.slice(1)) } : {});
+  if (!rd.filter.types.length) delete rd.filter.types;
+  if (w[1]) rd.non = w[1].trim().split(' ').map(x => x.slice(3));               // "any nonland permanent" (Clever Impersonator)
+  rd.whose = w[3] === 'you control' ? 'you' : w[3] === 'an opponent controls' ? 'opp' : 'any';
+  if (ex) {
+    const e = exceptEnter(ex[2], def);
+    if (e.unread) return Object.assign(rd, { unread: e.unread });
+    rd.except = e;
+  }
+  return rd;
+}
+
+/** "except …" of a clone (707.9b) → fields Game#_entered applies, or { unread }. */
+function exceptEnter(x, def) {
+  let t = x.trim();
+  const out = {};
+  // Imposter Mech: "it's a Vehicle artifact with crew 3 and it loses all other card types"
+  { const v = /^it'?s a vehicle artifact with crew (\d+) and it loses all other card types(?:\. \(.*)?$/.exec(t); if (v) { out.vehicleCrew = +v[1]; return out; } }
+  // Spark Double: "it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty
+  // counter on it if it's a planeswalker, and it isn't legendary"
+  t = t.replace(/(?:^|,? (?:and )?)it enters with an additional ([+\-\d/a-z]+) counter on it if it'?s an? (creature|planeswalker)/g, (_, k, when) => { (out.counters = out.counters || []).push({ kind: k, when }); return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
+  if (!t) return out;
+  // "it has "…"": the quoted ability is the copy's (copies.js took it off the card as def.cloneGrants)
+  const r = CT.exceptOf(t);
+  if (r.unread) return r;
+  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
+  return Object.assign(out, r);
+}
+
+function read(e, a, def, where, ptext, prev, effs) {
+  if (!e || !OPS.has(e.op)) return null;
+  const text = norm(e.text), at = norm(a && a.text);
+  const key = e.op + '|' + text + '|' + at.length + '|' + ((e.target && e.target.who) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = e.rd = { key, form: null };
+  const t = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:then |and )/, '').replace(/\.$/, '');
+  const aw = lc(at).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const unread = w => { rd.unread = String(w).slice(0, 140); return rd; };
+  where = where || (a && a.kind === 'replacement' ? 'replacement' : a && a.kind === 'triggered' ? 'triggered' : a ? a.kind : '');
+  // ── "enter as a copy of" (a replacement, 614.1c) ──
+  if ((a && a.kind === 'replacement') && /\benters? (?:tapped )?as a copy of\b|\bas [^,]+ enters[^,]*, you may have it become a copy of\b/.test(aw)) {
+    const line = String(a.text || '').split('\n').find(l => /\benters? (?:tapped )?as a copy of\b|you may have it become a copy of\b/i.test(l)) || a.text;
+    const r = enterOf(line, def);
+    Object.assign(rd, r, { key });
+    return rd;
+  }
+  if (/\benters? (?:tapped )?as a copy of\b/.test(t || aw)) return unread('enter as a copy (not a replacement of this card): ' + (t || aw));
+  // ── populate (701.36a) ──
+  { const p = /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|n times))?\b/.exec(t) || (!t && /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times))?\.?$/.exec(aw)) || (String(e.keyword || '').toLowerCase() === 'populate' ? [] : null);
+    if (p) {
+      rd.form = 'populate';
+      const k = p[1] ? p[1].replace(/ times$/, '') : null;
+      rd.n = k == null ? 1 : /^\d+$/.test(k) ? +k : NUM[k] || null;
+      if (rd.n == null) return unread('populate: ' + t);
+      return rd;
+    } }
+  // ── "becomes a copy of" (707.2 on an existing permanent): not read yet (a tail) ──
+  if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
+  // ── a spell copy is copy_spell's ──
+  if (/^copy target [a-z ]*spell\b|^(?:and )?copy it$/.test(t)) return unread('copies a spell: ' + t);
+  // ── Saheeli's ultimate: "For each artifact you control, create a token that's a copy of it. Those tokens gain haste. Exile
+  //    those tokens at the beginning of the next end step." / Parallel Evolution: "For each creature token on the battlefield, its
+  //    controller creates a token that's a copy of that creature." (the data files these as a repeat_for_each around this) ──
+  { const FE = /\bfor each (non[a-z]+ )?([a-z]+) you control, create a token that'?s a copy of it\b/, PE = /\bfor each creature token on the battlefield, its controller creates a token that'?s a copy of that creature\b/;
+    const sw = FE.test(t) || PE.test(t) ? t : aw;                          // the effect's own words, else the ability's
+    const fe = FE.exec(sw), pe = PE.exec(sw);
+    if (fe || pe) {
+      rd.form = 'each';
+      rd.each = fe ? { type: fe[2], non: fe[1] ? fe[1].trim().slice(3) : null } : { type: 'creature', token: true, all: true, byController: true };
+      const m = fe || pe;
+      const rest = sw.slice(sw.indexOf(m[0]) + m[0].length).replace(/^\.\s*/, '');
+      // what follows the copy in the sentence is done here
+      let left = rest;
+      if (/^those tokens gain haste\.?\s*/.test(left)) { rd.haste = true;   /* the data's grant_keyword on "those tokens" gives nothing (no referent): the copy does it */ left = left.replace(/^those tokens gain haste\.?\s*/, ''); }
+      if (/^exile those tokens at the beginning of the next end step\.?\s*/.test(left)) { rd.leave = { act: 'exile', when: 'end' };   /* the data's exile effect with only a condition does nothing at the end step (create_token's lesson): the copy does it */ left = left.replace(/^exile those tokens at the beginning of the next end step\.?\s*/, ''); }
+      if (left.trim()) return unread('for each … copy: ' + left);
+      return rd;
+    } }
+  // ── "a copy of one of them" (Twilight Diviner) ──
+  if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
+  // ── a token copy: create_token's copy reading ──
+  if (/\btokens? (?:that'?s|that are|which is) (?:a |an )?(?:tapped (?:and attacking )?)?cop(?:y|ies) of\b|\btoken cop(?:y|ies)\b|\bcopy of (?:it|that|this)\b/.test(t || aw) || (!t && /\bcreates? .*\bcop(?:y|ies)\b/.test(aw))) {
+    const sh = Object.assign({}, e, { op: 'create_token' });
+    delete sh.rd;
+    let r = null;
+    try { r = CT.read(sh, a, def, where, ptext, prev, (effs || []).map(x => (x === e ? sh : x))); } catch (err) { return unread('token copy: ' + err.message); }
+    if (!r) return unread('token copy: ' + (t || aw));
+    if (r.form === 'populate') { rd.form = 'populate'; rd.n = 1; return rd; }
+    if (r.unread) return unread(r.unread);
+    if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
+    rd.form = 'token'; rd.copy = r.copy; rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
+    if (/\btapped and attacking\b/.test(t) && !rd.attacking) { rd.tapped = true; rd.attacking = 'src'; }
+    // who creates them
+    if (/^its controller creates\b/.test(t)) rd.who = 'controller';
+    else if (/^(?:each opponent|target opponent|target player|each player|each of your teammates|each friend|you may have target player)\b/.test(t) && !['each_opponent', 'target_opponent', 'target_player', 'each_player'].includes(e.target && e.target.who)) return unread('who creates the copy: ' + t);
+    else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t)) return unread('who creates the copy: ' + t);
+    // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
+    if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
+    if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);
+    if (/\bup to (?:\w+) target\b|\bn of (?:them|those)\b|^choose\b|\binstead\b|\bthat many\b|\bwhere n is\b/.test(t)) return unread('token copy: ' + t);
+    return rd;
+  }
+  return unread('copy: ' + (t || aw || '(no words)'));
+}
+
+function walk(effs, a, def, where, ptext) {
+  let prev = null;
+  for (const e of effs || []) {
+    if (!e) continue;
+    if (OPS.has(e.op)) read(e, a, def, where, ptext, prev, effs);
+    prev = e;
+    const pt = e.text || ptext;
+    walk(e.sub, a, def, where, pt); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
+  }
+}
+
+function parse(def) {
+  const W = { activated: 'activated', triggers: 'triggered', statics: 'static', replacements: 'replacement', gyAbilities: 'activated', handAbilities: 'activated', loyaltyAbilities: 'activated', manaAbilities: 'activated' };
+  for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def, W[k]); }
+}
+
+/** The reading of an effect (lazily, for effects made at run time). */
+function of(e, a, def) { return (e.rd && e.rd.form !== undefined && e.rd.key && e.rd.key.startsWith(e.op + '|')) ? e.rd : read(e, a, def); }
+
+module.exports = { parse, read, of, enterOf };

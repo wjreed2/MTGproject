@@ -11,7 +11,7 @@ const norm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').repla
 
 function parse(def) {
   def.cloneGrants = null;
-  const rp = (def.replacements || []).find(r => /\b(?:enter|become) as a copy of\b[^"]*\bexcept it has "/i.test(String(r.a.text || '')) || /\benter as a copy of\b[^"]*\bexcept it has "/i.test(String(r.a.text || '')));
+  const rp = (def.replacements || []).find(r => /\b(?:enter|become) (?:tapped )?as a copy of\b[^"]*\bexcept\b[^"]*\bit has "/i.test(String(r.a.text || '')));   // (P25b: "except it's an Illusion … and it has "…"", Phantasmal Image)
   if (!rp) return;
   const quoted = [...String(rp.a.text).matchAll(/"([^"]+)"/g)].map(m => m[1]);
   if (!quoted.length) return;
