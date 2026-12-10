@@ -50,6 +50,12 @@ function readWords(s, def, a) {
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // "attach that Equipment to target creature you control" (Hammer of Nazahn): the trigger's Equipment
   if ((m = /^attach that equipment to target creature( you control)?$/.exec(s))) return { form: 'target', wearer: 'evt', whose: m[1] ? 'you' : 'any', kind: 'creature', quals: [], upTo: false, may };
+  // "attach [up to one] target Equipment you control to [up to one] target creature you control" (Brass Squire, Kor
+  // Outfitter, Blacksmith's Talent): two targets, the Equipment and the creature (form 'equip_to')
+  if ((m = /^attach (up to one )?target equipment you control to (up to one )?target creature( you control)?$/.exec(s))) return { form: 'equip_to', upToW: !!m[1], upTo: !!m[2], whose: m[3] ? 'you' : 'any', may };
+  // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
+  // the ability made or named (form 'eq_to_host')
+  if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };
   // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"
