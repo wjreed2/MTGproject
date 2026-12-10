@@ -462,6 +462,8 @@ function castOptions(def, entry) {
   require('./read/lose_game').parse(def);         // P26e: who loses the game (e.rd)
   require('./read/cant_lose').parse(def);         // P26e: who can't lose / can't win the game (e.rd)
   require('./read/win_game').parse(def);          // P26e: who wins the game (e.rd)
+  require('./read/venture').parse(def);           // P26f: venture into the dungeon / Undercity (e.rd; def.rdRoomTwice, def.rdDungeonPayoff)
+  require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)

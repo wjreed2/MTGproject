@@ -1938,6 +1938,8 @@ class Game {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
     { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
+    if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
+    if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
     this.stateTriggers();
   }
   /**
@@ -5774,6 +5776,37 @@ class Game {
     if (this.table) for (const h of this.table.games) if (h !== this) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.note(`    ${x.def.name} phases out with ${x.attachedTo.def.name}`); h.phaseOut(x, true); x.phasedWith = this; }
     return all.length > 0;
   }
+  /**
+   * P26f: the phasing event of this player's untap step (702.26a, 502.1): all phased-out permanents that phased out under this
+   * player's control phase in (what phased out with them comes back with them, 702.26g: Game#phaseIn) while the permanents
+   * with phasing (`phasing`, listed before) phase out. One that phased out "until <source> leaves the battlefield" waits for
+   * that (Game#phaseInLeft). Control that ended while it was phased out (702.26f) gives it back as it phases in.
+   */
+  untapPhasing(phasing) {
+    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield') || (o.attachedTo && o.attachedTo.zone === 'phased');
+    for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && !waits(o)) this.phaseIn(o);
+    if (phasing.length) this.phaseOutWith(phasing);
+  }
+  /** One of this player's phased-out permanents phases in (702.26c): back as it was, with no enters-triggers; what phased out with it comes back with it. */
+  phaseIn(o) {
+    if (o.zone !== 'phased') return false;
+    if (this.phased) { const i = this.phased.indexOf(o); if (i >= 0) this.phased.splice(i, 1); }
+    o.zone = 'battlefield'; o.phasedWith = null; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`);
+    if (o.phaseUntil && o.phaseUntil.tapIn) o.tapped = true;
+    o.phaseUntil = null;
+    for (const h of this.table ? this.table.games : [this]) if (h.phased) for (const x of h.phased.slice()) if (x.attachedTo === o && x.zone === 'phased') {
+      h.phased.splice(h.phased.indexOf(x), 1); x.phasedWith = null; x.zone = 'battlefield'; h.you.battlefield.push(x); h.note(`${x.def.name} phases in with ${o.def.name}`); h.dirty();
+    }
+    if (o.stolen && o.stolen.lapsed) { o.stolen.lapsed = false; o.stolen.back(); }   // control ended while it was phased out (702.26f)
+    this.dirty(); if (this.table) this.table.crossDirty = true;
+    return true;
+  }
+  /** "Phases out until <source> leaves the battlefield" (Oubliette, The Moment): it phases in as the source leaves (a state check). */
+  phaseInLeft() {
+    let any = false;
+    for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone !== 'battlefield') any = this.phaseIn(o) || any;
+    return any;
+  }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
   phaseOut(o, quiet) {
     if (o.zone !== 'battlefield' || o.home !== this) return false;
@@ -5809,6 +5842,7 @@ class Game {
     // the Aura stays attached), checked by Game#sba (Game#controlEnds); the end gives it back (_giveBack)
     if (opts.while) n.stolen.while = opts.while;
     n.stolen.back = () => {
+      if (n.zone === 'phased' && n.stolen) { n.stolen.lapsed = true; return; }   // P26f: ends while phased out: back to its owner as it phases in (702.26f, Game#phaseIn)
       if (n.zone !== 'battlefield' || !n.stolen) return;
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
@@ -6380,12 +6414,11 @@ class Game {
     // Phasing (702.26a, 502.2): each permanent with phasing phases out as the phased-out ones phase in, at once (so one
     // that phases in now does not phase straight out). Printed or granted (Cloak of Invisibility, Teferi's Curse, Shimmer).
     const phasing = this.bf.filter(o => !o.neutered && this.hasKw(o, 'phasing'));
-    if (this.skipsStep('untap')) this.note('untap step skipped'); else this.untapStep();
+    // P26f: 502.1 then 502.3: phasing first (702.26a), then the untap step untaps what phased in too; skipping the untap
+    // step skips the phasing event (702.26m)
+    const skipUntap = this.skipsStep('untap');      // (asked once: a "skips their next untap step" is used up by asking)
+    if (skipUntap) this.note('untap step skipped'); else { this.untapPhasing(phasing); this.untapStep(); }
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
-    if (this.phased && this.phased.length) { const wait = this.phased.filter(o => o.phasedWith && o.phasedWith !== this); for (const o of this.phased.splice(0)) if (o.zone === 'phased' && !wait.includes(o)) { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.phased.push(...wait); this.dirty(); if (this.table) this.table.crossDirty = true; }
-    // Another player's Aura or Equipment that phased out with one of our permanents phases in with it (702.26g).
-    if (this.table) for (const h of this.table.games) if (h !== this && h.phased && h.phased.some(o => o.phasedWith === this)) { for (const o of h.phased.filter(x => x.phasedWith === this)) { h.phased.splice(h.phased.indexOf(o), 1); o.phasedWith = null; if (o.zone === 'phased') { o.zone = 'battlefield'; h.you.battlefield.push(o); h.note(`${o.def.name} phases in`); } } h.dirty(); this.table.crossDirty = true; }
-    if (phasing.length) this.phaseOutWith(phasing);
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep');
     const skipUp = this.skipsStep('upkeep');

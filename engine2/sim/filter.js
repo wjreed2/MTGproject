@@ -949,7 +949,7 @@ function evalRd(g, rd, ctx, src) {
       const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return rd.neg ? !b : b;
     }
     case 'party': return partySize(g) === 4;
-    case 'dungeon': return (g.dungeonsDone || 0) > 0;
+    case 'dungeon': if (rd.name) { const did = (g.dungeonsCompleted || []).some(n => n.toLowerCase() === rd.name); return rd.neg ? !did : did; } return (g.dungeonsDone || 0) > 0;
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : undefined;
     case 'flip': {
       if (!ctx) return undefined;
