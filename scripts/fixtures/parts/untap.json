@@ -1088,7 +1088,7 @@
     },
     {
      "tapped": {
-      "op:Hill Giant": false
+      "me:Hill Giant": false
      }
     }
    ]

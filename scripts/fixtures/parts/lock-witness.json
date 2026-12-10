@@ -213,6 +213,44 @@
      "why": "enchanted:"
     }
    ]
+  },
+  {
+   "card": "Ringing Strike Mastery",
+   "variation": "aura on an opponent's creature: when it enters, tap enchanted creature",
+   "text": "When this Aura enters, tap enchanted creature. Enchanted creature doesn't untap during its controller's untap step.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Ringing Strike Mastery"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "untapped"
+     },
+     "why": "before:"
+    },
+    {
+     "cast": "me:Ringing Strike Mastery",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "tapped"
+     },
+     "why": "enchanted:"
+    }
+   ]
   }
  ]
 }

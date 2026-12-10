@@ -12,7 +12,7 @@ if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
 const { makeHumanPilot } = require('../engine2/live/human');
-const fx = require('./fixtures/parts/p26-cards.json').cards;
+let fx = require('./fixtures/parts/p26-cards.json').cards;
 let table = null, EXTRA = {};
 
 let passed = 0, failed = 0;
@@ -86,6 +86,7 @@ function runRow(r) {
     if (decline) { P.chooseMay = () => false; }
     if (st.aim && /^player:/.test(st.aim)) { const seat = st.aim.slice(7); const p = seat === SEATS[t.games.indexOf(g)] ? { self: true } : { opp: g.opps.find(q => q.game === G(seat)) }; P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; }
     if (st.modes) P.chooseModes = () => st.modes.slice();
+    if (aims.length && st.auraAim !== false) { const h0 = P.chooseAuraHost; P.chooseAuraHost = (gg, a) => aims.find(x => !gg.enchantHosts || gg.enchantHosts(a).includes(x)) || (h0 ? h0.call(P, gg, a) : null); }   // (P25) an Aura spell's target
     if (st.keep) { const ks = [].concat(st.keep).map(refOf); P.chooseKeepN = (gg, c) => c.filter(x => ks.includes(x)); P.chooseKeep = (gg, c) => c.find(x => ks.includes(x)) || c[0]; }
   };
   for (const st of r.steps) {
@@ -224,6 +225,7 @@ function runRow(r) {
 
 function runTable(tbl, extra) {
 table = tbl; EXTRA = extra || {};
+if (tbl.cards) { const more = require(require('path').resolve(__dirname, tbl.cards)).cards; fx = more.concat(fx.filter(x => !more.some(c => c.name === x.name))); }   // a part's own card rows (P25: p25-cards.json)
 console.log('part: ' + tbl.part + ' (P26)');
 for (const r of table.rows) {
   if (process.env.ROW && r.card !== process.env.ROW) continue;

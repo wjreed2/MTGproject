@@ -1087,14 +1087,16 @@ class Game {
       const k = R.classifyReplacement(rec);
       if (!k || k.kind !== 'clone') continue;
       const pool = k.whose === 'opp' ? this.foreignBf() : k.whose === 'any' ? this.bf.concat(this.foreignBf()) : this.bf;
-      const fit = o => o !== obj && !o.def.isLand && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || !o.def.isLegendary);
+      const landsToo = (k.filter.types || []).includes('land');   // Copy Land: a land is what it copies (P25b)
+      const fit = o => o !== obj && nonOk(o) && (landsToo || !o.def.isLand) && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || !o.def.isLegendary);
       // The rules' choice ("any creature on the battlefield": a land creature, a legendary one, a token — no target, so
       // hexproof does not matter): the person is offered them all; the AI keeps its own (it never copies a legendary
       // creature it would then lose to the legend rule, but takes an opponent's when nothing else is there).
-      const any = o => o !== obj && !o.phasedOut && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj);
+      const nonOk = o => !(k.non || []).some(t => o.def.types.has(t)) && (!k.thisTurn || o.enteredTid === (this.table ? this.table.turnId() : this.turnKey));   // "that entered this turn" (Sakashima's Protege)   // "any nonland permanent" (P25b)
+      const any = o => o !== obj && !o.phasedOut && nonOk(o) && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj);
       let cands = pool.filter(fit);
       if (this.isHuman) cands = pool.filter(any);
-      else if (!cands.length) cands = pool.filter(o => any(o) && !o.def.isLand && (this.isForeign(o) || !o.def.isLegendary));
+      else if (!cands.length) cands = pool.filter(o => any(o) && (landsToo || !o.def.isLand) && (this.isForeign(o) || !o.def.isLegendary));
       const [orig] = this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj });
       if (!orig) break;
       // What it copies (707.2): the creature's copiable values — a creature that is itself a copy: what it copies, with
@@ -1106,16 +1108,31 @@ class Game {
         const key = '_asVehicle' + k.vehicleCrew;
         obj.def = base[key] || (base[key] = Object.assign(Object.create(base), { types: new Set(['artifact']), isCreature: false, isVehicle: true, crew: k.vehicleCrew, isLegendary: false,
           subtypes: ['Vehicle'], subLc: ['vehicle'], isPermanent: true }));
-      } else obj.def = k.notLegendary && base.isLegendary ? (base._nonLegendary || (base._nonLegendary = Object.assign(Object.create(base), { isLegendary: false }))) : base;
+      } else obj.def = k.notLegendary && base.isLegendary ? (base._nonLegendary || (base._nonLegendary = Object.assign(Object.create(base), { isLegendary: false, supertypes: new Set([...(base.supertypes || [])].filter(x => x !== 'legendary')) }))) : base;
       if (k.addSubs) { const d0 = obj.def, key = '_plus' + k.addSubs.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { subtypes: [...new Set((d0.subtypes || []).concat(k.addSubs))], subLc: [...new Set((d0.subLc || []).concat(k.addSubs.map(x => x.toLowerCase())))] })); }   // 707.9b: part of the copy effect
       if (k.haste && !obj.def.keywords.has('haste')) { const d0 = obj.def; obj.def = d0._withHaste || (d0._withHaste = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ['haste', null]]) })); }
+      // (P25b) the rest of the exception (707.9b): card types in addition, keywords, and "it enters with an additional counter
+      // if it's a creature / planeswalker" (Spark Double); "enter tapped as a copy" (Callidus Assassin)
+      if (k.addTypes) { const d0 = obj.def, key = '_plusT' + k.addTypes.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { types: new Set([...d0.types, ...k.addTypes]), isCreature: d0.types.has('creature') || k.addTypes.includes('creature'), isArtifact: d0.types.has('artifact') || k.addTypes.includes('artifact'), isPermanent: true })); }
+      if (k.kw && k.kw.some(w => w !== 'haste' && !obj.def.keywords.has(w))) { const d0 = obj.def, key = '_kw' + k.kw.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ...k.kw.map(w => [w, null])]) })); }
+      if (k.counters) for (const c of k.counters) if (c.when === 'creature' ? obj.def.types.has('creature') : obj.def.types.has(c.when)) { opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [c.kind]: ((opts.putCounters || {})[c.kind] || 0) + 1 }) }); }
+      if (k.tapped) opts = Object.assign({}, opts, { tapped: true });
+      // "except it has Sakashima's other abilities": the copier's own abilities other than this replacement stay (707.9b)
+      if (k.keepOwn) { const me0 = obj.frontDef, d0 = obj.def, nd = Object.create(d0); for (const f of ['triggers', 'activated', 'statics']) nd[f] = (d0[f] || []).concat(me0[f] || []); nd.replacements = (d0.replacements || []).concat((me0.replacements || []).filter(r => r !== rec)); nd.keywords = new Map([...d0.keywords, ...me0.keywords]); obj.def = nd; }
+      if (k.pt) { const d0 = obj.def, key = '_pt' + k.pt.join('/'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { basePower: k.pt[0], baseToughness: k.pt[1], hasPT: true, starPT: null })); }   // "except it's 7/7"
+      // the quoted ability of "except it has "…"" when the card data holds it only inside this replacement (Phantasmal Image,
+      // Callidus Assassin): built from the words, as a token's text is (707.9a: part of the copy's copiable values)
+      if (k.abilities && !obj.frontDef.cloneGrants) { const d0 = obj.def, key = '_ab' + k.abilities.join('|'); obj.def = d0[key] || (d0[key] = (() => {
+        const extra = require('./cards').tokenDef({ name: d0.name, types: [...d0.types].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '), abilities_text: k.abilities.join('\n') }), nd = Object.create(d0);
+        for (const f of ['triggers', 'activated', 'statics', 'replacements']) if ((extra[f] || []).length) nd[f] = (d0[f] || []).concat(extra[f].map((r, i) => Object.assign({}, r, { idx: 'cg' + f + i })));
+        nd.text = [d0.text].concat(k.abilities).filter(Boolean).join('\n'); return nd; })()); }
       if (k.untilEot) obj.cloneUntil = true;                     // back to itself in the cleanup step (Table / Game end of turn)
       this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}${k.untilEot ? ' until end of turn' : ''}`);
       break;
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
-    obj.sick = true; obj.enteredTurn = this.turn;
+    obj.sick = true; obj.enteredTurn = this.turn; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
     const untapLand = obj.def.isLand && this.rules().landsUntapped;
@@ -1923,7 +1940,7 @@ class Game {
   sba() {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
     { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
-    for (let guard = 0; guard < 50; guard++) if (!this.sbaPass()) break;
+    for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
     this.stateTriggers();
   }
   /**
@@ -2044,7 +2061,7 @@ class Game {
         // owner's graveyard. Read from rdKw.enchant (read/keyword.js).
         if (d.isAura && !d.bestowed && !o.enchantsPlayer && !o.enchantsCard) {
           const host = o.attachedTo || (o.pacifies && !o.pacifies.notCreature ? o.pacifies : null) || o.goads;
-          if (host && host.zone === 'battlefield' && !host.kind && RKW.enchantFits(this, o, host) === false) {
+          if (host && host.zone === 'battlefield' && !host.kind && (RKW.enchantFits(this, o, host) === false || require('./read/attach').cantEnchant(this, o, host))) {
             this.note(`    ${d.name} is put into its owner's graveyard: ${host.def.name} is no longer something it can enchant (704.5m)`); this.move(o, 'graveyard'); changed = true; continue;
           }
         }
@@ -2052,8 +2069,8 @@ class Game {
         // on the battlefield.
         if (d.isEquipment && !d.isCreature && o.attachedTo && !o.attachedTo.kind) {
           const host = o.attachedTo;
-          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host)) {
-            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} is not a creature (704.5n)`); this.dirty(); changed = true;
+          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host) || require('./read/attach').cantEquip(host)) {
+            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} ${require('./read/attach').cantEquip(host) ? "can't be equipped" : 'is not a creature'} (704.5n)`); this.dirty(); changed = true;
           }
         }
         // 702.16c/d, 704.5m/n: an Aura or Equipment attached to a permanent with protection from one of its qualities —
@@ -2316,6 +2333,7 @@ class Game {
           if (rdL.unread) { this.skip(src.def.frontName || src.def.name, 'landfall trigger not read: ' + rdL.unread); continue; }
           if (!onBf && !(rdL.other === 'orSelf' && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!TLF.fits(this, rdL, evt, src, F)) continue;
+          if (rdL.some && evt.obj.etbGroup != null && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.obj && q.evt.obj.etbGroup === evt.obj.etbGroup)) continue;   // "one or more lands": once per group
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P31b: a "becomes the target" trigger decides from its reading only (read/trigger_becomes_target.js): what is aimed at,
@@ -4883,6 +4901,7 @@ class Game {
     const untargeted = opts ? !!opts.untargeted : !!this.auraUntargeted;
     if (rd.card) return RKW.enchantCardFits(aura, o, rd) && (o.home || this).you.graveyard.includes(o);
     if (!RKW.enchantFits(this, aura, o, rd)) return false;
+    if (require('./read/attach').cantEnchant(this, aura, o)) return false;   // "can't be enchanted by other Auras" (P25)
     if (untargeted) return true;
     const h = o.home || this;
     if (h.hasKw(o, 'shroud')) return false;
@@ -4963,6 +4982,9 @@ class Game {
         // Only blanked (Fresh Start: "gets -5/-0 and loses all abilities"): attached for real too, so its own static reaches across.
         if (blank && !still && !moon) obj.attachedTo = host;
         if (moon) { host.notCreature = true; host.pacified = obj; }
+        // (P25) an Aura on an opponent's permanent IS attached to it (303.4, 701.3): what it enchants, what 704.5m and
+        // "attached to" read; the pacify / neuter marks above stay as the restriction's own record
+        if (!moon) obj.attachedTo = host;
         if (!still && !blank) host.pacified = obj;
         host.home.dirty();
         this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);
@@ -5796,14 +5818,37 @@ class Game {
     const recode = (from, to) => { const cs = h.encodedOn.call({}, from); if (!cs.length) return; for (const c of cs) c.encodedOn = { host: to, moves: to.moves || 0 }; to.encoded = cs.slice(); from.encoded = null; };
     if (o.encoded) { const was = o.zone; o.zone = 'battlefield'; try { recode(o, n); } finally { o.zone = was; } }
     if (this.table) this.table.crossDirty = true;
-    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => {   // the end of this turn, whoever's it is
+    // P25: how long it lasts (613.1b): until end of turn, or while a condition holds (the source stays / stays tapped /
+    // the Aura stays attached), checked by Game#sba (Game#controlEnds); the end gives it back (_giveBack)
+    if (opts.while) n.stolen.while = opts.while;
+    n.stolen.back = () => {
       if (n.zone !== 'battlefield' || !n.stolen) return;
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
-      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = 0; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
+      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; o.counters = n.counters; o.sick = true; o.enteredTurn = h.turn; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
       else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
-    });
+      if (this.table) this.table.crossDirty = true;
+    };
+    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => { if (n.stolen) { n.damage = 0; n.stolen.back(); } });   // the end of this turn, whoever's it is
     return n;
+  }
+  /** A control effect with a duration ends (its condition no longer holds): the permanent goes back to its owner's control. */
+  _giveBack(n) { if (n && n.stolen && n.stolen.back) n.stolen.back(); }
+  /**
+   * P25: control-changing effects whose duration is a condition (Game#takeControl opts.while), and Auras that say "You
+   * control enchanted <permanent>" (read/gain_control.js def.rdSteal): for as long as the Aura is attached.
+   */
+  controlEnds() {
+    let changed = false;
+    for (const n of this.bf.slice()) if (n.stolen && n.stolen.while && !n.stolen.while()) { this._giveBack(n); changed = true; }
+    for (const a of this.bf.slice()) {
+      if (!a.def.rdSteal || a.zone !== 'battlefield' || !a.attachedTo || a.attachedTo.zone !== 'battlefield' || a.attachedTo.kind) continue;
+      const host = a.attachedTo, hh = host.home || this;
+      if (hh === this || host.stolen) continue;
+      const n = this.takeControl(host, { while: () => a.zone === 'battlefield' && a.attachedTo === n && (a.home || this) === this });
+      if (n) changed = true;
+    }
+    return changed;
   }
 
   // ── Rooms ─────────────────────────────────────────────────────────────────

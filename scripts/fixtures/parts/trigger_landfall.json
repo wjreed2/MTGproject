@@ -28,6 +28,7 @@
     { "card": "Tiller Engine", "v": "a land you control enters tapped", "acts": [["me", "put_tapped", "Forest", 1], ["me", "put", "Forest", 0]] },
     { "card": "Foe-liage", "v": "a land enters during your turn", "acts": [["me", "play", "Forest", 1], ["opp", "play", "Forest", 0, "their turn"]] },
     { "card": "Faldorn, Dread Wolf Herald", "v": "a land you control enters from exile", "acts": [["me", "exile", "Forest", 1], ["me", "put", "Forest", 0]] },
-    { "card": "Curse of the Restless Dead", "setup": "enchant_opp", "v": "a land enchanted player controls enters", "acts": [["opp", "play", "Forest", 1], ["me", "play", "Forest", 0]] }
-  ]
+    { "card": "Curse of the Restless Dead", "setup": "enchant_opp", "v": "a land enchanted player controls enters", "acts": [["opp", "play", "Forest", 1], ["me", "play", "Forest", 0]] },
+{"card": "Deep Gnome Terramancer", "v": "one or more lands enter under an opponent's control without being played", "acts": [["opp", "put", "Forest", 1], ["opp", "play", "Forest", 0], ["opp", "two", "Forest", 1], ["me", "put", "Forest", 0]]}
+]
 }

@@ -46,11 +46,7 @@ const SELF_NOUN = /^(?:this (?:creature|enchantment|artifact|aura|land|permanent
 // What filter.js cannot read in a filter's free text (interpretText leaves words it does not know). The reader marks such a
 // filter unread instead of letting it fail at the table.
 function qualifierUnread(f) {
-  if (!f || !f.text) return null;
-  const F = require('../filter');
-  const t = F.interpretText(f.text);
-  const bad = (t.words || []).filter(w => !subs().has(w) && !subs().has(w.replace(/s$/, '')) && !subs().has(w.replace(/es$/, '')));
-  return bad.length ? f.text : null;
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
 // "creature", "nontoken creature", "artifact or enchantment", "artifact, creature, or land", "nonland permanent", "Forest",
@@ -190,6 +186,13 @@ function classify(e, rd, w0, at, def, a) {
   w = w.replace(/^\d+(?:—\d+)? \| /, '').replace(/^[a-z' ]+ — /, '');
   // "Choose an opponent. That player sacrifices …" (Myrkul's Edict): the chosen opponent is "that player"
   w = w.replace(/^choose an opponent\. (?=that player )/, '');
+  // "Choose target creature that player controls. The player sacrifices that creature" (Ashling, Vaevictis, Star Athlete): the
+  // target was chosen by the ability's targets; the sentence that sacrifices names it
+  w = w.replace(/^(?:for each player, )?choose (?:up to one |two )?targets? [a-z ]+?(?: that player controls| controlled by the same player)?\. (?=(?:the player|those players|its controller|that player) )/, '');
+  // "you may have target opponent sacrifice …" (Predatory Nightstalker): that player sacrifices, if you choose
+  { const hm = /^you may have (target opponent|target player|each opponent|that player) sacrifice /.exec(w); if (hm) { w = hm[1] + ' sacrifices ' + w.slice(hm[0].length); rd.youMay = true; } }
+  // "that player chooses and sacrifices one of those creatures" (Retribution, Barrin's Spite)
+  w = w.replace(/ chooses and sacrifices /, ' sacrifices ');
   // ---- lead-ins the flow reads, and timing ----
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
@@ -216,6 +219,7 @@ function classify(e, rd, w0, at, def, a) {
     if (um0) return unread('punisher: ' + w); }
   // "unless …" is the flow's (runList reads the condition / oppTax); keep the clause before it
   { const um = / unless (.+)$/.exec(w); if (um) { rd.unless = um[1]; w = w.slice(0, um.index); } }
+  if (rd.unless && /\bthat creature'?s mana cost\b/.test(rd.unless)) return unread('punisher: ' + w + ' unless ' + rd.unless);   // Tariff: the sacrificed creature's own cost (P33)
   if (/\bunless\b/.test(cond) && !rd.unless) rd.unless = cond.replace(/^unless /, '');
   // a second action the data holds as its own effect ("sacrifice it and draw two cards", "…, then draw a card")
   w = w.replace(/,? (?:and|then) (?:you )?(?:draw|gain|create|destroy|return|put|it deals|deals|exile|search|scry|mill|untap|tap|lose)\b.*$/, '');
@@ -234,9 +238,9 @@ function classify(e, rd, w0, at, def, a) {
     [/^target player (may )?sacrifices? /, 'target_player'],
     [/^target opponent (may )?sacrifices? /, 'target_opponent'],
     [/^any number of target opponents each (may )?sacrifices? /, 'target_opponents'],
-    [/^(?:that player|they|the player|that opponent|the chosen player) (may )?sacrifices? /, 'that_player'],
+    [/^(?:that player|they|the player|that opponent|the chosen player|those players) (may )?sacrifices? /, 'that_player'],
     [/^defending player (may )?sacrifices? /, 'defending'],
-        [/^(?:its controller|that creature'?s controller|that permanent'?s controller|that land'?s controller|the creature'?s controller|enchanted (?:creature|permanent|land)'?s controller|the controller of [a-z' ]+?|this (?:aura|creature)'?s controller) (may )?sacrifices? /, 'controller'],
+        [/^(?:its controller|that creature'?s controller|that permanent'?s controller|that land'?s controller|the creature'?s controller|enchanted (?:creature|permanent|land)'?s controller|the controller of [a-z' ]+?|this (?:aura|creature)'?s controller|their controller) (may )?sacrifices? /, 'controller'],
     [/^target (?:creature|permanent|artifact|land|artifact creature|nonland permanent|enchantment)'?s controller (may )?sacrifices? /, 'controller'],
     [/^that source'?s controller (may )?sacrifices? /, 'source_ctl'],
     [/^(?:any|an) opponent (may )?sacrifices? /, 'any_opp'],
@@ -281,6 +285,10 @@ function classify(e, rd, w0, at, def, a) {
       if (am[1] === 'it' && of === 'evt' && who === 'you' && !(a && a.kind === 'triggered')) return set('self', { who });
       return set('that', { who, of, plural: /^(them|those|the tokens)/.test(am[1]) });
     } }
+  // "one of them" of two targets (Incriminate, Retribution, Barrin's Spite): their controller sacrifices one of the targets
+  if (/^one of (?:them|those creatures|those permanents)$/.test(rest) && /\btarget\b/.test(at)) return set('that', { who, of: 'target', plural: true, oneOf: true });
+  // "the creature they control with the greatest mana value" (Tariff): an edict of one with the greatest of its kind
+  rest = rest.replace(/^the (creature|land|artifact|permanent) (?:they control |you control )?with the (greatest|least|highest|lowest) (power|mana value)$/, 'a $1 with the $2 $3 among $1s they control');
   // "sacrifice all lands you control" / "each player sacrifices all creatures they control"
   let n = null, any = false, half = null, all = false;
   let m;

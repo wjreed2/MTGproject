@@ -239,6 +239,7 @@ function buildDef(entry) {
       const { text, ...rest } = sub; r.a.trigger = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { subject: rest });
     }
   }
+  require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
   require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
@@ -455,6 +456,9 @@ function castOptions(def, entry) {
   require('./read/extra_turn').parse(def);        // P26c: extra turns (e.rd)
   require('./read/skip_step').parse(def);         // P26c: which step / turn is skipped (e.rd, def.skipStatic)
   require('./read/goad').parse(def);              // P26c: what is goaded, for how long (e.rd)
+  require('./read/attach').parse(def);            // P25: what is attached to what (e.rd)
+  require('./read/gain_control').parse(def);      // P25: who gains control of what, for how long (e.rd)
+  require('./read/copy_permanent').parse(def);    // P25b: copy_permanent and clone, every copy wording (e.rd)
   require('./read/lose_game').parse(def);         // P26e: who loses the game (e.rd)
   require('./read/cant_lose').parse(def);         // P26e: who can't lose / can't win the game (e.rd)
   require('./read/win_game').parse(def);          // P26e: who wins the game (e.rd)
@@ -490,6 +494,7 @@ function castOptions(def, entry) {
   plotOptions(def);
   require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
   require('./read/explore').parse(def);       // P26e: who explores, how many times (e.rd; def.exploreUnread)
+  require('./read/filter').mark(def);         // P34: a target qualifier no reader reads marks its effect unread (after every part reader)
   ravenousOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
