@@ -1,0 +1,390 @@
+{
+ "part": "monstrosity",
+ "ops": [
+  "monstrosity"
+ ],
+ "rows": [
+  {
+   "card": "Stormbreath Dragon",
+   "variation": "Monstrosity N: N +1/+1 counters and it becomes monstrous; a second activation does nothing (701.37a)",
+   "text": "{\u2026}: Monstrosity 3.",
+   "steps": [
+    {
+     "put": "me:Stormbreath Dragon"
+    },
+    {
+     "activate": "me:Stormbreath Dragon",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Stormbreath Dragon": {
+       "+1/+1": 3
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Stormbreath Dragon"
+     }
+    },
+    {
+     "activate": "me:Stormbreath Dragon",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Stormbreath Dragon": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fleecemane Lion",
+   "variation": "Monstrosity N: N +1/+1 counters and it becomes monstrous; a second activation does nothing (701.37a)",
+   "text": "{\u2026}: Monstrosity 1.",
+   "steps": [
+    {
+     "put": "me:Fleecemane Lion"
+    },
+    {
+     "activate": "me:Fleecemane Lion",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Fleecemane Lion": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Fleecemane Lion"
+     }
+    },
+    {
+     "activate": "me:Fleecemane Lion",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Fleecemane Lion": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sealock Monster",
+   "variation": "Monstrosity N: N +1/+1 counters and it becomes monstrous; a second activation does nothing (701.37a)",
+   "text": "{\u2026}: Monstrosity 3.",
+   "steps": [
+    {
+     "put": "me:Sealock Monster"
+    },
+    {
+     "activate": "me:Sealock Monster",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Sealock Monster": {
+       "+1/+1": 3
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Sealock Monster"
+     }
+    },
+    {
+     "activate": "me:Sealock Monster",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Sealock Monster": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Giggling Skitterspike",
+   "variation": "Monstrosity N: N +1/+1 counters and it becomes monstrous; a second activation does nothing (701.37a)",
+   "text": "{\u2026}: Monstrosity 5.",
+   "steps": [
+    {
+     "put": "me:Giggling Skitterspike"
+    },
+    {
+     "activate": "me:Giggling Skitterspike",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Giggling Skitterspike": {
+       "+1/+1": 5
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Giggling Skitterspike"
+     }
+    },
+    {
+     "activate": "me:Giggling Skitterspike",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Giggling Skitterspike": {
+       "+1/+1": 5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shipbreaker Kraken",
+   "variation": "Monstrosity N: N +1/+1 counters and it becomes monstrous; a second activation does nothing (701.37a)",
+   "text": "{\u2026}: Monstrosity 4.",
+   "steps": [
+    {
+     "put": "me:Shipbreaker Kraken"
+    },
+    {
+     "activate": "me:Shipbreaker Kraken",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Shipbreaker Kraken": {
+       "+1/+1": 4
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Shipbreaker Kraken"
+     }
+    },
+    {
+     "activate": "me:Shipbreaker Kraken",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Shipbreaker Kraken": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Colossus of Akros",
+   "variation": "Monstrosity N: N +1/+1 counters and it becomes monstrous; a second activation does nothing (701.37a)",
+   "text": "{\u2026}: Monstrosity 10.",
+   "steps": [
+    {
+     "put": "me:Colossus of Akros"
+    },
+    {
+     "activate": "me:Colossus of Akros",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Colossus of Akros": {
+       "+1/+1": 10
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Colossus of Akros"
+     }
+    },
+    {
+     "activate": "me:Colossus of Akros",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Colossus of Akros": {
+       "+1/+1": 10
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hydra Broodmaster",
+   "variation": "Monstrosity X: X is the X paid for the ability (701.37b)",
+   "text": "{X}{X}{\u2026}: Monstrosity X.",
+   "steps": [
+    {
+     "put": "me:Hydra Broodmaster"
+    },
+    {
+     "activate": "me:Hydra Broodmaster",
+     "pool": 14,
+     "x": 2
+    },
+    {
+     "counters": {
+      "me:Hydra Broodmaster": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Hydra Broodmaster"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Death Kiss",
+   "variation": "Monstrosity X: X is the X paid for the ability (701.37b)",
+   "text": "{X}{X}{\u2026}: Monstrosity X.",
+   "steps": [
+    {
+     "put": "me:Death Kiss"
+    },
+    {
+     "activate": "me:Death Kiss",
+     "pool": 14,
+     "x": 2
+    },
+    {
+     "counters": {
+      "me:Death Kiss": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Death Kiss"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Polukranos, World Eater",
+   "variation": "Monstrosity X: X is the X paid for the ability (701.37b)",
+   "text": "{X}{X}{\u2026}: Monstrosity X.",
+   "steps": [
+    {
+     "put": "me:Polukranos, World Eater"
+    },
+    {
+     "activate": "me:Polukranos, World Eater",
+     "pool": 14,
+     "x": 2
+    },
+    {
+     "counters": {
+      "me:Polukranos, World Eater": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "expect": {
+      "monstrous": "mon:me:Polukranos, World Eater"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Maester Seymour",
+   "variation": "Monstrosity X, where X is a count (filter.quantity)",
+   "text": "{3}{G}{G}: Monstrosity X, where X is the number of counters among creatures you control.",
+   "steps": [
+    {
+     "put": "me:Maester Seymour"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "activate": "me:Maester Seymour",
+     "pool": 14
+    },
+    {
+     "counters": {
+      "me:Maester Seymour": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ember Swallower",
+   "variation": "when it becomes monstrous: the trigger hears becomes_monstrous (once)",
+   "text": "When Ember Swallower becomes monstrous, each player sacrifices three lands.",
+   "steps": [
+    {
+     "put": "me:Ember Swallower"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Forest#2"
+    },
+    {
+     "put": "op:Forest#3"
+    },
+    {
+     "put": "op:Forest#4"
+    },
+    {
+     "activate": "me:Ember Swallower",
+     "pool": 14
+    },
+    {
+     "expect": {
+      "op has one land left": "lands:op:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grim Giganotosaurus",
+   "variation": "tail (unread): its own cost reduction / an amount from a die roll in the cost",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Nemesis of Mortals",
+   "variation": "tail (unread): its own cost reduction / an amount from a die roll in the cost",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Clay Golem",
+   "variation": "tail (unread): its own cost reduction / an amount from a die roll in the cost",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}

@@ -313,10 +313,6 @@
      "the deck check never saw this work: If it's an instant or sorcery card, put a +1/+1 counter on this creature.",
      "the deck check never saw this work: {T}: Search your library for a card, put it into your graveyard, then shuffle."
     ],
-    "Oswald Fiddlebender": [
-     "the deck check never saw this work: Magical Tinkering — {W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle.",
-     "the engine can't yet do: Magical Tinkering — {W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle."
-    ],
     "Reckoner Bankbuster": [
      "the deck check never saw this work: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\"",
      "the deck check never saw this work: {2}, {T}, Remove a charge counter from this Vehicle: Draw a card.",
@@ -629,9 +625,6 @@
     "Mirage Mirror": [
      "the deck check never saw this work: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn.",
      "the engine can't yet do: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn."
-    ],
-    "Pact of Negation": [
-     "the deck check never saw this work: At the beginning of your next upkeep, pay {3}{U}{U}."
     ],
     "Spellskite": [
      "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature.",
@@ -1976,10 +1969,8 @@
     ],
     "Nicol Bolas, Dragon-God": [
      "the deck check never saw this work: +1: You draw a card.",
-     "the deck check never saw this work: −8: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
      "the engine can't yet do: Each opponent exiles a card from their hand or a permanent they control.",
-     "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.",
-     "the engine can't yet do: −8: Each opponent who doesn't control a legendary creature or planeswalker loses the game."
+     "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield."
     ],
     "Primevals' Glorious Rebirth": [
      "the deck check never saw this work: Return all legendary permanent cards from your graveyard to the battlefield."
@@ -4031,7 +4022,8 @@
     ],
     "Clay Golem": [
      "the deck check never saw this work: {6}, Roll a d8: Monstrosity X, where X is the result.",
-     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result."
+     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result.",
+     "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result. Berserk — When this creature becomes monstrous, destroy target permanent."
     ],
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",
@@ -4297,8 +4289,7 @@
      "the engine can't yet do: If the player doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards."
     ],
     "Demolition Field": [
-     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
-     "the engine can't yet do: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
+     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
     ],
     "Edgar, Master Machinist": [
      "the deck check never saw this work: Tools — Whenever Edgar attacks, it gets +X/+0 until end of turn, where X is the greatest mana value among artifacts you control.",
@@ -4627,9 +4618,6 @@
      "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
      "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
     ],
-    "Bloodthirster": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
-    ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -4828,9 +4816,6 @@
      "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}.",
      "the engine can't yet do: If that mana is spent on a creature spell, it gains haste until end of turn."
     ],
-    "Bloodthirster": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
-    ],
     "Castle Embereth": [
      "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
     ],
@@ -4860,11 +4845,6 @@
     ],
     "Moraug, Fury of Akoum": [
      "the deck check never saw this work: At the beginning of that combat, untap all creatures you control."
-    ],
-    "Pact of the Titan": [
-     "the deck check never saw this work: At the beginning of your next upkeep, pay {4}{R}.",
-     "the deck check never saw this work: If you don't, you lose the game.",
-     "the engine can't yet do: At the beginning of your next upkeep, pay {4}{R}."
     ],
     "Relentless Assault": [
      "the deck check never saw this work: Untap all creatures that attacked this turn."

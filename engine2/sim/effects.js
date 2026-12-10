@@ -147,7 +147,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn', 'become_monarch', 'take_initiative']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn', 'become_monarch', 'take_initiative', 'lose_game']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /**
@@ -284,6 +284,7 @@ function legalTarget(g, x, ctx) {
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
+  if (ctx && cardTgtBlocks(g, x, ctx.src)) return false;                           // P44d: "can't be the target of …" printed on it
   // Protection from a quality (702.16b): no spell with that quality, and no ability from a source with it, can target it —
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
@@ -304,6 +305,29 @@ function hexFromBlocks(g, x, src) {
   // 'abilities' ("hexproof from activated and triggered abilities"): the source is not a spell on the stack
   const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'abilities' ? src.zone !== 'stack' : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
   return from.some(hit);
+}
+/**
+ * P44d: "This creature can't be the target of nongreen spells or abilities from nongreen sources / of blue or black spells /
+ * of abilities your opponents control / of spells unless it attacked or blocked this turn" (read/restriction.js tgtCard:
+ * rd.tgt, fields only). `src` = the spell (on the stack) or the ability's source; its controller is `g`.
+ */
+function cardTgtBlocks(g, x, src) {
+  if (!x || !src || !src.def || x.zone !== 'battlefield' || x.neutered || !(x.def.restrictions || []).length) return false;
+  const RS = require('./read/restriction'), xh = x.home || g, spell = src.zone === 'stack';
+  for (const r of x.def.restrictions) {
+    if (r.kind !== 'cant_be_targeted') continue;
+    const rd = RS.cardRead(r, x.def), t = rd && !rd.unread && rd.tgt;
+    if (!t) continue;
+    if (spell ? !t.spells : !t.abilities) continue;
+    if (t.opps && xh === g) continue;
+    const cols = src.def.colors || [];
+    if (t.colours && !t.colours.some(c => cols.includes(c))) continue;
+    if (t.nonColour && cols.includes(t.nonColour)) continue;
+    if (t.type && !(src.def.types && src.def.types.has(t.type))) continue;
+    if (t.when) { const T = xh._rulesT ? xh._rulesT() : null; if (T && !T.ruleOn(t, x, xh, null)) continue; }
+    return true;
+  }
+  return false;
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
 function hexFromOf(h, x) {
@@ -354,11 +378,15 @@ function chosen(g, e, ctx, compute) {
     let p = compute();
     // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
     // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
-    if (p && p.length && ctx.src && p.some(x => x && !x.kind && hexFromBlocks(g, x, ctx.src))) {
-      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => hexFromBlocks(g, x, ctx.src));
+    // (P44d: and a permanent whose printed "can't be the target of …" stops this one: cardTgtBlocks)
+    const tb = x => hexFromBlocks(g, x, ctx.src) || cardTgtBlocks(g, x, ctx.src);
+    if (p && p.length && ctx.src && p.some(x => x && !x.kind && tb(x))) {
+      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(tb);
       for (const x of hide) x._hexHide = true;
       try { p = compute(); } finally { for (const x of hide) delete x._hexHide; }
-      p = (p || []).filter(x => !(x && !x.kind && hexFromBlocks(g, x, ctx.src)));
+      const out = (p || []).filter(x => !(x && !x.kind && tb(x)));
+      for (const x of (p || []).filter(x => x && !x.kind && tb(x))) g.note(`    ${x.def.name} can't be the target of ${ctx.src.def.name}`);
+      p = out;
     }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x, ctx));
@@ -2830,8 +2858,10 @@ const OPS = {
     if (ctx.announcing) return false;
     const o = ctx.src;
     if (!o || o.zone !== 'battlefield') return false;
+    const rd = e.rd || RMON.read(e, ctx.rec && ctx.rec.a) || {};          // P26e: read/monstrosity.js
+    if (rd.unread) return skip(g, ctx, 'monstrosity: ' + String(rd.unread).slice(0, 80));
     if (o.monstrous) { g.note(`    ${o.def.name} is already monstrous: nothing happens`); return false; }
-    const n = e.n && e.n.kind === 'x' ? (ctx.x || 0) : F.quantity(g, e.n, ctx, null);
+    const n = rd.n === 'x' ? (ctx.x || 0) : typeof rd.n === 'number' ? rd.n : F.quantity(g, { kind: 'variable', formula: rd.n && rd.n.formula }, ctx, null);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'monstrosity amount: ' + ((e.n && e.n.formula) || ''));
     const h = o.home || g;
     if (n > 0) h.addCounter(o, '+1/+1', n);
@@ -2845,19 +2875,21 @@ const OPS = {
    * hand; otherwise a +1/+1 counter goes on the permanent (only while it is still that object on the battlefield, 400.7) and
    * the player may put the revealed card into their graveyard. It has explored even when some of that was impossible
    * (701.44b: it left the battlefield, the library was empty): 'explores' { obj, card, land } after each one.
-   * e.who: 'self' | 'evt' | 'target' (cards.js exploreOptions); e.times: "then it explores again" / "X times".
+   * e.rd.who: 'self' | 'evt' | 'target' (read/explore.js); e.rd.times: "then it explores again" / "X times".
    */
   explore(g, e, ctx) {
+    const rd = RXP.read(e) || {};                                      // P26e: read/explore.js
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'explore: ' + String(rd.unread).slice(0, 80)); }
     let who;
-    if (e.who === 'target') {
+    if (rd.who === 'target') {
       who = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && F.matches(g, e.target.object, o, ctx.src)); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'explore', ctx) : []; })[0];
       if (ctx.announcing || !who) return false;
     } else {
       if (ctx.announcing) return false;
-      who = e.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
+      who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
       if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
     }
-    const n = F.quantity(g, e.times, ctx, 1);
+    const n = rd.times === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 1) : rd.times;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'explore: how many times');
     const at = who.bfEntries || 0, wasOn = who.zone === 'battlefield';
     const h = (wasOn && who.home) || g;                                            // its controller (last known, once it has left)
@@ -3480,6 +3512,20 @@ const OPS = {
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
     if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);
+    // "Reveal cards from the top … until you reveal a creature card. Put that card into your hand and the rest on the bottom in
+    // a random order" (Ajani, Valiant Protector): the cards up to the first that fits are revealed; that one goes, the rest go under
+    if (rd.form === 'until') {
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, {}));
+      const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
+      if (seen.length) g.revealed(seen, 'library');
+      g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
+      if (hit) { g.move(hit, rd.to, rd.to === 'battlefield' ? { tapped: !!rd.tapped } : undefined); (ctx.last = ctx.last || []).push(hit); }
+      const rest = seen.filter(o => o !== hit && L.includes(o));
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      L.push(...g.shuffle(rest.slice()) || rest);
+      g.dirty();
+      return !!hit;
+    }
     const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
     const apnap = list => { if (!T) return list; const a = T.games.indexOf(T.active); return list.slice().sort((x, y) => ((T.games.indexOf(x) - a + T.games.length) % T.games.length) - ((T.games.indexOf(y) - a + T.games.length) % T.games.length)); };
     // whose library
@@ -3493,7 +3539,7 @@ const OPS = {
       libs = h && !h.eliminated ? [h] : [];
     } else if (rd.whose === 'controller') {
       const o = ctx.removed || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
-      const h = ctx.thatController || (o && o.home) || null;
+      const h = ctx.thatController || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
       if (ctx.phantom || !h) return false;
       libs = h.eliminated ? [] : [h];
     } else if (rd.whose === 'that') {
@@ -3507,7 +3553,7 @@ const OPS = {
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;
-        const ref = m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
+        const ref = m.ref === 'selfCounters' ? (ctx.src ? { mv: (ctx.src.counters || {})[m.kind] || 0 } : null) : m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
@@ -3551,7 +3597,7 @@ const OPS = {
       } else if (rd.find.each) {
         // "a Forest card and a Plains card": one card for each description, never the same card twice
         picks = [];
-        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
+        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
       } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
       // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen
@@ -4038,11 +4084,90 @@ const OPS = {
     ag.note(`    ${k > 1 ? k + ' additional combat phases' : 'an additional combat phase'}${rd.main ? ' and a main phase' : ''}${rd.where === 'after_main2' ? ' after the second main phase' : rd.where === 'after_first_combat' ? ' after the first combat' : ' after this phase'}`);
     return true;
   },
-  win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
+  // "You win the game" (104.2a; Table#declare, which an opponent's "can't win" stops). P26e: the reading is
+  // read/win_game.js (e.rd); a condition in front of it was decided by runList / the trigger before this runs.
+  win_game(g, e, ctx) {
+    const rd = e.rd || RWG.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def, true) || {};
+    if (ctx.announcing) return false;
+    if (rd.unread) return skip(g, ctx, 'win the game: ' + String(rd.unread).slice(0, 80));
+    if (rd.instead) return false;                                   // a draw replacement: Game#draw (rules().labman)
+    if (rd.who === 'highest') {
+      // "the player with the highest life total wins the game. If two or more players are tied ..., the game is a draw" (104.4a)
+      const live = g.table ? g.table.living() : [g];
+      const top = Math.max(...live.map(h => h.you.life)), best = live.filter(h => h.you.life === top);
+      if (best.length > 1) { if (g.table) g.table.drawGame(cardName(ctx) + ': tied for the highest life total'); return true; }
+      best[0].win(cardName(ctx) + ': the highest life total');
+      return true;
+    }
+    g.win(cardName(ctx) + ' wins the game');
+    return true;
+  },
+  // "... loses the game" (104.3a-c): Table#eliminate, which a "can't lose the game" static stops. P26e: who loses is
+  // read/lose_game.js's (e.rd): you, the player the event is about, a target player / opponent (chosen on the stack), each
+  // opponent / player (who doesn't control ..., with exactly N life); "at the beginning of that turn's end step" (the extra
+  // turn this made) / "your next end step" waits for that end step as a delayed trigger.
   lose_game(g, e, ctx) {
-    const s = side(e, ctx, 'opp1');
-    if (s === 'you' || s === 'all') return skip(g, ctx, '"you lose the game" clause ignored');
-    for (const o of oppsFor(g, s)) { o.life = 0; g.checkOpp(o); }
+    const rd = e.rd || RLG.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def, true) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'lose the game: ' + String(rd.unread).slice(0, 80)); }
+    let ps;
+    if (rd.who === 'target_player' || rd.who === 'target_opponent') {
+      const p = ctx.tpNow && !ctx.announcing ? ctx.tpNow : g.table ? chosenPlayer(g, e, ctx) : { opp: g.targetOpp() };
+      if (ctx.announcing) return false;
+      ps = !p ? [] : p.self ? [g] : p.opp && !p.opp.dead ? [p.opp.game || p.opp] : [];
+    } else if (ctx.announcing) return false;
+    else if (rd.who === 'you') ps = [g];
+    else if (rd.who === 'that') { const o = thatOppOf(g, ctx) || g.thatOpp; ps = o && !o.dead ? [o.game || o] : []; }
+    else if (rd.who === 'opps') ps = g.livingOpps().map(o => o.game || o);
+    else if (rd.who === 'all') ps = [g].concat(g.livingOpps().map(o => o.game || o));
+    else return skip(g, ctx, 'lose the game: who');
+    const name = cardName(ctx);
+    if (rd.pact) {
+      // "At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game." A delayed trigger at this
+      // player's next upkeep (603.7): pay the cost (the AI always does when it can; the person is asked), or lose.
+      const cost = parseCost(rd.pact), src = ctx.src;
+      later(g, ctx, 'yourUpkeep', () => {
+        if (g.eliminated) return;
+        const plan = g.planPay(cost);
+        const pays = !!plan && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, { src, abilityText: 'pay ' + rd.pact + ". If you don't, you lose the game." }, { mana: rd.pact, life: 0 }) : true);
+        if (pays) { g.pay(g.pilot.chooseMayPay && g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    ${g.name} pays ${rd.pact} (${name})`); return; }
+        g.note(`    ${g.name} doesn't pay ${rd.pact}: loses the game (${name})`);
+        g.lose(name + ': did not pay ' + rd.pact);
+      });
+      return true;
+    }
+    const go = () => {
+      for (const h of ps) {
+        if (!h.bf) { h.dead = true; g.checkOpp(h); continue; }          // a goldfish opponent
+        if (h.eliminated || h.over && !h.table) continue;
+        if (rd.lifeIs != null && h.you.life !== rd.lifeIs) continue;
+        if (rd.notCtl && h.bf.some(o => rd.notCtl.some(t => { const [leg, ty] = /^legendary /.test(t) ? [true, t.slice(10)] : [false, t]; return (!leg || o.def.isLegendary) && (ty === 'creature' ? h.isCreature(o) : o.def.types && o.def.types.has(ty)); }))) continue;
+        g.note(`    ${h === g ? g.name : h.name} loses the game (${name})`);
+        h.lose(name + ': loses the game');
+      }
+    };
+    if (rd.when === 'that_turn_end' || rd.when === 'your_next_end') {
+      // the extra turn this made is the next turn this player takes (500.7); "your next end step" is this player's next one
+      const made = g.turnSeq || 0, want = made + (g.table && g.table.active !== g ? 1 : 0), text = 'At the beginning of ' + (rd.when === 'that_turn_end' ? "that turn's end step" : 'your next end step') + ', you lose the game';
+      const src = ctx.src;
+      const f = () => { if (rd.when === 'that_turn_end' ? !(g.extraTurnNow && (g.turnSeq || 0) > made) : (g.turnSeq || 0) < want) { g.endStep.push(f); return; } g.queueDelayed(src, text, { run: go }); };
+      g.endStep.push(f);
+      g.note(`    ${g.name} will lose the game at the beginning of ${rd.when === 'that_turn_end' ? "that turn's" : 'their next'} end step`);
+      return true;
+    }
+    go();
+    return ps.length > 0;
+  },
+  // "You can't lose the game this turn and your opponents can't win the game this turn" (a spell: Angel's Grace, Everybody
+  // Lives!): a ban until the turn ends, read by Table#cantLose / #cantWin. A permanent's "can't lose" is a static (those
+  // read the same fields, read/cant_lose.js). Worship's floor is the prevent_damage part's (form 'by').
+  cant_lose(g, e, ctx) {
+    const rd = e.rd || RCL.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text), kind: 'static' }, ctx.src && ctx.src.def) || {};
+    if (ctx.announcing) return false;
+    if (rd.unread) return skip(g, ctx, "can't lose the game: " + String(rd.unread).slice(0, 80));
+    if (rd.form !== 'static' || !rd.turn || !g.table) return false;
+    const seats = w => new Set(w === 'you' ? [g.seat] : w === 'opps' ? g.table.living().filter(h => h !== g).map(h => h.seat) : w === 'all' ? g.table.living().map(h => h.seat) : []);
+    (g.table.loseBans = g.table.loseBans || []).push({ turn: g.table.turnId(), lose: seats(rd.who), win: seats(rd.noWin), name: cardName(ctx) });
+    g.note(`    ${rd.who ? (rd.who === 'you' ? g.name + " can't" : rd.who === 'all' ? "players can't" : "opponents can't") + ' lose the game this turn' : ''}${rd.who && rd.noWin ? '; ' : ''}${rd.noWin ? (rd.noWin === 'opps' ? "opponents can't" : rd.noWin === 'all' ? "players can't" : g.name + " can't") + ' win the game this turn' : ''}`);
     return true;
   },
 
@@ -4689,7 +4814,7 @@ const OPS = {
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
     if (!m || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
     return OPS.play_from_zone(g, { op: 'play_from_zone', zone_from: 'hand', target: { who: 'you', object: { mv_cmp: { op: '<=', n: +m[1] } } }, text: e.text }, ctx);
-  }, cost_increase() { return false; }, cant_lose() { return false; },
+  }, cost_increase() { return false; },
 };
 
 /**
@@ -5078,6 +5203,7 @@ const RXT = require('./read/extra_turn');
 const RBM = require('./read/become_monarch');
 const RRD = require('./read/roll_die');   // P26c: dice (e.rd)
 const RFC = require('./read/flip_coin');
+const RXP = require('./read/explore'), RMON = require('./read/monstrosity'), RLG = require('./read/lose_game'), RWG = require('./read/win_game'), RCL = require('./read/cant_lose');   // P26e
 const RXC = require('./read/extra_combat');   // P26c: additional combat phases (e.rd)   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();

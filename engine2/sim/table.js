@@ -204,8 +204,8 @@ class Table {
     if (g.eliminated || this.over) return;
     // "You can't lose the game and your opponents can't win the game" (Herald of Eternal Dawn, Platinum Angel): while it
     // stays, a lethal life total, poison, commander damage or an empty library does not put them out (a concession does).
-    if (!/conced/i.test(String(reason || '')) && this.cantLose(g)) {
-      if (g.cantLoseNoted !== this.turnId()) { g.cantLoseNoted = this.turnId(); this.note(`  ${g.name} can't lose the game (${this.cantLose(g).def.name})`); }
+    if (!/conced/i.test(String(reason || '')) && this.cantLose(g, reason)) {
+      if (g.cantLoseNoted !== this.turnId()) { g.cantLoseNoted = this.turnId(); this.note(`  ${g.name} can't lose the game (${this.cantLose(g, reason).def.name})`); }
       return;
     }
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
@@ -222,10 +222,44 @@ class Table {
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }
-  /** The permanent that says its controller can't lose the game, if any. */
-  cantLose(g) { return g.bf.find(o => !o.neutered && (o.def._cantLose !== undefined ? o.def._cantLose : (o.def._cantLose = /\byou can'?t lose the game\b/i.test(o.def.text || '')))) || null; }
-  /** Someone's permanent says "your opponents can't win the game". */
-  cantWin(g) { return this.games.some(h => h !== g && !h.eliminated && h.bf.some(o => !o.neutered && /\byour opponents can'?t win the game\b/i.test(o.def.text || ''))); }
+  /**
+   * What stops `g` losing the game (104.3a-b), if anything: a permanent's static, read by read/cant_lose.js ("you can't lose
+   * the game", "your opponents can't lose the game", "you don't lose the game for having 0 or less life": only a loss for
+   * 0 or less life, 704.5a) or a spell's ban for this turn (OPS.cant_lose). Returns that permanent (or { def: { name } }).
+   */
+  cantLose(g, reason) {
+    const life = /^life total\b/.test(String(reason || ''));
+    for (const b of this.loseBans || []) if (b.turn === this.turnId() && b.lose.has(g.seat)) return { def: { name: b.name } };
+    return this._cantStatic(g, x => x.who, x => !x.life0 || life);
+  }
+  /** Something says `g` can't win the game: an opponent's "your opponents can't win", its own "you can't win", or a ban. */
+  cantWin(g) {
+    for (const b of this.loseBans || []) if (b.turn === this.turnId() && b.win.has(g.seat)) return true;
+    return !!this._cantStatic(g, x => x.noWin, () => true);
+  }
+  _cantStatic(g, whoOf, ok) {
+    const RCL = require('./read/cant_lose'), F = require('./filter');
+    for (const h of this.games) {
+      if (h.eliminated) continue;
+      for (const o of h.bf) {
+        if (o.neutered || o.phasedOut || o.faceDown) continue;
+        for (const { rd, e } of RCL.statics(o.def)) {
+          const w = whoOf(rd);
+          if (!(w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) || !ok(rd)) continue;
+          if (rd.cond && F.condition(h, e.condition, { src: o, obj: o }) !== true) continue;
+          return o;
+        }
+      }
+    }
+    return null;
+  }
+  /** The game is a draw (104.4a): nobody wins. */
+  drawGame(reason) {
+    if (this.over) return;
+    this.over = true; this.winner = null; this.reason = 'draw: ' + reason;
+    for (const x of this.games) { x.over = true; x.won = false; }
+    this.note(`= the game is a draw (${reason})`);
+  }
   declare(g, reason) {
     if (this.over) return;
     if (reason !== 'last player standing' && this.cantWin(g)) { g.note(`  ${g.name} can't win the game (an opponent's permanent says so)`); return; }
@@ -270,7 +304,7 @@ class Table {
       try { for (const g of this.games) { if (g.eliminated) continue; g.dirty(); if (g.sbaPass()) any = true; } } finally { this.lookBack = null; }
       if (!any) break;
     }
-    for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+    for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); }   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
     for (const g of this.living()) g.stateTriggers();                // 603.8, checked with the state-based actions
   }
 
@@ -459,7 +493,7 @@ class Table {
   collect() {
     for (let pass = 0; pass < 20 && !this.over; pass++) {
       for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
-      for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+      for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); }   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
       this.crossDirty = false;
       let any = false;
       for (const g of this.orderFrom(this.active)) {
@@ -764,12 +798,41 @@ class Table {
     const c = x.when; if (!c) return true;
     let v;
     if (c.branch) v = F.condition(og, { text: c.branch }, { src: o }) === true;
-    else if (c.defCtl) { const d = c.defCtl; v = !!vg && vg.bf.filter(p => p.def.types.has(d.type) && (!d.untapped || !p.tapped) && (!d.snow || (p.def.supertypes && p.def.supertypes.has('snow')))).length >= d.n; }
+    else if (c.defCtl) {
+      const d = c.defCtl;
+      const fits = p => (!d.type || (d.type === 'creature' ? vg.isCreature(p) : p.def.types.has(d.type))) && (!d.untapped || !p.tapped) && (!d.snow || (p.def.supertypes && p.def.supertypes.has('snow')))
+        && (!d.sub || F.hasSub(vg, p, d.sub)) && (!d.colour || (p.def.colors || []).includes(d.colour)) && (!d.kw || vg.hasKw(p, d.kw))
+        && (!d.power || (d.power[0] === '>=' ? vg.chars(p).power >= d.power[1] : vg.chars(p).power <= d.power[1]));
+      v = !!vg && vg.bf.filter(fits).length >= d.n;
+    }
+    else if (c.defIs) { const d = c.defIs; v = !!vg && (d.poisoned ? (vg.you.poison || 0) > 0 : d.monarch ? !!vg.you.monarch : d.gy != null ? vg.you.graveyard.length >= d.gy : false); }   // P44d
+    else if (c.onBf) { const d = c.onBf; v = this.games.reduce((n, h) => n + h.bf.filter(p => (!d.other || p !== o) && (!d.sub || F.hasSub(h, p, d.sub)) && (!d.type || (d.type === 'creature' ? h.isCreature(p) : p.def.types.has(d.type)))).length, 0) >= d.n; }
+    else if (c.oppHurt) v = og.oppDamagedThisTurn();
+    else if (c.fought) v = o.foughtTurn === this.turnId();                         // it attacked or blocked this turn (Lurker)
     else if (c.more) { const n = h => h.bf.filter(p => c.more === 'creature' ? h.isCreature(p) : p.def.types.has(c.more)).length; v = !!vg && n(og) > n(vg); }
     else if (c.enchanted || c.equipped) { const sub = c.enchanted ? 'aura' : 'equipment'; v = this.games.some(h => h.bf.some(p => (p.attachedTo === o || p.pacifies === o) && (p.def.subLc || []).includes(sub))); }
     else if (c.powerLe != null) v = og.chars(o).power <= c.powerLe;
     else return false;
     return c.on ? v : !v;
+  }
+  /**
+   * P44d: must `b` (dg's) block this combat if able (509.1c)? The pseudo-keyword (a granted "blocks each combat if able"), its
+   * printed rule (rd.mblk who 'self', or rd.must.block: "attacks or blocks each combat if able"), or a printed "All creatures
+   * block each combat if able" anywhere (Grand Melee).
+   */
+  mustBlockNow(dg, b) {
+    if (dg.hasKw(b, 'must_block')) return true;
+    if (this.cardRules(b, 'mblk').length) return true;
+    if (this.cardRules(b, 'must').some(({ x }) => x.block && this.ruleOn(x, b, dg, null))) return true;
+    for (const h of this.games) for (const s of h.bf) if (!s.neutered) for (const r of s.def.restrictions || []) { const rd = RS.cardRead(r, s.def); if (rd && !rd.unread && rd.mblk && rd.mblk.who === 'all') return true; }
+    return false;
+  }
+  /** P44d: the lures printed on attacker `a` (rd.mblk.lure 'one' | 'all', spec): [{ x, text }]. */
+  lures(a) {
+    if (!a || !a.def || a.neutered) return [];
+    const out = [];
+    for (const r of a.def.restrictions || []) { const rd = RS.cardRead(r, a.def); if (rd && !rd.unread && rd.mblk && rd.mblk.lure) out.push({ x: rd.mblk, text: String(r.text || '').replace(/\.$/, '') }); }
+    return out;
   }
   /** Why blocker b (dg's) can't block attacker a (ag's) by the cards' own printed blocking rules: the rule's words, or ''. */
   cardBlockWhy(dg, b, ag, a) {
@@ -798,9 +861,17 @@ class Table {
       // Block requirements (509.1c): a creature of the defender's that must block blocks if it can (the pilot's choice is kept
       // where it already blocks; else the first attacker it can block).
       { const used = new Set([].concat(...[...blocks.values()]));
-        for (const b of dg.bf) if (dg.hasKw(b, 'must_block') && !used.has(b) && dg.isCreature(b) && !b.tapped) {
+        for (const b of dg.bf) if (this.mustBlockNow(dg, b) && !used.has(b) && dg.isCreature(b) && !b.tapped) {
           const att = atts.find(a => this.canBlock(dg, b, ag, a));
           if (att) { blocks.set(att, (blocks.get(att) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block`); }
+        }
+        // P44d lures (509.1c; read/restriction.js mblkCard rd.mblk): "all creatures able to block it do so" moves every creature
+        // able to block it onto it; "must be blocked if able" takes one (an idle one first, else one blocking something else).
+        for (const a of atts) for (const { x } of this.lures(a)) {
+          const able = dg.bf.filter(b => dg.isCreature(b) && !b.tapped && this.canBlock(dg, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, dg, b, ag, a)));
+          const take = b => { for (const [k, v] of blocks) if (k !== a && v.includes(b)) blocks.set(k, v.filter(y => y !== b)); if (!(blocks.get(a) || []).includes(b)) blocks.set(a, (blocks.get(a) || []).concat(b)); used.add(b); };
+          if (x.lure === 'all') { for (const b of able) if (!(blocks.get(a) || []).includes(b) && !this.lures([...blocks].filter(([, v]) => v.includes(b)).map(([k]) => k)[0] || null).length) { take(b); dg.note(`  ${b.def.name} must block ${a.def.name}`); } }
+          else if (x.lure === 'one' && !(blocks.get(a) || []).length && able.length) { const b = able.find(y => !used.has(y)) || able[0]; take(b); dg.note(`  ${a.def.name} must be blocked: ${b.def.name} blocks it`); }
         } }
       const nBlocked = new Map(), plan = [];                        // attackers each creature blocks (Table#blockCap)
       for (const b of dg.bf) if (b.blockingAtts) b.blockingAtts = null;
@@ -824,7 +895,7 @@ class Table {
         for (const p of plan) p[1] = p[1].filter(o => o !== bad);
         for (let i = plan.length - 1; i >= 0; i--) if (!plan[i][1].length || this.blockSetWhy(ag, plan[i][0], plan[i][1])) plan.splice(i, 1);
       }
-      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
   }
