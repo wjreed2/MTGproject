@@ -45,6 +45,7 @@ const RL = require('./read/gain_life');   // P14: life replacements read once (e
 const TE = require('./read/trigger_etb');
 const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
+const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
 const GA = require('./read/grant_ability');   // P24: granted abilities, read once (e.rd)
 const { makeOpponent } = require('./opponent');
 
@@ -348,6 +349,7 @@ class Game {
     if (ch) return ch;
     const d = obj.def;
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
+    if (d.rdKw) for (const k in d.rdKw) if (d.rdKw[k] && d.rdKw[k].notPrinted) ch.keywords.delete(k);   // a keyword the data lists but the card only names in a sentence, or "hexproof from …" (not hexproof, 702.11d): read/keyword.js
     // An Aura made it a 1/1 with no abilities (blank.js): `d` is that plain creature; of what others give it, only what
     // came after the Aura counts (613.7: a later timestamp) — `blk.ts`.
     const blk = obj.blank && obj.zone === 'battlefield' ? obj.blank : null;
@@ -1794,7 +1796,7 @@ class Game {
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
     if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp }); }
-    if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).gainLife(n);
+    if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).linkGain(info.src, n, info.step);
     this.checkOpp(opp);
     return n;
   }
@@ -1860,6 +1862,21 @@ class Game {
    * This player gains n life (119.3): nothing while it can't (119.7-119.8), then the replacements (lifeAfter): a gain turned
    * into a loss is lost instead. One "gains life" event per call (119.10: per source and per event). Returns the life gained.
    */
+  /**
+   * Lifelink (702.15b): damage dealt by a source with lifelink makes its controller (this player) gain that much life. All of
+   * one source's damage in one damage event (a combat damage step, one spell's damage: Game#dmgBatch) is ONE life gain
+   * (one "whenever you gain life" trigger); `step` names the combat damage step ('first' / 'regular').
+   */
+  linkGain(src, n, step) {
+    if (!(n > 0)) return 0;
+    const T = this.table || this;
+    if (!T.dmgOpen) return this.gainLife(n);
+    const m = T.linkOpen || (T.linkOpen = new Map()), k = src || this;
+    let byStep = m.get(k); if (!byStep) m.set(k, byStep = new Map());
+    const key = this.seat + '|' + (step || '');
+    const e = byStep.get(key); if (e) e.n += n; else byStep.set(key, { h: this, n });
+    return n;
+  }
   gainLife(n) {
     if (!(n > 0) || this.noGain()) return 0;
     const r = this.lifeAfter('gain', n);
@@ -2646,7 +2663,7 @@ class Game {
     const kw = this.srcKw(src);
     this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch') });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
-    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
+    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
   }
   /**
@@ -2680,7 +2697,7 @@ class Game {
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
-    if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).gainLife(n);
+    if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).linkGain(src, n, info && info.step);
     (o.home || this).dirty();
     return n;
   }
@@ -2705,7 +2722,7 @@ class Game {
     const kw = this.srcKw(src);
     if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
     else this.loseLife(n);
-    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
+    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
   }
   /**
@@ -2730,6 +2747,7 @@ class Game {
     let b;
     try { return fn(); } finally {
       b = T.dmgOpen; T.dmgOpen = null;
+      if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
       if (T.sbaWanted) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }
@@ -2961,7 +2979,7 @@ class Game {
    */
   noteFlashCast(obj) {
     const def = obj.def, now = this.table ? this.table.turnId() : this.turnKey, late = !this.sorceryTime();
-    const native = def.types.has('instant') || def.keywords.has('flash');
+    const native = def.types.has('instant') || RKW.hasFlash(def);
     if (late && !native && this.flashTurn) {
       const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
       const live = f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f);
@@ -6262,17 +6280,31 @@ class Game {
         if (rb) this.afterCombat.push(() => { for (const b of rb.blockers) if (b.zone === 'battlefield') { rb.dg.note(`    ${b.def.name} is sacrificed (it blocked the Ring-bearer)`); rb.dg.sacrifice(b); } });
       }
       // One combat damage step is one damage event (Game#dmgBatch); a first-strike step's records are marked 'first'.
+      // First strike and double strike (510.4, 702.7b, 702.4b): if an attacking or blocking creature has either as combat damage
+      // begins, there are two combat damage steps with priority between them; the second is dealt by those that had neither as
+      // the first step began and those that have double strike now (a creature can lose or gain them in between).
+      const fsk = x => { const k = (x.home || this).chars(x).keywords; return k.has('first strike') || k.has('double strike'); };
+      const blockersNow = () => blocks ? [...blocks.values()].flatMap(b => b.blockers.filter(x => x.zone === 'battlefield')) : [];
+      const combatants = () => this.combat.attackers.filter(o => o.zone === 'battlefield').concat(blockersNow());
+      const twoSteps = !!this.table && combatants().some(fsk);
+      if (twoSteps) this.combat.firstSet = new Set(combatants().filter(fsk));
+      const damageStep = only => {
+      const hits = [];
       this.dmgBatch(() => { for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
-        let dmg = Math.max(0, this.combatPower(o)) * (ch.keywords.has('double strike') ? 2 : 1);
+        // this step's hitter (unblocked): in the first step a first or double striker, in the second one that had neither as the
+        // first step began or has double strike now; with one step, everyone (a double striker deals it twice: no first step only off the table)
+        const hitsNow = only === 'first' ? fsk(o) : only === 'regular' ? (!this.combat.firstSet.has(o) || ch.keywords.has('double strike')) : true;
+        let dmg = Math.max(0, this.combatPower(o)) * (!only && ch.keywords.has('double strike') ? 2 : 1);
         const toxic = ch.keywords.has('toxic') ? this.toxicTotal(o) : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
-        if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o)); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
+        if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o), only); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
         else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
+        else if (only) { if (!hitsNow) continue; parts = [[dmg, only]]; }
         else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
@@ -6286,7 +6318,7 @@ class Game {
             walker.counters.loyalty -= n; this.noteDamage(walker, o);
             this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
             walker.home.dirty(); walker.home.sba();
-            if (ch.keywords.has('lifelink')) this.gainLife(n);
+            if (ch.keywords.has('lifelink')) this.linkGain(o, n, step);
           }
           continue;
         }
@@ -6316,6 +6348,9 @@ class Game {
       // The Ring, level 4: whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.
       if (this.ringLevel >= 4 && this.ringBearer && hits.some(([o]) => o === this.ringBearer)) { this.note('    the Ring: each opponent loses 3 life'); for (const p of this.livingOpps()) this.loseLifeOpp(p, 3); }
       this.flush();
+      };
+      if (twoSteps) { damageStep('first'); if (!this.over && this.combat) damageStep('regular'); }   // each step settles (triggers, priority) in damageStep
+      else damageStep(null);
     }
     // Decayed: sacrificed at end of combat once it has attacked.
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
