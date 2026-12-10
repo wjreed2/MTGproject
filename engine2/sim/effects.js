@@ -3447,6 +3447,12 @@ const OPS = {
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
+      // "with the same name as that creature" (Remembrance): the trigger's object
+      if (rd.find && rd.find.sameName) {
+        const ref = ctx.evt && ctx.evt.obj;
+        if (!ref || !ref.def) { g.skip(cardName(ctx), 'search: no "that creature" on record for the same name'); continue; }
+        env.sameName = (ref.frontDef || ref.def).name;
+      }
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));

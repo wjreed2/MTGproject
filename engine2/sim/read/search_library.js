@@ -126,6 +126,9 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+with different names/)) find.diffNames = true;
   if (eat(/\s+with a basic land type/)) find.basicType = true;
+  // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
+  // it only for a dies trigger)
+  if (eat(/\s+with the same name as that (?:card|creature)(?=$| )/)) find.sameName = 'that';
   // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
   // flashback or disturb" (Phantom Carriage), "with enchant creature" (Tallowisp): any one of the printed keywords
   if ((m = eat(/\s+with (enchant creature|(?:(?!or\b)[a-z]+, )*(?!or\b)[a-z]+(?:,? or [a-z]+)?)(?=$| )/))) {
@@ -187,7 +190,7 @@ function searchWords(s, rd) {
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (each) find.each = each;
   if (orKw) find.orKw = orKw;
-  if (desc.any && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf) find.any = true;
+  if (desc.any && !find.sameName && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf) find.any = true;
   rd.find = find;
   return actions(rest.slice(f[0].length), rd, 'search');
 }
@@ -333,6 +336,11 @@ function read(e, a, def, done) {
     delete rd._sib; delete rd._sibPre;
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
+    // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
+    if (!rd.unread && rd.find && rd.find.sameName && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
+    // only a trigger's own object is on record as "that creature" (Remembrance); a card revealed from hand (Infernal Tutor)
+    // or a target exiled first (Secret Salvage) is not handed to the search: those stay unread
+    if (!rd.unread && rd.find && rd.find.sameName && !/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
     // the found cards stay where they are and a later sentence has someone choose among them (Gifts Ungiven, Intuition): not read
     if (!rd.unread && ss.slice(i + 1).some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (ss.slice(i + 1).find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50);
     return dataSane(rd, e);
@@ -374,6 +382,7 @@ function fits(find, d, env) {
   if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
   if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
   if (find.notSelf && lc(d.name) === lc(env.selfName)) return false;
+  if (find.sameName && (!env.sameName || lc(d.name) !== lc(env.sameName))) return false;
   if (find.shareColour && !(d.colors || []).some(c => (env.colours || new Set()).has(c))) return false;
   if (find.kw && !find.kw.some(hasKw)) return false;
   return true;

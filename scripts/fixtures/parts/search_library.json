@@ -3558,6 +3558,46 @@
      "Protean Hulk"
     ]
    }
+  },
+  {
+   "card": "Remembrance",
+   "variation": "find: a card with the same name as the creature that died",
+   "text": "Whenever a nontoken creature you control dies, you may search your library for a card with the same name as that creature, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Remembrance"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ]
+   }
   }
  ]
 }
