@@ -1530,8 +1530,8 @@ function makePilot(options) {
       { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
       if (ex('sac') && sacEngine(g)) continue;
       { // a prepared creature's spell
-        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(o.def.prepDef.cost));
-        if (pc) { g.castPrepared(pc, g.planPay(pc.def.prepDef.cost)); continue; }
+        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)));
+        if (pc && g.castPrepared(pc)) continue;
       }
       const ha = handAbilityOption(g);
       if (ha) { g.activateFromHand(ha.obj, ha.rec, ha.info); continue; }

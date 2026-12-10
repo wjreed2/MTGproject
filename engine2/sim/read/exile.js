@@ -14,8 +14,8 @@
 //                          card from its graveyard (`it` 'self')
 //            'gy_target'   target card(s) in a graveyard (115.1, chosen as it goes on the stack): `gy` 'any' | 'you' | 'opp'
 //                          | 'single' ("from a single graveyard"), `n` the most (`upTo`), `nX` true for "up to X"
-//            'graveyard'   cards from graveyards that are not targets: `whose` 'you' | 'target' (the target player's) |
-//                          'each_player' | 'each_opponent' | 'that' | 'opp' (an opponent's: the fullest); `whole` the whole
+//            'graveyard'   cards from graveyards that are not targets: `whose` 'you' | 'opp' | 'any' (any player's) | 'target' (the target player's) |
+//                          'each_player' | 'each_opponent' | 'that'; with no player named the controller chooses among them all; `whole` the whole
 //                          graveyard (or all cards of the filter)
 //            'hand'        cards from a hand: `whose` 'you' | 'target' | 'that' | 'each_opponent'; `chooser` 'you' (you
 //                          choose from a revealed hand) | 'owner' (its owner chooses: "exile a card from your hand");
@@ -210,7 +210,8 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
       : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
-      : f.controller === 'opp' || /\ban opponent'?s graveyard\b|\bfrom a graveyard\b/.test(w) ? 'opp' : 'you';
+      : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
+      : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
     const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);
     return set('graveyard', { whose, whole });
   }

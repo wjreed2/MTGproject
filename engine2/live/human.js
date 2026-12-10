@@ -357,6 +357,12 @@ function makeHumanPilot(D) {
       const own = cands.filter(o => o.tapped && !g.isForeign(o));                     // the AI's pick: a tapped one of its own
       return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });
     },
+    /** "Exile a card from a graveyard" (no target): the person picks among the cards it may be, whoever owns them. */
+    chooseGraveyardExile(g, cands, n, dflt) {
+      if (!cands.length || n <= 0) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from a graveyard`, cands, min: n, max: n, dflt });
+    },
     chooseExileFromGraveyard(g, cands, n) {
       if (!cands.length || n <= 0) return [];
       if (forced(cands, n)) return cands.slice(0, n);
