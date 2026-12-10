@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Part test P44: card-level restrictions, restriction:<kind> (def.restrictions, the rules the data files on the card itself rather
-// than as an effect). Kinds: enters_tapped, cant_be_countered. Table: scripts/fixtures/parts/card_restriction.json, one row per real card and
+// than as an effect). Kinds: enters_tapped, cant_be_countered, cast_timing. Table: scripts/fixtures/parts/card_restriction.json, one row per real card and
 // set-up; card rows + IR: scripts/fixtures/parts/card_restriction-cards.json (no DB). The reading is engine2/sim/read/restriction.js
 // cardRead (r.rd per entry) and entersTappedForm (def.rdr.entersTapped); Game#move / Game#_entersTapped read the fields only.
 //
@@ -14,6 +14,7 @@
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
 const RS = require('../engine2/sim/read/restriction');
+const L = require('../engine2/live/legal');
 const { makeHumanPilot } = require('../engine2/live/human');
 const fx = require('./fixtures/parts/card_restriction-cards.json').cards;
 const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/card_restriction.json');
@@ -77,6 +78,7 @@ function runRow(r) {
   }
   if (r.how === 'read') return;
   if (r.how === 'counter') return counterRow(tag, r);
+  if (r.how === 'timing') return timingRow(tag, r);
   const S = scene(r); const { t, g, asked } = S;
   const owner = r.owner === 'op' ? t.games[1] : g;
   const o = ['library', 'hand'].map(z => owner.you[z].find(x => x.def.name === r.card || x.def.name.split(' // ')[0] === r.card)).find(Boolean);
@@ -136,6 +138,40 @@ function counterRow(tag, r) {
   const did = t.counter(item, other);
   check(`${tag}${spell}${r.caster === 'op' ? " (the opponent's)" : ''} ${r.countered ? 'is countered' : "can't be countered"}`, did === r.countered, did);
   if (!r.countered) check(`${tag}the note says so plainly`, (other.log || []).slice(n0).some(l => /can't be countered/.test(l.text || l)), (other.log || []).slice(n0).map(l => l.text || l));
+}
+
+// cast_timing: the table is put in the moment r.at says ({ active: 'me' | 'op', phase, step, blocked, attacked: 'me' | 'other',
+// turn }); the card in my hand may be cast then iff r.ok. Refused: Game#castTimingWhy gives the plain reason, the person's seat
+// is told it (legal.whyNotCast) and Game#castable is null, so the AI never casts it. Allowed: no timing reason (and, for a card
+// with no target, castable with mana in the pool).
+function timingRow(tag, r) {
+  const S = scene(Object.assign({}, r, { seats: 3, me: [], opp: [], extra: ['Hill Giant'] }));
+  const { t, g } = S, a = r.at, ag = a.active === 'op' ? t.games[1] : g;
+  const o = g.you.library.find(x => x.def.name === r.card || x.def.name.split(' // ')[0] === r.card); g.move(o, 'hand'); g.flush();
+  for (const x of t.games) { x.turn = a.turn || 5; x.phase = x === ag ? a.phase : 'opp'; }
+  t.active = ag; t.step = a.step || a.phase;
+  ag.combatsBegun = a.phase === 'main2' || a.phase === 'end' || a.phase === 'combat' ? 1 : 0;
+  ag.combat = null;
+  if (a.phase === 'combat') {
+    const att = S.put(ag, 'Hill Giant'); att.attacking = true;
+    att.defending = { game: a.attacked === 'me' ? g : t.games.find(x => x !== ag && x !== g) };
+    ag.combat = { attackers: a.step && a.step !== 'combat' ? [att] : [], index: 0 };
+    if (a.step && a.step !== 'combat') ag.combat.declared = [att];
+    if (a.blocked) ag.combat.blocked = new Set();
+  }
+  const rec = (o.def.restrictions || []).find(x => x.kind === 'cast_timing');
+  const why = g.castTimingWhy(rec, o.def.name);
+  const when = JSON.stringify(a);
+  if (r.ok) {
+    check(`${tag}may be cast ${r.why || when}`, !why, why);
+    if (r.free) { g.you.pool.push(...'WWUUBBRRGGCCCCCC'); g.dirty(); check(`${tag}castable then (mana in the pool)`, !!g.castable(o, 'hand'), L.whyNotCast(g, o, 'hand')); g.you.pool.length = 0; }
+  } else {
+    check(`${tag}refused ${r.why || when}: "${why}"`, !!why && /can be cast only|can't be cast during/.test(why), why);
+    g.you.pool.push(...'WWUUBBRRGGCCCCCC'); g.dirty();
+    check(`${tag}the person is told so`, L.whyNotCast(g, o, 'hand') === why, L.whyNotCast(g, o, 'hand'));
+    check(`${tag}not castable, so the AI never casts it`, !g.castable(o, 'hand'));
+    g.you.pool.length = 0;
+  }
 }
 
 for (const r of table.rows) {

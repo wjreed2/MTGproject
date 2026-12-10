@@ -391,14 +391,49 @@ function entersTappedForm(text, defText) {
   return { kind: 'always' };
 }
 /**
- * "Cast this spell only during …" (a card's cast_timing restriction): { combat, attackers, blockers, oppTurn, yourTurn } or null
- * when it is not a timing ("cast this spell only if …" is cast_only_if).
+ * "Cast this spell only during …" (a card's cast_timing restriction, P44): { turn: 'yours' | 'opp' | null, when, step, attacked }
+ * or { unread } for words not read; null when it is not a timing ("cast this spell only if …" is cast_only_if). `when`:
+ * 'combat' | 'before_blockers' (in combat, before blockers are declared) | 'after_blockers' | 'declare_attackers' |
+ * 'declare_blockers' | 'before_damage' (this turn, before its combat damage step) | 'after_combat' | 'before_attackers' (this
+ * turn, before attackers are declared) | 'turn_before_blockers' ("before blockers are declared", "before combat or during combat
+ * before blockers are declared") | 'after_upkeep' | null; step 'upkeep' | 'end'; attacked: "and only if you've been attacked this step".
+ * Game#castTimingWhy decides from these fields.
  */
+const TIMING = [
+  [/^during combat before blockers are declared/, { when: 'before_blockers' }],
+  [/^during combat after blockers are declared/, { when: 'after_blockers' }],
+  [/^during combat on your turn before blockers are declared/, { when: 'before_blockers', turn: 'yours' }],
+  [/^during combat on an opponent'?s turn/, { when: 'combat', turn: 'opp' }],
+  [/^during combat on your turn/, { when: 'combat', turn: 'yours' }],
+  [/^during an opponent'?s turn,? before attackers are declared/, { when: 'before_attackers', turn: 'opp' }],
+  [/^during an opponent'?s turn after their upkeep step/, { when: 'after_upkeep', turn: 'opp' }],
+  [/^during combat/, { when: 'combat' }],
+  [/^during the declare blockers step on an opponent'?s turn/, { when: 'declare_blockers', turn: 'opp' }],
+  [/^during the declare blockers step/, { when: 'declare_blockers' }],
+  [/^during your declare attackers step/, { when: 'declare_attackers', turn: 'yours' }],
+  [/^during the declare attackers step and only if you'?ve been attacked this step/, { when: 'declare_attackers', attacked: true }],
+  [/^during the declare attackers step/, { when: 'declare_attackers' }],
+  [/^before the combat damage step/, { when: 'before_damage' }],
+  [/^after combat/, { when: 'after_combat' }],
+  [/^before attackers are declared/, { when: 'before_attackers' }],
+  [/^before combat or during combat before blockers are declared/, { when: 'turn_before_blockers' }],
+  [/^before blockers are declared/, { when: 'turn_before_blockers' }],
+  [/^during an opponent'?s upkeep/, { step: 'upkeep', turn: 'opp' }],
+  [/^during your upkeep/, { step: 'upkeep', turn: 'yours' }],
+  [/^during your end step/, { step: 'end', turn: 'yours' }],
+  [/^during an opponent'?s turn/, { turn: 'opp' }],
+  [/^during your turn/, { turn: 'yours' }],
+];
 function timingOf(text) {
-  const t = lc(text);
-  if (!/^cast this spell only (during|before)\b/.test(t)) return null;
-  return { blockers: /declare blockers step/.test(t), attackers: /declare attackers step/.test(t), combat: /during combat/.test(t), oppTurn: /(on|during) an opponent'?s turn/.test(t), yourTurn: /during your turn/.test(t) };
+  const t = lc(text).trim().replace(/\s*\([^)]*\)/g, '');
+  const m = /^cast this spell only ((?:during|before|after)\b.*?)\.?$/.exec(t);
+  if (!m) return null;
+  for (const [re, f] of TIMING) { const x = re.exec(m[1]); if (x && x[0].length === m[1].length) return Object.assign({ turn: null, when: null, step: null, attacked: false }, f); }
+  return { unread: text };
 }
+// The words that say when an activated or keyword ability may be activated (read by read/activated.js, rd.t), filed by the data
+// as a card's cast_timing: "Activate only as a sorcery", "Equip only as a sorcery", "Craft only as a sorcery" …
+const ACT_TIMING = /^(activate|equip|craft|reconfigure|unearth|scavenge|station|boast|exhaust|channel|eternalize|embalm|transmute|outlast|fortify)\b[^.]* only\b/;
 function printed(def) {
   const text = String(def.text || ''), face = String(def.faceText || def.text || ''), noQuotes = text.replace(/["“][^"”]*["”]/g, '');
   const name = String(def.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -514,11 +549,27 @@ function uncCard(r, def) {
   if (/^[a-z ,]*spells can'?t be countered$/.test(t) && p.spellsUncounterableAll && !p.spellsUncounterableAll.unread) return { form: 'all', spec: p.spellsUncounterableAll };
   return { unread: r.text || '(no words)' };
 }
+function timingCard(r, def) {
+  const text = String(r.text || ''), t = selfWords(text, def).replace(/\s*\([^)]*\)/g, '').trim();
+  const tm = timingOf(text);
+  if (tm) return tm.unread ? { timing: null, unread: text } : { form: 'cast', timing: tm };
+  // Jace Reawakened, Serra Avenger: "You can't cast ~ during your first, second, or third turns of the game."
+  if (/^you can'?t cast ~ during your first, second, or third turns of the game\.?$/.test(t)) return { form: 'cast', timing: { turn: null, when: null, step: null, attacked: false, notEarly: 3 } };
+  if (ACT_TIMING.test(t)) {
+    const RA = require('./activated'), w = t.replace(/\.$/, '');
+    const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
+    const kwd = /^([a-z]+)/.exec(t)[1];
+    if (abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread)) return { form: 'by', by: 'activated', timing: null };
+    if (kwd !== 'activate' && def && def.keywords && def.keywords.has && [...def.keywords.keys()].some(k => lc(k) === kwd)) return { form: 'by', by: 'keyword:' + kwd, timing: null };
+    return { timing: null, unread: text };
+  }
+  return { timing: null, unread: text };
+}
 const CARD_READ = {
   enters_tapped: etCard,
   cant_be_countered: uncCard,
   // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
-  cast_timing: r => ({ timing: timingOf(r.text), unread: 'kind not read: ' + (r.text || '') }),
+  cast_timing: timingCard,
 };
 /** Read one card-level restriction entry: r.rd. */
 function cardRead(r, def) {

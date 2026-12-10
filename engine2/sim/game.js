@@ -2512,18 +2512,37 @@ class Game {
     h.note(`    ${obj.def.name} becomes plotted${why ? ' (' + why + ')' : ''}: its owner may cast it as a sorcery on a later turn without paying its mana cost`);
     h.emit('plotted', { obj });
   }
-  /** "Cast this spell only during …" (read/restriction.js timingOf: r.rd.timing). */
-  castTimingOk(r) {
+  /** "Cast this spell only during …" (read/restriction.js timingOf: r.rd.timing): the plain reason it can't be cast now, or null. */
+  castTimingWhy(r, name) {
     const tm = r && (r.rd ? r.rd.timing : RS.timingOf(r.text || r));
-    if (!tm) return true;
-    const T = this.table, step = T ? T.step : null, mine = T ? T.active === this : this.phase !== 'opp';
-    if (tm.blockers && step !== 'blockers') return false;
-    if (tm.attackers && step !== 'attackers') return false;
-    if (tm.combat && step !== 'attackers' && step !== 'blockers') return false;
-    if (tm.oppTurn && mine) return false;
-    if (tm.yourTurn && !mine) return false;
-    return true;
+    if (!tm) return null;
+    if (tm.unread) return `${name || 'This spell'} has a casting time the engine does not read`;
+    const T = this.table, ag = T ? T.active : (this.phase === 'opp' ? null : this), mine = ag === this;
+    const ph = ag ? ag.phase : this.phase, inCombat = !!(ag && ph === 'combat' && ag.combat), step = T ? T.step : null;
+    const blocked = !!(inCombat && ag.combat.blocked), declared = !!(inCombat && ag.combat.declared);
+    const say = w => `${name || 'This spell'} can be cast only ${w}`;
+    if (tm.notEarly && mine && this.turn <= tm.notEarly) return `${name || 'This spell'} can't be cast during your first ${tm.notEarly} turns of the game`;
+    if (tm.turn === 'yours' && !mine) return say('during your turn');
+    if (tm.turn === 'opp' && mine) return say("during an opponent's turn");
+    switch (tm.when) {
+      case 'combat': if (!inCombat) return say('during combat'); break;
+      case 'before_blockers': if (!inCombat || blocked) return say('during combat before blockers are declared'); break;
+      case 'after_blockers': if (!blocked) return say('during combat after blockers are declared'); break;
+      case 'declare_blockers': if (!(inCombat && step === 'blockers')) return say('during the declare blockers step'); break;
+      case 'declare_attackers': if (!(inCombat && step === 'attackers')) return say('during the declare attackers step'); break;
+      case 'before_damage': if (!(['upkeep', 'draw', 'main1'].includes(ph) || (inCombat && step !== 'damage'))) return say('before the combat damage step'); break;
+      case 'after_combat': if (!(['main2', 'end'].includes(ph) && ag && ag.combatsBegun)) return say('after combat'); break;
+      case 'before_attackers': if (!(['upkeep', 'draw', 'main1'].includes(ph) || (ph === 'combat' && !declared))) return say('before attackers are declared'); break;
+      case 'after_upkeep': if (['untap', 'upkeep'].includes(ph)) return say("during an opponent's turn after their upkeep step"); break;
+      case 'turn_before_blockers': if (!(['upkeep', 'draw', 'main1'].includes(ph) || (ph === 'combat' && !blocked))) return say('before blockers are declared'); break;
+      default: break;
+    }
+    if (tm.step === 'upkeep' && ph !== 'upkeep') return say(`during ${tm.turn === 'opp' ? "an opponent's" : 'your'} upkeep`);
+    if (tm.step === 'end' && ph !== 'end') return say('during your end step');
+    if (tm.attacked && !(inCombat && ag.combat.attackers.some(a => a.defending && a.defending.game === this))) return say("during the declare attackers step, and only if you've been attacked this step");
+    return null;
   }
+  castTimingOk(r) { return !this.castTimingWhy(r); }
   /** Decimate: every "target X" of the spell has something on the battlefield it may point at (a different one each). */
   allTargetsLegal(obj) {
     const effs = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e.target && e.target.object && !e.target.object.all && e.target.n_targets);

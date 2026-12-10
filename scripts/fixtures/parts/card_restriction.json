@@ -1586,6 +1586,1269 @@
 "countered": true,
 "note": "not a creature spell",
 "k": "cant_be_countered"
+},
+{
+"v": "cast only during combat",
+"card": "Mandate of Peace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "in the declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat",
+"card": "Mandate of Peace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "in a main phase"
+},
+{
+"v": "cast only during combat",
+"card": "Mandate of Peace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "after combat"
+},
+{
+"v": "cast only during combat",
+"card": "Cauldron Dance",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "in the declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat",
+"card": "Cauldron Dance",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "in a main phase"
+},
+{
+"v": "cast only during combat",
+"card": "Cauldron Dance",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "after combat"
+},
+{
+"v": "cast only during combat",
+"card": "Spinal Embrace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "in the declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat",
+"card": "Spinal Embrace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "in a main phase"
+},
+{
+"v": "cast only during combat",
+"card": "Spinal Embrace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "after combat"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Panic",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Panic",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Panic",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Winter's Chill",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Winter's Chill",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Winter's Chill",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"free": true
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Mirror Match",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Mirror Match",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "declare attackers step"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Mirror Match",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "declare attackers step"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Choking Vines",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Choking Vines",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "declare attackers step"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Choking Vines",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"free": true
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Chaotic Strike",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Chaotic Strike",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": true,
+"why": "combat damage step"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Chaotic Strike",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "before blockers"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Aleatory",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Aleatory",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": true,
+"why": "combat damage step"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Aleatory",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "before blockers"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Flash Foliage",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Flash Foliage",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": true,
+"why": "combat damage step"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Flash Foliage",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "before blockers"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Command of Unsummoning",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "me"
+},
+"ok": true,
+"why": "attacked this step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Command of Unsummoning",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "other"
+},
+"ok": false,
+"why": "another player attacked"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Command of Unsummoning",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true,
+"attacked": "me"
+},
+"ok": false,
+"why": "declare blockers step"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Eightfold Maze",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "me"
+},
+"ok": true,
+"why": "attacked this step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Eightfold Maze",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "other"
+},
+"ok": false,
+"why": "another player attacked"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Eightfold Maze",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true,
+"attacked": "me"
+},
+"ok": false,
+"why": "declare blockers step"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Defiant Stand",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "me"
+},
+"ok": true,
+"why": "attacked this step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Defiant Stand",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "other"
+},
+"ok": false,
+"why": "another player attacked"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Defiant Stand",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true,
+"attacked": "me"
+},
+"ok": false,
+"why": "declare blockers step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "main phase 1",
+"form": "cast"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": false,
+"why": "combat damage step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "main phase 2"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "main phase 1",
+"form": "cast"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": false,
+"why": "combat damage step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "main phase 2"
+},
+{
+"v": "cast only after combat",
+"card": "Jabari's Influence",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": true,
+"why": "main phase 2",
+"form": "cast"
+},
+{
+"v": "cast only after combat",
+"card": "Jabari's Influence",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase 1"
+},
+{
+"v": "cast only after combat",
+"card": "Jabari's Influence",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "during combat"
+},
+{
+"v": "cast only after combat",
+"card": "Glyph of Reincarnation",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": true,
+"why": "main phase 2",
+"form": "cast"
+},
+{
+"v": "cast only after combat",
+"card": "Glyph of Reincarnation",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase 1"
+},
+{
+"v": "cast only after combat",
+"card": "Glyph of Reincarnation",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "during combat"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Delirium",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": true,
+"why": "an opponent's main phase",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Delirium",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Take the Bait",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "combat on an opponent's turn",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Take the Bait",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "combat on my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Take the Bait",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": false,
+"why": "an opponent's main phase"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Wake the Dead",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "combat on an opponent's turn",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Wake the Dead",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "combat on my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Siren's Call",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": true,
+"why": "an opponent's turn before attackers",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Siren's Call",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "attackers declared"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Siren's Call",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Reset",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": true,
+"why": "an opponent's main phase",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Reset",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "upkeep"
+},
+"ok": false,
+"why": "an opponent's upkeep"
+},
+{
+"v": "cast only during combat on your turn",
+"card": "Savage Beating",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "combat on my turn",
+"form": "cast"
+},
+{
+"v": "cast only during combat on your turn",
+"card": "Savage Beating",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "combat on an opponent's turn"
+},
+{
+"v": "cast only during combat on your turn",
+"card": "Savage Beating",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Master Warcraft",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "main phase 1",
+"form": "cast"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Master Warcraft",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "combat"
+},
+"ok": true,
+"why": "beginning of combat"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Master Warcraft",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "attackers declared"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Rapid Fire",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "attackers declared, no blockers yet",
+"form": "cast"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Rapid Fire",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Berserker's Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "before combat",
+"form": "cast"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Berserker's Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "upkeep / end step",
+"card": "Festival",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "upkeep"
+},
+"ok": true,
+"why": "an opponent's upkeep",
+"form": "cast"
+},
+{
+"v": "upkeep / end step",
+"card": "Festival",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": false,
+"why": "an opponent's main phase"
+},
+{
+"v": "upkeep / end step",
+"card": "Festival",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "upkeep"
+},
+"ok": false,
+"why": "my upkeep"
+},
+{
+"v": "upkeep / end step",
+"card": "Necrologia",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "end"
+},
+"ok": true,
+"why": "my end step",
+"form": "cast"
+},
+{
+"v": "upkeep / end step",
+"card": "Necrologia",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "main phase 2"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Jace Reawakened",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 4
+},
+"ok": true,
+"why": "my fourth turn",
+"form": "cast"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Jace Reawakened",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 3
+},
+"ok": false,
+"why": "my third turn"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Serra Avenger",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 4
+},
+"ok": true,
+"why": "my fourth turn",
+"form": "cast"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Serra Avenger",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 3
+},
+"ok": false,
+"why": "my third turn"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Serra Avenger",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 4
+},
+"ok": true,
+"why": "my fourth turn",
+"free": true
+},
+{
+"v": "activation timing filed as the card's: read by the ability's own part",
+"card": "Birthing Pod",
+"k": "cast_timing",
+"form": "by",
+"how": "read"
+},
+{
+"v": "activation timing filed as the card's: read by the ability's own part",
+"card": "Lazotep Quarry",
+"k": "cast_timing",
+"form": "by",
+"how": "read"
+},
+{
+"v": "activation timing filed as the card's: read by the ability's own part",
+"card": "Timeless Dragon",
+"k": "cast_timing",
+"form": "by",
+"how": "read"
 }
 ]
 }
