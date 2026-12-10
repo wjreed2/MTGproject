@@ -155,6 +155,15 @@ function lockRow(tag, r) {
   }
 }
 
+// proof rows (card-lock-proven.json): r.card on my battlefield dies (destroyed); r.back: it returns as its back face.
+function diesRow(tag, r) {
+  const S = scene(Object.assign({}, r, { me: [], opp: [] })), { t, g } = S;
+  const o = S.put(g, r.card);
+  g.destroy ? g.destroy(o) : g.move(o, 'graveyard'); g.flush(); t.settle && t.settle(); while (t.stack && t.stack.length) t.resolveTop ? t.resolveTop() : t.stack.pop();
+  const back = g.bf.find(x => x.def.name === r.back);
+  check(`${tag}dies and returns as ${r.back}`, !!back && back.tapped, g.bf.map(x => x.def.name));
+}
+
 function runRow(r) {
   const tag = `[${r.k} ${r.v}] ${r.card}${r.note ? ' (' + r.note + ')' : ''}: `;
   if (r.form) readRow(tag, r);
@@ -162,6 +171,7 @@ function runRow(r) {
   if (r.how === 'timing') return timingRow(tag, r);
   if (r.how === 'untap') return untapRow(tag, r);
   if (r.how === 'lock') return lockRow(tag, r);
+  if (r.how === 'dies') return diesRow(tag, r);
 }
 
 for (const r of table.rows) {

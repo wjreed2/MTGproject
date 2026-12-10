@@ -1110,6 +1110,13 @@
    "act": "cast",
    "ok": true,
    "note": "unequipped: no lock (and the entry is a parked tail)"
+  },
+  {
+   "k": "proof",
+   "v": "dies trigger (card-lock-proven)",
+   "card": "Aclazotz, Deepest Betrayal",
+   "how": "dies",
+   "back": "Temple of the Dead"
   }
  ]
 }
