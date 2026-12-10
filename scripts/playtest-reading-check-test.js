@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+'use strict';
+// The reading check's own test (scripts/playtest-reading-check.js), P42: the wordings it used to flag wrongly, and the
+// rules the P42 audit added (each from a kind of misreading the hand audit found). Synthetic card data, no database.
+const R = require('./playtest-reading-check');
+
+let passed = 0, failed = 0;
+const check = (name, ok, info) => { if (ok) passed++; else { failed++; console.log('FAIL ' + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); } };
+const face = (abilities, extra) => Object.assign({ face_name: 'Test Card', keywords: [], abilities, restrictions: [], costs: { additional: [], alternative: [] } }, extra);
+const run = (abilities, oracle, extra) => R.checkFace(face(abilities, extra), oracle, []);
+const codes = (abilities, oracle, extra) => run(abilities, oracle, extra).wrong.map(w => w.code).sort().join(',');
+const nf = (abilities, oracle, extra) => run(abilities, oracle, extra).nofield.map(w => w.code).filter(c => c !== 'optional' && c !== 'filter_text').sort().join(',');
+const ab = (text, effects, kind, more) => Object.assign({ kind: kind || 'static', text, effects }, more);
+
+console.log('reading check: wordings it used to flag wrongly');
+{
+  // a granted ability: its words are the nested effect's (Acidic Sliver, Armor Sliver)
+  const G = 'All Slivers have "{2}, Sacrifice this permanent: This permanent deals 2 damage to any target."';
+  const grant = (sub, more) => [ab(G, [Object.assign({ op: 'grant_ability', target: { who: 'any', object: { sub: ['Sliver'], all: true } }, duration: 'while_condition', sub, text: '{2}, Sacrifice this permanent: This permanent deals 2 damage to any target.' }, more)])];
+  check('a grant whose nested effect targets is not target_lost', codes(grant([{ op: 'damage', n: { kind: 'fixed', value: 2 }, target: { who: 'any', n_targets: 1 } }]), G) === '');
+  check('a grant whose nested effect targets nothing still is', codes(grant([{ op: 'damage', n: { kind: 'fixed', value: 2 }, target: { who: 'any', object: { all: true } } }]), G) === 'target_lost');
+  const A = 'All Sliver creatures have "{2}: This creature gets +0/+1 until end of turn."';
+  const ag = d => [ab(A, [{ op: 'grant_ability', target: { who: 'any', object: { sub: ['Sliver'], all: true } }, duration: 'while_condition', sub: [{ op: 'pump', pump: { p: 0, t: 1 }, duration: d, target: { who: 'you', object: { or_self: true } } }], text: '{2}: This creature gets +0/+1 until end of turn.' }])];
+  check('a grant lasting while the source is there, its nested pump until end of turn: no duration flag', codes(ag('eot'), A) === '');
+  check('the nested pump with the wrong duration still is flagged', codes(ag('permanent'), A) === 'duration');
+
+  // a target inside an amount: no field holds it
+  const J = "Add {R} for each card in target opponent's hand.";
+  const jw = [ab(J, [{ op: 'add_mana', mana: 'R', n: { kind: 'count', of: { zone: 'hand', controller: 'opp' } }, target: { who: 'you' }, text: J }])];
+  check('"for each card in target opponent\'s hand" is no field (target_in_amount), not target_lost', codes(jw, J) === '' && nf(jw, J) === 'target_in_amount');
+
+  // two objects in one effect: a source and a victim
+  const B = 'Target creature you control deals damage equal to its power to another target creature.';
+  const bw = [ab(B, [{ op: 'damage', n: { kind: 'variable', formula: 'its power' }, target: { who: 'any', n_targets: 2, object: { types: ['creature'] } }, text: B }])];
+  check('a bite (two objects, one filter) is no field (two_objects), not controller', codes(bw, B) === '' && nf(bw, B) === 'two_objects');
+  const F = 'Target creature you control fights up to one target creature you don\'t control.';
+  check('"fights up to one target": two counts, one field: no field, not targets_count', codes([ab(F, [{ op: 'fight', target: { who: 'any', n_targets: 2, object: { types: ['creature'] } }, text: F }])], F) === '');
+  // one object: still checked
+  const C = 'Copy target instant or sorcery spell you control.';
+  check('"copy target spell you control" is one object: its controller is still checked', codes([ab(C, [{ op: 'copy_spell', target: { who: 'any', n_targets: 1, object: { types: ['instant', 'sorcery'] } }, text: C }])], C) === 'controller');
+  check('...and who "you" on an object filter holds "you control" (as every Equip does)', codes([ab(C, [{ op: 'copy_spell', target: { who: 'you', n_targets: 1, object: { types: ['instant', 'sorcery'] } }, text: C }])], C) === '');
+  const P = "Pack Rat's power and toughness are each equal to the number of Rats you control.";
+  check('"the number of Rats you control" counts things, it does not choose them', codes([ab(P, [{ op: 'set_pt', n: { kind: 'count', of: { sub: ['Rat'], controller: 'you' } }, target: { who: 'you', object: { or_self: true } }, text: P }])], P, { face_name: 'Pack Rat' }) === '');
+
+  // a target chosen aside, a player who decides
+  const H = 'Choose target creature you control. Each other creature you control becomes a copy of it until end of turn.';
+  const hw = [ab(H, [{ op: 'clone', target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } }, duration: 'eot', text: H }])];
+  check('"Choose target creature ..., each other creature becomes a copy" is no field (target_aside)', codes(hw, H) === '' && nf(hw, H) === 'target_aside');
+  const T = 'Target opponent may have you draw a card.';
+  check('"target opponent may have you draw" is no field (target_aside)', codes([ab(T, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: T }])], T) === '');
+  // an effect that should target and does not: still target_lost
+  const D = 'Destroy target creature.';
+  check('a plain lost target is still target_lost', codes([ab(D, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], all: true } }, text: D }])], D) === 'target_lost');
+
+  // "each player on your team" is "you" outside team games
+  const Z = 'Each player on your team may discard a card.';
+  check('"each player on your team" is not who each_player', codes([ab(Z, [{ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: Z }])], Z) === '');
+
+  // amounts: "for each" said before the verb, in the data's formula, or a keyword's reminder
+  const W1 = 'Whenever Worf attacks, for each attacking non-Faerie creature, create a tapped and attacking 1/1 blue Faerie creature token with flying.';
+  check('"for each ..., create a token" (for each in the ability\'s words) is not an amount flag', codes([ab(W1, [{ op: 'create_token', n: { kind: 'count', of: { types: ['creature'] } }, token: { name: 'Faerie' }, text: 'create a tapped and attacking 1/1 blue Faerie creature token with flying' }], 'triggered', { trigger: { event: 'attack' } })], W1) === '');
+  const W2 = 'Create a 2/2 green Wolf creature token.';
+  check('"create a" with a variable count is still an amount flag', codes([ab(W2, [{ op: 'create_token', n: { kind: 'variable', formula: 'a 2/2 green Wolf' }, token: { name: 'Wolf' }, text: W2 }])], W2) === 'amount');
+
+  // durations that are not the effect's
+  const L = 'Players can\'t search libraries. Any player may pay {2} for that player to ignore this effect until end of turn.';
+  check('a payment\'s "until end of turn" is not the restriction\'s duration', codes([ab(L, [{ op: 'restriction', restriction_kind: 'cant_search', target: { who: 'each_player' }, duration: 'while_condition', text: L }])], L) === '');
+  const TM = 'Until your next turn, whenever a creature attacks you, it gets -2/-0 until end of turn.';
+  check('"until your next turn, whenever ..., it gets -2/-0 until end of turn": eot is the pump\'s own', codes([ab(TM, [{ op: 'pump', pump: { p: -2, t: 0 }, duration: 'eot', target: { who: 'any', object: { types: ['creature'] } }, text: TM }])], TM) === '');
+
+  // modes: "choose any number instead" after kicker has no field
+  const I = 'Choose one. If this spell was kicked, choose any number instead.\n• Draw a card.\n• You gain 2 life.';
+  const iw = [ab(I, [{ op: 'modal', text: I, modes: { choose: 1, options: [[{ op: 'draw', text: 'Draw a card.' }], [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, text: 'You gain 2 life.' }]] } }])];
+  check('"if kicked, choose any number instead" is no field (modes_instead), not modes_choose', codes(iw, I) === '' && nf(iw, I) === 'modes_instead');
+
+  // sentences said another way
+  const U = 'Enchanted creature gets +3/+3 and has reach and vigilance.';
+  check('a keyword list in another order is the same sentence', codes([ab('Enchanted creature gets +3/+3 and has vigilance and reach.', [{ op: 'pump', pump: { p: 3, t: 3 } }])], U) === '');
+  check('an additional cost the data keeps without "As an additional cost to cast this spell,"', codes([ab('Draw two cards.', [{ op: 'draw', n: { kind: 'fixed', value: 2 }, text: 'Draw two cards.' }])], 'As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards.', { costs: { additional: [{ kind: 'sacrifice', text: 'sacrifice a creature' }], alternative: [] } }) === '');
+  check('"this card" and "this creature" are the same words', codes([ab('Exile this creature from your hand: Add {G}.', [{ op: 'add_mana', mana: 'G' }], 'mana')], 'Exile this card from your hand: Add {G}.') === '');
+  check('a period inside a name does not end a sentence', codes([ab('When this creature enters, draw a card.', [{ op: 'draw', n: { kind: 'fixed', value: 1 }, text: 'draw a card' }])], 'When U.S.S. Test enters, draw a card.', { face_name: 'U.S.S. Test' }) === '');
+  check('reminder text over several lines is not a sentence to quote', codes([ab('I — Draw a card.', [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'saga_chapter' } })], '(As this Saga enters and after your draw\nstep, add a lore counter.\nSacrifice after III.)\nI — Draw a card.') === '');
+  check('a sentence of joined clauses the data quotes clause by clause', codes([ab('x', [{ op: 'x', text: 'This creature attacks each combat if able' }]) ], 'This creature attacks each combat if able and can\'t attack its owner.', { restrictions: [{ kind: 'cant_attack', text: 'can\'t attack its owner' }] }) === '');
+  check('"as long as" and "if" for a standing condition', codes([ab('This creature has hexproof if it hasn\'t dealt damage yet.', [{ op: 'grant_keyword', keyword: 'Hexproof', duration: 'while_condition' }])], 'This creature has hexproof as long as it hasn\'t dealt damage yet.') === '');
+  check('an ability word before the trigger is not part of the sentence', codes([ab('When this creature enters, draw a card.', [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'etb' } })], 'Cone of Cold — When this creature enters, draw a card.') === '');
+  check('a cost condition is quoted with its cost', codes([ab('Destroy all enchantments.', [{ op: 'destroy', target: { who: 'any', object: { types: ['enchantment'], all: true } } }])], "If you've cast another white spell this turn, you may cast this spell without paying its mana cost.\nDestroy all enchantments.", { costs: { additional: [], alternative: [{ name: 'free_condition', condition: { text: "If you've cast another white spell this turn" }, text: 'you may cast this spell without paying its mana cost' }] } }) === '');
+}
+
+console.log('reading check: rules from the P42 audit');
+{
+  // a keyword the card only names
+  const M = 'When this creature enters, search your library for a creature card with deathtouch, hexproof, reach, or trample and reveal it.';
+  const mw = [ab(M, [{ op: 'search_library', text: M }], 'triggered', { trigger: { event: 'etb' } })];
+  check('keyword_unprinted: Reach listed, only named in a sentence (Mwonvuli Beast Tracker)', codes(mw, M, { keywords: [{ name: 'Reach' }] }) === 'keyword_unprinted');
+  check('a printed keyword line is not', codes(mw, 'Reach\n' + M, { keywords: [{ name: 'Reach' }] }) === '');
+  check('a keyword action the data lists (Treasure, Mill) is not', codes(mw, M, { keywords: [{ name: 'Mill' }] }) === '');
+
+  // the effect type
+  const S = 'Look at the top five cards of your library. Put two of them into your hand and the rest on the bottom of your library in any order.';
+  check('effect_type: "put two of them into your hand" filed as draw (Stock Up)', codes([ab(S, [{ op: 'look_at', n: { kind: 'fixed', value: 5 } }, { op: 'draw', n: { kind: 'fixed', value: 2 } }])], S) === 'effect_type');
+  check('a draw the words say is not', codes([ab('Draw two cards.', [{ op: 'draw', n: { kind: 'fixed', value: 2 } }])], 'Draw two cards.') === '');
+  const PE = "Put target face-up exiled card into its owner's graveyard.";
+  check('effect_type: destroy for words that never destroy (Pull from Eternity)', codes([ab(PE, [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { zone: 'exile' } } }])], PE) === 'effect_type');
+  const CH = 'Channel — {1}{G}, Discard this card: Destroy target artifact. This ability costs {1} less to activate for each legendary creature you control.';
+  check('effect_type: an ability\'s own cost reduction filed as its effect (Boseiju)', codes([ab(CH, [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { types: ['artifact'] } } }, { op: 'cost_reduction', n: { kind: 'count', of: {} } }], 'activated')], CH).includes('effect_type'));
+  const PR = 'Creatures can\'t attack you unless their controller pays {2} for each creature they control that\'s attacking you.';
+  check('an attack tax ("pays {2}") filed as cost_increase is not', codes([ab(PR, [{ op: 'cost_increase', n: { kind: 'fixed', value: 2 } }])], PR) === '');
+
+  // the trigger event
+  const HG = 'Whenever a player plays a land, that player draws a card.';
+  check('trigger_event: "plays a land" filed as landfall (Horn of Greed)', codes([ab(HG, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG) === 'trigger_event');
+  const IM = 'Whenever a creature you control connives, put a +1/+1 counter on each Villain you control.';
+  check('trigger_event: "connives" filed as draw (Iron Monger)', codes([ab(IM, [{ op: 'put_counter', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'draw' } })], IM) === 'trigger_event');
+  const ML = "Untap all creatures you control during each other player's untap step.";
+  check('trigger_event: a static ability filed as a trigger (Murkfiend Liege)', codes([ab(ML, [{ op: 'untap', target: { who: 'you', object: { types: ['creature'], controller: 'you' } } }], 'triggered', { trigger: { event: 'turn_begins' } })], ML) === 'trigger_event');
+  check('a Case\'s "To solve" is not', codes([ab('To solve — You control seven or more lands.', [{ op: 'change_type', text: 'this Case becomes solved' }], 'triggered', { trigger: { event: 'end_step' } })], 'To solve — You control seven or more lands.') === '');
+
+  // a target the words never name
+  const SH = 'Whenever an opponent draws a card, they lose 2 life.';
+  check('target_invented: "they lose 2 life" filed as target opponent (Sheoldred)', codes([ab(SH, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 } }], 'triggered', { trigger: { event: 'draw' } })], SH) === 'target_invented');
+  check('a player the words do target is not', codes([ab('Target opponent loses 2 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 }, text: 'Target opponent loses 2 life.' }])], 'Target opponent loses 2 life.') === '');
+  check('a target inside a granted ability\'s quotes counts as named', codes([ab('Creatures you control have "{T}: Target opponent loses 1 life."', [{ op: 'grant_ability', sub: [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent', n_targets: 1 } }], text: '{T}: Target opponent loses 1 life.' }])], 'Creatures you control have "{T}: Target opponent loses 1 life."') === '');
+
+  // half a trigger
+  const TG = 'Whenever this creature attacks or becomes the target of a spell an opponent controls, draw a card.';
+  check('trigger_half: "attacks or becomes the target" with one trigger (Tectonic Giant)', codes([ab(TG, [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'attack' } })], TG) === 'trigger_half');
+  check('two triggers for the two events are not', codes([ab(TG, [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'attack' } }), ab(TG, [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'becomes_target' } })], TG) === '');
+
+  // half an effect
+  const IN = '{1}: This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn.';
+  check('effect_lost: "becomes a ... creature" with no type change anywhere in the data (Inkmoth Nexus)', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot' }], 'activated')], IN) === 'effect_lost');
+  check('the same words held on the set_pt effect (read/change_type.js reads them) are not', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot', text: IN }], 'activated')], IN) === '');
+  check('earthbend (a keyword action the engine does in code) is not', codes([ab('When this creature enters, earthbend 1.', [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, text: 'earthbend 1' }], 'triggered', { trigger: { event: 'etb' } })], 'When this creature enters, earthbend 1.') === '');
+}
+
+console.log(passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

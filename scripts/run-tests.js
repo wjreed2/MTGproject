@@ -127,6 +127,7 @@ const TESTS = [
   "sim-part-free-condition-ai-test.js",
   "sim-playtest-rh-test.js",
   "playtest-lock-test.js",
+  "playtest-reading-check-test.js",
   "sim-playtest-mu-test.js",
   "sim-playtest-ko-test.js",
   "sim-playtest-sy-test.js",
