@@ -1924,6 +1924,10 @@ for (const colour of ['red', 'green']) {
   const wh = T.games[0].bf.find(o => o.def.name === 'Windbrisk Heights');
   check('Windbrisk Heights (the person\'s): asked which of the top four to hide; that card is exiled under it', !!asked && asked.options.length === 4 && !!wh && !!wh.hidden && wh.hidden.def.name === picked && wh.hidden.zone === 'exile',
     { asked: asked && asked.options.map(o => o.name), picked, hidden: wh && wh.hidden && wh.hidden.def.name, refused: refusals(A) });
+  // …face down: no public op names the hidden card (only the person's own private prompt showed it)
+  const pub = A.ops.filter(op => !op.private && op.type !== 'ask' && op.kind !== 'choose');
+  const named = pub.filter(op => (op.text && picked && op.text.includes(picked)) || (op.card && op.card.name === picked) || (op.cards || []).some(c => c && c.name === picked));
+  check('…face down: no public op names it ("a face-down card" in exile)', !!picked && !named.length, named.map(op => op.type + ': ' + op.text));
 }
 
 {

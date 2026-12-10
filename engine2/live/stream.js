@@ -43,6 +43,7 @@ function statusOf(o, g) {
 function hiddenFace(o, zone) {
   if (o.faceDown && o.faceDown.def) return { real: o.faceDown.def.name, how: o.faceDown.how || 'morph' };
   if (zone === 'exile' && o.foretold) return { real: o.def.name, how: 'foretell' };
+  if (zone === 'exile' && o.exiledFaceDown) return { real: o.def.name, how: 'exiled_face_down' };   // hideaway, "exile … face down"
   return null;
 }
 function countersOf(o) {
@@ -86,7 +87,7 @@ class Stream {
     const hf = hiddenFace(o, zone);
     // a curse: the player it enchants ("player:N")
     const ep = bf && o.enchantsPlayer && o.enchantsPlayer.seat != null && !o.enchantsPlayer.eliminated ? 'player:' + o.enchantsPlayer.seat : null;
-    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
+    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : hf && hf.how === 'exiled_face_down' ? 'face-down card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
       attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : ep) : null, fd: hf ? hf.real : null, fdHow: hf ? hf.how : null };
   }
   scan() {
