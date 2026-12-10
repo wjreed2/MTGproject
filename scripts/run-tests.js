@@ -183,6 +183,7 @@ const TESTS = [
   "sim-part-keyword-storm-test.js",
   "sim-part-keyword-outlast-test.js",
   "sim-part-keyword-unearth-test.js",
+  "sim-part-keyword-vanishing-test.js",
   "sim-playtest-scute-test.js",
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
