@@ -205,6 +205,7 @@ function runRow(r) {
     } else if (st.regen) { const { o } = bfRef(st.regen); o.regen = { key: t.turnId(), n: 1 };
     } else if (st.shield) { const { g, o } = bfRef(st.shield); (o.home || g).addCounter(o, 'shield', 1);
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }
+    } else if (st.inCombat) { const g = G(st.inCombat); t.active = g; g.phase = 'combat'; g.combat = g.combat || { attackers: [] };   // a combat-only spell cast mid-combat (Cauldron Dance)
     } else if (st.combat) { const g = G(st.combat), P = g.pilot, ca = P.chooseAttackers; P.chooseAttackers = () => []; t.active = g; try { g.combatPhase(1); settle(); } finally { P.chooseAttackers = ca; }
     } else if (st.attack) { for (const k of [].concat(st.attack)) { const { o } = bfRef(k); o.attacking = true; o.tapped = true; o.attackedKey = (o.home || G(k.split(':')[0])).turnKey; }
     } else if ('skipped' in st) { const got = t.games.flatMap(h => [...(h.skips || new Map())].filter(([n]) => n === r.card || n === r.card.split(' // ')[0]).flatMap(([, v]) => [...v])); check(`${tag}${st.skipped ? 'a gap is' : 'no gap is'} recorded`, st.skipped ? got.length > 0 : !got.length, got);

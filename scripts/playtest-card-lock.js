@@ -106,8 +106,12 @@ function partsOf(def) {
   const out = new Set();
   let cur = null;
   const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  // P39b: a keyword that runs from the rules replaces the card data's spelled-out copies of it (k7e.js level up striations,
+  // sunburst): def.rdKwSwap maps the ability's index to the record that runs instead (null: dropped, the keyword covers it).
+  const swap = (def && def.rdKwSwap) || null;
   const RKW = require('../engine2/sim/read/keyword');
-  for (const a of (def && def.abilities) || []) {
+  for (let a of (def && def.abilities) || []) {
+    if (swap && swap.has(def.abilities.indexOf(a))) a = swap.get(def.abilities.indexOf(a));
     if (!a) continue;
     if (RKW.ownRecord(def, a)) continue;   // P40b: the data's spelled-out craft ability (never run: k7d.js runs the keyword's own; keyword:craft)
     if (a.kind === 'triggered') {
