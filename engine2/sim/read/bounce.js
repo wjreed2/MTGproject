@@ -94,7 +94,7 @@ function classify(e, rd, w0, at, a, def) {
   // "At the beginning of the next end step, return those creatures to their owner's hand" (Random Encounter): the time leads
   let lead = null;
   { const t = /^at (end of combat|the beginning of (?:the|your) next end step), (?=(?:you may )?return\b)/.exec(w); if (t && !cond) { lead = t[1]; w = w.slice(t[0].length); } }
-  { const m = /^(?:you may )?return (it|that creature|that card|that permanent|those creatures|them|that token)(?: to (?:its|their) owners?'?s? hands?| to the command zone)?(?: at (end of combat|the beginning of (?:the|your) next end step))?$/.exec(w);
+  { const m = /^(?:you may )?return (it|that creature|that card|that permanent|those creatures|them|that token)(?: to (?:its|their) owners?'?s? hands?| to your hand| to the command zone)?(?: at (end of combat|the beginning of (?:the|your) next end step))?$/.exec(w);
     const c = /^(?:at )?(end of combat|the beginning of (?:the|your) next end step)$/.exec(cond || (lead ? 'at ' + lead : ''));
     const toCmd = !!m && / to the command zone\b/.test(w);
     // "… put a commander you own from the command zone onto the battlefield … Return it to the command zone at the beginning of

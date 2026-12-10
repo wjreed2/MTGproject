@@ -24,6 +24,7 @@ const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed
   'station',   // K7d: k7d.js
   'compleated',   // P40: Game#cast obj.phyLife, Game#_entered (702.150a)
   'level up',   // K7e: k7e.js
+  'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
@@ -468,6 +469,7 @@ function castOptions(def, entry) {
   require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
+  require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw']) require('./read/trigger_' + ev).parse(def);   // P31: whose step each step trigger hears, read once
   require('./read/trigger_cast_spell').parse(def);   // P29: when each cast trigger fires (who cast what, from where, which spell of the turn), read once    // P12: when each enters trigger fires (who, what, how many, from where), read once
@@ -872,8 +874,10 @@ function keywordTriggers(def) {
   // Modular N (702.43a): enters with N +1/+1 counters (Game#move); "When this permanent is put into a graveyard from the
   // battlefield, you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this permanent" —
   // a real targeted trigger (effects.js OPS.modular). Modular—Sunburst is not read: Game#audit leaves it blocking.
-  if (kw.has('modular') && /^\d+$/.test(String(kw.get('modular') || '').trim())) {
-    def.modular = +String(kw.get('modular')).trim();
+  // Modular—Sunburst (702.43b): modular with no number of its own; the counters come from sunburst (below, read/keyword.js).
+  const rsb = kw.has('sunburst') ? require('./read/keyword').kw(def, 'sunburst') : null;
+  if (kw.has('modular') && (/^\d+$/.test(String(kw.get('modular') || '').trim()) || (rsb && rsb.modular))) {
+    def.modular = rsb && rsb.modular ? 0 : +String(kw.get('modular')).trim();
     def.triggers = def.triggers.filter(r => r.keyword || !/^modular\b/i.test(String(r.a.text || '').trim()));
     // 603.3d: with no legal target it is not put on the stack
     const anyTarget = g => { const { modularTarget } = require('./effects'); return g.bf.concat(g.foreignBf()).some(o => modularTarget(g, o)); };
@@ -901,6 +905,15 @@ function keywordTriggers(def) {
   const RK = require('./read/keyword');
   RK.renownTriggers(def);
   const dropKw = re => { for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim())); };
+  // Sunburst (702.44a): "If this object is entering the battlefield as a creature, it enters with a +1/+1 counter on it for
+  // each color of mana spent to cast it. Otherwise, it enters with that many charge counters on it." Game#_entered counts
+  // (read/keyword.js coloursSpent); def.sunburst = the instances (702.44c). The card data's spelled-out copies go.
+  if (rsb) {
+    def.sunburst = rsb.n;
+    const swap = def.rdKwSwap || (def.rdKwSwap = new Map()), own = /^(?:modular\s*[\u2014-]\s*)?sunburst\b/i;
+    for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => { if (r.keyword || !own.test(String(r.a.text || '').trim())) return true; if (typeof r.idx === 'number') swap.set(r.idx, null); return false; });
+    if (rsb.modular) (def.abilities || []).forEach((a, i) => { if (a && a.kind === 'triggered' && own.test(String(a.text || '').trim())) swap.set(i, null); });
+  }
   // Soulshift N (702.46a): "When this creature dies, you may return target Spirit card with mana value N or less from your
   // graveyard to your hand." One trigger per instance (702.46b); the return is read/reanimate.js's (a target, chosen as it goes
   // on the stack; none legal: not put on the stack, 603.3d).

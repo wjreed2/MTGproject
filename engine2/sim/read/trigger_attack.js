@@ -1,0 +1,305 @@
+'use strict';
+// P28 attack triggers: every wording decision about WHEN an "attacks" trigger fires is read here, once, into fields on the trigger
+// (rec.a.trigger.rdAtk, non-enumerable); Game#_emit decides from those fields only (fits()). The same reader serves "attacks and
+// isn't blocked" (event 'unblocked'; read/trigger_unblocked.js re-exports it for the card lock).
+//
+//   rd = {
+//     hear      the engine event the head is about: 'attack' (one creature declared as an attacker, 508.1, forwarded to the
+//               other seats), 'you_attack' (you declared one or more attackers: once per combat), 'player_attacks' (a player
+//               declared attackers), 'player_attacked' (one per player attacked this combat, each judged separately),
+//               'unblocked' (an attacker no creature blocked, 509.1h)
+//     self      "whenever this creature / ~ attacks": only itself
+//     attached  'equipped' | 'enchanted': the creature the source is attached to (whoever controls it)
+//     orAttached  "this creature or equipped creature"
+//     whose     the attacker's controller: 'you' | 'opp' | 'any'
+//     alts, adj what attacked (read/trigger_etb.js readFilter), other ("another creature you control")
+//     n         1 | 'some' ("one or more": once per combat) | k ("N or more … attack": once, when k fit)
+//     exact     "with exactly N creatures"
+//     alone     "attacks alone" (508.1, the only creature declared)
+//     others    { n, alts, adj }: "this creature and at least N other <creatures> attack"
+//     at        what it attacks: 'you' (you, not your planeswalker), 'youOrPw', 'player' (a player, not a planeswalker),
+//               'pw' (a planeswalker), 'monarch', 'mostLife' ("the player with the most life or tied for most life"),
+//               'enchanted' (the player the source enchants)
+//     by        the attacking player for player heads: 'you' | 'opp' | 'any' | 'other' ("another player")
+//     first     "for the first time each turn"
+//     pair      the other event of a two-event head ("enters or attacks", "attacks or blocks", "attacks or dies", "when you cast
+//               this spell and whenever it attacks"): that half is its own record, read by its own reader
+//     kw        a keyword's own trigger (melee, annihilator, myriad, exert …): its keyword part decides
+//     unread    the words not understood: the trigger never fires and Game#skip records the gap
+//   }
+// 508.4: a creature put onto the battlefield attacking was never declared and never "attacked" (Game#combatPhase emits for the
+// declared attackers only). The defending player an ability means is fixed as it goes on the stack (effects.js pinDefending).
+
+const TE = require('./trigger_etb');
+const lc = s => String(s || '').toLowerCase();
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
+const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
+const KW = ['melee', 'annihilator', 'myriad', 'dethrone', 'firebending', 'provoke', 'mentor', 'exalted', 'battle cry', 'training',
+  'enlist', 'mobilize', 'afflict', 'rampage', 'bushido', 'flanking', 'frenzy', 'raid', 'backup', 'saddle'];
+
+function names(def) {
+  const out = new Set();
+  for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
+    if (!n) continue; const l = lc(n).trim(); if (!l) continue;
+    out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' of ')[0].trim()); out.add(l.split(' the ')[0].trim());
+  }
+  return [...out].filter(x => x.length > 2).sort((a, b) => b.length - a.length);
+}
+
+// "a creature you control", "another Dragon you control", "one or more Goblins", "two or more creatures an opponent controls"
+function readSubject(s, rd) {
+  let x;
+  if (/^(?:this(?: [a-z]+)?|~|it)$/.test(s)) { rd.self = true; return true; }
+  if ((x = /^(equipped|enchanted) creature$/.exec(s))) { rd.attached = x[1]; return true; }
+  if (/^(?:this(?: [a-z]+)?|~) or (?:equipped|enchanted) creature$/.test(s)) { rd.self = true; rd.orAttached = /equipped/.test(s) ? 'equipped' : 'enchanted'; return true; }
+  if ((x = /^(this(?: [a-z]+)?|~|equipped creature|enchanted creature) and at least (\w+) other (.+)$/.exec(s)) && num(x[2])) {
+    if (/^(equipped|enchanted) creature$/.test(x[1])) rd.attached = x[1].split(' ')[0]; else rd.self = true;
+    x = [x[0], x[2], x[3]]; const f = TE.readFilter(x[2].replace(/\bcreature\b/, 'creatures')); if (f.unread || f.whose) return false;
+    rd.others = { n: num(x[1]), alts: f.alts, adj: f.adj }; return true;
+  }
+  if (/^(?:this(?: [a-z]+)?|~) or a commander you control$/.test(s)) { rd.self = true; rd.orCommander = true; return true; }
+  if (/^your commander$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
+  if ((x = /^another (.+)$/.exec(s))) { rd.other = true; s = x[1]; }
+  else if ((x = /^(?:a|an) (.+)$/.exec(s))) s = x[1];
+  else if ((x = /^one or more (other )?(.+)$/.exec(s))) { rd.n = 'some'; if (x[1]) rd.other = true; s = x[2]; }
+  else if ((x = /^(\w+) or more (other )?(.+)$/.exec(s)) && num(x[1])) { rd.n = num(x[1]); if (x[2]) rd.other = true; s = x[3]; }
+  else return false;
+  if ((x = /^(.+) (?:your opponents control)$/.exec(s))) { rd.whose = 'opp'; s = x[1]; }
+  if (/^(?:your commander|commanders? you control|your commanders)$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
+  // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
+  if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
+  if ((x = /^(.+) with (?:a|an|one or more) ([+-]\d\/[+-]\d) counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2]; s = x[1] + (x[3] || ''); }
+  if ((x = /^(.+) without (flying|trample|haste|reach|vigilance|deathtouch|lifelink|menace|defender)( you control)?$/.exec(s))) { rd.adj.notKws = [x[2]]; s = x[1] + (x[3] || ''); }
+  if (/\bmodified\b|\bsuspected\b|\bgoaded\b|\bthat\b|\bwith (?:a|an|one or more) .*counter/.test(s)) return false;
+  const f = TE.readFilter(s);
+  if (f.unread) return false;
+  rd.alts = f.alts; Object.assign(rd.adj, f.adj);
+  if (rd.adj.other) { rd.other = true; delete rd.adj.other; }
+  if (f.whose === 'you' || f.whose === 'opp') rd.whose = f.whose;
+  else if (f.whose) return false;
+  if (!rd.whose) rd.whose = 'any';
+  return true;
+}
+
+// what a creature attacks: "you", "a player", "a planeswalker", "the monarch" …
+const AT = [
+  [/^you$/, 'you'], [/^you or a planeswalker you control$/, 'youOrPw'], [/^(?:a player|an opponent)$/, 'player'],
+  [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
+  [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
+  [/^you or one or more planeswalkers you control$/, 'youOrPw'],
+];
+const atOf = s => { for (const [re, v] of AT) if (re.test(s)) return v; return null; };
+
+function readHead(text, def, ev, keyword) {
+  let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
+  { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
+  let l = lc(t).trim();
+  if (keyword) return { kw: true, n: 1, adj: {} };
+  for (const k of KW) if (new RegExp('^' + k + '(?:\\s+(?:\\d+|x|\\{.*)|\\s*$|\\s*—)').test(l)) return { kw: k, n: 1, adj: {} };
+  if (/\bexert(?:ed|s)?\b/.test(l.split(/,\s/)[0])) return { kw: 'exert', n: 1, adj: {} };   // exert (701.43): the keyword action's part
+  l = l.replace(/^\d+(?:\+|—\d+)? \|\s*/, '').replace(/^[^—]{1,60}—\s*(?=when)/, '');   // striations "N+ |", ability words
+  // "When Captain America attacks": a run of capitalised words sharing a word with the card's name is the card itself
+  { const cm = /^(?:[^—]{1,60}—\s*)?(?:When|Whenever) ((?:[A-ZÀ-Þ][\p{L}\w'".&-]*)(?: (?:[A-ZÀ-Þ][\p{L}\w'".&-]*|of|the|and|&))*) (attacks|enters|and )/u.exec(t);
+    const nw = new Set(lc(def && def.name).split(/[^\p{L}0-9'"]+/u).filter(w => w.length > 0 && !/^(?:the|of|and|a)$/.test(w)));
+    if (cm && lc(cm[1]).split(/[^\p{L}0-9'"]+/u).some(w => nw.has(w))) l = l.replace(lc(cm[1]), '~'); }
+  for (const n of names(def)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])'), '$1~');
+  // wordings the older generic path in Game#_emit still decides (Tenuous Truce's player pair, Mangara's "attacks with creatures,
+  // if two or more of those …", Mishra's "if … are attacking", Kestia's "an enchanted creature or enchantment creature"):
+  // left to it (rd.legacy), and unread for the card lock, so those cards are never counted verified (parked in TAILS)
+  if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b|^whenever an enchanted creature or enchantment creature you control attacks\b/.test(l))
+    return { legacy: true, unread: l.split(/,\s/)[0] };
+  const rd = { n: 1, adj: {} };
+  let m;
+  // two-event heads: the other half is its own record
+  if ((m = /^when you cast this spell and whenever (?:it|this [a-z]+|~) attacks(.*)$/.exec(l))) { rd.pair = 'cast_spell'; l = 'whenever ~ attacks' + m[1]; }
+  if ((m = /^when (?:this [a-z]+|~) enters and whenever (?:it|this [a-z]+|~) attacks(.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
+  // the head ends at the first comma after its verb ("whenever a Samurai, Warrior, or Knight you control attacks, …")
+  let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!/\battacks?\b|\battacked\b/.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!/\battack/.test(head)) head = ps[0]; }
+  head = head.replace(/\.$/, '').replace(/\band\/or\b/g, 'or').trim();
+  if ((m = /^(.*) for the first time each turn$/.exec(head))) { rd.first = true; head = m[1]; }
+  if ((m = /^(.*\battacks?) or (enters?|blocks?|dies|becomes the target of a spell)$/.exec(head))) {
+    rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
+  } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
+  // "and isn't blocked": the unblocked event (509.1h)
+  if ((m = /^(.*\battacks?(?: [a-z ]+?)?) and (?:isn't|aren't) blocked$/.exec(head))) { rd.unblocked = true; head = m[1]; }
+  // ---- players: "whenever you attack …"
+  if ((m = /^when(?:ever)? you attack(?: (.+))?$/.exec(head))) {
+    const rest = m[1] || '';
+    rd.by = 'you';
+    if (!rest) { rd.hear = ['you_attack']; return rd; }
+    let x;
+    if ((x = /^with (?:(\w+) or more|at least (\w+)|exactly (\w+)) (.+?)$/.exec(rest)) && num(x[1] || x[2] || x[3])) {
+      const f = TE.readFilter(x[4].replace(/^creatures that have (.+)$/, 'creatures with $1'));
+      if (f.unread || f.whose) return { unread: head };
+      rd.hear = ['you_attack']; rd.n = num(x[1] || x[2] || x[3]); if (x[3]) rd.exact = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
+    }
+    let r2 = rest; for (const n of names(def)) r2 = r2.replace(new RegExp('^with ' + esc(n) + '(?![a-z])'), 'with ~');
+    if ((x = /^with ~ and another (.+)$/.exec(r2))) {
+      const f = TE.readFilter(x[1]); if (f.unread || f.whose) return { unread: head };
+      rd.hear = ['you_attack']; rd.withSelf = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
+    }
+    if (rest === 'with your commander' || rest === 'with one or more commanders') { rd.hear = ['you_attack']; rd.n = 'some'; rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; return rd; }
+    const at = atOf(rest);
+    if (at && at !== 'you' && at !== 'youOrPw' && at !== 'pw') { rd.hear = ['player_attacked']; rd.at = at; return rd; }
+    if ((x = /^(a player|an opponent) with (\w+) or more (.+?)$/.exec(rest)) && num(x[2])) {
+      const f = TE.readFilter(x[3]); if (f.unread || f.whose) return { unread: head };
+      rd.hear = ['player_attacked']; rd.at = 'player'; rd.n = num(x[2]); rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
+    }
+    return { unread: head };
+  }
+  // ---- "whenever enchanted player is attacked"
+  // the curse's rider "Each opponent attacking that player does the same" (filed as a trigger of its own): the same event
+  if (/^each opponent attacking that player does the same\.?$/.test(head)) { rd.hear = ['player_attacked']; rd.at = 'enchanted'; rd.by = 'any'; rd.share = true; return rd; }
+  if (/^when(?:ever)? enchanted (?:player|opponent) is attacked$/.test(head)) { rd.hear = ['player_attacked']; rd.at = 'enchanted'; rd.by = 'any'; return rd; }
+  // ---- "whenever a player / an opponent attacks [you | enchanted player] [with N or more creatures]"
+  if ((m = /^when(?:ever)? (a player|an opponent|another player|each opponent) attacks(?: (?!with )(.+?))?(?: with (\w+) or more creatures| with creatures)?$/.exec(head)) && (!m[3] || num(m[3]))) {
+    rd.by = m[1] === 'a player' ? 'any' : m[1] === 'another player' ? 'other' : 'opp';
+    if (m[3]) rd.n = num(m[3]);
+    if (!m[2]) { rd.hear = ['player_attacks']; return rd; }
+    const at = atOf(m[2]);
+    if (!at || at === 'player' || at === 'pw' || at === 'monarch' || at === 'mostLife') return { unread: head };
+    if (at === 'yourOpp' && rd.by === 'opp') return { unread: head };
+    rd.hear = ['player_attacked']; rd.at = at; return rd;
+  }
+  // ---- a creature: "whenever <subject> attacks [what]"
+  if ((m = /^when(?:ever)? (.+?) (attacks|attack)(?: (.+))?$/.exec(head))) {
+    const subj = m[1], rest = (m[3] || '').trim();
+    if (!readSubject(subj, rd)) return { unread: head };
+    if (m[2] === 'attack' && !(rd.n !== 1 || rd.others || (rd.self && /&| and /.test(lc(def && def.name))))) return { unread: head };   // a plural verb: a plural subject only
+    if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
+    else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; }
+    rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];
+    if (rd.unblocked && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };   // (not forwarded: only your own attackers)
+    return rd;
+  }
+  return { unread: head };
+}
+
+const RDKEY = 'rdAtk';
+function read(rec, def) {
+  const tr = rec.a.trigger || (rec.a.trigger = {});
+  const k = String(rec.a.text || '') + '|' + ((def && def.name) || '');
+  if (tr[RDKEY] && tr[RDKEY].k === k) return tr[RDKEY].v;
+  let v;
+  try { v = readHead(rec.a.text, def, tr.event, !!rec.keyword); } catch (e) { v = { unread: 'reader error: ' + e.message }; }
+  // the data often files the head again as the trigger's condition ("attacks alone", "this creature and at least two other
+  // creatures attack"): read here when every word of it is in the head (a real "if …" never is)
+  if (v && !v.unread && !v.kw && tr.condition && tr.condition.text) {
+    const c = lc(tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
+    const h = lc(String(rec.a.text || '').replace(/\s*\([^)]*\)/g, '')).split(/,\s/)[0];
+    const hw = new Set(h.split(/[\s,—]+/));
+    if (c && !/^(?:if|as long as|unless|only|during|while)\b/.test(c) && (h.includes(c) || c.split(/\s+/).every(w => hw.has(w) || /^(?:a|an|the|it|this|creature)$/.test(w)))) v.condRead = true;
+  }
+  Object.defineProperty(tr, RDKEY, { value: { k, v }, enumerable: false, configurable: true, writable: true });
+  return v;
+}
+const EVENTS = new Set(['attack', 'unblocked']);
+/** cards.js castOptions: read every attack trigger of the card (both faces). */
+function parse(def) {
+  for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event)) read(rec, d);
+}
+
+// ------------------------------------------------------------------------------------------------------------- deciding
+const pwOf = (ag, o) => !!(ag && ag.walkerPlan && ag.walkerPlan.get(o));
+const defOf = (ag, o) => { const p = ag && ag.attackPlan && ag.attackPlan.get(o); return p && p.game ? p.game : null; };
+function atFits(g, rd, ag, o, D, src) {
+  if (!rd.at) return true;
+  const pw = o ? pwOf(ag, o) : false;
+  if (!D) return false;
+  switch (rd.at) {
+    case 'you': return D === g && !pw;
+    case 'youOrPw': return D === g;
+    case 'player': return !pw;
+    case 'pw': return pw;
+    case 'monarch': return !pw && !!D.you.monarch;
+    case 'mostLife': { if (pw) return false; const T = g.table, ps = T ? T.games.filter(h => !h.eliminated) : [g]; return ps.every(h => h.you.life <= D.you.life); }
+    case 'enchanted': return D === src.enchantsPlayer;
+    case 'yourOpp': return D !== g;
+  }
+  return false;
+}
+// the attackers declared this combat by the attacking player (508.1; not those put onto the battlefield attacking, 508.4)
+const declared = ag => ((ag && ag.combat && (ag.combat.declared || ag.combat.attackers)) || []).filter(x => x.zone === 'battlefield');
+function objOk(G, rd, o, src, F) {
+  if (rd.other && o === src) return false;
+  const a = rd.adj || {};
+  if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
+  if (a.counter && !((o.counters || {})[a.counter] > 0)) return false;
+  if (a.notKws && a.notKws.some(k => G.hasKw(o, k))) return false;
+  return TE.objFits(G, { alts: rd.alts, adj: rd.adj }, o, src, F);
+}
+
+/**
+ * Game#_emit: does this event set off this attack trigger of src (controlled by g)? evt is the event as g sees it
+ * (controller 'opp' = another seat's; evt.opp.game the attacking player there; evt.victim the defending player).
+ * The once-per-combat rules ("one or more", "N or more", player heads) are kept on src.used here.
+ */
+function fits(g, rd, evt, src, F, event) {
+  if (!rd.hear || !rd.hear.includes(event)) return false;
+  const mine = evt.controller !== 'opp';
+  const ag = mine ? g : ((evt.opp && evt.opp.game) || null);         // the attacking player
+  if (!ag) return false;
+  const once = key => { src.used = src.used || {}; const v = ag.seat + ':' + (ag.combatsBegun || 0); if (src.used[key] === v) return false; src.used[key] = v; return true; };
+  if (event === 'attack' || event === 'unblocked') {
+    const o = evt.obj; if (!o) return false;
+    const D = mine ? (evt.opp && evt.opp.game) || defOf(ag, o) : (evt.victim || defOf(ag, o));
+    if (rd.self || rd.orAttached) {
+      const isSelf = o === src && mine;
+      const isAtt = (rd.orAttached && src.attachedTo === o) || (rd.orCommander && mine && !!o.isCommander);
+      if (!isSelf && !isAtt) return false;
+    } else if (rd.attached) {
+      if (src.attachedTo !== o) return false;
+    } else {
+      if (rd.whose === 'you' && !mine) return false;
+      if (rd.whose === 'opp' && mine) return false;
+      if (!objOk(ag, rd, o, src, F)) return false;
+    }
+    if (rd.first && (o.attacksTurn || 0) > 1) return false;
+    if (rd.alone) { const d = declared(ag); if (!(d.length === 1 && d[0] === o)) return false; }
+    if (rd.others) { const n = declared(ag).filter(x => x !== o && TE.objFits(ag, { alts: rd.others.alts, adj: rd.others.adj }, x, src, F)).length; if (n < rd.others.n) return false; }
+    if (!atFits(g, rd, ag, o, D, src)) return false;
+    if (rd.n === 'some') return once('oa' + (src.def && src.def.name) + rd.hear[0] + JSON.stringify(rd.alts || ''));
+    if (typeof rd.n === 'number' && rd.n > 1) {
+      const fit = declared(ag).filter(x => (rd.whose !== 'you' || mine) && objOk(ag, rd, x, src, F) && atFits(g, rd, ag, x, mine ? defOf(ag, x) : defOf(ag, x), src));
+      if (fit.length < rd.n) return false;
+      return once('on' + (src.def && src.def.name) + JSON.stringify(rd.alts || ''));
+    }
+    return true;
+  }
+  if (event === 'you_attack') {
+    if (!mine) return false;
+    if (rd.withSelf) { const d = declared(ag); return d.includes(src) && d.some(x => x !== src && objOk(ag, rd, x, src, F)); }
+    if (rd.n === 1 && !rd.alts) return true;
+    const fit = declared(ag).filter(x => objOk(ag, rd, x, src, F)).length;
+    return rd.exact ? fit === rd.n : fit >= (rd.n === 'some' ? 1 : rd.n);
+  }
+  if (event === 'player_attacks') {
+    if (rd.by === 'you' && !mine) return false;
+    if ((rd.by === 'opp' || rd.by === 'other') && mine) return false;
+    if (typeof rd.n === 'number' && rd.n > 1 && (evt.amount || declared(ag).length) < rd.n) return false;
+    return true;
+  }
+  if (event === 'player_attacked') {
+    const D = mine ? evt.opp && evt.opp.game : evt.victim;          // the player attacked (once per player per combat, 603.2c)
+    if (!D) return false;
+    if (rd.by === 'you' && !mine) return false;
+    if ((rd.by === 'opp' || rd.by === 'other') && mine) return false;
+    const atD = declared(ag).filter(x => defOf(ag, x) === D);
+    if (rd.at === 'enchanted') { if (D !== src.enchantsPlayer) return false; }
+    else if (rd.at === 'you') { if (D !== g || !atD.some(x => !pwOf(ag, x))) return false; }
+    else if (rd.at === 'youOrPw') { if (D !== g) return false; }
+    else if (rd.at === 'player') { if (!atD.some(x => !pwOf(ag, x))) return false; }
+    else if (rd.at === 'yourOpp') { if (D === g) return false; }
+    else if (rd.at === 'monarch') { if (!D.you.monarch || !atD.some(x => !pwOf(ag, x))) return false; }
+    else if (rd.at === 'mostLife') { if (!atFits(g, rd, ag, atD.find(x => !pwOf(ag, x)), D, src)) return false; }
+    if (typeof rd.n === 'number' && rd.n > 1) {
+      const n = atD.filter(x => (rd.at === 'you' || rd.at === 'player' ? !pwOf(ag, x) : true) && (!rd.alts || objOk(ag, rd, x, src, F))).length;
+      if (n < rd.n) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+module.exports = { read, parse, fits, EVENTS };
