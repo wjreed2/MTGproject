@@ -38,6 +38,7 @@
 //
 // parse(def) is called from cards.js; read(e, a, def) is also called lazily for effects built at run time.
 
+const NUMW = { 3: 'three', 4: 'four', 5: 'five' };
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
@@ -177,6 +178,11 @@ function searchWords(s, rd) {
   let each = null;
   { const em = /^for (?:a|an) ([a-z' -]+?) card,? and(\/or)? (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (em) { const d1 = descOf(em[1]), d2 = descOf(em[3]); if (d1 && d2 && !d1.any && !d2.any) { each = [d1.alts, d2.alts]; rest = 'for ' + (em[2] ? 'up to ' : '') + 'two ' + em[1] + ' or ' + em[3] + ' cards' + rest.slice(em[0].length); } } }
+  // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
+  // card, and a Mountain card" (Gem of Becoming): one of each
+  if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
+    if (lm) { const ws = lm[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([lm[2]]); const ds = ws.map(descOf);
+      if (ws.length >= 3 && ds.every(d => d && !d.any)) { each = ds.map(d => d.alts); rest = 'for ' + NUMW[ws.length] + ' ' + ws.join(' or ') + ' cards' + rest.slice(lm[0].length); } } }
   // "an instant card or a card with flash" (Mystical Teachings): that type, or any card with that keyword (find.orKw)
   let orKw = null;
   { const om = /^(for (?:a|an) [a-z' -]+? card) or a card with ([a-z]+)\b/.exec(rest);
@@ -315,6 +321,8 @@ function read(e, a, def, done) {
   // a search whose words are only partly in the effect ("put it onto the battlefield tapped, then shuffle"): the sentence
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
+  // a text-less piece of "search … for a white card, a blue card, …, and a green card" (Conflux): the first piece reads the list
+  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
