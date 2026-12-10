@@ -313,10 +313,6 @@
      "the deck check never saw this work: If it's an instant or sorcery card, put a +1/+1 counter on this creature.",
      "the deck check never saw this work: {T}: Search your library for a card, put it into your graveyard, then shuffle."
     ],
-    "Oswald Fiddlebender": [
-     "the deck check never saw this work: Magical Tinkering — {W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle.",
-     "the engine can't yet do: Magical Tinkering — {W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle."
-    ],
     "Reckoner Bankbuster": [
      "the deck check never saw this work: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\"",
      "the deck check never saw this work: {2}, {T}, Remove a charge counter from this Vehicle: Draw a card.",
