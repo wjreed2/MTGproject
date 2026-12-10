@@ -15,7 +15,7 @@ function check(label, cond, detail) {
   else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
 }
 const row = n => { const r = fx.find(x => x.name === n); if (!r) throw new Error('no fixture row: ' + n); return r; };
-const LANDS = ['Forest', 'Mountain', 'Island', 'Swamp'];
+const LANDS = ['Forest', 'Mountain', 'Island', 'Swamp', 'Plains'];
 function deck(names, commander) {
   const cards = [...new Set([commander || 'Ornithopter', ...names])].map(n => Object.assign({}, row(n), { qty: 1 }));
   for (const l of LANDS) cards.push(Object.assign({}, row(l), { qty: 12 }));
@@ -108,6 +108,35 @@ function attack(t, g, atts) {
   const info = g.castable(o, 'hand'); if (info) { g.cast(o, info); settle(t); }
   attack(t, g, [[hg, 1]]);
   check("Vivien's Stampede: creatures you control gain melee until end of turn (Hill Giant +1/+1 attacking one opponent)", !!info && pt(g, hg) === '4/4', [!!info, pt(g, hg)]);
+}
+
+console.log('bushido granted (P41)');
+{
+  const { t, g } = pod(['Sensei Golden-Tail', 'Hill Giant', 'Iizuka the Ruthless'], [], null);
+  const sg = put(g, 'Sensei Golden-Tail'), hg = put(g, 'Hill Giant');
+  for (const l of g.bf) if (l.def.isLand) l.tapped = false; g.dirty();
+  g.pilot.chooseOwnTargets = () => [hg]; g.pilot.chooseCreatures = () => [hg];
+  const rec = sg.def.activated.find(r => /training counter/i.test(r.a.text || '')), info = rec && g.activatable(sg, rec);
+  if (info) { g.activate(sg, rec, info); settle(t); }
+  check('Sensei Golden-Tail: Hill Giant gets a training counter, bushido 1, and is a Samurai', !!info && (hg.counters || {}).training === 1 && g.hasKw(hg, 'bushido') && (g.kwParams(hg, 'bushido')[0] === 1), [!!info, hg.counters, g.kwParams(hg, 'bushido')]);
+  const opp = t.games[1], att = put(g, 'Iizuka the Ruthless');
+  // Hill Giant (seat 0) blocks seat 1's attacker: bushido 1 triggers
+  const ob = opp.you.library.find(x => !x.def.isLand) ; 
+  const atk = { att, b: hg, dg: g };
+  g.dispatchBlocks({ ag: g, pairs: [{ att, b: hg, dg: g }] }); settle(t);
+  check('…as it blocks, bushido 1: +1/+1 (Hill Giant 4/4)', pt(g, hg) === '4/4', pt(g, hg));
+}
+{
+  const { t, g } = pod(['Iizuka the Ruthless'], [], null, ['Hill Giant']);
+  const iz = put(g, 'Iizuka the Ruthless'), opp = t.games[1], hg = put(opp, 'Hill Giant');
+  const p0 = pt(g, iz);
+  g.dispatchBlocks({ ag: g, pairs: [{ att: iz, b: hg, dg: opp }] }); settle(t);
+  check('Iizuka the Ruthless (printed bushido 2) becomes blocked: +2/+2', pt(g, iz) === (+p0.split('/')[0] + 2) + '/' + (+p0.split('/')[1] + 2), [p0, pt(g, iz)]);
+}
+{
+  const rd = sim.loadDeck({ name: 'r', commander: 'Ornithopter', cards: [Object.assign({}, row('Ornithopter'), { qty: 1 }), Object.assign({}, row('Fumiko the Lowblood'), { qty: 1 })] }).unique.find(x => x.name === 'Fumiko the Lowblood');
+  const rds = ['statics', 'triggers'].flatMap(k => (rd[k] || []).flatMap(rec => rec.a.effects.filter(e => e.op === 'grant_keyword').map(e => RD_GK.read(e, rec.a, rd)))).filter(x => x.kw === 'bushido');
+  check('Fumiko ("bushido X, where X is the number of attacking creatures"): its number is not read, never guessed', rds.length > 0 && rds.every(x => x.unread), rds);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
