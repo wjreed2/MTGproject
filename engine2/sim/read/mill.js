@@ -87,7 +87,7 @@ function plain(w) {
 }
 
 function classify(e, rd, w0, a, def) {
-  let w = w0.replace(/\s+/g, ' ').trim(), m0;
+  let w = w0.replace(/\s+/g, ' ').trim().replace(/^[+−–-]?(?:\d+|x): /, ''), m0;   // (a loyalty ability's cost)
   const set = (form, extra) => Object.assign(rd, { form }, extra || {});
   const unread = why => set('unread', { unread: why || w || '(no words)' });
   if (!w) return unread('(no words)');
@@ -107,6 +107,9 @@ function classify(e, rd, w0, a, def) {
   if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');
   // "you may put a card an opponent owns from exile into that player's graveyard" (Ruin Processor, Blight Herder's kin)
   if ((m0 = /^(you may )?put a card an opponent owns from exile into that player's graveyard$/.exec(w))) return set('exiled_opp', { n: 1, may: !!m0[1] });
+  // "if <condition>, that player mills ten cards instead" with the condition on the effect (Exhibition Tidecaller): runList
+  // checks the condition and the "instead" (the plain mill beside it does not happen then)
+  if ((e.condition || underBranch(a, e)) && (m0 = /^if [^,]+, (.+?) instead$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { instead: true }));
   // a replacement's "instead" (Court of Cunning's monarch line, the dredge-like riders): not this part's to do
   if (/\binstead\b/.test(w)) return unread(w);
   // "you may mill two cards", "target player mills three cards", "half their library, rounded down"; the one clause of a
