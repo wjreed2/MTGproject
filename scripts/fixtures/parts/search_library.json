@@ -4000,6 +4000,46 @@
      "Llanowar Elves"
     ]
    }
+  },
+  {
+   "card": "Night Dealings",
+   "variation": "find: a nonland card with mana value X (X theft counters removed)",
+   "text": "{2}{B}{B}, Remove X theft counters from this enchantment: Search your library for a nonland card with mana value X, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Night Dealings",
+     "counters": {
+      "theft": 4
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Night Dealings",
+     "x": 4
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }
