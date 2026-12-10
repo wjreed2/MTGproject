@@ -31,6 +31,7 @@ console.log('card lock');
     check('a read upkeep trigger: trigger:upkeep only', st('upkeep', "At the beginning of each opponent's upkeep, draw a card.") === 'draw,trigger:upkeep', st('upkeep', "At the beginning of each opponent's upkeep, draw a card."));
     check('an unread upkeep trigger head adds words:trigger:upkeep', st('upkeep', 'At the beginning of your next upkeep, draw a card.') === 'draw,trigger:upkeep,words:trigger:upkeep', st('upkeep', 'At the beginning of your next upkeep, draw a card.'));
     check('an unread end step trigger head adds words:trigger:end_step', st('end_step', 'At end of combat, draw a card.') === 'draw,trigger:end_step,words:trigger:end_step', st('end_step', 'At end of combat, draw a card.'));
+    check('an unread landfall head adds words:trigger:landfall', st('landfall', "Whenever one or more lands enter under an opponent's control without being played, draw a card.") === 'draw,trigger:landfall,words:trigger:landfall', st('landfall', "Whenever one or more lands enter under an opponent's control without being played, draw a card."));
     check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
