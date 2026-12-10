@@ -525,7 +525,7 @@ function actionKw(name) {
       }
     }
     if (!lines.length) return { param: null, restriction: null, cost: null, n };
-    const loose = lines.filter(l => /"/.test(l) || (!n && !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));
+    const loose = lines.filter(l => !n && (/"/.test(l) || !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));   // (with effects of its own all read, a quoted line is the granted ability's read effect)
     if (loose.length) return { unread: loose[0] };
     return { param: null, restriction: null, cost: null, n };
   };

@@ -217,7 +217,7 @@ console.log('reading check');
   console.log('P46: a keyword action (mill / scry / surveil) whose words the part readers leave unread gives words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const mk = (name, kw, text, op, own) => { const a = { kind: 'static', text, effects: [{ op, text: own, n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }; return { name, keywords: new Map([[kw, null]]), text, abilities: [a], statics: [{ a }] }; };
-  const odd = mk('Test Shield', 'mill', 'Equipped creature has "{2}, {T}: Target player mills three cards."', 'mill', 'equipped creature has "{2}, {t}: target player mills three cards."');
+  const odd = mk('Test Morality', 'mill', 'Exchange your graveyard and library. Then mill a card.', 'mill', 'exchange your graveyard and library');
   const plain = mk('Test Note', 'mill', 'Mill two cards, then draw a card.', 'mill', 'mill two cards');
   const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of your library, then put them back in any order.', 'scry', 'look at the top four cards of your library, then put them back in any order');
   const sPlain = mk('Test Opt', 'scry', 'Scry 2.', 'scry', 'scry 2');
