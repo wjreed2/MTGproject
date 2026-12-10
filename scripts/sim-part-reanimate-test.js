@@ -267,7 +267,7 @@ function runRow(r) {
     } else if (st.damageFrom) { const s0 = refOf(st.damageFrom.src), { g, o } = bfRef(st.damageFrom.to); const was = t.active; t.active = s0.home; g.dmgBatch(() => g.damageCreature(o, st.damageFrom.n, s0)); settle(); t.active = was;
     } else if (st.keepPick) { for (const [seat, names] of Object.entries(st.keepPick)) { const P = G(seat).pilot; P.chooseKeepN = (gg, c) => c.filter(x => names.some(nm => nameIs(x, nm))); }
     } else if (st.order) { check(`${tag}choices asked in the order ${st.order.join(', ')}`, JSON.stringify(order) === JSON.stringify(st.order), order);
-    } else if (st.upkeep) { const g = G(st.upkeep); t.active = g; for (const x of t.games) x.turnKey = 'u' + SEATS.indexOf(st.upkeep); g._phase ? g._phase('upkeep') : null; g.emit('upkeep'); settle();
+    } else if (st.upkeep) { const g = G(st.upkeep); t.active = g; for (const x of t.games) x.turnKey = 'u' + SEATS.indexOf(st.upkeep); g._phase ? g._phase('upkeep') : null; g.emit('upkeep'); settle(); if (g.atUpkeep && g.atUpkeep.length) { g.runAt(g.atUpkeep); settle(); }
     } else if (st.active) { t.active = G(st.active);
     } else if (st.keepCmd) { for (const [seat, v] of Object.entries(st.keepCmd)) G(seat).returnExiledCommander = () => !!v;
     } else if (st.sba) { for (const g of t.games) if (!g.eliminated) g.sba(); settle(); }
