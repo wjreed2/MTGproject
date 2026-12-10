@@ -384,4 +384,4 @@ function lockOf(text) {
   return { kind: 'no_etb_trig', f: { alts: f.alts, adj: f.adj }, dies: !!m[2], oppsOnly: !!m[3] };
 }
 
-module.exports = { read, parse, fits, groupCount, objFits, readFilter, extraOf, extraFits, lockOf, LOCK_RE, EXTRA_RE };
+module.exports = { KWS, read, parse, fits, groupCount, objFits, readFilter, extraOf, extraFits, lockOf, LOCK_RE, EXTRA_RE };
