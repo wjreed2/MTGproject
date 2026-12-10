@@ -66,6 +66,17 @@ const E = require('../engine2/sim/effects');
   check('…P2\'s creature can\'t block it', !t.canBlock(p2, gb2, g, tn));
   check('…P3\'s creature can', !!t.canBlock(p3, gb3, g, tn));
 }
+{
+  // two more qualities judged by table.protHits against the source
+  const TB = require('../engine2/sim/table');
+  const { t, g } = pod(['Llanowar Elves', 'Elvish Archdruid', 'Bonesplitter', 'Grizzly Bears']);
+  const le = put(g, 'Llanowar Elves'), ea = put(g, 'Elvish Archdruid'), bs = put(g, 'Bonesplitter');
+  const hit = (w, o) => TB.protHits(g, w, o, TB.colourNow(o), null);
+  check('"from creatures with two or more creature types": Elvish Archdruid (Elf Druid) yes', hit('creatures with two or more creature types', ea));
+  check('…Llanowar Elves (Elf Druid) yes too; Grizzly Bears (Bear) no', hit('creatures with two or more creature types', le) && !hit('creatures with two or more creature types', put(g, 'Grizzly Bears')));
+  check('"from noncreature permanents": an Equipment yes, a creature no', hit('noncreature permanents', bs) && !hit('noncreature permanents', le));
+  check('both qualities are read (not left unread)', !!RD_GK.read({ op: 'grant_keyword', keyword: 'protection', keyword_param: 'from noncreature permanents' }, {}, null).prot && !!RD_GK.read({ op: 'grant_keyword', keyword: 'protection', keyword_param: 'from creatures with two or more creature types' }, {}, null).prot);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
