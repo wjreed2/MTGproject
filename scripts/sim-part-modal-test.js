@@ -442,6 +442,40 @@ for (const name of ['Season of Weaving', 'Season of Gathering', 'Season of the B
   const gap = [...p.g.skips.entries()].some(([k, v]) => /Pick Your Poison/.test(k) && [...v].some(r => /modal wording not read/.test(r)));
   check('Pick Your Poison (tail: "modes that total exactly 4"): a gap is recorded and nothing is chosen (no guess)', gap && p.asked.length === 0, { gap, asked: p.asked.length });
 }
+// The card lock's owner decks (card-lock-proven.json): each card's modes played by name, end to end.
+{
+  // Requisition Raid (spree): cast with every mode paid; the artifact and the enchantment are destroyed
+  const p = pod(['Requisition Raid'], ['Sol Ring', 'Glorious Anthem', 'Hill Giant']);
+  const ring = p.putOp('Sol Ring'), anthem = p.putOp('Glorious Anthem');
+  const o = p.put('Requisition Raid', 'hand'); p.pool(10);
+  p.g.pilot.chooseSpree = (gg, ob, e) => ({ picks: [0, 1], cost: { generic: 2, pips: [] } });
+  const info = p.g.castable(o, 'hand'); if (info) { p.pool(10); p.g.cast(o, info); p.settle(); }
+  check('Requisition Raid (spree +{1} +{1}): target artifact and target enchantment destroyed', !!info && !p.op.bf.includes(ring) && !p.op.bf.includes(anthem), { info: !!info, ring: p.op.bf.includes(ring), anthem: p.op.bf.includes(anthem) });
+}
+{
+  // Smuggler's Surprise (spree): the hexproof-and-indestructible mode on a creature with power 4 or greater
+  const p = pod(['Smuggler\'s Surprise', 'Craterhoof Behemoth'], ['Hill Giant']);
+  const hoof = p.put('Craterhoof Behemoth'); p.settle();
+  const o = p.put('Smuggler\'s Surprise', 'hand'); p.pool(10);
+  p.g.pilot.chooseSpree = () => ({ picks: [2], cost: { generic: 1, pips: [] } });
+  const info = p.g.castable(o, 'hand'); if (info) { p.pool(10); p.g.cast(o, info); p.settle(); }
+  const kw = k => p.g.hasKw(hoof, k);
+  check('Smuggler\'s Surprise (spree +{1}): creatures with power 4 or greater gain hexproof and indestructible', !!info && kw('hexproof') && kw('indestructible'), { info: !!info });
+}
+{
+  // Merrow Reejerey: "you may tap or untap target permanent" whenever you cast a Merfolk spell: chosen as it resolves
+  const p = pod(['Merrow Reejerey'], ['Hill Giant'], q => [0]);
+  const giant = p.putOp('Hill Giant');
+  const o = p.put('Merrow Reejerey'); p.settle(); p.asked.length = 0;
+  const k = o.def.triggers.findIndex(r => (r.a.effects || []).some(e => e.op === 'modal'));
+  p.g.pilot.chooseEnemyTargets = (gg, c) => (c.includes(giant) ? [giant] : c.slice(0, 1));
+  fire(p.g, o, k, {}); p.settle();
+  check('Merrow Reejerey: tap or untap asked as it resolves, and taps the untapped target', p.asked.filter(x => x.seat === 0).length === 1 && giant.tapped, { tapped: giant.tapped });
+}
+for (const name of ['Balor', 'Shadrix Silverquill']) {
+  const d = defOf(name); const e = modalsOf(d)[0];
+  check(`${name} (tail: "each mode must target a different player"): parked, not blocked (plays as before; words:modal keeps it unverified)`, e.rd.form === 'unread' && e.rd.parked === true && !RM.blocked(e), e.rd);
+}
 {
   const LOCK = require('./playtest-card-lock.js');
   const tail = defOf('Master of Ceremonies'), plain = defOf('Kolaghan\'s Command');

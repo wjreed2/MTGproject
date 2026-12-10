@@ -107,7 +107,7 @@ function readHead(head, n) {
       if (!cm && !require('./branch').isRead({ text: 'if ' + m[1] })) return { unread: head, part: 'condition (P33): ' + m[1] };
       continue;
     }
-    return { unread: head, part: /each mode must target a different player/.test(s) ? 'modal: each mode a different player' : 'modal' };
+    return { unread: head, part: /each mode must target a different player/.test(s) ? 'target: each mode a different player' : 'modal' };
   }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
@@ -187,7 +187,7 @@ function readAll(e, text, def) {
   if (cost === 'spree') return { form: 'modes', modes, min: 1, max: n, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'spree', at: 'cast', diffNames };
   if (cost === 'tiered') return { form: 'unread', modes, unread: head || text, part: 'keyword:tiered', parked: true };
   const hd = readHead(head || text, n);
-  if (hd.unread) return { form: 'unread', modes, unread: hd.unread, part: hd.part || 'modal', parked: false };
+  if (hd.unread) { const dp = /each mode must target a different player/i.test(hd.unread); return { form: 'unread', modes, unread: hd.unread, part: dp ? 'target: each mode a different player' : hd.part || 'modal', parked: dp }; }   // "each mode a different player": parked (plays as before; the lock keeps Balor, Shadrix)
   // an escalate cost whose words cards.js could not read (def.optUnread): one mode only would be a guess
   if (kws.has('escalate') && def && def.opt && !def.opt.escalate) return { form: 'unread', modes, unread: 'escalate cost: ' + String((def.optUnread || []).find(x => /^escalate/.test(x)) || ''), part: 'cost: escalate', parked: false };
   return Object.assign({ form: 'modes', modes, at: 'cast', diffNames, cost: kws.has('escalate') ? 'escalate' : kws.has('entwine') ? 'entwine' : null }, hd);
