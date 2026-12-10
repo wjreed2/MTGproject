@@ -1,0 +1,1268 @@
+{
+ "part": "copy_spell",
+ "rows": [
+  {
+   "card": "Twincast",
+   "variation": "copying a target instant or sorcery spell (your own; targets kept)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Twincast",
+     "aimStack": "me:Lightning Bolt",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reverberate",
+   "variation": "copying a target instant or sorcery spell (an opponent's: the copy is yours, new targets)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Reverberate",
+     "aimStack": "op:Lightning Bolt",
+     "aim": "player:op",
+     "newTargets": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "me:life": "-3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fork",
+   "variation": "copying a target instant or sorcery spell (an opponent's draw spell: you draw)",
+   "text": "Copy target instant or sorcery spell, except that the copy is red. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Fork",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dualcaster Mage",
+   "variation": "copying a target instant or sorcery spell (an entering creature's trigger)",
+   "text": "Flash When this creature enters, copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Dualcaster Mage",
+     "aimStack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "where": {
+      "me:Dualcaster Mage": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reiterate",
+   "variation": "copying a target instant or sorcery spell (your own sorcery)",
+   "text": "Buyback {3} Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Divination"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Reiterate",
+     "aimStack": "me:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "+5"
+     }
+    },
+    {
+     "where": {
+      "me:Reiterate": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "why": "buyback paid: Reiterate returns to hand (+1) besides the four cards"
+  },
+  {
+   "card": "Swarm Intelligence",
+   "variation": "copying your own spell as you cast it, and \"when you next cast\" (whenever you cast)",
+   "text": "Whenever you cast an instant or sorcery spell, you may copy that spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Swarm Intelligence"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Kalamax, the Stormsire",
+   "variation": "copying your own spell as you cast it, and \"when you next cast\" (your first instant each turn, if tapped)",
+   "text": "Whenever you cast your first instant spell each turn, if Kalamax is tapped, copy that spell. You may choose new targets for the copy. Whenever you copy an instant spell, put a +1/+1 counter on Kalamax.",
+   "steps": [
+    {
+     "put": "me:Kalamax, the Stormsire",
+     "tapped": true
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Iteration",
+   "variation": "copying your own spell as you cast it, and \"when you next cast\" (when you next cast)",
+   "text": "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy. Flashback {1}{U}{R}",
+   "steps": [
+    {
+     "cast": "me:Galvanic Iteration"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "stack": "me:Shock",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-8"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Doublecast",
+   "variation": "copying your own spell as you cast it, and \"when you next cast\" (when you next cast)",
+   "text": "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "cast": "me:Doublecast"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Twincast",
+   "variation": "\"you may choose new targets\": all, some or none changed, each legal (none changed)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Twincast",
+     "aimStack": "me:Lightning Bolt",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reiterate",
+   "variation": "\"you may choose new targets\": all, some or none changed, each legal (the person keeps them)",
+   "text": "Buyback {3} Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Reiterate",
+     "aimStack": "me:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "new_targets": true
+     }
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "new_targets": false,
+    "any_target": "Llanowar Elves"
+   }
+  },
+  {
+   "card": "Reverberate",
+   "variation": "\"you may choose new targets\": all, some or none changed, each legal (changed, to a legal one only: hexproof refused, the original kept)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Carnage Tyrant"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Reverberate",
+     "aimStack": "me:Lightning Bolt",
+     "aims": [
+      "op:Carnage Tyrant"
+     ],
+     "newTargets": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Carnage Tyrant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fork",
+   "variation": "\"you may choose new targets\": all, some or none changed, each legal (all changed)",
+   "text": "Copy target instant or sorcery spell, except that the copy is red. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Fork",
+     "aimStack": "me:Lightning Bolt",
+     "aims": [
+      "op:Llanowar Elves"
+     ],
+     "newTargets": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "why": "the original still kills Hill Giant; the copy, aimed anew, kills Llanowar Elves"
+  },
+  {
+   "card": "Twincast",
+   "variation": "a copy of a modal or X spell keeps its modes and X (X)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Fireball",
+     "aim": "player:op",
+     "x": 3
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Twincast",
+     "aimStack": "me:Fireball",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reverberate",
+   "variation": "a copy of a modal or X spell keeps its modes and X (modes)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Lorehold Command",
+     "modes": [
+      0,
+      1
+     ]
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Reverberate",
+     "aimStack": "me:Lorehold Command",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Spirit Token": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "why": "mode 1 a Spirit token, mode 2 a pump"
+  },
+  {
+   "card": "Fork",
+   "variation": "a copy of a modal or X spell keeps its modes and X (X)",
+   "text": "Copy target instant or sorcery spell, except that the copy is red. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Fireball",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fork",
+     "aimStack": "me:Fireball",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Twincast",
+   "variation": "a copy of a kicked spell is kicked",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Burst Lightning",
+     "aim": "player:op",
+     "kick": true
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Twincast",
+     "aimStack": "me:Burst Lightning",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-8"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reiterate",
+   "variation": "a copy of a kicked spell is kicked",
+   "text": "Buyback {3} Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Burst Lightning",
+     "aim": "player:op",
+     "kick": true
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Reiterate",
+     "aimStack": "me:Burst Lightning",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-8"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reverberate",
+   "variation": "a copy of a kicked spell is kicked (and unkicked stays unkicked)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Burst Lightning",
+     "aim": "player:op",
+     "kick": false
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Reverberate",
+     "aimStack": "me:Burst Lightning",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Twincast",
+   "variation": "copies are not cast (no cast trigger, no storm count) unless the words cast them",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Twincast",
+     "aimStack": "me:Lightning Bolt",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Elemental Token": 2
+     }
+    },
+    {
+     "spells": {
+      "me": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reverberate",
+   "variation": "copies are not cast (no cast trigger, no storm count) unless the words cast them (storm counts the spells cast, not the copy)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Reverberate",
+     "aimStack": "me:Lightning Bolt",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "spells": {
+      "me": 2
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Grapeshot",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Swarm Intelligence",
+   "variation": "copies are not cast (no cast trigger, no storm count) unless the words cast them",
+   "text": "Whenever you cast an instant or sorcery spell, you may copy that spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Swarm Intelligence"
+    },
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Elemental Token": 1
+     }
+    },
+    {
+     "spells": {
+      "me": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Isochron Scepter",
+   "variation": "copies are not cast (no cast trigger, no storm count) unless the words cast them (contrast: \"you may cast the copy\" is a cast)",
+   "text": "Imprint — When this artifact enters, you may exile an instant card with mana value 2 or less from your hand. {2}, {T}: You may copy the exiled card. If you do, you may cast the copy without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "put": "me:Isochron Scepter"
+    },
+    {
+     "imprint": {
+      "me:Isochron Scepter": "me:Lightning Bolt"
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Isochron Scepter",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:Elemental Token": 1,
+      "op:life": "-3"
+     }
+    },
+    {
+     "spells": {
+      "me": 1
+     }
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Double Major",
+   "variation": "a copy of a permanent spell becomes a token (608.3f)",
+   "text": "Copy target creature spell you control, except it isn't legendary if the spell is legendary.",
+   "steps": [
+    {
+     "stack": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Double Major",
+     "aimStack": "me:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Choreographed Sparks",
+   "variation": "a copy of a permanent spell becomes a token (608.3f) (the creature mode)",
+   "text": "This spell can't be copied. Choose one or both — • Copy target instant or sorcery spell you control. You may choose new targets for the copy. • Copy target creature spell you control. The copy gains haste and \"At the beginning of the end step, sacrifice this token.\"",
+   "steps": [
+    {
+     "stack": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Choreographed Sparks",
+     "aimStack": "me:Hill Giant",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Myojin of Cryptic Dreams",
+   "variation": "a copy of a permanent spell becomes a token (608.3f) (three times)",
+   "text": "Myojin of Cryptic Dreams enters with an indestructible counter on it if you cast it from your hand. Remove an indestructible counter from Myojin of Cryptic Dreams: Copy target permanent spell you control three times.",
+   "steps": [
+    {
+     "put": "me:Myojin of Cryptic Dreams",
+     "counters": {
+      "indestructible": 1
+     }
+    },
+    {
+     "stack": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Myojin of Cryptic Dreams",
+     "aimStack": "me:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Hill Giant": 4
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Pyromatics",
+   "variation": "replicate paid several times",
+   "text": "Replicate {1}{R} Pyromatics deals 1 damage to any target.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Pyromatics",
+     "aim": "player:op",
+     "replicate": 2
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    },
+    {
+     "spells": {
+      "me": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Train of Thought",
+   "variation": "replicate paid several times",
+   "text": "Replicate {1}{U} Draw a card.",
+   "steps": [
+    {
+     "mark": "me:hand"
+    },
+    {
+     "stack": "me:Train of Thought",
+     "replicate": 3
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "+4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Gigadrowse",
+   "variation": "replicate paid several times (each copy at a different permanent)",
+   "text": "Replicate {U} Tap target permanent.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "stack": "me:Gigadrowse",
+     "replicate": 2
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:Hill Giant": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Twincast",
+   "variation": "the AI never copies or redirects onto its own things unless that is right (its own spell over an opponent's)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Twincast"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6",
+      "me:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reverberate",
+   "variation": "the AI never copies or redirects onto its own things unless that is right (an opponent's burn at its creature: the copy at theirs)",
+   "text": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Reverberate"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dualcaster Mage",
+   "variation": "the AI never copies or redirects onto its own things unless that is right (its own burn: the copy stays off its own things)",
+   "text": "Flash When this creature enters, copy target instant or sorcery spell. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "stack": "me:Dualcaster Mage"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Dualcaster Mage": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Twinning Staff",
+   "variation": "Twinning Staff: one more copy (614)",
+   "text": "If you would copy a spell one or more times, instead copy it that many times plus an additional time. You may choose new targets for the additional copy. {7}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Twinning Staff"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Twincast",
+     "aimStack": "me:Lightning Bolt",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-9"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Strionic Resonator",
+   "variation": "copying a triggered ability you control",
+   "text": "{2}, {T}: Copy target triggered ability you control. You may choose new targets for the copy.",
+   "steps": [
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "put": "me:Strionic Resonator"
+    },
+    {
+     "stack": "me:Opt"
+    },
+    {
+     "activate": "me:Strionic Resonator",
+     "aimStack": "me:Young Pyromancer"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Elemental Token": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Poppet Stitcher",
+   "variation": "copies are not cast: a cast trigger counts each cast (witness: its upkeep transform)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Poppet Stitcher"
+    },
+    {
+     "cast": "me:Opt#3"
+    },
+    {
+     "cast": "me:Opt#3"
+    },
+    {
+     "cast": "me:Opt#3"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 3
+     }
+    },
+    {
+     "fire": "me:Poppet Stitcher",
+     "k": 1
+    },
+    {
+     "count": {
+      "me:Poppet Factory": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fiery Inscription",
+   "variation": "lock witness (P21): a cast trigger beside copies (an instant cast deals 2 to each opponent)",
+   "steps": [
+    {
+     "put": "me:Fiery Inscription"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Opt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "When this enchantment enters, the Ring tempts you. Whenever you cast an instant or sorcery spell, this enchantment deals 2 damage to each opponent."
+  },
+  {
+   "card": "Kalamax, the Stormsire",
+   "variation": "lock witness (P21): \"whenever you copy an instant spell\": the copy puts a +1/+1 counter on it",
+   "steps": [
+    {
+     "put": "me:Kalamax, the Stormsire",
+     "tapped": true
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "counterIs": {
+      "me:Kalamax, the Stormsire": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Whenever you cast your first instant spell each turn, if Kalamax is tapped, copy that spell. You may choose new targets for the copy. Whenever you copy an instant spell, put a +1/+1 counter on Kalamax."
+  },
+  {
+   "card": "Ulalek, Fused Atrocity",
+   "variation": "lock witness (P21): copy all spells you control, then every other activated and triggered ability you control (paid {C}{C})",
+   "text": "Devoid Whenever you cast an Eldrazi spell, you may pay {C}{C}. If you do, copy all spells you control, then copy all other activated and triggered abilities you control. You may choose new targets for the copies.",
+   "steps": [
+    {
+     "put": "me:Ulalek, Fused Atrocity"
+    },
+    {
+     "put": "me:Wastes"
+    },
+    {
+     "put": "me:Wastes#2"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "stack": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "stack": "me:Eldrazi Mimic"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

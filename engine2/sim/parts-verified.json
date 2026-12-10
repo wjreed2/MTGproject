@@ -330,6 +330,49 @@
     "unread_wordings": 49,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:untap on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
+  "counter_spell": {
+    "variations": [
+      "a target spell by type and qualifier (14 cards)",
+      "unless its controller pays (10 cards)",
+      "an activated or triggered ability (4 cards)",
+      "a spell that can't be countered: the rest still resolves (4 cards)",
+      "exile is not a counter (1 cards)",
+      "where the countered card goes (8 cards)",
+      "a countered commander goes to the command zone (4 cards)",
+      "riders on its controller or you (9 cards)",
+      "the AI never counters its own spell unless that is right (3 cards)"
+    ],
+    "cards_in_table": 48,
+    "unread_wordings": 77,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:counter_spell on that card (never verified). The unread tail is parked under TAILS in QUEUE.md.",
+    "test": "scripts/sim-part-counter-copy-test.js",
+    "fixture": "scripts/fixtures/parts/counter_spell.json",
+    "reader": "engine2/sim/read/counter_spell.js",
+    "verified": "2026-12-09"
+  },
+  "copy_spell": {
+    "variations": [
+      "copying a target instant or sorcery spell (5 cards)",
+      "copying your own spell as you cast it, and \"when you next cast\" (4 cards)",
+      "\"you may choose new targets\": all, some or none changed, each legal (4 cards)",
+      "a copy of a modal or X spell keeps its modes and X (3 cards)",
+      "a copy of a kicked spell is kicked (3 cards)",
+      "copies are not cast (4 cards)",
+      "a copy of a permanent spell becomes a token (3 cards)",
+      "replicate paid several times (3 cards)",
+      "the AI never copies or redirects onto its own things unless that is right (3 cards)",
+      "Twinning Staff: one more copy (1 cards)",
+      "copying a triggered ability you control (1 cards)",
+      "copies are not cast: a cast trigger counts each cast (1 cards)"
+    ],
+    "cards_in_table": 19,
+    "unread_wordings": 99,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:copy_spell on that card (never verified). The unread tail is parked under TAILS in QUEUE.md.",
+    "test": "scripts/sim-part-counter-copy-test.js",
+    "fixture": "scripts/fixtures/parts/copy_spell.json",
+    "reader": "engine2/sim/read/copy_spell.js",
+    "verified": "2026-12-09"
+  },
  "replacement": {"variations": ["a card or creature that would die or be put into a graveyard is exiled instead (its own, a player's, an opponent's creatures)", "shuffled into its owner's library / put on top / on the bottom instead", "enters tapped, and enters tapped unless (pay life, few lands, a land type, reveal, a legendary creature, two opponents)", "enters with counters (X, kicked), as it enters choose a creature type", "would draw: two instead, the draw step's too, look-at-three, win, skip, may skip, no cards in hand; chains apply each once", "damage doubled, tripled, plus 2 (still applying once each)", "token and counter doubling apply once each", "life gained doubled, an opponent's life loss doubled", "its own replacement before another's (614.15), each replacement once per event (614.5), the affected player's seat asked for the order (616.1)", "opening hand: begin the game on the battlefield"], "cards_in_table": 87, "test": "scripts/sim-part-replacement-test.js", "reader": "engine2/sim/read/replacement.js", "verified": "2026-12-09", "unread_wordings": 317, "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:replacement on that card (never verified). The unread tail is parked under TAILS in QUEUE.md. 317 of 1641 on 305 cards."},
  "prevent_damage": {"variations": ["prevent the next N to a target; the shield is used up (615.7)", "prevent all combat damage this turn", "a source of your choice (the next time; all its damage; of a colour), chosen as it resolves", "damage from sources of a colour to your creatures", "standing shields: all damage to you, noncombat, attacking creatures, to and by this creature, half rounded up, all but 1", "riders: remove a counter, put counters, the source's controller draws, mill, deal that much back", "redirection: damage to you / your permanents is dealt to this or the enchanted creature instead; unpreventable damage is still redirected (615.12); doubled once", "damage that would reduce your life below 1 reduces it to 1", "can't be prevented (a permanent's rule, this damage)", "the affected player orders prevention effects (616.1); the person's seat picks targets and sources"], "cards_in_table": 87, "test": "scripts/sim-part-replacement-test.js", "reader": "engine2/sim/read/prevent_damage.js", "verified": "2026-12-09", "unread_wordings": 153, "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:prevent_damage on that card (never verified). The unread tail is parked under TAILS in QUEUE.md. 153 of 540 on 152 cards."},
  "regenerate": {"variations": ["regenerate this / target creature / a list of creature types: tapped, removed from combat, damage removed", "one shield, one destruction", "lethal damage", "can't be regenerated", "if this would be destroyed, regenerate it", "the person's seat picks the target"], "cards_in_table": 87, "test": "scripts/sim-part-replacement-test.js", "reader": "engine2/sim/read/regenerate.js", "verified": "2026-12-09", "unread_wordings": 7, "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:regenerate on that card (never verified). The unread tail is parked under TAILS in QUEUE.md. 7 of 232 on 7 cards."},

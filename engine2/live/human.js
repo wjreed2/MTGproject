@@ -739,11 +739,29 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'tap_or_untap', card: o, text: `${ctx && ctx.src ? ctx.src.def.name + ': t' : 'T'}ap or untap ${o.def.name}?`, dflt: d === 'tap', yesWord: 'Tap', noWord: 'Untap' }) ? 'tap' : 'untap';
     },
     tuckOnTop(g, obj, owner) { return D.yesno({ what: 'tuck', card: obj, text: `Put ${obj.def.name} on top of ${owner === g ? 'your' : owner.name + "'s"} library? (no: the bottom)`, dflt: ai.tuckOnTop(g, obj, owner) }); },
+    /**
+     * "Counter target spell unless its controller pays {3}" (and the other taxes another player's effect puts on the person,
+     * Table#payTax): pay it, or not. Asked only when the person can pay; the default is the AI's answer.
+     */
+    payUnless(g, n, info) {
+      if (!(n > 0)) return true;
+      if (g.available() < n) return false;
+      const i = info || {}, a = ai.payUnless ? ai.payUnless(g, n, i) : undefined;
+      const what = i.kind === 'counter' && i.spell ? `otherwise ${i.spell.def.name} is countered` : 'otherwise the effect happens';
+      return D.yesno({ what: 'pay_unless', card: i.src || i.spell, text: `${i.src ? i.src.def.name + ': p' : 'P'}ay {${n}}? (${what})`, dflt: a === undefined ? true : !!a });
+    },
     /** "When this creature enters, counter target spell": which spell on the stack. */
     chooseStackSpell(g, items, src) {
       const dflt = ai.chooseStackSpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
+    },
+    /** A copy "may choose new targets" (707.10c): choose them (each prompt defaults to the original's), or keep them all. */
+    chooseNewTargets(g, item, copy, ctx) {
+      const ic = (item && item.ctx) || {}, names = [];
+      for (const xs of (ic.picked ? ic.picked.values() : [])) for (const x of xs || []) names.push(x.kind ? (x.obj ? x.obj.def.name : x.label || 'an ability') : x.def ? x.def.name : '');
+      const nm = (item && item.obj && item.obj.def.name) || (item && item.label) || 'it';
+      return D.yesno({ what: 'new_targets', card: copy, text: `Copy of ${nm}: choose new targets for the copy?${names.length ? ' (no: it keeps ' + names.filter(Boolean).join(', ') + ')' : ''}`, dflt: true });
     },
     /** "Copy target … spell you control" (Double Major, Twinning Staff): which spell on the stack is copied. */
     chooseCopySpell(g, items, src) {

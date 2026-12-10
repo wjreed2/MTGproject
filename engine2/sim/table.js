@@ -556,16 +556,29 @@ class Table {
   /** A player discarded this turn ("if an opponent discarded a card this turn"). */
   markDiscard(g) { const k = this.round + ':' + (this.active ? this.active.seat : -1); if (this.discardKey !== k) { this.discardKey = k; this.discarders = new Set(); } this.discarders.add(g.seat); }
   discardedThisTurn(g, other) { const k = this.round + ':' + (this.active ? this.active.seat : -1); return this.discardKey === k && [...this.discarders].some(s => !other || s !== g.seat); }
-  counter(item, by) {
+  /**
+   * Counter a spell on the stack (701.6): it leaves the stack for its owner's graveyard, or where the counter's words send
+   * it (`opts.dest`: exile, hand, top / bottom of the library, 'choice' = top or bottom, the counter's controller chooses).
+   * A commander goes there first; its owner may then move it to the command zone (903.9a/b: Game#move commanderChoice).
+   * `opts.notCounter`: an exile filed as a counter (Mindbreak Trap) — "can't be countered" does not stop it, no counter
+   * event. A copy just ceases to exist (707.10a). Returns false if it cannot be countered.
+   */
+  counter(item, by, opts) {
     const i = this.stack.indexOf(item);
     if (i < 0 || item.kind !== 'spell') return false;
-    const g = item.g, obj = item.obj;
-    if (this.uncounterable(item)) { by.note(`    ${obj.def.name} can't be countered`); return false; }
+    const g = item.g, obj = item.obj, nc = !!(opts && opts.notCounter);
+    if (!nc && this.uncounterable(item)) { (by || g).note(`    ${obj.def.name} can't be countered`); return false; }
     this.stack.splice(i, 1);
-    g.note(`    ${obj.def.name} is countered`);
-    if (by) by._emit('countered_spell', { obj, controller: 'you' });
+    g.note(`    ${obj.def.name} is ${nc ? 'exiled' : 'countered'}`);
+    if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
     if (item.copy) return true;                                   // a copy just ceases to exist
-    g.move(obj, obj.isCommander ? 'command' : 'graveyard');
+    const dest = (opts && opts.dest) || 'graveyard';
+    let to = dest, bottom = false;
+    if (dest === 'top' || dest === 'bottom' || dest === 'choice') { to = 'library'; bottom = dest === 'bottom' || (dest === 'choice' && !(by && by.pilot.tuckOnTop ? by.pilot.tuckOnTop(by, obj, g) : by === g)); }
+    // a commander: to the graveyard first, its owner then chooses (903.9a, commanderChoice); to exile, a hand or a library its
+    // owner may put it into the command zone instead (903.9a/b: Game#move, commanderInstead)
+    g.move(obj, to, to === 'graveyard' ? { commanderChoice: true, bottom } : { bottom });
+    if (to !== 'graveyard') g.note(`    ${obj.def.name} goes to ${to === 'library' ? (bottom ? 'the bottom of ' : 'the top of ') + "its owner's library" : to === 'hand' ? "its owner's hand" : 'exile'} instead${obj.zone === 'command' ? ' (its owner puts it into the command zone)' : ''}`);
     return true;
   }
 

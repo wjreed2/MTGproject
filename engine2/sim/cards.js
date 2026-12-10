@@ -218,6 +218,14 @@ function buildDef(entry) {
   }
   formDefs(def, entry);
   castOptions(def, entry);
+  // "When this artifact is put into a graveyard from the battlefield" (Panic Spellbomb, Spine of Ish Sah): the data files the
+  // event's own words as the subject's text beside or_self + zone, which say it all; they are no filter on the object
+  for (const r of def.triggers || []) {
+    const t = r && r.a && r.a.trigger, sub = t && t.subject;
+    if (t && t.event === 'put_into_graveyard' && sub && sub.or_self && sub.zone === 'battlefield' && /^put into a graveyard from the battlefield$/i.test(String(sub.text || '').trim())) {
+      const { text, ...rest } = sub; r.a.trigger = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { subject: rest });
+    }
+  }
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
   require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
@@ -237,6 +245,8 @@ function buildDef(entry) {
   require('./read/tuck').parse(def);            // P20: every tuck wording (what goes into a library, where in it, in what order), read once (e.rd)
   require('./read/tap').parse(def);             // P20: every tap wording (what is tapped, frozen, optional), read once (e.rd)
   require('./read/untap').parse(def);           // P20: every untap wording (what is untapped; untap steps of other players: def.rdUntapSteps), read once (e.rd)
+  require('./read/copy_spell').parse(def);      // P21: every copy wording (what is copied, how many, new targets, who copies), read once (e.rd)
+  require('./read/counter_spell').parse(def);   // P21: every counter wording (what may be countered, unless, where the card goes), read once (e.rd)
   require('./read/reanimate').parse(def);       // P19: graveyard returns (reanimate + return_from_gy): which cards, from whose graveyard, where to, how (e.rd)
   // A trigger that brings its own card back from the graveyard works from there ("At the beginning of your upkeep, if this
   // card is the only creature card in your graveyard, you may return this card to the battlefield", Nether Spirit): the

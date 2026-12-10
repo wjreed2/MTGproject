@@ -148,6 +148,8 @@ const TESTS = [
   "sim-part-exile-test.js scripts/fixtures/parts/exile.json",
   "sim-part-reanimate-test.js scripts/fixtures/parts/reanimate.json",
   "sim-part-destroy-test.js scripts/fixtures/parts/destroy.json",
+  "sim-part-counter-copy-test.js scripts/fixtures/parts/counter_spell.json",
+  "sim-part-counter-copy-test.js scripts/fixtures/parts/copy_spell.json",
   "sim-part-sacrifice_forced-test.js scripts/fixtures/parts/sacrifice_forced.json",
   "sim-part-discard-test.js scripts/fixtures/parts/discard.json",
   "sim-part-play_from_zone-test.js scripts/fixtures/parts/play_from_zone.json",
