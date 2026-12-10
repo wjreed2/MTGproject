@@ -4150,6 +4150,15 @@ class Game {
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
+    // A cost paid in place of the mana cost that is not mana (the AI's: pilot.js pitchCast; the person's is paid by the
+    // live driver before this): each part is paid now, as the spell is cast.
+    for (const { part, objs } of info.substPay || []) for (const o of objs) {
+      if (part.kind === 'sacrifice' && o.zone === 'battlefield') { this.note(`sacrifice ${o.def.name} instead of paying a mana cost`); this.sacrifice(o); }
+      else if (part.kind === 'exile' && o.zone === 'hand') { this.note(`exile ${o.def.name} from hand instead of paying a mana cost`); this.move(o, 'exile'); }
+      else if (part.kind === 'return' && o.zone === 'battlefield') { this.note(`return ${o.def.name} to hand instead of paying a mana cost`); this.move(o, 'hand'); }
+      else if (part.kind === 'discard' && o.zone === 'hand') { this.note(`discard ${o.def.name} instead of paying a mana cost`); this.discard(o); }
+      else if (part.kind === 'tap' && o.zone === 'battlefield') { o.tapped = true; this.dirty(); if (this.tappedNow) this.tappedNow([o]); this.note(`tap ${o.def.name} instead of paying a mana cost`); }
+    }
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life, { pay: true });
     // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if
