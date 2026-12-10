@@ -141,7 +141,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (r.form === 'populate') { rd.form = 'populate'; rd.n = 1; return rd; }
     if (r.unread) return unread(r.unread);
     if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
-    rd.form = 'token'; rd.copy = r.copy; rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
+    rd.form = 'token'; rd.copy = r.copy;
+    // "Choose target enchantment you control …. Create a token that's a copy of it" (Yenna): "it" is that target
+    if (rd.copy.of === 'evt' && /^choose target\b/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target' }); rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
     if (/\btapped and attacking\b/.test(t) && !rd.attacking) { rd.tapped = true; rd.attacking = 'src'; }
     // who creates them
     if (/^its controller creates\b/.test(t)) rd.who = 'controller';
@@ -150,7 +152,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
     if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);
-    if (/\bup to (?:\w+) target\b|\bn of (?:them|those)\b|^choose\b|\binstead\b|\bthat many\b|\bwhere n is\b/.test(t)) return unread('token copy: ' + t);
+    if (/\bup to (?:\w+) target\b|\bn of (?:them|those)\b|\binstead\b|\bthat many\b|\bwhere n is\b/.test(t)) return unread('token copy: ' + t);
     return rd;
   }
   return unread('copy: ' + (t || aw || '(no words)'));
