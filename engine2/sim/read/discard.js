@@ -36,6 +36,7 @@ const NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 
 const num = w => (w == null ? null : /^\d+$/.test(w) ? +w : NUM[w] != null ? NUM[w] : null);
 const NUMW = 'an|a|one|another|two|three|four|five|six|seven|eight|nine|ten|\\d+|x|that many';
 
+const SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase()));
 const CARD_TYPES = ['land', 'creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'kindred', 'legendary', 'historic', 'permanent'];
 
 // "nonland", "creature", "noncreature, nonland", "artifact or creature", "instant or sorcery", "nonland permanent",
@@ -46,7 +47,13 @@ function cardKind(s0) {
   const out = {};
   const mv = / with mana value (\d+) or (less|greater)$/.exec(s);
   if (mv) { if (mv[2] === 'less') out.mvMax = +mv[1]; else out.mvMin = +mv[1]; s = s.slice(0, mv.index).trim(); }
+  { const cl = /^((?:white|blue|black|red|green)(?:,? or (?:white|blue|black|red|green))+) (.*)$/.exec(s);   // "a green or white creature card" (Talara's Bane)
+    if (cl) { out.colours = cl[1].split(/,? or /); s = cl[2].trim(); } }
   { const cm = /^(colorless|multicolored|monocolored|white|blue|black|red|green) ?(.*)$/.exec(s); if (cm) { out.colour = cm[1]; s = cm[2].trim(); if (!s) return out; } }
+  if (/^nonbasic land$/.test(s)) { out.types = ['land']; out.notBasic = true; return out; }   // Encroach
+  // creature / card subtypes ("a Spirit or Arcane card": Psychic Spear): any of them
+  { const ps = s.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean);
+    if (ps.length && ps.every(p => !CARD_TYPES.includes(p) && !/^non/.test(p) && SUBS.has(p))) { out.subs = ps; return out; } }
   if (!s) return out;
   const parts = s.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean);
   // "noncreature, nonland": every word a "non-" is an AND of exclusions; otherwise the words are alternatives
@@ -71,6 +78,9 @@ function fits(o, f, x) {
   if (!f) return true;
   const d = o.def, has = t => (t === 'permanent' ? !!d.isPermanent : t === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : t === 'historic' ? !!((d.supertypes && d.supertypes.has('legendary')) || d.types.has('artifact') || (d.subLc || []).includes('saga')) : d.types.has(t));
   if (f.types && !f.types.some(has)) return false;
+  if (f.notBasic && d.supertypes && d.supertypes.has('basic')) return false;
+  if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
+  if (f.colours) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if (!f.colours.some(c => (d.colors || []).includes(C[c]))) return false; }
   if (f.notTypes && f.notTypes.some(has)) return false;
   if (f.mvMax != null && (d.mv || 0) > (f.mvMax === 'x' ? (x == null ? 0 : x) : f.mvMax)) return false;
   if (f.mvMin != null && (d.mv || 0) < (f.mvMin === 'x' ? (x == null ? 0 : x) : f.mvMin)) return false;
@@ -169,6 +179,9 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  w = w.replace(/\s*\([^)]*\)/g, '');   // a note the data put in brackets ("(the damaged player; not targeted)")
+  w = w.replace(/^(?:that|target) player reveals (?:a|one|two|three|four|x|a number of) cards? from their hand and (?=you (?:may )?choose\b)/, '');   // Pulse of the Dross
+  w = w.replace(/,? and they discard (that card|those cards)$/, '. that player discards $1');   // Thought-Stalker Warlock
   w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
   w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
   w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');
@@ -192,6 +205,17 @@ function classify(e, rd, w0, at, def, a) {
   w = w.replace(/ instead$/, () => { rd.instead = true; return ''; });
   w = w.replace(/, (?:mills?|loses?) [^,]*,?$/, '').replace(/,$/, '').trim();
 
+  // "draw three cards, then discard one of them" (Casting of Bones, Krovikan Sorcerer, Soldevi Sage): one of the cards just drawn
+  if (/^(?:you )?discard one of them$/.test(w) && /\bdraws? (?:two|three|four|\w+) cards?,? then discard one of them\b/.test(at)) return set('n', { who: 'you', n: 1, fromDrawn: true });
+  // "You choose from it a nonland card with mana value 3 or less and a card with mana value 4 or greater" (Distended Mindbender): one each
+  if (/\byou choose from it\b/.test(at)) {
+    const DM = /^(?:you )?(?:choose from it )?(?:and )?(?:an?|one) ([a-z ,-]*?) ?card( with mana value \d+ or (?:less|greater))?(?:\.? that player discards those cards)?$/;
+    const dm = DM.exec(w) || (f0 && f0.text ? DM.exec(lc(f0.text)) : null);   // (the data's words for the card when the clause is only "that player discards those cards")
+    if (dm) { const cf = cardKind(dm[1].trim()); if (cf == null) return unread(w);
+      { const mv = / with mana value (\d+) or (less|greater)$/.exec(dm[2] || ''); if (mv) { if (mv[2] === 'less') cf.mvMax = +mv[1]; else cf.mvMin = +mv[1]; } }
+      const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : 'that_player';
+      return set('n', { who, n: 1, caster: true, cf: Object.keys(cf).length ? cf : null }); }
+  }
   // ---- the caster looks at / sees the hand and chooses ("You choose a nonland card from it. That player discards that card.")
   { const MV = '(?: with mana value (\\d+|x) or (less|greater))?';
     const cmre = new RegExp('^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?: for each [^.]+)?(?:\\.|,)? (?:if you do, |and |then )?(?:that|the) player discards (?:that card|those cards|it|them)$|^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?:,? and they discard that card)?$');
@@ -208,6 +232,7 @@ function classify(e, rd, w0, at, def, a) {
       // "that player" after "target player/opponent reveals their hand": the player that reveal chose (announce's tpFollow)
       if (/\btarget opponent reveals\b/.test(at)) who = 'target_opponent'; else if (/\btarget player reveals\b/.test(at)) who = 'target_player';
       else if (/\beach opponent reveals\b/.test(at)) who = 'each_opponent';
+      else if (/\bchoose target opponent\b/.test(at)) who = 'target_opponent';   // Thought-Stalker Warlock
       if (k == null && !(e.n && e.n.kind !== 'fixed')) return unread(w);
       return set('n', { who, n: k, caster: true, cf: Object.keys(cf).length ? cf : null, may: !!cm[1], upTo: !!cm[2] });
     } }
@@ -220,8 +245,13 @@ function classify(e, rd, w0, at, def, a) {
     } }
   // "that player discards that card" alone (the choosing was its own clause the data split off)
   if (/^(?:that|the) player discards (?:that card|those cards)$/.test(w)) {
-    const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+) ?([a-z ,-]*?) ?cards?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);
+    const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+|x) ?([a-z ,-]*?) ?cards?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);
+    // "that player reveals X cards from their hand and you choose one of them. That player discards that card." (Hollow Specter)
+    { const hv = /\breveals (x|a|one|two|three|a number of) cards? from their hand and you choose one of them\b/.exec(at);
+      if (!pv && hv) return set('n', { who: /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : 'that_player', n: 1, caster: true, revealN: hv[1] === 'x' || hv[1] === 'a number of' ? null : num(hv[1]) }); }
     if (!pv) return unread(w);
+    if (pv[3] === 'x') { const cfx = cardKind(pv[4] || ''); if (cfx == null) return unread(w);   // "choose X cards from it" (Abandon Hope): the data's X
+      return set('n', { who: /\blook at target opponent'?s hand\b|\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b|\blook at target player'?s hand\b/.test(at) ? 'target_player' : 'that_player', n: null, caster: true, cf: Object.keys(cfx).length ? cfx : null }); }
     const cf = cardKind(pv[4] || ''); if (cf == null) return unread(w);
     if (pv[5]) cf.mvMax = +pv[5];
     const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : /\beach opponent reveals\b/.test(at) ? 'each_opponent' : 'that_player';
