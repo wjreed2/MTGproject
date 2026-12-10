@@ -437,7 +437,8 @@
    "hash": "82694169465f0b5a19646102aefde6a3f93bac5b",
    "problems": {
     "Ainok Strike Leader": [
-     "the deck check never saw this work: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player."
+     "the deck check never saw this work: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player.",
+     "the engine can't yet do: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player."
     ],
     "Breena, the Demagogue": [
      "the deck check never saw this work: Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.",
@@ -457,7 +458,9 @@
      "the engine can't yet do: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
     ],
     "Mardu Siegebreaker": [
-     "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield."
+     "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
+     "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent.",
+     "the engine can't yet do: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
     ],
     "Mishra, Claimed by Gix": [
      "the deck check never saw this work: If Mishra, Claimed by Gix and a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to Phyrexia."
@@ -817,9 +820,6 @@
      "the deck check never saw this work: If it's an artifact creature, it gets +2/+2 until end of turn.",
      "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn.",
      "the engine can't yet do: If it's an artifact creature, it gets +2/+2 until end of turn."
-    ],
-    "Darksteel Mutation": [
-     "the deck check never saw this work: Enchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types."
     ],
     "Esper Sentinel": [
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
@@ -1680,7 +1680,7 @@
     "Battle for Bretagard": [
      "the deck check never saw this work: For each of them, create a token that's a copy of it.",
      "the deck check never saw this work: III — Choose any number of artifact tokens and/or creature tokens you control with different names.",
-     "the engine can't yet do: III — Choose any number of artifact tokens and/or creature tokens you control with different names."
+     "the engine can't yet do: For each of them, create a token that's a copy of it."
     ],
     "Calix, Destiny's Hand": [
      "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand.",
@@ -1974,7 +1974,9 @@
      "the engine can't yet do: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost."
     ],
     "The Balrog of Moria": [
-     "the deck check never saw this work: When you cycle this card, create two Treasure tokens."
+     "the deck check never saw this work: When you cycle this card, create two Treasure tokens.",
+     "the deck check never saw this work: When you do, for each opponent, exile up to one target creature that player controls.",
+     "the engine can't yet do: When you do, for each opponent, exile up to one target creature that player controls."
     ],
     "The Black Gate": [
      "the deck check never saw this work: Target creature can't be blocked by creatures that player controls this turn.",
@@ -2203,8 +2205,10 @@
     ],
     "The Horus Heresy": [
      "the deck check never saw this work: Destroy each creature chosen this way.",
+     "the deck check never saw this work: I — For each opponent, gain control of up to one target nonlegendary creature that player controls for as long as this Saga remains on the battlefield.",
      "the deck check never saw this work: II — Draw a card for each creature you control but don't own.",
      "the engine can't yet do: Destroy each creature chosen this way.",
+     "the engine can't yet do: I — For each opponent, gain control of up to one target nonlegendary creature that player controls for as long as this Saga remains on the battlefield.",
      "the engine can't yet do: II — Draw a card for each creature you control but don't own."
     ],
     "The Kami War": [
@@ -2614,7 +2618,9 @@
     ],
     "Sarkhan the Masterless": [
      "the deck check never saw this work: +1: Until end of turn, each planeswalker you control becomes a 4/4 red Dragon creature and gains flying.",
-     "the engine can't yet do: +1: Until end of turn, each planeswalker you control becomes a 4/4 red Dragon creature and gains flying."
+     "the deck check never saw this work: Whenever a creature attacks you or a planeswalker you control, each Dragon you control deals 1 damage to that creature.",
+     "the engine can't yet do: +1: Until end of turn, each planeswalker you control becomes a 4/4 red Dragon creature and gains flying.",
+     "the engine can't yet do: Whenever a creature attacks you or a planeswalker you control, each Dragon you control deals 1 damage to that creature."
     ],
     "Semester's End": [
      "the deck check never saw this work: Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker."
@@ -3185,8 +3191,10 @@
     ],
     "Mysterious Stranger": [
      "the deck check never saw this work: If two or more cards are exiled this way, choose one of them at random and copy it.",
+     "the deck check never saw this work: When this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard.",
      "the deck check never saw this work: You may cast the copy without paying its mana cost.",
-     "the engine can't yet do: If two or more cards are exiled this way, choose one of them at random and copy it."
+     "the engine can't yet do: If two or more cards are exiled this way, choose one of them at random and copy it.",
+     "the engine can't yet do: When this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard."
     ],
     "Overseer of Vault 76": [
      "the deck check never saw this work: At the beginning of combat on your turn, you may remove three quest counters from among permanents you control.",
@@ -3727,7 +3735,8 @@
     ],
     "Release to Memory": [
      "the deck check never saw this work: Exile target opponent's graveyard.",
-     "the deck check never saw this work: For each creature card exiled this way, create a 1/1 colorless Spirit creature token."
+     "the deck check never saw this work: For each creature card exiled this way, create a 1/1 colorless Spirit creature token.",
+     "the engine can't yet do: For each creature card exiled this way, create a 1/1 colorless Spirit creature token."
     ],
     "Swift Reconfiguration": [
      "the deck check never saw this work: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.",
@@ -4113,7 +4122,8 @@
     ],
     "Saheeli, the Gifted": [
      "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it.",
-     "the engine can't yet do: Saheeli, the Gifted can be your commander."
+     "the engine can't yet do: Saheeli, the Gifted can be your commander.",
+     "the engine can't yet do: −7: For each artifact you control, create a token that's a copy of it."
     ],
     "Steel Hellkite": [
      "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
@@ -4186,7 +4196,9 @@
      "the engine can't yet do: It's a black Zombie in addition to its other colors and types."
     ],
     "Nihiloor": [
-     "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor."
+     "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
+     "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
+     "the engine can't yet do: When Nihiloor enters, for each opponent, tap up to one untapped creature you control."
     ],
     "Phantom Steed": [
      "the deck check never saw this work: Sacrifice that token at end of combat.",
@@ -4306,7 +4318,8 @@
     ],
     "Canoptek Scarab Swarm": [
      "the deck check never saw this work: Feeder Mandibles — When this creature enters, exile target player's graveyard.",
-     "the deck check never saw this work: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying."
+     "the deck check never saw this work: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying.",
+     "the engine can't yet do: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying."
     ],
     "Canoptek Wraith": [
      "the deck check never saw this work: If you do, choose a land you control.",
@@ -4524,7 +4537,8 @@
     ],
     "Hideous Taskmaster": [
      "the deck check never saw this work: Untap those creatures.",
-     "the deck check never saw this work: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn."
+     "the deck check never saw this work: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn.",
+     "the engine can't yet do: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn."
     ],
     "Kozilek's Return": [
      "the deck check never saw this work: Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard."
@@ -4609,6 +4623,7 @@
      "the deck check never saw this work: If they don't, they lose 3 life.",
      "the deck check never saw this work: Repeat this process six more times.",
      "the deck check never saw this work: −8: Each opponent may discard a card.",
+     "the engine can't yet do: Repeat this process six more times.",
      "the engine can't yet do: −8: Each opponent may discard a card."
     ],
     "Rendmaw, Creaking Nest": [
@@ -4826,9 +4841,6 @@
     ],
     "Colossus Hammer": [
      "the engine can't yet do: Equipped creature gets +10/+10 and loses flying."
-    ],
-    "Darksteel Mutation": [
-     "the deck check never saw this work: Enchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types."
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
@@ -5247,9 +5259,6 @@
     "Crumb and Get It": [
      "the engine can't yet do: Gift a Food (You may promise an opponent a gift as you cast this spell. If you do, they create a Food token before its other effects. It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\") Target creature you control gets +2/+2 until end of turn. If the gift was promised, that creature also gains indestructible until end of turn."
     ],
-    "Darksteel Mutation": [
-     "the deck check never saw this work: Enchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types."
-    ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
      "the deck check never saw this work: Tap target creature."
@@ -5269,9 +5278,6 @@
     "Kurbis, Harvest Celebrant": [
      "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it.",
      "the engine can't yet do: Kurbis enters with a number of +1/+1 counters on it equal to the amount of mana spent to cast it."
-    ],
-    "Lignify": [
-     "the deck check never saw this work: Enchanted creature is a Treefolk with base power and toughness 0/4 and loses all abilities."
     ],
     "Merry, Warden of Isengard": [
      "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
