@@ -19,10 +19,35 @@
 //   5. the worker path gives the same stream; batch simulation is untouched.
 //
 // LIVE_POOL=<dir of deck snapshots> LIVE_GAMES=<n> runs the random games over a larger pool.
+//
+// The whole-game batches (sections 1, 1b and 2) are most of the run time, and each game depends
+// only on its own number. So they are dealt out to LIVE_SHARDS child processes (default: one per
+// CPU, at most 6), game i going to child i % LIVE_SHARDS, while this process runs sections 3-7.
+// The children's counts are added up and checked here, after the other sections. The games and
+// the checks are the same as in one process; LIVE_SHARDS=1 runs everything in this process, in
+// the order of the sections.
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { fork } = require('child_process');
 const sim = require('../engine2/sim');
+
+// A child process is given LIVE_SHARD=k/n: it plays its share of the whole games, sends the counts
+// to the parent and ends.
+const SHARD = process.env.LIVE_SHARD ? process.env.LIVE_SHARD.split('/').map(Number) : null;
+const SHARDS = SHARD ? 1 : Math.max(1, Math.floor(+process.env.LIVE_SHARDS) || Math.min(os.availableParallelism(), 6));
+const mine = i => !SHARD || i % SHARD[1] === SHARD[0];
+// Adds two processes' counts: numbers add, lists join, objects add key by key.
+function addCounts(a, b) {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  if (typeof a === 'number') return a + b;
+  if (Array.isArray(a)) return a.concat(b);
+  const out = Object.assign({}, a);
+  for (const k of Object.keys(b)) out[k] = addCounts(a[k], b[k]);
+  return out;
+}
 
 let passed = 0, failed = 0;
 function check(label, cond, detail) {
@@ -176,14 +201,15 @@ function checkedGame(human, opponents, seed, humanSeat, make, cfg, adapterOpts) 
 }
 
 // ── 1. whole games ───────────────────────────────────────────────────────────
-console.log('live games — a legal random person against three AI seats');
+const T0 = Date.now();
+function randomGames() {
 const tally = { opTypes: {}, unread: {}, prompts: {}, steps: {}, stack: {}, refused: 0, gaps: 0, autopass: 0, skips: 0, attackPw: 0, ops: 0, humanWins: 0, events: 0 };
 {
   const N = +(process.env.LIVE_GAMES || 200);
   let threw = 0, unfinished = 0, streamBad = 0, turns = 0;
   const bad = [];
-  const t0 = Date.now();
   for (let i = 0; i < N; i++) {
+    if (!mine(i)) continue;
     const seed = 1000 + i;
     const human = pool[i % pool.length];
     const others = pool.length > 1 ? pool.filter(d => d !== human) : pool;
@@ -202,7 +228,13 @@ const tally = { opTypes: {}, unread: {}, prompts: {}, steps: {}, stack: {}, refu
     if (r.result) for (const u of r.result.unread) { tally.unread[u.kind] = (tally.unread[u.kind] || 0) + 1; if (!u.name || !u.reason || !(u.count > 0) || !('oracle_id' in u) || !('text' in u)) { streamBad++; bad.push(`seed ${seed} malformed unread row ${JSON.stringify(u)}`); } }
     if (r.problems.length) { streamBad++; bad.push(...r.problems.slice(0, 2)); }
   }
-  console.log(`    ${N} games in ${((Date.now() - t0) / 1000).toFixed(1)}s, ${tally.ops} ops, ${turns} turns checked, ${tally.events} intents, ${tally.refused} refused, person won ${tally.humanWins}`);
+  return { tally, threw, unfinished, streamBad, turns, bad };
+}
+}
+function randomReport({ tally, threw, unfinished, streamBad, turns, bad }) {
+  const N = +(process.env.LIVE_GAMES || 200);
+  console.log('live games — a legal random person against three AI seats');
+  console.log(`    ${N} games in ${((Date.now() - T0) / 1000).toFixed(1)}s${SHARDS > 1 ? ` (in ${SHARDS} processes, alongside the other sections)` : ''}, ${tally.ops} ops, ${turns} turns checked, ${tally.events} intents, ${tally.refused} refused, person won ${tally.humanWins}`);
   console.log(`    prompts ${JSON.stringify(tally.prompts)}`);
   console.log(`    priority at steps ${JSON.stringify(tally.steps)}, on the stack ${JSON.stringify(tally.stack)}`);
   check(`${N} games run to the end without throwing`, threw === 0 && unfinished === 0, bad.filter(b => /threw/.test(b)).slice(0, 3).join(' || ') || `${unfinished} unfinished`);
@@ -218,24 +250,28 @@ const tally = { opTypes: {}, unread: {}, prompts: {}, steps: {}, stack: {}, refu
 }
 
 // ── 1b. a reasonable person sometimes wins ───────────────────────────────────
-console.log('a reasonable person');
-{
+function reasonableGames() {
   const N = +(process.env.LIVE_REASONABLE || 24);
   let wins = 0, threw = 0, bad = [];
   for (let i = 0; i < N; i++) {
+    if (!mine(i)) continue;
     const human = pool[i % pool.length], others = pool.length > 1 ? pool.filter(d => d !== human) : pool;
     const r = checkedGame(human, [0, 1, 2].map(k => others[(i + k) % others.length]), 5000 + i, i % 4, makeReasonableHuman);
     if (!r.result) threw++; else if (r.result.humanWon) wins++;
     if (r.problems.length) bad.push(...r.problems.slice(0, 1));
   }
+  return { wins, threw, bad };
+}
+function reasonableReport({ wins, threw, bad }) {
+  const N = +(process.env.LIVE_REASONABLE || 24);
+  console.log('a reasonable person');
   console.log(`    ${N} games: the person won ${wins}`);
   check('reasonable games run clean', threw === 0 && !bad.length, bad.slice(0, 3));
   check('a reasonable person can win', wins > 0, wins);
 }
 
 // ── 2. the AI pilots do not look at the person's hidden cards ───────────────
-console.log("no peeking — the person's hand and library scrambled while an AI pilot decides");
-{
+function scrambleGames() {
   const N = +(process.env.LIVE_SCRAMBLE || 16);
   const altDefs = loadDeck(fixtures[2]).unique.filter(d => !d.isLand).concat(loadDeck(fixtures[1]).unique.filter(d => !d.isLand));
   const run = (i, scramble) => {
@@ -270,11 +306,36 @@ console.log("no peeking — the person's hand and library scrambled while an AI 
   };
   let same = 0, diff = [];
   for (let i = 0; i < N; i++) {
+    if (!mine(i)) continue;
     const a = run(i, false), b = run(i, true);
     const k = a.texts.findIndex((t, j) => t !== b.texts[j]);
     if (k < 0 && a.texts.length === b.texts.length) same++; else diff.push({ i, at: k, plain: a.texts[k], scrambled: b.texts[k] });
   }
+  return { same, diff };
+}
+function scrambleReport({ same, diff }) {
+  const N = +(process.env.LIVE_SCRAMBLE || 16);
+  console.log("no peeking — the person's hand and library scrambled while an AI pilot decides");
   check(`${N} games play out identically with the person's hidden cards scrambled during every AI decision`, same === N, diff.slice(0, 2));
+}
+
+// ── the whole-game batches: here, or dealt out to child processes ────────────
+const playBatches = () => ({ random: randomGames(), reasonable: reasonableGames(), scramble: scrambleGames() });
+const reportBatches = b => { randomReport(b.random); reasonableReport(b.reasonable); scrambleReport(b.scramble); };
+if (SHARD) return process.send(playBatches(), () => process.exit(0));
+let batches = null;
+if (SHARDS === 1) reportBatches(playBatches());
+else {
+  batches = Promise.all(Array.from({ length: SHARDS }, (_, k) => new Promise((resolve, reject) => {
+    const child = fork(__filename, [], { env: Object.assign({}, process.env, { LIVE_SHARD: k + '/' + SHARDS }), silent: true });
+    let counts = null;
+    child.stdout.resume();
+    child.stderr.pipe(process.stderr);
+    child.on('message', m => { counts = m; });
+    child.on('error', reject);
+    child.on('exit', (code, signal) => counts ? resolve(counts) : reject(new Error(`whole-game process ${k + 1} of ${SHARDS} ended without its counts (${signal || 'exit ' + code})`)));
+  }))).then(parts => parts.reduce(addCounts));
+  batches.catch(() => {});   // reported where it is awaited, at the end
 }
 
 // ── 3. specific cases, on a 1-v-1 or 4-seat table set up by hand ─────────────
@@ -3301,6 +3362,7 @@ console.log('worker and batch');
   }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
+  if (batches) reportBatches(await batches);
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });
