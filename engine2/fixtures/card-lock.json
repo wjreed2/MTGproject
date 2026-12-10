@@ -393,7 +393,9 @@
      "the engine can't yet do: Put X +1/+1 counters on target creature you control, where X is the mana value of the permanent exiled this way."
     ],
     "Thieving Skydiver": [
-     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
+     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature.",
+     "the deck check never saw this work: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less.",
+     "the engine can't yet do: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less."
     ],
     "Tishana's Tidebinder": [
      "the deck check never saw this work: If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.",
@@ -578,7 +580,8 @@
      "the deck check never saw this work: Whenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent."
     ],
     "Lord of the Void": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control."
+     "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control.",
+     "the engine can't yet do: Whenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control."
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1.",
@@ -750,6 +753,7 @@
     "Risky Move": [
      "the deck check never saw this work: At the beginning of each player's upkeep, that player gains control of this enchantment.",
      "the deck check never saw this work: When you gain control of this enchantment from another player, choose a creature you control and an opponent.",
+     "the engine can't yet do: At the beginning of each player's upkeep, that player gains control of this enchantment.",
      "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
     ],
     "Tavern Scoundrel": [
@@ -1684,7 +1688,9 @@
      "the deck check never saw this work: For each creature card exiled this way, you gain 1 life."
     ],
     "The Fall of Lord Konda": [
-     "the deck check never saw this work: When this creature dies, draw a card."
+     "the deck check never saw this work: II — Each player gains control of all permanents they own.",
+     "the deck check never saw this work: When this creature dies, draw a card.",
+     "the engine can't yet do: II — Each player gains control of all permanents they own."
     ],
     "The Restoration of Eiganjo": [
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
@@ -2111,7 +2117,9 @@
      "the engine can't yet do: Exile Esper Terra, then return it to the battlefield (front face up)."
     ],
     "The Akroan War": [
-     "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able."
+     "the deck check never saw this work: I — Gain control of target creature for as long as this Saga remains on the battlefield.",
+     "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able.",
+     "the engine can't yet do: I — Gain control of target creature for as long as this Saga remains on the battlefield."
     ],
     "The Horus Heresy": [
      "the deck check never saw this work: Destroy each creature chosen this way.",
@@ -2348,10 +2356,6 @@
      "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
      "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
-    "Dancer's Chakrams": [
-     "the deck check never saw this work: Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.)",
-     "the engine can't yet do: Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.) Equipped creature gets +2/+2, has lifelink and \"Other commanders you control get +2/+2 and have lifelink,\" and is a Performer in addition to its other types. Krishna — Equip {3}"
-    ],
     "Emet-Selch of the Third Seat": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
@@ -2410,7 +2414,9 @@
      "the engine can't yet do: • This creature becomes a copy of another target creature you control."
     ],
     "Thieving Skydiver": [
-     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
+     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature.",
+     "the deck check never saw this work: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less.",
+     "the engine can't yet do: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less."
     ],
     "Thousand-Faced Shadow": [
      "the deck check never saw this work: When this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature."
@@ -2577,7 +2583,8 @@
      "the deck check never saw this work: After that turn, that player takes an extra turn.",
      "the deck check never saw this work: When you cast this spell, you gain control of target opponent during that player's next turn.",
      "the engine can't yet do: After that turn, that player takes an extra turn.",
-     "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
+     "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard.",
+     "the engine can't yet do: When you cast this spell, you gain control of target opponent during that player's next turn."
     ],
     "Geode Golem": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost."
@@ -2606,7 +2613,8 @@
      "the engine can't yet do: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater."
     ],
     "Oblivion Sower": [
-     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
+     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control.",
+     "the engine can't yet do: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
     ],
     "Sea Gate Wreckage": [
      "the deck check never saw this work: {2}{C}, {T}: Draw a card."
@@ -2839,10 +2847,6 @@
     ],
     "Bloodhall Priest": [
      "the deck check never saw this work: Whenever this creature enters or attacks, if you have no cards in hand, this creature deals 2 damage to any target."
-    ],
-    "Bloodthirsty Blade": [
-     "the deck check never saw this work: Equipped creature gets +2/+0 and is goaded.",
-     "the deck check never saw this work: {1}: Attach this Equipment to target creature an opponent controls."
     ],
     "Boneyard Parley": [
      "the deck check never saw this work: An opponent separates those cards into two piles.",
@@ -3106,7 +3110,7 @@
      "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
     ],
     "Yes Man, Personal Securitron": [
-     "the deck check never saw this work: {T}: Target opponent gains control of Yes Man."
+     "the deck check never saw this work: Wild Card — When Yes Man leaves the battlefield, its owner creates a tapped 1/1 white Soldier creature token for each quest counter on it."
     ]
    }
   },
@@ -3186,6 +3190,7 @@
      "the deck check never saw this work: Gain control of all creatures target opponent controls until end of turn.",
      "the deck check never saw this work: You can't attack that player this turn.",
      "the deck check never saw this work: You can't sacrifice those creatures this turn.",
+     "the engine can't yet do: Gain control of all creatures target opponent controls until end of turn. Untap those creatures. They gain haste until end of turn. You can't attack that player this turn. You can't sacrifice those creatures this turn.",
      "the engine can't yet do: You can't attack that player this turn.",
      "the engine can't yet do: You can't sacrifice those creatures this turn."
     ],
@@ -3222,9 +3227,6 @@
     ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
-    ],
-    "Humble Defector": [
-     "the deck check never saw this work: Target opponent gains control of this creature."
     ],
     "Increasing Devotion": [
      "the deck check never saw this work: If this spell was cast from a graveyard, create ten of those tokens instead."
@@ -3544,6 +3546,7 @@
     "Armed and Armored": [
      "the deck check never saw this work: Choose a Dwarf you control.",
      "the deck check never saw this work: Vehicles you control become artifact creatures until end of turn.",
+     "the engine can't yet do: Attach any number of Equipment you control to it.",
      "the engine can't yet do: Choose a Dwarf you control."
     ],
     "Dance of the Manse": [
@@ -3717,10 +3720,6 @@
      "the deck check never saw this work: As long as an opponent's life total is less than half their starting life total, Anya has indestructible.",
      "the engine can't yet do: Anya gets +3/+3 for each opponent whose life total is less than half their starting life total.",
      "the engine can't yet do: As long as an opponent's life total is less than half their starting life total, Anya has indestructible."
-    ],
-    "Bloodthirsty Blade": [
-     "the deck check never saw this work: Equipped creature gets +2/+0 and is goaded.",
-     "the deck check never saw this work: {1}: Attach this Equipment to target creature an opponent controls."
     ],
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
@@ -3969,7 +3968,8 @@
     ],
     "Varchild, Betrayer of Kjeldor": [
      "the deck check never saw this work: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.",
-     "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors."
+     "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors.",
+     "the engine can't yet do: When Varchild leaves the battlefield, gain control of all Survivors."
     ],
     "Vedalken Humiliator": [
      "the deck check never saw this work: Metalcraft — Whenever this creature attacks, if you control three or more artifacts, creatures your opponents control lose all abilities and have base power and toughness 1/1 until end of turn.",
@@ -3987,7 +3987,8 @@
      "the engine can't yet do: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost."
     ],
     "Bucknard's Everfull Purse": [
-     "the deck check never saw this work: The player to your right gains control of this artifact."
+     "the deck check never saw this work: The player to your right gains control of this artifact.",
+     "the engine can't yet do: The player to your right gains control of this artifact."
     ],
     "Clay Golem": [
      "the deck check never saw this work: {6}, Roll a d8: Monstrosity X, where X is the result.",
@@ -4354,7 +4355,8 @@
      "the deck check never saw this work: Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard."
     ],
     "Oblivion Sower": [
-     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
+     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control.",
+     "the engine can't yet do: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
     ],
     "Selective Obliteration": [
      "the deck check never saw this work: Each player chooses a color.",
@@ -4533,12 +4535,12 @@
      "the deck check never saw this work: Prevent all combat damage that would be dealt this turn. Clash with an opponent. If you win, creatures that player controls don't untap during the player's next untap step."
     ],
     "Prison Term": [
-     "the deck check never saw this work: Enchanted creature can't attack or block, and its activated abilities can't be activated.",
-     "the deck check never saw this work: Whenever a creature an opponent controls enters, you may attach this Aura to that creature.",
      "the engine can't yet do: Enchanted creature can't attack or block, and its activated abilities can't be activated."
     ],
     "Reins of Power": [
-     "the deck check never saw this work: Untap all creatures you control and all creatures target opponent controls."
+     "the deck check never saw this work: Untap all creatures you control and all creatures target opponent controls.",
+     "the deck check never saw this work: You and that opponent each gain control of all creatures the other controls until end of turn.",
+     "the engine can't yet do: You and that opponent each gain control of all creatures the other controls until end of turn."
     ],
     "Ruhan of the Fomori": [
      "the deck check never saw this work: Ruhan attacks that player this combat if able.",
@@ -4623,17 +4625,19 @@
    "hash": "396d0209a61bac2da42213b5a29277f299326eba",
    "problems": {
     "Ardenn, Intrepid Archaeologist": [
-     "the deck check never saw this work: At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player."
+     "the deck check never saw this work: At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player.",
+     "the engine can't yet do: At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player."
     ],
     "Balan, Wandering Knight": [
-     "the deck check never saw this work: Balan has double strike as long as two or more Equipment are attached to it.",
-     "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan."
+     "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan.",
+     "the engine can't yet do: {1}{W}: Attach all Equipment you control to Balan."
     ],
     "Bloodforged Battle-Axe": [
      "the deck check never saw this work: Whenever equipped creature deals combat damage to a player, create a token that's a copy of this Equipment."
     ],
     "Codsworth, Handy Helper": [
-     "the deck check never saw this work: {T}: Attach target Aura or Equipment you control to target creature you control."
+     "the deck check never saw this work: {T}: Attach target Aura or Equipment you control to target creature you control.",
+     "the engine can't yet do: {T}: Attach target Aura or Equipment you control to target creature you control."
     ],
     "Colossus Hammer": [
      "the engine can't yet do: Equipped creature gets +10/+10 and loses flying."
@@ -4651,7 +4655,8 @@
      "the deck check never saw this work: At the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control.",
      "the deck check never saw this work: Creatures you control that are enchanted or equipped have double strike.",
      "the deck check never saw this work: Equip {1}{W}",
-     "the deck check never saw this work: Whenever equipped creature dies, return it to its owner's hand."
+     "the deck check never saw this work: Whenever equipped creature dies, return it to its owner's hand.",
+     "the engine can't yet do: At the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control."
     ],
     "Kíli the Resourceful": [
      "the engine can't yet do: As long as you have an enduring story, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn."
@@ -4718,9 +4723,6 @@
     "Bloodforged Battle-Axe": [
      "the deck check never saw this work: Whenever equipped creature deals combat damage to a player, create a token that's a copy of this Equipment."
     ],
-    "Fireblade Charger": [
-     "the deck check never saw this work: As long as this creature is equipped, it has haste."
-    ],
     "Firion, Wild Rose Warrior": [
      "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
     ],
@@ -4730,9 +4732,6 @@
     "Gornog, the Red Reaper": [
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
      "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
-    ],
-    "Ian the Reckless": [
-     "the deck check never saw this work: Whenever Ian the Reckless attacks, if it's modified, you may have it deal damage equal to its power to you and any target."
     ],
     "Knuckles the Echidna": [
      "the deck check never saw this work: Treasure Hunter — At the beginning of your upkeep, if you control thirty or more artifacts, you win the game."
@@ -4747,7 +4746,8 @@
      "the engine can't yet do: {1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell."
     ],
     "Raubahn, Bull of Ala Mhigo": [
-     "the deck check never saw this work: Whenever Raubahn attacks, attach up to one target Equipment you control to target attacking creature."
+     "the deck check never saw this work: Whenever Raubahn attacks, attach up to one target Equipment you control to target attacking creature.",
+     "the engine can't yet do: Whenever Raubahn attacks, attach up to one target Equipment you control to target attacking creature."
     ],
     "Spreading Insurrection": [
      "the deck check never saw this work: Untap that creature."
@@ -4757,7 +4757,8 @@
      "the engine can't yet do: Its controller may sacrifice it."
     ],
     "Vulshok Battlemaster": [
-     "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it."
+     "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it.",
+     "the engine can't yet do: When this creature enters, attach all Equipment on the battlefield to it."
     ],
     "Wild Magic Surge": [
      "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
@@ -4904,10 +4905,6 @@
      "the deck check never saw this work: When you do, up to X target attacking creatures each get +3/+3 and gain trample and indestructible until end of turn.",
      "the deck check never saw this work: Whenever you attack, you may sacrifice X Foods."
     ],
-    "Field-Tested Frying Pan": [
-     "the deck check never saw this work: When this Equipment enters, create a Food token, then create a 1/1 white Halfling creature token and attach this Equipment to it.",
-     "the engine can't yet do: When this Equipment enters, create a Food token, then create a 1/1 white Halfling creature token and attach this Equipment to it."
-    ],
     "Hundred-Handed One": [
      "the engine can't yet do: As long as this creature is monstrous, it has reach and can block an additional ninety-nine creatures each combat."
     ],
@@ -5033,10 +5030,6 @@
      "the deck check never saw this work: Whenever one or more Treefolk you control attack, add twice that much {G}.",
      "the engine can't yet do: Whenever one or more Treefolk you control attack, add twice that much {G}."
     ],
-    "Field-Tested Frying Pan": [
-     "the deck check never saw this work: When this Equipment enters, create a Food token, then create a 1/1 white Halfling creature token and attach this Equipment to it.",
-     "the engine can't yet do: When this Equipment enters, create a Food token, then create a 1/1 white Halfling creature token and attach this Equipment to it."
-    ],
     "Kurbis, Harvest Celebrant": [
      "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it.",
      "the engine can't yet do: Kurbis enters with a number of +1/+1 counters on it equal to the amount of mana spent to cast it."
@@ -5082,6 +5075,7 @@
     "Commandeer": [
      "the deck check never saw this work: Gain control of target noncreature spell.",
      "the deck check never saw this work: You may choose new targets for it.",
+     "the engine can't yet do: Gain control of target noncreature spell.",
      "the engine can't yet do: You may choose new targets for it."
     ],
     "Ink-Eyes, Servant of Oni": [
@@ -5134,8 +5128,6 @@
      "the engine can't yet do: When this enchantment enters, create a 1/1 red Soldier creature token with haste."
     ],
     "Kari Zev's Expertise": [
-     "the deck check never saw this work: Gain control of target creature or Vehicle until end of turn.",
-     "the deck check never saw this work: It gains haste until end of turn.",
      "the deck check never saw this work: Untap it."
     ],
     "Might of the Meek": [
