@@ -1,0 +1,1017 @@
+{
+ "part": "remove_counter",
+ "ops": [
+  "remove_counter"
+ ],
+ "rows": [
+  {
+   "card": "Dark Depths",
+   "variation": "a named kind from this permanent (activated)",
+   "text": "{3}: Remove an ice counter from Dark Depths.",
+   "steps": [
+    {
+     "put": "me:Dark Depths"
+    },
+    {
+     "counters": {
+      "me:Dark Depths": {
+       "ice": 10
+      }
+     }
+    },
+    {
+     "activate": "me:Dark Depths"
+    },
+    {
+     "counters": {
+      "me:Dark Depths": {
+       "ice": 9
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thing in the Ice // Awoken Horror",
+   "variation": "a named kind from this permanent (trigger)",
+   "text": "Whenever you cast an instant or sorcery spell, remove an ice counter from this creature.",
+   "steps": [
+    {
+     "put": "me:Thing in the Ice"
+    },
+    {
+     "counters": {
+      "me:Thing in the Ice": {
+       "ice": 4
+      }
+     }
+    },
+    {
+     "fire": "me:Thing in the Ice"
+    },
+    {
+     "counters": {
+      "me:Thing in the Ice": {
+       "ice": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archfiend of the Dross",
+   "variation": "a named kind from this permanent (trigger)",
+   "text": "At the beginning of your upkeep, remove an oil counter from this creature.",
+   "steps": [
+    {
+     "put": "me:Archfiend of the Dross"
+    },
+    {
+     "counters": {
+      "me:Archfiend of the Dross": {
+       "oil": 4
+      }
+     }
+    },
+    {
+     "fire": "me:Archfiend of the Dross"
+    },
+    {
+     "counters": {
+      "me:Archfiend of the Dross": {
+       "oil": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arixmethes, Slumbering Isle",
+   "variation": "a named kind from this permanent, you may (person declines / accepts)",
+   "text": "Whenever you cast a spell, you may remove a slumber counter from Arixmethes.",
+   "steps": [
+    {
+     "put": "me:Arixmethes, Slumbering Isle",
+     "counters": {
+      "slumber": 5
+     }
+    },
+    {
+     "fire": "me:Arixmethes, Slumbering Isle"
+    },
+    {
+     "counters": {
+      "me:Arixmethes, Slumbering Isle": {
+       "slumber": 5
+      }
+     }
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Arixmethes, Slumbering Isle",
+   "variation": "a named kind from this permanent, you may (person declines / accepts)",
+   "text": "Whenever you cast a spell, you may remove a slumber counter from Arixmethes.",
+   "steps": [
+    {
+     "put": "me:Arixmethes, Slumbering Isle",
+     "counters": {
+      "slumber": 5
+     }
+    },
+    {
+     "fire": "me:Arixmethes, Slumbering Isle"
+    },
+    {
+     "counters": {
+      "me:Arixmethes, Slumbering Isle": {
+       "slumber": 4
+      }
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Dark Depths",
+   "variation": "a named kind: none left to remove",
+   "text": "{3}: Remove an ice counter from Dark Depths.",
+   "steps": [
+    {
+     "put": "me:Dark Depths",
+     "counters": {
+      "ice": 1
+     }
+    },
+    {
+     "activate": "me:Dark Depths"
+    },
+    {
+     "counters": {
+      "me:Dark Depths": {
+       "ice": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Coalition Relic",
+   "variation": "all counters of a kind from this permanent",
+   "text": "At the beginning of your first main phase, remove all charge counters from this artifact.",
+   "steps": [
+    {
+     "put": "me:Coalition Relic",
+     "counters": {
+      "charge": 2
+     }
+    },
+    {
+     "fire": "me:Coalition Relic"
+    },
+    {
+     "counters": {
+      "me:Coalition Relic": {
+       "charge": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Replicating Ring",
+   "variation": "all counters of a kind (\"remove all of them\") after a count",
+   "text": "Then if it has eight or more night counters on it, remove all of them and create eight ... tokens",
+   "steps": [
+    {
+     "put": "me:Replicating Ring",
+     "counters": {
+      "night": 7
+     }
+    },
+    {
+     "fire": "me:Replicating Ring"
+    },
+    {
+     "counters": {
+      "me:Replicating Ring": {
+       "night": 0
+      }
+     }
+    },
+    {
+     "count": {
+      "me:Replicated Ring Token": 8
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ludevic's Test Subject // Ludevic's Abomination",
+   "variation": "all counters of a kind (\"remove all of them\") after a count, then transform",
+   "text": "{1}{U}: Put a hatchling counter on this creature. Then if there are five or more hatchling counters on it, remove all of them and transform it.",
+   "steps": [
+    {
+     "put": "me:Ludevic's Test Subject",
+     "counters": {
+      "hatchling": 4
+     }
+    },
+    {
+     "activate": "me:Ludevic's Test Subject"
+    },
+    {
+     "counters": {
+      "me:Ludevic's Abomination": {
+       "hatchling": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hapatra's Mark",
+   "variation": "all counters of a kind from it (the target)",
+   "text": "Target creature you control gains hexproof until end of turn. Remove all -1/-1 counters from it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "-1/-1": 2
+     }
+    },
+    {
+     "put": "me:Serra Angel",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "cast": "me:Hapatra's Mark",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "-1/-1": 0
+      },
+      "me:Serra Angel": {
+       "-1/-1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Heartless Act",
+   "variation": "any kinds, up to N, from a target (the AI chooses)",
+   "text": "Remove up to three counters from target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2,
+      "shield": 1,
+      "stun": 1
+     }
+    },
+    {
+     "cast": "me:Heartless Act",
+     "aim": "op:Hill Giant",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0,
+       "shield": 0,
+       "stun": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Render Inert",
+   "variation": "any kinds, up to N, from a target (the person chooses)",
+   "text": "Remove up to five counters from target permanent.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "cast": "me:Render Inert",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "asked": {
+      "remove_counters": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": "Hill Giant",
+    "remove_counters": 2
+   }
+  },
+  {
+   "card": "Render Inert",
+   "variation": "any kinds, up to N, from a target (the AI chooses)",
+   "text": "Remove up to five counters from target permanent.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "cast": "me:Render Inert",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hex Parasite",
+   "variation": "any kinds, up to X, from a target",
+   "text": "{X}{B/P}: Remove up to X counters from target permanent.",
+   "steps": [
+    {
+     "put": "me:Hex Parasite"
+    },
+    {
+     "put": "op:Ajani Goldmane"
+    },
+    {
+     "activate": "me:Hex Parasite",
+     "x": 3,
+     "aim": "op:Ajani Goldmane"
+    },
+    {
+     "counters": {
+      "op:Ajani Goldmane": {
+       "loyalty": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glissa Sunslayer",
+   "variation": "any kinds, up to N, from a target (modal trigger)",
+   "text": "Remove up to three counters from target permanent.",
+   "steps": [
+    {
+     "put": "me:Glissa Sunslayer"
+    },
+    {
+     "put": "op:Ajani Goldmane"
+    },
+    {
+     "fire": "me:Glissa Sunslayer",
+     "modes": [
+      2
+     ],
+     "aim": "op:Ajani Goldmane",
+     "opp": "op"
+    },
+    {
+     "counters": {
+      "op:Ajani Goldmane": {
+       "loyalty": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vampire Hexmage",
+   "variation": "all counters of every kind from a target",
+   "text": "Sacrifice this creature: Remove all counters from target permanent.",
+   "steps": [
+    {
+     "put": "me:Vampire Hexmage"
+    },
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2,
+      "shield": 1
+     }
+    },
+    {
+     "activate": "me:Vampire Hexmage",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0,
+       "shield": 0
+      }
+     }
+    },
+    {
+     "where": {
+      "me:Vampire Hexmage": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Perfect Intimidation",
+   "variation": "all counters of every kind from a target",
+   "text": "Remove all counters from target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2,
+      "-1/-1": 1
+     }
+    },
+    {
+     "cast": "me:Perfect Intimidation",
+     "aim": "op:Hill Giant",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0,
+       "-1/-1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Suncleanser",
+   "variation": "all counters of every kind from a target",
+   "text": "Remove all counters from target creature. It can't have counters put on it for as long as Suncleanser remains on the battlefield.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "put": "me:Suncleanser",
+     "aim": "op:Hill Giant",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Purging Stormbrood // Absorb Essence",
+   "variation": "all counters from up to one target",
+   "text": "When this creature enters, remove all counters from up to one target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "me:Purging Stormbrood",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vampire Hexmage",
+   "variation": "a target that left before it resolves (608.2b)",
+   "text": "Remove all counters from target permanent.",
+   "steps": [
+    {
+     "put": "me:Vampire Hexmage"
+    },
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "run": "holdActivate",
+     "card": "me:Vampire Hexmage",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "counters": {
+      "op:Serra Angel": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chainbreaker",
+   "variation": "a named kind from a target",
+   "text": "{3}, {T}: Remove a -1/-1 counter from target creature.",
+   "steps": [
+    {
+     "put": "me:Chainbreaker"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "-1/-1": 2
+     }
+    },
+    {
+     "activate": "me:Chainbreaker",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "-1/-1": 1
+      },
+      "me:Chainbreaker": {
+       "-1/-1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Woeleecher",
+   "variation": "a named kind from a target, \"if you do\"",
+   "text": "{W}, {T}: Remove a -1/-1 counter from target creature. If you do, you gain 2 life.",
+   "steps": [
+    {
+     "put": "me:Woeleecher"
+    },
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Woeleecher",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "-1/-1": 0
+      }
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Woeleecher",
+   "variation": "a named kind from a target, \"if you do\": none there, no life",
+   "text": "{W}, {T}: Remove a -1/-1 counter from target creature. If you do, you gain 2 life.",
+   "steps": [
+    {
+     "put": "me:Woeleecher"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Woeleecher",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gremlin Mine",
+   "variation": "a named kind, up to N, from a target",
+   "text": "{1}, {T}, Sacrifice this artifact: Remove up to four charge counters from target noncreature artifact.",
+   "steps": [
+    {
+     "put": "me:Gremlin Mine"
+    },
+    {
+     "put": "op:Coalition Relic",
+     "counters": {
+      "charge": 5
+     }
+    },
+    {
+     "activate": "me:Gremlin Mine",
+     "k": 1,
+     "aim": "op:Coalition Relic"
+    },
+    {
+     "counters": {
+      "op:Coalition Relic": {
+       "charge": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Heartmender",
+   "variation": "a named kind from each creature you control",
+   "text": "At the beginning of your upkeep, remove a -1/-1 counter from each creature you control.",
+   "steps": [
+    {
+     "put": "me:Heartmender"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "-1/-1": 2
+     }
+    },
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "fire": "me:Heartmender"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "-1/-1": 1
+      },
+      "op:Serra Angel": {
+       "-1/-1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pestilent Haze",
+   "variation": "a named kind from each permanent of a type (every player's)",
+   "text": "Remove two loyalty counters from each planeswalker.",
+   "steps": [
+    {
+     "put": "me:Ajani Goldmane",
+     "counters": {
+      "loyalty": -3
+     }
+    },
+    {
+     "put": "op:Ajani Goldmane",
+     "counters": {
+      "loyalty": -2
+     }
+    },
+    {
+     "cast": "me:Pestilent Haze",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "count": {
+      "me:Ajani Goldmane": 0,
+      "op:Ajani Goldmane": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aether Snap",
+   "variation": "every counter from every permanent",
+   "text": "Remove all counters from all permanents and exile all tokens.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "-1/-1": 1,
+      "shield": 1
+     }
+    },
+    {
+     "cast": "me:Aether Snap"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 0
+      },
+      "op:Serra Angel": {
+       "-1/-1": 0,
+       "shield": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thriving Rhino",
+   "variation": "paying energy (has enough)",
+   "text": "Whenever this creature attacks, you may pay {E}{E}. If you do, put a +1/+1 counter on it.",
+   "steps": [
+    {
+     "put": "me:Thriving Rhino"
+    },
+    {
+     "energy": {
+      "me": 3
+     }
+    },
+    {
+     "fire": "me:Thriving Rhino",
+     "k": 1
+    },
+    {
+     "pcount": {
+      "me:energy": 1
+     }
+    },
+    {
+     "counters": {
+      "me:Thriving Rhino": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thriving Rhino",
+   "variation": "paying energy (not enough: nothing paid, no \"if you do\")",
+   "text": "Whenever this creature attacks, you may pay {E}{E}. If you do, put a +1/+1 counter on it.",
+   "steps": [
+    {
+     "put": "me:Thriving Rhino"
+    },
+    {
+     "energy": {
+      "me": 1
+     }
+    },
+    {
+     "fire": "me:Thriving Rhino",
+     "k": 1
+    },
+    {
+     "pcount": {
+      "me:energy": 1
+     }
+    },
+    {
+     "counters": {
+      "me:Thriving Rhino": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aether Herder",
+   "variation": "paying energy (the person declines)",
+   "text": "Whenever this creature attacks, you may pay {E}{E}. If you do, create a 1/1 colorless Servo artifact creature token.",
+   "steps": [
+    {
+     "put": "me:Aether Herder"
+    },
+    {
+     "energy": {
+      "me": 4
+     }
+    },
+    {
+     "fire": "me:Aether Herder",
+     "k": 1
+    },
+    {
+     "pcount": {
+      "me:energy": 4
+     }
+    },
+    {
+     "count": {
+      "me:Servo Token": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Aether Chaser",
+   "variation": "paying energy (has enough)",
+   "text": "Whenever this creature attacks, you may pay {E}{E}. If you do, create a 1/1 colorless Servo artifact creature token.",
+   "steps": [
+    {
+     "put": "me:Aether Chaser"
+    },
+    {
+     "energy": {
+      "me": 2
+     }
+    },
+    {
+     "fire": "me:Aether Chaser",
+     "k": 1
+    },
+    {
+     "pcount": {
+      "me:energy": 0
+     }
+    },
+    {
+     "count": {
+      "me:Servo Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Guide of Souls",
+   "variation": "paying energy, \"when you do\" reflexive trigger",
+   "text": "Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature.",
+   "steps": [
+    {
+     "put": "me:Guide of Souls"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "attack": "me:Hill Giant"
+    },
+    {
+     "energy": {
+      "me": 3
+     }
+    },
+    {
+     "fire": "me:Guide of Souls",
+     "k": 1,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "pcount": {
+      "me:energy": 0
+     }
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 2,
+       "flying": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Suncleanser",
+   "variation": "a player loses all counters (target opponent)",
+   "text": "Target opponent loses all counters. That player can't get counters for as long as Suncleanser remains on the battlefield.",
+   "steps": [
+    {
+     "energy": {
+      "op": 5
+     }
+    },
+    {
+     "put": "me:Suncleanser"
+    },
+    {
+     "fire": "me:Suncleanser",
+     "aim": "player:op",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "pcount": {
+      "op:energy": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Final Act",
+   "variation": "a player loses all counters (each opponent)",
+   "text": "Each opponent loses all counters.",
+   "steps": [
+    {
+     "energy": {
+      "op": 4,
+      "me": 2
+     }
+    },
+    {
+     "cast": "me:Final Act",
+     "modes": [
+      4
+     ]
+    },
+    {
+     "pcount": {
+      "op:energy": 0,
+      "me:energy": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clockwork Beetle",
+   "variation": "tail: \"at end of combat\" (a delayed removal)",
+   "text": "Whenever this creature attacks or blocks, remove a +1/+1 counter from it at end of combat.",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}
