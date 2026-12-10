@@ -55,6 +55,8 @@ const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
   [/^(?:you may|may )|^may$/, () => ({ k: 'may' })],
+  // P41: "If it doesn't have suspend, it gains suspend" — the card this ability just exiled (Game#hasSuspend)
+  [/^if (?:it|that card) doesn'?t have suspend$/, () => ({ k: 'no_suspend' })],
   // P19 (was E5): "if this card is in your graveyard [with three or more creature cards above it]" — the ability's own card,
   // where it is now (Nether Shadow, Ichorid, Loathsome Troll)
   [/^(?:if|as long as) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],

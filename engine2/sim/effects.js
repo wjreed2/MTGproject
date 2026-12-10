@@ -2878,6 +2878,13 @@ const OPS = {
     }
     // "The next noncreature spell you cast this turn has cascade" (Dark Apostle), "as you cast spells from your hand this turn,
     // they gain cascade" (Yidris): for this turn (Game#spellGrantsNow)
+    // "… it gains suspend" (Suspend, Epochrasite, Kang Prime): the card this ability just exiled (702.62b; Game#hasSuspend)
+    if (rd.form === 'card_suspend') {
+      if (ctx.announcing) return false;
+      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+      for (const o of cs) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
+      return cs.length > 0;
+    }
     if (rd.form === 'spell_next' || rd.form === 'spell_turn') {
       if (ctx.announcing) return false;
       const key = g.table ? g.table.turnId() : g.turnKey, k = rd.form === 'spell_next' ? 'spellNext' : 'spellTurn';
@@ -2981,6 +2988,18 @@ const OPS = {
     if (rd.form === 'modify' || rd.form === 'enters_extra') return false;
     // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
     if (rd.form === 'keyword') return false;
+    // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on
+    // that card"; suspend, 702.62): a card in exile has counters too (122.1)
+    if (rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) {
+      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+      if (cs.length) {
+        if (ctx.announcing) return false;
+        const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: cs[0] }), 1);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        for (const o of cs) { o.counters = Object.assign({}, o.counters); o.counters.time = (o.counters.time || 0) + n; g.note(`    ${o.def.name} gets ${n} time counter${n === 1 ? '' : 's'} in exile`); }
+        return n > 0;
+      }
+    }
     // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class
     // becomes level N" triggers). A level is not a counter.
     if (rd.form === 'class_level' && ctx.src && ctx.src.def.subLc.includes('class')) {
@@ -5202,7 +5221,15 @@ function removal(g, e, ctx, act) {
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
     if (ctx.announcing) return false;
-    const o = ctx.evt.obj; if (o.zone !== 'battlefield') return false;
+    const o = ctx.evt.obj;
+    if (o.zone !== 'battlefield') {
+      // "When this creature dies, exile it" (Epochrasite): the card, in its owner's graveyard now (603.10a looks back)
+      const c = (o.ownerCard && o.ownerCard.card) || o, tr = ctx.triggerRec || ctx.rec, ev = tr && tr.a && tr.a.trigger && tr.a.trigger.event;
+      const h = c.zone === 'graveyard' && (g.table ? g.table.games : [g]).find(x => x.you.graveyard.includes(c));
+      if (e.op !== 'exile' || ev !== 'dies' || !h) return false;
+      h.move(c, 'exile'); if (c.zone !== 'exile') return false;
+      (ctx.exiled = ctx.exiled || []).push(c); ctx.last = [c]; return true;
+    }
     act(o, o.home && o.home !== g ? o.home : undefined); return true;
   }
   // "Whenever a creature you control becomes blocked, you may return it to its owner's hand" (Grazilaxx, Cunning Evasion): "it"

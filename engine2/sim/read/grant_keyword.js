@@ -245,6 +245,14 @@ function read(e, a, def) {
   // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
   if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
+  // "[exile it with N time counters on it and] it gains suspend" (Suspend, Epochrasite, Kang Prime): the card just exiled
+  // gains suspend (702.62b; effects.js, Game#hasSuspend). A static "has suspend" is not this.
+  if (rd.kw === 'suspend' && (kind !== 'static' || (def && !def.isPermanent))) {
+    // the cards an earlier "if you do" exiled ("Each card exiled this way that doesn't have suspend gains suspend": Sinister
+    // Concierge, The Wedding of River Song): runList does not reach this effect after that branch yet: unread, never guessed
+    if (/\b(?:each card|cards) exiled this way\b/i.test(text || at)) { rd.unread = 'suspend granted to the cards exiled this way: ' + (text || at); return (e.rd = rd); }
+    rd.form = 'card_suspend'; return (e.rd = rd);
+  }
   // Cascade granted to spells (702.85c: each grant is its own instance; P41). A static: form 'spell_kw', `spell` = { type,
   // non, sub, commander, mvMin, from, first } (Game#spellKwCount: "Sliver spells you cast have cascade", "Commander spells you
   // cast", "Spells you cast with mana value 6 or greater", "Instant and sorcery spells you cast from your hand", "The first

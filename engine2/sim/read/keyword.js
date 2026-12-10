@@ -7,7 +7,7 @@
 // the part words:keyword:<name>, so it is never verified. Keywords GRANTED by another card are read/grant_keyword.js's.
 // Done so far: flying, reach (each a plain keyword: no parameter, no variant wording in the catalogue).
 
-const DONE = ['flying', 'reach', 'cascade'];
+const DONE = ['flying', 'reach', 'cascade', 'suspend'];
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {
@@ -27,6 +27,11 @@ function keywordItems(line) {
 
 /** Read one printed keyword of `def`. */
 function readOne(def, name, lines) {
+  // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`; "Suspend X—…" (Aeon Chronicler) is not read
+  if (name === 'suspend') {
+    for (const l of lines) { const m = /^suspend (\d+)\s*[\u2014-]\s*((?:\{[^}]+\})+)$/i.exec(l.trim()); if (m) return { param: +m[1], restriction: null, cost: m[2] }; }
+    return { unread: lines.find(l => /^suspend\b/i.test(l)) || '(no printed line)' };
+  }
   for (const l of lines) {
     const items = keywordItems(l);
     if (items && items.includes(name)) return { param: null, restriction: null, cost: null };

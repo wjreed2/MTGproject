@@ -801,6 +801,7 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
     case 'self_in_gy': {
       // the card itself, in its owner's graveyard; "with N or more creature cards above it": put there after it (the top is the end)
       const gy = (src && (src.home || g).you && (src.home || g).you.graveyard) || g.you.graveyard;

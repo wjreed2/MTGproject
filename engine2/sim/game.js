@@ -92,7 +92,7 @@ function noMaxHandDef(d) {
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve']);
-const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
@@ -1028,6 +1028,8 @@ class Game {
     obj.blankLeftTs = null;
     obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
+    // A creature spell cast by suspend gains haste until you lose control of it (702.62a)
+    if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // "As this enters, choose a color" (Flickering Ward, Caged Sun, Heraldic Banner): remembered on the permanent.
@@ -2803,6 +2805,31 @@ class Game {
    * you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party Thrasher),
    * "Nonartifact spells you cast have improvise" (Inspiring Statuary): read/grant_keyword.js form 'spell_kw'.
    */
+  /** Has this card suspend (printed, or gained in exile: Suspend, Epochrasite, Jhoira)? */
+  hasSuspend(o) { return !!(o && (o.gainedSuspend || (o.def.keywords && o.def.keywords.has('suspend')))); }
+  /** Is it suspended (702.62b): in exile, with suspend and a time counter on it? */
+  suspendedNow(o) { return !!(o && o.zone === 'exile' && this.hasSuspend(o) && o.counters && o.counters.time > 0); }
+  /** Each suspended card this player owns triggers at their upkeep (702.62a). */
+  suspendUpkeep() { for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) }); }
+  /** Suspend's upkeep trigger resolving: a time counter off; the last one off triggers the cast (702.62a). */
+  suspendTick(o) {
+    if (!this.suspendedNow(o)) return;
+    o.counters.time--; this.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`);
+    if (o.counters.time === 0) this.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => this.suspendCast(o) });
+  }
+  /** "When the last time counter is removed from this card, if it's exiled, you may play it without paying its mana cost if
+   *  able. If you cast a creature spell this way, it gains haste until you lose control of the spell or the permanent it
+   *  becomes" (702.62a). The person is asked (human.js castSuspended). */
+  suspendCast(o) {
+    if (o.zone !== 'exile') return;
+    const info = this.castable(o, 'free');
+    if (!info) { this.note(`    ${o.def.name} can't be cast now: it stays in exile`); return; }
+    if (this.pilot.castSuspended && !this.pilot.castSuspended(this, o)) { this.note(`    ${o.def.name} stays in exile`); return; }
+    this.note(`${o.def.name} comes off suspend`);
+    if (o.def.isCreature) o.suspendHaste = this;
+    o.gainedSuspend = false;
+    this.cast(o, info);
+  }
   spellKw(obj, kw, from) { return this.spellKwCount(obj, kw, from, true) > 0; }
   /** How many of this player's statics give the spell `obj` keyword `kw` (each is an instance: 702.85c cascade). `from` = the
    *  zone it is cast from (default: where it is now). */
@@ -4256,11 +4283,12 @@ class Game {
     }
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
-      const alt = obj.def.alternative.find(a => a.name === 'suspend');
-      const n = parseInt((/suspend (\d+)/i.exec((alt && alt.text) || '') || [])[1] || obj.def.keywords.get('suspend'), 10) || 3;
+      // N from read/keyword.js (def.rdKw.suspend.param); an unread "Suspend X" is not suspended
+      const kr = obj.def.rdKw && obj.def.rdKw.suspend, n = kr && kr.param;
+      if (!n) { this.skip(obj.def.name, 'suspend: ' + ((kr && kr.unread) || 'no time counters read')); return; }
       this.pay(info.plan);
       this.note(`suspend ${obj.def.name} (${n} time counters)`);
-      this.move(obj, 'exile'); obj.suspend = n; this.suspended = (this.suspended || []).concat(obj);
+      this.move(obj, 'exile'); obj.counters = Object.assign({}, obj.counters, { time: n });
       this.flush();
       return;
     }
@@ -5216,7 +5244,7 @@ class Game {
     if (ex && ex.suspendIt && ex.exileCard.zone === 'exile') {
       const tc = (a.effects || []).find(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));
       const n = Math.max(1, F.quantity(this, tc.n, { src: obj }, 4) || 4), card = ex.exileCard;
-      card.suspend = n; this.suspended = (this.suspended || []).concat(card);
+      card.counters = Object.assign({}, card.counters, { time: n }); card.gainedSuspend = true;
       this.note(`    ${card.def.name} is suspended (${n} time counters)`);
       this.flush();
       return;
@@ -5904,14 +5932,9 @@ class Game {
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
     if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
-    // Suspended cards: a time counter comes off; at none, the card is cast without paying its mana cost.
-    if (this.suspended && this.suspended.length) for (const o of this.suspended.slice()) {
-      if (o.zone !== 'exile') { this.suspended = this.suspended.filter(x => x !== o); continue; }
-      if (--o.suspend > 0) continue;
-      this.suspended = this.suspended.filter(x => x !== o);
-      const info = this.castable(o, 'free');
-      if (info) { this.note(`${o.def.name} comes off suspend`); this.cast(o, info); }
-    }
+    // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
+    // a triggered ability of each suspended card you own (Game#suspendTick)
+    this.suspendUpkeep();
     if (this.emblems) for (const em of this.emblems) { const m = /at the beginning of your upkeep, this emblem deals (\d+) damage to you/i.exec(em.text || ''); if (m) { this.note(`emblem (${em.from}): ${m[1]} damage`); this.loseLife(+m[1]); } }
     if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
