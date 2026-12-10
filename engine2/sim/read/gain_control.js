@@ -12,6 +12,7 @@
 //                     Loyalty)
 //          'exchange' "exchange control of target A and target B" (two targets, a key object each); self: "this
 //                     artifact and target …"
+//          'random'   "choose a creature at random. you gain control of that creature" (any controller's; no target)
 //          'swap_all' "you and target opponent each gain control of all creatures the other controls" (Twist Allegiance)
 //   dur    'eot' (until end of turn) | 'source' (for as long as you control ~) | 'src_tapped' (for as long as ~ remains
 //          tapped) | 'enchanted' (form aura) | 'perm'
@@ -41,12 +42,16 @@ function readWords(s0, at, def) {
   let m;
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:then|and) /, '');
+  // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
+  s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
   // (a spell's whole text: the data may file its sentences as separate abilities)
   const spell = def && def.types && (def.types.has('instant') || def.types.has('sorcery'));
   const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';
   const untap = /\buntap (?:that creature|that permanent|it|those creatures|them|target creature)\b/.test(ab) || /^untap target [a-z ]+ and gain control/.test(s);
   const haste = /\b(?:it|that creature|they|those creatures|the creature) gains? haste\b|\band it gains haste\b|gain haste\b/.test(ab);
+  // "Choose a creature at random. You gain control of that creature until end of turn." (The Nipton Lottery): no target
+  if ((m = /^choose a (creature|permanent) at random\. you gain control of that (?:creature|permanent)( until end of turn)?$/.exec(s))) return { form: 'random', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   // the Aura's own static
   if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // Twist Allegiance
@@ -73,6 +78,8 @@ function readWords(s0, at, def) {
   }
   // "with power 2 or less", "with mana value 3 or less": a fixed number (filter.js reads it on the data's filter)
   let qual = null;
+  // a comparison with another object's number (Grishnakh: "that army's power"): the target is still read; the bound is not checked
+  s = s.replace(/ with power less than or equal to [a-z' ]+?'s power$/, () => { qual = qual || { loose: true }; return ''; });
   s = s.replace(/ with (power|toughness|mana value) (\d+) or (less|greater)(?= |$)/, (w, a, b, c) => { qual = { stat: a === 'mana value' ? 'mv' : a, n: +b, cmp: c }; return ''; });
   if ((m = /^gain control of (?:(up to) )?(one|two|three|x|\d+ )?\s*(?:another )?target ([a-z ]+?)(?: (an opponent controls|you don't control|target opponent controls|that player controls|defending player controls))?$/.exec(s))) {
     const noun = m[3].replace(/s$/, '');
@@ -94,7 +101,7 @@ function read(e, a, def, clause) {
   if (!e || e.op !== 'gain_control') return null;
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   let s = lc(clause != null ? clause : e.text);
-  if (!s && a && a.kind === 'static') s = lc(a.text);
+  if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
   const at = lc(a && a.text);
   const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t; };
   s = sub(s);

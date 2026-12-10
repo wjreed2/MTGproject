@@ -22,7 +22,7 @@ const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
 const RD_PC = require('./read/put_counter');
 const RGC = require('./read/gain_control');
-const EXCHANGE_KEY = new WeakMap();   // P25: the second target of an exchange of control (its own key in ctx.picked)
+  // P25: the second target of an exchange of control (its own key in ctx.picked)
 const RAT = require('./read/attach');
 const RD_CT = require('./read/create_token');
 const RD_CS = require('./read/counter_spell');   // P21: counter wordings read once (e.rd)
@@ -2478,7 +2478,7 @@ const OPS = {
       if (/\bnonlegendary\b/.test(nn) && d.supertypes && d.supertypes.has('legendary')) return false;
       if (/\buntapped\b/.test(nn) && o.tapped) return false;
       if (/(?:^| )tapped\b/.test(nn) && !o.tapped) return false;
-      if (rd.qual) { const v = rd.qual.stat === 'mv' ? (d.mv || 0) : h.chars(o)[rd.qual.stat]; if (rd.qual.cmp === 'less' ? v > rd.qual.n : v < rd.qual.n) return false; }
+      if (rd.qual && !rd.qual.loose) { const v = rd.qual.stat === 'mv' ? (d.mv || 0) : h.chars(o)[rd.qual.stat]; if (rd.qual.cmp === 'less' ? v > rd.qual.n : v < rd.qual.n) return false; }
       return true;
     };
     switch (rd.form) {
@@ -2530,14 +2530,16 @@ const OPS = {
           [A, B] = picks;
         } else {
           const bs = all.filter(o => o !== src && fitsSide(o, rd.b) && legalTo(o));
-          const pb = chosen(g, e, ctx, () => { const c = bs.filter(o => (o.home || g) !== g).sort((a, b) => ((b.home || g).isCreature(b) ? (b.home || g).chars(b).power : 1) - ((a.home || g).isCreature(a) ? (a.home || g).chars(a).power : 1)); return c.slice(0, 1); });
-          if (rd.self) { if (ctx.announcing) return false; A = src; B = pb[0]; }
-          else {
-            const as = all.filter(o => o !== src && fitsSide(o, rd.a) && legalTo(o));
-            const KEY = EXCHANGE_KEY.get(e) || (EXCHANGE_KEY.set(e, { op: 'gain_control', exchangeA: true }), EXCHANGE_KEY.get(e));
-            const pa = chosen(g, KEY, ctx, () => { const c = as.filter(o => (o.home || g) === g).sort((a, b) => (g.isCreature(a) ? g.chars(a).power : 0) - (g.isCreature(b) ? g.chars(b).power : 0)); return c.slice(0, 1); });
+          if (rd.self) {
+            const pb = chosen(g, e, ctx, () => { const c = bs.filter(o => (o.home || g) !== g).sort((a, b) => ((b.home || g).isCreature(b) ? (b.home || g).chars(b).power : 1) - ((a.home || g).isCreature(a) ? (a.home || g).chars(a).power : 1)); return c.slice(0, 1); });
             if (ctx.announcing) return false;
-            A = pa[0]; B = pb[0];
+            A = src; B = pb[0];
+          } else {
+            // both targets in one choice (the pilot's chooseOkoExchange: one of yours, then one of theirs; a person is asked both)
+            const as = all.filter(o => o !== src && fitsSide(o, rd.a) && legalTo(o));
+            const pp = chosen(g, e, ctx, () => { const r = g.pilot.chooseOkoExchange ? g.pilot.chooseOkoExchange(g, as, bs, src) || [] : (as.length && bs.length ? [as[0], bs[0]] : []); return r.length === 2 ? r : []; });
+            if (ctx.announcing) return false;
+            [A, B] = pp;
           }
         }
         if (!A || !B || A === B || A.zone !== 'battlefield' || B.zone !== 'battlefield') { g.note('    the exchange does not happen (a target is gone)'); return false; }
@@ -2546,6 +2548,17 @@ const OPS = {
         const nA = hb.takeControl(A, {}), nB = ha.takeControl(B, {});
         if (!nA || !nB) return false;
         ctx.last = [nA, nB]; T.settle(); return true;
+      }
+      case 'random': {
+        // one of every creature on the battlefield, chosen at random (yours too); not a target
+        if (ctx.announcing) return false;
+        const all = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (rd.noun !== 'creature' || (o.home || g).isCreature(o)));
+        if (!all.length) return false;
+        const o = all[Math.floor(g.rng() * all.length)];
+        ctx.last = [o];
+        if ((o.home || g) === g) return true;
+        const n = take(g, o); if (n) { ctx.last = [n]; T.settle(); }
+        return !!n;
       }
       case 'it': {
         // "gain control of it / that creature": the object an earlier part of the ability acted on, or the trigger's
