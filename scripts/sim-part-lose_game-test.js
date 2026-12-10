@@ -10,7 +10,7 @@
 //   "run": "fire:<seat>:<Card>:<k>:<event>:<other seat>"  the card's k-th trigger, the event naming that other player
 //   "run": "eff:<seat>:<Card>:<op>" the card's first <op> effect resolves as its own ability (a trigger / spell part)
 //   "run": "emptyLib:<seat>" / "draw:<seat>" / "nextTurn" / "poison:<seat>:<n>" / "untap:<seat>:<Card>"
-//   "q": "hp:<seat>:<n>" life total; "draw" the game ended in a draw; "out:<seat>"  the player has lost; "in:<seat>" still in the game; "won:<seat>" the game is won by them; "over:no"
+//   "q": "mon:<seat>:<Card>" it is monstrous; "lands:<seat>:<n>" lands on the battlefield; "hp:<seat>:<n>" life total; "draw" the game ended in a draw; "out:<seat>"  the player has lost; "in:<seat>" still in the game; "won:<seat>" the game is won by them; "over:no"
 const { runTable } = require('./sim-part-p26-run');
 const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/lose_game.json');
 const E = require('../engine2/sim/effects');
@@ -32,6 +32,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'won') return x => { const w = x.t.winner; return { ok: !!w && w === x.G(seat), det: w ? w.name + ' (' + x.t.reason + ')' : 'no winner' }; };
   if (kind === 'draw' && !seat) return x => ({ ok: !!x.t.over && !x.t.winner && /^draw/.test(x.t.reason || ''), det: x.t.over ? (x.t.winner ? x.t.winner.name + ' won' : x.t.reason) : 'going on' });
   if (kind === 'hp') return x => { const l = x.G(seat).you.life; return { ok: l === +a, det: l }; };
+  if (kind === 'mon') return x => { const { o } = x.bfRef(seat + ':' + a); return { ok: !!o && !!o.monstrous, det: o ? String(!!o.monstrous) : 'gone' }; };
+  if (kind === 'lands') return x => { const n = x.G(seat).bf.filter(o => o.def.isLand).length; return { ok: n === +a, det: n }; };
   if (kind === 'over') return x => ({ ok: !x.t.over, det: x.t.over ? 'over: ' + x.t.reason : 'going on' });
   return undefined;
 } });

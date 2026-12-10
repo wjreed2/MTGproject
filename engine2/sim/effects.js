@@ -2830,8 +2830,10 @@ const OPS = {
     if (ctx.announcing) return false;
     const o = ctx.src;
     if (!o || o.zone !== 'battlefield') return false;
+    const rd = e.rd || RMON.read(e, ctx.rec && ctx.rec.a) || {};          // P26e: read/monstrosity.js
+    if (rd.unread) return skip(g, ctx, 'monstrosity: ' + String(rd.unread).slice(0, 80));
     if (o.monstrous) { g.note(`    ${o.def.name} is already monstrous: nothing happens`); return false; }
-    const n = e.n && e.n.kind === 'x' ? (ctx.x || 0) : F.quantity(g, e.n, ctx, null);
+    const n = rd.n === 'x' ? (ctx.x || 0) : typeof rd.n === 'number' ? rd.n : F.quantity(g, { kind: 'variable', formula: rd.n && rd.n.formula }, ctx, null);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'monstrosity amount: ' + ((e.n && e.n.formula) || ''));
     const h = o.home || g;
     if (n > 0) h.addCounter(o, '+1/+1', n);
@@ -5157,7 +5159,7 @@ const RXT = require('./read/extra_turn');
 const RBM = require('./read/become_monarch');
 const RRD = require('./read/roll_die');   // P26c: dice (e.rd)
 const RFC = require('./read/flip_coin');
-const RLG = require('./read/lose_game'), RWG = require('./read/win_game'), RCL = require('./read/cant_lose');   // P26e
+const RMON = require('./read/monstrosity'), RLG = require('./read/lose_game'), RWG = require('./read/win_game'), RCL = require('./read/cant_lose');   // P26e
 const RXC = require('./read/extra_combat');   // P26c: additional combat phases (e.rd)   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();

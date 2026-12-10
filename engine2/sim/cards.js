@@ -361,31 +361,6 @@ function plotOptions(def) {
   }
 }
 /**
- * Monstrosity (701.37, K7): an activated ability "<cost>: Monstrosity N|X[, where X is …]." runs the one op
- * `{ op: 'monstrosity', n }` (effects.js: if it isn't monstrous, N +1/+1 counters and it becomes monstrous;
- * 'becomes_monstrous' with the N). `def.monstrosityRead` false: an ability's extra words not read (its own cost
- * reduction), flagged by Game#audit. "When this creature [enters or] becomes monstrous" triggers on 'becomes_monstrous'.
- */
-function monstrosityOptions(def) {
-  def.monstrosityRead = null;
-  for (const r of def.activated || []) {
-    const m = /^(?:\{[^}]+\})+(?:,[^:]*)?:\s*monstrosity (\d+|x)(?:, where x is ([^.]+))?\.(.*)$/i.exec(String(r.a.text || '').replace(/\s*\([^)]*\)\s*$/, '').trim());
-    if (!m) continue;
-    const n = /^x$/i.test(m[1]) ? (m[2] ? { kind: 'variable', formula: m[2].trim() } : { kind: 'x' }) : { kind: 'fixed', value: +m[1] };
-    r.a.effects = [{ op: 'monstrosity', n, text: 'Monstrosity ' + m[1].toUpperCase() + (m[2] ? ', where X is ' + m[2].trim() : '') }];
-    def.monstrosityRead = def.monstrosityRead !== false && !m[3].trim();     // "This ability costs {1} less …" is not read
-  }
-  const add = [];
-  for (const r of def.triggers || []) {
-    const t = /^when (?:this creature|[^,]+?) (enters or )?becomes monstrous,/i.exec(String(r.a.text || '').replace(/^[a-z' ]+ — /i, '').trim());
-    if (!t) continue;
-    const tr = Object.assign({}, r.a.trigger, { event: 'becomes_monstrous', subject: { or_self: true }, condition: null, controller_scope: 'you' });
-    if (t[1]) add.push(Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: tr }), idx: r.idx + ':m' }));   // the enters one stays as it is
-    else r.a.trigger = tr;
-  }
-  if (add.length) def.triggers = def.triggers.concat(add);
-}
-/**
  * Explore (701.44, EV2): an ability whose whole effect is "<it|he|she|this creature|that creature|its name> explores[, then it
  * explores again| X times]." or "target creature you control explores[, then it explores again]." runs the one op
  * `{ op: 'explore', who, times, target }` (effects.js), whatever the data filed for it (a reveal, a counter, a look). `who`:
@@ -541,7 +516,7 @@ function castOptions(def, entry) {
   }
   spliceCipherCasualty(def, entry);
   plotOptions(def);
-  monstrosityOptions(def);
+  require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
   exploreOptions(def);
   ravenousOptions(def);
   def.fuseDef = null;
