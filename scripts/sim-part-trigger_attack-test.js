@@ -114,7 +114,7 @@ console.log('reader: wordings');
   ];
   for (const [text, want] of cases) { const ev = /isn't blocked/.test(text) ? 'unblocked' : 'attack'; const rd = R(text, ev); const ok = !rd.unread && Object.keys(want).every(k => JSON.stringify(k === 'adj' ? Object.fromEntries(Object.keys(want.adj).map(j => [j, rd.adj[j]])) : rd[k]) === JSON.stringify(want[k])); check(`"${text.slice(0, 90)}" -> ${JSON.stringify(want)}`, ok, rd); }
   check('exert ("You may exert this creature as it attacks. When you do, …") is left to its keyword', R('You may exert this creature as it attacks. When you do, draw a card.').kw === 'exert');
-  check('raid ("if you attacked this turn") is a condition (P33), not an attack trigger head: an attack head is unread without it', !!R('Whenever this creature attacks while saddled, draw a card.').unread);
+  check('raid ("if you attacked this turn") is a condition (P33), not an attack trigger head: an attack head is unread without it', !!R('Whenever this creature attacks while you control a creature with power 4 or greater, draw a card.').unread);
   check('"melee" is its keyword\'s', R('Melee').kw === 'melee');
 }
 
@@ -136,6 +136,7 @@ for (const r of T.rows) {
     if (r.attach) { const a = find(r.attach[0], si), host = find(r.attach[1], si); a.attachedTo = host; G[si].dirty(); }
     if (r.curse) src.enchantsPlayer = seat(r.curse);
     if (r.monarch) seat(r.monarch).you.monarch = true;
+    if (r.saddle) { const A0 = seat(r.by || 'me'), ph = A0.phase; A0.phase = 'main1'; t.active = A0; const ok = A0.saddle(find(r.saddle[0], si), r.saddle[1].map(x => find(x, si))); A0.phase = ph; if (!ok) throw new Error('could not saddle ' + r.saddle[0]); }   // Saddle N, as a sorcery (Game#saddle)
     for (const [w, v] of Object.entries(r.life || {})) seat(w).you.life = v;
     const A = seat(r.by || 'me'), ai = SEATS.indexOf(r.by || 'me');
     const atk = r.atk.map(([nm, w, pw]) => [find(nm, ai), seat(w), pw ? seat(w).bf.find(o => o.def.isPlaneswalker) : null]);

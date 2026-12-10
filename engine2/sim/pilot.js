@@ -1832,6 +1832,19 @@ function makePilot(options) {
         if (gain > lost) g.crew(v, crew);
       }
     },
+    /** End of the first main phase: saddle a Mount that will attack when it has a "while saddled" ability, tapping only
+     *  creatures that could not attack anyway (summoning sick, defender, …). */
+    saddle(g) {
+      if (!g.saddle) return;
+      for (const m of g.bf.filter(o => g.saddleOf(o) && !o.tapped && canAttack(g, o) && !g.isSaddled(o))) {
+        const wants = m.def.triggers.some(r => /\bwhile saddled\b|\bif it'?s saddled\b/i.test(String(r.a.text || ''))) || (m.def.statics || []).some(r => /\bsaddled\b/i.test(String((r.a && r.a.text) || '')));
+        if (!wants) continue;
+        const idle = g.bf.filter(o => o !== m && g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.crewPower(b) - g.crewPower(a));
+        const riders = []; let sum = 0;
+        for (const o of idle) { if (sum >= g.saddleOf(m)) break; const p = g.crewPower(o); if (!p) continue; riders.push(o); sum += p; }
+        if (sum >= g.saddleOf(m)) g.saddle(m, riders);
+      }
+    },
     chooseUntap(g, cands, n) {
       const score = o => (g.isCreature(o) && hasTapAbility(g, o) ? 30 : 0) + (o.def.manaAbilities.length || o.def.intrinsicMana.length ? 10 : 0) + (g.isCreature(o) ? 1 : 0);
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
