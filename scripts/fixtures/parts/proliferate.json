@@ -59,7 +59,7 @@
   {
    "card": "Evolution Sage",
    "variation": "proliferate (landfall trigger): an opponent's poison and your energy",
-   "text": "Landfall \u2014 Whenever a land you control enters, proliferate.",
+   "text": "Landfall — Whenever a land you control enters, proliferate.",
    "steps": [
     {
      "put": "me:Evolution Sage"
@@ -304,17 +304,97 @@
   },
   {
    "card": "Rotating Fireplace",
-   "variation": "tail: time travel (unread)",
-   "text": "Time travel.",
-   "steps": [],
-   "unreadOk": true
+   "variation": "time travel (701.55a): the AI adds a time counter to its own permanent (no gap check: its mana ability's \"equal to the number of time counters\" is add_mana's tail)",
+   "text": "{4}, {T}: Time travel. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Rotating Fireplace"
+    },
+    {
+     "untap": "me:Rotating Fireplace"
+    },
+    {
+     "activate": "me:Rotating Fireplace"
+    },
+    {
+     "counters": {
+      "me:Rotating Fireplace": {
+       "time": 2
+      }
+     }
+    }
+   ]
   },
   {
-   "card": "Skyship Plunderer",
-   "variation": "tail: one target's counters of each kind (unread)",
-   "text": "For each kind of counter on target permanent or player, give that permanent or player another counter of that kind.",
-   "steps": [],
-   "unreadOk": true
+   "card": "Powerful Broker",
+   "variation": "one target permanent or player: another counter of each kind (the AI's own +1/+1 creature, not the opponent's)",
+   "text": "{T}: For each kind of counter on target permanent or player, give that permanent or player another counter of that kind. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Powerful Broker"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "op:Craw Wurm",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "activate": "me:Powerful Broker"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 3
+      },
+      "op:Craw Wurm": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "The Tenth Doctor",
+   "variation": "Time travel three times (a repeat around \"add or remove a time counter\")",
+   "text": "{7}: Time travel three times. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:The Tenth Doctor"
+    },
+    {
+     "put": "me:Rotating Fireplace"
+    },
+    {
+     "activate": "me:The Tenth Doctor",
+     "k": 0
+    },
+    {
+     "counters": {
+      "me:Rotating Fireplace": {
+       "time": 4
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Ichormoon Gauntlet",
+   "variation": "the granted loyalty ability \"[0]: Proliferate\" reads as proliferate (the grant itself is grant_ability's)",
+   "text": "Planeswalkers you control have \"[0]: Proliferate\" and \"[−12]: Take an extra turn after this one.\"",
+   "steps": []
   }
  ]
 }

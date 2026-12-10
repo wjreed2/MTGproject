@@ -3448,11 +3448,55 @@ const OPS = {
   proliferate(g, e, ctx) {
     const rd = (e && e.rd) || RPR.read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def) || {};
     if (rd.unread) return ctx && ctx.announcing ? false : skip(g, ctx || {}, 'proliferate: ' + rd.unread);
+    const has = c => Object.entries(c || {}).filter(([, v]) => v > 0).map(([k]) => k);
+    // one target permanent or player, chosen as it goes on the stack (Powerful Broker, Skyship Plunderer): one more of each kind
+    if (rd.form === 'one') {
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const pHas = h => has(h.you.pcounters).length > 0 || (h.you.poison || 0) > 0;
+      const choose = () => {
+        const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters).length && legalTarget(g, o, ctx));
+        const seats = games.filter(pHas);
+        const pick = g.pilot.chooseCounterBoost ? g.pilot.chooseCounterBoost(g, perms, seats, ctx.src) : null;
+        (ctx.oneBoost = ctx.oneBoost || new Map()).set(e, pick && (perms.includes(pick) || seats.includes(pick)) ? pick : null);
+      };
+      if (ctx.announcing) { if (!(ctx.oneBoost && ctx.oneBoost.has(e))) { choose(); ctx.announced && ctx.announced.add(e); } return false; }
+      if (!(ctx.oneBoost && ctx.oneBoost.has(e))) choose();             // (no announce pass reached it: chosen now, as chosen() does)
+      const x = ctx.oneBoost.get(e);
+      if (!x) { g.note('    no permanent or player with counters to choose'); return false; }
+      if (x.you) {                                                     // a player (a Game)
+        if (x.eliminated) return false;
+        for (const k of has(x.you.pcounters)) x.givePlayerCounter(k, 1, { by: g });
+        if ((x.you.poison || 0) > 0 && !has(x.you.pcounters).includes('poison')) x.givePlayerCounter('poison', 1, { by: g });
+        g.note(`    ${x.name}: another counter of each kind`);
+        return true;
+      }
+      if (x.zone !== 'battlefield' || !legalTarget(g, x, ctx)) { g.note(`    ${x.def.name} is no longer a legal target`); return false; }
+      for (const k of has(x.counters)) (x.home || g).addCounter(x, k, 1, { by: g });
+      g.note(`    ${x.def.name}: another counter of each kind`);
+      return true;
+    }
+    // time travel (701.55a): each suspended card you own and each permanent you control with a time counter: add one, remove one,
+    // or leave it (pilot.chooseTimeTravel: 'add' | 'remove' | null). The last counter off a suspended card casts it (702.62a).
+    if (rd.form === 'time_travel') {
+      if (ctx.announcing) return false;
+      const items = g.you.exile.filter(o => g.suspendedNow(o)).concat(g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && (o.counters || {}).time > 0));
+      let any = false;
+      for (const o of items) {
+        const c = g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null;
+        if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); any = true; }
+        else if (c === 'remove') {
+          if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
+          else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
+          any = true;
+        }
+      }
+      if (any) g.dirty();
+      return any;
+    }
     if (rd.form === 'by' || (ctx && ctx.announcing)) return false;
     const n0 = rd.n === 'data' ? F.quantity(g, e.n, ctx || {}, null) : rd.n;
     if (n0 == null || !Number.isFinite(n0)) return skip(g, ctx || {}, 'proliferate: how many times');
     const times = Math.min(8, n0 * g.rules().proliferateMult);
-    const has = c => Object.entries(c || {}).filter(([, v]) => v > 0).map(([k]) => k);
     for (let i = 0; i < times && !g.over; i++) {
       const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
       const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters).length);
