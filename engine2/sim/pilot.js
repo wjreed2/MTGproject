@@ -1530,8 +1530,8 @@ function makePilot(options) {
       { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
       if (ex('sac') && sacEngine(g)) continue;
       { // a prepared creature's spell
-        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(o.def.prepDef.cost));
-        if (pc) { g.castPrepared(pc, g.planPay(pc.def.prepDef.cost)); continue; }
+        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(g.preparedCost(o)));
+        if (pc && g.castPrepared(pc)) continue;
       }
       const ha = handAbilityOption(g);
       if (ha) { g.activateFromHand(ha.obj, ha.rec, ha.info); continue; }
@@ -2954,6 +2954,19 @@ function makePilot(options) {
         const bl = able(a).sort((x, y) => threat(g, x) - threat(g, y));
         const need = stat(a).k.has('menace') ? 2 : 1;
         if (bl.length >= need) { out.set(a, bl.slice(0, need)); for (const b of bl.slice(0, need)) used.add(b); }
+      }
+      if (lethal()) {
+        // The blocks worth making leave us dead (a blocker spent eating a small attacker while the big ones connect): give
+        // them up and block only to stay alive, the biggest attackers first. Kept only if it does keep us alive.
+        const was = new Map(out), wasUsed = new Set(used);
+        out.clear(); used.clear();
+        for (const a of order) {
+          if (!lethal()) break;
+          const bl = able(a).sort((x, y) => threat(g, x) - threat(g, y));
+          const need = stat(a).k.has('menace') ? 2 : 1;
+          if (bl.length >= need) { out.set(a, bl.slice(0, need)); for (const b of bl.slice(0, need)) used.add(b); }
+        }
+        if (lethal()) { out.clear(); used.clear(); for (const [a, bs] of was) out.set(a, bs); for (const b of wasUsed) used.add(b); }
       }
       if (ex('chump')) {
         // Not dead yet, but a hit this size leaves us in range of the rest of the table: spare tokens take the big ones.
