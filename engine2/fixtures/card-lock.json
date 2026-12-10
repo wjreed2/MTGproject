@@ -81,7 +81,7 @@
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
     "Kirol, Attentive First-Year": [
-     "the deck check never saw this work: You may choose new targets for the copy."
+     "the deck check never saw this work: Tap two untapped creatures you control: Copy target triggered ability you control."
     ],
     "Neyali, Suns' Vanguard": [
      "the deck check never saw this work: Whenever one or more tokens you control attack a player, exile the top card of your library.",
@@ -113,9 +113,6 @@
      "the deck check never saw this work: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
      "the engine can't yet do: Attacking creatures you control have first strike and renown 1. Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
-    ],
-    "Bant Charm": [
-     "the engine can't yet do: • Destroy target artifact."
     ],
     "Fallaji Wayfarer": [
      "the engine can't yet do: Multicolored spells you cast have convoke.",
@@ -544,8 +541,7 @@
      "the engine can't yet do: Discard a card with mana value X: Counter target spell with mana value X."
     ],
     "Mana Drain": [
-     "the deck check never saw this work: At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
-     "the engine can't yet do: At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
+     "the deck check never saw this work: At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
     ],
     "Omniscience": [
      "the engine can't yet do: You may cast spells from your hand without paying their mana costs."
@@ -696,6 +692,9 @@
     ],
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
+     "the deck check never saw this work: If they don't, you may copy that spell.",
+     "the deck check never saw this work: You may choose new targets for the copy.",
+     "the engine can't yet do: If they don't, you may copy that spell.",
      "the engine can't yet do: Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy. Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
     ]
    }
@@ -735,7 +734,8 @@
     ],
     "Increasing Vengeance": [
      "the deck check never saw this work: Copy target instant or sorcery spell you control.",
-     "the deck check never saw this work: If this spell was cast from a graveyard, copy that spell twice instead."
+     "the deck check never saw this work: If this spell was cast from a graveyard, copy that spell twice instead.",
+     "the deck check never saw this work: You may choose new targets for the copies."
     ],
     "Jaya Ballard": [
      "the deck check never saw this work: Spend this mana only to cast instant or sorcery spells.",
@@ -1039,10 +1039,12 @@
      "the engine can't yet do: At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control."
     ],
     "Pyroblast": [
+     "the deck check never saw this work: • Counter target spell if it's blue.",
+     "the deck check never saw this work: • Destroy target permanent if it's blue.",
      "the engine can't yet do: • Counter target spell if it's blue."
     ],
     "Red Elemental Blast": [
-     "the engine can't yet do: • Counter target blue spell."
+     "the deck check never saw this work: • Destroy target blue permanent."
     ],
     "Return the Favor": [
      "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
@@ -1823,7 +1825,8 @@
     ],
     "Aether Spike": [
      "the deck check never saw this work: Counter that spell unless its controller pays {1} for each {E} paid this way.",
-     "the deck check never saw this work: You get {E}{E} (two energy counters), then you may pay any amount of {E}."
+     "the deck check never saw this work: You get {E}{E} (two energy counters), then you may pay any amount of {E}.",
+     "the engine can't yet do: Counter that spell unless its controller pays {1} for each {E} paid this way."
     ],
     "Aethersquall Ancient": [
      "the deck check never saw this work: Pay eight {E}: Return all other creatures to their owners' hands.",
@@ -1858,9 +1861,6 @@
     "Combustible Gearhulk": [
      "the deck check never saw this work: When this creature enters, target opponent may have you draw three cards.",
      "the engine can't yet do: If the player doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards."
-    ],
-    "Electrosiphon": [
-     "the engine can't yet do: You get an amount of {E} (energy counters) equal to its mana value."
     ],
     "Era of Innovation": [
      "the deck check never saw this work: Pay six {E}, Sacrifice this enchantment: Draw three cards.",
@@ -2622,7 +2622,8 @@
     ],
     "Jaya's Phoenix": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player or planeswalker, copy the next loyalty ability you activate this turn when you activate it.",
-     "the deck check never saw this work: Whenever you cast a planeswalker spell, you may return this card from your graveyard to the battlefield."
+     "the deck check never saw this work: Whenever you cast a planeswalker spell, you may return this card from your graveyard to the battlefield.",
+     "the engine can't yet do: Whenever this creature deals combat damage to a player or planeswalker, copy the next loyalty ability you activate this turn when you activate it."
     ],
     "Leori, Sparktouched Hunter": [
      "the deck check never saw this work: Whenever Leori deals combat damage to a player, choose a planeswalker type.",
@@ -2768,6 +2769,8 @@
      "the engine can't yet do: {1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
     ],
     "Not of This World": [
+     "the deck check never saw this work: Counter target spell or ability that targets a permanent you control.",
+     "the deck check never saw this work: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater.",
      "the engine can't yet do: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater."
     ],
     "Oblivion Sower": [
@@ -2815,10 +2818,10 @@
     ],
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
+     "the deck check never saw this work: If they don't, you may copy that spell.",
+     "the deck check never saw this work: You may choose new targets for the copy.",
+     "the engine can't yet do: If they don't, you may copy that spell.",
      "the engine can't yet do: Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy. Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
-    ],
-    "Warping Wail": [
-     "the deck check never saw this work: • Counter target sorcery spell."
     ],
     "Zhulodok, Void Gorger": [
      "the engine can't yet do: Colorless spells you cast from your hand with mana value 7 or greater have \"Cascade, cascade.\" (When you cast one, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order. Then do it again.)"
@@ -3386,6 +3389,7 @@
     ],
     "Frontline Medic": [
      "the deck check never saw this work: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn.",
+     "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
      "the engine can't yet do: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn."
     ],
     "Grey Host Reinforcements": [
@@ -3719,9 +3723,6 @@
   "precon-kotori-vehicles": {
    "hash": "81a4d48248bcccb159d4d9a5e12bc012f48a9c5f",
    "problems": {
-    "Access Denied": [
-     "the engine can't yet do: Create X 1/1 colorless Thopter artifact creature tokens with flying, where X is that spell's mana value."
-    ],
     "Aerial Surveyor": [
      "the deck check never saw this work: Crew 2",
      "the deck check never saw this work: Whenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
@@ -3850,6 +3851,7 @@
     ],
     "Frontline Medic": [
      "the deck check never saw this work: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn.",
+     "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
      "the engine can't yet do: Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain indestructible until end of turn."
     ],
     "Glorious Protector": [
@@ -3899,9 +3901,6 @@
      "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
      "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
      "the engine can't yet do: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn."
-    ],
-    "Sevinne's Reclamation": [
-     "the deck check never saw this work: If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy."
     ],
     "Solemn Doomguide": [
      "the engine can't yet do: Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}."
@@ -4036,9 +4035,6 @@
     "Selfless Squire": [
      "the deck check never saw this work: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.",
      "the engine can't yet do: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature."
-    ],
-    "Sevinne's Reclamation": [
-     "the deck check never saw this work: If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy."
     ],
     "Smuggler's Share": [
      "the deck check never saw this work: At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.",
@@ -4622,9 +4618,6 @@
     "Ulamog's Nullifier": [
      "the deck check never saw this work: If you do, counter target spell.",
      "the deck check never saw this work: When this creature enters, you may put two cards your opponents own from exile into their owners' graveyards."
-    ],
-    "Warping Wail": [
-     "the deck check never saw this work: • Counter target sorcery spell."
     ]
    }
   },
@@ -4728,9 +4721,6 @@
     ],
     "Scaretiller": [
      "the deck check never saw this work: • Return target land card from your graveyard to the battlefield tapped."
-    ],
-    "Sevinne's Reclamation": [
-     "the deck check never saw this work: If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy."
     ],
     "The Mending of Dominaria": [
      "the deck check never saw this work: III — Return all land cards from your graveyard to the battlefield, then shuffle your graveyard into your library."
