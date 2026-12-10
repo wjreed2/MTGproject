@@ -15,6 +15,11 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'turn') return x => { const g = x.G(seat); seen = []; const ph = g._phase.bind(g); g._phase = p => { if (p === 'combat' || p === 'main2') seen.push(p === 'main2' ? 'main' : 'combat'); return ph(p); }; x.t.seatTurn(g); g._phase = ph; };
   // "att:<seat>:<Equipment>:<creature>" the Equipment is attached to that creature (lock witness: Commander's Plate)
   if (kind === 'att') return x => { const { o } = x.bfRef(seat + ':' + a); const h = o && o.attachedTo; return { ok: !!h && h.def.name === b, det: h ? h.def.name : null }; };
+  // lock witness (Cryoshatter): "tapIt:<seat>:<Card>" it becomes tapped (Game#tappedNow), "hurt:<seat>:<Card>" 1 damage
+  // to it, "gone:<seat>:<Card>" it is no longer on the battlefield
+  if (kind === 'tapIt') return x => { const { g, o } = x.bfRef(seat + ':' + a); o.tapped = true; g.tappedNow(o); };
+  if (kind === 'hurt') return x => { const { g, o } = x.bfRef(seat + ':' + a); g.damageCreature(o, 1, null); g.sba(); };
+  if (kind === 'gone') return x => { const { o } = x.bfRef(seat + ':' + a); const au = x.t.games.flatMap(h => h.bf).find(y => y.attachedTo === o); return { ok: !o, det: o ? 'on the battlefield' + (au ? ' with ' + au.def.name : ', no Aura') + (o.tapped ? ', tapped' : '') + ', damage ' + o.damage : 'gone' }; };
   if (kind === 'phases') return () => ({ ok: seen.join(',') === a, det: seen.join(',') });
   // the card's extra_combat effect run as its ability resolves (a Visit, or a trigger gated on 'first time each turn')
   if (kind === 'runEff') return x => { const { g, o } = x.bfRef(seat + ':' + a); const find = v => { if (!v || typeof v !== 'object') return null; if (v.op === 'extra_combat') return v; for (const k of Object.keys(v)) { const r = find(v[k]); if (r) return r; } return null; }; require('../engine2/sim/effects').run(g, [find(o.def)], { src: o, trigger: true }); };

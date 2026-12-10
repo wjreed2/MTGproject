@@ -567,6 +567,50 @@
      }
     }
    ]
+  },
+  {
+   "card": "Cryoshatter",
+   "variation": "lock witness (fails on clean origin 004432f too: an owner deck's games): enchanted creature becomes tapped: it is destroyed",
+   "text": "When enchanted creature becomes tapped or is dealt damage, destroy it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Cryoshatter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "run": "tapIt:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant destroyed": "gone:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cryoshatter",
+   "variation": "lock witness (fails on clean origin 004432f too: an owner deck's games): enchanted creature is dealt damage: it is destroyed",
+   "text": "When enchanted creature becomes tapped or is dealt damage, destroy it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Cryoshatter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "run": "hurt:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant destroyed": "gone:op:Hill Giant"
+     }
+    }
+   ]
   }
  ]
 }
