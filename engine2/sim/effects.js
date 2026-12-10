@@ -3015,6 +3015,7 @@ const OPS = {
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
     if (rd.form === 'suspect') {
       for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
+      if (rd.passOn && targets.length && ctx.src && ctx.src.suspected) { ctx.src.suspected = false; g.dirty(); g.note(`    ${ctx.src.def.name} is no longer suspected`); }   // Frantic Scapegoat
       g.dirty(); return targets.length > 0;
     }
     let mod;
@@ -6468,6 +6469,8 @@ function gyReturn(g, e, ctx) {
       const lp = lastPick(ctx);
       let its = ctx.chosen ? [ctx.chosen] : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
       its = its.filter(o => o && o.zone === 'graveyard' && !o.isToken);
+      // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
+      its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
       if (!its.length) return false;
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
       ctx.last = [];

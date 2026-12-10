@@ -161,6 +161,8 @@ function classifyStatic(rec, e) {
         delete base.all;
         return { kind: 'src_trigger_extra', attached, filter: attached ? null : base, another: /\banother\b/.test(sm[1]) };
       } }
+    // P27: Teysa Karlov's "a creature dying causes a triggered ability … to trigger" is read by read/trigger_leave.js dyingExtraOf.
+    if (/dying causes a triggered ability/.test(ct)) { const x = require('./read/trigger_leave').dyingExtraOf(ct); if (x) return x; }
     // P12: Panharmonicon's family is read by read/trigger_etb.js extraOf (what enters, whose).
     if (/entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger/.test(ct)) { const x = require('./read/trigger_etb').extraOf(ct); return x && !x.unread ? x : null; }
     // v7 extra_trigger with the entering types in target.object: { types: ['artifact', 'creature'] } + condition "entering … causes …".

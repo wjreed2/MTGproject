@@ -123,6 +123,18 @@ for (const [name, n, kw] of [['Archpriest of Shadows', 1, 'deathtouch'], ['Guard
   check(`${name}: targeting itself → ${n} counter(s) on it`, ctr(o2) === n, ctr(o2));
 }
 
+// a static line below backup, granted until end of turn: Streetwise Negotiator (damage by toughness), Chomping Kavu (power 2 or less can't block)
+for (const [name, kw] of [['Streetwise Negotiator', 'by_toughness'], ['Chomping Kavu', 'blim:power_le:2']]) {
+  const { t, g, put } = pod([[name, 'Hill Giant'], ['Grizzly Bears']]);
+  const me = g[0];
+  const giant = put(me, 'Hill Giant');
+  me.pilot.chooseCreatures = (gg, c, k, why) => (why === 'backup' ? [giant] : []);
+  put(me, name); t.settle(); me.flush();
+  check(`${name}: Hill Giant gains the line below backup (${kw})`, me.hasKw(giant, kw));
+  if (kw === 'by_toughness') { me.addMod(giant, { p: -2, t: 0, until: 'eot' }); check(`${name}: Hill Giant assigns combat damage equal to its toughness`, me.combatPower(giant) === me.chars(giant).toughness && me.chars(giant).power !== me.chars(giant).toughness, [me.combatPower(giant), me.chars(giant).power, me.chars(giant).toughness]); }
+  check(`${name}: no keyword gap`, !skipsOf(me, name).length, skipsOf(me, name));
+}
+
 console.log('Mobilize N (702.181a): N tapped and attacking red 1/1 Warriors, sacrificed at the beginning of the next end step');
 for (const [name, n, gy] of [['Voice of Victory', 2, 0], ['Zurgo Stormrender', 1, 0], ['Avenger of the Fallen', 3, 3]]) {
   const { t, g, put } = pod([[name, 'Hill Giant x3'], ['Grizzly Bears']]);

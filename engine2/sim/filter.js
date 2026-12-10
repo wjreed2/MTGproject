@@ -849,6 +849,9 @@ function evalRd(g, rd, ctx, src) {
   switch (rd.k) {
     case 'may': return true;
     case 'die_result': { const r = ctx && ctx.dieResult; return r == null ? undefined : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
+    case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
+    case 'self_suspected': return !!(src && src.suspected);
+    case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);
     case 'opp_highest': return ctx && ctx.oppHighest ? ctx.oppHighest.length > 0 : undefined;                                   // effects.js roll_die 'each'
     case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
     case 'self_in_gy': {
@@ -1318,7 +1321,10 @@ function condition(g, cond, ctx) {
     if (!!W(116) && about) return !about.isToken;
     if (!!W(117) && about) return !!about.isToken;
     if (!!W(118) && about) return Object.values(about.counters || {}).some(v => v > 0) || g.bf.some(o => o.attachedTo === about);
-    if (!!W(119) && about) return !Object.values(about.counters || {}).some(v => v > 0);
+    // P27: "if it had …": a permanent that left is read as it last existed (its last known counters, 603.10a)
+    const lastCs = o => (o.zone === 'battlefield' ? o.counters : (o.lastCounters || o.counters)) || {};
+    if (!!W(119) && about) return !Object.values(lastCs(about)).some(v => v > 0);
+    { const hk = W(192); if (hk && about) { const n = lastCs(about)[hk[2]] || 0, need = { no: 0, a: 1, an: 1, 'one or more': 1, 'two or more': 2, 'three or more': 3 }[hk[1]]; return hk[1] === 'no' ? n === 0 : n >= need; } }
     // "If it had counters on it" (The Ozolith, Scolding Administrator, Host of the Hereafter): the permanent that left, as it
     // last existed on the battlefield (its last known counters).
     if (!!W(120) && about) return Object.values((about.zone === 'battlefield' ? about.counters : about.lastCounters || about.counters) || {}).some(v => v > 0);

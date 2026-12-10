@@ -391,6 +391,8 @@ function entersTappedForm(text, defText) {
   if ((m = /unless your opponents control (\w+) or more lands/.exec(t)) && (NUM[m[1]] != null || /^\d+$/.test(m[1]))) return { kind: 'opp_lands', n: NUM[m[1]] != null ? NUM[m[1]] : +m[1] };
   if (/^you may have (this|it|~)[a-z ]* enter tapped\b/.test(t.trim())) return { kind: 'may_tapped' };
   if ((m = /\bunless (.+?)\.?$/.exec(t.split('\n')[0]))) return { kind: 'cond', cond: 'if ' + m[1], text: String(text || '') };
+  // Slumbering Trudge: "If X is 2 or less, it enters tapped" (X as it was cast: 0 when it was not cast, 107.3b)
+  if ((m = /\bif x is (\d+) or less, (?:it|this [a-z]+|~) enters tapped\b/.exec(t))) return { kind: 'x_le', n: +m[1] };
   if (/unless|you may|if /.test(t)) return { kind: 'unread', text: String(text || '') };
   return { kind: 'always' };
 }
