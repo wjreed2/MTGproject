@@ -100,6 +100,14 @@
   { "card": "Wand of Orcus", "v": "equipped creature attacks or blocks: attacks", "me": ["Wand of Orcus", "Hill Giant"], "attach": ["Wand of Orcus", "Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 },
   { "card": "Wand of Orcus", "v": "equipped creature attacks or blocks: blocks", "src": "op", "op": ["Wand of Orcus", "Hill Giant"], "attach": ["Wand of Orcus", "op:Hill Giant"], "me": ["Raging Goblin"], "atk": [["Raging Goblin", "op"]], "blocks": [["Hill Giant", "Raging Goblin"]], "want": 1 },
 
+  { "card": "Merry, Esquire of Rohan", "v": "you attack with ~ and another legendary creature", "me": ["Merry, Esquire of Rohan", "Brimaz, King of Oreskos"], "atk": [["Merry, Esquire of Rohan", "op"], ["Brimaz, King of Oreskos", "op"]], "want": 1 },
+  { "card": "Merry, Esquire of Rohan", "v": "with ~ and another legendary: a nonlegendary other -> no", "me": ["Merry, Esquire of Rohan", "Hill Giant"], "atk": [["Merry, Esquire of Rohan", "op"], ["Hill Giant", "op"]], "want": 0 },
+  { "card": "Frontier Warmonger", "v": "one or more creatures attack one of your opponents or their planeswalker (four players, an opponent attacking)", "seats": 4, "src": "op3", "op3": ["Frontier Warmonger"], "me": ["Hill Giant", "Raging Goblin"], "atk": [["Hill Giant", "op"], ["Raging Goblin", "op2"]], "want": 1 },
+  { "card": "Frontier Warmonger", "v": "attacking its controller -> no", "seats": 4, "src": "op", "op": ["Frontier Warmonger"], "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0 },
+  { "card": "Ironsoul Enforcer", "v": "this creature or a commander you control attacks alone", "me": ["Ironsoul Enforcer"], "atk": [["Ironsoul Enforcer", "op"]], "want": 1 },
+  { "card": "Ironsoul Enforcer", "v": "alone: with another -> no", "me": ["Ironsoul Enforcer", "Hill Giant"], "atk": [["Ironsoul Enforcer", "op"], ["Hill Giant", "op"]], "want": 0 },
+  { "card": "Cunning Rhetoric", "v": "an opponent attacks you and/or your planeswalkers: once", "src": "op", "op": ["Cunning Rhetoric"], "me": ["Hill Giant", "Raging Goblin"], "atk": [["Hill Giant", "op"], ["Raging Goblin", "op", "pw"]], "want": 1 },
+
   { "card": "Sun Titan", "v": "enters or attacks: it attacks -> once (the attack record)", "me": ["Sun Titan"], "atk": [["Sun Titan", "op"]], "want": 1 },
   { "card": "Grave Titan", "v": "enters or attacks: attacks", "me": ["Grave Titan"], "atk": [["Grave Titan", "op"]], "want": 1 },
   { "card": "Archon of Cruelty", "v": "enters or attacks: attacks", "me": ["Archon of Cruelty"], "op": ["Hill Giant"], "atk": [["Archon of Cruelty", "op"]], "want": 1 },

@@ -58,6 +58,7 @@ function readSubject(s, rd) {
     x = [x[0], x[2], x[3]]; const f = TE.readFilter(x[2].replace(/\bcreature\b/, 'creatures')); if (f.unread || f.whose) return false;
     rd.others = { n: num(x[1]), alts: f.alts, adj: f.adj }; return true;
   }
+  if (/^(?:this(?: [a-z]+)?|~) or a commander you control$/.test(s)) { rd.self = true; rd.orCommander = true; return true; }
   if (/^your commander$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
   if ((x = /^another (.+)$/.exec(s))) { rd.other = true; s = x[1]; }
   else if ((x = /^(?:a|an) (.+)$/.exec(s))) s = x[1];
@@ -85,7 +86,8 @@ function readSubject(s, rd) {
 const AT = [
   [/^you$/, 'you'], [/^you or a planeswalker you control$/, 'youOrPw'], [/^(?:a player|an opponent)$/, 'player'],
   [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
-  [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'],
+  [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
+  [/^you or one or more planeswalkers you control$/, 'youOrPw'],
 ];
 const atOf = s => { for (const [re, v] of AT) if (re.test(s)) return v; return null; };
 
@@ -131,6 +133,11 @@ function readHead(text, def, ev, keyword) {
       const f = TE.readFilter(x[4].replace(/^creatures that have (.+)$/, 'creatures with $1'));
       if (f.unread || f.whose) return { unread: head };
       rd.hear = ['you_attack']; rd.n = num(x[1] || x[2] || x[3]); if (x[3]) rd.exact = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
+    }
+    let r2 = rest; for (const n of names(def)) r2 = r2.replace(new RegExp('^with ' + esc(n) + '(?![a-z])'), 'with ~');
+    if ((x = /^with ~ and another (.+)$/.exec(r2))) {
+      const f = TE.readFilter(x[1]); if (f.unread || f.whose) return { unread: head };
+      rd.hear = ['you_attack']; rd.withSelf = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
     }
     if (rest === 'with your commander' || rest === 'with one or more commanders') { rd.hear = ['you_attack']; rd.n = 'some'; rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; return rd; }
     const at = atOf(rest);
@@ -239,7 +246,7 @@ function fits(g, rd, evt, src, F, event) {
     const D = mine ? (evt.opp && evt.opp.game) || defOf(ag, o) : (evt.victim || defOf(ag, o));
     if (rd.self || rd.orAttached) {
       const isSelf = o === src && mine;
-      const isAtt = rd.orAttached && src.attachedTo === o;
+      const isAtt = (rd.orAttached && src.attachedTo === o) || (rd.orCommander && mine && !!o.isCommander);
       if (!isSelf && !isAtt) return false;
     } else if (rd.attached) {
       if (src.attachedTo !== o) return false;
@@ -262,6 +269,7 @@ function fits(g, rd, evt, src, F, event) {
   }
   if (event === 'you_attack') {
     if (!mine) return false;
+    if (rd.withSelf) { const d = declared(ag); return d.includes(src) && d.some(x => x !== src && objOk(ag, rd, x, src, F)); }
     if (rd.n === 1 && !rd.alts) return true;
     const fit = declared(ag).filter(x => objOk(ag, rd, x, src, F)).length;
     return rd.exact ? fit === rd.n : fit >= (rd.n === 'some' ? 1 : rd.n);
