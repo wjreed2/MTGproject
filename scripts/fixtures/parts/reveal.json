@@ -1,0 +1,1578 @@
+{
+ "part": "reveal",
+ "ops": [
+  "reveal",
+  "look_at"
+ ],
+ "cards": "./fixtures/parts/p45-cards.json",
+ "rows": [
+  {
+   "card": "Narset, Parter of Veils",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order (AI)",
+   "text": "\u22122: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "put": "me:Narset, Parter of Veils"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Llanowar Elves",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Narset, Parter of Veils",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Opt": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "1",
+      "me:library": "-1"
+     }
+    },
+    {
+     "expect": {
+      "the other three on the bottom": "bottom"
+     },
+     "bottom": [
+      "Llanowar Elves",
+      "Hill Giant",
+      "Forest"
+     ]
+    },
+    {
+     "expect": {
+      "Opt revealed (every player knows it); the other three only looked at (only me)": "knows"
+     },
+     "knows": {
+      "me:Opt": "all",
+      "me:Llanowar Elves": "me",
+      "me:Hill Giant": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Narset, Parter of Veils",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order (the person picks the card and the order)",
+   "text": "\u22122: ...",
+   "steps": [
+    {
+     "put": "me:Narset, Parter of Veils"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Llanowar Elves",
+      "me:Lightning Bolt",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Narset, Parter of Veils",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "hand",
+      "me:Opt": "library"
+     }
+    },
+    {
+     "expect": {
+      "the person's order, top to bottom: Hill Giant, Opt, Llanowar Elves": "bottom"
+     },
+     "bottom": [
+      "Hill Giant",
+      "Opt",
+      "Llanowar Elves"
+     ],
+     "ordered": true
+    },
+    {
+     "asked": {
+      "order": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": "Lightning Bolt",
+    "may": true,
+    "order": [
+     "Hill Giant",
+     "Opt",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Growing Rites of Itlimoc // Itlimoc, Cradle of the Sun",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order",
+   "text": "When this enters, look at the top four cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Craw Wurm",
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "put": "me:Growing Rites of Itlimoc"
+    },
+    {
+     "where": {
+      "me:Craw Wurm": "hand"
+     }
+    },
+    {
+     "expect": {
+      "the rest on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Forest",
+      "Island"
+     ]
+    },
+    {
+     "expect": {
+      "Craw Wurm revealed, Opt only looked at": "knows"
+     },
+     "knows": {
+      "me:Craw Wurm": "all",
+      "me:Opt": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Augur of Bolas",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order",
+   "text": "When this creature enters, look at the top three cards of your library. You may reveal an instant or sorcery card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Forest"
+     ]
+    },
+    {
+     "put": "me:Augur of Bolas"
+    },
+    {
+     "where": {
+      "me:Opt": "hand"
+     }
+    },
+    {
+     "expect": {
+      "the rest on the bottom": "bottom"
+     },
+     "bottom": [
+      "Hill Giant",
+      "Forest"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Augur of Bolas",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order: none fits, all three go to the bottom",
+   "text": "...",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Augur of Bolas"
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    },
+    {
+     "expect": {
+      "all three on the bottom": "bottom"
+     },
+     "bottom": [
+      "Hill Giant",
+      "Llanowar Elves",
+      "Forest"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Teferi, Who Slows the Sunset",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order",
+   "text": "\u22122: Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "put": "me:Teferi, Who Slows the Sunset"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Teferi, Who Slows the Sunset",
+     "loyalty": 1
+    },
+    {
+     "count": {
+      "me:hand": "1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hermit Druid",
+   "variation": "reveal until you reveal a <kind>",
+   "text": "{G}, {T}: Reveal cards from the top of your library until you reveal a basic land card. Put that card into your hand and all other cards revealed this way into your graveyard.",
+   "steps": [
+    {
+     "put": "me:Hermit Druid"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Hermit Druid"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Opt": "graveyard",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "all three revealed": "knows"
+     },
+     "knows": {
+      "me:Opt": "all",
+      "me:Forest": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hermit Druid",
+   "variation": "reveal until you reveal a <kind>: none found, the whole library is revealed and goes",
+   "text": "...",
+   "steps": [
+    {
+     "put": "me:Hermit Druid"
+    },
+    {
+     "run": "noBasics"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Hermit Druid"
+    },
+    {
+     "count": {
+      "me:library": 0
+     }
+    },
+    {
+     "where": {
+      "me:Opt": "graveyard",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Evolutionary Leap",
+   "variation": "reveal until you reveal a <kind>",
+   "text": "{G}, Sacrifice a creature: Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Evolutionary Leap"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Forest",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Evolutionary Leap"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "the rest on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Forest"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Evolutionary Leap",
+   "variation": "reveal until you reveal a <kind>: none found, every card revealed goes back on the bottom",
+   "text": "...",
+   "steps": [
+    {
+     "put": "me:Evolutionary Leap"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "library": {
+      "me": 0
+     }
+    },
+    {
+     "activate": "me:Evolutionary Leap"
+    },
+    {
+     "count": {
+      "me:library": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Treasure Hunt",
+   "variation": "reveal until you reveal a <kind>",
+   "text": "Reveal cards from the top of your library until you reveal a nonland card, then put all cards revealed this way into your hand.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Island",
+      "me:Opt"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Treasure Hunt"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Island": "hand",
+      "me:Opt": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Grisly Salvage",
+   "variation": "reveal the top N and put by type into hand / battlefield / graveyard",
+   "text": "Reveal the top five cards of your library. You may put a creature or land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Lightning Bolt",
+      "me:Pacifism",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "cast": "me:Grisly Salvage"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Opt": "graveyard",
+      "me:Lightning Bolt": "graveyard",
+      "me:Pacifism": "graveyard",
+      "me:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "all five revealed": "knows"
+     },
+     "knows": {
+      "me:Opt": "all",
+      "me:Hill Giant": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Commune with the Gods",
+   "variation": "reveal the top N and put by type into hand / battlefield / graveyard",
+   "text": "Reveal the top five cards of your library. You may put a creature or enchantment card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Pacifism",
+      "me:Lightning Bolt",
+      "me:Sol Ring",
+      "me:Island"
+     ]
+    },
+    {
+     "cast": "me:Commune with the Gods"
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand",
+      "me:Opt": "graveyard",
+      "me:Sol Ring": "graveyard",
+      "me:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mulch",
+   "variation": "reveal the top N and put by type into hand / battlefield / graveyard",
+   "text": "Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Opt",
+      "me:Island",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Mulch"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Island": "hand",
+      "me:Opt": "graveyard",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Collected Company",
+   "variation": "reveal the top N and put by type into hand / battlefield / graveyard (onto the battlefield)",
+   "text": "Look at the top six cards of your library. Put up to two creature cards with mana value 3 or less from among them onto the battlefield. Put the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "top": [
+      "me:Llanowar Elves",
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Elvish Mystic",
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "cast": "me:Collected Company"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Elvish Mystic": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "expect": {
+      "the rest on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Hill Giant",
+      "Forest",
+      "Island"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Animist's Awakening",
+   "variation": "reveal the top N and put by type into hand / battlefield / graveyard (lands onto the battlefield)",
+   "text": "Reveal the top X cards of your library. Put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Opt",
+      "me:Island"
+     ]
+    },
+    {
+     "cast": "me:Animist's Awakening",
+     "x": 3
+    },
+    {
+     "where": {
+      "me:Opt": "library"
+     }
+    },
+    {
+     "expect": {
+      "Opt on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vizier of the Menagerie",
+   "variation": "look at the top card any time / play with it revealed, and play it (play_from_zone)",
+   "text": "You may look at the top card of your library any time. You may cast creature spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Vizier of the Menagerie"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "Hill Giant on top may be cast": "topPlayable"
+     },
+     "playable": true
+    },
+    {
+     "top": [
+      "me:Opt"
+     ]
+    },
+    {
+     "expect": {
+      "Opt on top may not be cast": "topPlayable"
+     },
+     "playable": false
+    }
+   ]
+  },
+  {
+   "card": "Bolas's Citadel",
+   "variation": "look at the top card any time / play with it revealed, and play it (play_from_zone)",
+   "text": "You may look at the top card of your library any time. You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "steps": [
+    {
+     "put": "me:Bolas's Citadel"
+    },
+    {
+     "top": [
+      "me:Opt"
+     ]
+    },
+    {
+     "expect": {
+      "Opt on top may be cast": "topPlayable"
+     },
+     "playable": true
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Future Sight",
+   "variation": "look at the top card any time / play with it revealed, and play it (play_from_zone)",
+   "text": "Play with the top card of your library revealed. You may play lands and cast spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Future Sight"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "Hill Giant on top may be cast": "topPlayable"
+     },
+     "playable": true
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Courser of Kruphix",
+   "variation": "look at the top card any time / play with it revealed, and play it (play_from_zone)",
+   "text": "Play with the top card of your library revealed. You may play lands from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Courser of Kruphix"
+    },
+    {
+     "top": [
+      "me:Opt"
+     ]
+    },
+    {
+     "expect": {
+      "Opt on top may not be cast": "topPlayable"
+     },
+     "playable": false
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Gitaxian Probe",
+   "variation": "look at / reveal a player's hand (looked at: only the caster knows)",
+   "text": "Look at target player's hand. Draw a card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Gitaxian Probe",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op's hand known to me only": "handKnown"
+     },
+     "seat": "op",
+     "hand": "me"
+    },
+    {
+     "count": {
+      "me:hand": "1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Peek",
+   "variation": "look at / reveal a player's hand (looked at)",
+   "text": "Look at target player's hand. Draw a card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Peek",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op's hand known to me only": "handKnown"
+     },
+     "seat": "op",
+     "hand": "me"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thoughtseize",
+   "variation": "look at / reveal a player's hand (revealed: every player knows)",
+   "text": "Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thoughtseize",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "op's hand revealed to all": "handKnown"
+     },
+     "seat": "op",
+     "hand": "all"
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Duress",
+   "variation": "look at / reveal a player's hand (revealed)",
+   "text": "Target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Duress",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard",
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "expect": {
+      "op's hand revealed": "handKnown"
+     },
+     "seat": "op",
+     "hand": "all"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planeswalker's Fury",
+   "variation": "look at / reveal a player's hand (a card at random)",
+   "text": "{2}{R}: Target opponent reveals a card at random from their hand. Planeswalker's Fury deals damage equal to that card's mana value to that player. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Planeswalker's Fury"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Planeswalker's Fury",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant revealed": "knows"
+     },
+     "knows": {
+      "op:Hill Giant": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Armored Kincaller",
+   "variation": "reveal a card from your hand as a cost or condition",
+   "text": "When this creature enters, you may reveal a Dinosaur card from your hand. If you do or if you control another Dinosaur, you gain 3 life.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Colossal Dreadmaw"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Armored Kincaller"
+    },
+    {
+     "count": {
+      "me:life": "3"
+     }
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw revealed": "knows"
+     },
+     "knows": {
+      "me:Colossal Dreadmaw": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Armored Kincaller",
+   "variation": "reveal a card from your hand as a cost or condition: no Dinosaur in hand, no life",
+   "text": "...",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Armored Kincaller"
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Priest of the Wakening Sun",
+   "variation": "reveal a card from your hand as a cost or condition",
+   "text": "At the beginning of your upkeep, you may reveal a Dinosaur card from your hand. If you do, you gain 2 life.",
+   "steps": [
+    {
+     "put": "me:Priest of the Wakening Sun"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Colossal Dreadmaw"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "run": "upkeep",
+     "card": "Priest of the Wakening Sun"
+    },
+    {
+     "count": {
+      "me:life": "2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Flamekin Village",
+   "variation": "reveal a card from your hand as a cost or condition (enters tapped unless)",
+   "text": "As this land enters, you may reveal an Elemental card from your hand. If you don't, this land enters tapped.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Smokebraider"
+      ]
+     }
+    },
+    {
+     "put": "me:Flamekin Village"
+    },
+    {
+     "expect": {
+      "untapped": "untappedFV"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Coiling Oracle",
+   "variation": "reveal the top card; if it is a <kind> (branch, P33): a land goes onto the battlefield",
+   "text": "When this creature enters, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Coiling Oracle"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Coiling Oracle",
+   "variation": "reveal the top card; if it is a <kind> (branch, P33): otherwise into the hand",
+   "text": "...",
+   "steps": [
+    {
+     "top": [
+      "me:Opt"
+     ]
+    },
+    {
+     "put": "me:Coiling Oracle"
+    },
+    {
+     "where": {
+      "me:Opt": "hand"
+     }
+    },
+    {
+     "expect": {
+      "Opt revealed": "knows"
+     },
+     "knows": {
+      "me:Opt": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Nylea, Keen-Eyed",
+   "variation": "reveal the top card; if it is a <kind> (branch, P33)",
+   "text": "{2}{G}: Reveal the top card of your library. If it's a creature card, put it into your hand. Otherwise, you may put it into your graveyard.",
+   "steps": [
+    {
+     "put": "me:Nylea, Keen-Eyed"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Nylea, Keen-Eyed"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dark Confidant",
+   "variation": "reveal the top card; if it is a <kind> (branch, P33) (reveal, put into hand, lose life equal to its mana value)",
+   "text": "At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.",
+   "steps": [
+    {
+     "put": "me:Dark Confidant"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "run": "upkeep",
+     "card": "Dark Confidant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-4"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant revealed": "knows"
+     },
+     "knows": {
+      "me:Hill Giant": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dark Confidant",
+   "variation": "an empty or short library: nothing to reveal, no life lost",
+   "text": "...",
+   "steps": [
+    {
+     "put": "me:Dark Confidant"
+    },
+    {
+     "library": {
+      "me": 0
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "run": "upkeep",
+     "card": "Dark Confidant"
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Ponder",
+   "variation": "an empty or short library: two cards, looked at and put back, then a draw",
+   "text": "Look at the top three cards of your library, then put them back in any order. You may shuffle. Draw a card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Ponder"
+      ]
+     }
+    },
+    {
+     "run": "two"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Ponder"
+    },
+    {
+     "count": {
+      "me:hand": "0",
+      "me:library": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Opt",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Narset, Parter of Veils",
+   "variation": "an empty or short library: two cards",
+   "text": "...",
+   "steps": [
+    {
+     "put": "me:Narset, Parter of Veils"
+    },
+    {
+     "run": "two"
+    },
+    {
+     "activate": "me:Narset, Parter of Veils",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:library": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sensei's Divining Top",
+   "variation": "look at the top N and put them back in any order (the person's order)",
+   "text": "{1}: Look at the top three cards of your library, then put them back in any order.",
+   "steps": [
+    {
+     "put": "me:Sensei's Divining Top"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Sensei's Divining Top"
+    },
+    {
+     "expect": {
+      "top in the person's order": "topIs"
+     },
+     "topIs": [
+      "Forest",
+      "Opt",
+      "Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "looked at, not revealed": "knows"
+     },
+     "knows": {
+      "me:Opt": "me",
+      "me:Forest": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "order": [
+     "Forest",
+     "Opt",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Ponder",
+   "variation": "look at the top N and put them back in any order",
+   "text": "...",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Ponder"
+    },
+    {
+     "count": {
+      "me:hand": "1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Orcish Spy",
+   "variation": "look at the top of another player's library",
+   "text": "{T}: Look at the top three cards of target player's library.",
+   "steps": [
+    {
+     "put": "me:Orcish Spy"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Opt",
+      "op:Forest"
+     ]
+    },
+    {
+     "activate": "me:Orcish Spy",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op's top three known to me only (not op2)": "knows"
+     },
+     "knows": {
+      "op:Hill Giant": "me",
+      "op:Opt": "me",
+      "op:Forest": "me"
+     }
+    },
+    {
+     "expect": {
+      "op's library order unchanged": "topIs"
+     },
+     "seat": "op",
+     "topIs": [
+      "Hill Giant",
+      "Opt",
+      "Forest"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Dewdrop Spy",
+   "variation": "look at the top of another player's library",
+   "text": "When this creature enters, look at the top card of target player's library.",
+   "steps": [
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Dewdrop Spy"
+    },
+    {
+     "fire": "me:Dewdrop Spy",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op's top card known to me": "knows"
+     },
+     "knows": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dimir Charm",
+   "variation": "look at the top of another player's library",
+   "text": "Look at the top three cards of target player's library. Put one back and the rest into that player's graveyard.",
+   "steps": [
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Opt",
+      "op:Forest"
+     ]
+    },
+    {
+     "cast": "me:Dimir Charm",
+     "modes": [
+      2
+     ],
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op's top three known to me only": "knows"
+     },
+     "knows": {
+      "op:Hill Giant": "me",
+      "op:Opt": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Heirloom Blade",
+   "variation": "reveal until you reveal a <kind> that shares a creature type with it",
+   "text": "Whenever equipped creature dies, you may reveal cards from the top of your library until you reveal a creature card that shares a creature type with it. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Heirloom Blade"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Elvish Visionary",
+      "me:Forest"
+     ]
+    },
+    {
+     "fire": "me:Heirloom Blade",
+     "evtObj": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Elvish Visionary": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "expect": {
+      "Opt and Hill Giant on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Icon of Ancestry",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in any order (of the chosen type)",
+   "text": "{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Icon of Ancestry"
+    },
+    {
+     "run": "chooseElf"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Elvish Visionary",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Icon of Ancestry"
+    },
+    {
+     "where": {
+      "me:Elvish Visionary": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sarinth Steelseeker",
+   "variation": "reveal the top card; if it is a <kind> (branch, P33) (look, then if it's a land, reveal it into the hand)",
+   "text": "Whenever an artifact you control enters, look at the top card of your library. If it's a land card, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard.",
+   "steps": [
+    {
+     "put": "me:Sarinth Steelseeker"
+    },
+    {
+     "top": [
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Sarinth Steelseeker",
+     "evtObj": "me:Sarinth Steelseeker"
+    },
+    {
+     "count": {
+      "me:hand": "1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

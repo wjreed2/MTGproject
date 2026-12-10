@@ -166,6 +166,7 @@ const TESTS = [
   "sim-part-remove_counter-test.js scripts/fixtures/parts/remove_counter.json",
   "sim-part-repeat_for_each-test.js scripts/fixtures/parts/repeat_for_each.json",
   "sim-part-fight-test.js scripts/fixtures/parts/fight.json",
+  "sim-part-reveal-test.js",   // P45 reveal + look_at
   "sim-part-proliferate-test.js scripts/fixtures/parts/proliferate.json",
   "sim-part-goad-test.js scripts/fixtures/parts/goad.json",
   "sim-part-attach-test.js scripts/fixtures/parts/attach.json",
@@ -208,6 +209,7 @@ const TESTS = [
   "sim-part-trigger_draw-test.js",
   "sim-part-trigger_leave-test.js",
   "sim-part-trigger_attack-test.js",
+  "sim-part-trigger_damage-test.js",
   "sim-part-life-test.js scripts/fixtures/parts/life.json",
   "sim-part-search_library-test.js scripts/fixtures/parts/search_library.json",
   "sim-part-named-cost-gy-exile-test.js",
