@@ -722,6 +722,282 @@
     ],
     "skips": 0
    }
+  },
+  {
+   "card": "Topplegeist",
+   "variation": "upkeep of each opponent, tap target creature that player controls (me's, on op's turn): only the active player's creature",
+   "decks": {
+    "me": [
+     "Topplegeist",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Sol Ring"
+    ],
+    "op": [
+     "Raging Goblin"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Topplegeist",
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "me:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "me:Sol Ring",
+     "graveyard"
+    ],
+    [
+     "me:Forest",
+     "graveyard"
+    ],
+    "op:Raging Goblin",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap op's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op2's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Soltari Visionary",
+   "variation": "deals damage to a player: destroy target enchantment that player controls (me's seat): only the damaged player's",
+   "decks": {
+    "me": [
+     "Soltari Visionary"
+    ],
+    "op": [
+     "Glorious Anthem"
+    ],
+    "op2": [
+     "Intangible Virtue"
+    ]
+   },
+   "put": [
+    "me:Soltari Visionary",
+    "op:Glorious Anthem",
+    "op2:Intangible Virtue"
+   ],
+   "aim": "op2:Intangible Virtue",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Soltari Visionary",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Glorious Anthem": "graveyard",
+     "op2:Intangible Virtue": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Topplegeist",
+   "variation": "upkeep of each opponent, tap target creature that player controls (op's, on op2's turn): only the active player's creature",
+   "decks": {
+    "op": [
+     "Topplegeist",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Raging Goblin"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Topplegeist",
+    [
+     "op:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "op:Sol Ring",
+     "graveyard"
+    ],
+    [
+     "op:Forest",
+     "graveyard"
+    ],
+    "op2:Raging Goblin",
+    "me:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op2"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap op2's Raging Goblin"
+    ],
+    "noLog": [
+     "tap me's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Soltari Visionary",
+   "variation": "deals damage to a player: destroy target enchantment that player controls (op's seat): only the damaged player's",
+   "decks": {
+    "op": [
+     "Soltari Visionary"
+    ],
+    "op2": [
+     "Glorious Anthem"
+    ],
+    "me": [
+     "Intangible Virtue"
+    ]
+   },
+   "put": [
+    "op:Soltari Visionary",
+    "op2:Glorious Anthem",
+    "me:Intangible Virtue"
+   ],
+   "aim": "me:Intangible Virtue",
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Soltari Visionary",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Glorious Anthem": "graveyard",
+     "me:Intangible Virtue": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Topplegeist",
+   "variation": "upkeep of each opponent, tap target creature that player controls (op2's, on me's turn): only the active player's creature",
+   "decks": {
+    "op2": [
+     "Topplegeist",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Sol Ring"
+    ],
+    "me": [
+     "Raging Goblin"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op2:Topplegeist",
+    [
+     "op2:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op2:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "op2:Sol Ring",
+     "graveyard"
+    ],
+    [
+     "op2:Forest",
+     "graveyard"
+    ],
+    "me:Raging Goblin",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap me's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Soltari Visionary",
+   "variation": "deals damage to a player: destroy target enchantment that player controls (op2's seat): only the damaged player's",
+   "decks": {
+    "op2": [
+     "Soltari Visionary"
+    ],
+    "me": [
+     "Glorious Anthem"
+    ],
+    "op": [
+     "Intangible Virtue"
+    ]
+   },
+   "put": [
+    "op2:Soltari Visionary",
+    "me:Glorious Anthem",
+    "op:Intangible Virtue"
+   ],
+   "aim": "op:Intangible Virtue",
+   "do": [
+    {
+     "turn": "op2",
+     "attack": [
+      [
+       "op2:Soltari Visionary",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Glorious Anthem": "graveyard",
+     "op:Intangible Virtue": "battlefield"
+    },
+    "skips": 0
+   }
   }
  ]
 }
