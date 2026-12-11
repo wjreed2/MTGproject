@@ -147,6 +147,13 @@ console.log('D3: who gets it (who_other)');
   check('"its owner" with who owner is not', !codes([ab('Whenever a creature dies, its owner draws a card.', [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'owner' } }], 'triggered', { trigger: { event: 'dies' } })], 'Whenever a creature dies, its owner draws a card.').split(',').includes('who_other'));
   const YD = 'When this creature enters, you draw a card.';
   check('"you draw" with who you is not', !codes([ab(YD, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], 'triggered', { trigger: { event: 'etb' } })], YD).split(',').includes('who_other'));
+  // rf2: who 'controller' is the controller of the object acted on / the event's player (effects.js resolveWho, runList thatController)
+  const STP = 'Exile target creature. Its controller gains life equal to its power.';
+  check('"its controller gains" with who controller is not (Swords to Plowshares)', !codes([ab(STP, [{ op: 'exile', target: { who: 'any', n_targets: 1, object: { types: ['creature'] } }, text: 'Exile target creature.' }, { op: 'gain_life', n: { kind: 'variable', formula: 'equal to its power' }, target: { who: 'controller' }, text: 'Its controller gains life equal to its power.' }])], STP).split(',').includes('who_other'));
+  const MW = 'Whenever a creature an opponent controls dies, that player loses 2 life.';
+  check('"that player loses" in a trigger with who controller is not (Massacre Wurm)', !codes([ab(MW, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'dies' } })], MW).split(',').includes('who_other'));
+  const AD = "Sacrifice target artifact creature. That player draws a card.";
+  check('"that player" outside a trigger with who controller still is', codes([ab(AD, [{ op: 'sacrifice_forced', target: { who: 'any', n_targets: 1 }, text: 'Sacrifice target artifact creature.' }, { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' }, text: 'That player draws a card.' }], 'activated')], AD).split(',').includes('who_other'));
   const ST = 'Whenever an opponent casts a spell, unless that player pays {1}, you create a Treasure token.';
   const st2 = 'Whenever an opponent casts a spell, that player may pay {2}. If they don\'t, you create a Treasure token.';
   check('"that player may pay …, you create" (a choice aside) is not', !codes([ab(st2, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, token: { name: 'Treasure', predefined: true } }], 'triggered', { trigger: { event: 'cast_spell' } })], st2).split(',').includes('who_other'));
