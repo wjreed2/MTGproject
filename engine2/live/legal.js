@@ -523,7 +523,7 @@ function legalActions(g, opts) {
       const info = quietly(g, () => g.handActivatable(obj, rec));
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#h' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'h' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from hand): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: 'instant', _: { kind: 'hand', obj, rec, info } });
     }
-    const cyc = obj.def.keywords.get('cycling');
+    const cyc = null;   // P50: cycling is offered as the hand abilities above (read/keyword.js cyclingRecords), never from the keyword's parameter
     if (cyc && !obj.def.handAbilities.length) {
       const cost = parseCost(cyc), plan = cost.x ? null : g.planPay(cost);
       if (plan) out.push({ id: 'act:' + keyOf(obj) + '#cycle', type: 'activate', card: card(obj), ability: 'cycling', label: `Cycle ${obj.def.name}`, cost: costText(cost), speed: 'instant', _: { kind: 'cycle', obj, cost, plan } });
@@ -576,11 +576,10 @@ function optText(c, kind, no, g) {
 /** Kicker (not multikicker): the extra cost, or null. */
 function kickerCost(def) {
   if (!def) return null;
-  const k = def.keywords && def.keywords.get('kicker');
-  let m = k && /(\{[^}]+\})+/.exec(k);
-  if (!m) { const ac = (def.additional || []).find(a => a.kind === 'kicker'); m = ac && /(\{[^}]+\})+/.exec(ac.cost || ac.text || ''); }
-  if (!m) { const t = /\bkicker ((?:\{[^}]+\})+)/i.exec(def.text || ''); m = t ? [t[1]] : null; }
-  return m ? parseCost(m[0].toUpperCase()) : null;
+  // P50: read/keyword.js's kicker cost (mana; two costs: the first, as Game#castable; not mana: none offered)
+  if (!def.keywords || !def.keywords.has || !def.keywords.has('kicker')) return null;
+  const RK = require('../sim/read/keyword'), r = RK.kw(def, 'kicker'), legacy = !r && def.rdKw && def.rdKw.kicker && def.rdKw.kicker.legacy;
+  return r && !(r.parts || []).length ? parseCost(r.cost) : legacy ? parseCost(legacy) : null;
 }
 
 // ── refusals ────────────────────────────────────────────────────────────────
