@@ -69,7 +69,7 @@ function copyOf(w, e, where, self) {
   if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled)\b/.test(w))) return 'target';
   if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle|this equipment)\b/.test(w)) return 'self';
   if (/^(equipped creature)\b/.test(w)) return 'equipped';
-  if (/^(enchanted creature|enchanted permanent)\b/.test(w)) return 'enchanted';
+  if (/^(enchanted creature|enchanted permanent|enchanted artifact|enchanted land|enchanted enchantment)\b/.test(w)) return 'enchanted';   // (T11: Mechanized Production's artifact)
   if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';
   if (/^the sacrificed creature\b/.test(w)) return 'sacrificed';
   if (/^that permanent\b|^that token\b/.test(w)) return 'copy_of';
@@ -271,6 +271,15 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T5: the offer's sentence is its own condition (Tempt with Vengeance): runList asks each opponent, never the condition
   if (rd.offer && e.condition && /^each opponent may create\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   if (/^each opponent attacking that player does the same\b/.test(aw)) rd.sameForAttackers = true;
+  // T5 (Curse of Disturbance): a player-curse's "Whenever enchanted player is attacked, create …" with no subject is the curse's
+  // controller's (the data files it as 'controller', which on an opponent's attack would be the attacked player); the rider
+  // "Each opponent attacking that player does the same." is its own condition (runList: rd.sameForAttackers)
+  if ((e.target && e.target.who) === 'controller' && /^create\b/.test(t) && /^whenever enchanted player is attacked\b/.test(aw)) rd.youMake = true;
+  if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
+  // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
+  // checks each seat's battlefield as it resolves); the clause is its own condition
+  { const hm = e.condition && (e.target && e.target.who) === 'each_player' && /^each player who controls an? ([a-z]+)(?: or (?:an? )?([a-z]+))?$/i.exec(String(e.condition.text || '').trim());
+    if (hm) { rd.holdTypes = [hm[1], hm[2]].filter(Boolean).map(x => x.toLowerCase()); rd.condRead = true; } }
   // ── tapped / tapped and attacking ──
   const sentence = own || pw;
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }

@@ -249,6 +249,7 @@ function read(e, a, def, where, cl, bw, effs) {
     return rd;
   }
   if (/^recruit$/.test(t) || (!cl && /(?:^|[.,] )recruit\b/.test(bw) && !/\bdraw\b/.test(bw.replace(/\([^)]*\)/g, '')))) { rd.form = 'recruit'; markSiblings(e, effs || (a && a.effects), 'recruit'); return rd; }
+  if (t === 'learn' && e.op === 'draw' && !e.n) { rd.form = 'learn'; return rd; }   // T10: the effect IS the keyword action (cards.js turns the data's learn modal into it)
   if (/\breveal a lesson card\b|\bfrom outside the game\b/.test(t)) { rd.form = 'lesson'; return rd; }
   if (/(?:^|[.,] |^)learn\b/.test(bw) && !cl) {
     // learn: the data's own "discard a card" (a modal option) before this draw makes it "discard a card to draw a card"

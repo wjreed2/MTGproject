@@ -241,6 +241,9 @@ function makeHumanPilot(D) {
     wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
     // ── cards the rules make the person choose ─────────────────────────────
     /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): the person names the amount. */
+    /** T6: "You may repeat this process any number of times" (Ad Nauseam): the person says, each time. */
+    chooseRepeat(g, ctx, text) { return D.yesno({ what: 'repeat', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}repeat this process${text ? ' (' + text + ')' : ''}? You have ${g.you.life} life.`, dflt: ai.chooseRepeat(g, ctx) }); },
+    chooseEndeavor(g, ctx, a, b) { return D.yesno({ what: 'endeavor', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}you rolled ${a} and ${b}. Deal ${a} damage to each creature and create ${b} Treasure${b === 1 ? '' : 's'}? (No: deal ${b}, create ${a})`, dflt: ai.chooseEndeavor(g, ctx, a, b) }); },
     chooseLifeToPay(g, ctx) {
       const dflt = ai.chooseLifeToPay(g, ctx);
       return D.askNumber({ what: 'life', card: ctx && ctx.src, min: 0, max: Math.max(0, g.you.life - 1), dflt,
@@ -379,6 +382,12 @@ function makeHumanPilot(D) {
       if (!cands.length || n <= 0) return [];
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from a graveyard`, cands, min: n, max: n, dflt });
+    },
+    /** T10 forage (701.61a): exile three cards from your graveyard or sacrifice a Food (both possible). */
+    chooseForage(g, foods, src) {
+      const d = ai.chooseForage(g, foods, src);
+      const i = D.pickOne({ what: 'forage', card: src, text: `${src ? src.def.name + ': ' : ''}forage how?`, options: ['Exile three cards from your graveyard', 'Sacrifice a Food'], dflt: d === 'food' ? 1 : 0 });
+      return i === 1 ? 'food' : 'exile';
     },
     chooseExileFromGraveyard(g, cands, n) {
       if (!cands.length || n <= 0) return [];

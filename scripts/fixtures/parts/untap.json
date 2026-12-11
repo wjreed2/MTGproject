@@ -1180,6 +1180,116 @@
     }
    ]
   },
-  {"card": "Galadhrim Bow", "variation": "'that creature' after an attach's target", "text": "When this Equipment enters, attach it to target creature you control. Untap that creature.", "steps": [{"put": "me:Llanowar Elves", "tapped": true}, {"cast": "me:Galadhrim Bow", "aim": "me:Llanowar Elves"}, {"tapped": {"me:Llanowar Elves": false}}, {"skipped": false}]}
-]
+  {
+   "card": "Galadhrim Bow",
+   "variation": "'that creature' after an attach's target",
+   "text": "When this Equipment enters, attach it to target creature you control. Untap that creature.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves",
+     "tapped": true
+    },
+    {
+     "cast": "me:Galadhrim Bow",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "tapped": {
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Godo, Bandit Warlord",
+   "variation": "T3 untap it and all <subtype> you control (no target)",
+   "text": "Whenever Godo attacks for the first time each turn, untap it and all Samurai you control.",
+   "steps": [
+    {
+     "put": "me:Godo, Bandit Warlord"
+    },
+    {
+     "put": "me:Samurai of the Pale Curtain"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Samurai of the Pale Curtain"
+    },
+    {
+     "tap": "me:Godo, Bandit Warlord"
+    },
+    {
+     "tap": "me:Samurai of the Pale Curtain"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "tap": "op:Samurai of the Pale Curtain"
+    },
+    {
+     "fire": "me:Godo, Bandit Warlord",
+     "k": 1
+    },
+    {
+     "tapped": {
+      "me:Godo, Bandit Warlord": false,
+      "me:Samurai of the Pale Curtain": false,
+      "me:Hill Giant": true,
+      "op:Samurai of the Pale Curtain": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "White Plume Adventurer",
+   "variation": "T3 untap a creature you control (one, chosen as it resolves, no target)",
+   "text": "At the beginning of each opponent's upkeep, untap a creature you control.",
+   "steps": [
+    {
+     "put": "me:White Plume Adventurer"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "tap": "op:Hill Giant"
+    },
+    {
+     "fire": "me:White Plume Adventurer",
+     "k": 1
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Forest": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
 }

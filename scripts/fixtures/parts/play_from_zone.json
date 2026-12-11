@@ -5268,6 +5268,154 @@
      }
     }
    ]
+  },
+  {
+   "card": "Worldsoul's Rage",
+   "variation": "T3 put up to X land cards from your hand and/or graveyard onto the battlefield tapped",
+   "text": "X = 2: a land from the hand and one from the graveyard enter tapped; X damage to the target",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "graveyard": "me:Evolving Wilds"
+    },
+    {
+     "pilot": {
+      "me": {
+       "pickCard": "Command Tower"
+      }
+     }
+    },
+    {
+     "cast": "me:Worldsoul's Rage",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield",
+      "me:Evolving Wilds": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": true
+      },
+      "me:Evolving Wilds": {
+       "tapped": true
+      }
+     }
+    },
+    {
+     "count": {
+      "op:life": 38
+     }
+    }
+   ]
+  },
+  {
+   "card": "Worldsoul's Rage",
+   "variation": "T3 up to X land cards: no more than X",
+   "text": "X = 1: one of the two lands only",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "graveyard": "me:Evolving Wilds"
+    },
+    {
+     "pilot": {
+      "me": {
+       "pickCard": "Command Tower"
+      }
+     }
+    },
+    {
+     "cast": "me:Worldsoul's Rage",
+     "x": 1,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:Command Tower": 1,
+      "me:Evolving Wilds": 0,
+      "op:life": 39
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dread Tiller",
+   "variation": "a land card from your hand or graveyard onto the battlefield tapped",
+   "text": "a creature with a -1/-1 counter dies: a land from the graveyard enters tapped",
+   "steps": [
+    {
+     "put": "me:Dread Tiller"
+    },
+    {
+     "graveyard": "me:Evolving Wilds"
+    },
+    {
+     "fire": "me:Dread Tiller",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Evolving Wilds": {
+       "tapped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bonny Pall, Clearcutter",
+   "variation": "a land card from your hand or graveyard onto the battlefield tapped",
+   "text": "whenever you attack: draw, then a land from the hand enters (untapped)",
+   "steps": [
+    {
+     "put": "me:Bonny Pall, Clearcutter"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "fire": "me:Bonny Pall, Clearcutter",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": false
+      }
+     }
+    }
+   ]
   }
  ]
 }

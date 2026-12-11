@@ -335,6 +335,12 @@ function classify(e, rd, w0, at, def, a) {
       if (n == null && !(/\bfor each\b[^.]*\bthey control\b/.test(w) && e.n && e.n.kind === 'count' && e.n.of)) return unread(w);
       return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: null }, anyOf: [{ sub: [cap] }, { colors: [C] }], nPer: n == null && e.n && e.n.kind === 'count' && e.n.of ? Object.assign({}, e.n.of, { text: undefined, controller: null }) : null });
     } }
+  // T3: "any number of artifacts, enchantments, and/or tokens" (Lich-Knights' Conquest): a permanent of any of those kinds
+  // (`anyOf`; a token is any token permanent)
+  { const lm = /^((?:[a-z]+s, )+)(?:and\/or|or|and) ([a-z]+s)$/.exec(rest);
+    const K = { artifacts: { types: ['artifact'] }, enchantments: { types: ['enchantment'] }, creatures: { types: ['creature'] }, lands: { types: ['land'] }, planeswalkers: { types: ['planeswalker'] }, tokens: { token: true } };
+    const ws = lm ? lm[1].split(/,\s*/).filter(Boolean).concat([lm[2]]) : null;
+    if (ws && ws.length >= 3 && ws.every(x => K[x]) && (!f0 || !f0.text || /sacrific|,/.test(lc(f0.text)) || !f0.types)) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: ws.map(x => K[x]) }); }
   // the filter: the data's object when it says what kind, else the noun
   let f;
   const fromNoun = nounFilter(rest);

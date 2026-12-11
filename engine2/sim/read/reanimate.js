@@ -177,7 +177,7 @@ function fromOf(s, e) {
 function objectOf(rd, o) {
   let m;
   if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
-  if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
+  if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
   if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }
@@ -345,6 +345,14 @@ function classify(e, rd, w, at, def, a) {
       const xw = lc(x.text) + ' ' + lc(x.condition && x.condition.text);
       if (/\bwould leave the battlefield\b/.test(xw) || /^exile it instead of putting it anywhere else\b/.test(lc(x.text))) x.rdBy = 'reanimate';
     }
+  }
+  // T5 (Teferi's Time Twist): "Return that card to the battlefield … If it enters as a creature, it enters with an additional
+  // +1/+1 counter on it." — the branch after it is this return's (effects.js putBack0: rd.creatureCounters, only a creature)
+  if (rd.to === 'battlefield' && a && Array.isArray(a.effects)) {
+    const x = a.effects[a.effects.indexOf(e) + 1], sub = x && x.op === 'branch' && x.sub && x.sub.length === 1 ? x.sub[0] : null;
+    const cm = sub && sub.op === 'put_counter' && x.condition && /^if it enters as a creature$/i.test(String(x.condition.text || '').trim())
+      && /^if it enters as a creature, it enters with (a|an|one|two|three) (?:additional )?(\+1\/\+1) counters? on it\.?$/i.exec(String(x.text || '').trim());
+    if (cm) { rd.creatureCounters = { [cm[2]]: { a: 1, an: 1, one: 1, two: 2, three: 3 }[cm[1].toLowerCase()] }; x.rdBy = 'reanimate'; }
   }
   // "…to the battlefield. Put a +1/+1 counter on each of those creatures." (Smile at Death): the put_counter after it lands on
   // what this returned, after it entered (not "enters with")

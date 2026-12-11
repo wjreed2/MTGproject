@@ -1814,6 +1814,12 @@ function makePilot(options) {
     chooseExileFromHand(g, cands, n) {
       return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
     },
+    /** T10 forage (701.61a) when both ways are open: 'exile' (three graveyard cards) unless the graveyard holds a card worth
+     * keeping there (flashback, a graveyard ability) among its three least worth, then 'food'. */
+    chooseForage(g, foods, src) {
+      const three = this.chooseExileFromGraveyard(g, g.you.graveyard.slice(), 3);
+      return three.some(o => o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length) ? 'food' : 'exile';
+    },
     chooseExileFromGraveyard(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
@@ -2556,6 +2562,17 @@ function makePilot(options) {
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
       return [];
+    },
+    /** T6: "You may repeat this process any number of times" (Ad Nauseam): once more while there is a card to take and life to spare. */
+    chooseRepeat(g, ctx) { return g.you.library.length > 0 && g.you.life > 12 && g.you.hand.length < 12; },
+    /**
+     * T6: Reckless Endeavor's two d12: true = a is the damage to each creature (b the Treasures), false = the other way. The
+     * creatures each order kills (the opponents' worth 3 each, yours -3 each, by power + toughness when it is close) plus the Treasures.
+     */
+    chooseEndeavor(g, ctx, a, b) {
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
+      const worth = (d, k) => all.reduce((s, [h, o]) => { const ch = h.chars(o); if (ch.toughness - (o.damage || 0) > d || h.hasKw(o, 'indestructible')) return s; return s + (h === g ? -1 : 1) * (3 + (ch.power + ch.toughness) / 10); }, 0) + k;
+      return worth(a, b) >= worth(b, a);
     },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;

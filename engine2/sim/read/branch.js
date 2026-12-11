@@ -58,6 +58,9 @@ const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z
 
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
+  // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
+  // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
+  [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   [/^(?:you may|may )|^may$/, () => ({ k: 'may' })],
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
@@ -224,6 +227,7 @@ const READ = [
   [/an opponent is the monarch/, () => ({ k: 'monarch', who: 'opp' })],
   [/you'?re the monarch|you are the monarch/, () => ({ k: 'monarch', who: 'you' })],
   [/city'?s blessing/, (m, t) => ({ k: 'blessing', neg: /^unless\b/.test(t) })],
+  [/^(?:if|as long as|unless) you have an enduring story$/, (m, t) => ({ k: 'story', neg: /^unless\b/.test(t) })],   // T10 storied (Game#storyCheck)
   [/^(?:if |as long as )?you have a full party$/, () => ({ k: 'party' })],
   [/^(?:if|as long as) you'?ve completed a dungeon$/, () => ({ k: 'dungeon' })],
   [/^if you haven'?t completed (lost mine of phandelver|tomb of annihilation|dungeon of the mad mage|undercity)$/, m => ({ k: 'dungeon', name: m[1], neg: true })],   // P26f (Acererak)
@@ -439,6 +443,9 @@ const READ_TAIL = [
   [/^unless (target opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice or pays (\w+) life$/, m => (num(m[4]) == null ? null : { k: 'other_sac', who: m[1], n: num(m[2]), what: m[3], life: num(m[4]) })],
   // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
   [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],
+  // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
+  // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
+  [/^if excess damage was dealt to a permanent this way$/, () => ({ k: 'excess_way' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
@@ -471,6 +478,7 @@ const READ_TAIL = [
   // this creature's toughness" (Sharp-Eyed Rookie)
   [/^if that creature'?s power is greater than this creature'?s$/, () => ({ k: 'pt_vs', stats: ['power'] })],
   [/^if (?:that creature|it) has greater power or toughness than (?:this creature|[a-z][a-z' ,-]*)$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
+  [/^if that creature has greater power than this creature$/, () => ({ k: 'pt_vs', stats: ['power'] })],   // T6: Conformer Shuriken (that creature: the tap's target)
   [/^if its power is greater than this creature'?s power or its toughness is greater than this creature'?s toughness$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
   // the object's P/T as it last existed: "if its power was 2 or greater" (Deathknell Berserker), "if its toughness was less
   // than 1" (Massacre Girl), "if that creature had power 2 or less" (Driftgloom Coyote), "if that creature is 1/1" (Sigil Captain)

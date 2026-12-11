@@ -194,6 +194,11 @@ function readAll(e, text, def) {
     const m = /^(.*?\bchoose (?:one|two|one or both|one or more|up to one)\s*—)\s*(.+)$/is.exec(et);
     if (m) { const parts = m[2].split(/\s+(?:—|\/)\s+/).map(s => s.trim()).filter(Boolean); if (parts.length === n) { ws = parts; head = m[1]; } }
   }
+  // T3: "Search your library for a creature card, reveal it, put it into your hand or graveyard, then shuffle" (Dina's Guidance)
+  // filed as two modes, each the whole search: not modal (no "choose"); one search whose found card goes where its searcher
+  // chooses, after it is found (read/search_library.js to 'choice'; OPS.modal runs the first option only)
+  if (!ws && n === 2 && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
+    && /\bput (?:it|that card) into your hand or (?:into your )?graveyard\b/i.test(et || text) && !/\bchoose\b/i.test(et || text)) return { form: 'by', by: 'search_library', first: true, modes: null };
   // POOLB endure (701.63): "<it> endures N" = put N +1/+1 counters on it or create an N/N white Spirit token, chosen as it
   // resolves by its controller (608.2d): the data's two options, one a +1/+1 put_counter and one a white Spirit token
   if (!ws && n === 2 && /\bendures? (?:\d+|x)\b/i.test(et || text) && !/\bendures? (?:\d+|x)\b[^.]*\bendures?\b/i.test(et || text)) {

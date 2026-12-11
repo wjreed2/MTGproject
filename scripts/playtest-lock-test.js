@@ -50,7 +50,9 @@ console.log('card lock');
     check('D9: a draw amount nothing counts is words:quantity (The Master of Lake-town)', ug(dr('for each graveyard with seven or more cards in it')) === 'draw amount: for each graveyard with seven or more cards in it' && L.partsOf(dr('for each graveyard with seven or more cards in it')).has('words:quantity'), ug(dr('for each graveyard with seven or more cards in it')));
     check('D9: a counted draw amount is not', ug(dr('for each creature you control')) === '' && ug(dr('equal to the number of cards in your hand')) === '');
     const tk = w => ({ name: 'N', isPermanent: true, types: new Set(['planeswalker']), keywords: new Map(), abilities: [{ kind: 'activated', cost: { other: '+1' }, text: '+1: Create an X/X green Horror creature token, where X is ' + w + '.', effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Horror', types: 'creature', pt: 'X/X', colors: ['G'] }, text: 'Create an X/X green Horror creature token, where X is ' + w + '.' }] }] });
-    check('D9: an X/X token whose X nothing counts is words:quantity (Nissa, Ascended Animist)', /^token X\/X: X not read: nissa's loyalty$/.test(ug(tk("nissa's loyalty"))), ug(tk("nissa's loyalty")));
+    check('D9: an X/X token whose X nothing counts is words:quantity (Mask of the Schemer\'s wording; T6: Quartzwood Crasher\'s "those creatures dealt" is read now)', /^token X\/X: X not read: the amount of damage it dealt to that player$/.test(ug(tk('the amount of damage it dealt to that player'))), ug(tk('the amount of damage it dealt to that player')));
+    check('T6: Quartzwood Crasher\'s X, the damage those creatures dealt to that player, is the event\'s own amount (read)', ug(tk('the amount of damage those creatures dealt to that player')) === '', ug(tk('the amount of damage those creatures dealt to that player')));
+    check("D9: …a named planeswalker's loyalty is counted (T6: Nissa, Ascended Animist)", ug(tk("nissa's loyalty")) === '', ug(tk("nissa's loyalty")));
     check('D9: …a counted X is not', ug(tk('the number of creatures you control')) === '');
     const cr = text => ({ name: 'C', isPermanent: true, types: new Set(['artifact', 'creature']), keywords: new Map(), abilities: [{ kind: 'static', text: 'This spell costs {1} less to cast for each creature in your party.', effects: [{ op: 'cost_reduction', n: { kind: 'count', of: { controller: 'you', sub: ['Cleric', 'Rogue', 'Warrior', 'Wizard'], text } }, text: 'This spell costs {1} less to cast for each creature in your party.' }] }] });
     check('D9: a cost reduction count whose filter words name no subtype is words:quantity (Sea Gate Colossus)', /^filter: party/.test(ug(cr('party — up to one each of Cleric, Rogue, Warrior, and Wizard'))), ug(cr('party — up to one each of Cleric, Rogue, Warrior, and Wizard')));
@@ -140,10 +142,10 @@ console.log('card lock');
     check('D12: …a spell restriction no reader holds ("Spells can\'t be copied this turn.") is words:restriction', L.partsOf(sp("Spells can't be copied this turn.")).has('words:restriction'));
     const perm = Object.assign(sp("Damage can't be prevented."), { isPermanent: true, types: new Set(['enchantment']) });
     check('D12: …the same words on a permanent are not asked', !L.useGaps(perm).some(u => /with no form/.test(u.reason))); }
-  // D5: a legendary instant / sorcery (205.4e, not checked by Game#castable) is words:rule:legendary_spell
+  // D5: a legendary instant / sorcery (205.4e, checked by Game#castable since T3) is rule:legendary_spell
   { const sp = (sup, type) => ({ name: 'L', supertypes: new Set(sup), types: new Set([type]), keywords: new Map(), abilities: [] });
-    check('D5: a legendary sorcery is words:rule:legendary_spell', L.partsOf(sp(['legendary'], 'sorcery')).has('words:rule:legendary_spell'));
-    check('D5: …a legendary instant too; a plain sorcery and a legendary creature not', L.partsOf(sp(['legendary'], 'instant')).has('words:rule:legendary_spell') && !L.partsOf(sp([], 'sorcery')).has('words:rule:legendary_spell') && !L.partsOf(sp(['legendary'], 'creature')).has('words:rule:legendary_spell')); }
+    check('D5: a legendary sorcery is rule:legendary_spell', L.partsOf(sp(['legendary'], 'sorcery')).has('rule:legendary_spell'));
+    check('D5: …a legendary instant too; a plain sorcery and a legendary creature not', L.partsOf(sp(['legendary'], 'instant')).has('rule:legendary_spell') && !L.partsOf(sp([], 'sorcery')).has('rule:legendary_spell') && !L.partsOf(sp(['legendary'], 'creature')).has('rule:legendary_spell')); }
   // D6: the damage head reader reads "an artifact creature" as both types (Sharding Sphinx), "an artifact or creature" as either
   { const TD = require('../engine2/sim/read/trigger_damage'), sim = require('../engine2/sim');
     const g = new sim.Game({ unique: [], cards: [], defs: [] }, { opponents: 'silent', pilot: sim.makePilot({}), rng: sim.mulberry32(1) });

@@ -22,7 +22,7 @@ const { runTable } = require('./sim-part-p26-run');
 const tablePath = (() => { const P = require('path'), fs = require('fs'), a = process.argv[2]; const tries = [P.resolve(a), P.resolve(__dirname, '..', a), P.resolve(__dirname, a), P.resolve(__dirname, a.replace(/^(\.\/)?scripts\//, ''))]; return tries.find(f => fs.existsSync(f)) || tries[0]; })();
 const table = require(tablePath);
 const sim = require('../engine2/sim');
-const fx = require('./fixtures/parts/keyword-k5-cards.json').cards;
+const fx = (() => { const base = require('./fixtures/parts/keyword-k5-cards.json').cards; if (!table.cards || /keyword-k5-cards/.test(table.cards)) return base; const more = require(require('path').resolve(__dirname, table.cards)).cards; return more.concat(base.filter(x => !more.some(c => c.name === x.name))); })();   // T10: a table's own card rows
 const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); const ds = sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique; return ds.find(d => d.name === name); };
 const extra = new Proxy({}, { get: (_, k) => {
   const [kind, a, b, c, d] = String(k).split(':');
@@ -40,7 +40,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'canact') return x => {
     const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'not on the battlefield' };
     for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
-    const can = !!g.activatable(o, o.def.activated[0]); g.you.pool.length = 0;
+    const can = !!g.activatable(o, o.def.activated[+d || 0]); g.you.pool.length = 0;   // (T10: ':<k>' the k-th ability)
     return { ok: c === 'yes' ? can : !can, det: can };
   };
   if (kind === 'manaok') return x => { const { g, o } = x.bfRef(a + ':' + b); const can = !!o && !o.tapped && (g.sources ? g.sources().some(s => s.obj === o || s === o || s.o === o) : true); return { ok: c === 'yes' ? can : !can, det: can }; };
@@ -95,6 +95,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   // run "goad:<seat>:<Card>:<by seat>" the creature is goaded by that player (701.15)
   if (kind === 'goad') return x => { const { o } = x.bfRef(a + ':' + b); o.goad = { by: x.G(c), forever: true }; };
   if (kind === 'monarch') return x => { for (const g of x.t.games) g.you.monarch = false; x.G(a).you.monarch = true; };   // run "monarch:<seat>"
+  // run "manapay:<seat>:<Card>:<k>"  pay the cost of its k-th mana ability beyond {T} (Game#manaExtra; T10: '{T}, Forage: Add …')
+  if (kind === 'manapay') return x => { const { g, o } = x.bfRef(a + ':' + b); const pay = o && g.manaExtra(o, null, o.def.manaAbilities[+c || 0]); if (typeof pay === 'function') pay(); x.settle(); };
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
   return undefined;
 } });

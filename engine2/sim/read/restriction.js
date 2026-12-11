@@ -601,6 +601,9 @@ function read(e, a, def, where) {
   // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
   if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && require('./sacrifice_forced').protectLine(e.text || at, def)) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }
   if (rd.unread === '') rd.unread = '(no words)';
+  // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
+  // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
+  if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   return (e.rd = rd);
 }
 

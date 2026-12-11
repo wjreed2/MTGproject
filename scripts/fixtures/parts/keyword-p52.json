@@ -23,6 +23,8 @@
   {"card": "Graceful Antelope", "kw": "landwalk", "want": {"walks": [{"name": "plainswalk", "sub": "plains"}]}},
   {"card": "Zombie Musher", "kw": "landwalk", "want": {"walks": [{"name": "snow landwalk", "sup": "snow"}]}},
   {"card": "Dryad Sophisticate", "kw": "landwalk", "want": {"walks": [{"name": "nonbasic landwalk", "nonbasic": true}]}},
+  {"card": "Ayumi, the Last Visitor", "kw": "landwalk", "want": {"walks": [{"name": "legendary landwalk", "sup": "legendary"}]}},
+  {"card": "Livonya Silone", "kw": "landwalk", "want": {"walks": [{"name": "legendary landwalk", "sup": "legendary"}]}},
   {"card": "Hazezon, Shaper of Sand", "kw": "landwalk", "want": {"walks": [{"name": "desertwalk", "sub": "desert"}]}},
   {"card": "Shriekmaw", "kw": "fear", "want": {"n": 1}},
   {"card": "Dimir House Guard", "kw": "fear", "want": {"n": 1}},

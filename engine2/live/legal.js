@@ -723,6 +723,7 @@ function costPartWhy(g, obj, rec, rd) {
     if (p.k === 'gy_exile' && !p.x && g.you.graveyard.filter(o => o !== obj && (!p.kind || (p.kind === 'legendary' ? o.def.isLegendary : o.def.types.has(p.kind)))).length < n) return `${name}'s ability needs ${n} ${p.kind ? p.kind + ' ' : ''}card${s} in your graveyard to exile`;
     if (p.k === 'discard_kind' && g.you.hand.filter(o => RA.cardWordsOk(p.words, o)).length < n) return `${name}'s ability needs ${n} ${p.words.length ? p.words.join(' or ') + ' ' : ''}card${s} in hand to discard`;
     if (p.k === 'gy_top' && !g.you.graveyard.some(o => o !== obj && (!p.kind || o.def.types.has(p.kind)))) return `${name}'s ability needs ${p.kind ? 'a ' + p.kind + ' card' : 'a card'} in your graveyard to exile`;
+    if (p.k === 'kwact' && !require('../sim/kwaction').can(g, p)) return `${name}'s ability needs ${p.act === 'forage' ? 'three cards in your graveyard or a Food to forage' : 'cards with total mana value ' + p.n + ' or more in your graveyard to collect evidence'}`;   // T10
     if (p.k === 'discard_random' && !g.you.hand.length) return `${name}'s ability needs a card in hand to discard`;
     if ((p.k === 'mill' || p.k === 'exile_top') && g.you.library.length < n) return `${name}'s ability needs ${n} card${s} in your library`;
     if (p.k === 'energy' && ((g.you.pcounters || {}).energy || 0) < n) return `you don't have ${n} energy to pay for ${name}'s ability`;

@@ -19,9 +19,11 @@
 //                          graveyard (or all cards of the filter)
 //            'hand'        cards from a hand: `whose` 'you' | 'target' | 'that' | 'each_opponent'; `chooser` 'you' (you
 //                          choose from a revealed hand) | 'owner' (its owner chooses: "exile a card from your hand");
-//                          `imprint` an imprint (the card is remembered as src.imprinted); `n`; `anyNumber`
+//                          `imprint` an imprint (the card is remembered as src.imprinted); `n`; `anyNumber`; `all` ("exile all
+//                          cards from that player's hand", T6: every one of them, not one)
 //            'library'     cards from the top of a library: `whose` 'you' | 'target' | 'that' | 'each_player' |
-//                          'each_opponent'; the amount is e.n; `untilNonland` "until you/they exile a nonland card", `look`
+//                          'each_opponent'; the amount is e.n; `untilNonland` "until you/they exile a nonland card", `untilMv`
+//                          (T6) "until that player has exiled cards with total mana value N or greater", `look`
 //                          K with `pick` 1 ("look at the top K, exile one of them": the rest to the bottom)
 //            'self_spell'  this instant or sorcery, from the stack, as it resolves ("Exile Mizzix's Mastery.")
 //            'spell'       target spell(s) on the stack (counter_spell exiles them)
@@ -79,7 +81,8 @@ function cardFacts(def) {
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
     // exiled card's card types": Myr Welder, Mirror Golem)
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b/.test(dt) || !!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b|\bof any of the exiled cards' colou?rs\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
   };
@@ -213,7 +216,9 @@ function classify(e, rd, w, at, def, a) {
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
     const all = /^(?:then )?(?:you may )?exile all cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
-    return set('library', { all, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null });
+    // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
+    const um = /\buntil that player has exiled cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
+    return set('library', Object.assign({ all, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
   }
 
   // a hand
@@ -225,7 +230,7 @@ function classify(e, rd, w, at, def, a) {
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
-    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text, whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
+    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text, whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
   }
 
   // a graveyard (not a target card)
@@ -252,6 +257,11 @@ function classify(e, rd, w, at, def, a) {
   // "Target opponent exiles a creature they control" / "each opponent exiles …": that player chooses which (an edict)
   { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(w);
     if (m) return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : /^target/.test(m[1]) ? 'target' : 'that', n: num(m[2]) || 1 }); }
+  // T6: "Each opponent exiles a creature with the greatest power among creatures that player controls" (Olórin's Searing Light):
+  // the same edict, each opponent choosing among their own creatures of greatest power (filed before as one target permanent)
+  // (the data keeps only the qualifier as the effect's text, the sentence on the card)
+  if (who === 'each_opponent' && (f.types || []).join() === 'creature' && /^(?:each opponent exiles a creature )?with the greatest power among creatures that player controls$/.test(w)
+    && /\beach opponent exiles a creature with the greatest power among creatures that player controls\b/.test(lc(def && def.text))) return set('edict', { whose: 'each_opponent', n: 1, greatest: 'power' });
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;

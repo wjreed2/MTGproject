@@ -1176,17 +1176,6 @@
    "unreadOk": true
   },
   {
-   "card": "Shifting Woodland",
-   "variation": "becomes a copy of a permanent card in your graveyard (a tail)",
-   "text": "delirium",
-   "steps": [
-    {
-     "put": "me:Shifting Woodland"
-    }
-   ],
-   "unreadOk": true
-  },
-  {
    "card": "Chameleon, Master of Disguise",
    "variation": "T2 except: its name (his name is ...)",
    "text": "You may have Chameleon enter as a copy of a creature you control, except his name is Chameleon, Master of Disguise.",
@@ -1378,6 +1367,435 @@
       "type:me:Serra Angel:artifact": "type:me:Serra Angel:artifact",
       "type:me:Serra Angel:creature": "type:me:Serra Angel:creature",
       "kw:me:Serra Angel:myriad": "kw:me:Serra Angel:myriad"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thespian's Stage",
+   "variation": "T11 becomes a copy: the ability's own words (no effect text), a target land of any player, for good, except it has this ability",
+   "text": "{2}",
+   "steps": [
+    {
+     "put": "me:Thespian's Stage"
+    },
+    {
+     "put": "op:Ancient Tomb"
+    },
+    {
+     "activate": "me:Thespian's Stage",
+     "aim": "op:Ancient Tomb"
+    },
+    {
+     "count": {
+      "me:Ancient Tomb": 1,
+      "me:Thespian's Stage": 0,
+      "op:Ancient Tomb": 1
+     }
+    },
+    {
+     "expect": {
+      "act:me:Ancient Tomb:1": "act:me:Ancient Tomb:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shifting Woodland",
+   "variation": "T11 becomes a copy of a permanent card in your graveyard until end of turn",
+   "text": "Delirium",
+   "steps": [
+    {
+     "put": "me:Shifting Woodland"
+    },
+    {
+     "graveyard": [
+      "me:Colossal Dreadmaw",
+      "me:Sol Ring",
+      "me:Ancient Tomb",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Shifting Woodland",
+     "aim": "me:Colossal Dreadmaw"
+    },
+    {
+     "count": {
+      "me:Colossal Dreadmaw": 1,
+      "me:Shifting Woodland": 0
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Colossal Dreadmaw:6/6": "pt:me:Colossal Dreadmaw:6/6",
+      "kw:me:Colossal Dreadmaw:trample": "kw:me:Colossal Dreadmaw:trample"
+     }
+    },
+    {
+     "count": {
+      "me:graveyard": 4
+     }
+    }
+   ]
+  },
+  {
+   "card": "Likeness Looter",
+   "variation": "T11 becomes a copy of a creature card in your graveyard with mana value X, except it has flying and this ability",
+   "text": "{X}",
+   "steps": [
+    {
+     "put": "me:Likeness Looter"
+    },
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Likeness Looter",
+     "k": 1,
+     "x": 5,
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "me:Likeness Looter": 0
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Serra Angel:4/4": "pt:me:Serra Angel:4/4",
+      "kw:me:Serra Angel:flying": "kw:me:Serra Angel:flying",
+      "act:me:Serra Angel:1": "act:me:Serra Angel:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lazav, the Multifarious",
+   "variation": "T11 becomes a copy of a creature card in your graveyard with mana value X, except its name, legendary, this ability",
+   "text": "{X}",
+   "steps": [
+    {
+     "put": "me:Lazav, the Multifarious"
+    },
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Lazav, the Multifarious",
+     "x": 5,
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Lazav, the Multifarious": 1,
+      "me:Serra Angel": 0
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Lazav, the Multifarious:4/4": "pt:me:Lazav, the Multifarious:4/4",
+      "kw:me:Lazav, the Multifarious:flying": "kw:me:Lazav, the Multifarious:flying",
+      "legendary:me:Lazav, the Multifarious": "legendary:me:Lazav, the Multifarious",
+      "act:me:Lazav, the Multifarious:1": "act:me:Lazav, the Multifarious:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sarkhan, Soul Aflame",
+   "variation": "T11 may become a copy of it (the trigger's creature) until end of turn, except its name is ~ and it's legendary",
+   "text": "Dragon",
+   "steps": [
+    {
+     "put": "me:Sarkhan, Soul Aflame"
+    },
+    {
+     "put": "me:Shivan Dragon"
+    },
+    {
+     "count": {
+      "me:Sarkhan, Soul Aflame": 1,
+      "me:Shivan Dragon": 1
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Sarkhan, Soul Aflame:5/5": "pt:me:Sarkhan, Soul Aflame:5/5",
+      "kw:me:Sarkhan, Soul Aflame:flying": "kw:me:Sarkhan, Soul Aflame:flying",
+      "legendary:me:Sarkhan, Soul Aflame": "legendary:me:Sarkhan, Soul Aflame"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sarkhan, Soul Aflame",
+   "variation": "T11 may become a copy of it: the person declines",
+   "text": "Dragon",
+   "human": "me",
+   "answers": {
+    "may": false
+   },
+   "steps": [
+    {
+     "put": "me:Sarkhan, Soul Aflame"
+    },
+    {
+     "put": "me:Shivan Dragon"
+    },
+    {
+     "askedAny": true
+    },
+    {
+     "expect": {
+      "pt:me:Sarkhan, Soul Aflame:2/4": "pt:me:Sarkhan, Soul Aflame:2/4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gogo, Mysterious Mime",
+   "variation": "T11 the card's name as the subject: may become a copy of another target creature you control until end of turn, except its name (the '+2/+0 to both' sentence is pump's, unread)",
+   "text": "combat",
+   "steps": [
+    {
+     "put": "me:Gogo, Mysterious Mime"
+    },
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "fire": "me:Gogo, Mysterious Mime",
+     "aim": "me:Colossal Dreadmaw"
+    },
+    {
+     "count": {
+      "me:Gogo, Mysterious Mime": 1,
+      "me:Colossal Dreadmaw": 1
+     }
+    },
+    {
+     "count": {
+      "me:Gogo, Mysterious Mime": 1
+     }
+    },
+    {
+     "expect": {
+      "kw:me:Gogo, Mysterious Mime:trample": "kw:me:Gogo, Mysterious Mime:trample"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gogo, Mysterious Mime",
+   "variation": "T11 WHO: 'you control': another player's creature is no legal target (three seats)",
+   "text": "combat",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Gogo, Mysterious Mime"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "fire": "me:Gogo, Mysterious Mime",
+     "aim": "op:Colossal Dreadmaw"
+    },
+    {
+     "count": {
+      "me:Gogo, Mysterious Mime": 1,
+      "me:Colossal Dreadmaw": 0,
+      "op:Colossal Dreadmaw": 1,
+      "me:Serra Angel": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Irma, Part-Time Mutant",
+   "variation": "T11 the card's name as the subject: up to one other target creature you control, except her name and this ability; then a counter",
+   "text": "combat",
+   "steps": [
+    {
+     "put": "me:Irma, Part-Time Mutant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "fire": "me:Irma, Part-Time Mutant",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Irma, Part-Time Mutant": 1,
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Irma, Part-Time Mutant:5/5": "pt:me:Irma, Part-Time Mutant:5/5",
+      "kw:me:Irma, Part-Time Mutant:flying": "kw:me:Irma, Part-Time Mutant:flying",
+      "trig:me:Irma, Part-Time Mutant:1": "trig:me:Irma, Part-Time Mutant:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Court of Vantress",
+   "variation": "T11 not the monarch: may become a copy of it (the effect's own up-to-one target), except it has this ability",
+   "text": "upkeep",
+   "steps": [
+    {
+     "put": "me:Court of Vantress"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "fire": "me:Court of Vantress",
+     "k": 1,
+     "aim": "me:Sol Ring"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 2,
+      "me:Court of Vantress": 0
+     }
+    },
+    {
+     "expect": {
+      "trig:me:Sol Ring:1": "trig:me:Sol Ring:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Mycosynth Gardens",
+   "variation": "T11 becomes a copy of target nontoken artifact you control with mana value X (the ability's sentence; the data's text is only the target)",
+   "text": "{X}",
+   "steps": [
+    {
+     "put": "me:The Mycosynth Gardens"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "activate": "me:The Mycosynth Gardens",
+     "x": 1,
+     "aim": "me:Sol Ring"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 2,
+      "me:The Mycosynth Gardens": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Mycosynth Gardens",
+   "variation": "T11 WHO: an opponent's artifact is no legal target",
+   "text": "{X}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:The Mycosynth Gardens"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "activate": "me:The Mycosynth Gardens",
+     "x": 1,
+     "aim": "op:Sol Ring"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 0,
+      "me:The Mycosynth Gardens": 1,
+      "op:Sol Ring": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nanogene Conversion",
+   "variation": "T11 choose target creature you control; each other creature (every player's) becomes a copy of it until end of turn, except it isn't legendary",
+   "text": "Choose",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op2:Sarkhan, Soul Aflame"
+    },
+    {
+     "cast": "me:Nanogene Conversion",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 2,
+      "op:Serra Angel": 1,
+      "op2:Serra Angel": 1,
+      "op:Colossal Dreadmaw": 0
+     }
+    },
+    {
+     "expect": {
+      "notLegendary:op2:Serra Angel": "notLegendary:op2:Serra Angel",
+      "kw:op:Serra Angel:flying": "kw:op:Serra Angel:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brudiclad, Telchor Engineer",
+   "variation": "T11 you may choose a token you control; each other token you control becomes a copy of it (for good; not other players' tokens)",
+   "text": "combat",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Brudiclad, Telchor Engineer"
+    },
+    {
+     "put": "me:Legion Warboss"
+    },
+    {
+     "fire": "me:Legion Warboss"
+    },
+    {
+     "put": "op:Legion Warboss"
+    },
+    {
+     "fire": "op:Legion Warboss"
+    },
+    {
+     "fire": "me:Brudiclad, Telchor Engineer",
+     "pickCard": "Goblin"
+    },
+    {
+     "count": {
+      "me:Goblin Token": 2,
+      "op:Goblin Token": 1
      }
     }
    ]
