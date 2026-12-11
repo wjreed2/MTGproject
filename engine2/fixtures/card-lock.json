@@ -789,7 +789,7 @@
      "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ],
     "Umbra Mystic": [
-     "the engine can't yet do: Auras attached to permanents you control have umbra armor."
+     "the deck check never saw this work: Auras attached to permanents you control have umbra armor."
     ]
    }
   },
@@ -3044,9 +3044,6 @@
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ],
-    "Shifting Sliver": [
-     "the engine can't yet do: Slivers can't be blocked except by Slivers."
-    ],
     "Titan of Littjara": [
      "the deck check never saw this work: If you do, discard a card.",
      "the deck check never saw this work: Whenever this creature enters or attacks, you may draw a card for each other creature you control that shares a creature type with it.",
@@ -3477,8 +3474,7 @@
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
     "Otherworldly Escort": [
-     "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn.",
-     "the engine can't yet do: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
+     "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
     ],
     "Prisoner's Dilemma": [
      "the deck check never saw this work: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
@@ -3689,9 +3685,6 @@
     "Immovable Rod": [
      "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
-    ],
-    "Midnight Pathlighter": [
-     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures."
     ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
@@ -4181,8 +4174,7 @@
      "the deck check never saw this work: If you do, untap it and it gains haste until end of turn."
     ],
     "Gomazoa": [
-     "the deck check never saw this work: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle.",
-     "the engine can't yet do: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."
+     "the deck check never saw this work: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."
     ],
     "Lash Out": [
      "the deck check never saw this work: Clash with an opponent.",

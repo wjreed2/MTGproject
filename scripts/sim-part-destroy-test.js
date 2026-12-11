@@ -172,6 +172,15 @@ function runRow(r) {
       const { g, o } = bfRef(st.leave); if (!o) { check(`${tag}${st.leave} is on the battlefield`, false); continue; }
       (o.home || g).move(o, st.to || 'graveyard'); settle();
     } else if (st.resolve) { t.running = false; t.run(); settle(); if (held) t.active = held; held = null;
+    } else if (st.dmg) {          // P13b: { "op:Hill Giant": "me" } it deals 1 damage to that player
+      for (const [k, seat] of Object.entries(st.dmg)) { const { o } = bfRef(k); G(seat).damageYou(st.n || 1, o, { damage: true }); } settle();
+    } else if (st.blocks) {       // P13b: [["op:Attacker", "me:Blocker"], ...] blockers declared (Game#dispatchBlocks)
+      const ag = t.active, pairs = [];
+      for (const [a, b] of st.blocks) { const A = bfRef(a).o, B = bfRef(b).o; A.attacking = true; A.tapped = true; B.blocking = ag.turnKey; pairs.push({ att: A, b: B, dg: B.home || split(b).g }); }
+      if (!ag.combat) ag.combat = { declared: pairs.map(p => p.att), attackers: pairs.map(p => p.att), blocked: new Set(pairs.map(p => p.att)) };
+      ag.dispatchBlocks({ ag, pairs }); settle();
+    } else if (st.endCombat) {    // P13b: end of combat (511): the delayed "at end of combat" triggers of this combat
+      const g = t.active; if (g.afterCombat.length) g.runAt(g.afterCombat); g.combat = null; for (const h of t.games) for (const o of h.bf) { o.attacking = false; o.blocking = null; } settle();
     } else if (st.regen) { const { o } = bfRef(st.regen); o.regen = { key: t.turnId(), n: 1 };
     } else if (st.shield) { const { g, o } = bfRef(st.shield); (o.home || g).addCounter(o, 'shield', 1);
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }

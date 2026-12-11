@@ -1111,7 +1111,7 @@ class Game {
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
-    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = obj.dmgTo = obj.blkWith = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
       this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
@@ -2876,6 +2876,8 @@ class Game {
     this.sba();
   }
   /** A trigger is about to go on the stack: check "only once each turn" and its "if" clause. Returns its context, or null. */
+  /** D1b (DET2): the trigger's own "if" condition the engine asks as it triggers and resolves (603.4), or null when a head reader read it. */
+  trigCond(rec) { return TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition; }
   _triggerCtx(q) {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
@@ -3243,6 +3245,8 @@ class Game {
     }
     // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
     if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
+    // P13b: "a creature that dealt damage to you this turn" (Spear of Heliod): any damage to a player, this turn
+    if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
   /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */
@@ -3321,6 +3325,9 @@ class Game {
   dispatchBlocks(info) {
     if (!info || !info.pairs.length) return;
     if (info.ag.combat) info.ag.combat.blockPairs = info.pairs;
+    // P13b: who blocked whom this turn, on each creature ("blocked or was blocked by …", filter.js)
+    { const k = this.table ? this.table.turnId() : this.turnKey; const add = (a, b) => { if (!a.blkWith || a.blkWith.key !== k) a.blkWith = { key: k, set: new Set() }; a.blkWith.set.add(b); };
+      for (const p of info.pairs) if (p.att && p.b) { add(p.att, p.b); add(p.b, p.att); } }
     for (const h of this.table ? this.table.games : [this]) if (!h.eliminated && !h.over) h._blockTriggers(info);
   }
   _blockTriggers(info) {
@@ -6674,6 +6681,7 @@ class Game {
   /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
   /** The power a creature crews with: its power (not below 0), plus "crews Vehicles as though its power were N greater" (read/pump.js rd.crewBonus). */
   crewPower(o) {
+    if (this.hasKw(o, 'cant_crew')) return 0;                                            // P54g: it can't crew (Game#crew refuses it)
     let n = Math.max(0, RS.rdr(o.def).crewByToughness && !o.neutered ? this.chars(o).toughness : this.chars(o).power);   // Giant Ox
     for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'pump' && !o.neutered) { const rd = PUMP.of(e, rec.a.text); if (rd.crewBonus) n += rd.crewBonus; }
     return n;
@@ -6685,6 +6693,7 @@ class Game {
     // turn" (read/keyword.js rdKw.crew.once); the crewers are untapped creatures you control, summoning sick or not (702.122a)
     const rk = RKW.kw(vehicle.def, 'crew');
     if (!need || vehicle.zone !== 'battlefield' || (rk && rk.once && vehicle.crewActKey === this.turnKey)) return false;
+    if (crewers.some(o => this.hasKw(o, 'cant_crew'))) return false;                  // P54g: "can't ... crew Vehicles" (Revoke Privileges)
     if (!crewers.length || crewers.some(o => o.tapped || !this.isCreature(o) || (o.home || this) !== this) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
     for (const o of crewers) o.tapped = true;
     this.tappedNow(crewers);
@@ -6729,6 +6738,7 @@ class Game {
     if (h.bf.some(x => !x.neutered && !x.faceDown && (n => n && obj.def.subLc.includes(n.sub) && !(n.nonHuman && obj.def.subLc.includes('human')))(RS.rdr(x.def).noTransform))) return false;
     if (obj.flipped) return false;                                // a flip card has one face: nothing to turn to (712.1)
     if (obj.transformLock) return false;                          // 701.28: it can't transform (an effect says so)
+    if (this.hasKw(obj, 'cant_transform')) return false;          // P54g: "can't attack, block, or transform" (Bound by Moonsilver)
     const shaped = LAY.lift(this, obj);                           // its real face turns; the effects on it go on applying (712.8)
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
@@ -7093,6 +7103,7 @@ class Game {
       this.note(`    (only one creature may attack: ${this.table.locked(this, 'one_attacker')[0].o.def.name})`);
     }
     if (this.table) attackers = this.fixAttackTargets(this.forceGoaded(attackers));
+    if (this.table) attackers = this.table.capAttackers(this, attackers);     // P54g: "no more than N creatures can attack [you]"
     attackers = this.pruneAttackers(attackers);                                // P44d: "can't attack alone" … (508.1c)
     if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);
     if (attackers.length) {

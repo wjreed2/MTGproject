@@ -119,6 +119,27 @@
   {"v": "blim max_n other", "card": "Ironhoof Ox", "src": "self", "how": "maxn"},
   {"v": "blim max_n other", "card": "Safewright Cavalry", "src": "self", "how": "maxn"},
   {"v": "blim max_n other", "card": "Alpha Authority", "att": "Hill Giant", "src": "aura", "how": "maxn"},
-  {"v": "blim max_n other", "card": "Rope", "att": "Hill Giant", "src": "equip", "how": "maxn"}
+  {"v": "blim max_n other", "card": "Rope", "att": "Hill Giant", "src": "equip", "how": "maxn"},
+  {"v": "blocked_only_by only", "card": "Prowling Nightstalker", "src": "self", "how": "onlyby", "blk": ["Llanowar Elves", "Drudge Skeletons"], "can": [false, true], "why": "except by black creatures"},
+  {"v": "blocked_only_by only", "card": "Departed Deckhand", "src": "self", "how": "onlyby", "blk": ["Llanowar Elves", "Spectral Sailor"], "can": [false, true], "why": "except by Spirits"},
+  {"v": "blocked_only_by only", "card": "Shifting Sliver", "att": "Muscle Sliver", "src": "static", "how": "onlyby", "blk": ["Llanowar Elves", "Muscle Sliver"], "can": [false, true], "why": "except by Slivers", "note": "Slivers: every Sliver, so seat 2's too", "all": true},
+  {"v": "blocked_only_by only", "card": "Serpent of Yawning Depths", "src": "self", "how": "onlyby", "blk": ["Llanowar Elves", "Giant Octopus"], "can": [false, true], "why": "except by Krakens or Leviathans or Octopuss"},
+  {"v": "blocked_only_by only", "card": "Midnight Pathlighter", "att": "Craw Wurm", "src": "static", "how": "onlyby", "blk": ["Llanowar Elves", "Isamaru, Hound of Konda"], "can": [false, true], "why": "except by legendary creatures"},
+  {"v": "blocked_only_by only", "card": "Seeker", "att": "Craw Wurm", "src": "aura", "how": "onlyby", "blk": ["Llanowar Elves", "Ornithopter", "Savannah Lions"], "can": [false, true, true], "why": "except by artifact creatures or white creatures"},
+  {"v": "blocked_only_by only", "card": "Tin Street Dodger", "src": "act", "how": "onlyby", "blk": ["Llanowar Elves", "Wall of Stone"], "can": [false, true], "why": "except by creatures with defender"},
+  {"v": "blocked_only_by only", "card": "Firefright Mage", "att": "Craw Wurm", "src": "act", "how": "onlyby", "hand": ["Island"], "blk": ["Llanowar Elves", "Ornithopter"], "can": [false, true], "why": "except by artifact creatures or red creatures"},
+  {"v": "blocked_only_by only", "card": "Departed Deckhand", "att": "Craw Wurm", "ab": 0, "src": "act", "how": "onlyby", "blk": ["Llanowar Elves", "Spectral Sailor"], "can": [false, true], "why": "except by Spirits", "note": "{3}{U}: another target creature"},
+  {"v": "blocked_only_by only", "card": "Dread Charge", "att": "Drudge Skeletons", "src": "spell", "how": "onlyby", "blk": ["Llanowar Elves", "Walking Corpse"], "can": [false, true], "why": "except by black creatures"},
+  {"v": "blocked_only_by no", "card": "Blazing Torch", "att": "Craw Wurm", "src": "equip", "how": "onlyby", "blk": ["Walking Corpse", "Llanowar Elves"], "can": [false, true], "why": "by Vampires or Zombies"},
+  {"v": "blocked_only_by no", "card": "Field of Reality", "att": "Craw Wurm", "src": "aura", "how": "onlyby", "blk": ["Spectral Sailor", "Llanowar Elves"], "can": [false, true], "why": "by Spirits"},
+  {"v": "blocked_only_by no", "card": "Wall Crawl", "att": "Giant Spider", "src": "static", "how": "onlyby", "blk": ["Wall of Stone", "Llanowar Elves"], "can": [false, true], "why": "by creatures with defender"},
+  {"v": "blocked_only_by no", "card": "Azure Fleet Admiral", "src": "self", "how": "onlyby", "monarch": true, "blk": ["Llanowar Elves"], "can": [false], "why": "by creatures the monarch controls", "note": "seat 1 is the monarch"},
+  {"v": "cant_attack cap", "card": "Crawlspace", "how": "cap", "n": 2, "atYou": true},
+  {"v": "cant_attack cap", "card": "Caverns of Despair", "how": "cap", "n": 2},
+  {"v": "cant_attack cap", "card": "Silent Arbiter", "how": "cap", "n": 1, "note": "one_attacker"},
+  {"v": "cant_attack_or_block crew", "card": "Revoke Privileges", "victim": "Llanowar Elves", "how": "crew", "what": "crew"},
+  {"v": "cant_attack_or_block crew", "card": "Intercessor's Arrest", "victim": "Llanowar Elves", "how": "crew", "what": "crew"},
+  {"v": "cant_attack_or_block crew", "card": "Bound in Gold", "victim": "Llanowar Elves", "how": "crew", "what": "crew"},
+  {"v": "cant_attack_or_block transform", "card": "Bound by Moonsilver", "victim": "Delver of Secrets", "how": "crew", "what": "transform"}
 ]
 }
