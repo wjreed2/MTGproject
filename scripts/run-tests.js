@@ -363,6 +363,7 @@ const TESTS = [
   "sim-part-ability_word-test.js",
   "sim-part-label_word-test.js",
   "sim-part-provoke-test.js",
+  "sim-part-triple-test.js",
   "sim-part-p47-test.js",
   "sim-part-trigger_becomes_target-test.js",
   "sim-part-trigger_draw-test.js",
