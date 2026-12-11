@@ -1239,7 +1239,8 @@ function ownTargets(g, e, ctx, opts) {
   const f = e.target && e.target.object;
   const who = e.target && e.target.who;
   const creatureOnly = !opts || opts.creatures !== false;
-  const pool = () => g.bf.filter(o => (!creatureOnly || g.isCreature(o)));
+  // an explicit list (f.among: 'those creatures', radiance's sharers) may hold other players' permanents: those, wherever they are
+  const pool = () => (f && f.among ? f.among.filter(o => o.zone === 'battlefield') : g.bf).filter(o => (!creatureOnly || (o.home || g).isCreature(o)));
   const untargeted = list => (ctx.announcing ? [] : list);
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
@@ -6041,7 +6042,7 @@ function bounceSpell(g, T, item) {
  */
 function tapPicks(g, e, ctx, rd, verb) {
   const f0 = (e.target && e.target.object) || {};
-  const f = Object.assign({}, rd.filter || f0, { controller: null, all: undefined, or_self: undefined });
+  const f = Object.assign({}, rd.filter || f0, { controller: null, all: undefined, or_self: undefined }, f0.among ? { among: f0.among, amongAt: f0.amongAt } : {});   // (an explicit list: 'those' / radiance)
   const T = g.table;
   const onBf = o => o && o.zone === 'battlefield';
   const others = () => (T ? g.foreignBf() : []);
@@ -9551,6 +9552,26 @@ function runList0(g, list, ctx) {
       const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;
       // What one effect deals is dealt at the same time: one damage event (Game#dmgBatch, damage-events.js).
       try { did = ctx.announcing || e.op === 'branch' || e.op === 'modal' ? !!fn(g, e, ctx) : !!g.dmgBatch(() => fn(g, e, ctx)); } finally { ctx.effText = t0; }
+      // Radiance (read/radiance.js e.rdRad): the same effect on every other object of its type that shares a colour with the
+      // target as it resolves, on every battlefield ("target creature and each other creature that shares a color with it")
+      if (e.rdRad && !ctx.announcing && fn) {
+        const tp = ((ctx.picked && ctx.picked.get(e)) || []).find(o => o && o.def && o.zone === 'battlefield');
+        const cols = tp ? (tp.def.colors || []) : [];
+        if (tp && cols.length) {
+          setThose(ctx, [tp]);
+          const pool = g.bf.concat(g.table ? g.foreignBf() : []);
+          const others = pool.filter(o => o !== tp && e.rdRad.types.some(t => F.matches(g, { types: [t] }, o, ctx.src)) && (o.def.colors || []).some(c => cols.includes(c)));
+          if (others.length) {
+            const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: e.rdRad.types, all: true, among: others } }) });
+            delete c.rd; delete c.rdRad;   // its own reading: the copy is not targeted (each reader reads it afresh)
+            for (const k of Object.keys(c)) if (k[0] === '_') delete c[k];   // and no handler's cache of the original (grant_ability _kwNow)
+            const t1 = ctx.effText; ctx.effText = e.text || ctx.parentText || t1;
+            const l1 = ctx.last, a1 = ctx.aimed; ctx.last = others.slice(); ctx.aimed = others.slice();   // a reading of 'it' (read/grant_keyword lastRef / anaphor) means these too
+            try { did = !!g.dmgBatch(() => fn(g, c, ctx)) || did; } finally { ctx.effText = t1; ctx.last = l1; ctx.aimed = a1; }
+            setThose(ctx, [tp].concat(others));
+          }
+        }
+      }
     }
     ctx.prevDid = did;
     if (e.op === 'reanimate' && !ctx.announcing) ctx.revived = did ? [].concat(ctx.last || []).filter(o => o && o.zone === 'battlefield') : [];

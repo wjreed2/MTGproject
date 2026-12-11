@@ -896,6 +896,8 @@ function keywordTriggers(def) {
   // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own always-on 'enters with a +1/+1 counter'
   // replacement (Carnival Hellsteed & co.: two counters) goes.
   if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
+  // Radiance (POOLA, read/radiance.js): the line's single-target effects act on each other object sharing a colour (e.rdRad).
+  if (kw.has('radiance')) require('./read/radiance').mark(def);
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
   for (const k of ['battle cry', 'mentor', 'training', 'myriad', 'living weapon']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));

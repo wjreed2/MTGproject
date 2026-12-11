@@ -25,7 +25,10 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   // printed "Jump-start" line, read by read/keyword.js.
   'seek out', 'seek', 'jump',
   // K8
-  'infusion', 'vivid', 'repartee', 'celebration', 'opus', 'kinship', 'flurry', 'cohort', 'addendum', 'pack tactics', 'fateful hour', 'valiant', 'renew'];
+  'infusion', 'vivid', 'repartee', 'celebration', 'opus', 'kinship', 'flurry', 'cohort', 'addendum', 'pack tactics', 'fateful hour', 'valiant', 'renew',
+  // POOLA: parley (reveal + 'for each nonland card revealed this way' + each player draws), radiance ('target X and each other X
+  // that shares a color with it'): no condition of their own; the lines' effects are read by their own readers
+  'parley', 'radiance'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
@@ -71,6 +74,7 @@ const SNW = /\bthe number of differently named lands you control\b/i;   // K5
 
 /** Is this one line under `word` read? null (read) or the words not read. */
 function lineUnread(def, word, line) {
+  if (word === 'radiance') return require('./radiance').unread(def);   // POOLA
   if (word === 'seek') return lineUnread(def, 'seek out', line);
   if (word === 'jump') {
     if (/^jump-start$/i.test(line)) return require('./keyword').kw(def, 'jump-start') ? null : 'jump-start unread';
