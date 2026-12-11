@@ -9,6 +9,7 @@ const { runTable } = require('./sim-part-p26-run');
 const table = require('./fixtures/parts/quantity-t6.json');
 const cards = require('./fixtures/parts/t6-cards.json').cards;
 const extra = {
+  payLife: (c, st) => { c.G(st.seat).pilot.chooseLifeToPay = () => st.n; },
   bless: (c, st) => { c.G(st.seat).you.blessing = true; },
   gain: (c, st) => { c.G(st.seat).gainLife(st.n); },
   oldTokens: (c, st) => { const g = c.G(st.seat); for (const o of g.bf) if (o.isToken) o.enteredTurn = g.turn - 1; },

@@ -1720,6 +1720,164 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Blood for the Blood God!",
+   "variation": "'creature that died this turn' filed as a count: three creatures of any player died: {3} less",
+   "text": "This spell costs {1} less to cast for each creature that died this turn.",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "leave": "me:Savannah Lions"
+    },
+    {
+     "leave": "op:Craw Wurm"
+    },
+    {
+     "leave": "op2:Hill Giant"
+    },
+    {
+     "expect": {
+      "costs {5}{B}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Blood for the Blood God!",
+      "generic": 5
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Blood for the Blood God!",
+   "variation": "none died: full cost",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "costs {8}{B}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Blood for the Blood God!",
+      "generic": 8
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood for the Blood God!",
+   "variation": "a creature that left for the hand did not die: no reduction",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "leave": "me:Savannah Lions",
+     "to": "hand"
+    },
+    {
+     "expect": {
+      "costs {8}{B}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Blood for the Blood God!",
+      "generic": 8
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Cellarspawn",
+   "variation": "'the difference': a Demon cast for {1} less (mana value 4, 3 spent): the target opponent loses 1; WHO: only that opponent",
+   "text": "Whenever you cast a spell, if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference.",
+   "steps": [
+    {
+     "put": "me:Ancient Cellarspawn"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Abyssal Persecutor",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "op2:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Ancient Cellarspawn",
+   "variation": "a spell paid in full: no life lost",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Ancient Cellarspawn"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sengir Vampire",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necrodominance",
+   "variation": "'any amount of life' (lose_life any_amount, the payer names it): life paid = cards drawn",
+   "text": "At the beginning of your end step, you may pay any amount of life. If you do, draw that many cards.",
+   "steps": [
+    {
+     "put": "me:Necrodominance"
+    },
+    {
+     "run": "payLife",
+     "seat": "me",
+     "n": 3
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Necrodominance",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:life": "-3",
+      "me:hand": "+3"
+     }
+    }
+   ]
   }
  ]
 }
