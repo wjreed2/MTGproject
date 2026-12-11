@@ -436,5 +436,191 @@ console.log('P33b durations: "for as long as you control this creature / Saga" a
   check('Kill Switch untapped before its ability resolved: the other artifacts are not held (611.2b)', !op._untapLocks()(so2), [!!r3, !!so2.tapped]);
 }
 
+
+// ---- P33c: the trigger conditions D1b asks (Game#trigCond), read in READ_TAIL
+const oppRec = (me, h) => me.opps.find(p => p.game === h);
+const trig = (o, re) => o.def.triggers.find(r => r.a.trigger && r.a.trigger.condition && re.test(r.a.trigger.condition.text));
+console.log('P33c "that player" / "defending player": the player the trigger is about (four seats)');
+{ const { t, g, put } = pod([['Hellfire Mongrel', 'Razor Pendulum', 'Keeper of the Accord', 'Spiritual Sanctuary', "M'Baku, Jabari Chieftain", 'Septic Rats', 'Siege Dragon', 'Reaper of Night // Harvest Fear'], ['Grizzly Bears', 'Island'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], [, a, b, c3] = g;
+  for (const h of [a, b, c3]) while (h.you.hand.length) h.move(h.you.hand[0], 'library');
+  const hm = put(me, 'Hellfire Mongrel'), chm = condOf(hm, /two or fewer/);
+  a.draw(3); b.draw(1);
+  side('Hellfire Mongrel, seat 1\'s upkeep, seat 1 has 3 cards', me, chm, { src: hm, evt: { controller: 'opp', opp: oppRec(me, a) } }, false);
+  side('Hellfire Mongrel, seat 2\'s upkeep, seat 2 has 1 card', me, chm, { src: hm, evt: { controller: 'opp', opp: oppRec(me, b) } }, true);
+  side('Hellfire Mongrel, seat 3\'s upkeep, seat 3 has 0 cards', me, chm, { src: hm, evt: { controller: 'opp', opp: oppRec(me, c3) } }, true);
+  // 603.4: true as it triggers on seat 2's upkeep; seat 2 draws two in response: false as it resolves, no damage
+  const q = { src: hm, rec: trig(hm, /two or fewer/), evt: { controller: 'opp', opp: oppRec(me, b) } };
+  const ctx = me._triggerCtx(q); check('603.4 Hellfire Mongrel: triggers (seat 2 has one card)', !!ctx);
+  b.draw(2); const l0 = b.you.life; if (ctx) me._resolveTrigger(q, ctx); settle(t);
+  check('…seat 2 draws two before it resolves: rechecked false, no damage', b.you.life === l0, [l0, b.you.life]);
+  const q2 = { src: hm, rec: q.rec, evt: { controller: 'opp', opp: oppRec(me, c3) } }, ctx2 = me._triggerCtx(q2); const l3 = c3.you.life; if (ctx2) me._resolveTrigger(q2, ctx2); settle(t);
+  check('…seat 3 (no cards) resolves: 2 damage to seat 3 only', c3.you.life === l3 - 2 && b.you.life === l0 && a.you.life === 40, [c3.you.life, b.you.life, a.you.life]);
+  const rp = put(me, 'Razor Pendulum'), crp = condOf(rp, /5 or less life/);
+  a.you.life = 6; side('Razor Pendulum, seat 1 at 6 life', me, crp, { src: rp, evt: { controller: 'opp', opp: oppRec(me, a) } }, false);
+  a.you.life = 5; side('Razor Pendulum, seat 1 at 5 life', me, crp, { src: rp, evt: { controller: 'opp', opp: oppRec(me, a) } }, true);
+  side('Razor Pendulum, seat 2 at 40 life', me, crp, { src: rp, evt: { controller: 'opp', opp: oppRec(me, b) } }, false); a.you.life = 40;
+  const ka = put(me, 'Keeper of the Accord'), cka = condOf(ka, /more creatures than you/);
+  side('Keeper of the Accord, seat 1 has no creatures (I have several)', me, cka, { src: ka, evt: { controller: 'opp', opp: oppRec(me, a) } }, false);
+  for (let i = 0; i < 6; i++) put(a, 'Grizzly Bears', 'battlefield') && a.you.library.push(Object.assign({}, a.bf.find(o => o.def.name === 'Grizzly Bears'), { id: -700 - i, zone: 'library' }));
+  const nA = a.bf.filter(o => a.isCreature(o)).length, nMe = me.bf.filter(o => me.isCreature(o)).length;
+  side(`Keeper of the Accord, seat 1 has ${nA} creatures, I have ${nMe}`, me, cka, { src: ka, evt: { controller: 'opp', opp: oppRec(me, a) } }, nA > nMe);
+  const ss = put(me, 'Spiritual Sanctuary'), css = condOf(ss, /controls a plains/i);
+  side('Spiritual Sanctuary, seat 2 controls no Plains', me, css, { src: ss, evt: { controller: 'opp', opp: oppRec(me, b) } }, false);
+  const isl = put(b, 'Island'); isl.def = Object.assign({}, isl.def, { subLc: ['plains'], name: 'Plains' }); b.dirty && b.dirty();
+  side('Spiritual Sanctuary, seat 2 controls a Plains', me, css, { src: ss, evt: { controller: 'opp', opp: oppRec(me, b) } }, true);
+  side('Spiritual Sanctuary, no player for the trigger (the lock\'s empty table): false, not unread', me, css, { src: ss }, false);
+  const mb = put(me, "M'Baku, Jabari Chieftain"), cmb = condOf(mb, /is the monarch/);
+  side("M'Baku, seat 1 isn't the monarch", me, cmb, { src: mb, evt: { controller: 'opp', opp: oppRec(me, a) } }, false);
+  a.you.monarch = true; side("M'Baku, seat 1 is the monarch", me, cmb, { src: mb, evt: { controller: 'opp', opp: oppRec(me, a) } }, true);
+  side("M'Baku, seat 2 (not the monarch) on seat 1's monarchy", me, cmb, { src: mb, evt: { controller: 'opp', opp: oppRec(me, b) } }, false); a.you.monarch = false;
+  const sr = put(me, 'Septic Rats'), csr = condOf(sr, /poisoned/);
+  side('Septic Rats attacking seat 1, not poisoned', me, csr, { src: sr, evt: { obj: sr, opp: oppRec(me, a) } }, false);
+  a.you.poison = 1; oppRec(me, a).poison = 1; side('Septic Rats attacking seat 1, poisoned', me, csr, { src: sr, evt: { obj: sr, opp: oppRec(me, a) } }, true);
+  side('Septic Rats attacking seat 2, not poisoned', me, csr, { src: sr, evt: { obj: sr, opp: oppRec(me, b) } }, false);
+  const sd = put(me, 'Siege Dragon'), csd = condOf(sd, /no walls/i);
+  side('Siege Dragon attacking seat 2, no Walls', me, csd, { src: sd, evt: { obj: sd, opp: oppRec(me, b) } }, true);
+  const rn = put(me, 'Reaper of Night // Harvest Fear'), crn = condOf(rn, /two or fewer cards/);
+  a.draw(3); side('Reaper of Night attacking seat 1 (' + a.you.hand.length + ' cards)', me, crn, { src: rn, evt: { obj: rn, opp: oppRec(me, a) } }, false);
+  side('Reaper of Night attacking seat 3 (no cards)', me, crn, { src: rn, evt: { obj: rn, opp: oppRec(me, c3) } }, true);
+}
+console.log('P33c every player / the battlefield');
+{ const { g, put } = pod([['Pestilence', 'Archivist of Gondor', 'Planar Collapse', 'Kezzerdrix', 'Sarcomancy', 'Impending Disaster', 'Rekindled Flame', 'Avatar of Will'], ['Grizzly Bears', 'Island'], ['Grizzly Bears']]);
+  const me = g[0], [, a, b] = g;
+  const pe = put(me, 'Pestilence'), cpe = condOf(pe, /no creatures/);
+  side('Pestilence, no creatures anywhere', me, cpe, { src: pe }, true);
+  const gb = put(a, 'Grizzly Bears'); side('Pestilence, seat 1 has Grizzly Bears', me, cpe, { src: pe }, false);
+  const ag = put(me, 'Archivist of Gondor'), cag = condOf(ag, /no monarch/);
+  side('Archivist of Gondor, no monarch', me, cag, { src: ag }, true); b.you.monarch = true; side('Archivist of Gondor, seat 2 is the monarch', me, cag, { src: ag }, false); b.you.monarch = false;
+  const pc = put(me, 'Planar Collapse'), cpc = condOf(pc, /four or more creatures/);
+  side('Planar Collapse, two creatures', me, cpc, { src: pc }, false); put(b, 'Grizzly Bears'); put(me, 'Llanowar Elves'); put(me, 'Ornithopter'); side('Planar Collapse, four creatures across three seats', me, cpc, { src: pc }, true);
+  const kz = put(me, 'Kezzerdrix'), ckz = condOf(kz, /opponents control no creatures/);
+  side('Kezzerdrix, opponents have creatures', me, ckz, { src: kz }, false);
+  for (const h of [a, b]) for (const o of h.bf.filter(o => h.isCreature(o))) h.move(o, 'graveyard');
+  side('Kezzerdrix, no opponent has a creature (mine don\'t count)', me, ckz, { src: kz }, true);
+  const sc = put(me, 'Sarcomancy'), csc = condOf(sc, /no zombies/i);
+  for (const z of me.bf.filter(x => (x.def.subLc || []).includes('zombie'))) me.move(z, 'exile');
+  side('Sarcomancy, no Zombies on the battlefield', me, csc, { src: sc }, true);
+  me.settle ? 0 : 0; const zb = me.bf.find(o => o.def.name === 'Ornithopter'); zb.def = Object.assign({}, zb.def, { subLc: ['zombie'] });
+  side('Sarcomancy, a Zombie on the battlefield', me, csc, { src: sc }, false);
+  const idis = put(me, 'Impending Disaster'), cid = condOf(idis, /seven or more lands/);
+  side('Impending Disaster, few lands', me, cid, { src: idis }, false);
+  for (let i = 0; i < 7; i++) { const l = Object.assign({}, a.you.library[0], { id: -800 - i }); l.def = Object.assign({}, l.def, { isLand: true, types: new Set(['land']) }); l.zone = 'battlefield'; a.bf.push(l); }
+  side('Impending Disaster, seven lands on seat 1', me, cid, { src: idis }, true);
+  // the same words on a trigger and a cost reduction (Rekindled Flame / Avatar of Will): "if an opponent has no cards in hand"
+  const rf = put(me, 'Rekindled Flame', 'graveyard'), crf = condOf(rf, /no cards in hand/), av = put(me, 'Avatar of Will', 'hand'), cav = condOf(av, /no cards in hand/);
+  check('Rekindled Flame (trigger) and Avatar of Will (cost) read the same', JSON.stringify(RB.read(crf)) === JSON.stringify(RB.read(cav)), [RB.read(crf), RB.read(cav)]);
+  for (const h of [a, b]) while (h.you.hand.length) h.move(h.you.hand[0], 'library');
+  a.draw(1); b.draw(1);
+  side('Rekindled Flame, both opponents hold a card', me, crf, { src: rf }, false); side('Avatar of Will, both opponents hold a card', me, cav, { src: av }, false);
+  b.move(b.you.hand[0], 'library');
+  side('Rekindled Flame, seat 2 has no cards', me, crf, { src: rf }, true); side('Avatar of Will, seat 2 has no cards', me, cav, { src: av }, true);
+}
+console.log('P33c this creature, and that creature against this one');
+{ const { g, put } = pod([['Guardian of the Ages', 'Momentum Rumbler', 'Myr Servitor', 'Durkwood Tracker', 'Pelt Collector', 'Sharp-Eyed Rookie', 'Crocanura', 'Deathknell Berserker', 'Massacre Girl, Known Killer', 'Sigil Captain', 'Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const ga = put(me, 'Guardian of the Ages'), cga = condOf(ga, /has defender/);
+  side('Guardian of the Ages, has defender', me, cga, { src: ga }, true);
+  me.addMod && me.addMod(ga, { loseKw: ['defender'], until: 'eot' }); const hasDef = me.hasKw(ga, 'defender');
+  if (!hasDef) side('Guardian of the Ages, lost defender', me, cga, { src: ga }, false);
+  const mr = put(me, 'Momentum Rumbler'), cmr = condOf(mr, /first strike/);
+  side('Momentum Rumbler attacks without first strike', me, cmr, { src: mr, evt: { obj: mr } }, true);
+  me.addMod(mr, { kw: ['first strike'], until: 'eot' }); me.dirty();
+  side('Momentum Rumbler attacks with first strike', me, cmr, { src: mr, evt: { obj: mr } }, !me.hasKw(mr, 'first strike'));
+  const ms = put(me, 'Myr Servitor'), cms = condOf(ms, /on the battlefield/);
+  side('Myr Servitor on the battlefield', me, cms, { src: ms }, true); me.move(ms, 'graveyard'); side('Myr Servitor gone (as it resolves)', me, cms, { src: ms }, false);
+  const pc = put(me, 'Pelt Collector'), cpc = condOf(pc, /greater than this creature/), gb = put(me, 'Grizzly Bears');
+  side('Pelt Collector (' + me.chars(pc).power + ' power), Guardian of the Ages (7) enters', me, cpc, { src: pc, evt: { obj: ga } }, true);
+  me.addMod(pc, { p: 2, t: 0, until: 'eot' }); me.dirty();
+  side('Pelt Collector pumped +2 (' + me.chars(pc).power + '), Grizzly Bears (2) enters', me, cpc, { src: pc, evt: { obj: gb } }, false);
+  const sr = put(me, 'Sharp-Eyed Rookie'), csr = condOf(sr, /toughness is greater/);
+  side('Sharp-Eyed Rookie (2/2), Grizzly Bears (2/2): neither greater', me, csr, { src: sr, evt: { obj: gb } }, false);
+  const gr = put(me, 'Guardian of the Ages'); side('Sharp-Eyed Rookie, ' + me.chars(ga).power + '/' + me.chars(ga).toughness + ' Guardian', me, csr, { src: sr, evt: { obj: ga } }, true);
+  const cr = put(me, 'Crocanura'), ccr = condOf(cr, /greater power or toughness/);
+  side('Crocanura, Grizzly Bears vs ' + me.chars(cr).power + '/' + me.chars(cr).toughness, me, ccr, { src: cr, evt: { obj: gb } }, me.chars(gb).power > me.chars(cr).power || me.chars(gb).toughness > me.chars(cr).toughness);
+  side('Crocanura, Guardian of the Ages (7 toughness)', me, ccr, { src: cr, evt: { obj: ga } }, true);
+  // as it last existed (608.2h): Deathknell Berserker, Massacre Girl
+  const db = put(me, 'Deathknell Berserker'), cdb = condOf(db, /power was/);
+  me.addMod(db, { p: 2, t: 0, until: 'eot' }); me.dirty(); me.move(db, 'graveyard');
+  side('Deathknell Berserker died at power 3 (pumped): true', me, cdb, { src: db, evt: { obj: db } }, true);
+  const db2 = put(me, 'Deathknell Berserker'); me.move(db2, 'graveyard');
+  side('Deathknell Berserker died at power 1', me, cdb, { src: db2, evt: { obj: db2 } }, false);
+  const mg = put(me, 'Massacre Girl, Known Killer'), cmg = condOf(mg, /toughness was less than/), ob = put(g[1], 'Grizzly Bears');
+  g[1].addMod(ob, { p: -2, t: -2, until: 'eot' }); g[1].dirty(); g[1].move(ob, 'graveyard');
+  side('Massacre Girl, Grizzly Bears died at toughness 0', me, cmg, { src: mg, evt: { obj: ob } }, true);
+  const ob2 = put(g[1], 'Grizzly Bears'); g[1].move(ob2, 'graveyard');
+  side('Massacre Girl, Grizzly Bears died at toughness 2', me, cmg, { src: mg, evt: { obj: ob2 } }, false);
+  const el = put(me, 'Llanowar Elves'), sc = put(me, 'Sigil Captain'), csc = condOf(sc, /1\/1/);
+  side('Sigil Captain, Grizzly Bears (2/2) enters', me, csc, { src: sc, evt: { obj: gb } }, false);
+  side('Sigil Captain, Llanowar Elves (1/1) enters', me, csc, { src: sc, evt: { obj: el } }, true);
+}
+console.log('P33c this turn: attacks, discards, lands, damage, life, deaths, entering (four seats; reset by turn id)');
+{ const { t, g, put } = pod([['Curious Obsession', 'Charging Cinderhorn', 'Erg Raiders', "Mysterio's Mirage", 'Mercadian Atlas', 'Wall of Resistance', 'Titan Hunter', 'Boarded Window', 'Star Charter', 'Lunar Convocation', 'Arclight Phoenix', 'Hixus, Prison Warden', 'Cactuar', 'Fungus Elemental', 'Samut, Vizier of Naktamun', 'See Red', 'Air Nomad Student', 'Grizzly Bears'], ['Grizzly Bears'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], [, a, b] = g;
+  const ids = ['Curious Obsession', 'Charging Cinderhorn', 'Erg Raiders', "Mysterio's Mirage", 'Mercadian Atlas', 'Wall of Resistance', 'Titan Hunter', 'Boarded Window', 'Star Charter', 'Lunar Convocation', 'Hixus, Prison Warden', 'Cactuar', 'Samut, Vizier of Naktamun', 'See Red', 'Air Nomad Student'];
+  const o = {}; for (const n of ids) o[n] = put(me, n);
+  const ap = put(me, 'Arclight Phoenix', 'graveyard'), fe = put(me, 'Fungus Elemental');
+  const C = (n, re) => condOf(n === 'Arclight Phoenix' ? ap : o[n], re);
+  t.round = 10; me.turnKey = 'y10';   // a fresh turn: what was put above entered last turn
+  const nob = { src: o['Curious Obsession'] };
+  side('Curious Obsession, I didn\'t attack', me, C('Curious Obsession', /didn't attack/), nob, true);
+  side('See Red, I didn\'t attack', me, C('See Red', /didn't attack/), { src: o['See Red'] }, true);
+  side('Charging Cinderhorn, no creatures attacked', me, C('Charging Cinderhorn', /no creatures attacked/), { src: o['Charging Cinderhorn'] }, true);
+  side('Erg Raiders didn\'t attack', me, C('Erg Raiders', /didn't attack/), { src: o['Erg Raiders'] }, true);
+  side('Air Nomad Student didn\'t attack', me, C('Air Nomad Student', /didn't attack/), { src: o['Air Nomad Student'] }, true);
+  me.attackedThisTurn = true; o['Erg Raiders'].attackedKey = me.turnKey;
+  side('Curious Obsession, I attacked', me, C('Curious Obsession', /didn't attack/), nob, false);
+  side('Charging Cinderhorn, the active player (me) attacked', me, C('Charging Cinderhorn', /no creatures attacked/), { src: o['Charging Cinderhorn'] }, false);
+  side('Erg Raiders attacked', me, C('Erg Raiders', /didn't attack/), { src: o['Erg Raiders'] }, false);
+  side('Air Nomad Student still didn\'t attack (another creature did)', me, C('Air Nomad Student', /didn't attack/), { src: o['Air Nomad Student'] }, true);
+  side('Charging Cinderhorn for seat 1 (my turn, I attacked)', a, C('Charging Cinderhorn', /no creatures attacked/), { src: o['Charging Cinderhorn'] }, false);
+  const md = C("Mysterio's Mirage", /discarded/); side("Mysterio's Mirage, no discard", me, md, { src: o["Mysterio's Mirage"] }, false);
+  a.discard && a.discard(a.you.hand[0] || a.you.library[0]); if (a.you.hand.length === 0) { a.draw(1); a.discard(a.you.hand[0]); }
+  side("Mysterio's Mirage, seat 1 discarded (not me)", me, md, { src: o["Mysterio's Mirage"] }, false);
+  me.draw(1); me.discard(me.you.hand[me.you.hand.length - 1]); side("Mysterio's Mirage, I discarded", me, md, { src: o["Mysterio's Mirage"] }, true);
+  const ma = C('Mercadian Atlas', /play a land/); me.you.landsPlayed = 0; side('Mercadian Atlas, no land played', me, ma, { src: o['Mercadian Atlas'] }, true); me.you.landsPlayed = 1; side('Mercadian Atlas, land played', me, ma, { src: o['Mercadian Atlas'] }, false);
+  const wr = C('Wall of Resistance', /dealt damage/); side('Wall of Resistance, undamaged', me, wr, { src: o['Wall of Resistance'] }, false);
+  a.damageCreature ? a.damageCreature(o['Wall of Resistance'], 1, o['Grizzly Bears'] || null) : me.damageCreature(o['Wall of Resistance'], 1, null); side('Wall of Resistance, dealt 1 damage', me, wr, { src: o['Wall of Resistance'] }, true);
+  const th = C('Titan Hunter', /no creatures died/); side('Titan Hunter, nothing died', me, th, { src: o['Titan Hunter'], evt: { controller: 'opp', opp: oppRec(me, a) } }, true);
+  b.move(put(b, 'Grizzly Bears'), 'graveyard'); b.flush(); side('Titan Hunter, seat 2\'s Bears died', me, th, { src: o['Titan Hunter'] }, false);
+  const bw = C('Boarded Window', /dealt 4 or more/); side('Boarded Window, not dealt damage', me, bw, { src: o['Boarded Window'] }, false);
+  a.damageOpp ? 0 : 0; me.you.hurtKey = me.dmgKey(); me.you.hurtN = 3; side('Boarded Window, dealt 3', me, bw, { src: o['Boarded Window'] }, false); me.you.hurtN = 4; side('Boarded Window, dealt 4', me, bw, { src: o['Boarded Window'] }, true);
+  check('Boarded Window for seat 1 (it was dealt none): false', ev(a, bw, { src: o['Boarded Window'] }) === false);
+  const sc = C('Star Charter', /gained or lost/), lc2 = C('Lunar Convocation', /gained and lost/);
+  side('Star Charter, no life change', me, sc, { src: o['Star Charter'] }, false); me.gainLife(1);
+  side('Star Charter, gained life', me, sc, { src: o['Star Charter'] }, true); side('Lunar Convocation, only gained', me, lc2, { src: o['Lunar Convocation'] }, false);
+  me.loseLife ? me.loseLife(1) : (me.you.life -= 1, me.markLoss && me.markLoss(1)); side('Lunar Convocation, gained and lost', me, lc2, { src: o['Lunar Convocation'] }, me.lostThisTurn() > 0);
+  check('Star Charter for seat 2 (no change): false', ev(b, sc, { src: o['Star Charter'] }) === false);
+  const ar = C('Arclight Phoenix', /three or more instant and sorcery/); me.you.instSorcSpellsThisTurn = 2; side('Arclight Phoenix, two spells', me, ar, { src: ap }, false); me.you.instSorcSpellsThisTurn = 3; side('Arclight Phoenix, three', me, ar, { src: ap }, true);
+  // entered this turn: Hixus (trigger), Cactuar (didn't enter), Samut (that creature), Fungus Elemental (activate only if)
+  const hx = C('Hixus, Prison Warden', /entered this turn/), ca = C('Cactuar', /didn't enter/), sv = C('Samut, Vizier of Naktamun', /entered this turn/);
+  side('Hixus entered last turn', me, hx, { src: o['Hixus, Prison Warden'] }, false); side('Cactuar entered last turn', me, ca, { src: o['Cactuar'] }, true);
+  act('Fungus Elemental entered last turn', me, fe, false);
+  side('Samut, Cactuar entered last turn', me, sv, { src: o['Samut, Vizier of Naktamun'], evt: { obj: o['Cactuar'] } }, false);
+  for (const n of ['Hixus, Prison Warden', 'Cactuar']) { me.move(o[n], 'hand'); me.move(o[n], 'battlefield'); } me.move(fe, 'hand'); me.move(fe, 'battlefield'); me.flush();
+  side('Hixus entered this turn', me, hx, { src: o['Hixus, Prison Warden'] }, true); side('Cactuar entered this turn', me, ca, { src: o['Cactuar'] }, false);
+  act('Fungus Elemental entered this turn', me, fe, true);
+  side('Samut, Cactuar entered this turn', me, sv, { src: o['Samut, Vizier of Naktamun'], evt: { obj: o['Cactuar'] } }, true);
+  check('the same words "entered this turn" on a trigger (Hixus) and an "activate only if" (Fungus Elemental) read the same', JSON.stringify(RB.read(hx)) === JSON.stringify(RB.readText('if this creature entered this turn')));
+  // the next turn: every fact resets
+  t.round = 11; t.active = a; for (const x of g) { x.turnKey = 'o1:11'; x.diedThisTurn = 0; } me.attackedThisTurn = false;   // (Table resets each seat's counters at every turn)
+  me.lifeGainTurn = 0; me.you.instSorcSpellsThisTurn = 0;
+  side('next turn: Hixus no longer entered this turn', me, hx, { src: o['Hixus, Prison Warden'] }, false); act('next turn: Fungus Elemental', me, fe, false);
+  side('next turn: Star Charter', me, sc, { src: o['Star Charter'] }, false); side('next turn: Boarded Window', me, bw, { src: o['Boarded Window'] }, false);
+  side('next turn: Titan Hunter (nothing died this turn)', me, th, { src: o['Titan Hunter'] }, true);
+  side("next turn: Mysterio's Mirage", me, md, { src: o["Mysterio's Mirage"] }, false);
+  side('next turn: Wall of Resistance', me, wr, { src: o['Wall of Resistance'] }, false);
+}
+
+console.log('P33c "Activate only if enchanted creature / land is untapped": the Aura\'s host');
+{ const { g, put } = pod([["Veteran's Voice", 'Earthlore', 'Krovikan Plague', 'Grizzly Bears', 'Forest'], ['Grizzly Bears']]);
+  const me = g[0], gb = put(me, 'Grizzly Bears'), fo = put(me, 'Forest');
+  for (const [n, host] of [["Veteran's Voice", gb], ['Earthlore', fo], ['Krovikan Plague', gb]]) {
+    const au = put(me, n); au.attachedTo = host; host.tapped = false;
+    act(`${n} on an untapped ${host.def.name}`, me, au, true);
+    host.tapped = true; act(`${n} on a tapped ${host.def.name}`, me, au, false); host.tapped = false;
+    au.attachedTo = null; act(`${n} attached to nothing`, me, au, false);
+  }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
