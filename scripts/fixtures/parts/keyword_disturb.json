@@ -1,0 +1,933 @@
+{
+ "part": "keyword:disturb",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Lunarch Veteran // Luminous Phantom",
+   "text": "Disturb {1}{W}",
+   "variation": "disturb {1}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Lunarch Veteran // Luminous Phantom:disturb:{1}{W}",
+      "read": "kw:Lunarch Veteran // Luminous Phantom:disturb:read",
+      "not words:keyword": "part:Lunarch Veteran // Luminous Phantom:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Lunarch Veteran // Luminous Phantom"
+     ]
+    },
+    {
+     "run": "gycast:me:Lunarch Veteran // Luminous Phantom:disturb",
+     "pool": [
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Lunarch Veteran // Luminous Phantom"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirrorhall Mimic // Ghastly Mimicry",
+   "text": "disturb face not read (never cast with disturb): a token copy of enchanted creature",
+   "variation": "unread disturb wording (a tail: words:keyword:disturb, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Mirrorhall Mimic // Ghastly Mimicry:disturb:unread",
+      "the lock keeps it out": "part:Mirrorhall Mimic // Ghastly Mimicry:disturb:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Malevolent Hermit // Benevolent Geist",
+   "text": "Disturb {2}{U}",
+   "variation": "disturb {2}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Malevolent Hermit // Benevolent Geist:disturb:{2}{U}",
+      "read": "kw:Malevolent Hermit // Benevolent Geist:disturb:read",
+      "not words:keyword": "part:Malevolent Hermit // Benevolent Geist:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Malevolent Hermit // Benevolent Geist"
+     ]
+    },
+    {
+     "run": "gycast:me:Malevolent Hermit // Benevolent Geist:disturb",
+     "pool": [
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Malevolent Hermit // Benevolent Geist"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Faithbound Judge // Sinner's Judgment",
+   "text": "disturb face not read (never cast with disturb): \"At the beginning of your upkeep, put a judgment counter on this Aura. Then if there are th",
+   "variation": "unread disturb wording (a tail: words:keyword:disturb, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Faithbound Judge // Sinner's Judgment:disturb:unread",
+      "the lock keeps it out": "part:Faithbound Judge // Sinner's Judgment:disturb:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mischievous Catgeist // Catlike Curiosity",
+   "text": "Disturb {2}{U}",
+   "variation": "disturb {2}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Mischievous Catgeist // Catlike Curiosity:disturb:{2}{U}",
+      "read": "kw:Mischievous Catgeist // Catlike Curiosity:disturb:read",
+      "not words:keyword": "part:Mischievous Catgeist // Catlike Curiosity:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Mischievous Catgeist // Catlike Curiosity"
+     ]
+    },
+    {
+     "run": "gycast:me:Mischievous Catgeist // Catlike Curiosity:disturb",
+     "pool": [
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Mischievous Catgeist // Catlike Curiosity"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twinblade Geist // Twinblade Invocation",
+   "text": "Disturb {2}{W}",
+   "variation": "disturb {2}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Twinblade Geist // Twinblade Invocation:disturb:{2}{W}",
+      "read": "kw:Twinblade Geist // Twinblade Invocation:disturb:read",
+      "not words:keyword": "part:Twinblade Geist // Twinblade Invocation:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Twinblade Geist // Twinblade Invocation"
+     ]
+    },
+    {
+     "run": "gycast:me:Twinblade Geist // Twinblade Invocation:disturb",
+     "pool": [
+      "C",
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Twinblade Geist // Twinblade Invocation"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lantern Bearer // Lanterns' Lift",
+   "text": "Disturb {2}{U}",
+   "variation": "disturb {2}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Lantern Bearer // Lanterns' Lift:disturb:{2}{U}",
+      "read": "kw:Lantern Bearer // Lanterns' Lift:disturb:read",
+      "not words:keyword": "part:Lantern Bearer // Lanterns' Lift:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Lantern Bearer // Lanterns' Lift"
+     ]
+    },
+    {
+     "run": "gycast:me:Lantern Bearer // Lanterns' Lift:disturb",
+     "pool": [
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Lantern Bearer // Lanterns' Lift"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dorothea, Vengeful Victim // Dorothea's Retribution",
+   "text": "Disturb {1}{W}{U}",
+   "variation": "disturb {1}{W}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Dorothea, Vengeful Victim // Dorothea's Retribution:disturb:{1}{W}{U}",
+      "read": "kw:Dorothea, Vengeful Victim // Dorothea's Retribution:disturb:read",
+      "not words:keyword": "part:Dorothea, Vengeful Victim // Dorothea's Retribution:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Dorothea, Vengeful Victim // Dorothea's Retribution"
+     ]
+    },
+    {
+     "run": "gycast:me:Dorothea, Vengeful Victim // Dorothea's Retribution:disturb",
+     "pool": [
+      "C",
+      "W",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Dorothea, Vengeful Victim // Dorothea's Retribution"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dennick, Pious Apprentice // Dennick, Pious Apparition",
+   "text": "Disturb {2}{W}{U}",
+   "variation": "disturb {2}{W}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Dennick, Pious Apprentice // Dennick, Pious Apparition:disturb:{2}{W}{U}",
+      "read": "kw:Dennick, Pious Apprentice // Dennick, Pious Apparition:disturb:read",
+      "not words:keyword": "part:Dennick, Pious Apprentice // Dennick, Pious Apparition:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Dennick, Pious Apprentice // Dennick, Pious Apparition"
+     ]
+    },
+    {
+     "run": "gycast:me:Dennick, Pious Apprentice // Dennick, Pious Apparition:disturb",
+     "pool": [
+      "C",
+      "C",
+      "W",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Dennick, Pious Apprentice // Dennick, Pious Apparition"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chaplain of Alms // Chapel Shieldgeist",
+   "text": "Disturb {3}{W}",
+   "variation": "disturb {3}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Chaplain of Alms // Chapel Shieldgeist:disturb:{3}{W}",
+      "read": "kw:Chaplain of Alms // Chapel Shieldgeist:disturb:read",
+      "not words:keyword": "part:Chaplain of Alms // Chapel Shieldgeist:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Chaplain of Alms // Chapel Shieldgeist"
+     ]
+    },
+    {
+     "run": "gycast:me:Chaplain of Alms // Chapel Shieldgeist:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Chaplain of Alms // Chapel Shieldgeist"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kindly Ancestor // Ancestor's Embrace",
+   "text": "Disturb {1}{W}",
+   "variation": "disturb {1}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Kindly Ancestor // Ancestor's Embrace:disturb:{1}{W}",
+      "read": "kw:Kindly Ancestor // Ancestor's Embrace:disturb:read",
+      "not words:keyword": "part:Kindly Ancestor // Ancestor's Embrace:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Kindly Ancestor // Ancestor's Embrace"
+     ]
+    },
+    {
+     "run": "gycast:me:Kindly Ancestor // Ancestor's Embrace:disturb",
+     "pool": [
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Kindly Ancestor // Ancestor's Embrace"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brine Comber // Brinebound Gift",
+   "text": "Disturb {W}{U}",
+   "variation": "disturb {W}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Brine Comber // Brinebound Gift:disturb:{W}{U}",
+      "read": "kw:Brine Comber // Brinebound Gift:disturb:read",
+      "not words:keyword": "part:Brine Comber // Brinebound Gift:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Brine Comber // Brinebound Gift"
+     ]
+    },
+    {
+     "run": "gycast:me:Brine Comber // Brinebound Gift:disturb",
+     "pool": [
+      "W",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Brine Comber // Brinebound Gift"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Distracting Geist // Clever Distraction",
+   "text": "Disturb {4}{W}",
+   "variation": "disturb {4}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Distracting Geist // Clever Distraction:disturb:{4}{W}",
+      "read": "kw:Distracting Geist // Clever Distraction:disturb:read",
+      "not words:keyword": "part:Distracting Geist // Clever Distraction:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Distracting Geist // Clever Distraction"
+     ]
+    },
+    {
+     "run": "gycast:me:Distracting Geist // Clever Distraction:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Distracting Geist // Clever Distraction"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gutter Skulker // Gutter Shortcut",
+   "text": "Disturb {3}{U}",
+   "variation": "disturb {3}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Gutter Skulker // Gutter Shortcut:disturb:{3}{U}",
+      "read": "kw:Gutter Skulker // Gutter Shortcut:disturb:read",
+      "not words:keyword": "part:Gutter Skulker // Gutter Shortcut:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Gutter Skulker // Gutter Shortcut"
+     ]
+    },
+    {
+     "run": "gycast:me:Gutter Skulker // Gutter Shortcut:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Gutter Skulker // Gutter Shortcut"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Drogskol Infantry // Drogskol Armaments",
+   "text": "Disturb {3}{W}",
+   "variation": "disturb {3}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Drogskol Infantry // Drogskol Armaments:disturb:{3}{W}",
+      "read": "kw:Drogskol Infantry // Drogskol Armaments:disturb:read",
+      "not words:keyword": "part:Drogskol Infantry // Drogskol Armaments:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Drogskol Infantry // Drogskol Armaments"
+     ]
+    },
+    {
+     "run": "gycast:me:Drogskol Infantry // Drogskol Armaments:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Drogskol Infantry // Drogskol Armaments"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Covetous Castaway // Ghostly Castigator",
+   "text": "Disturb {3}{U}{U}",
+   "variation": "disturb {3}{U}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Covetous Castaway // Ghostly Castigator:disturb:{3}{U}{U}",
+      "read": "kw:Covetous Castaway // Ghostly Castigator:disturb:read",
+      "not words:keyword": "part:Covetous Castaway // Ghostly Castigator:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Covetous Castaway // Ghostly Castigator"
+     ]
+    },
+    {
+     "run": "gycast:me:Covetous Castaway // Ghostly Castigator:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Covetous Castaway // Ghostly Castigator"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Overwhelmed Archivist // Archive Haunt",
+   "text": "Disturb {3}{U}",
+   "variation": "disturb {3}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Overwhelmed Archivist // Archive Haunt:disturb:{3}{U}",
+      "read": "kw:Overwhelmed Archivist // Archive Haunt:disturb:read",
+      "not words:keyword": "part:Overwhelmed Archivist // Archive Haunt:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Overwhelmed Archivist // Archive Haunt"
+     ]
+    },
+    {
+     "run": "gycast:me:Overwhelmed Archivist // Archive Haunt:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Overwhelmed Archivist // Archive Haunt"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beloved Beggar // Generous Soul",
+   "text": "Disturb {4}{W}{W}",
+   "variation": "disturb {4}{W}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Beloved Beggar // Generous Soul:disturb:{4}{W}{W}",
+      "read": "kw:Beloved Beggar // Generous Soul:disturb:read",
+      "not words:keyword": "part:Beloved Beggar // Generous Soul:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Beloved Beggar // Generous Soul"
+     ]
+    },
+    {
+     "run": "gycast:me:Beloved Beggar // Generous Soul:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "W",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Beloved Beggar // Generous Soul"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Baithook Angler // Hook-Haunt Drifter",
+   "text": "Disturb {1}{U}",
+   "variation": "disturb {1}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Baithook Angler // Hook-Haunt Drifter:disturb:{1}{U}",
+      "read": "kw:Baithook Angler // Hook-Haunt Drifter:disturb:read",
+      "not words:keyword": "part:Baithook Angler // Hook-Haunt Drifter:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Baithook Angler // Hook-Haunt Drifter"
+     ]
+    },
+    {
+     "run": "gycast:me:Baithook Angler // Hook-Haunt Drifter:disturb",
+     "pool": [
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Baithook Angler // Hook-Haunt Drifter"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Binding Geist // Spectral Binding",
+   "text": "disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants",
+   "variation": "unread disturb wording (a tail: words:keyword:disturb, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Binding Geist // Spectral Binding:disturb:unread",
+      "the lock keeps it out": "part:Binding Geist // Spectral Binding:disturb:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Devoted Grafkeeper // Departed Soulkeeper",
+   "text": "Disturb {1}{W}{U}",
+   "variation": "disturb {1}{W}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Devoted Grafkeeper // Departed Soulkeeper:disturb:{1}{W}{U}",
+      "read": "kw:Devoted Grafkeeper // Departed Soulkeeper:disturb:read",
+      "not words:keyword": "part:Devoted Grafkeeper // Departed Soulkeeper:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Devoted Grafkeeper // Departed Soulkeeper"
+     ]
+    },
+    {
+     "run": "gycast:me:Devoted Grafkeeper // Departed Soulkeeper:disturb",
+     "pool": [
+      "C",
+      "W",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Devoted Grafkeeper // Departed Soulkeeper"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Covert Cutpurse // Covetous Geist",
+   "text": "Disturb {4}{B}",
+   "variation": "disturb {4}{B} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Covert Cutpurse // Covetous Geist:disturb:{4}{B}",
+      "read": "kw:Covert Cutpurse // Covetous Geist:disturb:read",
+      "not words:keyword": "part:Covert Cutpurse // Covetous Geist:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Covert Cutpurse // Covetous Geist"
+     ]
+    },
+    {
+     "run": "gycast:me:Covert Cutpurse // Covetous Geist:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Covert Cutpurse // Covetous Geist"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mourning Patrol // Morning Apparition",
+   "text": "Disturb {3}{W}",
+   "variation": "disturb {3}{W} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Mourning Patrol // Morning Apparition:disturb:{3}{W}",
+      "read": "kw:Mourning Patrol // Morning Apparition:disturb:read",
+      "not words:keyword": "part:Mourning Patrol // Morning Apparition:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Mourning Patrol // Morning Apparition"
+     ]
+    },
+    {
+     "run": "gycast:me:Mourning Patrol // Morning Apparition:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Mourning Patrol // Morning Apparition"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galedrifter // Waildrifter",
+   "text": "Disturb {4}{U}",
+   "variation": "disturb {4}{U} (702.146a-b, 712.8c): cast transformed from the graveyard for its disturb cost (exact mana): it resolves with its back face up",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Galedrifter // Waildrifter:disturb:{4}{U}",
+      "read": "kw:Galedrifter // Waildrifter:disturb:read",
+      "not words:keyword": "part:Galedrifter // Waildrifter:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Galedrifter // Waildrifter"
+     ]
+    },
+    {
+     "run": "gycast:me:Galedrifter // Waildrifter:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Galedrifter // Waildrifter"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Katilda, Dawnhart Martyr // Katilda's Rising Dawn",
+   "variation": "disturb {3}{W}{W}: cast transformed from the graveyard (702.146a; its back face's own text is a tail: see TAILS)",
+   "text": "Disturb {3}{W}{W}",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Katilda, Dawnhart Martyr // Katilda's Rising Dawn:disturb:{3}{W}{W}"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Katilda, Dawnhart Martyr // Katilda's Rising Dawn"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "run": "gycast:me:Katilda, Dawnhart Martyr // Katilda's Rising Dawn:disturb",
+     "pool": [
+      "W",
+      "W",
+      "C",
+      "C",
+      "C"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:graveyard": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lunarch Veteran // Luminous Phantom",
+   "variation": "disturb on the PERSON'S seat: the legal actions offer the disturb cast from the graveyard (702.146a)",
+   "text": "Disturb {1}{W}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lunarch Veteran // Luminous Phantom"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Lunarch Veteran // Luminous Phantom:disturb:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Malevolent Hermit // Benevolent Geist",
+   "variation": "disturb on the PERSON'S seat: the legal actions offer the disturb cast from the graveyard (702.146a)",
+   "text": "Disturb {2}{U}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Malevolent Hermit // Benevolent Geist"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Malevolent Hermit // Benevolent Geist:disturb:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mischievous Catgeist // Catlike Curiosity",
+   "variation": "disturb on the PERSON'S seat: the legal actions offer the disturb cast from the graveyard (702.146a)",
+   "text": "Disturb {2}{U}",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "me:Mischievous Catgeist // Catlike Curiosity"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Mischievous Catgeist // Catlike Curiosity:disturb:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lunarch Veteran // Luminous Phantom",
+   "variation": "disturb is cast from the GRAVEYARD only: not offered from the hand (702.146a)",
+   "text": "Disturb {1}{W}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Lunarch Veteran // Luminous Phantom"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "not from the hand": "legal:me:Lunarch Veteran // Luminous Phantom:disturb:no"
+     }
+    }
+   ]
+  }
+ ]
+}

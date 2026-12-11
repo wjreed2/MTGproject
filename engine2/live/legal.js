@@ -109,7 +109,7 @@ function noTargetReason(g, def, obj) {
     const en = require('../sim/read/keyword').enchantOf(def);
     if (!en) return `${def.name}: its enchant line is not read yet`;
     if (en.player) { if (en.opp && g.table && !g.targetableOpps().length) return `${def.name}: there is no opponent it can enchant`; }
-    else if (!g.enchantHosts(obj || { def, home: g, zone: 'hand' }).length) return `${def.name}: there is nothing it can enchant (${String(en.param || '').toLowerCase()})`;
+    else if (!g.enchantHosts(obj && obj.def === def ? obj : { def, home: g, zone: (obj && obj.zone) || 'hand' }).length) /* K2: a disturb back face's hosts are the Aura face's, not the front creature's */ return `${def.name}: there is nothing it can enchant (${String(en.param || '').toLowerCase()})`;
   }
   const need = requiredTargets(def);
   if (!need.length || !g.table) return null;
