@@ -61,6 +61,8 @@ function runRow(r) {
   }
   if (r.how === 'lure') return lureRow(r, tag);
   if (r.how === 'block_req') return blockReqRow(r, tag);
+  if (r.how === 'unblk') return unblkRow(r, tag);
+  if (r.how === 'suspect') return suspectRow(r, tag);
   if (r.how === 'lose') return loseRow(r, tag);
   if (r.how === 'land') return landRow(r, tag);
   if (r.how === 'untap') return untapRow(r, tag);
@@ -177,6 +179,49 @@ function blockReqRow(r, tag) {
   b.mods = b.mods.filter(m => m.kw !== 'cant_block'); h.dirty();
   t.cleanup();
   check(`${tag}"this turn": no requirement after cleanup`, !t.blockReqs(h, b).length, t.blockReqs(h, b));
+}
+
+// P54e: suspect filed as menace + cant_block (the restriction half read 'by' the grant's suspect form): the creature is
+// suspected, has menace and can't block (Table#canBlock), on the right seat (three seats: Nelly Borca suspects another's).
+function suspectRow(r, tag) {
+  const t = scene([r.card, 'Craw Wurm', 'Llanowar Elves'], 3), [g, h, k] = t.games;
+  const mine = put(g, 'Craw Wurm'), theirs = put(h, 'Llanowar Elves'), third = put(k, 'Llanowar Elves');
+  const go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  let src;
+  if (r.src === 'attack') { src = put(g, r.card); src.attacking = true; g.emit('attack', { obj: src, opp: g.opps.find(p => p.game === h) }); g.flush(); go(); }
+  else { lands(g, 3, 'Forest'); lands(g, 3, 'Swamp'); lands(g, 3, 'Mountain'); lands(g, 3, 'Island'); lands(g, 3, 'Plains'); const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); go(); src = g.bf.find(x => same(x, r.card)); }
+  const want = r.who === 'self' ? src : r.who === 'mine' ? mine : r.who === 'one' ? [mine, theirs, third, src].find(x => x && x.suspected) : theirs;
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|suspect(?!ed creatures)/.test(x))), [...g.skips].map(([n, v]) => n + ': ' + [...v].join('; ')));
+  const sus = [mine, theirs, third, src].filter((x, i, a) => x && a.indexOf(x) === i && x.suspected).map(x => x.def.name);
+  check(`${tag}WHO: only ${want && want.def.name} is suspected`, want && want.suspected && sus.length === 1, sus);
+  if (!want || !want.suspected) return;
+  const wg = want.home || t.games.find(x => x.bf.includes(want)), og = t.games.find(x => x !== wg);
+  const foe = put(og, 'Craw Wurm'); foe.attacking = true;
+  check(`${tag}it has menace`, wg.chars(want).keywords.has('menace'));
+  check(`${tag}it can't block (refused: "${t.cantBlockWhy(wg, want, og, foe).trim()}")`, !t.canBlock(wg, want, og, foe));
+  t.cleanup();
+  check(`${tag}still suspected after the turn ends`, want.suspected && !t.canBlock(wg, want, og, foe));
+}
+
+// P54e restriction:cant_be_blocked, wordings the data kept only the tail of: "can't be blocked by artifact creatures / by
+// creatures with power 2 or less" (the ability's words, blim:), "<it> can't be blocked this combat" in an attack trigger
+// (unblockable until cleanup), and a landwalk filed as a restriction (read by the keyword: blocked only while the defender
+// controls that land). Each blocker in r.blk: can it block (r.can)? The person's refusal reason is Table#cantBlockWhy.
+function unblkRow(r, tag) {
+  const t = scene([r.card, ...r.blk, ...(r.lands || []), ...(r.other ? [r.other] : [])], 3), [g, h, k] = t.games;
+  const bs = r.blk.map(n => put(h, n));
+  for (const l of r.lands || []) put(h, l);
+  const att = put(g, r.card); att.attacking = true; att.defending = { turn: t.turnId(), game: h };
+  if (r.src === 'attack') {
+    const other = r.other ? put(g, r.other) : null;
+    if (other) { other.attacking = true; other.defending = { turn: t.turnId(), game: k }; }
+    g.combat = { declared: [att].concat(other ? [other] : []), attackers: [att].concat(other ? [other] : []), index: 0 }; g.attackPlan = new Map([[att, g.opps.find(p => p.game === h)]].concat(other ? [[other, g.opps.find(p => p.game === k)]] : []));
+    g.emit('attack', { obj: att, opp: g.opps.find(p => p.game === h) }); if (other) g.emit('attack', { obj: other, opp: g.opps.find(p => p.game === k) }); g.flush(); t.settle && t.settle(); if (t.resolveStack) t.resolveStack();
+  }
+  for (const x of t.games) x.dirty(); t.crossDirty = true;
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|block/.test(x))), [...g.skips].map(([n, v]) => n + ': ' + [...v].join('; ')));
+  bs.forEach((b, i) => { const ok = t.canBlock(h, b, g, att); check(`${tag}${b.def.name} ${r.can[i] ? 'can' : "can't"} block ${att.def.name}${r.can[i] ? '' : ' (refused:' + t.cantBlockWhy(h, b, g, att) + ')'}`, ok === r.can[i] && (r.can[i] || !!t.cantBlockWhy(h, b, g, att))); });
+  if (r.src === 'attack') { g.combat = null; t.cleanup(); for (const x of t.games) x.dirty(); t.crossDirty = true; const again = r.after !== false; check(`${tag}"this combat": after cleanup ${bs[0].def.name} ${again ? 'can block it again' : "still can't (" + t.cantBlockWhy(h, bs[0], g, att).trim() + ')'}`, t.canBlock(h, bs[0], g, att) === again); }
 }
 
 // P54d restriction:loses_abilities (named keywords): a static's "loses flying" (Equipment / Aura host, "creatures your opponents

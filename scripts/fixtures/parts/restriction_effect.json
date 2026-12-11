@@ -89,6 +89,18 @@
   {"v": "must_block_one", "card": "Grappling Hook", "how": "block_req", "src": "attack_eq", "att": "Craw Wurm", "note": "equipped creature, you may"},
   {"v": "must_block_one", "card": "Monstrous Step", "how": "block_req", "src": "spell", "att": "Craw Wurm", "note": "blocks it: the spell's first target"},
   {"v": "must_block_one", "card": "Feral Contest", "how": "block_req", "src": "spell", "att": "Craw Wurm", "note": "another target creature"},
-  {"v": "must_block_one", "card": "Giant Ambush Beetle", "how": "block_req", "src": "etb", "note": "you may have"}
+  {"v": "must_block_one", "card": "Giant Ambush Beetle", "how": "block_req", "src": "etb", "note": "you may have"},
+  {"v": "suspect", "card": "Person of Interest", "how": "suspect", "src": "cast", "who": "self", "note": "suspect it"},
+  {"v": "suspect", "card": "Clandestine Meddler", "how": "suspect", "src": "cast", "who": "mine", "note": "up to one other target creature you control"},
+  {"v": "suspect", "card": "Rune-Brand Juggler", "how": "suspect", "src": "cast", "who": "mine", "note": "up to one target creature you control"},
+  {"v": "suspect", "card": "Nelly Borca, Impulsive Accuser", "how": "suspect", "src": "attack", "who": "one", "note": "target creature: any one (the AI's pick); its goad half is the goad part's tail"},
+  {"v": "cant_be_blocked_tail", "card": "Argothian Pixies", "how": "unblk", "src": "static", "blk": ["Ornithopter", "Llanowar Elves"], "can": [false, true], "note": "by artifact creatures"},
+  {"v": "cant_be_blocked_tail", "card": "Demolition Stomper", "how": "unblk", "src": "static", "blk": ["Llanowar Elves", "Craw Wurm"], "can": [false, true], "note": "by creatures with power 2 or less"},
+  {"v": "cant_be_blocked_tail", "card": "Elegant Edgecrafters", "how": "unblk", "src": "static", "blk": ["Llanowar Elves", "Craw Wurm"], "can": [false, true], "note": "printed: power 2 or less"},
+  {"v": "cant_be_blocked_combat", "card": "Ma Chao, Western Warrior", "how": "unblk", "src": "attack", "blk": ["Craw Wurm"], "can": [false], "after": false, "note": "attacks alone: it can't be blocked this combat; after cleanup horsemanship still stops a blocker without it"},
+  {"v": "cant_be_blocked_combat", "card": "Yuan Shao's Infantry", "how": "unblk", "src": "attack", "blk": ["Craw Wurm"], "can": [false], "note": "attacks alone"},
+  {"v": "landwalk_restated", "card": "Mire Boa", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "lands": ["Swamp"], "can": [false], "note": "swampwalk, defender has a Swamp"},
+  {"v": "landwalk_restated", "card": "Mire Boa", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "can": [true], "note": "swampwalk, no Swamp"},
+  {"v": "landwalk_restated", "card": "Righteous Avengers", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "lands": ["Plains"], "can": [false], "note": "plainswalk"}
  ]
 }
