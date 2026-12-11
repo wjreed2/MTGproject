@@ -9095,6 +9095,19 @@ function runList0(g, list, ctx) {
         } else if (!mana) { ctx.prevDid = false; continue; }      // a cost of nothing: paid
         else um[2] = mana;
       }
+      // "sacrifice it unless you tap an untapped permanent you control" (Command Bridge; read/branch.js FLOW 37): the person picks
+      // one to tap (human.js chooseUnless w.tap), the AI taps the one it would give up first
+      const ut = !um && RB.flow(e.condition, 37);
+      if (ut) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        unlessDone = true;
+        const kind = ut[1].toLowerCase();
+        const cands = g.bf.filter(o => o !== ctx.src && !o.tapped && (kind === 'permanent' || (kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind))));
+        let paid = false;
+        if (cands.length && g.pilot.chooseUnless) paid = g.pilot.chooseUnless(g, ctx, { tap: cands, tapKind: kind, text: e.condition.text });
+        else if (cands.length) { const [o] = g.pilot.chooseSacrifice(g, cands, 1, ctx.src); if (o) { o.tapped = true; g.dirty(); if (g.tappedNow) g.tappedNow([o]); g.note(`    taps ${o.def.name}`); paid = true; } }
+        if (paid) { ctx.prevDid = false; continue; }
+      }
       if (um && e.condition) {
         unlessDone = true;
         let paid = false;
