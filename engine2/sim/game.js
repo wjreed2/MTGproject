@@ -1290,6 +1290,14 @@ class Game {
       if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
       else { entAdd('+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
     }
+    // Graft N (702.58a, K7): enters with N +1/+1 counters per printed instance (read/keyword.js rd.param, rd.n).
+    { const rk = !obj.neutered && RKW.kw(obj.def, 'graft'); if (rk) { entAdd('+1/+1', rk.param * rk.n); this.note(`    graft: ${obj.def.name} enters with ${rk.param * rk.n} +1/+1 counter${rk.param * rk.n === 1 ? '' : 's'}`); } }
+    // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked). More
+    // instances are redundant (702.98c). It can't block while it has a +1/+1 counter (Table#canBlock, 702.98b).
+    if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered) {
+      const yes = this.pilot.chooseUnleash ? this.pilot.chooseUnleash(this, obj) : true;
+      if (yes) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); } else this.note(`    unleash: ${obj.def.name} enters without a counter`);
+    }
     // Exploit (702.110a): "When this creature enters, you may sacrifice a creature." One trigger per instance, a granted one
     // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
     if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !this.etbLocked(obj))

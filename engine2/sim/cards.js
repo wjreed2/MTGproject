@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['unleash', 'graft', 'scavenge', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
@@ -834,6 +834,13 @@ function keywordTriggerRecs(k, param) {
   }
   return KW_TRIG_RECS.get(key);
 }
+/** K7: drop the card data's own copies of a keyword line (records whose text starts with it) from the def, and tell the lock
+ * (def.rdKwSwap: that ability index is covered by the keyword) so their ops are not counted as the card's parts. */
+function kwOwnCopies(def, re) {
+  for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+  const swap = def.rdKwSwap || (def.rdKwSwap = new Map());
+  (def.abilities || []).forEach((a, i) => { if (a && re.test(String(a.text || '').trim())) swap.set(i, null); });
+}
 function keywordTriggers(def) {
   const kw = def.keywords;
   let idx = 900;
@@ -854,6 +861,21 @@ function keywordTriggers(def) {
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
   for (const k of ['battle cry', 'mentor', 'training']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
+  // Graft N (702.58a, K7): enters with N +1/+1 counters (Game#_entered) and "Whenever another creature enters, you may move a
+  // +1/+1 counter from this permanent onto that creature" — any player's creature, one trigger per instance (702.58b); the
+  // move (122.5) only if this still has a counter and that creature is still on the battlefield. N from read/keyword.js.
+  { const rk = kw.has('graft') ? require('./read/keyword').kw(def, 'graft') : null;
+    if (rk) kwOwnCopies(def, /^graft\b/i);   // the data's own copies (Simic Basilisk: an enters-with replacement and a move trigger)
+    if (rk) for (let i = 0; i < rk.n; i++) def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'etb', subject: { types: ['creature'], other: true }, controller_scope: 'any' }, effects: [], text: 'Graft' }, idx: idx++, keyword: true, check: () => true,
+      run: (g, ctx) => {
+        const s = ctx.src, o = ctx.evt && ctx.evt.obj;
+        if (!s || s.zone !== 'battlefield' || !((s.counters || {})['+1/+1'] > 0)) { g.note('    graft: no +1/+1 counter to move'); return; }
+        if (!o || o.zone !== 'battlefield' || o === s) { g.note('    graft: that creature is gone'); return; }
+        if (!(g.pilot.chooseGraft ? g.pilot.chooseGraft(g, s, o) : false)) { g.note(`    graft: ${s.def.name} keeps its counter`); return; }
+        s.counters['+1/+1'] -= 1; g.dirty();
+        (o.home || g).addCounter(o, '+1/+1', 1); g.note(`    graft: a +1/+1 counter moves from ${s.def.name} onto ${o.def.name}`); g.sba();
+      } });
+  }
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
@@ -950,6 +972,9 @@ function keywordTriggers(def) {
   if (kw.has('exploit')) def.triggers = def.triggers.filter(r => r.keyword || !/^exploit\b/i.test(String(r.a.text || '').trim()));
   for (const k of ['flanking', 'bushido', 'rampage', 'poisonous']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
+  // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own copy (an always-on 'enters with a +1/+1 counter'
+  // replacement on Carnival Hellsteed & co.) goes.
+  if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
     if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));

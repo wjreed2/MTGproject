@@ -27,9 +27,11 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P55: toxic N (702.164; NUMBERED)
   'toxic',
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
-  'exalted', 'shroud', 'storm', 'exert'];
+  'exalted', 'shroud', 'storm', 'exert',
+  // K7: skulk (702.118; plain)
+  'skulk', 'unleash', 'graft', 'scavenge'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
-const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']);
+const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft']);
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {
@@ -937,6 +939,21 @@ SPECIAL.flashback = (def, lines) => {
   const vis = lines.map(l => /^flashback ((?:\{[^}]+\})+)\. this spell costs \{x\} less to cast this way, where x is the greatest mana value of a commander you own on the battlefield or in the command zone\.?$/i.exec(l)).find(Boolean);
   if (vis) return { param: null, restriction: null, cost: vis[1].toUpperCase(), parts: [], cut: 'commanderMv', n: 1, line: vis[0] };
   return kwCost(def, lines, 'flashback', { parts: true, x: true });
+};
+// K7: scavenge (702.97a): "Scavenge [cost]" — the card data's graveyard ability ("[cost], Exile this card from your graveyard:
+// put +1/+1 counters equal to this card's power on target creature", a sorcery) runs it; read when that ability is there with
+// the printed cost (rd.cost, rd.idx its index in def.abilities); otherwise unread.
+SPECIAL.scavenge = (def, lines) => {
+  const r = kwCost(def, lines, 'scavenge');
+  if (r.unread) return r;
+  const idx = (def.abilities || []).findIndex(a => a && /^scavenge\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost
+    && /exile this card from your graveyard/i.test(String(a.cost.other || '')) && (a.effects || []).length === 1 && a.effects[0].op === 'put_counter' && a.effects[0].counter_kind === '+1/+1'
+    && /this card'?s power/i.test(String((a.effects[0].n || {}).formula || '')));
+  if (idx < 0) return { unread: r.line + ' (no graveyard ability in the card data)' };
+  // a power that is not a printed number (Dodgy Jalopy's '*': a characteristic-defining ability, 604.3) is not counted in the
+  // graveyard (it put no counters): unread
+  if (typeof def.basePower !== 'number') return { unread: r.line + " (this card's power is not a printed number)" };
+  return Object.assign(r, { idx });
 };
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');

@@ -961,6 +961,14 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${o.def.name}: put another ${kind} counter on it, or remove one?`, options: [`put another ${kind} counter`, `remove a ${kind} counter`], dflt: dflt === 'remove' ? 1 : 0 });
       return i === 1 ? 'remove' : 'add';
     },
+    /** Graft (702.58a): move a +1/+1 counter from the graft permanent onto the creature that entered? */
+    chooseGraft(g, src, o) {
+      return D.yesno({ what: 'graft', card: src, text: `Graft: move a +1/+1 counter from ${src.def.name} onto ${o.def.name}?`, dflt: ai.chooseGraft(g, src, o), yesWord: 'Move it', noWord: 'Keep it' });
+    },
+    /** Unleash (702.98a): enter with a +1/+1 counter (then it can't block while it has one)? */
+    chooseUnleash(g, obj) {
+      return D.yesno({ what: 'unleash', card: obj, text: `${obj.def.name} has unleash: enter with a +1/+1 counter? (It can't block while it has a +1/+1 counter.)`, dflt: ai.chooseUnleash(g, obj), yesWord: 'With a counter', noWord: 'No counter' });
+    },
     /** Riot (702.136a): a +1/+1 counter, or haste. */
     chooseRiot(g, obj) {
       const yes = D.yesno({ what: 'riot', card: obj, text: `${obj.def.name} has riot: enter with a +1/+1 counter, or gain haste?`, dflt: ai.chooseRiot(g, obj) === 'counter', yesWord: '+1/+1 counter', noWord: 'Haste' });

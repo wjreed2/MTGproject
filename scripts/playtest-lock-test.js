@@ -315,6 +315,18 @@ console.log('reading check');
   check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
+  console.log('K7: skulk / unleash / graft / scavenge wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K7', keywords: new Map([[k, p]]), text, abilities: abilities || [], basePower: 2 });
+  check('a plain "Skulk" line is keyword:skulk only', !ps('skulk', null, 'Skulk').has('words:keyword:skulk') && ps('skulk', null, 'Skulk').has('keyword:skulk'));
+  check('a sentence naming skulk ("creatures you control have skulk") with the data keyword is words:keyword:skulk', ps('skulk', null, 'Creatures you control have skulk.').has('words:keyword:skulk'));
+  check('a plain "Unleash" line is keyword:unleash only', !ps('unleash', null, 'Unleash').has('words:keyword:unleash'));
+  check('"Graft 3" is keyword:graft only; "Graft X" is words:keyword:graft', !ps('graft', '3', 'Graft 3').has('words:keyword:graft') && ps('graft', 'X', 'Graft X').has('words:keyword:graft'));
+  const sc = [{ kind: 'activated', cost: { mana: '{2}{G}', other: 'Exile this card from your graveyard' }, text: 'Scavenge {2}{G}', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'variable', formula: "this card's power" }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 } }] }];
+  check('"Scavenge {2}{G}" with its graveyard ability in the data is keyword:scavenge only', !ps('scavenge', '{2}{G}', 'Scavenge {2}{G}', sc).has('words:keyword:scavenge'));
+  check('…without it (Boneyard Mycodrax) words:keyword:scavenge', ps('scavenge', '{2}{G}', 'Scavenge {2}{G}').has('words:keyword:scavenge'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };

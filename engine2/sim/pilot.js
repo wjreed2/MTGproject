@@ -2617,6 +2617,10 @@ function makePilot(options) {
      * Riot (702.136): haste when it can attack this turn and it matters (our turn before combat, an opponent to attack, a
      * creature with power that can attack and lacks haste); otherwise the +1/+1 counter (it lasts).
      */
+    /** Graft (702.58a): move a counter only onto our own creature, and only while the graft creature keeps one (a land keeps none). */
+    chooseGraft(g, src, o) { if (!g.bf.includes(o)) return false; return !g.isCreature(src) || ((src.counters || {})['+1/+1'] || 0) > 1 || g.chars(src).toughness > 1; },
+    /** Unleash (702.98a): the counter (it can't block then) unless it has defender or no power to attack with. */
+    chooseUnleash(g, obj) { return !g.hasKw(obj, 'defender') && !obj.def.cantAttack; },
     chooseRiot(g, obj) {
       const T = g.table, mine = T ? T.active === g : true;
       const before = g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw' || g.phase === 'untap';

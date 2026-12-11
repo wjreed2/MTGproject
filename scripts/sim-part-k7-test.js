@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+'use strict';
+// K7 keyword tables (keyword:skulk, unleash, graft, scavenge, transmute, afflict, cipher, freerunning, ...). Runner
+// scripts/sim-part-p26-run.js; card rows scripts/fixtures/parts/keyword-k7-cards.json. Extra checks / steps:
+//   "kw:<Card>:<keyword>:read|unread"   read/keyword.js's reading of the keyword on the card (def.rdKw)
+//   "part:<Card>:<keyword>:has|not"     the card lock gives the card words:keyword:<keyword>
+//   "zone:<seat>:<Card>:<zone>"         where the card is;  "life:<seat>:<n>";  "pt:<seat>:<Card>:<p>:<t>"
+//   "canblock:<def seat>:<Blocker>:<att seat>:<Attacker>:yes|no"  Table#canBlock (the AI's blocks and the person's, driver.js)
+//   "canattack:<seat>:<Card>:yes|no"    Game#cantAttackWhy is empty
+//   run "combat:<seat>[:<blocker seat>:<Blocker>]"  the seat attacks with every untapped non-sick creature (first opponent)
+const { runTable } = require('./sim-part-p26-run');
+const P = require('path'), fs = require('fs');
+const tablePath = (() => { const a = process.argv[2] || 'fixtures/parts/keyword_skulk.json'; const tries = [P.resolve(a), P.resolve(__dirname, '..', a), P.resolve(__dirname, a), P.resolve(__dirname, a.replace(/^(\.\/)?scripts\//, ''))]; return tries.find(f => fs.existsSync(f)) || tries[0]; })();
+const table = require(tablePath);
+if (!table.cards) table.cards = 'fixtures/parts/keyword-k7-cards.json';
+const sim = require('../engine2/sim');
+const fx = require('./fixtures/parts/keyword-k7-cards.json').cards.concat(require('./fixtures/parts/p26-cards.json').cards);
+const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); return sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique.find(d => d.name === name); };
+const extra = new Proxy({}, { get: (_, k) => {
+  const [kind, a, b, c, d, e] = String(k).split(':');
+  if (kind === 'kw') return () => { let df = defOf(a); if (df.backDef && !(df.keywords && df.keywords.has(b))) df = df.backDef; const RKW = require('../engine2/sim/read/keyword'); RKW.parse(df); const r = df.rdKw && df.rdKw[b]; const un = !r || !!r.unread; return { ok: c === 'unread' ? un : !un, det: JSON.stringify(r) }; };
+  if (kind === 'part') return () => { const L = require('./playtest-card-lock'); const p = L.partsOf(defOf(a)); return { ok: c === 'not' ? !p.has('words:keyword:' + b) : p.has('words:keyword:' + b), det: [...p].join(', ') }; };
+  if (kind === 'zone') return x => { const f = x.find(a + ':' + b); return { ok: !!f && f.z === c, det: f ? f.z : 'nowhere' }; };
+  if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
+  if (kind === 'pt') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'not on the battlefield' }; const ch = g.chars(o); return { ok: ch.power === +c && ch.toughness === +d, det: ch.power + '/' + ch.toughness }; };
+  if (kind === 'canblock') return x => { const dg = x.G(a), ag = x.G(c); const bl = x.bfRef(a + ':' + b).o, at = x.bfRef(c + ':' + d).o; const ok = !!(bl && at) && x.t.canBlock(dg, bl, ag, at); return { ok: e === 'yes' ? ok : !ok, det: ok }; };
+  if (kind === 'canattack') return x => { const { g, o } = x.bfRef(a + ':' + b); const why = o && g.cantAttackWhy ? g.cantAttackWhy(o) : 'gone'; const ok = !why; return { ok: c === 'yes' ? ok : !ok, det: why }; };
+  if (kind === 'combat') return x => {
+    const g = x.G(a), was = x.t.active; x.t.active = g;
+    g.pilot.chooseAttackers = gg => gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
+    for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const { o } = x.bfRef(b + ':' + c); if (o) m.set(atts[0], [o]); } return m; };
+    g.combatPhase(); x.settle(); x.t.active = was;
+  };
+  // run "unleash:<seat>:yes|no": the seat's AI pilot's unleash answer (pilot.chooseUnleash)
+  if (kind === 'unleash') return x => { x.G(a).pilot.chooseUnleash = () => b === 'yes'; };
+  // "ctr:<seat>:<Card>:<kind>:<n>" the counters of that kind on it
+  if (kind === 'ctr') return x => { const { o } = x.bfRef(a + ':' + b); const n = o ? ((o.counters || {})[c] || 0) : -1; return { ok: n === +d, det: n }; };
+  // "gyok:<seat>:<Card>:yes|no[:<phase>]" Game#graveyardActivatable for its first graveyard ability (the seat active, main 1,
+  // or that phase; phase 'opp' = another seat's turn); run "gyact:<seat>:<Card>" activates it (step aim / aims choose the targets)
+  if (kind === 'gyok') return x => { const g = x.G(a), f = x.find(a + ':' + b), o = f && f.o; const was = x.t.active, ph = g.phase;
+    x.t.active = d === "opp" ? x.t.games.find(h => h !== g) : g; if (d && d !== "opp") g.phase = d; for (let i = 0; i < 8; i++) g.you.pool.push("WUBRG");
+    const info = o && o.def.gyAbilities[0] && g.graveyardActivatable(o, o.def.gyAbilities[0]); x.t.active = was; g.phase = ph; g.you.pool.length = 0;
+    return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
+  if (kind === 'gyact') return (x, st) => { const g = x.G(a), o = x.find(a + ':' + b).o, rec = o.def.gyAbilities[0]; const was = x.t.active; x.t.active = g;
+    x.aimPilot(g, st); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.graveyardActivatable(o, rec); if (!info) throw new Error('not activatable');
+    g.activateFromGraveyard(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was; };
+  return undefined;
+} });
+process.exit(runTable(table, extra) ? 1 : 0);
