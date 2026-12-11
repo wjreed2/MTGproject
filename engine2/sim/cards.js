@@ -243,6 +243,7 @@ function buildDef(entry) {
     }
   }
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
+  require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)

@@ -573,6 +573,103 @@ SPECIAL.devour = (def, lines) => {
   return { unread: lines.find(l => /\bdevour/i.test(l)) || '(no printed line)' };
 };
 DONE.push('extort', 'myriad', 'mentor', 'living weapon', 'devour');
+
+// K3: the keyword actions bolster (701.39a), support (701.41a), adapt (701.46a), populate (701.36a). The data files each as an
+// effect of another op (put_counter, copy_permanent / create_token / clone) and does not always give the action's own shape:
+// a bolster with no "least toughness" filter, a "support 6" as six counters on each of six targets, a support on an Aura with
+// "who: you". actions(def) (cards.js buildDef, before the effect readers) reads the printed sentence once and writes that
+// shape onto the effect it belongs to (e.kwAct = { name, n }):
+//   bolster N  the put_counter: N +1/+1 counters on a creature with the least toughness among creatures you control (chosen,
+//              not targeted; filter.js reads that qualifier); "bolster X, where X is …" keeps the data's amount
+//   support N  the put_counter: one +1/+1 counter on each of up to N [other, on a permanent] target creatures
+// SPECIAL.bolster / support / adapt / populate then vouch for the keyword: every sentence naming the action has its effect,
+// in that shape, read by its effect reader. Anything else (support X, "Convert Jetfire, then adapt 3" with no effect, a
+// sticker's cost) is unread.
+const ACT_RE = { bolster: /\bbolster (\d+|x)\b/i, support: /\bsupport (\d+|x)\b/i, adapt: /\badapt (\d+)\b/i, populate: /\bpopulate\b/i };
+const BOLSTER_TEXT = 'with the least toughness among creatures you control (chosen, not targeted)';
+function walkEffs(es, fn) { for (const e of es || []) { if (!e || typeof e !== 'object') continue; fn(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walkEffs([].concat(e[k]), fn); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walkEffs([].concat(o), fn); } }
+const noRem = t => String(t || '').replace(/\([^)]*\)/g, ' ');
+function actions(def) {
+  if (!def || !def.keywords || typeof def.keywords.has !== 'function') return def;
+  const perm = !!(def.types && ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t)));
+  for (const a of def.abilities || []) {
+    const txt = noRem(a && a.text);
+    for (const name of ['bolster', 'support']) {
+      if (!def.keywords.has(name)) continue;
+      const m = ACT_RE[name].exec(txt); if (!m) continue;
+      const pcs = []; walkEffs(a.effects, e => { if (e.op === 'put_counter' && !e.kwAct) pcs.push(e); });
+      const e = name === 'bolster' ? (pcs.find(x => /least toughness/i.test((x.target && x.target.object && x.target.object.text) || '') || ACT_RE.bolster.test(noRem(x.text))) || (pcs.length === 1 ? pcs[0] : null))
+        : (pcs.find(x => x.target && x.target.up_to) || (pcs.length === 1 ? pcs[0] : null));
+      if (!e) continue;
+      const N = m[1].toLowerCase() === 'x' ? 'x' : +m[1];
+      if (name === 'bolster') {
+        e.target = { who: 'you', object: { types: ['creature'], controller: 'you', text: BOLSTER_TEXT } };
+        if (N !== 'x') e.n = { kind: 'fixed', value: N };
+        e.counter_kind = '+1/+1';
+      } else {
+        if (N === 'x') { e.kwAct = { name, n: N, unread: noRem(a.text).trim() }; continue; }   // support X: unread (SPECIAL.support); the handler records the gap
+        e.n = { kind: 'fixed', value: 1 }; e.counter_kind = '+1/+1';
+        e.target = { who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true, n_targets: N };
+      }
+      delete e.rd;
+      e.kwAct = { name, n: N };
+    }
+    // adapt N (701.46a) is conditional by definition: a put_counter of N on itself the data gives without the condition
+    // (Knighted Myr, Skatewing Spy) gets it
+    if (def.keywords.has('adapt')) {
+      const m = ACT_RE.adapt.exec(txt);
+      if (m) {
+        const pcs = []; let branched = false;
+        walkEffs(a.effects, e => { if (e.op === 'put_counter') pcs.push(e); if (e.op === 'branch' && /no \+1\/\+1 counters? on it/i.test((e.condition && e.condition.text) || '')) branched = true; });
+        if (pcs.length === 1 && !branched && !(pcs[0].condition && pcs[0].condition.text) && pcs[0].n && pcs[0].n.kind === 'fixed' && pcs[0].n.value === +m[1]) { pcs[0].condition = { text: 'If this creature has no +1/+1 counters on it' }; delete pcs[0].rd; }
+      }
+    }
+    // populate (701.36a) filed as "Create a token that's a copy of a creature token you control" (Xavier Sal): the action
+    if (def.keywords.has('populate') && ACT_RE.populate.test(txt)) walkEffs(a.effects, e => { if (e.op === 'copy_permanent' && !e.keyword && /^create a token that'?s a copy of a creature token you control\.?$/i.test(String(e.text || '').trim())) { e.keyword = 'Populate'; delete e.rd; } });
+  }
+  if (def.rdKw) for (const k of ['bolster', 'support', 'adapt', 'populate']) delete def.rdKw[k];   // read again with the shapes written
+  return def;
+}
+function recsNaming(def, name) {
+  const out = [];
+  for (const a of def.abilities || []) if (a && ACT_RE[name].test(noRem(a.text))) out.push(a);
+  return out;
+}
+const actRead = (e, a, def) => { let rd = null; try { rd = require('./' + e.op).read(e, a, def); } catch (_) { try { rd = require('./' + e.op).of(e, a, def); } catch (_) { rd = null; } } return rd; };
+const kwAction = name => (def, lines) => {
+  const named = lines.filter(l => ACT_RE[name].test(l));
+  if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  if (named.some(l => /\{TK\}/i.test(l))) return { unread: named.find(l => /\{TK\}/i.test(l)) };
+  const recs = recsNaming(def, name);
+  if (!recs.length) return lines.length ? { unread: named[0] || '(no printed line)' } : { param: null, restriction: null, cost: null, n: 1 };
+  let n = 0;
+  for (const a of recs) {
+    const hits = [];
+    walkEffs(a.effects, e => {
+      if (name === 'bolster' || name === 'support') { if (e.kwAct && e.kwAct.name === name) { if (e.kwAct.unread) return void hits.push(null); hits.push(e); } }
+      else if (name === 'adapt') { if (e.op === 'put_counter') hits.push(e); }
+      else if (['copy_permanent', 'clone', 'create_token'].includes(e.op)) { const rd = actRead(e, a, def); if (rd && rd.form === 'populate') hits.push(e); }
+    });
+    const m = ACT_RE[name].exec(noRem(a.text));
+    if (!hits.length) return { unread: (m && noRem(a.text).trim()) || name };
+    if (hits.includes(null)) return { unread: noRem(a.text).trim() };
+    for (const e of hits) {
+      const rd = actRead(e, a, def);
+      if (!rd || rd.unread) return { unread: (rd && rd.unread) || noRem(a.text).trim() };
+      if (name === 'adapt') {
+        // 701.46a: "If this permanent has no +1/+1 counters on it, put N +1/+1 counters on it": the condition on the effect or its branch
+        let cond = e.condition && e.condition.text;
+        if (!cond) walkEffs(a.effects, b => { if (b.op === 'branch' && [].concat(b.sub || []).includes(e)) cond = b.condition && b.condition.text; });
+        const N = +m[1], v = e.n && e.n.kind === 'fixed' ? e.n.value : null;
+        if (!/no \+1\/\+1 counters? on it/i.test(cond || '') || v !== N || (rd.kind && rd.kind !== '+1/+1')) return { unread: noRem(a.text).trim() };
+      }
+    }
+    n++;
+  }
+  return { param: null, restriction: null, cost: null, n };
+};
+SPECIAL.bolster = kwAction('bolster'); SPECIAL.support = kwAction('support'); SPECIAL.adapt = kwAction('adapt'); SPECIAL.populate = kwAction('populate');
+DONE.push('bolster', 'support', 'adapt', 'populate');
 // P55e: exert (701.43). The card's lines that name it, each one of:
 //   attack  "[If this creature hasn't been exerted this turn, ]you may exert <this creature | it | its name> as <it | he |
 //           she> attacks. [When you do, <words>.]": rd.attack, rd.once (the "hasn't been exerted" form), rd.does (the words
@@ -1575,3 +1672,4 @@ for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'distur
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
+module.exports.actions = actions;   // K3
