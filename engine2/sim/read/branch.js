@@ -391,6 +391,53 @@ const READ_TAIL = [
     if (!plain && (/^(it|that|this|a|an)$/.test(m[1]) || !nameWord(m[1], raw))) return null;   // a name: capitalised in the printed words
     return { k: 'turn', what: 'self_entered', who: m[1] === 'that creature' ? 'it' : 'self', neg: /didn/.test(m[2]) };
   }],
+  // P33d. New turn memory: "if you descended this turn" (a permanent card put into your graveyard: Game#move turnLog('gyPerm');
+  // Brass's Tunnel-Grinder, Enterprising Scallywag, Molten Collapse), "if 4 or more damage was dealt to it this turn" (the
+  // Zuberas: o.dmgAmt), "if that creature was dealt excess damage this turn" (Maarika), "if you lost life last turn" (Paladin
+  // of Atonement: Table#_beginTurn lostLastTurn), "if you've cast both a creature spell and a noncreature spell this turn"
+  // (Fae Offering), "if that player had another land enter the battlefield under their control this turn" (Confounding
+  // Conundrum), "if this creature dealt damage to an opponent this turn" (Dunerider Outlaw: o.dmgTo), "if you put a counter on a
+  // creature this turn" (Lasting Tarfire: Game#putCounters)
+  [/^if you descended this turn$/, () => ({ k: 'turn', what: 'descended' })],
+  [/^if (\w+) or more damage was dealt to (it|this creature) this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'dmg_amt', who: m[2] === 'it' ? 'it' : 'self', n: num(m[1]) })],
+  [/^if (that creature|it) was dealt excess damage this turn$/, () => ({ k: 'turn', what: 'excess' })],
+  [/^if you lost life last turn$/, () => ({ k: 'lost_last_turn' })],
+  [/^if you'?ve cast both a creature spell and a noncreature spell this turn$/, () => ({ k: 'turn', what: 'crea_noncrea' })],
+  [/^if that player had another land enter the battlefield under their control this turn$/, () => ({ k: 'turn', what: 'that_pl_land2' })],
+  [/^if this creature dealt damage to an opponent this turn$/, () => ({ k: 'turn', what: 'self_hit_opp' })],
+  [/^if you put a counter on a creature this turn$/, () => ({ k: 'turn', what: 'ctr_creature' })],
+  // how the object came: "if it entered from your graveyard or you cast it from your graveyard" (Prized Amalgam, Grist), "if
+  // that creature entered from a graveyard or you cast it from a graveyard" (Breathless Knight), "if it wasn't cast" (Preston,
+  // the Vanisher), "if he was cast" (Anti-Venom: the creature itself)
+  [/^if (it|that creature) entered from (your|a) graveyard or you cast it from (?:your|a) graveyard$/, m => ({ k: 'from_gy', yours: m[2] === 'your' })],
+  [/^if (it|he|she|they) (was|wasn'?t) cast$/, m => ({ k: 'was_cast', who: m[1] === 'it' ? 'it' : 'self', neg: m[2] !== 'was' })],
+  // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
+  // Two-Headed Giant only); "if this card is in your graveyard with a creature card directly above it" (Death Spark)
+  [/^if your team controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
+  [/^if this card is in your graveyard with a creature card directly above it$/, () => ({ k: 'self_in_gy', directly: true })],
+  // "if the amount of mana spent to cast it was less than its mana value" (Ancient Cellarspawn: the spell cast)
+  [/^if the amount of mana spent to cast it was less than its mana value$/, () => ({ k: 'spent_lt_mv' })],
+  // P33d, more single-card wordings that complete a card: "if an opponent lost life last turn" (Feast on the Fallen), "If you
+  // didn't gain life this turn" (Doctor Jane Foster), "if that player didn't cast a spell this turn" (Impatience), "if an
+  // enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "if an artifact or creature
+  // was put into a graveyard from the battlefield this turn" (Ichor Shade), "three or more cards were put into your graveyard
+  // from anywhere other than the battlefield this turn" (Dimir Strandcatcher), "if Firemane Angel is in your graveyard or on
+  // the battlefield", "if the number of permanents is even" (Chaos Lord), "if your opponents control no permanents with bounty
+  // counters on them" (Chevill), "if you control three or more creatures that each have toughness greater than their power"
+  // (Catapult Fodder), "if this creature is enchanted by two or more Auras" (Kitsune Mystic), "if she has nine or more time
+  // counters on her" (Kes), "if a +1/+1 counter was put on a permanent under your control this turn" (Fairgrounds Trumpeter)
+  [/^if an opponent lost life last turn$/, () => ({ k: 'lost_last_turn', opp: true })],
+  [/^if you didn'?t gain life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1, neg: true })],
+  [/^if that player didn'?t cast a spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true })],
+  [/^if an? (artifact|creature|enchantment|land|planeswalker)(?: or (artifact|creature|enchantment|land|planeswalker))? was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: [m[1], m[2]].filter(Boolean), any: m[3] === 'a' })],
+  [/^(?:if )?(\w+) or more cards were put into your graveyard from anywhere other than the battlefield this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gy_not_bf', n: num(m[1]) })],
+  [/^if ([a-z][a-z' ,-]*?) is in your graveyard or on the battlefield$/, m => ({ k: 'self_zone', name: m[1], zones: ['battlefield', 'graveyard'] })],
+  [/^if the number of permanents is (even|odd)$/, m => ({ k: 'perm_parity', parity: m[1] })],
+  [/^if your opponents control no permanents with ([a-z+\/0-9-]+) counters on them$/, m => ({ k: 'opp_ctr_none', kind: m[1] })],
+  [/^if you control (\w+) or more creatures that each have toughness greater than their power$/, m => (num(m[1]) == null ? null : { k: 'tough_gt', n: num(m[1]) })],
+  [/^if this creature is enchanted by (\w+) or more auras$/, m => (num(m[1]) == null ? null : { k: 'auras_on', n: num(m[1]) })],
+  [/^if (?:she|he) has (\w+) or more ([a-z+\/0-9-]+) counters on (?:her|him)$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) })],
+  [/^if an? \+1\/\+1 counter was put on a permanent under your control this turn$/, () => ({ k: 'turn', what: 'p11_yours' })],
 ];
 // "a Bird, Frog, Otter, or Rat" / "creature" / "Angel or Berserker" -> { k: 'turn', what: 'entered', n, kinds } (null: a word not read)
 function entered(n, phrase, raw) {
