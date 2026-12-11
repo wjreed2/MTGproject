@@ -680,7 +680,8 @@ for (const name of ["Veteran's Voice", 'Krovikan Plague']) {
   const rec = au.def.activated[0];
   // ("Activate only if enchanted creature is untapped" is P33's condition reader, not read yet: the gap is recorded and the
   // ability is not offered; the cost is checked here with the condition held true)
-  check(`${name}: its unread "only if" condition keeps it off, with a gap (P33)`, !can(g, au, rec) && [...(g.skips.get(name) || [])].some(r => /activation condition not read/.test(r)));
+  // (P33c read "Activate only if enchanted creature is untapped": the Aura's host, untapped → true, no gap)
+  check(`${name}: its "only if" condition (enchanted creature untapped) is read, true, no gap (P33c)`, g.activationCondition(au, rec.a) === true && ![...(g.skips.get(name) || [])].some(r => /activation condition not read/.test(r)));
   g.activationCondition = () => true;
   check(`${name}: read as tapping the enchanted creature`, RA.read(rec.a, au.def).parts.some(p => p.k === 'tap_host'));
   const info = quiet(g, () => g.activatable(au, rec));

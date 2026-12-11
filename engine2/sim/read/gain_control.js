@@ -24,16 +24,23 @@
 const { lc, num, assign, sentences } = require('./clauses');
 
 const VERB = /\bgains? control\b|\bexchange control\b|\byou control enchanted\b|\bcontrol of\b/;
+// P25b: the source named by its kind or its name ("this Saga", "this Vehicle", "~", "Hivis")
+const SRC = "(?:~|this (?:creature|artifact|enchantment|permanent|saga|vehicle|aura|equipment|land))";
 const DUR = [
   [/ until end of turn$/, 'eot'], [/ until the end of your next turn$/, 'your_next'], [/^until end of turn, /, 'eot'],
-  [/ for as long as you control (?:~|this (?:creature|artifact|enchantment|permanent))$/, 'source'],
-  [/ for as long as (?:~|this (?:creature|artifact)) remains tapped$/, 'src_tapped'],
-  [/ for as long as (?:~|this (?:creature|artifact|enchantment|permanent)) remains on the battlefield$/, 'source_bf'],
+  // "for as long as you control Rubinia Soulsinger and Rubinia Soulsinger remains tapped" (both: P33b's control_src + src_tapped)
+  [new RegExp(' for as long as you control (' + SRC + '|[a-z][a-z\' -]*?) and (?:\\1|' + SRC + ') remains tapped$'), 'ctl_tapped'],
+  [new RegExp(' for as long as you control ' + SRC + '$'), 'source'],
+  [new RegExp(' for as long as ' + SRC + ' remains tapped$'), 'src_tapped'],
+  [new RegExp('^for as long as ' + SRC + ' remains tapped, '), 'src_tapped'],
+  [new RegExp(' for as long as ' + SRC + ' remains on the battlefield$'), 'source_bf'],
+  // a condition on the permanent taken: "for as long as that creature is enchanted" (Rootwater Matriarch)
+  [/ for as long as that creature is enchanted$/, 'tgt_enchanted'],
 ];
 const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle)';
 
 function durOf(s) {
-  for (const [re, d] of DUR) if (re.test(s)) return { s: s.replace(re, ''), dur: d };
+  for (const [re, d] of DUR) if (re.test(s)) return { s: s.replace(re, '').replace(/^(?=target|up to|x |any number)/, 'gain control of '), dur: d };
   if (/\b(?:for as long as|until|during)\b/.test(s)) return null;
   return { s, dur: 'perm' };
 }
@@ -46,6 +53,8 @@ function readWords(s0, at, def) {
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
   s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
+  // P25b: "for each opponent, gain control of up to one target creature that player controls": a target per opponent
+  const perOpp = /^for each opponent, (?=gain control of (?:up to one )?target [a-z ,-]+ that player controls\b)/.test(s); s = s.replace(/^for each opponent, (?=gain control)/, '');
   // (a spell's whole text: the data may file its sentences as separate abilities)
   const spell = def && def.types && (def.types.has('instant') || def.types.has('sorcery'));
   const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';
@@ -54,11 +63,16 @@ function readWords(s0, at, def) {
   // "Choose a creature at random. You gain control of that creature until end of turn." (The Nipton Lottery): no target
   if ((m = /^choose a (creature|permanent) at random\. you gain control of that (?:creature|permanent)( until end of turn)?$/.exec(s))) return { form: 'random', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   // the Aura's own static
-  if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
+  if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // Twist Allegiance
   if (/^you and target opponent each gain control of all creatures the other controls until end of turn$/.test(s)) return { form: 'swap_all', dur: 'eot', untap, haste };
   // giving this permanent away
   if ((m = /^(an opponent|target opponent|an opponent of your choice) gains control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
+  // P25b: "that player gains control of this creature" (Drooling Ogre), "they gain control of this artifact" (Pumpkin Bombs),
+  // "you may have that player gain control of ~ / equipped creature until end of turn" (Slicer, Assault Suit), "that player
+  // untaps ~ and gains control of it" (Karona): to the player the ability names (its trigger's player, else the one chosen)
+  if ((m = /^(?:that player|they|that opponent) (untaps ~ and )?gains? control of (it|this (?:creature|permanent|artifact|enchantment|land)|~)$/.exec(s))) return { form: 'give', to: 'that', of: m[2] === 'it' && !m[1] ? 'last' : 'self', dur: 'perm', untap: !!m[1] };
+  if ((m = /^have (that player|that opponent) gain control of (~|this (?:creature|permanent|artifact)|equipped creature) (until end of turn)$/.exec(s))) return { form: 'give', to: 'that', of: m[2] === 'equipped creature' ? 'equipped' : 'self', dur: 'eot' };   // ("you may": read/optional.js)
   if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };
   // Confiscation Coup: the spell's target, paid for in energy equal to its mana value
   if (/^pay an amount of \{e\} equal to that permanent's mana value\. if you do, gain control of it$/.test(s)) return { form: 'target', dur: 'perm', whose: 'any', n: 1, upTo: false, untap, haste, may: true, noun: 'artifact or creature', other: false, pay: 'energy_mv' };
@@ -66,7 +80,7 @@ function readWords(s0, at, def) {
   if ((m = /^target opponent gains control of target (permanent|creature|artifact|enchantment) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // Donate / Harmless Offering / Rules of Acquisition / Blim: "target player" is the AI's opponent to give to (it is never
   // worth giving to yourself); "that player" the player the ability already names (g.thatOpp)
-  if ((m = /^(target player|that player|target opponent) gains control of target (permanent|nonland permanent|creature|artifact|enchantment|land) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[2], dur: 'perm' };
+  if ((m = /^(?:have )?(target player|that player|target opponent) gains? control of (?:another )?target (permanent|nonland permanent|creature|artifact|enchantment|land|artifact, creature, or land) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[2].replace(/,? or |, /g, ' or '), dur: 'perm' };   // ("you may": read/optional.js gates it)
   // "each player gains control of all creatures they own" (Homeward Path), "gain control of all permanents you own" (Brand):
   // the permanents another player controls go back to their owners (each owner's own, or only yours)
   if ((m = /^(each player gains|gain|you gain) control of all (nontoken )?(creatures|permanents|nonland permanents) (they|you) own$/.exec(s)) && (m[4] === 'they') === /^each/.test(m[1]))
@@ -89,24 +103,48 @@ function readWords(s0, at, def) {
     return { form: 'it', of: m[1] === 'that creature' || m[1] === 'that permanent' || m[1] === 'that artifact' ? 'that' : 'last', dur: d.dur, untap, haste, may };
   }
   // "with power 2 or less", "with mana value 3 or less": a fixed number (filter.js reads it on the data's filter)
-  let qual = null;
-  // a comparison with another object's number (Grishnakh: "that army's power"): the target is still read; the bound is not checked
-  s = s.replace(/ with power less than or equal to [a-z' ]+?'s power$/, () => { qual = qual || { loose: true }; return ''; });
+  let qual = null; const sQ = s;
   s = s.replace(/ with (power|toughness|mana value) (\d+) or (less|greater)(?= |$)/, (w, a, b, c) => { qual = { stat: a === 'mana value' ? 'mv' : a, n: +b, cmp: c }; return ''; });
   if ((m = /^gain control of (?:(up to) )?(one|two|three|x|\d+ )?\s*(?:another )?target ([a-z ]+?)(?: (an opponent controls|you don't control|target opponent controls|that player controls|defending player controls))?$/.exec(s))) {
     const noun = m[3].replace(/s$/, '');
-    if (!new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*' + PERM + '$').test(noun)) return null;
-    if (m[2] && m[2].trim() === 'x') return null;
     const whose = !m[4] ? 'any' : m[4] === 'target opponent controls' ? 'target_opp' : m[4] === 'defending player controls' ? 'defending' : m[4] === 'that player controls' ? null : 'opp';
-    if (!whose) return null;
-    return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {});
+    if (whose && !(m[2] && m[2].trim() === 'x') && new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*' + PERM + '$').test(noun))
+      return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {});
   }
+  { const t = readTarget(sQ, d.dur, perOpp); if (t) return Object.assign(t, { untap, haste, may }); }
+  s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/ target player controls$/, ' target opponent controls');
   if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
     if (!new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun)) return null;
     return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] === 'that player controls' ? 'that' : m[2] ? 'opp' : 'any', untap, haste };
   }
   return null;
+}
+
+// P25b: the general target: "gain control of [up to N | X | any number of] target <noun phrase> [whose]" where every word of
+// the phrase is a type, a subtype or a qualifier read/filter.js reads (filter.js checks it on the permanent: "with power less
+// than or equal to the number of Islands you control", "with mana value X or less", "nonartifact, nonblack", "Dragon"). The
+// card types it names are rd.types (any of them; none: any permanent of the subtype); the phrase is rd.ftext.
+const CTL = / (an opponent controls|you don't control|that player controls|target opponent controls|defending player controls)(?= |$)/;
+function readTarget(s, dur, perOpp) {
+  const m = /^gain control of (?:(up to (?:one|two|three|four|five|\d+)|any number of|x|two|three|\d+) )?(another )?target (.+)$/.exec(s);
+  if (!m) return null;
+  let phrase = m[3], whose = 'any';
+  const w = CTL.exec(phrase);
+  if (w) { whose = { 'an opponent controls': 'opp', "you don't control": 'opp', 'that player controls': 'that', 'target opponent controls': 'target_opp', 'defending player controls': 'defending' }[w[1]]; phrase = phrase.replace(CTL, ''); }
+  if (perOpp !== (whose === 'that' && perOpp)) return null;
+  phrase = phrase.replace(/\band\/or\b/g, 'or').replace(/~'s power/g, "this creature's power").trim();
+  if (/\b(?:that player|whose|of an opponent's choice|you own|total|for as long|until|during|if|then|and it|untap|spells?|cards?|players?)\b|[.;]/.test(phrase)) return null;
+  const types = [];
+  for (const t of phrase.replace(/\b(?:non-?)[a-z]+\b/g, ' ').match(/\b(creature|artifact|enchantment|land|planeswalker|permanent|battle)s?\b/g) || []) { const b = t.replace(/s$/, ''); if (!types.includes(b)) types.push(b); }
+  const F = require('../filter'), RF = require('./filter');
+  if (RF.qualifierUnread({ text: phrase })) return null;
+  const left = F.interpretText(phrase).words.filter(x => x);
+  if (!types.length && !left.length) return null;                    // nothing that says what kind of permanent
+  const cnt = m[1] || '';
+  const n = cnt === 'x' ? 'x' : cnt === 'any number of' ? Infinity : cnt ? num(cnt.replace(/^up to /, '')) : 1;
+  if (n == null) return null;
+  return { form: 'target', dur, whose: perOpp ? 'each_opp' : whose, n, upTo: /^up to|^any/.test(cnt), noun: types.length ? types.join(' or ') : 'permanent', types, ftext: phrase, other: !!m[2] };
 }
 
 function read(e, a, def, clause) {
@@ -139,7 +177,17 @@ function read(e, a, def, clause) {
 function readAbility(a, def) {
   if (!a) return;
   const m = assign(a, 'gain_control', VERB);
-  for (const e of require('./clauses').listOf(a.effects, [])) if (e.op === 'gain_control') { const c = m.get(e); read(e, a, def, c ? (c.clause || c.own) : null); }
+  const list = require('./clauses').listOf(a.effects, []);
+  for (const e of list) if (e.op === 'gain_control') {
+    const c = m.get(e), rd = read(e, a, def, c ? (c.clause || c.own) : null);
+    // P25b: "… with power less than or equal to the amassed Army's power" (Grishnákh): the amass before it in the same ability
+    // (rd.army: how many counters it puts); the Army's power is the bound (effects.js; foreseen as the target is chosen)
+    if (rd && rd.ftext && / with power less than or equal to the amassed army's power$/.test(rd.ftext)) {
+      const am = list.find(x => x && x.op === 'put_counter' && /^amass\b/i.test(String(x.text || '')) && x.n && x.n.kind === 'fixed');
+      if (am) { rd.ftext = rd.ftext.replace(/ with power less than or equal to the amassed army's power$/, ''); rd.army = am.n.value; }
+      else { rd.unread = rd.ftext; }
+    }
+  }
 }
 
 function parse(def) {
