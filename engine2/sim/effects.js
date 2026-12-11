@@ -3881,7 +3881,7 @@ const OPS = {
         lib.shuffle(L);
         // "then shuffle and put that card on top" (701.24b): the found cards are not shuffled; in the order the searcher chose
         const order = keep.length > 1 && rd.anyOrder && who.pilot.chooseOrder ? who.pilot.chooseOrder(who, keep, 'library_top') || keep : keep;
-        L.unshift(...order);
+        if (rd.depth) L.splice(Math.min(rd.depth - 1, L.length), 0, ...order); else L.unshift(...order);   // "third from the top" (Long-Term Plans)
         if (keep.length) ctx.last.push(...keep);
         lib.dirty();
       } else if (to === 'top') { const L = lib.you.library; for (const o of picks.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); } ctx.last.push(...picks); }
