@@ -28,8 +28,11 @@ console.log('reader: which words are labels, and whether the lines under them ar
     ['Dalek Drone', 'exterminate!', 'read', 'an enters trigger'],
     ['Displacer Kitten', 'avoidance', 'read', 'a cast trigger'],
     ['Jumbo Cactuar', '10,000 needles', 'read', 'an attack trigger'],
-    ['Edgar Markov', 'eminence', 'read', 'a cast trigger whose condition "in the command zone or on the battlefield" read/branch.js reads'],
-    ['The Ur-Dragon', 'eminence', 'read', 'a cost-reduction static'],
+    ['Vexilus Praetor', 'aegis of the emperor', 'read', 'a grant static'],
+    ['Skorpekh Lord', 'command protocols', 'read', 'a pump and grant static'],
+    ['Clamavus', 'proclamator hailer', 'read', 'a counted pump static'],
+    ['Rikku, Resourceful Guardian', 'steal', 'read', 'an activated ability'],
+    ['Edgar Markov', 'eminence', 'not a label', 'eminence is in WORDS (POOLB: its own part)'],
     ['Cryptothrall', 'protector', 'read', 'a grant static'],
     ['Daily Bugle Building', 'smear campaign', 'read', 'an activated ability'],
     ['Commissar Severina Raine', 'leading from the front', 'read', 'an attack trigger'],
@@ -50,8 +53,11 @@ console.log('reader: which words are labels, and whether the lines under them ar
     const ps = L.partsOf(d);
     if (want === 'read') check(`…the lock gives it keyword:label word, not keyword:${w}`, ps.has('keyword:label word') && !ps.has('keyword:' + w) && !ps.has('words:keyword:label word'), [...ps]);
     if (want === 'unread') check('…the lock gives it words:keyword:label word', ps.has('words:keyword:label word'), [...ps]);
-    if (want === 'not a label' && w !== 'flying') check(`…the lock keeps keyword:${w}`, ps.has('keyword:' + w), [...ps]);
+    if (want === 'not a label' && w !== 'flying' && !AW.WORDS.includes(w)) check(`…the lock keeps keyword:${w}`, ps.has('keyword:' + w), [...ps]);
   }
+  // a label line that is read, on a card the lock still holds back for another part: Clamavus's amount is filed as a condition
+  // ('for each +1/+1 counter on it'); Game#_chars cannot answer it (it records 'static condition') and pumps nothing
+  { const d = defOf('Clamavus'); check('Clamavus: the label is read, the static condition is words:condition (the lock, T4)', L.partsOf(d).has('keyword:label word') && L.partsOf(d).has('words:condition'), [...L.partsOf(d)]); }
   // synthetic lines: a word printed on its own line too is not a label; a label line with no record is unread
   const mk = (text, kws, more) => Object.assign({ name: 'Test Card', text, keywords: new Map(kws.map(k => [k, null])), triggers: [], statics: [], activated: [], abilities: [], restrictions: [] }, more || {});
   check('a word printed alone on a line ("Rage") is not a label', AW.labelOf(mk('Rage\nRage — Whenever this creature attacks, draw a card.', ['rage']), 'rage') === false);
@@ -75,6 +81,9 @@ const extra = {
     for (const [k, v] of Object.entries(st.pt)) { const o = c.refOf(k); const ch = o && (o.home || c.G(k.split(':')[0])).chars(o); const [p, t] = v.split('/').map(Number); if (!ch || ch.power !== p || ch.toughness !== t) { ok = false; out.push(k + ' ' + (ch ? ch.power + '/' + ch.toughness : 'missing')); } }
     return { ok, det: out.join('; ') };
   },
+  toBf(c, st) { const g = c.G(st.card.split(':')[0]); const o = g.commander; g.move(o, 'battlefield'); o.sick = false; g.flush(); },
+  // protection from everything (702.16j): checked through the engine's own protection test
+  prot(c, st) { const TB = require('../engine2/sim/table'); const src = c.find(st.src).o; const out = []; let ok = true; for (const [k, want] of Object.entries(st.prot)) { const o = c.refOf(k); const g = o && (o.home || c.G(k.split(':')[0])); const got = !!TB.protectedFrom(g, o, src); if (got !== want) { ok = false; out.push(k + ' ' + got); } } return { ok, det: out.join('; ') }; },
   fresh(c, st) { const o = c.refOf(st.card); return { ok: !!o && o.zone === 'battlefield' && o.sick === true, det: o ? o.zone + ' sick=' + o.sick : 'missing' }; },
 };
 const { runTable } = require('./sim-part-p26-run');

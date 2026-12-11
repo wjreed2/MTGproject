@@ -211,6 +211,10 @@ function useGaps(def) {
     const a = rec && rec.a; if (!a) continue;
     for (const e of a.effects || []) {
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
+      // T4 (label-word table: Clamavus 'for each +1/+1 counter on it' filed as a condition, K-9 'As long as K-9 is untapped'):
+      // Game#_chars asks a layer effect's own condition through filter.condition with { src, obj }; null there records
+      // 'static condition: …' / 'grant_keyword: condition not read' in play and the effect does nothing. Asked on both probes.
+      if (e.condition && e.condition.text && !e.rdCond && !(e.rd && e.rd.condRead) && !levelBand(e.condition) && !stepOnly(e.condition, a) && (nul(e.condition, { obj }) || pnul(e.condition, {}))) out.push({ part: 'words:condition', reason: 'static condition not read: ' + e.condition.text });
       if (/\bspells?\b|\bpaired\b/i.test(String(((a.applies_to || (e.target && e.target.object)) || {}).text || ''))) continue;
       if (e.rd && e.rd.ownQual) continue;   // P1b: the effect's own reader read its subject whole (Teferi, Mage of Zhalfir's cast permission: Game#flashOk)
       const f = a.applies_to || (e && e.target && e.target.object);
