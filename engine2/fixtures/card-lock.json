@@ -53,12 +53,6 @@
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
      "the deck check never saw this work: Tap target creature."
     ],
-    "Guide of Souls": [
-     "the deck check never saw this work: When you do, put two +1/+1 counters and a flying counter on target attacking creature.",
-     "the deck check never saw this work: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).",
-     "the deck check never saw this work: Whenever you attack, you may pay {E}{E}{E}.",
-     "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
-    ],
     "Ingenious Artillerist": [
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
@@ -519,10 +513,6 @@
     "Angelic Arbiter": [
      "the engine can't yet do: Each opponent who cast a spell this turn can't attack with creatures."
     ],
-    "Archfiend of Despair": [
-     "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
-     "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
-    ],
     "Drana and Linvala": [
      "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control.",
      "the engine can't yet do: You may spend mana as though it were mana of any color to activate those abilities."
@@ -674,9 +664,7 @@
      "the deck check never saw this work: If you win the flip, return Molten Birth to its owner's hand."
     ],
     "Okaun, Eye of Chaos": [
-     "the deck check never saw this work: Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
-     "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
-     "the engine can't yet do: Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
+     "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
     ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
@@ -700,9 +688,6 @@
     "Risky Move": [
      "the deck check never saw this work: When you gain control of this enchantment from another player, choose a creature you control and an opponent.",
      "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
-    ],
-    "Tavern Scoundrel": [
-     "the engine can't yet do: Whenever you win a coin flip, create two Treasure tokens."
     ],
     "Tibalt's Trickery": [
      "the deck check never saw this work: Choose 1, 2, or 3 at random.",
@@ -1177,9 +1162,7 @@
      "the deck check never saw this work: For each odd result, create a 1/2 blue Bird creature token with flying named Storm Crow."
     ],
     "Barbarian Class": [
-     "the deck check never saw this work: Whenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn.",
-     "the engine can't yet do: If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
-     "the engine can't yet do: Whenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn."
+     "the engine can't yet do: If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
     ],
     "Berserker's Frenzy": [
      "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
@@ -1256,7 +1239,6 @@
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
     ],
     "Lightfoot Rogue": [
-     "the deck check never saw this work: 1—9 | This creature gains deathtouch until end of turn.",
      "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
      "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
@@ -1327,9 +1309,7 @@
      "the engine can't yet do: 1 | Trapped!"
     ],
     "Vexing Puzzlebox": [
-     "the deck check never saw this work: Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result.",
-     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
-     "the engine can't yet do: Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result."
+     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle."
     ],
     "Wand of Wonder": [
      "the deck check never saw this work: 10—19 | X is two.",
@@ -1418,7 +1398,6 @@
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
     "Welcome to . . .": [
-     "the deck check never saw this work: Exile this Saga, then return it to the battlefield transformed under your control.",
      "the deck check never saw this work: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.",
      "the deck check never saw this work: II — Create a 3/3 green Dinosaur creature token with trample.",
      "the deck check never saw this work: III — Destroy all Walls.",
@@ -1529,7 +1508,6 @@
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: When you do, put X +1/+1 counters on that creature.",
      "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
     ],
     "Kami of Transience": [
@@ -1593,10 +1571,6 @@
     ],
     "Barad-dûr": [
      "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X."
-    ],
-    "Call of the Ring": [
-     "the deck check never saw this work: Whenever you choose a creature as your Ring-bearer, you may pay 2 life.",
-     "the engine can't yet do: Whenever you choose a creature as your Ring-bearer, you may pay 2 life."
     ],
     "Corsairs of Umbar": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, amass Orcs 3.",
@@ -2562,9 +2536,6 @@
     ],
     "Grave Scrabbler": [
      "the deck check never saw this work: When this creature enters, if its madness cost was paid, you may return target creature card from a graveyard to its owner's hand."
-    ],
-    "Greven, Predator Captain": [
-     "the engine can't yet do: Greven gets +X/+0, where X is the amount of life you've lost this turn."
     ],
     "Grimoire of the Dead": [
      "the deck check never saw this work: {T}, Remove three study counters from Grimoire of the Dead and sacrifice it: Put all creature cards from all graveyards onto the battlefield under your control."
@@ -3614,9 +3585,6 @@
      "the engine can't yet do: Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
      "the engine can't yet do: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs."
     ],
-    "Sefris of the Hidden Ways": [
-     "the deck check never saw this work: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield."
-    ],
     "Sunblast Angel": [
      "the deck check never saw this work: When this creature enters, destroy all tapped creatures."
     ],
@@ -3775,10 +3743,6 @@
      "the deck check never saw this work: Creatures you control that are Zombies and/or tokens get +1/+1 and have flying.",
      "the deck check never saw this work: Whenever one or more cards leave your graveyard, create a 1/1 white Zombie creature token.",
      "the engine can't yet do: Creatures you control that are Zombies and/or tokens get +1/+1 and have flying."
-    ],
-    "Priest of the Crossing": [
-     "the deck check never saw this work: At the beginning of each end step, put X +1/+1 counters on each creature you control, where X is the number of creatures that died under your control this turn.",
-     "the engine can't yet do: At the beginning of each end step, put X +1/+1 counters on each creature you control, where X is the number of creatures that died under your control this turn."
     ],
     "Rhet-Tomb Mystic": [
      "the engine can't yet do: Each creature card in your hand has cycling {1}{U}."
@@ -4112,10 +4076,6 @@
   "rakdos-chaos": {
    "hash": "a27254e5b7f6d2a05099f035369db25ff2f62172",
    "problems": {
-    "Archfiend of Despair": [
-     "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
-     "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
-    ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -4168,9 +4128,6 @@
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
-    ],
-    "Esper Sentinel": [
-     "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
     "Forge Anew": [
      "the engine can't yet do: During your turn, you may activate equip abilities any time you could cast an instant."
@@ -4549,8 +4506,7 @@
     ],
     "Kaito, Bane of Nightmares": [
      "the deck check never saw this work: +1: You get an emblem with \"Ninjas you control get +1/+1.\"",
-     "the deck check never saw this work: Then draw a card for each opponent who lost life this turn.",
-     "the engine can't yet do: Then draw a card for each opponent who lost life this turn."
+     "the deck check never saw this work: Then draw a card for each opponent who lost life this turn."
     ],
     "Lim-Dûl's Vault": [
      "the deck check never saw this work: As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library.",

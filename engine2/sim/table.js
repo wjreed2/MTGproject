@@ -29,7 +29,7 @@ const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
-  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'end_combat']);   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
+  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip']);   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -302,6 +302,7 @@ class Table {
   /** After something crossed seats: everyone checks state-based actions and resolves what triggered. */
   settle() {
     if (this.dmgOpen) { this.sbaWanted = true; return; }     // Game#dmgBatch: after the damage's triggers
+    if (this.resolveOpen) { this.sbaWanted = true; return; } // 704.3: a spell or ability is resolving; checked as it finishes (run)
     if (this.settling) return;
     this.settleSeq = (this.settleSeq || 0) + 1;              // permanents that enter between two of these entered together (Game#move: entryBatch)
     this.settling = true; this.crossDirty = false;
@@ -648,7 +649,9 @@ class Table {
         if (!this.stack.length) break;
         const item = this.stack.pop();
         const was = this.resolving; this.resolving = item;   // P31f: what is resolving (Game#shuffle: "a spell or ability causes")
-        try { item.resolve(); } finally { this.resolving = was; }
+        this.resolveOpen = (this.resolveOpen || 0) + 1;      // 704.3: no state-based actions while it resolves (Game#sba, settle wait)
+        try { item.resolve(); } finally { this.resolving = was; this.resolveOpen--; }
+        if (!this.resolveOpen && this.sbaWanted) { this.sbaWanted = false; for (const h of this.games) if (!h.eliminated) { h.dirty(); h.sba(); } this.settle(); }
         this.holder = null;                                  // the active player gets priority next
       }
     } finally { this.running = false; this.holder = null; }
@@ -1122,6 +1125,7 @@ class Table {
     { const was = this._turnIdNow; for (const v of this.games) v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; }   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
     this.active = g; this._turnIdNow = this.turnId();
+    this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here
     for (const v of this.games) {

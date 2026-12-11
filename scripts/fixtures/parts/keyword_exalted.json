@@ -1,0 +1,12 @@
+{"part":"keyword:exalted (702.83)","ops":[],"cards":"fixtures/parts/p55e-kw-cards.json",
+"note":"read/keyword.js SPECIAL.exalted (strictKw): a plain 'Exalted' line; Game#combatPhase queues one trigger per instance (Game#kwInstances) when exactly one creature is declared as an attacker (702.83b).",
+"rows":[
+{"card":"Ignoble Hierarch","variation":"a creature you control attacks alone: +1/+1 (702.83a)","steps":[{"put":"me:Ignoble Hierarch","tapped":true},{"put":"me:Hill Giant"},{"run":"combat:me"},{"expect":{"4 damage":"life:op:36","read":"kw:Ignoble Hierarch:exalted:read","no words part":"part:Ignoble Hierarch:exalted:not"}}]},
+{"card":"Noble Hierarch","variation":"two creatures attack: not alone, no trigger (702.83b)","steps":[{"put":"me:Noble Hierarch","tapped":true},{"put":"me:Hill Giant"},{"put":"me:Raging Goblin"},{"run":"combat:me"},{"expect":{"4 damage (3 + 1), no bonus":"life:op:36"}}]},
+{"card":"Cathedral of War","variation":"each instance triggers: Hierarch + Cathedral, +2/+2 (702.83b)","steps":[{"put":"me:Noble Hierarch","tapped":true},{"put":"me:Cathedral of War"},{"put":"me:Hill Giant"},{"run":"combat:me"},{"expect":{"5 damage":"life:op:35","read":"kw:Cathedral of War:exalted:read"}}]},
+{"card":"Noble Hierarch","variation":"who: an opponent's exalted does not pump my lone attacker (3 seats)","seats":3,"steps":[{"life":{"op2":30}},{"put":"op:Noble Hierarch"},{"put":"me:Hill Giant"},{"run":"combat:me"},{"expect":{"op2 took 3, not 4":"life:op2:27","op untouched":"life:op:40"}}]},
+{"card":"Ignoble Hierarch","variation":"person's seat: the person's lone attacker gets +1/+1","human":"me","steps":[{"put":"me:Ignoble Hierarch","tapped":true},{"put":"me:Hill Giant"},{"run":"hcombat:me:no"},{"expect":{"4 damage":"life:op:36"}}]},
+{"card":"Qasali Pridemage","variation":"the exalted creature itself attacking alone","steps":[{"put":"me:Qasali Pridemage"},{"run":"combat:me"},{"expect":{"3 damage (2/2 +1/+1)":"life:op:37","read":"kw:Qasali Pridemage:exalted:read"}}]},
+{"card":"Sublime Archangel","variation":"printed Exalted read; 'Other creatures you control have exalted' is a grant (grant_keyword), not this line","steps":[{"expect":{"read":"kw:Sublime Archangel:exalted:read","no words part":"part:Sublime Archangel:exalted:not"}}]},
+{"card":"Urza's Dark Cannonball","variation":"tail: '{TK}{TK} — Exalted, exalted' (a sticker's cost) unread","steps":[{"expect":{"unread":"kw:Urza's Dark Cannonball:exalted:unread","words part":"part:Urza's Dark Cannonball:exalted:has"}}]}
+]}

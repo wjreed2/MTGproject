@@ -382,6 +382,7 @@ function flipCoins(g, ctx, src, opts) {
   let w = 0, lost = false;
   do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 60);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
+  if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
 }
@@ -616,7 +617,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'party') return partySize(g);   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && r.upTo) return r.value;
+  if (r.what === 'fixed' && (r.upTo || r.energy)) return r.value;
+  if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
@@ -627,6 +629,33 @@ function ownAmount(g, r, ctx) {
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
   }
   return undefined;
+}
+/**
+ * P35d: a count the turn keeps (read/amount.js count 'turn'): life lost (Game#lostThisTurn), cards drawn (drawnThisTurn),
+ * spells cast (spellsThisTurn / creatureSpellsThisTurn), creatures that died (Game#turnLog('died'): the controller's own),
+ * opponents who lost life. 'player' is the player the effect is about (ctx.tpNow), else the event's player; none: null.
+ */
+function turnTally(g, r, ctx) {
+  const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+  const opps = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [];
+  let hs;
+  if (r.whose === 'you') hs = [g];
+  else if (r.whose === 'opps') hs = opps;
+  else if (r.whose === 'each') hs = all;
+  else { const p = ctx && ctx.tpNow; const h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; if (!h) return null; hs = [h]; }
+  const per = h => {
+    if (r.tally === 'lost') return h.lostThisTurn();
+    if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;
+    if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
+    if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
+    if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
+    return 0;
+  };
+  if (r.tally === 'oppsLost') return opps.filter(h => h.lostThisTurn() > 0).length;
+  let v = hs.reduce((a, h) => a + per(h), 0);
+  // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
+  if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
+  return Math.max(0, v);
 }
 function carried(ctx) {
   if (ctx && ctx.amount != null) return ctx.amount;
@@ -1417,7 +1446,7 @@ function condition(g, cond, ctx) {
     }
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = W(45) || W(46);
-    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, controller: 'you' }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
+    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, sides: 20, controller: 'you', batch: { rolls: [ctx.d20], sum: ctx.d20, sides: 20 } }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = W(48);
     // (after a blink — Essence Flux's "If it's a Spirit" — it is the permanent that came back, as it is now)

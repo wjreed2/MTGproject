@@ -510,4 +510,14 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     putIn(g, 'Auriok Steelshaper'); g.dirty();
     check('…with Auriok Steelshaper: equip for {0}', !!g.activatable(bt, eq()), sk(g));
   }
+  // ── "The second spell you cast each turn costs {1} less" (read/cost.js nth; you.spellsThisTurn) ──────────────────────
+  console.log('a cut for the second spell of the turn only');
+  {
+    const { g, putIn, lands } = pod(['Highspire Bell-Ringer', 'Hill Giant'], []);
+    lands(g, 'Mountain', 4);
+    putIn(g, 'Highspire Bell-Ringer'); const hg = putIn(g, 'Hill Giant', 'hand'); g.dirty();
+    g.you.spellsThisTurn = 0; check('Hill Giant as the first spell this turn: {3}{R}', cost(g.castable(hg, 'hand')) === '3R', cost(g.castable(hg, 'hand')));
+    g.you.spellsThisTurn = 1; check('…as the second: {2}{R}', cost(g.castable(hg, 'hand')) === '2R', cost(g.castable(hg, 'hand')));
+    g.you.spellsThisTurn = 2; check('…as the third: {3}{R} again', cost(g.castable(hg, 'hand')) === '3R', cost(g.castable(hg, 'hand')));
+  }
 };

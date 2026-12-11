@@ -2084,7 +2084,7 @@ class Game {
 
   sba() {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
-    { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
+    { const T = this.table || this; if (T.dmgOpen || T.resolveOpen) { T.sbaWanted = true; return; } }   // 704.3: none while a spell or ability resolves (Table#run)
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
     if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
@@ -2951,6 +2951,7 @@ class Game {
     // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
     if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some) ctx.evt = Object.assign({}, evt, { amount: TDIS.batchCount(rec.a.trigger.rdDiscard, evt) });
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
+    { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (evt && evt.cycled && evt.cycleX != null && evt.obj === src) ctx.x = evt.cycleX;   // P50: "when you cycle this card, … X" (Shark Typhoon): the X of its cycling cost
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
@@ -2980,6 +2981,8 @@ class Game {
    * exert condition settled, or null for any other trigger. HumanGame asks the person instead (driver exertStep).
    */
   _exertGate(q) {
+    // P55e: a trigger of an exert wording read/keyword.js leaves unread ("whenever you exert a creature"): a gap, nothing done
+    if (q && q.src && q.src.def && q.rec && RKW.exertUnreadRec(q.src.def, q.rec)) { this.skip(q.src.def.name, 'exert not read: ' + String(q.rec.a.text || '').slice(0, 80)); return false; }
     if (!exertTrigger(q)) return null;
     const src = q.src, now = this.turnKey + ':' + (this.combat ? this.combat.index : 0);
     if (src.exertNow !== now) {
@@ -3323,7 +3326,7 @@ class Game {
       b = T.dmgOpen; T.dmgOpen = null;
       if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
-      if (T.sbaWanted) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
+      if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }
   }
   /** A batch of damage records: every seat's "deals damage" / "is dealt damage" triggers that it sets off are queued. */
@@ -4416,6 +4419,7 @@ class Game {
     for (const p of this.opps || []) if (p.game) p.game.you.monarch = false;
     this.you.monarch = true;
     this.note('    you become the monarch');
+    this.emit('becomes_monarch', { controller: 'you' });   // P31i: "whenever you / an opponent become(s) the monarch" (forwarded)
   }
   /** Waterbend, earthbend, firebend or airbend: counted per turn, and an event of its own. */
   bend(kind) {
@@ -4500,6 +4504,7 @@ class Game {
       if (!this.active(src, rec)) continue;
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
       if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;
@@ -5373,7 +5378,7 @@ class Game {
       // by Ral's emblem "Instant and sorcery spells you cast have storm") is copied the same way: each copy is its own
       // spell on the stack, with its own targets, and can be countered by itself.
       // Each instance triggers (702.40b): printed or the emblem's, a static's (Prismari), a "next spell" grant (Storm, Force of Nature).
-      { const k = (d.keywords.has('storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
+      { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
@@ -5570,7 +5575,7 @@ class Game {
       // Storm: once more for each spell cast before it this turn.
       // Storm counts every player's spells this turn; a storm counterspell's copies aim at the same spell (Flusterstorm).
       // (At a table storm is a trigger as the spell is cast: Game#cast. Without a table there is no stack: it is repeated here.)
-      const storm = !this.table && (d.keywords.has('storm') || this.stormByEmblem(d));
+      const storm = !this.table && (!!RKW.kw(d, 'storm') || this.stormByEmblem(d));
       const times = storm ? Math.max(1, this.table ? this.table.games.reduce((n, h) => n + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) : this.you.spellsThisTurn) : 1;
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
@@ -6170,7 +6175,7 @@ class Game {
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (rd.equip) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
-    if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; this.note(`    ${obj.def.name} is exerted`); }
+    if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted`); }
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
@@ -7576,14 +7581,14 @@ const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition,
 const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */
+// P55e: read/keyword.js reads the exert line once (rdKw.exert: attack, once, rec); this reads its fields only.
 function exertTrigger(q) {
   const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
   if (!tr || tr.event !== 'attack' || !src || !src.def) return false;
-  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
-  return /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
+  return RKW.exertRec(src.def, rec);
 }
-/** "If this creature hasn't been exerted this turn, you may exert it as it attacks" (Combat Celebrant). */
-const exertOncePerTurn = q => /hasn'?t been exerted this turn/i.test(String(q.rec.a.text || '') + ' ' + String((q.rec.a.trigger.condition && q.rec.a.trigger.condition.text) || '') + ' ' + String(q.src.def.text || ''));
+/** "If this creature hasn't been exerted this turn, you may exert it as it attacks" (Combat Celebrant): rdKw.exert.once. */
+const exertOncePerTurn = q => { const r = RKW.kw(q.src.def, 'exert'); return !!(r && r.once); };
 /** The trigger without its "you may exert …" / "if it hasn't been exerted" condition: that was settled as it attacked. */
 const exertSettled = q => Object.assign({}, q, { rec: Object.assign({}, q.rec, { a: Object.assign({}, q.rec.a, { trigger: Object.assign({}, q.rec.a.trigger, { condition: null }) }) }) });
 
@@ -7872,7 +7877,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
+  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

@@ -188,10 +188,10 @@ class HumanGame extends Game {
  */
 function exertGate(g, q) {
   const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
+  const RKW = require('../sim/read/keyword');   // P55e: rdKw.exert (the card's exert line, read once)
+  if (rec && src && src.def && RKW.exertUnreadRec(src.def, rec)) { g.skip(src.def.name, 'exert not read: ' + String(rec.a.text || '').slice(0, 80)); return false; }
   if (!tr || tr.event !== 'attack' || !src || !src.def) return null;
-  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
-  const own = /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
-  if (!own) return null;
+  if (!RKW.exertRec(src.def, rec)) return null;
   if (src.exertNow !== g.turnKey + ':' + (g.combat ? g.combat.index : 0)) return false;
   return Object.assign({}, q, { rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, tr, { condition: null }) }) }) });
 }

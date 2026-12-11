@@ -64,7 +64,31 @@ console.log('card lock');
     check('D10: "{5}, {T}: Add five mana in any combination of colors" is words:add_mana', mg(src([ma('{T}: Add {C}.', { tap: true }, 'C'), ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])) === 1 && L.partsOf(src([ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])).has('words:add_mana'));
     check('D10: a Signet ({1}, {T}: Add {U}{R}) nets one and is not', mg(src([ma('{1}, {T}: Add {U}{R}.', { mana: '{1}', tap: true }, '{U}{R}')])) === 0);
     check('D10: "Sacrifice this artifact: Add {B}" beside "{T}: Add {B}" is words:add_mana', mg(src([ma('{T}: Add {B}.', { tap: true }, '{B}'), ma('Sacrifice this artifact: Add {B}.', { tap: false, sacrifice: { or_self: true } }, '{B}')])) === 1);
-    check('D10: …a lone sacrifice ability (Lotus Petal) is not', mg(src([ma('{T}, Sacrifice this artifact: Add one mana of any color.', { tap: true, sacrifice: { or_self: true } }, 'any', 1)])) === 0 && mg(src([ma('Sacrifice this artifact: Add {B}.', { sacrifice: { or_self: true } }, '{B}')])) === 0); }
+    check('D10: …a lone sacrifice ability (Lotus Petal) is not', mg(src([ma('{T}, Sacrifice this artifact: Add one mana of any color.', { tap: true, sacrifice: { or_self: true } }, 'any', 1)])) === 0 && mg(src([ma('Sacrifice this artifact: Add {B}.', { sacrifice: { or_self: true } }, '{B}')])) === 0);
+    // D10b (DET4): a rider Game#sources passes over (The Great Henge) and a {T} ability another {T} one always beats (Interplanar Beacon)
+    const rider = (op, extra) => src([Object.assign(ma('{T}: Add {G}{G}. You gain 2 life.', { tap: true }, '{G}{G}'), { effects: [{ op: 'add_mana', mana: '{G}{G}' }, Object.assign({ op }, extra || {})] })]);
+    check('D10b: "{T}: Add {G}{G}. You gain 2 life." is words:add_mana (The Great Henge)', L.useGaps(rider('gain_life', { n: { kind: 'fixed', value: 2 }, target: { who: 'you' } })).some(u => u.part === 'words:add_mana' && /passes over \(gain_life\)/.test(u.reason)), L.useGaps(rider('gain_life')));
+    check('D10b: …a painland\'s damage rider is not', !L.useGaps(rider('damage', { n: { kind: 'fixed', value: 1 }, target: { who: 'you' } })).length);
+    check('D10b: "{1}, {T}: Add two mana of different colors" beside "{T}: Add {C}" is never picked (Interplanar Beacon)', L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{1}, {T}: Add two mana of different colors.', { mana: '{1}', tap: true }, 'two mana of different colors')])).some(u => /never picks/.test(u.reason)));
+    check('D10b: "{T}, Pay 1 life: Add {G}" beside "{T}: Add {C}" is never picked (Hashep Oasis)', L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{T}, Pay 1 life: Add {G}.', { tap: true, life: 1 }, '{G}')])).some(u => /never picks/.test(u.reason)));
+    check('D10b: …two plain one-mana {T} abilities (merged into one choice) are not', !L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{T}: Add {G}.', { tap: true }, '{G}')])).length);
+    check('D10b: …beside a {T} ability that nets more ("{1}, {T}: Add {U}{R}{G}"), the plain "{T}: Add {C}" is the one never picked', L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{1}, {T}: Add {U}{R}{G}.', { mana: '{1}', tap: true }, '{U}{R}{G}')])).some(u => /never picks .*: \{T\}: Add \{C\}/.test(u.reason))); }
+  // D14 (DET4): a trigger whose "if this card is in your graveyard" cards.js did not mark rec.gy (Master of Death) -> words:trigger:<event>
+  { const md = gy => { const a = { kind: 'triggered', text: 'At the beginning of your upkeep, if this card is in your graveyard, you may pay 1 life. If you do, return it to your hand.', trigger: { event: 'upkeep', controller_scope: 'you', condition: { text: 'if this card is in your graveyard' } }, effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', target: { who: 'you' } }] }; return { name: 'Md', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [a], triggers: [{ a, idx: 0, gy: gy || undefined }], statics: [] }; };
+    check('D14: "if this card is in your graveyard" on an unmarked trigger is words:trigger:upkeep (Master of Death)', L.useGaps(md()).some(u => u.part === 'words:trigger:upkeep' && /graveyard trigger never fires/.test(u.reason)), L.useGaps(md()));
+    check('D14: …a trigger cards.js marked rec.gy is not', !L.useGaps(md(true)).some(u => /graveyard trigger/.test(u.reason))); }
+  // D1c-b (DET4): a "this way" condition no step record answers (Come Back Wrong), or one the step before does not record
+  { const sp = (op, cond) => ({ name: 'Cb', isPermanent: false, types: new Set(['sorcery']), keywords: new Map(), abilities: [{ kind: 'static', text: 'x', effects: [{ op, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, n: { kind: 'fixed', value: 1 } }, { op: 'branch', condition: { text: cond }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }] }] });
+    const wg = d => L.useGaps(d).filter(u => u.part === 'words:condition' && /this way condition/.test(u.reason)).map(u => u.reason);
+    check('D1c-b: "If a creature card is put into a graveyard this way" after a destroy is words:condition (Come Back Wrong)', wg(sp('destroy', 'If a creature card is put into a graveyard this way')).length === 1, wg(sp('destroy', 'If a creature card is put into a graveyard this way')));
+    check('D1c-b: …"If a creature is destroyed this way" (ctx.died) is not', wg(sp('destroy', 'If a creature is destroyed this way')).length === 0, wg(sp('destroy', 'If a creature is destroyed this way')));
+    check('D1c-b: …"if a land card is milled this way" after a mill is not; after a destroy (no ctx.milled) it is', wg(sp('mill', 'If a land card is milled this way')).length === 0 && /does not record/.test(wg(sp('destroy', 'If a land card is milled this way')).join()), [wg(sp('mill', 'If a land card is milled this way')), wg(sp('destroy', 'If a land card is milled this way'))]); }
+  // D1d (DET4): an "enter tapped" replacement whose scope names other objects: no lock reads it (Phyrexian Censor) -> words:filter
+  { const rp = (text, scope) => ({ name: 'Pc', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'replacement', replaces: { event: 'etb', scope }, effects: [{ op: 'restriction', restriction_kind: 'enters_tapped', target: { who: 'each_player', object: Object.assign({ all: true }, scope) } }], text }] });
+    const fg = d => L.useGaps(d).filter(u => u.part === 'words:filter' && /replacement scope/.test(u.reason)).length;
+    check('D1d: "Non-Phyrexian creatures enter tapped." is words:filter (Phyrexian Censor)', fg(rp('Non-Phyrexian creatures enter tapped.', { types: ['creature'], text: 'non-Phyrexian' })) === 1 && L.partsOf(rp('Non-Phyrexian creatures enter tapped.', { types: ['creature'], text: 'non-Phyrexian' })).has('words:filter'));
+    check('D1d: …"Creatures your opponents control enter tapped." (a lock reads it, Imposing Sovereign) is not', fg(rp('Creatures your opponents control enter tapped.', { types: ['creature'], controller: 'opp' })) === 0);
+    check('D1d: …nor the card\'s own "This land enters tapped."', fg(rp('This land enters tapped.', { types: ['land'] })) === 0); }
   // D12 (DET3): an instant's restriction effect read with no form and no unread does nothing in effects.js restriction()
   { const sp = text => ({ name: 'F', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text, effects: [{ op: 'restriction', restriction_kind: 'other', target: { who: 'each_player' }, duration: 'eot', text }] }] });
     // P22b: "Damage can't be prevented this turn" is read now (read/prevent_damage.js readUnprev, rd.form 'unprev': prevent.js)
@@ -134,7 +158,8 @@ console.log('card lock');
     check('P31f: a read activation trigger: trigger:activates_ability only', st('activates_ability', 'Whenever you activate an exhaust ability, draw a card.') === 'draw,trigger:activates_ability');
     check('P31f: an unread activation trigger: words:trigger:activates_ability', st('activates_ability', 'Whenever you face a dilemma, draw a card.').includes('words:trigger:activates_ability'));
     check('P31g: a read state trigger: trigger:state_trigger only', st('state_trigger', 'When you control no Islands, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'When you control no Islands, draw a card.'));
-    check('P31g: an unread state_trigger head: words:trigger:state_trigger', st('state_trigger', 'Whenever you win a coin flip, draw a card.').includes('words:trigger:state_trigger'));
+    check('P31g: an unread state_trigger head: words:trigger:state_trigger', st('state_trigger', 'Whenever this creature phases in, draw a card.').includes('words:trigger:state_trigger'));
+    check('P31i: a read state_trigger event head (coin flip won): trigger:state_trigger only', st('state_trigger', 'Whenever you win a coin flip, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'Whenever you win a coin flip, draw a card.'));
     check('P31f: an unread turn_ends head: words:trigger:turn_ends', st('turn_ends', 'When there are no creatures on the battlefield, draw a card.').includes('words:trigger:turn_ends'));
     check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
@@ -239,6 +264,18 @@ console.log('reading check');
   check('an unread printed keyword adds the part words:keyword:<name>', L.partsOf(odd).has('words:keyword:flying') && L.partsOf(odd).has('keyword:flying'), [...L.partsOf(odd)]);
   check('a plainly printed keyword does not', !L.partsOf(plain).has('words:keyword:flying') && L.partsOf(plain).has('keyword:flying'), [...L.partsOf(plain)]);
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
+}
+{
+  console.log('P55e: exalted / shroud / storm / exert wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities) => L.partsOf({ name: 'Test P55e', keywords: new Map([[k, null]]), text, abilities: abilities || [] });
+  check('a plain "Exalted" line is keyword:exalted only', !ps('exalted', 'Exalted').has('words:keyword:exalted') && ps('exalted', 'Exalted').has('keyword:exalted'));
+  check('"{TK}{TK} — Exalted, exalted" is words:keyword:exalted', ps('exalted', '{TK}{TK} \u2014 Exalted, exalted').has('words:keyword:exalted'));
+  check('"Trample; haste; shroud" is keyword:shroud only', !ps('shroud', 'Trample; haste; shroud').has('words:keyword:shroud'));
+  check('a plain "Storm" line is keyword:storm only', !ps('storm', 'Storm (When you cast this spell, copy it for each spell cast before it this turn.)').has('words:keyword:storm'));
+  check('"Whenever you exert a creature, ..." is words:keyword:exert', ps('exert', 'You may exert this creature as it attacks.\nWhenever you exert a creature, draw a card.').has('words:keyword:exert'));
+  check('"{T}, Exert this creature: ..." with its ability in the data is keyword:exert only', !ps('exert', '{T}, Exert this creature: Draw a card.', [{ kind: 'activated', cost: { tap: true, other: 'Exert this creature' }, text: '{T}, Exert this creature: Draw a card.', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }]).has('words:keyword:exert'));
+  check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');

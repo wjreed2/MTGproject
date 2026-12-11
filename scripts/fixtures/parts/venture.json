@@ -278,7 +278,7 @@
   {
    "card": "Varis, Silverymoon Ranger",
    "variation": "whenever you complete a dungeon (Lost Mine: four rooms), then a new dungeon (701.49c)",
-   "text": "Whenever you complete a dungeon, create a 2/2 green Wolf creature token. (The completion trigger's head is not read by the trigger code yet: a gap is recorded, parked for the trigger part.)",
+   "text": "Whenever you complete a dungeon, create a 2/2 green Wolf creature token.",
    "steps": [
     {
      "run": "pick:me:Lost Mine of Phandelver:Mine Tunnels,Dark Pool"
@@ -313,7 +313,9 @@
      }
     },
     {
-     "skipped": true
+     "count": {
+      "me:Wolf Token": 1
+     }
     },
     {
      "run": "venture:me:Dungeon Map"
@@ -327,7 +329,7 @@
   },
   {
    "card": "Sefris of the Hidden Ways",
-   "variation": "completing Tomb of Annihilation (Cradle of the Death God: The Atropal); the completion trigger is parked (a gap)",
+   "variation": "completing Tomb of Annihilation (Cradle of the Death God: The Atropal); the completion trigger returns Gray Ogre (P31i)",
    "text": "Create Undead \u2014 Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield.",
    "steps": [
     {
@@ -362,7 +364,9 @@
      }
     },
     {
-     "skipped": true
+     "count": {
+      "me:Gray Ogre": 1
+     }
     }
    ]
   },
