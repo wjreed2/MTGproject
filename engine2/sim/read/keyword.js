@@ -747,6 +747,10 @@ module.exports.tokenSentences = tokenSentences;
 const P50_KW = ['kicker', 'multikicker', 'flashback', 'buyback', 'madness', 'unearth', 'foretell'];
 for (const k of P50_KW) DONE.push(k);
 const CYC_KW = /cycling$/;
+/** A printed line's keyword items: "Madness {R}, cycling {1}{R}, kicker {2}{R}, flashback {3}{R}, buyback {4}{R}" (Blast from
+ * the Past) is five; a line with one keyword is itself. */
+const P50_ITEM = /,\s*(?=(?:madness|kicker|multikicker|flashback|buyback|unearth|foretell|basic land|artifact land|[a-z]*cycling)\b)/i;
+const kwItems = lines => lines.flatMap(l => l.split(P50_ITEM).map(x => x.trim()).filter(Boolean));
 const CYC_LINE = /^(?:(basic land|artifact land|[a-z]+))?cycling(?:\s*[—–-]\s*|\s+)(.+?)\.?$/i;
 const NUMX = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const cap = w => w[0].toUpperCase() + w.slice(1);
@@ -770,9 +774,9 @@ function cyclingOf(def, lines) {
   if (def.rdKwCyc) return def.rdKwCyc;
   const inst = [];
   let bad = null;
-  for (const l of lines) {
+  for (const l of kwItems(lines)) {
     if (!/^(?:basic land|artifact land|[a-z]+)?cycling\b/i.test(l)) continue;
-    for (const item of l.split(/,\s*(?=(?:basic land|artifact land|[a-z]+)?cycling\b)/i)) {
+    for (const item of [l]) {
       const m = CYC_LINE.exec(item.trim());
       const kind = m ? cycKind(m[1]) : undefined;
       if (!m || kind === undefined) { bad = bad || item; continue; }
@@ -784,7 +788,7 @@ function cyclingOf(def, lines) {
   let r;
   if (bad) r = { unread: bad };
   else if (inst.length) r = { param: null, restriction: null, cost: inst[0].cost.mana || null, inst, n: inst.length };
-  else if (def.kwStub) {
+  else if (def.kwStub || !lines.some(l => /cycl/i.test(l))) {   // a granted stub, or a card with no printed line naming it (a test card): the data's parameter
     const p = manaWords(def.keywords.get('cycling'));
     r = p ? { param: null, restriction: null, cost: p, inst: [{ line: 'Cycling ' + p, kind: null, cost: { mana: p } }], n: 1 } : { unread: '(granted cycling with no cost)' };
   } else {
@@ -822,10 +826,11 @@ function cyclingRecords(def) {
 function kwCost(def, lines, name, opts) {
   const o = opts || {};
   const re = new RegExp('^' + name + '(?:\\s*[—–-]\\s*|\\s+)(.+?)\\.?$', 'i');
-  const ls = lines.filter(l => new RegExp('^' + name + '\\b', 'i').test(l) && !new RegExp('^' + name + '(?:ing|ed|s)\\b', 'i').test(l));
+  const ls = kwItems(lines).filter(l => new RegExp('^' + name + '\\b', 'i').test(l) && !new RegExp('^' + name + '(?:ing|ed|s)\\b', 'i').test(l));
   if (!ls.length) {
     const p = String(def.keywords.get(name) || '').trim();
-    if (def.kwStub && manaWords(p)) return { param: null, restriction: null, cost: manaWords(p), parts: [], n: 1 };
+    // a granted stub, or a card with no printed line naming the keyword (a test card): the data's parameter
+    if ((def.kwStub || !lines.some(l => l.toLowerCase().includes(name))) && manaWords(p)) return { param: null, restriction: null, cost: manaWords(p), parts: [], n: 1 };
     return { unread: lines.find(l => l.toLowerCase().includes(name)) || '(no printed ' + name + ' line)' };
   }
   if (ls.length > 1) return { unread: ls.join(' / ') };
@@ -857,7 +862,13 @@ SPECIAL.kicker = (def, lines) => {
   return r;
 };
 SPECIAL.multikicker = (def, lines) => kwCost(def, lines, 'multikicker');
-SPECIAL.flashback = (def, lines) => kwCost(def, lines, 'flashback', { parts: true, x: true });
+SPECIAL.flashback = (def, lines) => {
+  // the Visions cycle (Visions of Glory …): "Flashback {8}{W}{W}. This spell costs {X} less to cast this way, where X is the
+  // greatest mana value of a commander you own on the battlefield or in the command zone." -> cut: 'commanderMv' (Game#spellCost)
+  const vis = lines.map(l => /^flashback ((?:\{[^}]+\})+)\. this spell costs \{x\} less to cast this way, where x is the greatest mana value of a commander you own on the battlefield or in the command zone\.?$/i.exec(l)).find(Boolean);
+  if (vis) return { param: null, restriction: null, cost: vis[1].toUpperCase(), parts: [], cut: 'commanderMv', n: 1, line: vis[0] };
+  return kwCost(def, lines, 'flashback', { parts: true, x: true });
+};
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
 SPECIAL.foretell = (def, lines) => {
@@ -870,7 +881,7 @@ SPECIAL.buyback = (def, lines) => {
   return Object.assign(r, { cost: r.parts.length ? /^buyback\s*[—–-]?\s*(.+?)\.?$/i.exec(r.line)[1] : r.cost });
 };
 /** The read cost of an alternative-cost keyword ({ mana, parts }) or null when the card does not have it or it is unread. */
-function altCost(def, name) { const r = kw(def, name); return r ? { mana: r.cost, parts: r.parts || [] } : null; }
+function altCost(def, name) { const r = kw(def, name); return r ? { mana: r.cost, parts: r.parts || [], cut: r.cut || null } : null; }
 module.exports.cyclingOf = cyclingOf;
 module.exports.cyclingRecords = cyclingRecords;
 module.exports.isCyclingRecord = isCyclingRecord;

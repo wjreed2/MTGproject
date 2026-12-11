@@ -4187,7 +4187,8 @@ class Game {
     let base = d.cost;
     if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost);
       // P50: a printed flashback / madness / foretell cost is read/keyword.js's (mana; the other parts: Game#castable / #cast); unread: never cast this way
-      if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana); } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
+      if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
+        if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');

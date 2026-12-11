@@ -1676,6 +1676,32 @@
     }
    ],
    "expect": []
+  },
+  {
+   "kw": "flashback",
+   "card": "Visions of Glory",
+   "label": "flashback {8}{W}{W}, {X} less for the greatest mana value of my commander (Craterhoof Behemoth, 8, in the command zone)",
+   "scene": {
+    "gy": [
+     "Visions of Glory"
+    ],
+    "commander": "Craterhoof Behemoth",
+    "bf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Visions of Glory",
+     "mode": "flashback",
+     "zone": "graveyard"
+    }
+   ],
+   "expect": [
+    "c('Visions of Glory').zone === 'exile'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 2"
+   ]
   }
  ],
  "read": [
@@ -1797,6 +1823,11 @@
   [
    "Street Wraith",
    "cycling",
+   true
+  ],
+  [
+   "Visions of Glory",
+   "flashback",
    true
   ]
  ]

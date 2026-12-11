@@ -30,7 +30,7 @@ function scene(r) {
   const s = r.scene || {};
   const mine = [].concat(s.hand || [], s.gy || [], s.bf || [], s.lib || [], s.exile || []);
   const theirs = [].concat(s.opBf || [], s.opHand || []);
-  const t = new Table([0, 1].map(i => ({ deck: deck(i ? theirs : mine), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) })), { rng: sim.mulberry32(7), trace: true });
+  const t = new Table([0, 1].map(i => ({ deck: deck(i ? theirs : mine, i ? null : s.commander), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) })), { rng: sim.mulberry32(7), trace: true });
   for (const x of t.games) { x.turn = 5; x.turnSeq = 5; x.turnKey = 'y5'; x.phase = 'main1'; for (const c of x.you.hand.slice()) x.move(c, 'library'); }
   const g = t.games[0], op = t.games[1]; t.active = g;
   if (process.env.DBG) for (const x of t.games) { const n0 = x.note.bind(x); x.note = m => { console.log('      [' + x.name + '] ' + m); return n0(m); }; }
