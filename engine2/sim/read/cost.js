@@ -343,6 +343,8 @@ function readReduction(e, a, def) {
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
+    // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)
+    if (e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && /^attacking creatures?$/i.test(String(e.n.of.text || '').trim())) out.allAttackers = true;
     return out;
   }
   if (/this ability costs/i.test(both)) return { scope: 'ability', by: 'activated' };
