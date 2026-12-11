@@ -1010,7 +1010,7 @@ function makePilot(options) {
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
       const retrace = !!require('./read/keyword').kw(o.def, 'retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
-      const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
+      const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : g.mayhemOk && g.mayhemOk(o) ? 'mayhem' : null;   // K6b: mayhem
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
@@ -1646,6 +1646,15 @@ function makePilot(options) {
       const want = Math.max(0, (g.maxHandSize ? g.maxHandSize() : 7) - g.you.hand.length);
       const spare = Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)));
       return Math.min(want, spare, Math.max(0, g.you.library.length - 3));
+    },
+    /** K6b: the creature a mutating spell targets (702.140a): the commander, then the biggest, ready to attack. */
+    chooseMutateHost(g, cands, obj) {
+      return cands.slice().sort((a, b) => (b.isCommander ? 3 : 0) + g.chars(b).power + (b.sick ? 0 : 2) - ((a.isCommander ? 3 : 0) + g.chars(a).power + (a.sick ? 0 : 2)))[0] || null;
+    },
+    /** K6b: put the mutating card over the host (true) or under it (702.140c): the bigger card on top. */
+    chooseMutateOnTop(g, obj, host) {
+      const card = obj.def, under = host.def;
+      return (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
     },
     chooseDiscard(g, n, except, opts) {
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);

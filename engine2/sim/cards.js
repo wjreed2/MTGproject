@@ -694,7 +694,7 @@ function finishDef(def) {
   { const rc = def.isVehicle && def.keywords.has('crew') ? require('./read/keyword').kw1(def, 'crew') : null; def.crew = rc ? rc.param || null : null; }   // P51: read/keyword.js rdKw.crew
   // Sneak {cost}: cast for it by returning an unblocked attacker you control to hand during the declare blockers step;
   // it enters tapped and attacking — the ninjutsu swap (Game#ninjutsu), cast.
-  if (def.keywords.has('sneak') && def.keywords.get('sneak')) def.ninjutsu = { cost: parseCost(def.keywords.get('sneak')), sneak: true };
+  if (def.keywords.has('sneak')) { const rs = require('./read/keyword').kw1(def, 'sneak'); if (rs && rs.cost) def.ninjutsu = { cost: parseCost(rs.cost), sneak: true }; }   // K6b: the cost read/keyword.js reads (unread: never cast this way)
   // P55: ninjutsu / commander ninjutsu {cost} (702.49) from read/keyword.js rdKw, whether or not the card data spelled the
   // ability out (Fallen Shinobi's data has none); the data's own copy of the ability is dropped below (rd.elsewhere 'ninjutsu').
   // An unread ninjutsu line: no ninjutsu, and Game#audit records the gap.

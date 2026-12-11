@@ -231,6 +231,8 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'mulligan', mulligans, hand: hand.map(o => D.opt(o)), private: true, default: { keep: true },
         text: `Your opening hand${mulligans ? ' after ' + mulligans + ' mulligan' + (mulligans === 1 ? '' : 's') : ''}: ${hand.map(o => o.def.name).join(', ')}. Keep it?` }, a => (a && a.keep === false ? false : true));
     },
+    chooseMutateHost(g, cands, obj) { return D.choose({ what: 'mutate_host', card: obj, text: `${obj.def.name}: mutate onto which creature?`, cands, min: 1, max: 1, dflt: [ai.chooseMutateHost(g, cands, obj)].filter(Boolean) })[0] || cands[0]; },   // K6b (702.140a)
+    chooseMutateOnTop(g, obj, host) { return D.yesno({ what: 'mutate_top', card: obj, text: `Put ${obj.def.name} on top of ${host.def.name}? (no: under it)`, dflt: ai.chooseMutateOnTop(g, obj, host) }); },   // K6b (702.140c)
     chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
     castCascade(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `Cascade: cast ${obj.def.name} without paying its mana cost?`, dflt: true }); },
     castSuspended(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `${obj.def.name}: the last time counter is gone. Cast it without paying its mana cost?`, dflt: true }); },

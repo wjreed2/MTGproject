@@ -994,6 +994,7 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
     // P54k: "Creature cards in graveyards can't enter the battlefield" (Grafdigger's Cage) and the like: it stays where it is.
     if (to === 'battlefield' && from !== 'battlefield' && this.table && obj.def) { const w = this.table.enterBanWhy(this, obj, from); if (w) { this.note(`    ${obj.def.name} can't enter the battlefield (${w})`); return false; } }
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
@@ -1520,6 +1521,7 @@ class Game {
     else this.move(obj, mad ? 'exile' : 'graveyard');
     // P31d: the cards one effect or cost discards together are one batch (Game#discardAll; "one or more cards"), numbered per turn
     const tk = this.table ? this.table.turnId() : this.turnKey;
+    if (obj.zone === 'graveyard') obj.discardKey = tk;   // K6b: mayhem (702.191a) "if you discarded it this turn"
     if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
     let dBatch = this.dBatchOpen;
     if (!dBatch) dBatch = { objs: [], nth: ++this.dTurn.batches };
@@ -3963,12 +3965,12 @@ class Game {
     return out;
   }
   /** Mutate: the best non-Human creature you own to merge with (the commander counts). */
-  mutateHost(obj) {
-    if (obj.def.isHuman) return null;
+  mutateHost(obj) { return this.mutateHosts(obj)[0] || null; }
+  /** K6b: the creatures a mutating spell may target (702.140a): non-Human creatures with the same owner (ours, on our battlefield). */
+  mutateHosts(obj) {
+    if (obj.def.isHuman || F.hasSub(this, obj, 'human')) return [];
     const ok = o => o !== obj && o.zone === 'battlefield' && this.isCreature(o) && !F.hasSub(this, o, 'human') && !(o.home && o.home !== this) && !o.stolen;
-    const c = this.bf.filter(ok);
-    if (!c.length) return null;
-    return c.sort((a, b) => (b.isCommander ? 3 : 0) + this.chars(b).power + (b.sick ? 0 : 2) - ((a.isCommander ? 3 : 0) + this.chars(a).power + (a.sick ? 0 : 2)))[0];
+    return this.bf.filter(ok);
   }
   /**
    * A mutating creature spell resolves: if its target is still a non-Human creature, the two merge into
@@ -3979,7 +3981,7 @@ class Game {
     const host = obj.mutateOnto; obj.mutateOnto = null;
     if (!host || host.zone !== 'battlefield' || !this.isCreature(host) || F.hasSub(this, host, 'human')) { this.note(`    ${obj.def.name}'s mutate target is gone; it enters on its own`); return false; }
     const under = host.def, card = obj.def;
-    const onTop = (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
+    const onTop = !!this.pilot.chooseMutateOnTop(this, obj, host);   // K6b: over or under, the controller's choice (702.140c)
     const top = onTop ? card : under, bottom = onTop ? under : card;
     const merged = Object.create(top);
     for (const k of ['statics', 'triggers', 'activated', 'manaAbilities', 'replacements', 'loyaltyAbilities']) merged[k] = (top[k] || []).concat((bottom[k] || []).filter(r => !(top[k] || []).includes(r)));
@@ -4622,6 +4624,8 @@ class Game {
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
+    if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
+    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = parseCost(rm && rm.cost); }   // K6b: the cost read/keyword.js reads
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
@@ -4830,7 +4834,7 @@ class Game {
     if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
-    if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
+    if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
     if (mode === 'escape') { escapeN = escapeExile(d); if (escapeN == null) { const eg = this.escapeGrant(obj); if (eg) escapeN = eg.n; } if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
@@ -5036,6 +5040,7 @@ class Game {
     // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
     if (mode === 'retrace' && (obj.zone !== 'graveyard' || !RKW.kw(d, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
+    if (mode === 'mayhem' && !this.mayhemOk(obj)) return null;   // K6b: mayhem (702.191a)
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
     // paid (Soulflayer, Ancient Imperiosaur), so the payment keeps its play (KEEP_PLAY_KW) and the card stays unverified
     const kwOn = k => d.keywords.has(k);
@@ -5349,7 +5354,7 @@ class Game {
     if (info.mode === 'warp' && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
-    if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
+    if (info.mode === 'mutate') { const hs = this.mutateHosts(obj); obj.mutateOnto = hs.length ? this.pilot.chooseMutateHost(this, hs, obj) || hs[0] : null; if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }   // K6b: the target is the controller's choice (702.140a)
     // A cost paid in place of the mana cost that is not mana (the AI's: pilot.js pitchCast; the person's is paid by the
     // live driver before this): each part is paid now, as the spell is cast.
     for (const { part, objs } of info.substPay || []) for (const o of objs) {
@@ -7104,6 +7109,12 @@ class Game {
 
   // ── ninjutsu, crew, transform ─────────────────────────────────────────────
   /** Ninjas that could swap in for an unblocked attacker right now. */
+  /** K6b: may `obj` be cast with mayhem now (702.191a): a card in our graveyard, with a read mayhem cost, discarded this turn. */
+  mayhemOk(obj) {
+    if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj) || obj.def.isLand) return false;
+    const r = RKW.kw(obj.def, 'mayhem');
+    return !!(r && r.cost) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+  }
   ninjutsuOptions() {
     if (!this.combat || !this.combat.attackers.length || (this.table && this.table.splitSecond())) return [];
     const cands = this.you.hand.filter(o => o.def.ninjutsu);

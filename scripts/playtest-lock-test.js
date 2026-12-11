@@ -333,6 +333,10 @@ console.log('reading check');
   const ps = (k, text) => L.partsOf({ name: 'Test K6b', keywords: new Map([[k, null]]), text, abilities: [] });
   check('a plain "Start your engines!" line is keyword:start your engines! only', !ps('start your engines!', 'Start your engines!').has('words:keyword:start your engines!'));
   check('"Max speed — {T}: Add {R}{R}." with no ability in the data is words:keyword:max speed', ps('max speed', 'Start your engines!\nMax speed \u2014 {T}: Add {R}{R}.').has('words:keyword:max speed'));
+  { const pc = (k, text, alt) => L.partsOf({ name: 'Test K6b', keywords: new Map([[k, null]]), text, abilities: [], alternative: alt ? [alt] : [] });
+    check('"Mutate {2}{W}" is keyword:mutate only; "Mutate {2}{W}. …more words" is words:keyword:mutate', !pc('mutate', 'Mutate {2}{W}').has('words:keyword:mutate') && pc('mutate', 'Mutate {2}{W}. It costs {1} less.').has('words:keyword:mutate'));
+    check('"Sneak {B}" is keyword:sneak only', !pc('sneak', 'Sneak {B}').has('words:keyword:sneak'));
+    check('"Mayhem {1}{R}" is keyword:mayhem only; a bare "Mayhem" is words:keyword:mayhem', !pc('mayhem', 'Mayhem {1}{R}').has('words:keyword:mayhem') && pc('mayhem', 'Mayhem').has('words:keyword:mayhem')); }
 }
 {
   console.log('K5: split second / vanishing / soulbond / ascend / bargain wordings read/keyword.js leaves unread give words:keyword:<name>');

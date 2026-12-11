@@ -1775,3 +1775,24 @@ module.exports.maxSpeedOff = (g, def, rec) => {
   if (!r || !r.recs || !r.recs.some(x => x === rec || (x.idx != null && x.idx === rec.idx && x.a === rec.a))) return false;
   return (g.speed || 0) < 4;
 };
+// ---------------------------------------------------------------------------------------------------------------------
+// K6b: sneak (702.190) and mayhem (702.191). "Sneak {cost}" / "Mayhem {cost}": the cost, read here (kwCost); a line with
+// other words, a bare "Mayhem" (Oscorp Industries: a land played from the graveyard) is unread. Game#ninjutsuOptions casts a
+// sneak card from rdKw; Game#castable mode 'mayhem' casts from the graveyard a card discarded this turn (obj.discardKey).
+SPECIAL.sneak = (def, lines) => kwCost(def, lines, 'sneak');
+SPECIAL.mayhem = (def, lines) => kwCost(def, lines, 'mayhem');
+for (const k of ['sneak', 'mayhem']) if (!DONE.includes(k)) DONE.push(k);
+{ const k6a = module.exports.k6AltKeyword;
+  /** K6b: the data's "Sneak {…}" / "Mayhem {…}" alternative-cost record of a card whose keyword is read is the keyword's line. */
+  module.exports.k6AltKeyword = (a, def) => { const t = String((a && a.text) || '').trim(), m = /^(sneak|mayhem)\b/i.exec(t);
+    if (m && kw(def, m[1].toLowerCase())) return m[1].toLowerCase();
+    // a record with no words, only the keyword's cost (Leonardo, Big Brother: {W}): that keyword's
+    if (!t && a && a.cost && def && def.keywords && def.keywords.has) for (const k of ['sneak', 'mayhem']) { const r = def.keywords.has(k) && kw(def, k); if (r && r.cost && String(r.cost).toUpperCase().replace(/\s/g, '') === String(a.cost).toUpperCase().replace(/\s/g, '')) return k; }
+    return k6a(a, def); }; }
+// K6b: mutate (702.140): "Mutate {cost}" read here (kwCost); Game#castable / #spellCost mode 'mutate' use it (unread: never
+// cast that way); the target (pilot.chooseMutateHost) and over / under (pilot.chooseMutateOnTop) are the controller's.
+SPECIAL.mutate = (def, lines) => { const r = kwCost(def, lines, 'mutate');
+  // a card with no printed 'Mutate …' line (a test card): the data's mutate alternative cost, plain mana
+  if (r.unread && !lines.some(l => /^mutate\b/i.test(l))) { const a = (def.alternative || []).find(x => x.name === 'mutate'); const m = a && manaWords(String(a.cost || '').trim()); if (m) return { param: null, restriction: null, cost: m, parts: [], n: 1 }; }
+  return r; };
+if (!DONE.includes('mutate')) DONE.push('mutate');

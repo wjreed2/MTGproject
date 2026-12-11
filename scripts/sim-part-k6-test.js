@@ -32,6 +32,10 @@
 //   check "canact:<seat>:<Card>:<k>|g<k>:yes|no"   its k-th activated (g: graveyard) ability may be activated now
 //   check "manasrc:<seat>:<Card>:yes|no"   Game#sources lists it
 //   run "loselife:<seat>:<opp seat>:<n>[:notmine]"   the seat makes that opponent lose n (notmine: on the opponent's turn)
+//   run "discard:<seat>:<Card>"   the card goes to hand and is discarded (Game#discard)
+//   run "combat:…" with step.sneak "<Card>><Attacker>" / step.nosneak "<Card>": the ninjutsu window uses that sneak option; check "sneakseen:yes|no"
+//   check "merged:<seat>:<Top>:<Card>"   the permanent named <Top> is a merged one holding <Card>, which is not a permanent of its own
+//   check "fired:<seat>:<Card>|*:<event>[:<n>]"   the log says "<Card> triggers (<event>)" (n times; *: any card)
 //   run "attachto:<seat>:<Aura>:<seat2>:<Creature>"  the Aura (on the battlefield) is attached to that creature
 const { runTable } = require('./sim-part-p26-run');
 const P = require('path'), fs = require('fs');
@@ -75,11 +79,18 @@ const extra = new Proxy({}, { get: (_, key) => {
     g.cast(o, info); g.you.pool.length = 0; x.settle(); x.t.active = was;
   };
   if (kind === 'optional') return x => { x.G(a).pilot.wantsOptional = (gg, o, k, spec, max) => (k === b ? Math.min(+c, max) : 0); };
-  if (kind === 'combat') return x => {
+  if (kind === 'combat') return (x, st) => {
     const g = x.G(a), was = x.t.active; x.t.active = g;
+    // K6b: step.sneak "<Card>><Returning>" the seat's ninjutsu window uses that sneak / ninjutsu option (none there: the row fails);
+    // step.nosneak "<Card>": asserts no option for it in that window
+    if (st && (st.sneak || st.nosneak)) g.pilot.ninjutsu = gg => { const [cn, rn] = String(st.sneak || st.nosneak).split('>'); pool(gg, st.pool);
+      const opt = gg.ninjutsuOptions().find(o => o.obj.def.name === cn); x.t.sneakSeen = !!opt;
+      if (st.nosneak) { gg.you.pool.length = 0; return; }
+      const back = gg.combat.attackers.find(o => o.def.name === rn);
+      if (opt && back) { x.aimPilot(gg, st); gg.ninjutsu(opt.obj, back, opt); } gg.you.pool.length = 0; };
     g.pilot.chooseAttackers = gg => { const out = gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped); gg.attackPlan = new Map(out.map(o => [o, gg.opps[0]])); return out; };
     for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const { o } = x.bfRef(b + ':' + c); if (o) m.set(atts[0], [o]); } return m; };
-    if (g.isHuman) g.pilot.ninjutsu = () => {};   // (the person's ninjutsu window: driver ninjutsuStep, not in this stub)
+    if (g.isHuman && !(st && (st.sneak || st.nosneak))) g.pilot.ninjutsu = () => {};   // (the person's ninjutsu window: driver ninjutsuStep, not in this stub)
     g.combatPhase(); x.settle(); x.t.active = was;
   };
   if (kind === 'attacked') return x => { const { g, o } = x.bfRef(a + ':' + b); o.attackedKey = g.turnKey; };
@@ -113,6 +124,10 @@ const extra = new Proxy({}, { get: (_, key) => {
   // k-th activated ability (or 'g<k>': graveyard ability, from the graveyard) be activated now (twelve WUBRG);
   // "manasrc:<seat>:<Card>:yes|no" does Game#sources list it as a mana source now
   if (kind === 'speed') return x => { const g = x.G(a); g.speed = +b || 0; g.dirty(); };
+  if (kind === 'sneakseen') return x => ({ ok: (b === 'no') !== !!x.t.sneakSeen, det: x.t.sneakSeen });
+  if (kind === 'discard') return x => { const g = x.G(a), o = ['library', 'hand', 'graveyard'].map(z => g.you[z].find(q => q.def.name === b)).find(Boolean); if (!o) throw new Error('not in deck: ' + b); if (o.zone !== 'hand') g.move(o, 'hand'); g.discard(o); x.settle(); };
+  if (kind === 'merged') return x => { const { o } = x.bfRef(a + ':' + b); const ms = o && o.merged ? o.merged.map(m => m.def.name) : []; const under = o && o.def.mutatedFrom ? o.def.mutatedFrom.map(d => d.name) : []; return { ok: !!o && (ms.includes(c) || under.includes(c)) && x.G(a).bf.filter(q => q.def.name === c && q !== o).length === 0, det: { ms, under } }; };
+  if (kind === 'fired') return x => { const g = x.G(a), n = (g.log || []).filter(l => (b === '*' ? new RegExp(' triggers \\(' + c + '\\)') : { test: t => t.includes(b + ' triggers (' + c + ')') }).test(String(l.text || l))).length; return { ok: d != null && d !== '' ? n === +d : n > 0, det: n }; };
   if (kind === 'speedis') return x => { const n = x.G(a).speed || 0; return { ok: n === +b, det: n }; };
   if (kind === 'canact') return x => {
     const g = x.G(a); pool(g); let ok;
