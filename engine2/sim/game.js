@@ -1084,7 +1084,7 @@ class Game {
     // moves it to the command zone as a state-based action (903.9a). The engine moves it there at once, so the exile is
     // counted here ("creatures that were exiled under your opponents' control this turn", Vren, the Relentless).
     if (wasCreature && to === 'command' && this.table && (askedTo === 'exile' || (gz && gz.to === 'exile'))) this.table.noteExiled(this);
-    if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
+    if ((wasCreature || obj.def.isPlaneswalker) && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     // P22b: "If a creature dealt damage by this creature this turn would die, exile it instead" (Frostwielder; def.rdReps.dieBySelf)
     if (wasCreature && to === 'graveyard' && from === 'battlefield' && obj.hurtKey === this.dmgKey() && (obj.hurtBy || []).some(x => x.src && x.src.zone === 'battlefield' && (x.src.bfEntries || 0) === x.entry && x.src.def.rdReps && x.src.def.rdReps.dieBySelf && !x.src.neutered)) { to = 'exile'; comeback = null; this.note(`    ${obj.def.name} is exiled instead`); }
     // a spell's "if a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead"
@@ -1295,6 +1295,17 @@ class Game {
       if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
       else { entAdd('+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
     }
+    // Tribute N (702.104a): its controller names an opponent (pilot.chooseTributeOpp), who may put N +1/+1 counters on it
+    // (that player's pilot.chooseTribute; the person is asked). obj.tributePaid: "if tribute wasn't paid" (read/branch.js).
+    { const rt = this.isCreature(obj) && !obj.neutered ? RKW.kw(obj.def, 'tribute') : null;
+      obj.tributePaid = false;
+      if (rt) {
+        const opps = (this.opps || []).filter(p => !p.dead && p.game);
+        const p = opps.length ? (this.pilot.chooseTributeOpp ? this.pilot.chooseTributeOpp(this, obj, opps) : opps[0]) || opps[0] : null;
+        const n = rt.param * (rt.n || 1);
+        if (p && p.game.pilot.chooseTribute && p.game.pilot.chooseTribute(p.game, obj, n, this)) { entAdd('+1/+1', n); obj.tributePaid = true; this.note(`    tribute ${n}: ${p.game.name} puts ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${obj.def.name}`); }
+        else if (p) this.note(`    tribute ${n}: ${p.game.name} declines; tribute wasn't paid`);
+      } }
     // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked).
     // 702.98b, it can't block while it has a +1/+1 counter: Table#canBlock.
     if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered && this.pilot.chooseUnleash && this.pilot.chooseUnleash(this, obj)) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); }
@@ -5038,7 +5049,7 @@ class Game {
     let delve = 0, convoke = [];
     // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
     if (mode === 'retrace' && (obj.zone !== 'graveyard' || !RKW.kw(d, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
-    if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
+    if (mode === 'jumpstart' && (!RKW.kw(d, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // jump-start (702.133a, read/keyword.js): discard a card as well
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
     // paid (Soulflayer, Ancient Imperiosaur), so the payment keeps its play (KEEP_PLAY_KW) and the card stays unverified
     const kwOn = k => d.keywords.has(k);

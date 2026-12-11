@@ -344,6 +344,7 @@ function ability(a) {
   let grant = null;
   for (const e of effs) if (e && e.op === 'branch' && e.condition && /^if that mana is spent on an? (creature|artifact|instant|sorcery|enchantment) spell$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'grant_keyword' && ((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword)) {
     grant = { on: /spent on an? ([a-z]+) spell/i.exec(e.condition.text)[1].toLowerCase(), kw: lc((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword), branch: e };
+    try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }   // K5: the branch is this rider (the lock passes it; Game#cast runs it)
   }
   const out = { only: sentence ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
   Object.assign(out, extras(a, out));

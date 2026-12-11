@@ -741,6 +741,9 @@ function ownRecord(def, a) {
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
+  // K5: the data's own spelled-out cumulative upkeep (cards.js keywordTriggers drops it and runs the keyword's record from
+  // rdKw; keyword:cumulative upkeep)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;
@@ -1756,3 +1759,11 @@ const graftCopy = t => /^(?:graft\b|whenever (?:another )?creature enters, you m
 module.exports.transmuteRecords = transmuteRecords;
 module.exports.transmuteSearch = transmuteSearch;
 module.exports.graftCopy = graftCopy;
+// K5 group 3: jump-start (702.133, plain; Game#castable / pilot.js read kw()), tribute N (702.104, NUMBERED; Game#_entered:
+// the controller names an opponent (pilot.chooseTributeOpp), who may put N +1/+1 counters on it (pilot.chooseTribute);
+// obj.tributePaid answers read/branch.js's "if tribute wasn't paid").
+DONE.push('jump-start', 'tribute');
+NUMBERED.add('tribute');
+/** The data's own copy of tribute (a replacement "an opponent of your choice may put N +1/+1 counters on it"). */
+const tributeCopy = r => /^tribute \d+\b/i.test(String((r.a || r).text || '').trim()) || ((r.a || r).effects || []).some(e => e && e.condition && /^an opponent of your choice may put\b/i.test(String(e.condition.text || '')));
+module.exports.tributeCopy = tributeCopy;

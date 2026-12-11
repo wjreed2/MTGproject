@@ -1,0 +1,8 @@
+{"part":"words:branch + words:condition: \"if that creature or planeswalker would die this turn\" after damage","cards":"fixtures/parts/keyword-k5-cards.json","ops":[],"rows":[
+{"card":"Fanged Flames","variation":"a creature dealt lethal damage is exiled instead (Hill Giant)","steps":[{"put":"op:Hill Giant"},{"cast":"me:Fanged Flames","aim":"op:Hill Giant"},{"where":{"op:Hill Giant":"exile"}}]},
+{"card":"Obliterating Bolt","variation":"a planeswalker that dies is exiled instead (700.4: planeswalkers die too)","steps":[{"put":"op:Jace Beleren"},{"cast":"me:Obliterating Bolt","aim":"op:Jace Beleren"},{"where":{"op:Jace Beleren":"exile"}}]},
+{"card":"Obliterating Bolt","variation":"WHO: op2's creature, 3 seats","seats":3,"steps":[{"put":"op2:Hill Giant"},{"cast":"me:Obliterating Bolt","aim":"op2:Hill Giant"},{"where":{"op2:Hill Giant":"exile"}}]},
+{"card":"Fanged Flames","variation":"the person's seat owns the creature: exiled","human":"op","steps":[{"put":"op:Hill Giant"},{"cast":"me:Fanged Flames","aim":"op:Hill Giant"},{"where":{"op:Hill Giant":"exile"}}]},
+{"card":"Fanged Flames","variation":"the branch is the damage's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Fanged Flames"}}]},
+{"card":"Obliterating Bolt","variation":"the branch is the damage's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Obliterating Bolt"}}]},
+{"card":"Brutal Expulsion","variation":"the branch is the damage's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Brutal Expulsion"}}]}]}

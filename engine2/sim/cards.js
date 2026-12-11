@@ -465,6 +465,7 @@ function castOptions(def, entry) {
   require('./k7e').parse(def);                // K7e: level up …
   require('./read/keyword').cyclingRecords(def);   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/keyword').transmuteRecords(def);   // K5: transmute (702.53): its hand ability
+  if (def.keywords && def.keywords.has('tribute') && require('./read/keyword').kw1(def, 'tribute')) def.replacements = (def.replacements || []).filter(r => !require('./read/keyword').tributeCopy(r));   // K5: tribute is Game#_entered's
   def.gyAbilities = (def.gyAbilities || []).filter(r => !require('./read/keyword').eternalizeOwnRecord(def, r.a));
   def.triggers = (def.triggers || []).filter(r => !require('./read/keyword').replicateOwnRecord(def, r.a));   // K6: replicate is the keyword's (Game#cast)   // K6: eternalize is the keyword's (Game#graveyardKeywordOptions)   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/activated').parse(def);     // P11: every activated ability's cost and timing, read once (a.rd)

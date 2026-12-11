@@ -587,7 +587,7 @@ const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effe
 function partsOf(def) {
   const out = new Set();
   let cur = null;
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   // P39b: a keyword that runs from the rules replaces the card data's spelled-out copies of it (k7e.js level up striations,
   // sunburst): def.rdKwSwap maps the ability's index to the record that runs instead (null: dropped, the keyword covers it).
   const swap = (def && def.rdKwSwap) || null;
