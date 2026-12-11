@@ -351,9 +351,6 @@
      "the deck check never saw this work: Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.",
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
     ],
-    "Realmwalker": [
-     "the engine can't yet do: You may cast creature spells of the chosen type from the top of your library."
-    ],
     "Ripples of Potential": [
      "the deck check never saw this work: Proliferate, then choose any number of permanents you control that had a counter put on them this way.",
      "the engine can't yet do: Proliferate, then choose any number of permanents you control that had a counter put on them this way."
@@ -1006,8 +1003,7 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the engine can't yet do: Then goad all suspected creatures.",
-     "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
+     "the engine can't yet do: Then goad all suspected creatures."
     ],
     "Queen Marchesa": [
      "the deck check never saw this work: At the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste."
@@ -2095,10 +2091,6 @@
      "the deck check never saw this work: Crackle with Power deals five times X damage to each of up to X targets.",
      "the engine can't yet do: Crackle with Power deals five times X damage to each of up to X targets."
     ],
-    "Electrodominance": [
-     "the deck check never saw this work: You may cast a spell with mana value X or less from your hand without paying its mana cost.",
-     "the engine can't yet do: You may cast a spell with mana value X or less from your hand without paying its mana cost."
-    ],
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
@@ -3079,9 +3071,6 @@
     "Lazotep Sliver": [
      "the deck check never saw this work: Sliver creatures you control have afflict 2. Whenever a nontoken Sliver you control dies, amass Slivers 2."
     ],
-    "Realmwalker": [
-     "the engine can't yet do: You may cast creature spells of the chosen type from the top of your library."
-    ],
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ],
@@ -3370,8 +3359,7 @@
      "the engine can't yet do: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it."
     ],
     "Firja's Retribution": [
-     "the deck check never saw this work: II — Until end of turn, Angels you control gain \"{T}: Destroy target creature with power less than this creature's power.\"",
-     "the engine can't yet do: II — Until end of turn, Angels you control gain \"{T}: Destroy target creature with power less than this creature's power.\""
+     "the deck check never saw this work: II — Until end of turn, Angels you control gain \"{T}: Destroy target creature with power less than this creature's power.\""
     ],
     "Folk Hero": [
      "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.\""
@@ -3514,8 +3502,7 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the engine can't yet do: Then goad all suspected creatures.",
-     "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
+     "the engine can't yet do: Then goad all suspected creatures."
     ],
     "Orzhov Advokist": [
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."

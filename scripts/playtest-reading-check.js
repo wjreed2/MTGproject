@@ -27,6 +27,10 @@
 //     target_invented    the data targets a player the words never target ("that player", "they", "an opponent")
 //     trigger_half       "whenever ~ attacks or blocks / enters or attacks ..." filed as one trigger
 //     effect_lost        "becomes a ... creature" / "in addition to its other types" with no type change in the data
+//   (added by DET, 11 Dec audit: Norn's Decree, Severance Priest)
+//     who_other          the clause doing the effect names another player ("that opponent", "that player", "its controller",
+//                        "the exiled card's owner", "defending player", "each opponent") and target.who is controller / you
+//                        (or owner, for another card's owner): the engine gives it to the ability's controller
 //
 //   NO FIELD (the text says something the data has no place for, so the engine can only get it from the words; these
 //   are counted, not held against the card: they are the work list for the part readers, engine2/sim/read/):
@@ -114,6 +118,28 @@ const twoObjects = tl => (tl.match(/\b(?:target|each|all)\b/g) || []).length >= 
  *  "Treasure", "Mill", "Scry", which no line need print). */
 const EVERGREEN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance', 'defender', 'flash', 'shroud', 'fear', 'intimidate', 'prowess', 'horsemanship', 'skulk', 'shadow', 'changeling', 'infect', 'wither', 'flanking', 'banding']);
 /** Check one face: { wrong: [{code, detail}], nofield: [{code, detail}] }. */
+// D3 (DET): the clause words that say who an effect is done to / by, against target.who (see checkFace).
+const WHO_OTHER = /^(?:then\s+)?(that opponent|that player|its owner|its controller|(?:the|that) (?:exiled |sacrificed |destroyed |returned )?(?:card|creature|permanent|spell)'s (?:owner|controller)|the attacking player|(?:the )?defending player|each opponent)\b(?!'s)/;
+const WHO_VERB = { draw: /\bdraws?\b/, discard: /\bdiscards?\b/, mill: /\bmills?\b/, lose_life: /\blos(?:e|es)\b[^.]*\blife\b/, gain_life: /\bgains?\b[^.]*\blife\b/, drain: /\blos(?:e|es)\b/, sacrifice_forced: /\bsacrifices?\b/, create_token: /\bcreates?\b|\bmanifests?\b/, put_counter: /\bgets?\b[^.]*\bcounters?\b|\bputs?\b[^.]*\bcounters?\b/, add_mana: /\badds?\b/, search_library: /\bsearch(?:es)?\b/, damage: /\bdeals?\b|\bdamage\b/, reanimate: /\breturns?\b|\bputs?\b/, exile: /\bexiles?\b/, play_from_zone: /\bcast\b|\bplay\b/, untap: /\buntaps?\b/ };
+function whoClauses(t) {
+  return String(t || '').replace(/\([^)]*\)/g, '').trim().split(/(?<=\.)\s+/)
+    .map(x => x.replace(/^(?:when|whenever|at)\b[^,]*,\s*/i, '').replace(/^if\b[^,]*,\s*/i, '').replace(/^[^"]*?:\s+/, '').trim().toLowerCase());
+}
+function whoOther(e, a, leaves) {
+  const who = e.target && e.target.who;
+  if (!who || !(who === 'controller' || who === 'you' || who === 'owner')) return null;
+  const n = leaves.length;
+  const words = e.text && n > 1 ? [String(e.text).toLowerCase()] : whoClauses(n === 1 ? (a.text || e.text) : e.text);
+  const V = WHO_VERB[e.op];
+  for (const c of V ? words.filter(x => V.test(x)) : words) {
+    if (/^(?:then\s+)?[a-z' ]+? may (?:have|pay)\b|^(?:then\s+)?[a-z' ]+? chooses\b/.test(c)) continue;   // a choice aside, not the doer
+    const m = WHO_OTHER.exec(c);
+    if (!m) continue;
+    if (who === 'owner' && !/'s owner$/.test(m[1])) continue;                                          // "its owner": the data's owner
+    return `"${m[1]} …" but who is ${who} (${e.op}): ${c.slice(0, 90)}`;
+  }
+  return null;
+}
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
   let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
@@ -192,6 +218,10 @@ function checkFace(face, oracle, kwNames) {
         }
       }
 
+      // D3 (DET): who gets it. The clause that does this effect names a player other than the ability's own ("that opponent gets a
+      // poison counter", "the exiled card's owner creates …", "its controller adds …") and the data's who is the ability's
+      // controller ('controller' / 'you', or 'owner' for another card's owner): the engine gives it to the wrong player.
+      { const ow = whoOther(e, a, leaves); if (ow) W('who_other', ow); }
       // whose permanents
       if (f && ownWords && !/\b(whenever|when|if|for each|as long as|unless|where x)\b/.test(tl)) {
         const m = /\b(?:target|each|all)\b[^.,;:]{0,60}?\b(you control|you don't control|an opponent controls|your opponents control|opponents control)\b/.exec(tl);

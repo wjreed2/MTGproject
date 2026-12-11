@@ -741,6 +741,7 @@ class Table {
       if (rule === 'no_flying' && b.has('flying')) return false;
       if (rule === 'no_walls' && F.hasSub(dg, blocker, 'wall')) return false;
       if (rule === 'no_colour' && (blocker.def.colors || []).includes(n)) return false;
+      if (rule === 'no_artifact' && (dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has('artifact'))) return false;
     }
     // "This creature can't be blocked by creatures with power N or less" (Elegant Edgecrafters, Rust-Shield Rampager): printed on the attacker.
     { const n = attacker.neutered ? null : RS.rdr(attacker.def).blockedPowerLe; if (n != null && dg.chars(blocker).power <= n) return false; }
@@ -771,7 +772,7 @@ class Table {
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
     if (RS.rdr(a.def).unblockableSelf) return " (it can't be blocked)";
-    for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour' }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
+    for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour', no_artifact: 'by artifact creatures' }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
     { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag)) return ` (${pb[0].o.def.name}: creatures with power less than its power can't block)`; }
     if (b.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return ` (${this.locked(dg, 'no_even_block')[0].o.def.name}: no blocks with even mana value creatures)`;
     if (protectedFrom(ag, a, b)) return ' (protection)';
@@ -876,6 +877,10 @@ class Table {
     for (const h of this.games) for (const s of h.bf) if (!s.neutered) for (const r of s.def.restrictions || []) { const rd = RS.cardRead(r, s.def); if (rd && !rd.unread && rd.mblk && rd.mblk.who === 'all') return true; }
     return false;
   }
+  /** P54e: the attackers `b` (dg's) must block this turn if able, one each (509.1c; OPS.restriction form 'block_req'): [{ a, src }]. */
+  blockReqs(dg, b) {
+    return (b.mods || []).filter(m => m.blockReq && m.att && m.att.zone === 'battlefield' && m.att.attacking).map(m => ({ a: m.att, src: m.src }));
+  }
   /** P44d: the lures printed on attacker `a` (rd.mblk.lure 'one' | 'all', spec): [{ x, text }]. */
   lures(a) {
     if (!a || !a.def || a.neutered) return [];
@@ -919,6 +924,13 @@ class Table {
         for (const b of dg.bf) if (this.mustBlockNow(dg, b) && !used.has(b) && dg.isCreature(b) && !b.tapped) {
           const att = atts.find(a => this.canBlock(dg, b, ag, a));
           if (att) { blocks.set(att, (blocks.get(att) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block`); }
+        }
+        // P54e: "target creature blocks this creature this turn if able": it blocks that attacker if it can (509.1c)
+        for (const b of dg.bf) for (const { a } of this.blockReqs(dg, b)) {
+          if (!atts.includes(a) || (blocks.get(a) || []).includes(b) || !dg.isCreature(b) || b.tapped || !this.canBlock(dg, b, ag, a)) continue;
+          if ([...blocks].some(([k, v]) => v.includes(b) && this.blockReqs(dg, b).some(r => r.a === k))) continue;
+          for (const [k, v] of blocks) if (v.includes(b)) blocks.set(k, v.filter(y => y !== b));
+          blocks.set(a, (blocks.get(a) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block ${a.def.name}`);
         }
         // P44d lures (509.1c; read/restriction.js mblkCard rd.mblk): "all creatures able to block it do so" moves every creature
         // able to block it onto it; "must be blocked if able" takes one (an idle one first, else one blocking something else).

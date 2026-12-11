@@ -194,6 +194,7 @@ const TESTS = [
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_explore.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_toxic.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_ninjutsu.json",
+  "sim-part-p55-test.js scripts/fixtures/parts/keyword_rebound.json",
   "sim-part-venture-test.js scripts/fixtures/parts/venture.json",
   "sim-part-venture-test.js scripts/fixtures/parts/phase_out.json",
   "sim-part-targets-test.js",

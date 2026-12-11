@@ -248,6 +248,8 @@ console.log('reading check');
   check('a printed "Trample, toxic 2" is keyword:toxic only; "Toxic X" is words:keyword:toxic', !tx('Trample, toxic 2').has('words:keyword:toxic') && tx('Toxic X, where X is your devotion to black').has('words:keyword:toxic'));
   const nj = t => L.partsOf({ name: 'Test Ninja', keywords: new Map([['ninjutsu', null]]), text: t, abilities: [] });
   check('"Ninjutsu {1}{U}" is keyword:ninjutsu only; a ninjutsu line with a non-mana cost is words:keyword:ninjutsu', !nj('Ninjutsu {1}{U} (reminder)').has('words:keyword:ninjutsu') && nj('Ninjutsu\u2014Sacrifice a creature.').has('words:keyword:ninjutsu'));
+  const rb = t => L.partsOf({ name: 'Test Rebound', keywords: new Map([['rebound', null]]), text: t, abilities: [] });
+  check('P55b: a printed "Rebound" is keyword:rebound only; rebound the card never prints as a keyword line is words:keyword:rebound', !rb('Draw a card.\nRebound (reminder)').has('words:keyword:rebound') && rb('Draw a card.\nRebound (reminder)').has('keyword:rebound') && rb('Spells you cast have rebound.').has('words:keyword:rebound'));
   check('"whenever a creature you control explores" is the trigger\'s, not the keyword\'s', !ex('Whenever a creature you control explores, put a +1/+1 counter on this creature.').has('words:keyword:explore'));
 }
 {

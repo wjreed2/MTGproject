@@ -434,7 +434,7 @@ function landCandidates(g) {
   }
   for (const o of g.you.exile) if (o.def.isLand && g.exilePlayable(o)) out.push({ obj: o });
   const top = g.you.library[0];
-  if (r.landsFromTop && top && top.def.isLand) out.push({ obj: top });
+  if (top && g.topLand() === top) out.push({ obj: top });
   for (const o of g.gyLands()) out.push({ obj: o });
   return out;
 }

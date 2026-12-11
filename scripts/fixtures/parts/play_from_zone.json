@@ -2193,6 +2193,592 @@
     "may_discard": true,
     "discard": "Opt"
    }
+  },
+  {
+   "card": "Glarb, Calamity's Augur",
+   "variation": "top of the library, qualified: lands and spells with mana value 4 or greater",
+   "text": "You may play lands and cast spells with mana value 4 or greater from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Glarb, Calamity's Augur"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "play": "me:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crystal Skull, Isu Spyglass",
+   "variation": "top of the library, qualified: historic lands and historic spells",
+   "text": "You may play historic lands and cast historic spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Crystal Skull, Isu Spyglass"
+    },
+    {
+     "top": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "options": {
+      "me:Sol Ring": true
+     }
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "top": [
+      "me:Urborg, Tomb of Yawgmoth"
+     ]
+    },
+    {
+     "options": {
+      "me:Urborg, Tomb of Yawgmoth": true
+     }
+    },
+    {
+     "play": "me:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "where": {
+      "me:Urborg, Tomb of Yawgmoth": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Realmwalker",
+   "variation": "top of the library, qualified: creature spells of the chosen type",
+   "text": "You may cast creature spells of the chosen type from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Realmwalker"
+    },
+    {
+     "chosen": {
+      "me:Realmwalker": "Angel"
+     }
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "chosen": {
+      "me:Realmwalker": "Giant"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Errant and Giada",
+   "variation": "top of the library, qualified: spells with flash or flying",
+   "text": "You may cast spells with flash or flying from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Errant and Giada"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Ambush Viper"
+     ]
+    },
+    {
+     "options": {
+      "me:Ambush Viper": true
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Radha, Heart of Keld",
+   "variation": "top of the library, qualified: lands only",
+   "text": "You may look at the top card of your library any time, and you may play lands from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Radha, Heart of Keld"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "top": [
+      "me:Urborg, Tomb of Yawgmoth"
+     ]
+    },
+    {
+     "options": {
+      "me:Urborg, Tomb of Yawgmoth": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Assemble the Players",
+   "variation": "top of the library, qualified: once each turn, a creature spell with power 2 or less",
+   "text": "Once each turn, you may cast a creature spell with power 2 or less from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Assemble the Players"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    },
+    {
+     "top": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "options": {
+      "me:Llanowar Elves": true
+     }
+    },
+    {
+     "play": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "top": [
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "options": {
+      "me:Elvish Mystic": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Elvish Mystic": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glarb, Calamity's Augur",
+   "variation": "the person: a qualified top card is offered",
+   "human": "me",
+   "text": "You may play lands and cast spells with mana value 4 or greater from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Glarb, Calamity's Augur"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tablet of Discovery",
+   "variation": "graveyard: the card just milled, this turn (a land, with the land play)",
+   "text": "When this artifact enters, mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "put": "me:Tablet of Discovery"
+    },
+    {
+     "where": {
+      "me:Command Tower": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tablet of Discovery",
+   "variation": "graveyard: the card just milled, this turn (a spell, for its cost; not next turn)",
+   "text": "When this artifact enters, mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Tablet of Discovery"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ark of Hunger",
+   "variation": "graveyard: the card just milled, this turn (the person is offered it)",
+   "human": "me",
+   "text": "{T}: Mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Ark of Hunger"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Ark of Hunger"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "play": "me:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrodominance",
+   "variation": "free cast from hand, mana value cap: X of this spell",
+   "text": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Electrodominance",
+     "x": 4,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:life": 36
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrodominance",
+   "variation": "free cast from hand, mana value cap: X of this spell (X too small: nothing cast)",
+   "text": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Electrodominance",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Buster Sword",
+   "variation": "free cast from hand, mana value cap: that damage",
+   "text": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Buster Sword"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Buster Sword",
+     "amount": 4,
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glamdring",
+   "variation": "free cast from hand, mana value cap: that damage, instant or sorcery only",
+   "text": "Whenever equipped creature deals combat damage to a player, you may cast an instant or sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Glamdring"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Divination"
+      ]
+     }
+    },
+    {
+     "fire": "me:Glamdring",
+     "amount": 3,
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
   }
  ]
 }
