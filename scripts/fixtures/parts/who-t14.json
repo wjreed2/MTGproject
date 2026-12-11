@@ -1060,6 +1060,119 @@
     },
     "skips": 0
    }
+  },
+  {
+   "card": "Stuffy Doll",
+   "variation": "it deals that much damage to the chosen player (chosen as it entered; not a target: op2 has hexproof)",
+   "decks": {
+    "me": [
+     "Stuffy Doll",
+     "Shock"
+    ],
+    "op": [],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity"
+   ],
+   "ans": {
+    "targets": "player:2"
+   },
+   "do": [
+    {
+     "cast": "me:Stuffy Doll"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "me:Stuffy Doll"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 38
+    },
+    "asked": [
+     "ask choose/targets: Stuffy Doll: choose a player"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stuffy Doll",
+   "variation": "it deals that much damage to the chosen player: the AI chooses an opponent, its own ping",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Stuffy Doll"
+    ],
+    "op": [],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Stuffy Doll"
+   ],
+   "do": [
+    {
+     "activate": "me:Stuffy Doll"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 39,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Saskia the Unyielding",
+   "variation": "it deals that much damage to the chosen player (combat damage to op, the chosen op2 takes it too; its choose line is a gap of its own)",
+   "decks": {
+    "me": [
+     "Saskia the Unyielding",
+     "Hill Giant"
+    ],
+    "op": [],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "targets": "player:2"
+   },
+   "do": [
+    {
+     "cast": "me:Saskia the Unyielding"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 37,
+     "op2": 37
+    }
+   }
   }
  ]
 }
