@@ -172,6 +172,7 @@ function buildDef(entry) {
         if (hits.length && hits.every(h => /\bchoice of\b[^.\n]*$/i.test(own.slice(0, h.index)))) def.keywords.delete(k);
       }
     }
+    require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = hoistIfYouDont(face.abilities || []);
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))

@@ -182,6 +182,7 @@ function useGaps(def) {
     for (const e of a.effects || []) {
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
       if (/\bspells?\b|\bpaired\b/i.test(String(((a.applies_to || (e.target && e.target.object)) || {}).text || ''))) continue;
+      if (e.rd && e.rd.ownQual) continue;   // P1b: the effect's own reader read its subject whole (Teferi, Mage of Zhalfir's cast permission: Game#flashOk)
       const f = a.applies_to || (e && e.target && e.target.object);
       if (!f || !f.text || String(f.text).toLowerCase() === String(def.name).toLowerCase() || String(f.text).toLowerCase() === String(def.name).toLowerCase().split(',')[0]) continue;
       let t = null; try { t = f.rdq || F.interpretText(f.text); } catch (_) { t = null; }

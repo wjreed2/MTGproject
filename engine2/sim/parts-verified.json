@@ -91,14 +91,19 @@
       "cast permission: as though they had flash this turn / until your next turn",
       "granted keyword triggers: annihilator N, extort, evolve",
       "keywords read elsewhere when granted: crew N, mobilize X, read ahead",
-      "loses all abilities (blank.js, incl. 'named ...')"
+      "loses all abilities (blank.js, incl. 'named ...')",
+      "P1b: a tiered card's mode names are not keywords (Thunder / Fire / Ice / Restoration Magic)",
+      "P1b: cast permission for creature cards you own (Teferi, Mage of Zhalfir)",
+      "P1b: granted keyword X, where X is its +1/+1 counters / the attacking creatures (Ulamog, the Defiler; Fumiko the Lowblood)",
+      "P1b: the next spell you cast this turn has convoke (Wand of the Worldsoul)"
     ],
-    "cards_in_table": 69,
-    "unread_wordings": 146,
+    "cards_in_table": 77,
+    "unread_wordings": 142,
+    "test_p1b": "scripts/sim-part-grant_keyword-3-test.js",
     "test": "scripts/sim-part-grant_keyword-test.js",
     "reader": "engine2/sim/read/grant_keyword.js",
     "verified": "2026-12-09",
-    "unread_note": "117 grants on 114 catalogue cards stay unread and are flagged (Game#audit; tools/p1/unread.js lists them): banding and bands with other, protection qualities chosen by vote / mana value / player, granted flash tied to another way of casting, afterlife and bloodthirst granted (dies / enters timing), things made Equipment, copy exceptions, and single-card keywords. P41 (10 Dec) read cascade, suspend, suspect, melee, bushido, undaunted, phasing, rampage, dethrone, poisonous, storm, outlast, unearth, vanishing, flashback, firebending, plot, convoke, equip and protection from the chosen player, each with scripts/sim-part-keyword-<k>-test.js. The part is NOT finished: see QUEUE.md P1."
+    "unread_note": "117 grants on 114 catalogue cards stay unread and are flagged (Game#audit; tools/p1/unread.js lists them): banding and bands with other, protection qualities chosen by vote / mana value / player, granted flash tied to another way of casting, afterlife and bloodthirst granted (dies / enters timing), things made Equipment, copy exceptions, and single-card keywords. P41 (10 Dec) read cascade, suspend, suspect, melee, bushido, undaunted, phasing, rampage, dethrone, poisonous, storm, outlast, unearth, vanishing, flashback, firebending, plot, convoke, equip and protection from the chosen player, each with scripts/sim-part-keyword-<k>-test.js. P1b (11 Dec): tools/p1b/unread.js 134 -> 130 grants unread on 126 -> 122 cards (Teferi, Mage of Zhalfir; Ulamog; Fumiko; Wand of the Worldsoul read). The part is NOT finished: see QUEUE.md P1."
   },
   "put_counter": {
     "variations": [
