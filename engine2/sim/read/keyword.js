@@ -29,7 +29,7 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
   'exalted', 'shroud', 'storm', 'exert',
   // K7: skulk (702.118; plain)
-  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher', 'freerunning', 'transmute'];
+  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher', 'freerunning', 'transmute', 'blight'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft', 'afflict']);
 
@@ -975,6 +975,29 @@ SPECIAL.transmute = (def, lines) => {
   const idx = (def.abilities || []).findIndex(a => a && /^transmute\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost
     && (a.cost.discard || /discard this card/i.test(String(a.cost.other || ''))) && (a.effects || [])[0] && a.effects[0].op === 'search_library');
   return idx < 0 ? { unread: r.line + ' (no hand ability in the card data)' } : Object.assign(r, { idx });
+};
+// K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
+//   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
+//           "<costs>, Blight N[, …]: …" (read/activated.js, part activated), "Ward—Blight N." (read/ward.js, keyword:ward):
+//           each read by its own part, which marks it unread there if it cannot;
+//   an effect: one of the card's put_counter effects read by read/put_counter.js as form 'blight' (rd.players who blights,
+//           effects.js OPS.put_counter runs it). An effect line with no such effect (or an unread one) is unread here.
+SPECIAL.blight = (def, lines) => {
+  const ls = lines.filter(l => /\bblights?\b/i.test(l));
+  if (!ls.length) return def.kwStub ? { param: null, restriction: null, cost: null, n: 1 } : { unread: '(no printed blight line)' };
+  const { listOf } = require('./clauses'); const RPC = require('./put_counter');
+  let n = 0, bad = null;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const walk = es => { for (const e of listOf(es, [])) { if (!e || typeof e !== 'object' || /\badditional cost\b/i.test(String(e.text || ''))) continue; if (e.op === 'put_counter') { const rd = e.rd || RPC.read(e, a, def); if (rd && rd.form === 'blight') n++; else if (/\bblights?\b/i.test(String(e.text || '')) && !bad) bad = String(e.text); } if (e.sub) walk(e.sub); if (e.then) walk(e.then); if (e.else) walk(e.else); } };
+    walk(a.effects);
+  }
+  if (bad) return { unread: bad };
+  const costLine = l => /^as an additional cost to cast this spell, (?:you may )?blight \d+(?: or pay (?:\{[^}]+\})+)?\.?$/i.test(l) || /^ward\s*[\u2014-]\s*blight \d+\.?$/i.test(l)
+    || /^[^:"]*\bblight \d+\b[^:"]*:/i.test(l) && !/\bblights? \d+\b/i.test(l.slice(l.indexOf(':') + 1));
+  const eff = ls.filter(l => !costLine(l));
+  if (eff.length && !n) return { unread: eff[0] };
+  return { param: null, restriction: null, cost: null, n: Math.max(1, n) };
 };
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');

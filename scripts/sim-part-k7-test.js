@@ -69,6 +69,14 @@ const extra = new Proxy({}, { get: (_, k) => {
     x.aimPilot(g, st); if (st.pick && !g.isHuman) { const P = g.pilot, pk = st.pick; P.chooseSearch = (gg, cands, n) => cands.filter(c => c.def.name === pk).concat(cands).slice(0, n || 1); P.chooseCards = (gg, c, n) => c.filter(z => z.def.name === pk).concat(c).filter((z, i, arr) => arr.indexOf(z) === i).slice(0, n || 1); }
     for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.handActivatable(o, rec); if (!info) throw new Error('not activatable');
     g.activateFromHand(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was; };
+  // run "may:<seat>:yes|no": the seat's AI answers every "you may" (pilot.chooseMay) that way
+  if (kind === 'may') return x => { x.G(a).pilot.chooseMay = () => b === 'yes'; };
+  // "m11:<seat>:<n>" the -1/-1 counters on the seat's permanents, in all (plus those on its creatures that died this row: Game#log)
+  if (kind === 'm11') return x => { const g = x.G(a); const n = g.bf.reduce((s, o) => s + ((o.counters || {})['-1/-1'] || 0), 0); return { ok: n === +b, det: n }; };
+  // run "ability:<seat>:<Card>:<k>": its k-th activated ability's effects go on the stack as that ability (its cost is
+  // another part's: not paid here) and resolve; the step's aim / aims choose its targets
+  if (kind === 'ability') return (x, st) => { const g = x.G(a), o = x.bfRef(a + ':' + b).o, rec = o.def.activated[+c || 0]; const was = x.t.active; x.t.active = g;
+    x.aimPilot(g, st); g._ability(o, o.def.name, rec.a.effects, { src: o, activated: true, abilityText: rec.a.text || '', rec }); g.flush(); x.settle(); x.t.active = was; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

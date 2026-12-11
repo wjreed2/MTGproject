@@ -3516,12 +3516,14 @@ const OPS = {
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
       if (ctx.announcing) return false;
-      const games = rd.players === 'you' ? [g] : rd.players === 'each_player' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, 'opps')).map(p => p.game);
+      // K7: 'target' — "Target opponent blights N" (Champion of the Weird): the chosen opponent only
+      const games = rd.players === 'you' ? [g] : rd.players === 'each_player' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, rd.players === 'target' ? 'opp1' : 'opps')).map(p => p.game);
       let any = false;
       for (const h of games) {
         if (!h) continue;
         const cs = h.bf.filter(o => h.isCreature(o));
-        const pick = cs.length ? h.pilot.chooseSacrifice(h, cs, 1)[0] : null;
+        // the blighting player chooses one of their creatures (not a target; the person is asked: human.js chooseBlight)
+        const pick = cs.length ? (h.pilot.chooseBlight ? h.pilot.chooseBlight(h, cs, n, ctx.src) : h.pilot.chooseSacrifice(h, cs, 1)[0]) : null;
         if (pick) { h.addCounter(pick, '-1/-1', n, { by: h }); h.note(`    ${pick.def.name} gets ${n} -1/-1 counter${n > 1 ? 's' : ''} (blight)`); h.sba(); any = true; }
       }
       return any;

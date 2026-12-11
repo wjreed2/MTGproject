@@ -2617,6 +2617,11 @@ function makePilot(options) {
      * Riot (702.136): haste when it can attack this turn and it matters (our turn before combat, an opponent to attack, a
      * creature with power that can attack and lacks haste); otherwise the +1/+1 counter (it lasts).
      */
+    /** Blight N (K7): the creature to put N -1/-1 counters on — one that survives them, the least valuable; else the least valuable. */
+    chooseBlight(g, cands, n, src) {
+      const live = cands.filter(o => g.chars(o).toughness > n);
+      return (this.chooseSacrifice(g, live.length ? live : cands, 1) || [])[0] || null;
+    },
     /** Graft (702.58a): move a counter only onto our own creature, and only while the graft creature keeps one (a land keeps none). */
     chooseGraft(g, src, o) { if (!g.bf.includes(o)) return false; return !g.isCreature(src) || ((src.counters || {})['+1/+1'] || 0) > 1 || g.chars(src).toughness > 1; },
     /** Unleash (702.98a): the counter (it can't block then) unless it has defender or no power to attack with. */

@@ -961,6 +961,12 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${o.def.name}: put another ${kind} counter on it, or remove one?`, options: [`put another ${kind} counter`, `remove a ${kind} counter`], dflt: dflt === 'remove' ? 1 : 0 });
       return i === 1 ? 'remove' : 'add';
     },
+    /** Blight N (K7): which of your creatures gets the N -1/-1 counters. */
+    chooseBlight(g, cands, n, src) {
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseBlight(g, cands, n, src);
+      return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: d ? [d] : [], source: src })[0] || d;
+    },
     /** Graft (702.58a): move a +1/+1 counter from the graft permanent onto the creature that entered? */
     chooseGraft(g, src, o) {
       return D.yesno({ what: 'graft', card: src, text: `Graft: move a +1/+1 counter from ${src.def.name} onto ${o.def.name}?`, dflt: ai.chooseGraft(g, src, o), yesWord: 'Move it', noWord: 'Keep it' });

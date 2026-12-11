@@ -281,6 +281,13 @@ function read(e, a, def, where, ptext, prev) {
   // ── Promise of Loyalty: each player puts a vow counter on a creature they control ──
   if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; return rd; }
   // ── blight N ──
+  // K7: the data files "blight N" (no "target") as an effect at a creature you control chosen as a TARGET (Shadow Urchin,
+  // Chaos Spewer), or, after "you may blight N. If you do", as a wordless sub-effect (Scuzzback Scrounger, Sourbread Auntie):
+  // the player chooses one of their creatures as it resolves (701.68?: not targeted). "Target opponent blights N" (Champion
+  // of the Weird) is filed with counter_kind 'blight': that player blights (rd.players 'target').
+  if (who === 'target_opponent' && (kind === 'blight' || kind === '-1/-1') && /\btarget opponent blights (\d+)\b/.test(t || aw) && !(obj && obj.types)) { rd.kind = '-1/-1'; rd.form = 'blight'; rd.players = 'target'; return rd; }
+  if (kind === '-1/-1' && (who === 'you' || who === 'any' || !who) && obj && obj.controller === 'you' && (obj.types || []).join() === 'creature' && !/\btarget\b/.test(t)
+    && (/^(?:you may )?blight (\d+)$/.test(t) || (!t && new RegExp('\\byou may blight ' + ((e.n && e.n.kind === 'fixed' && e.n.value) || 'x') + '\\b').test(aw)))) { rd.form = 'blight'; rd.players = 'you'; return rd; }
   if (kind === '-1/-1' && /\bblights? (\d+|x)\b/.test(t) && (!obj || (obj.controller === 'you' && !(e.target && e.target.n_targets)))) { rd.form = 'blight'; rd.players = who === 'you' || !who ? 'you' : who === 'each_player' || who === 'all' ? 'each_player' : 'each_opponent'; return rd; }
   // ── counters a player gets ──
   if (kind && PLAYER_KINDS.has(kind) && !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text))))) {
