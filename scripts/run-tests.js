@@ -292,6 +292,8 @@ const TESTS = [
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_undaunted.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_tempting_offer.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_epic.json",
+  "sim-part-poola-test.js scripts/fixtures/parts/trigger_level_up.json",
+  "sim-part-poola-test.js scripts/fixtures/parts/keyword_time_travel.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_demonstrate.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_vanishing.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_soulbond.json",

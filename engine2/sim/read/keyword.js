@@ -603,6 +603,15 @@ for (const [nm, tapped, zone] of [['web-slinging', true, 'hand'], ['beam me up',
   return Object.assign(r, { zone, parts: [{ kind: 'return', n: 1, what: Object.assign({ types: ['creature'], controller: 'you' }, tapped ? { tapped: true } : {}), text: 'return a ' + (tapped ? 'tapped ' : '') + 'creature you control to its owner\'s hand' }] });
 };
 DONE.push('web-slinging', 'beam me up');
+// POOLA: time travel (701.55a) is a keyword action: read when the card has an effect that does it (op proliferate, read by
+// read/proliferate.js as 'time_travel'; cards.js turns the data's "Time travel." put_counter into it). A card whose data has
+// no such effect (All of History, All at Once: no spell effect at all) is unread.
+SPECIAL['time travel'] = (def, lines) => {
+  const all = [def, def.backDef].filter(Boolean).flatMap(d => ['statics', 'triggers', 'activated'].flatMap(z => (d[z] || []).flatMap(r => (r.a && r.a.effects) || [])));
+  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
+  return all.some(deep) ? { param: null, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /time travel/i.test(l)) || '(no time travel effect in the data)' };
+};
+DONE.push('time travel');
 // K8b: escalate (702.120a): "Escalate {1}" / "Escalate—Discard a card." (one printed line); its cost is def.opt.escalate (cards.js
 // parseOptCost, the K2 optional-cost reading Game#castable pays once per extra mode). No cost read there: unread.
 SPECIAL.escalate = (def, lines) => {
