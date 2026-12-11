@@ -44,6 +44,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
 DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken', 'demonstrate', 'champion', 'haunt', 'epic'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
+DONE.push('provoke');   // T4: plain 'Provoke' (702.39; cards.js keywordTriggers builds the trigger)
 DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
@@ -1083,6 +1084,8 @@ function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
   // POOLB: the data's static spelled out from the 'Doctor's companion' line (a deck-building rule, 702.124m: run.js pairs them)
   if (def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && a && a.kind === 'static' && /^doctor's companion\b/i.test(String(a.text || '').trim()) && kw(def, "doctor's companion")) return true;
+  // T4: the data's own 'Provoke' trigger (Deftblade Elite: untap + restriction, both unread); cards.js keywordTriggers runs the rule's
+  if (def && def.keywords && def.keywords.has && def.keywords.has('provoke') && a && a.kind === 'triggered' && /^provoke\b/i.test(String(a.text || '').trim()) && kw(def, 'provoke')) return true;
   // K8b: the data's own reconfigure record (cards.js runs the keyword's two records instead; keyword:reconfigure)
   if (def && def.keywords && def.keywords.has && def.keywords.has('reconfigure') && a && a.kind === 'activated' && /^reconfigure\b/i.test(String(a.text || '').trim()) && kw(def, 'reconfigure')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
