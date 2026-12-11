@@ -46,7 +46,7 @@ function complete(g) {
   g.dungeon = null; g.dungeonsDone = (g.dungeonsDone || 0) + 1;
   (g.dungeonsCompleted = g.dungeonsCompleted || []).push(d.name);
   g.note(`    completes ${d.name}`);
-  g.emit('dungeon_completed', { dungeon: d.name });
+  g.emit('dungeon_completed', { dungeon: d.name, controller: 'you' });
   return true;
 }
 /** The state-based action (704.5t). */

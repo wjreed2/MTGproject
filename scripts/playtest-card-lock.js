@@ -165,6 +165,18 @@ function useGaps(def) {
     let tc = null; try { tc = g.trigCond(rec); } catch (_) { tc = null; }
     if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
   }
+  // D14 (DET4, D4c audit: Master of Death): a trigger whose own "if" needs this card in your graveyard (branch.js k
+  // 'self_in_gy': "if this card is in your graveyard") works from the graveyard only when cards.js marks rec.gy (Game#_refresh
+  // keeps graveyard cards as trigger sources only by def.hasGyTrigger, and each event's path asks rec.gy); cards.js marks it only
+  // for "return / put this card from your graveyard" and a self return read as rd.form 'self'. Unmarked -> words:trigger:<event>
+  // (the counter events also take the condition's own reading: left out when the card has a graveyard trigger).
+  for (const rec of def.triggers || []) {
+    if (!rec || !rec.a || !rec.a.trigger || rec.gy) continue;
+    const ev = rec.a.trigger.event || 'unknown';
+    let tc = null; try { tc = g.trigCond(rec) || rec.a.trigger.condition; } catch (_) { tc = rec.a.trigger.condition; }
+    let k = null; try { k = tc && tc.text ? (RB.read(tc) || {}).k : null; } catch (_) { k = null; }
+    if (k === 'self_in_gy' && !(def.hasGyTrigger && /counter/.test(ev))) out.push({ part: 'words:trigger:' + ev, reason: 'graveyard trigger never fires (rec.gy not set): ' + tc.text });
+  }
   for (const rec of (def.isPermanent ? def.statics : null) || []) {
     const a = rec && rec.a; if (!a) continue;
     for (const e of a.effects || []) {
@@ -176,9 +188,68 @@ function useGaps(def) {
       if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); break; }
     }
   }
+  for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
+  for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
+  return out;
+}
+// D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
+// conditions P33d left out of D1c. effects.js answers a "this way" condition from what the step before it recorded in ctx
+// (destroy: died; mill: milled; discard: discarded; exile / removal: exiled, removedAll; sacrifice: sacrificedAll, sacrificed;
+// reveal: revealed). Asked on the populated table: null with EVERY record given -> no reading answers it; answered only with
+// records the previous step's handler does not write -> it can't be answered in play. Both -> words:condition. Conditions
+// effects.js reads as flow ("if that spell is countered this way": FLOW only) and the ops not in the map are left out.
+const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'] };
+function thisWayGaps(def, F) {
+  const out = [];
+  let p; try { p = popGame(); } catch (_) { return out; }
+  const { tokenDef } = require('../engine2/sim/cards');
+  const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
+  const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
+  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed'];
+  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
+  const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
+    const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
+    let r; try { r = F.condition(p, c, Object.assign({ src, prevDid: true, last: objs[0], activated: a.kind === 'activated', trigger: a.kind === 'triggered' }, extra)); } catch (_) { r = null; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
+    return skipped ? null : r; };
+  const flowOnly = c => { let r; try { r = RB.read(c); } catch (_) { return true; } return !!r && r.k === 'text' && !RB.words(c).some(Boolean) && RB.flow(c, 0) !== undefined && FLOW_ANY(c); };
+  const FLOW_ANY = c => { for (let i = 0; i < (RB.FLOW || []).length; i++) { let m = null; try { m = RB.flow(c, i); } catch (_) { m = null; } if (m) return true; } return false; };
+  const walk = (effs, a) => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
+    const c = e.condition;
+    if (c && c.text && /\bthis way\b/i.test(c.text) && !/^\s*unless\b/i.test(c.text) && RB.isRead(c) && !flowOnly(c) && !(e.rd && e.rd.condRead) && !e.rdCond && prev) {
+      if (ask(c, a, bag()) == null) out.push({ part: 'words:condition', reason: 'this way condition no record answers: ' + c.text });
+      else if (WAY_RECS[prev.op] && ask(c, a, bag(WAY_RECS[prev.op])) == null) out.push({ part: 'words:condition', reason: 'this way condition the step before (' + prev.op + ') does not record: ' + c.text });
+    }
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a);
+    prev = e; } };
+  for (const a of def.abilities || []) if (a && (a.kind === 'activated' || a.kind === 'triggered' || a.kind === 'mana' || (a.kind === 'static' && def.isPermanent === false))) walk(a.effects, a);
+  return out;
+}
+// D1d (DET4, D4c audit: Phyrexian Censor's "Non-Phyrexian creatures enter tapped"): D1b's filter-words check on a replacement
+// ability's scope (a.replaces.scope). The scope of an "enter tapped" replacement is played only two ways: an enter_tapped lock
+// (read/restriction.js locksIn: "creatures your opponents control", "nonbasic lands", "permanents"; Game#move) or this
+// permanent's own "enters tapped" (Game#_entersTapped; read/restriction.js etSelf takes any "enter tapped" words not about
+// opponents). A scope that names other objects (types, or words, not this card) with no lock reading it is read as the card's
+// own; a lock that reads it keeps only its types, so scope words that name no subtype (filter.subWord) are dropped. Both ->
+// words:filter.
+function scopeGaps(def, g, F) {
+  const out = [];
+  let RS = null; try { RS = require('../engine2/sim/read/restriction'); } catch (_) { return out; }
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'replacement' || !a.replaces || !/\benters? (?:the battlefield )?tapped\b/i.test(a.text || '')) continue;
+    const f = a.replaces.scope; if (!f || f.or_self) continue;
+    const nm = String(def.name || '').toLowerCase(), ft = String(f.text || '').toLowerCase();
+    if (ft && (ft === nm || ft === nm.split(',')[0] || ft === nm.split(' // ')[0] || /^(this|it)\b/.test(ft))) continue;
+    if (!(f.types || []).length && !ft) continue;
+    if (/^(?:this \w+|it|~)\b/i.test(String(a.text || '').trim()) || new RegExp('^' + nm.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(a.text || '').trim())) continue;   // its own "enters tapped"
+    let locks = []; try { locks = RS.locksIn(a.text || '').filter(l => l.kind === 'enter_tapped'); } catch (_) { locks = []; }
+    if (!locks.length) { out.push({ part: 'words:filter', reason: 'replacement scope read as its own enters tapped: ' + a.text }); break; }
+    let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
+    if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'replacement scope: ' + f.text }); break; }
+  }
   return out;
 }
 // D12 (DET3, D4b audit: Flaring Pain): effects.js restriction() plays a spell's restriction by rd.form and records a gap for
@@ -224,6 +295,57 @@ function sourceGaps(def) {
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';
   if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(noTap))
     out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(noTap).text });
+  for (const u of sourceGapsB(def, mana, parseCost)) out.push(u);   // D10b
+  return out;
+}
+// D10b (DET4, D4c audit: The Great Henge, Interplanar Beacon): Game#sources (a) makes a mana ability's mana and passes over
+// every other effect but damage (its pain): "You gain 2 life", "draw a card" never happen; a modal of add_mana modes and the
+// counter branch ("if it has a luck counter on it, instead add") are its own forms; (b) offers ONE of a permanent's mana
+// abilities per tap (choose: unless every option is one plain mana, the highest net, then less life, then less input; a
+// spend-restricted ability competes with the free ones): an ability that never wins that order on its own card is never used.
+// Both -> words:add_mana. Asked only of def.manaAbilities (the records Game#sources reads; a spell's "Add" is its effect).
+function sourceGapsB(def, mana, parseCost) {
+  const out = [];
+  const recs = def.manaAbilities ? new Set(def.manaAbilities.map(r => r && r.a).filter(Boolean)) : null, live = mana.filter(a => !recs || recs.has(a));
+  let RBr = null; try { RBr = require('../engine2/sim/read/branch'); } catch (_) { RBr = null; }
+  for (const a of live) for (const e of a.effects || []) {
+    if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage') continue;
+    let rm = null; try { rm = RMANA.ability(a); } catch (_) { rm = null; }
+    // read with the ability (a.rdMana): the spend restriction ("Spend this mana only …", "can't be spent to pay generic"), "you
+    // don't lose this mana" (lasts), "If that mana is spent on a creature spell, it gains haste" (grant: Game#cast reads it),
+    // and Nykthos' "Choose a color" (an add_mana read as colours 'choose': Game#sources builds perColour)
+    if (e.op === 'restriction' && rm && (rm.only || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
+    if (e.op === 'branch' && rm && rm.grant && rm.grant.branch === e) continue;
+    if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
+    if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
+    if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;
+    out.push({ part: 'words:add_mana', reason: 'mana ability effect Game#sources passes over (' + e.op + '): ' + a.text }); break;
+  }
+  // (b) a static view of each option Game#sources builds: units, input, life; left out when the order can change in play
+  const opt = a => { const c = a.cost || {}; if (!c.tap) return null;
+    let mc = null; try { mc = c.mana ? parseCost(c.mana) : null; } catch (_) { return null; } if (mc && mc.x) return null;
+    let units = 0, pain = 0;
+    for (const e of a.effects || []) { if (!e) continue;
+      if (e.condition || (e.n && e.n.kind !== 'fixed')) return null;
+      if (e.op === 'damage') { if (e.target && e.target.who === 'you' || /\bto you\b/i.test(e.text || a.text || '')) pain += (e.n && +e.n.value) || 1; continue; }
+      if (e.op === 'modal' && e.modes && (e.modes.options || []).every(o => o.length === 1 && o[0].op === 'add_mana')) { units += 1; continue; }
+      if (e.op !== 'add_mana') continue;
+      const sy = String(e.mana || '').split(/,| or /)[0].match(/\{[WUBRGCS]\}/g);
+      units += sy && sy.length ? sy.length * (e.n && /^\{[WUBRGCS]\}$/.test(String(e.mana).trim()) ? +e.n.value || 1 : 1) : e.n ? +e.n.value || 0 : RMANA.count(e, a.text); }
+    { const W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, wm = /\badd (two|three|four|five|six|seven|eight|nine|ten) mana\b/i.exec(String(a.text || '')); if (wm) units = Math.max(units, W[wm[1].toLowerCase()]); }
+    const input = mc ? (mc.generic || 0) + (mc.pips || []).length : 0;
+    if (!units || units <= input) return null;   // D10 (a)'s
+    let rm = null; try { rm = RMANA.ability(a); } catch (_) { rm = null; }
+    return { a, units, input, life: (+c.life || 0) + pain, pain, simple: units === 1 && !input && !c.other && !c.remove_counter && !(+c.life),
+      only: !!(rm && rm.only), steady: !c.sacrifice && !c.other && !c.remove_counter && !(+c.life) && !a.condition && !/\bActivate only\b/i.test(a.text || '') && a.activation_limit !== 'once_each_turn' };
+  };
+  const os = live.map(opt).filter(Boolean);
+  if (os.length < 2) return out;
+  const free = os.filter(o => !o.only);
+  const beats = (b, o) => { const nb = b.units - b.input, no = o.units - o.input; return nb > no || (nb === no && (b.life < o.life || (b.life === o.life && b.input < o.input))); };
+  const loses = o => { const all = free.includes(o) ? free : free.concat([o]); if (all.every(x => x.simple && x.life === x.pain)) return false;
+    return free.some(b => b !== o && b.steady && (beats(b, o) || (!beats(o, b) && all.indexOf(b) < all.indexOf(o)))); };
+  for (const o of os) if (loses(o)) { out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources never picks (another {T} ability on the card nets as much): ' + o.a.text }); break; }
   return out;
 }
 // D1c (DET3, D4b audit: Sceptre of Eternal Glory): the same questions on a table WITH permanents (lands, creatures, an
