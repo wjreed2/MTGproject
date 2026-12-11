@@ -152,6 +152,16 @@ function classify(e, rd, w, at, def, a) {
       else if (/\bcosts? \{[^}]*\} (?:more|less)\b|\brather than\b/.test(at) && !cm) { rd.form = 'unread'; rd.unread = 'the owner may play it, another cost: ' + at.slice(0, 140); }
       return;
     } }
+  // P15d: "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
+  // Tell): each player chooses one (in turn order from the active player), then all enter at once
+  { const ep = /^each player may put an? ([a-z]+(?:(?:,| or|, or) [a-z]+)*) card from their hand onto the battlefield$/.exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
+    const tys = ep && ep[1].split(/,? or |, /);
+    if (ep && from === 'hand' && to === 'battlefield' && tys.every(x => TY.includes(x))) { rd.form = 'put'; rd.pool = 'each_hand'; rd.types = tys; return; } }
+  // P15d: "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost"
+  // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
+  if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
+    rd.form = 'cast_now'; rd.pool = 'owner_exiled_with'; rd.max = 1; rd.free = FREE.test(w); return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -204,10 +214,22 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   // ── the cards exiled with the source ──
+  // P15d: "You may cast an instant or sorcery card exiled with this Saga[, and mana of any type can be spent to cast that
+  // spell]" (Summon: Esper Valigarmanda): no duration, so during resolution (608.2g), one card of those types, paid
+  { const cw = /^you may cast an? ([a-z]+(?: or [a-z]+)?) card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)(, and mana of any type can be spent to cast that spell)?$/.exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+    if (cw && from === 'exile' && cw[1].split(' or ').every(x => TY.includes(x))) { rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.max = 1; rd.free = false; rd.types = cw[1].split(' or '); rd.anyMana = !!cw[2]; return; } }
   if (from === 'exile' && /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)/.test(w) && !rd.free) {
     rd.form = 'exiled_with'; rd.dur = /until end of turn/.test(w) || e.duration === 'eot' ? 'turn' : 'exiled'; rd.oneOf = /\ba (?:creature )?spell\b/.test(w);
     return;
   }
+  // P15d: "[You may] put all / any number of <type> [and/or <type>] cards from among them onto the battlefield [tapped]" about
+  // the cards just exiled (Tezzeret, Master of the Bridge; Xenagos, the Reveler) or milled (Rampant Frogantua): pool 'among'
+  { const am = /^(you may )?put (all|any number of) ([a-z]+(?:(?: and\/or | or | and |, )[a-z]+)*) cards from among them onto the battlefield( tapped)?$/.exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
+    const tys = am && am[3].split(/ and\/or | or | and |, /);
+    if (am && (from === 'exile' || from === 'graveyard') && to === 'battlefield' && tys.every(x => TY.includes(x))) {
+      rd.form = 'put'; rd.pool = 'among'; rd.zone = from; rd.types = tys; rd.anyNum = am[2] !== 'all'; rd.tapped = !!am[4]; return; } }
   if (from === 'exile' && to === 'battlefield' && /^return (those cards|them|it|that card|the exiled cards?)\b/.test(w)) { rd.form = 'return'; rd.ifExiled = true; return; }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
@@ -302,10 +324,15 @@ function classify(e, rd, w, at, def, a) {
     // "You may cast that card by paying life equal to the spell's mana value / an amount of {E} equal to its mana value rather
     // than paying its mana cost" (Bismuth Mindrender, Amped Raptor): cast now, for that instead of its mana cost
     { const pc = /^you may cast (?:that card|it) by paying (life|an amount of \{e\}) equal to (?:its|the spell'?s|that spell'?s) mana value rather than paying its mana cost\.?$/.exec(w);
-      if (pc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = /life/.test(pc[1]) ? 'life' : 'energy'; return; } }
+      if (pc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = /life/.test(pc[1]) ? 'life' : 'energy'; return; }
+      // P15d: "You may cast that card by discarding a card rather than paying its mana cost" (The Infamous Cruelclaw)
+      if (/^you may cast (?:that card|it) by discarding a card rather than paying its mana cost$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = 'discard'; return; } }
     // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance): cast now, during resolution, for its cost (608.2g)
     if (/^you may cast (?:that card|it|the exiled card)$/.test(w) && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     rd.form = 'permit'; rd.dur = durOf(w, at, e);
+    // P15d: "You may play it until you exile another card with this artifact" (Unstable Amulet): for as long as it is exiled,
+    // until this source's next exile ends it (untilNext)
+    if (/^you may (?:play|cast) (?:it|that card) until you exile another card with (?:this [a-z]+|~)$/.test(w)) { rd.dur = 'exiled'; rd.untilNext = true; return; }
     if (/for as long as you control (?:this|~|it\b)|for as long as [^.,]*? remains on the battlefield/.test(w)) rd.whileSrc = true;
     if (!rd.dur) { rd.form = 'unread'; rd.unread = 'permission with no duration: ' + w; return; }
     if (/\bowner may\b|\bits owner\b/.test(w)) { rd.form = 'unread'; rd.unread = 'the owner may play it: ' + w; return; }

@@ -56,7 +56,7 @@ function stubD(answers, asked) {
 function runRow(r) {
   // every card a step names is in its seat's deck (twice when "#2" is named)
   const named = SEATS.map(() => new Map());
-  const note = s => { if (typeof s !== 'string' || !/^(me|op|op2):/.test(s)) return; const [seat, rest] = s.replace(/@(?:me|op|op2)$/, '').split(':'); const m = /#(\d+)$/.exec(rest), nm = m ? rest.slice(0, m.index) : rest; if (/ Token$/.test(nm) || nm === 'Grizzly Bears' || BASICS.includes(nm) || ZONES.concat(['life']).includes(nm)) return; const mp = named[SEATS.indexOf(seat)]; mp.set(nm, Math.max(mp.get(nm) || 1, m ? +m[1] : 1)); };
+  const note = s => { if (typeof s !== 'string' || !/^(me|op|op2):/.test(s)) return; const s2 = s.replace(/@(?:me|op|op2)$/, ''), seat = s2.slice(0, s2.indexOf(':')), rest = s2.slice(s2.indexOf(':') + 1); const m = /#(\d+)$/.exec(rest), nm = m ? rest.slice(0, m.index) : rest; if (/ Token$/.test(nm) || nm === 'Grizzly Bears' || BASICS.includes(nm) || ZONES.concat(['life']).includes(nm)) return; const mp = named[SEATS.indexOf(seat)]; mp.set(nm, Math.max(mp.get(nm) || 1, m ? +m[1] : 1)); };
   const scan = v => { if (typeof v === 'string') note(v); else if (Array.isArray(v)) v.forEach(scan); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { note(k); scan(x); } };
   scan(r.steps);
   for (const st of r.steps) if (st.handCards) for (const [seat, ns] of Object.entries(st.handCards)) for (const n of ns) note(seat + ':' + n);
@@ -69,7 +69,7 @@ function runRow(r) {
   const G = s => t.games[SEATS.indexOf(s)];
   if (r.human) G(r.human).isHuman = true;
   const nameIs = (o, name) => { const nm = (o.def || o).name; return nm === name || nm.split(' // ')[0] === name || (o.faceDown && (o.faceDown.def.name === name)); };
-  const split = s => { const [seat, rest] = s.split(':'); const m = /#(\d+)$/.exec(rest); return { seat, g: G(seat), name: m ? rest.slice(0, m.index) : rest, k: m ? +m[1] - 1 : 0 }; };
+  const split = s => { const seat = s.slice(0, s.indexOf(':')), rest = s.slice(s.indexOf(':') + 1); const m = /#(\d+)$/.exec(rest); return { seat, g: G(seat), name: m ? rest.slice(0, m.index) : rest, k: m ? +m[1] - 1 : 0 }; };
   const bfRef = s => { const { g, name, k } = split(s); return { g, o: g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => nameIs(o, name) && (o.ownerCard ? true : (o.home || g) === g || true))[k] || null }; };
   // a card wherever it is, looked for in its owner's zones (and stand-ins of it elsewhere)
   const find = s => { const { g, name, k } = split(s); for (const z of ZONES) { const hit = (g.you[z === 'battlefield' ? 'battlefield' : z] || (z === 'battlefield' ? g.bf : [])).filter(o => nameIs(o, name)); if (hit[k]) return { o: hit[k], z }; } const bf = g.bf.filter(o => nameIs(o, name)); if (bf[k]) return { o: bf[k], z: 'battlefield' }; for (const h of t.games) { const f = h.bf.filter(o => nameIs(o, name) && o.ownerCard && o.ownerCard.h === g); if (f[k]) return { o: f[k], z: 'battlefield' }; } return null; };
@@ -137,6 +137,9 @@ function runRow(r) {
       for (const [k, n] of Object.entries(st.costIs)) { const { g } = split(k), f = find(k); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); const info = f && f.z === 'exile' && g.castable(f.o, 'exile'); g.you.pool.length = 0; const c = info ? info.cost.generic + info.cost.pips.length : null; check(`${r.card} [${r.variation}]: ${k} costs ${n} from exile`, c === n, c); }
     } else if (st.permIs) {                  // a permanent's counters and tapped state (P15c)
       for (const [k, want] of Object.entries(st.permIs)) { const { o } = bfRef(k); const got = o ? { tapped: !!o.tapped, counters: Object.assign({}, ...Object.keys(want.counters || {}).map(c => ({ [c]: (o.counters || {})[c] || 0 }))) } : null; check(`${r.card} [${r.variation}]: ${k} is ${JSON.stringify(want)}`, !!o && (want.tapped == null || got.tapped === want.tapped) && Object.entries(want.counters || {}).every(([c, n]) => got.counters[c] === n), got); }
+    } else if (st.untap) { const { o } = bfRef(st.untap); if (o) o.tapped = false;   // P15d
+    } else if (st.energy) {                  // P15d: a player's energy counters
+      for (const [seat, n] of Object.entries(st.energy)) { const g = G(seat); g.you.pcounters = g.you.pcounters || {}; g.you.pcounters.energy = n; }
     } else if (st.lifeIs) {
       for (const [seat, n] of Object.entries(st.lifeIs)) check(`${r.card} [${r.variation}]: ${seat} is at ${n} life`, G(seat).you.life === n, G(seat).you.life);
     } else if (st.life) {

@@ -3636,6 +3636,562 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Summon: Esper Valigarmanda",
+   "variation": "cast now: an instant or sorcery card exiled with this Saga from an opponent's graveyard, mana of any type",
+   "seats": 3,
+   "text": "I — Exile an instant or sorcery card from each graveyard. II, III, IV — Add {R} for each lore counter on this Saga. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Opt",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "exiledWith": {
+      "op:Opt": "me:Summon: Esper Valigarmanda"
+     }
+    },
+    {
+     "where": {
+      "op2:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "lore": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Opt"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Summon: Esper Valigarmanda",
+   "variation": "a creature card exiled with it is not cast; nothing exiled: nothing",
+   "seats": 2,
+   "text": "II, III, IV — Add {R} for each lore counter on this Saga. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Summon: Esper Valigarmanda"
+     }
+    },
+    {
+     "lore": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Hill Giant": 0
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Summon: Esper Valigarmanda",
+   "variation": "the person's seat is asked whether to cast it",
+   "human": "me",
+   "answers": {
+    "may": false,
+    "may_cast": false,
+    "yesno": false
+   },
+   "seats": 2,
+   "text": "II, III, IV — Add {R} for each lore counter on this Saga. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "exileWith": {
+      "op:Opt": "me:Summon: Esper Valigarmanda"
+     }
+    },
+    {
+     "lore": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "askedAny": true
+    },
+    {
+     "where": {
+      "op:Opt": "exile"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "The Infamous Cruelclaw",
+   "variation": "cast now by discarding a card rather than paying its mana cost",
+   "text": "Whenever The Infamous Cruelclaw deals combat damage to a player, exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:The Infamous Cruelclaw"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:The Infamous Cruelclaw",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "where": {
+      "me:Opt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Infamous Cruelclaw",
+   "variation": "no card in hand: it stays in exile",
+   "text": "Whenever The Infamous Cruelclaw deals combat damage to a player, exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:The Infamous Cruelclaw"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:The Infamous Cruelclaw",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spell Queller",
+   "variation": "leaves: the exiled card's OWNER casts it free, now (three seats)",
+   "seats": 3,
+   "text": "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Spell Queller"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Spell Queller"
+     }
+    },
+    {
+     "leave": "me:Spell Queller"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 1,
+      "me:Hill Giant": 0,
+      "op2:Hill Giant": 0
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Spell Queller",
+   "variation": "the exiled instant is cast by its owner",
+   "seats": 2,
+   "text": "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Spell Queller"
+    },
+    {
+     "exileWith": {
+      "op:Divination": "me:Spell Queller"
+     }
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "leave": "me:Spell Queller"
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Divination"
+    ]
+   }
+  },
+  {
+   "card": "Unstable Amulet",
+   "variation": "play it until you exile another card with this artifact",
+   "text": "{T}, Pay {E}{E}: Exile the top card of your library. You may play it until you exile another card with this artifact.",
+   "steps": [
+    {
+     "put": "me:Unstable Amulet"
+    },
+    {
+     "energy": {
+      "me": 4
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "activate": "me:Unstable Amulet"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "untap": "me:Unstable Amulet"
+    },
+    {
+     "activate": "me:Unstable Amulet"
+    },
+    {
+     "where": {
+      "me:Command Tower": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tezzeret, Master of the Bridge",
+   "variation": "put all artifact cards from among the exiled cards",
+   "text": "−8: Exile the top ten cards of your library. Put all artifact cards from among them onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Tezzeret, Master of the Bridge",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Unstable Amulet",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Tezzeret, Master of the Bridge",
+     "loyalty": 2
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "me:Unstable Amulet": 1,
+      "me:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Opt": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Xenagos, the Reveler",
+   "variation": "you may put any number of creature and/or land cards from among them",
+   "text": "−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Xenagos, the Reveler",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Xenagos, the Reveler",
+     "loyalty": 2
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "me:Sol Ring": 0
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "exile",
+      "me:Opt": "exile",
+      "me:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Xenagos, the Reveler",
+   "variation": "the person chooses which of them",
+   "human": "me",
+   "answers": {
+    "cards": [
+     "Forest"
+    ]
+   },
+   "text": "−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Xenagos, the Reveler",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Xenagos, the Reveler",
+     "loyalty": 2
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rampant Frogantua",
+   "variation": "milled: put any number of land cards from among them tapped",
+   "text": "Whenever this creature deals combat damage to a player, you may mill that many cards. Put any number of land cards from among them onto the battlefield tapped.",
+   "steps": [
+    {
+     "put": "me:Rampant Frogantua"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Hill Giant",
+      "me:Island"
+     ]
+    },
+    {
+     "fire": "me:Rampant Frogantua",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "amount": 3
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "permIs": {
+      "me:Forest": {
+       "tapped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Show and Tell",
+   "variation": "each player may put one card from their hand (three seats)",
+   "seats": 3,
+   "text": "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Sol Ring"
+      ],
+      "op2": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Show and Tell"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "op:Sol Ring": 1,
+      "op2:hand": 1
+     }
+    },
+    {
+     "where": {
+      "op2:Opt": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Show and Tell",
+   "variation": "the person may decline",
+   "human": "me",
+   "answers": {
+    "cards": []
+   },
+   "seats": 2,
+   "text": "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Show and Tell"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:Sol Ring": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring"
+    ]
+   }
   }
  ]
 }
