@@ -427,7 +427,10 @@ function matches(g, f, obj, src, ref, opts) {
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
     if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
   }
-  if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
+  if (f.rdCombat) {   // P31j (D13): "attacking" / "blocking" held as tapped: true (read/filter.js combatOf)
+    const blk = !!obj.blocking && !!g.table && !!g.table.active && obj.blocking === g.table.active.turnKey && !!g.table.active.combat;
+    if (f.rdCombat === 'attacking' ? !obj.attacking : f.rdCombat === 'blocking' ? !blk : !(obj.attacking || blk)) return false;
+  } else if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
   if (f.named && lc(f.named) !== lc(d.name)) return false;
   if (f.colors && f.colors.length) {

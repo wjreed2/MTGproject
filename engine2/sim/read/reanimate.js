@@ -312,6 +312,7 @@ function classify(e, rd, w, at, def, a) {
   // the Ixalan Gods: from its own dies trigger, the card that died comes back with its back face up
   if (e.op === 'reanimate' && a && a.kind === 'triggered' && /^return it to the battlefield tapped(?: and transformed)?(?: under its owner'?s control)?$/.test(w) && /\breturn it to the battlefield tapped and transformed under its owner'?s control\b/.test(at)) { rd.form = 'god'; rd.tapped = true; rd.transformed = true; rd.control = 'owner'; return; }
 
+  if (!w && /^(?:it|that card|that creature)$/.test(ft) && selfInGy(a)) { rd.form = 'self'; rd.obj = 'self'; rd.noWords = true; return; }
   if (!w && /^(?:it|that card|that creature)$/.test(ft)) { rd.form = 'evt'; rd.noWords = true; return; }
   // the effect of a keyword's reminder text ("Unearth {5}{B}{B}{B} (… Return this card from your graveyard to the battlefield …)"):
   // the keyword does it (Game: unearth), not this op
@@ -376,11 +377,15 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   if (rd.thisWay && rd.to === 'battlefield') { rd.form = 'this_way'; return; }
+  // P31j (D14): "it" in a trigger whose own intervening if keeps this card in your graveyard ("At the beginning of your upkeep, if
+  // this card is in your graveyard, you may pay {1}{B}{B}. If you do, return it to your hand", Pyre Zombie) is this card
+  if (anaph && selfInGy(a)) { rd.form = 'self'; rd.obj = 'self'; return; }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }
   if (rd.targeted && !rd.n && !rd.any) rd.n = null;
 }
+function selfInGy(a) { const t = a && a.kind === 'triggered' && a.trigger && a.trigger.event !== 'dies' && a.trigger.condition && lc(a.trigger.condition.text); return !!t && /^if (?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard$/.test(t); }
 function eatSimple(rd, w) { if (/\btapped\b/.test(w)) rd.tapped = true; }
 
 // Every effect of these ops in an ability, matched to the ability's sentences in order (a text-less effect takes the next
