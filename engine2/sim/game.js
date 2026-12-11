@@ -4218,6 +4218,8 @@ class Game {
         // (P9c) a filter that makes no more than it costs ("{2}, {T}, Sacrifice this artifact: Add {U}{B}", Cascading Cataracts):
         // offered only as an alternative (`filter`), used when nothing else pays
         if (!ok || !units.length || units.length < input + inputPips.length) continue;
+        // ...but not one whose "when you spend this mana" rider is not played (Opal Palace, Study Hall: words:add_mana, D10b)
+        if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         options.push({ units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
