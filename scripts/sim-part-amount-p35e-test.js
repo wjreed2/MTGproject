@@ -25,7 +25,7 @@ const F = (w, want) => { const r = AMT.read({ kind: 'variable', formula: w }); c
 F('for each creature tapped this way', { count: 'step', step: 'tapped' });
 F('4 life for each creature tapped this way', { count: 'step', step: 'tapped', mult: 4 });
 F('for each nonland card discarded this way', { count: 'step', step: 'discarded' });
-ck('"the number of cards revealed this way" stays unread (no reveal record from the hand)', !!AMT.read({ kind: 'variable', formula: 'the number of cards revealed this way' }).unread);
+F('the number of cards revealed this way', { count: 'step', step: 'revealed' });   // (P35f: the reveal from the hand records ctx.revealedWay)
 F("the discarded card's mana value", { what: 'stat', of: 'discarded', stat: 'mv' });
 F("1 plus the sacrificed creature's mana value", { what: 'stat', of: 'sacrificed', plus: 1 });
 F("the number of cards you've discarded this turn", { count: 'turn', tally: 'discarded', whose: 'you' });

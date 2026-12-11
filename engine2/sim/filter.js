@@ -636,7 +636,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
   if (r.what === 'count' && r.count === 'step' && r.kindF) {
-    const L = !ctx ? null : r.step === 'revealed' ? ctx.revealed : r.step === 'exiled' ? ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay : null;
+    const L = !ctx ? null : r.step === 'revealed' ? ctx.revealedWay || ctx.revealed : r.step === 'exiled' ? ctx.exiledWay || ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay : null;
     if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
     const f = r.kindF; if (r.step === 'tapped') return L.filter(o => f.types[0] === 'permanent' || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
     const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
