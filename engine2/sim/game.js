@@ -619,6 +619,8 @@ class Game {
     // sentence by sentence yet stays blocking (block-events.js VERIFIED).
     // P28: a read "blocks" / "becomes blocked" trigger is the part trigger:block / trigger:becomes_blocked, verified by its table
     // (scripts/sim-part-trigger_attack-test.js); only the three keywords still wait for a scenario here.
+    // K1: flanking and bushido are verified by their part table (scripts/sim-part-keyword-k1-test.js), but dropping this gap
+    // changed the card lock's card pass for 18 unrelated cards ('never saw this work'): kept until they are proven (TAILS).
     // (K8: a printed rampage read by read/keyword.js is the part keyword:rampage, verified by its table: no name gate for it)
     if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k) && !(k === 'rampage' && RKW.kw(d, 'rampage')))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
@@ -1058,7 +1060,9 @@ class Game {
       if (from === 'battlefield') { for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; }
       if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
       if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
+      const ck0 = from === 'battlefield' && to === 'graveyard' ? this._comebackKind(obj) : null;   // K1: persist / undying of a stolen creature
       if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; h.move(card, to, opts); }
+      if (ck0 && card.zone === 'graveyard') this._queueComeback(obj, ck0, h, card);
       this.dirty();
       return false;
     }
@@ -1068,12 +1072,7 @@ class Game {
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile)) && !(to === 'graveyard' && opts.commanderChoice) && !((to === 'hand' || to === 'library') && (opts.commanderChoice || !this.commanderInstead(obj, to)))) to = 'command';   // (hand / library: 903.9b, the owner may put it into the command zone instead: commanderInstead)   // (destroyed: 903.9a, graveyard first, the owner chooses as a state-based action)
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
-    let comeback = null;
-    if (from === 'battlefield' && to === 'graveyard' && !obj.isToken && this.isCreature(obj)) {
-      const cs = obj.counters || {};
-      if (this.hasKw(obj, 'persist') && !(cs['-1/-1'] > 0)) comeback = '-1/-1';
-      else if (this.hasKw(obj, 'undying') && !(cs['+1/+1'] > 0)) comeback = '+1/+1';
-    }
+    let comeback = from === 'battlefield' && to === 'graveyard' ? this._comebackKind(obj) : null;
     const wasCreature = from === 'battlefield' && this.isCreature(obj);
     // "If a creature an opponent controls would die, exile it instead" (Vren, the Relentless) — and the table counts creatures exiled this turn.
     // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
@@ -1178,12 +1177,24 @@ class Game {
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.defending = obj.dmgTo = obj.blkWith = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
-    if (comeback && obj.zone === 'graveyard') {
-      this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
-      this.move(obj, 'battlefield');
-      const c = obj.counters = obj.counters || {}; c[comeback] = (c[comeback] || 0) + 1; this.dirty();
-    }
+    if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
+    if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
     return true;
+  }
+  /** K1: persist (702.79a) / undying (702.93a): the counter kind a creature dying now returns with, or null (read before
+   * it forgets its counters; its keywords as it last existed on the battlefield, 603.10a). */
+  _comebackKind(obj) {
+    if (obj.isToken || !this.isCreature(obj)) return null;
+    const cs = obj.counters || {};
+    if (this.hasKw(obj, 'persist') && !(cs['-1/-1'] > 0)) return '-1/-1';
+    if (this.hasKw(obj, 'undying') && !(cs['+1/+1'] > 0)) return '+1/+1';
+    return null;
+  }
+  /** K1: the persist / undying trigger goes on the stack (controlled by the creature's last controller, this seat); as it
+   * resolves, the card returns from its OWNER's (`h`) graveyard under its owner's control with the counter, if it is still
+   * the same object there. */
+  _queueComeback(src, ck, h, card) {
+    this.queue.push({ src, rec: COMEBACK_REC, evt: { obj: src, ck, h, card, gyLeft: card.gyLeft || 0, controller: 'you', event: 'dies' } });
   }
   _entered(obj, opts) {
     obj.blankLeftTs = null;
@@ -3725,7 +3736,8 @@ class Game {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
-    if (o.def.keywords.has(k) && !o.neutered && KW_NUM_READ.has(k)) { const r = RKW.kw(o.def, k); for (let i = 0; i < (r ? r.n || 1 : 0); i++) out.push(r.param); }   // K8: read/keyword.js (an unread wording: none, kwInstances recorded the gap)
+    if (o.def.keywords.has(k) && !o.neutered && k === 'bushido') { const r = RKW.kw(o.def, k); out.push(r && r.n ? r.param : null); }   // K1: read/keyword.js
+    else if (o.def.keywords.has(k) && !o.neutered && KW_NUM_READ.has(k)) { const r = RKW.kw(o.def, k); for (let i = 0; i < (r ? r.n || 1 : 0); i++) out.push(r.param); }   // K8: read/keyword.js (an unread wording: none, kwInstances recorded the gap)
     else if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
     // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
     for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : v && v.x ? this.kwX(o, v.x) : null);
@@ -8122,6 +8134,11 @@ const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controlle
   } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Persist / undying' }, idx: 'comeback', keyword: true,
+  run: (g, ctx) => { const { ck, h, card, gyLeft } = ctx.evt; const kw = ck === '-1/-1' ? 'persist' : 'undying';
+    if (!card || card.zone !== 'graveyard' || (card.gyLeft || 0) !== gyLeft || h.eliminated) { g.note(`    ${card ? card.def.name : kw}: it is no longer in the graveyard (${kw} does nothing)`); return; }
+    h.note(`    ${card.def.name} returns (${kw})`);
+    h.move(card, 'battlefield', { withCounters: { [ck]: 1 } }); } };   // it enters with the counter (122.6)
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
   run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
 const POISONOUS_REC = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', controller_scope: 'you' }, effects: [], text: 'Poisonous' }, idx: 'poisonous', keyword: true,

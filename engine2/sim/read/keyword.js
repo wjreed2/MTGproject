@@ -1836,6 +1836,35 @@ SPECIAL.double = (def) => {
 };
 DONE.push('double');
 
+// K1 (11 Dec): bushido N (702.45), flanking (702.25), persist (702.79), undying (702.93), modular N / Modular—Sunburst
+// (702.43), evolve (702.100), bloodthirst N / X (702.54). Each printed item is read here into rd.param (the number, 'X'
+// for bloodthirst X, 0 with rd.sunburst for Modular—Sunburst) and rd.n (the instances); Game#kwParams (bushido),
+// cards.js (modular, bloodthirst: def.modular / def.bloodthirst from rd only) and Game#hasKw (flanking, persist, undying,
+// evolve) read nothing else. A keyword the card only names in a sentence ("Undying Vengeance — Whenever …") is notPrinted;
+// any other line ("{TK}{TK} — Bushido 2", a sticker's cost) is unread (words:keyword:<name>).
+const numKw = (name, extra) => (def, lines) => {
+  let param = null, n = 0, sunburst = false;
+  const re = new RegExp('^' + name + ' (\\d+' + (extra === 'x' ? '|x' : '') + ')$');
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    if (extra === 'sunburst' && /^modular\s*[—-]\s*sunburst$/.test(it)) { sunburst = true; n++; continue; }
+    const m = re.exec(it); if (!m) continue;
+    const v = m[1] === 'x' ? 'X' : +m[1];
+    if (param != null && v !== param) return { unread: l };
+    param = v; n++;
+  }
+  if (sunburst && param != null) return { unread: lines.find(l => /modular/i.test(l)) };
+  if (n) return { param: sunburst ? 0 : param, restriction: null, cost: null, n, sunburst };
+  const k = def.keywords.get(name), p = String(k == null ? '' : k).trim().toLowerCase();
+  if ((def.kwStub || !lines.length) && (/^\d+$/.test(p) || (extra === 'x' && p === 'x'))) return { param: p === 'x' ? 'X' : +p, restriction: null, cost: null, n: 1, sunburst: false };
+  const named = lines.filter(l => new RegExp('\\b' + name + '\\b', 'i').test(l));
+  if (named.length && named.every(l => SENTENCE.test(l) && !/\{TK\}|^\s*[••]/i.test(l))) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true };
+  return { unread: named[0] || '(no printed line)' };
+};
+SPECIAL.bushido = numKw('bushido');
+SPECIAL.modular = numKw('modular', 'sunburst');
+SPECIAL.bloodthirst = numKw('bloodthirst', 'x');
+SPECIAL.flanking = evergreen('flanking'); SPECIAL.persist = evergreen('persist'); SPECIAL.undying = evergreen('undying'); SPECIAL.evolve = evergreen('evolve');
+DONE.push('bushido', 'flanking', 'persist', 'undying', 'modular', 'evolve', 'bloodthirst');
 // ---------------------------------------------------------------------------------------------------------------------
 // K6: miracle (702.94), assist (702.132), retrace (702.81), replicate (702.56), boast (702.142), umbra armor (702.89),
 // dredge (702.52), bloodrush (an ability word, 207.2c), battle cry (702.91), eternalize (702.129), fuse (702.102). Every

@@ -985,9 +985,10 @@ function keywordTriggers(def) {
   // a real targeted trigger (effects.js OPS.modular). Modular—Sunburst is not read: Game#audit leaves it blocking.
   // Modular—Sunburst (702.43b): modular with no number of its own; the counters come from sunburst (below, read/keyword.js).
   const rsb = kw.has('sunburst') ? require('./read/keyword').kw(def, 'sunburst') : null;
-  if (kw.has('modular') && (/^\d+$/.test(String(kw.get('modular') || '').trim()) || (rsb && rsb.modular))) {
-    def.modular = rsb && rsb.modular ? 0 : +String(kw.get('modular')).trim();
-    def.triggers = def.triggers.filter(r => r.keyword || !/^modular\b/i.test(String(r.a.text || '').trim()));
+  const rmod = kw.has('modular') ? require('./read/keyword').kw(def, 'modular') : null;   // K1: read/keyword.js rd.param / rd.sunburst
+  if (rmod && rmod.n && (rmod.sunburst ? rsb && rsb.modular : rmod.param > 0)) {
+    def.modular = rmod.sunburst ? 0 : rmod.param;
+    for (const k of ['replacements', 'triggers', 'statics']) def[k] = def[k].filter(r => r.keyword || !/^modular\b/i.test(String(r.a.text || '').trim()));   // K1: Power Depot's "Modular 1" filed as a replacement too
     // 603.3d: with no legal target it is not put on the stack
     const anyTarget = g => { const { modularTarget } = require('./effects'); return g.bf.concat(g.foreignBf()).some(o => modularTarget(g, o)); };
     def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
@@ -995,8 +996,8 @@ function keywordTriggers(def) {
       idx: idx++, keyword: true, check: anyTarget });
   }
   // Bloodthirst N (702.54a): read as the permanent enters (Game#move); the card data's own copy of it goes.
-  { const p = String(kw.get('bloodthirst') || (/\bbloodthirst (\d+|x)\b/i.exec(def.text || '') || [])[1] || '').trim().toUpperCase();
-    if (kw.has('bloodthirst') && /^(\d+|X)$/.test(p)) def.bloodthirst = p === 'X' ? 'X' : +p; }
+  { const rbt = kw.has('bloodthirst') ? require('./read/keyword').kw(def, 'bloodthirst') : null;   // K1: read/keyword.js rd.param (N or 'X')
+    if (rbt && rbt.n && rbt.param != null) def.bloodthirst = rbt.param; }
   if (def.bloodthirst) {
     for (const k of ['replacements', 'triggers', 'statics']) def[k] = def[k].filter(r => r.keyword || !/^bloodthirst\b/i.test(String(r.a.text || '').trim()));
   }
