@@ -1791,6 +1791,23 @@ SPECIAL.partner = (def, lines) => {
   if (def.kwStub || !lines.length) { const p = String(def.keywords.get('partner') || '').trim().toLowerCase(); return { param: null, restriction: null, cost: null, variant: p || null, n: 1 }; }
   return { unread: lines.find(l => /\bpartner\b/i.test(l)) || '(no printed line)' };
 };
+// POOLB endure (701.63, a keyword action): every ability that says "endures N" must hold the data's two options as a modal
+// read/modal.js reads as form 'choice' (endure: +1/+1 counters or a white N/N Spirit, its controller chooses as it resolves).
+// An ability that holds only one of them (Warden of the Grove: the counters, no Spirit) is unread.
+SPECIAL.endure = (def) => {
+  const RM = require('./modal'); let n = 0;
+  for (const a of def.abilities || []) {
+    if (!/\bendures?\b/i.test(String((a && a.text) || ''))) continue;
+    const ms = (a.effects || []).filter(e => e && e.op === 'modal');
+    if (ms.length !== 1) return { unread: String(a.text).slice(0, 120) };
+    const rd = RM.read(ms[0], a, def);
+    if (!rd || rd.form !== 'choice' || !rd.endure) return { unread: String(a.text).slice(0, 120) };
+    n++;
+  }
+  if (!n && !def.kwStub) return { unread: '(no ability that endures)' };
+  return { param: null, restriction: null, cost: null, n: n || 1 };
+};
+DONE.push('endure');
 // POOLB doctor's companion (702.124m): "You can have two commanders if the other is the Doctor": the other is a legendary
 // creature card whose creature types are exactly Time Lord Doctor. A deck-building rule only: { n: 1 } from the printed line.
 SPECIAL["doctor's companion"] = (def, lines) => {

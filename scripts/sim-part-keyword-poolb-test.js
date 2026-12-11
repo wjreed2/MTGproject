@@ -61,6 +61,10 @@ const extra = {
     }
     return { ok, det: out.join('; ') };
   },
+  // endure: exactly one of N +1/+1 counters on the card or one N/N white Spirit token
+  endured(c, st) { const o = c.refOf(st.endured.card), g = c.G(st.endured.card.split(':')[0]); const k = (o && o.counters && o.counters['+1/+1']) || 0; const sp = g.bf.filter(x => x.isToken && /spirit/i.test(x.def.name)); const n = st.endured.n; const ok = (k === n && !sp.length) || (k === 0 && sp.length === 1 && g.chars(sp[0]).power === n && g.chars(sp[0]).toughness === n); return { ok, det: { counters: k, spirits: sp.map(x => g.chars(x).power + '/' + g.chars(x).toughness) } }; },
+  // the AI seat picks the Spirit option (the token mode) of a choice
+  spirit(c, st) { const g = c.G(st.seat); g.pilot.chooseModes = (gg, e) => { const i = e.modes.options.findIndex(l => [].concat(l).some(x => x && x.op === 'create_token')); return [i]; }; },
   // cast a flashback card from its owner's graveyard (castFrom 'graveyard')
   flashback(c, st) {
     const { g } = c.split(st.card); c.aimPilot(g, st);
@@ -76,7 +80,7 @@ console.log('reader: the words under each POOLB ability word are read');
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const used = new Set(table.rows.filter(r => !r.tail).map(r => r.card)), tails = new Set(table.rows.filter(r => r.tail).map(r => r.card)); const un = [];
   for (const d of deck.unique) if (used.has(d.name)) for (const [w, u] of AW.unreadOf(d)) un.push(d.name + ' ' + w + ': ' + u);
-  for (const d of deck.unique) if (tails.has(d.name)) check(`${d.name}: its ability word is unread (a tail)`, AW.unreadOf(d).length > 0, AW.unreadOf(d));
+  for (const d of deck.unique) if (tails.has(d.name)) { require('../engine2/sim/read/keyword').parse(d); const kwU = Object.entries(d.rdKw || {}).filter(([, v]) => v && v.unread); check(`${d.name}: its ability word / keyword is unread (a tail)`, AW.unreadOf(d).length + kwU.length > 0, kwU); }
   check(`${used.size} table cards, no ability word unread`, !un.length, un);
   const def = (text, w) => ({ name: 'A', text, keywords: new Map([[w, null]]), triggers: [], abilities: [] });
   check('fathomless descent: another count is unread', !!AW.unreadLines(def('Fathomless descent — Draw a card for each land card in your graveyard.', 'fathomless descent'), 'fathomless descent'));
