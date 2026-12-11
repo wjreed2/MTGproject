@@ -251,6 +251,10 @@ function readAlt(a, def) {
   if (manaAlt(a)) return !a.condition || freeCondRead(a) ? { kind: 'alt_mana', cost: trim(a.cost), cond: (a.condition && a.condition.text) || null } : { unread: 'condition: ' + a.condition.text };
   if (/^you may begin the game with/i.test(t)) return { kind: 'opening' };                 // a Leyline: Game#openingHandActions
   if (/^you may cast the [a-z]+ later from exile/i.test(t)) return { kind: 'keyword', kw: 'omen' };   // an adventure / omen card's reminder
+  // T3: the data's other spellings of an Adventure card's reminder (715.3d: cast the Adventure, then the card from exile):
+  // "You may cast <Adventure>, then later cast <card> from exile as its Adventure permanent", "Adventure: may cast <Adventure>
+  // first, then this later from exile", "Adventure — may be cast from exile after <Adventure> is cast" (Game#castable 'back')
+  if (def && def.layout === 'adventure' && /\badventure\b/i.test(t) && /\bfrom exile\b/i.test(t) && !/\{/.test(t)) return { kind: 'keyword', kw: 'omen' };
   { const k6 = def ? require('./keyword').k6AltKeyword(a, def) : null; if (k6) return { kind: 'keyword', kw: k6 }; }   // K6: retrace / fuse / replicate's own line
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }

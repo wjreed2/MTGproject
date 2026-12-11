@@ -191,6 +191,10 @@ function classify(e, rd, w, at, def, a) {
   // ── puts ──
   { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/.exec(w);
     if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.zones = /hand/.test(lm[1]) && /graveyard/.test(lm[1]) ? ['graveyard', 'hand'] : [lm[1]]; rd.tapped = !!lm[2]; rd.may = /\bmay\b/.test(w); return; } }
+  // T3: "Put up to X land cards from your hand and/or graveyard onto the battlefield tapped" (Worldsoul's Rage): up to that many,
+  // from either zone or both, at once (rd.n a number or 'x', the X paid)
+  { const lm = /^(?:then )?(?:you may )?put up to (x|two|three|four|five) land cards from your (hand and\/or graveyard|graveyard and\/or hand) onto the battlefield( tapped)?$/.exec(w);
+    if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.zones = ['graveyard', 'hand']; rd.tapped = !!lm[3]; rd.upTo = true; rd.n = lm[1] === 'x' ? 'x' : num(lm[1]); return; } }
   if (from === 'exile' && to === 'battlefield' && /^then return (?:that card|it|them|those cards) to the battlefield\b/.test(w)) { rd.form = 'return'; return; }
   if (from === 'hand' && to === 'battlefield') {
     const upTo = /\bup to (two|three|four|five|seven|\d+)\b/.exec(w);
@@ -462,6 +466,10 @@ function read(e, a, def, nested) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, own, words: own || at, form: null };
   e.rd = rd;
+  // T3: the words of a free-casting emblem the data also files as a play_from_zone under it (Tamiyo, Field Researcher's −7):
+  // the emblem is read and played by grant_ability (read/grant_ability.js EMBLEMS_READ, Game#spellCost)
+  // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')
+  if (/^(?:you may cast spells from your hand )?without paying their mana costs$/.test(own) && /^you may cast spells from your hand without paying their mana costs\.?$/.test(at)) { rd.form = 'by'; rd.by = 'cost_reduction'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
   // a standing permission first (a permanent's static), then the effect forms
   if (isStatic) { const st = staticOf(own, at, lc(def && def.text)); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }

@@ -12,6 +12,8 @@ function strip(def, k) {
   const own = t => RK.ownCopy(k, t);
   for (const z of ['triggers', 'statics', 'activated', 'replacements']) def[z] = (def[z] || []).filter(r => r.keyword || !own((r.a && r.a.text) || ''));
   def.additional = (def.additional || []).filter(ac => !own(ac.text || ''));
+  // T3: the lock is told the dropped data records are covered by the keyword (Marionette Master's 'Fabricate 3' filed as modes)
+  if (RK.kw(def, k)) (def.abilities || []).forEach((a, i) => { if (a && a.kind !== 'static' && own((a && a.text) || '')) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); });
 }
 const unread = (def, k) => { const r = def.rdKw && def.rdKw[k]; def.k7cUnread = (def.k7cUnread || []).concat(k + ': not read: ' + String((r && r.unread) || '').slice(0, 90)); };
 

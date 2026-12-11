@@ -121,6 +121,8 @@ function qualOf(q, find) {
   // "with mana value less than or equal to the number of lands you control" (Beseech the Queen, Mausoleum Secrets, Bring to
   // Light): an amount read by read/amount.js (P35), counted as the search resolves
   else if ((m = /\s+with mana value less than or equal to ((?:the number of|your devotion to) [a-z ,'-]+)$/.exec(s)) && amountOk(m[1])) { s = s.slice(0, m.index); find.mv = { op: '<=', amt: { kind: 'variable', formula: m[1] } }; }
+  // T3: "with mana value less than or equal to your devotion to black" (Grim Servant): filter.js quantity counts devotion (700.5)
+  else if ((m = /\s+with mana value less than or equal to (your devotion to (?:white|blue|black|red|green))$/.exec(s))) { s = s.slice(0, m.index); find.mv = { op: '<=', amt: { kind: 'variable', formula: m[1] } }; }
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
   else if ((m = eat(/\s+with power or toughness (\d+) or (less|greater)/))) find.statOr = { op: m[2] === 'less' ? '<=' : '>=', n: +m[1] };   // Rootless Yew
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
@@ -202,6 +204,11 @@ function searchWords(s, rd, e) {
   if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (lm) { const ws = lm[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([lm[2]]); const ds = ws.map(descOf);
       if (ws.length >= 3 && ds.every(d => d && !d.any)) { each = ds.map(d => d.alts); rest = 'for ' + NUMW[ws.length] + ' ' + ws.join(' or ') + ' cards' + rest.slice(lm[0].length); } } }
+  // T3: "an artifact card with a mana ability or a basic land card" (Moonsilver Key): the first kind must have a mana ability
+  // (605.1a: printed; fits() asks the card's mana ability records)
+  let manaAlt = null;
+  { const mm = /^for (?:a|an) ([a-z' -]+?) card with a mana ability or (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
+    if (mm) { const d1 = descOf(mm[1]), d2 = descOf(mm[2]); if (d1 && d2 && !d1.any && !d2.any) { manaAlt = { alts: d1.alts.map(x => Object.assign({}, x, { manaAb: true })).concat(d2.alts) }; rest = 'for a card' + rest.slice(mm[0].length); } } }
   // "an instant card or a card with flash" (Mystical Teachings): that type, or any card with that keyword (find.orKw)
   let orKw = null;
   { const om = /^(for (?:a|an) [a-z' -]+? card) or a card with ([a-z]+)\b/.exec(rest);
@@ -227,6 +234,7 @@ function searchWords(s, rd, e) {
   if (rd._byNameOnly) { delete rd._byNameOnly; if (!find.nameOf && !find.sameName) { rd.unread = 'search zones: ' + zoneW; return rd; } }
   if (each) find.each = each;
   if (orKw) find.orKw = orKw;
+  if (manaAlt) { find.alts = manaAlt.alts; desc.any = false; }
   if (desc.any && !find.sameName && !find.nameOf && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf) find.any = true;
   rd.find = find;
   return actions(rest.slice(f[0].length), rd, 'search');
@@ -252,6 +260,9 @@ function actions(r, rd, form) {
   } else if ((m = eat(new RegExp('\\b(?:and )?(?:then )?puts? ' + OBJ + ' ' + ZONE)))) { const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = z.tapped; rd.toWhose = z.whose;
  }
   else if ((m = eat(new RegExp('\\b(?:and )?exiles? ' + OBJ + '( face down)?')))) { rd.to = 'exile'; rd.faceDown = !!m[1]; rd.toWhose = 'owner'; }
+  // T3: "put that card onto the battlefield with an additional +1/+1 counter on it" (Neoform), "with seven charge counters on
+  // it" (Captain Jean-Luc Picard): it enters with them (122.6; Game#move withCounters)
+  if (rd.to === 'battlefield' && (m = eat(/\bwith (an additional|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? ([a-z0-9+\/-]+) counters? on (?:it|them)\b/))) rd.withCounters = { [m[2]]: m[1] === 'an additional' ? 1 : numOf(m[1]) };
   if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
   void HAND;
   for (const t of rd._sib || []) if (t && s.includes(t)) s = s.replace(t, ' ');
@@ -477,7 +488,8 @@ function parse(def) {
     const a = r && (r.a || r); if (!a || !a.effects) continue;
     const done = new Set();
     // modes are alternatives: each mode reads the sentences afresh (Dina's Guidance files "into your hand or graveyard" as two modes)
-    const walk = (effs, dn, inMode) => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') { e.rd = read(e, a, def, dn); if (inMode && e.rd.to === 'choice' && e.rd.choices.includes(e.zone_to)) e.rd = Object.assign({}, e.rd, { to: e.zone_to, byMode: true }); } walk(e.sub, dn, inMode); if (e.then) walk([].concat(e.then), dn, inMode); if (e.else) walk([].concat(e.else), dn, inMode); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), new Set(dn), true); } };
+    // (inBy: modes another reading runs as ONE search, Dina's Guidance: the zone stays the searcher's choice)
+    const walk = (effs, dn, inMode, inBy) => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') { e.rd = read(e, a, def, dn); if (inMode && !inBy && e.rd.to === 'choice' && e.rd.choices.includes(e.zone_to)) e.rd = Object.assign({}, e.rd, { to: e.zone_to, byMode: true }); } walk(e.sub, dn, inMode, inBy); if (e.then) walk([].concat(e.then), dn, inMode, inBy); if (e.else) walk([].concat(e.else), dn, inMode, inBy); if (e.modes && e.modes.options) { const by = require('./modal').read(e, a, def); for (const o of e.modes.options) walk([].concat(o), new Set(dn), true, !!(by && by.form === 'by' && by.first)); } } };
     walk(a.effects, done, false);
   }
 }
@@ -518,6 +530,7 @@ function altFits(a, d) {
   if (a.mono && cols.length !== 1) return false;
   if (a.permanent && !d.isPermanent) return false;
   if (a.historic && !(ty.has('artifact') || sup.has('legendary') || sub.includes('saga'))) return false;
+  if (a.manaAb && !((d.manaAbilities || []).length || (d.intrinsicMana || []).length)) return false;
   return true;
 }
 /** Is there a stated quality (701.23b: the searcher may find fewer), or only a number of cards (701.23d)? */
