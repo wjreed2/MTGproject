@@ -208,6 +208,7 @@ function partsOf(def) {
   // condition, head or amount in that no reader reads is never verified by "keyword:<word>".
   for (const [k] of require('../engine2/sim/read/ability_word').unreadOf(def)) out.add('words:keyword:' + k);
   for (const u of useGaps(def)) out.add(u.part);   // D1: a gap the engine finds only in play
+  for (const w of require('../engine2/sim/read/words_only').cardGaps(def)) out.add(w.part);   // D2: words no handler plays (the lock only: Game#audit recording them is held back, see QUEUE.md D2)
   return out;
 }
 const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));
