@@ -53,6 +53,8 @@ function phrase(p) {
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
   if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
+  // "choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk" (Eclipsed Realms): a creature type from a list
+  if ((m = /^([a-z-]+(?:, [a-z-]+)+,? or [a-z-]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); const T = require('../data/creature-types.json'); if (ws.every(w => T.includes(w))) return { kind: 'creature_type', opts: ws }; }
   return null;
 }
 

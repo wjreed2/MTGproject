@@ -2049,14 +2049,15 @@ function makePilot(options) {
       // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
       if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
-      const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + w); };
+      const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not && (!c || !c.opts || c.opts.includes(s))) n.set(s, (n.get(s) || 0) + w); };
       for (const o of g.you.library) add(o, 1);
       for (const o of g.you.hand) add(o, 1.5);
       for (const o of g.bf) add(o, 1);
       for (const o of g.you.command) add(o, 3);
       let best = g.chosenType !== not ? g.chosenType : null, bv = best ? (n.get(best) || 0) : -1;
       for (const [s, v] of n) if (v > bv) { bv = v; best = s; }
-      return best || (not === 'human' ? 'elf' : 'human');
+      if (c && c.opts && !c.opts.includes(best)) best = null;
+      return best || (c && c.opts ? c.opts[0] : not === 'human' ? 'elf' : 'human');
     },
     /**
      * P48: "Choose a card name" (read/choose.js rd: nonland, creature, …). A ban (Pithing Needle, Phyrexian Revoker,

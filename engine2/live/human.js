@@ -1122,6 +1122,7 @@ function makeHumanPilot(D) {
       for (const t of require('../sim/data/creature-types.json')) if (!types.includes(t)) types.push(t);
       if (dflt && !types.includes(dflt)) types.unshift(dflt);
       if (not) { const i = types.indexOf(not); if (i >= 0) types.splice(i, 1); }
+      if (c && c.opts) { const keep = types.filter(t => c.opts.includes(t)); types.length = 0; types.push(...keep); }
       const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a creature type`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
       return types[i] || dflt;

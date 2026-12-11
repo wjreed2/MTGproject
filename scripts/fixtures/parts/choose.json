@@ -1256,6 +1256,89 @@
 "Lightning Bolt"
 ],
 "want": "red"
+},
+{
+"v": "read enters creature_type from a list",
+"how": "read",
+"enters": true,
+"card": "Eclipsed Realms",
+"want": [
+{
+"kind": "creature_type",
+"opts": [
+"elemental",
+"elf",
+"faerie",
+"giant",
+"goblin",
+"kithkin",
+"merfolk",
+"treefolk"
+]
+}
+]
+},
+{
+"v": "read enters creature_type from a list",
+"how": "read",
+"enters": true,
+"card": "Dawn-Blessed Pennant",
+"want": [
+{
+"kind": "creature_type",
+"opts": [
+"elemental",
+"elf",
+"faerie",
+"giant",
+"goblin",
+"kithkin",
+"merfolk",
+"treefolk"
+]
+}
+]
+},
+{
+"v": "enters creature_type from a list",
+"how": "enters",
+"card": "Eclipsed Realms",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"want": "elf"
+},
+{
+"v": "enters creature_type from a list",
+"how": "enters",
+"card": "Dawn-Blessed Pennant",
+"kind": "creature_type",
+"me": [
+"Goblin Guide"
+],
+"want": "goblin"
+},
+{
+"v": "person creature type from a list",
+"how": "person_enters",
+"person": true,
+"card": "Eclipsed Realms",
+"kind": "creature_type",
+"answers": {
+"creature type": "Faerie"
+},
+"offers": [
+"Elf",
+"Faerie",
+"Treefolk"
+],
+"notOffered": [
+"Human",
+"Dragon"
+],
+"want": "faerie"
 }
 ]
 }
