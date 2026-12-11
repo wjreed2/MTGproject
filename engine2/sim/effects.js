@@ -3361,6 +3361,7 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
@@ -6953,7 +6954,7 @@ function copyPermanent(g, e, ctx) {
   const rd = require('./read/copy_permanent').of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def) || {};
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, e.op + ' not read: ' + String(rd.unread).slice(0, 100));
   if (rd.form === 'enter') return false;                                   // a replacement: Game#_entered makes it a copy as it enters
-  if (rd.form === 'populate') { if (ctx.announcing) return false; let did = false; for (let i = 0; i < rd.n; i++) did = populate(g, ctx) || did; return did; }
+  if (rd.form === 'populate') { if (ctx.announcing) return false; let did = false; const times = rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n; for (let i = 0; i < times; i++) did = populate(g, ctx) || did; return did; }
   if (rd.form === 'each') {
     // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted): each one copied once (707.2)
     if (ctx.announcing) return false;

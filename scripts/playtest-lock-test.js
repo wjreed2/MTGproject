@@ -343,7 +343,7 @@ console.log('reading check');
   check('a plain "Bargain" line is keyword:bargain only; a sentence about it is words:keyword:bargain', !ps('bargain', 'Bargain (You may sacrifice ...)\nThis spell costs {2} less to cast if it\'s bargained.').has('words:keyword:bargain') && ps('bargain', 'Spells you cast have bargain.').has('words:keyword:bargain'));
 }
 {
-  console.log('K3: extort / myriad / mentor / living weapon / devour wordings read/keyword.js leaves unread give words:keyword:<name>');
+  console.log('K3: extort / myriad / mentor / living weapon / devour / support / adapt / bolster wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K3', keywords: new Map([[k, p]]), text, abilities: abilities || [] });
   check('a plain "Extort" line is keyword:extort only', !ps('extort', null, 'Extort').has('words:keyword:extort') && ps('extort', null, 'Extort').has('keyword:extort'));
@@ -352,6 +352,12 @@ console.log('reading check');
   check('a plain "Living weapon" line is keyword:living weapon only', !ps('living weapon', null, 'Living weapon').has('words:keyword:living weapon'));
   check('"Devour land 3" is keyword:devour only', !ps('devour', 'land 3', 'Devour land 3').has('words:keyword:devour'));
   check('"Devour Elf 2" (a quality the reader does not know) is words:keyword:devour', ps('devour', 'Elf 2', 'Devour Elf 2').has('words:keyword:devour'));
+  { const def = (k, text, abilities) => { const d = { name: 'Test K3b', keywords: new Map([[k, null]]), text, abilities, types: new Set(['creature']) }; require('../engine2/sim/read/keyword').actions(d); return d; };
+    const pc = (n, extra) => Object.assign({ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: n }, target: { who: 'you' } }, extra || {});
+    check('"Support X." is words:keyword:support', L.partsOf(def('support', 'Support X.', [{ kind: 'static', text: 'Support X.', effects: [pc(1, { target: { who: 'any', up_to: true } })] }])).has('words:keyword:support'));
+    check('"{T}: Adapt 2." with no condition in the data: the reader adds it, keyword:adapt only', !L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [pc(2)] }])).has('words:keyword:adapt'));
+    check('"{T}: Adapt 2." with no counter effect at all is words:keyword:adapt', L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [] }])).has('words:keyword:adapt'));
+    check('"{TK}{TK} — Whenever this creature attacks, bolster 1." is words:keyword:bolster', L.partsOf(def('bolster', '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', [{ kind: 'triggered', trigger: { event: 'attack' }, text: '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', effects: [pc(1)] }])).has('words:keyword:bolster')); }
   check("the data's own 'Living weapon' trigger is not a trigger:etb part", !ps('living weapon', null, 'Living weapon', [{ kind: 'triggered', trigger: { event: 'etb' }, text: 'Living weapon', effects: [] }]).has('trigger:etb'));
 }
 {
