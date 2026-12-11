@@ -671,7 +671,7 @@ class Game {
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
-          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
+          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
@@ -4403,10 +4403,11 @@ class Game {
     { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true);
       if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
     // Affinity for <something>: one less for each you control.
+    // P51b: the words are read/keyword.js's (rd.of); generic mana only (702.41a), once per instance; unread: a gap, no cut
     if (d.keywords.has('affinity')) {
-      const w = String(d.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim().replace(/s$/, '');
-      if (w) cut += this.bf.filter(o => F.hasSub(this, o, w) || o.def.types.has(w)).length;
-      else this.skip(d.name, 'affinity with no readable subject');
+      const ra = RKW.kw(d, 'affinity');
+      if (ra) cut += (ra.n || 1) * this.bf.filter(o => RKW.affinityCounts(this, F, o, ra)).length;
+      else this.skip(d.name, 'affinity: wording not read');
     }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
@@ -4748,24 +4749,38 @@ class Game {
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
-    if (d.keywords.has('delve') || this.spellKw(obj, 'delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
-    // Improvise: tap artifacts that are not making mana to pay for generic mana.
-    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise') || this.spellGrantsNow(obj, 'improvise', obj.zone, true))) {
-      const mana = new Set(this.sources().map(s => s.obj));
-      const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && !mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'));
-      convoke = convoke.concat(idle.slice(0, cost.generic)); cost.generic -= Math.min(cost.generic, idle.length);
+    // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
+    // paid (Soulflayer, Ancient Imperiosaur), so the payment keeps its play (KEEP_PLAY_KW) and the card stays unverified
+    const kwOn = k => d.keywords.has(k);
+    let delvePicks = null, improvised = [], convokePips = [];
+    const payKw = { delve: false, improvise: false, convoke: false };   // which of them this spell has (the person's castIntent asks)
+    if (kwOn('delve') || this.spellKw(obj, 'delve')) {
+      payKw.delve = true;
+      // the AI exiles noncreature cards first (a creature card may come back); never the spell itself (702.66a)
+      const gy = this.you.graveyard.filter(o => o !== obj);
+      delve = Math.min(cost.generic, gy.length); cost.generic -= delve;
+      delvePicks = gy.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, delve);
     }
-    if ((d.keywords.has('convoke') || this.spellKw(obj, 'convoke')) && cost.generic > 0) {
-      const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
+    // Improvise: tap artifacts that are not making mana to pay for generic mana.
+    payKw.improvise = kwOn('improvise') || this.spellKw(obj, 'improvise') || !!this.spellGrantsNow(obj, 'improvise', obj.zone, true);
+    if (cost.generic > 0 && payKw.improvise) {
+      const mana = new Set(this.sources().map(s => s.obj));
+      const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && (this.isHuman || (!mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'))));
+      improvised = idle.slice(0, cost.generic); convoke = convoke.concat(improvised); cost.generic -= improvised.length;
+    }
+    if ((kwOn('convoke') || this.spellKw(obj, 'convoke')) && !payKw.convoke) payKw.convoke = true;
+    if (payKw.convoke) {
+      // (the AI keeps its attackers and mana creatures; the person's seat may tap any untapped creature: castIntent asks which)
+      const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && !improvised.includes(o) && (this.isHuman || ((this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o))));
       // (creatures of a colour the spell's coloured symbols need are kept for those, below)
       const paysPip = o => cost.pips.some(p => String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
       idle.sort((a, b) => (paysPip(a) ? 1 : 0) - (paysPip(b) ? 1 : 0));
-      convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
+      const cv = idle.slice(0, cost.generic); convoke = convoke.concat(cv); cost.generic -= cv.length;
       // 702.51a: a creature tapped for convoke pays {1} or one mana of its colour; with the mana left short, coloured
       // symbols too (each by an idle creature of that colour not already tapped for it).
       if (!this.planPay(cost, obj)) for (let i = cost.pips.length - 1; i >= 0; i--) {
         const p = cost.pips[i], c = idle.find(o => !convoke.includes(o) && String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
-        if (c) { convoke.push(c); cost.pips.splice(i, 1); if (this.planPay(cost, obj)) break; }
+        if (c) { convoke.push(c); convokePips.push(cost.pips.splice(i, 1)[0]); if (this.planPay(cost, obj)) break; }
       }
     }
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
@@ -4787,7 +4802,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -5092,9 +5107,16 @@ class Game {
       for (const o of picks) this.move(o, 'exile');
       obj.escaped = true;
     }
-    if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
+    // Delve (702.66a): the cards castable (or the person) chose; Soulflayer-style "exiled with its delve" reads obj.delved
+    if (info.delve) {
+      const picks = (info.delvePicks || this.you.graveyard.filter(o => o !== obj).sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0))).filter(o => o.zone === 'graveyard' && o !== obj).slice(0, info.delve);
+      if (picks.length < info.delve) this.skip(d.name, 'delve: fewer cards in the graveyard than chosen');
+      obj.delved = picks.slice();
+      for (const o of picks) this.move(o, 'exile');
+    } else obj.delved = null;
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
-    obj.convokedWith = info.convoke && info.convoke.length ? info.convoke.slice() : null;   // "each creature that convoked this spell" (Lethal Scheme)
+    // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
+    { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
@@ -5443,8 +5465,13 @@ class Game {
         const host = cands.length && this.pilot.chooseCipherHost ? this.pilot.chooseCipherHost(this, obj, cands) : null;
         if (host && cands.includes(host)) { this.move(obj, 'exile'); if (obj.zone === 'exile') this.encode(obj, host); }
       }
-      const rebound = !fizzled && d.keywords.has('rebound') && obj.castFrom === 'hand' && obj.zone === 'stack';
-      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
+      // Rebound (702.88a): cast from the hand and resolving (not countered, not fizzled), it is exiled instead of going to the
+      // graveyard; at the beginning of its owner's next upkeep a delayed trigger (on the stack) lets them cast it from exile
+      // without paying its mana cost (pilot.mayCast: the person is asked). Not cast (declined, or no legal way): it stays in
+      // exile (702.88a). Printed (read/keyword.js rdKw.rebound) or granted ("spells you cast from your hand have rebound":
+      // read/grant_keyword.js spell_kw); instances are redundant (702.88b). A copy is not cast from a hand.
+      const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
+      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
@@ -5514,6 +5541,13 @@ class Game {
    * Lands this player may play from the graveyard now: every one under a standing permission (Crucible of Worlds; one a
    * turn for Muldrotha), and those a narrower one allows (Kagha: a land milled this turn, sharing its once a turn).
    */
+  /** P15b: the top card of the library when a standing permission lets this player play it as a land ("you may play lands
+   * from the top of your library"; "historic lands" only those: Crystal Skull), else null. */
+  topLand() {
+    const r = this.rules(), top = this.you.library[0];
+    if (!top || !top.def.isLand) return null;
+    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) ? top : null;
+  }
   gyLands() {
     const r = this.rules(), out = new Set();
     if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);
@@ -5522,13 +5556,16 @@ class Game {
       if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
+    // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
+    for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
   }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
-    if (obj.zone === 'graveyard') {
+    if (obj.zone === 'graveyard' && obj.gyPlayLand && obj.gyCastUntil >= this.turnSeq) obj.gyCastUntil = 0;   // its own permission (Tablet of Discovery): no standing one used
+    else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
       else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; } }
@@ -6036,7 +6073,7 @@ class Game {
       if (k.zone === 'exile_with') continue;                               // Game#exilePlayable offers those
       const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
       for (const o of pool) {
-        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this))) continue;
+        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this, k.src))) continue;
         const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
         const key = keys.find(x => src.used[x] !== this.turnKey);
         if (keys.length && !key) continue;

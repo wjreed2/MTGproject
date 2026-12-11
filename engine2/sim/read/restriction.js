@@ -115,7 +115,7 @@ function lockKinds(text) { return locksIn(text).map(l => l.kind); }
 // Table#canBlock honours, "can't block" / "can't attack" are pseudo-keywords read there and in the attack declaration, "can't be
 // destroyed" is indestructible, "can't be the target" hexproof (shroud when no "opponents" qualifier). Partial forms ("can't be
 // blocked by Walls", "can't attack you") are not keywords.
-const KW_TAIL = '(?:\\s*(?:this turn|until end of turn|until your next turn|until [^.,]+|each combat|as long as [^.]+|for as long as [^.]+|if [^.]+|unless [^.]+))?(?:[.,;"]|\\s+and\\b|$)';
+const KW_TAIL = '(?:\\s*(?:this turn|this combat|that combat|until end of turn|until your next turn|until [^.,]+|each combat|as long as [^.]+|for as long as [^.]+|if [^.]+|unless [^.]+))?(?:[.,;"]|\\s+and\\b|$)';
 const KW_RE = {
   cant_be_blocked: new RegExp("can'?t be blocked" + KW_TAIL), cant_block: new RegExp("can'?t block" + KW_TAIL),
   cant_attack: new RegExp("can'?t attack" + KW_TAIL), cant_attack_or_block: new RegExp("can'?t attack or block" + KW_TAIL),
@@ -128,7 +128,9 @@ function kwsFor(e, a) {
   // Table#blockCap, any restriction kind the IR gave it (Iona's Blessing: other).
   { const xb = blockMore(t + ' ' + lc(a && a.text)); if (xb && /can block (an|one|two|three|\d+) additional creatures?|can block any number of creatures/.test(t)) return [xb]; }
   switch (k) {
-    case 'cant_be_blocked': return !t || KW_RE.cant_be_blocked.test(t) ? ['unblockable'] : blockLimit(t) ? [blockLimit(t)] : null;
+    // P54e: the data keeps only the tail ("by artifact creatures", "this combat"): the ability's words say the rest
+    case 'cant_be_blocked': { const aw = lc(a && a.text); if (/^(?:this|that) combat\.?$/.test(t.trim()) && /can'?t be blocked (?:this|that) combat\b/.test(aw)) return ['unblockable'];
+      return !t || KW_RE.cant_be_blocked.test(t) ? ['unblockable'] : blockLimit(t) ? [blockLimit(t)] : /^by /.test(t.trim()) && blockLimit(aw) ? [blockLimit(aw)] : null; }
     case 'cant_block': return !t || KW_RE.cant_block.test(t) ? ['cant_block'] : null;
     case 'cant_attack': return !t || KW_RE.cant_attack.test(t) ? ['cant_attack'] : null;
     // Detain (701.35a): "until your next turn, that permanent can't attack or block and its activated abilities can't be activated".
@@ -208,6 +210,7 @@ function blockLimit(t) {
   if (/can'?t be blocked (?:this turn )?by creatures with flying/.test(t)) return 'blim:no_flying';
   if (/can'?t be blocked (?:this turn )?by walls/.test(t)) return 'blim:no_walls';
   if ((m = /can'?t be blocked (?:this turn )?by (white|blue|black|red|green) creatures/.exec(t))) return 'blim:no_colour:' + COLW[m[1]];
+  if (/can'?t be blocked (?:this turn )?by artifact creatures/.test(t)) return 'blim:no_artifact';   // P54e: Argothian Pixies
   return null;
 }
 /** The rule a 'blim:' pseudo-keyword carries: { rule, n }. */
@@ -289,9 +292,39 @@ function onResolution(e, at, ot) {
 }
 /** "Play N additional lands this turn": N, or 0. */
 function extraLandN(text) { const m = /play (an?|one|two|three|\d+|up to (?:two|three)) additional lands? this turn/i.exec(String(text || '')); if (!m) return 0; const w = lc(m[1]).replace('up to ', ''); return NUM[w] || +w || 1; }
-function onceOf(e, a, at, t) {
+// P54e: a block requirement naming ONE attacker (509.1c): "Target creature blocks this creature this turn if able" (Torchling),
+// "… blocks it this combat if able" in an attack trigger (Fighter Class, Impetuous Devils), "… blocks that Wolf" (Tolsimir),
+// "you may have target creature block it this turn if able" (Grappling Hook, Giant Ambush Beetle), "Up to one other target
+// creature blocks it this turn if able" after a spell's first target (Monstrous Step). rd.blockReq: whom it must block:
+// 'self' (the source), 'evt' (the trigger's object), 'prev' (what the effect before it targeted). Table#blockReqs reads the mod.
+const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature |(?:up to one (?:other )?|another )?target (?:[a-z]+ )?creature (?:defending player controls |an opponent controls )?)?blocks? (this creature|~|it|that creature|that [a-z]+|[a-z][a-z ,'-]*?) (?:this turn|this combat) if able\.?$/;
+function blockReqOf(e, a, at, t, def) {
+  const m = BLOCK_REQ.exec(lc(t).trim()), f = e.target && e.target.object;
+  if (!m || !f || e.target.n_targets !== 1 || (f.text && !/^(artifact creature|defending player controls)(; blocks it)?$/.test(lc(f.text)))) return null;
+  const w = m[1], trig = a && a.kind === 'triggered' || /^(when|whenever)\b/i.test(at.trim());
+  let who = null;
+  if (w === 'this creature' || w === '~' || (def && w === lc(def.name))) who = 'self';
+  else if (/^(it|that [a-z]+)$/.test(w)) {
+    const i = a && Array.isArray(a.effects) ? a.effects.indexOf(e) : -1, prev = i > 0 ? a.effects[i - 1] : null;
+    if (prev && prev.target && prev.target.n_targets && !trig) who = 'prev';
+    else if (trig && /^(when|whenever) (?:a|an|another|this|equipped|enchanted|~)\b[^,]*\b(attacks|enters)\b/i.test(at.trim())) who = 'evt';
+  }
+  if (!who) return null;
+  if (who === 'prev') { const p = a.effects[a.effects.indexOf(e) - 1]; if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); }
+  return { form: 'block_req', blockReq: who, harm: true, subject: { anaphor: false, theirs: f.controller === 'opp' || /defending player controls/.test(lc(f.text)), textTheirs: false, ftext: f.text ? f.text.replace(/; blocks it$/i, '') : undefined } };
+}
+/** An effect anywhere in ability `a` (sub / then / else lists too) that passes `fn`. */
+function sibOf(a, fn) { const look = l => (l || []).some(x => x && (fn(x) || look(x.sub) || look([].concat(x.then || [])) || look([].concat(x.else || [])))); return !!a && look(a.effects); }
+function onceOf(e, a, at, t, def) {
   const k = e.restriction_kind;
   if (!k || k === 'other') return null;
+  if (k === 'must_block') { const br = blockReqOf(e, a, at, t, def); if (br) return br; }
+  // P54e: a landwalk filed as a restriction (Mire Boa's "Swampwalk" under "as long as defending player controls a Swamp"):
+  // the keyword's part reads it (read/keyword.js walksOf, Table#canBlock).
+  { const w = /^([a-z]+walk)$/.exec(lc(at).trim()); if (k === 'cant_be_blocked' && w && def && def.keywords && [...def.keywords.keys()].some(x => lc(x) === w[1])) return { form: 'by', by: 'keyword:' + w[1] }; }
+  // P54e: suspect (701.60) filed as grant_keyword(menace) + this cant_block: the grant's 'suspect' form marks the creature
+  // suspected and Table#canBlock refuses it; this half restates it.
+  if (k === 'cant_block' && /\bsuspect\b/i.test(at) && (!lc(t).trim() || /^suspect\b/.test(lc(t).trim()) || /^the suspected creature$/.test(lc(e.target && e.target.object && e.target.object.text)) || lc(t) === lc(at)) && sibOf(a, x => x.op === 'grant_keyword' && x.keyword === 'menace' && /\bsuspect\b/i.test(x.text || ''))) return { form: 'by', by: 'grant_keyword:suspect' };
   const kws = kwsFor(e, { text: at });
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
   // the target is one creature (rd.lureOne: OPS.restriction aims at it).
@@ -375,7 +408,7 @@ function read(e, a, def, where) {
     const i = a.effects.indexOf(e), one = (lc(at).match(/\btargets?\b/g) || []).length === 1;
     for (let j = i - 1; j >= 0 && i > 0; j--) { const p = a.effects[j]; if (p && p.target && p.target.n_targets && (one || !e.target.n_targets)) { Object.defineProperty(rd, 'pickOf', { value: p, enumerable: false }); if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); break; } }
   }
-  const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at));
+  const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def);
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else
   // by its resolution form. The rest is unread: the handler records a gap.
@@ -1076,7 +1109,7 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)

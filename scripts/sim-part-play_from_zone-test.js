@@ -80,7 +80,7 @@ function runRow(r) {
   };
   const settle = () => { for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
   // what the AI pilot's sources offer (pilot.js castOptions / playLand read exactly these) and what legal.js offers the person
-  const landOk = (g, o) => g.sorceryOk() && g.you.landsPlayed < g.landPlays() && ((o.zone === 'exile' && g.exilePlayable(o)) || (o.zone === 'library' && g.rules().landsFromTop && g.you.library[0] === o) || (o.zone === 'graveyard' && g.gyLands().includes(o)) || o.zone === 'hand');
+  const landOk = (g, o) => g.sorceryOk() && g.you.landsPlayed < g.landPlays() && ((o.zone === 'exile' && g.exilePlayable(o)) || (o.zone === 'library' && g.topLand() === o) || (o.zone === 'graveyard' && g.gyLands().includes(o)) || o.zone === 'hand');
   const castOk = (g, o) => { const fo = g.castFromOptions().find(c => c.obj === o); if (fo) return fo; if (o.zone === 'exile' && g.exilePlayable(o)) { const timing = g.sorceryOk() || o.def.types.has('instant') || o.def.keywords.has('flash'); const info = timing && g.castable(o, 'exile'); return info ? { obj: o, info } : null; } return null; };
   const canPlayAI = (g, o) => (o.def.isLand ? landOk(g, o) : !!castOk(g, o));
   const humanOffers = (g, o) => LEGAL.legalActions(g).some(a => a.card && a.card.name === o.def.name && (a.type === 'play_land' || a.type === 'cast') && a.card.zone === o.zone);
@@ -178,7 +178,7 @@ function runRow(r) {
       }
       const gk = st.granted ? g.rules().grantTriggers.filter(k => k.src === o)[st.k || 0] : null;   // a trigger it grants (in quotation marks): on itself
       const rec = gk ? gk.rec : o.def.triggers[st.k || 0];
-      const evt = Object.assign({ obj: st.evtObj ? refOf(st.evtObj) : o, controller: st.controller || 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {}, st.event ? { event: st.event } : {});
+      const evt = Object.assign({ obj: st.evtObj ? refOf(st.evtObj) : o, controller: st.controller || 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {}, st.event ? { event: st.event } : {}, st.amount != null ? { amount: st.amount } : {});
       g.queue.push({ src: o, rec, evt }); settle();
     } else if (st.turn) {
       const g = G(st.turn); t.active = g; for (const x of t.games) x.phase = x === g ? (st.phaseOf || 'main1') : 'opp'; t.stack.length = 0;
@@ -207,6 +207,8 @@ function runRow(r) {
       const ok = playIt(g, o, st);
       check(`${tag}${st.play} is played`, ok);
       g.you.pool.length = 0; settle();
+    } else if (st.chosen) {
+      for (const [k, v] of Object.entries(st.chosen)) { const { o } = bfRef(k); o.chosenType = v; split(k).g.dirty(); }
     } else if (st.exileWith) {
       for (const [k, src] of Object.entries(st.exileWith)) { const o = put(k, 'exile'); o.exiledWith = refOf(src); }
     } else if (st.exileTop) {
