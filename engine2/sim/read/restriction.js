@@ -408,6 +408,15 @@ function onResolution(e, at, ot) {
   const t = String(e.text || '').trim(), k = e.restriction_kind, who = e.target && e.target.who;
   let m;
   if (/\byou get an emblem with "you have no maximum hand size\.?"/i.test(t) && who === 'you') return { form: 'emblem_nomax' };
+  // A spell's "You have no maximum hand size for the rest of the game" / "until your next turn" (Wisdom of Ages, Praetor's
+  // Counsel, Sea Gate Restoration; Enter the Infinite, Deep Space Scan; 402.2): Game#noMaxHand through rd.until. The data
+  // often leaves e.text empty: the sentence is found in the ability's words, exactly once.
+  if (k === 'no_max_hand_size' && (!who || who === 'you')) {
+    const all = String((t || at) || '').replace(/"[^"]*"/g, '').match(/(?:^|[.\n]\s*|,? and )you have no maximum hand size\b[^.\n]*/gi) || [];   // (Finale of Revelation: ", and you have …")
+    if (all.length === 1) { const w = all[0].replace(/^(?:[.\n\s]+|,? and )/, '').toLowerCase().trim();
+      if (/^you have no maximum hand size for the rest of the game$/.test(w)) return { form: 'nomax', until: 'game' };
+      if (/^you have no maximum hand size until your next turn$/.test(w)) return { form: 'nomax', until: 'next_turn' }; }
+  }
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : { form: 'life_lock', unread: t };
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
@@ -867,6 +876,16 @@ function timingCard(r, def) {
 // (d) a copy of an additional cost line (read/cost.js pays it) or of an activated ability's "Activate only …" (read/activated.js
 // reads it from the ability): { form: 'by' }. The rest is unread.
 const ONLY_IF_ADDL = /^as an additional cost to cast this spell\b/;
+// The line is a copy of the card's additional cost when one of def.additional holds the whole line, or (the data often keeps
+// only the cost) the words after "As an additional cost to cast this spell, " (Corrupted Conviction "sacrifice a creature";
+// Bone Shards' two entries each hold "sacrifice a creature or discard a card"). read/cost.js reads and pays that entry and
+// marks what it cannot read (words:cost:additional), so the line itself is read by the cost part.
+function addlCopy(text, def) {
+  const norm = x => lc(x).trim().replace(/\.$/, '').trim();
+  const whole = norm(text), tail = whole.replace(/^as an additional cost to cast this spell,\s*/, '');
+  const acs = (def && def.additional || []).map(ac => norm(ac.text));
+  return acs.some(a => a === whole || (!!a && a === tail)) || (acs.length > 1 && acs.join(' and ') === tail);   // Ruthless Disposal: "discard a card and sacrifice a creature", two entries
+}
 function onlyIfCard(r, def) {
   const text = String(r.text || '');
   const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
@@ -1209,7 +1228,7 @@ function otherCard(r, def) {
   // A keyword's reminder text in the printed words: that keyword's part.
   const par = (String(def && def.text || '').match(/\([^)]*\)/g) || []).map(p => lc(p));
   if (par.some(p => p.includes(lc(text).replace(/\.$/, '').trim()))) return { form: 'by', by: 'keyword' };
-  if (ONLY_IF_ADDL.test(t)) return (def && def.additional || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, '')) ? { form: 'by', by: 'cost' } : { unread: text };
+  if (ONLY_IF_ADDL.test(t)) return addlCopy(text, def) ? { form: 'by', by: 'cost' } : { unread: text };
   if ((def && def.alternative || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
   // A keyword line ("Trample", "Madness {1}", "Escape—{3}{W}{W}, …", "Split second"): the keyword's own part.
   { const kws = def && def.keywords && def.keywords.keys ? [...def.keywords.keys()].map(k => lc(k)) : [];
@@ -1221,9 +1240,24 @@ function otherCard(r, def) {
     // "X can't be 0" has no reader anywhere (the X chosen is never checked): never filed under the effect.
     if (!/^(?:activate|only|any player|you can'?t activate)\b|\bx can'?t be\b/.test(t) && abil.some(a => (a.effects || []).length && a.kind !== 'static' && a.kind !== 'replacement' && lc(a.text).includes(w))) return { form: 'by', by: 'effect' };
     // "If this card is in your opening hand, you may begin the game with it on the battlefield" (read/replacement.js OPENING).
-    if (abil.some(a => a.kind === 'replacement' && lc(a.text).includes(w) && !require('./replacement').read({ a }, def).unread)) return { form: 'by', by: 'replacement' }; }
+    if (abil.some(a => a.kind === 'replacement' && lc(a.text).includes(w) && !require('./replacement').read({ a }, def).unread)) return { form: 'by', by: 'replacement' };
+    // ... or filed here, with no replacement ability (Leyline Axe, Leyline of Sanctity): read/replacement.js parse reads this
+    // entry into def.rdReps.openingHand (Game#openingHandActions) with the same pattern.
+    if (require('./replacement').OPENING.test(lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'replacement' }; }
   // "You have no maximum hand size" (Game#noMaxHand reads the printed line).
   if (/^you have no maximum hand size$/.test(t)) return { form: 'no_max_hand' };
+  // "X can't be 0." (107.3, a rule of the X the card's own cost names). A spell with {X} in its mana cost: { form: 'x_min',
+  // xMin: 1 }; Game#castable and legal.js (the person's seat, whose X may otherwise be 0) take the least X from xMinOf(def).
+  // An activated ability with X in its cost: Game#activatable never takes X = 0 for a mana X or "sacrifice X" cost (the
+  // person's offer starts at 1 too), so the line is the ability's own ('by' activated). Exile-X-from-graveyard costs, whose
+  // X may be 0, and anything else stay unread.
+  if (/^x can'?t be 0$/.test(t)) {
+    if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
+    const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
+    const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|waterbend|\bremove x\b/.test(c); };
+    if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
+    return { unread: text };
+  }
   if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');
@@ -1255,6 +1289,8 @@ const CARD_READ = {
   // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
   cast_timing: timingCard,
 };
+/** The least X a spell's caster may choose (0 unless the card says "X can't be 0": read as form 'x_min'). */
+function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
 /** Read one card-level restriction entry: r.rd. */
 function cardRead(r, def) {
   if (!r) return null;
@@ -1302,4 +1338,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
