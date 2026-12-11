@@ -5168,7 +5168,7 @@ class Game {
       // RF3: an effect whose own condition is "When you do" begins a reflexive trigger (603.12): its targets (and those of the
       // rest of the ability) are chosen when that trigger goes on the stack, not now
       if (e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || RB.reflexPay(e.condition))))) break;
-      if (e.op === 'branch' && e.condition && RB.reflexPay(e.condition)) continue;
+      if (e.op === 'branch' && (RB.reflexPayEff(e) || RB.reflexAct(e))) continue;
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
       // "Counter target noncreature spell" / "… activated or triggered ability" (read/counter_spell.js e.rd): a spell or
       // ability on the stack its reading allows, other than this one (601.2c); "up to one" needs none.

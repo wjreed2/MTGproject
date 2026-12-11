@@ -880,6 +880,236 @@
     },
     "skips": 0
    }
+  },
+  {
+   "card": "Electro, Assaulting Battery",
+   "variation": "'you may pay {X}. When you do': X chosen and paid, then X damage to target player",
+   "decks": {
+    "me": [
+     "Electro, Assaulting Battery",
+     "Murder"
+    ]
+   },
+   "put": [
+    "me:Electro, Assaulting Battery",
+    "me:Mountain",
+    "me:Mountain",
+    "me:Mountain"
+   ],
+   "ans": {
+    "pay_x": 2
+   },
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "me:Electro, Assaulting Battery"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 38,
+     "op2": 40,
+     "me": 40
+    },
+    "asked": [
+     "pay_x",
+     "target_player"
+    ],
+    "log": [
+     "pays \\{X\\} = 2"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Electro, Assaulting Battery",
+   "variation": "'you may pay {X}': X = 0, no trigger, no target",
+   "decks": {
+    "me": [
+     "Electro, Assaulting Battery",
+     "Murder"
+    ]
+   },
+   "put": [
+    "me:Electro, Assaulting Battery",
+    "me:Mountain"
+   ],
+   "ans": {
+    "pay_x": 0
+   },
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "me:Electro, Assaulting Battery"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40,
+     "op2": 40
+    },
+    "notAsked": [
+     "target_player"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Riddle Gate Gargoyle",
+   "variation": "energy 'you may pay {E}{E}' (branch, 'When you do' on its effect): paid from energy, then lifelink",
+   "decks": {
+    "me": [
+     "Riddle Gate Gargoyle",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Grizzly Bears"
+   ],
+   "ans": {
+    "may_pay": true
+   },
+   "aim": "me:Grizzly Bears",
+   "do": [
+    {
+     "cast": "me:Riddle Gate Gargoyle"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Grizzly Bears",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "kws": {
+     "me:Grizzly Bears": [
+      "lifelink"
+     ]
+    },
+    "asked": [
+     "may_pay",
+     "targets"
+    ],
+    "log": [
+     "pays 2 energy"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cyclops Superconductor",
+   "variation": "energy 'you may pay {E}{E}{E}. When you do' on dying (AI seat)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Cyclops Superconductor",
+     "Murder"
+    ]
+   },
+   "aim": "player:op",
+   "do": [
+    {
+     "cast": "me:Cyclops Superconductor"
+    },
+    {
+     "cast": "me:Murder",
+     "aim": "me:Cyclops Superconductor"
+    }
+   ],
+   "expect": {
+    "log": [
+     "pays 3 energy",
+     "Cyclops Superconductor triggers \\(delayed\\)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "The Falcon, Airship Restored",
+   "variation": "'you may sacrifice it. When you do' (the action is the branch's first effect): sacrificed, then the return",
+   "decks": {
+    "me": [
+     "The Falcon, Airship Restored",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:The Falcon, Airship Restored",
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "crew": "me:The Falcon, Airship Restored",
+     "attack": [
+      [
+       "me:The Falcon, Airship Restored",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:The Falcon, Airship Restored": "graveyard",
+     "me:Hill Giant": "battlefield"
+    },
+    "asked": [
+     "may"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "The Falcon, Airship Restored",
+   "variation": "declined: kept, nothing returns",
+   "decks": {
+    "me": [
+     "The Falcon, Airship Restored",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:The Falcon, Airship Restored",
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "may": false
+   },
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "crew": "me:The Falcon, Airship Restored",
+     "attack": [
+      [
+       "me:The Falcon, Airship Restored",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:The Falcon, Airship Restored": "battlefield",
+     "me:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
   }
  ]
 }

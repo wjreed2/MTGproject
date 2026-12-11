@@ -379,7 +379,7 @@ const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'pick
 /** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
-const reflexPayOf = e => (e && e.condition ? RB.reflexPay(e.condition) : null);
+const reflexPayOf = e => RB.reflexPayEff(e);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
@@ -639,7 +639,7 @@ function announce(g, list, ctx) {
         // RF3: the same when "When you do" is the condition of an effect itself (Gastal Blockbuster, Mount Velus Manticore):
         // it and the rest of the ability are the reflexive trigger, chosen for later (runList queues them, reflexLeaf)
         if (reflexLeaf(e)) break;
-        if (e.op === 'branch' && e.sub && reflexPayOf(e)) continue;
+        if (e.op === 'branch' && e.sub && (reflexPayOf(e) || RB.reflexAct(e))) continue;
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
@@ -8746,10 +8746,32 @@ function runList0(g, list, ctx) {
     // artifact an opponent controls"; Mount Velus Manticore: its target chosen after the discard).
     // "You may pay {2}. When you do, …" as the condition (Halana, Kessig Ranger; Snaremaster Sprite's branch): the payment is
     // asked as the ability resolves (mayPay, the ability's words), then the reflexive trigger is queued the same way.
+    // "You may sacrifice it. When you do, …" with the action as the branch's first effect (RB.reflexAct): asked, done, then the
+    // rest of the branch is the reflexive trigger (The Falcon, Airship Restored)
+    { const act = !ctx.announcing && RB.reflexAct(e);
+      if (act) {
+        const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'you may ' + act) : true;
+        const first = Object.assign({}, e.sub[0]); COV.alias(first, e.sub[0]);
+        const did = yes && !!run(g, [first], ctx);
+        if (!did) { ctx.prevDid = false; continue; }
+        const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub.slice(1), carry: carryOf(ctx), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
     if ((reflexLeaf(e) || (e.op === 'branch' && e.sub && e.sub.length && reflexPayOf(e))) && !ctx.announcing && list.indexOf(e) >= 0) {
       const leaf = e.op !== 'branch';
       let did = !!ctx.prevDid;
-      if (reflexPayOf(e)) {
+      const rp = reflexPayOf(e);
+      if (rp && rp.energy) {   // "you may pay {E}{E}. When you do" (Riddle Gate Gargoyle): from the player's energy
+        const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+        did = have >= rp.energy && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: '{E}'.repeat(rp.energy), life: 0 }) : true);
+        if (did) { pc.energy = have - rp.energy; g.note(`    pays ${rp.energy} energy`); }
+      } else if (rp && rp.x) {   // "you may pay {X}. When you do" (Electro): X chosen now, the reflexive trigger's X
+        let max = 0; while (max < 60 && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
+        const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').slice(0, 80)) | 0)) : 0;
+        did = k > 0;
+        if (did) { const c = parseCost('{' + k + '}'), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays {X} = ${k}`); ctx.x = k; }
+      } else if (rp) {
         if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
         if (!ctx.mayPay) { skip(g, ctx, 'payment before a reflexive trigger not read: ' + e.condition.text); ctx.prevDid = false; if (leaf) break; continue; }
         did = !!ctx.mayPay.paid;
