@@ -4621,6 +4621,7 @@ class Game {
   spreeCosts(d, e) {
     const opts = (e && e.modes && e.modes.options) || [];
     const lines = String(d.text || '').split(/\n+/).map(l => /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(l.trim())).filter(Boolean).map(m => m[1]);
+    if (!lines.length && d.keywords && d.keywords.has('tiered')) lines.push(...(require('./read/modal').tierCosts(d.text) || []));   // tiered "• Fire — {0} — …" (702.183)
     return opts.map((o, i) => {
       const m = /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(String((o[0] && o[0].text) || '').trim());
       const raw = m ? m[1] : lines.length === opts.length ? lines[i] : null;
@@ -4873,11 +4874,13 @@ class Game {
       for (let i = 0; i < strive; i++) { cost.generic += sv.generic; cost.pips.push(...sv.pips); } } }
     // Spree: each chosen mode adds its own cost. The pilot picks the modes worth their price that the mana allows.
     let spree = null;
-    if (d.keywords.has('spree') && mode !== 'free') {
+    if ((d.keywords.has('spree') || d.keywords.has('tiered')) && mode !== 'free') {
       const m = d.abilities.flatMap(a => a.effects || []).find(e => e.op === 'modal' && e.modes && e.modes.options);
       if (!m) { this.skip(d.name, 'spree without modes (never cast)'); return null; }
       const spare = this.available(obj) - cost.generic - cost.pips.length;
-      spree = this.pilot.chooseSpree ? this.pilot.chooseSpree(this, obj, m, spare) : null;
+      // tiered (702.183): exactly one mode and its cost (rd.cost 'tiered')
+      spree = this.pilot.chooseSpree ? this.pilot.chooseSpree(this, obj, m, spare, d.keywords.has('tiered') ? { one: true } : undefined) : null;
+      if (spree && d.keywords.has('tiered') && spree.picks.length !== 1) return null;
       if (!spree || !spree.picks.length) return null;
       cost.generic += spree.cost.generic; cost.pips.push(...spree.cost.pips);
     }

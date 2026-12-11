@@ -566,8 +566,10 @@ function makeDriver(c, port, hs) {
           const texts = m.modes.options.map((o, i) => `+ ${L.costText(cs[i])} — ${(o.map(z => z.text).filter(Boolean).join(' ') || o.map(z => z.op).join(' ')).trim()}`.slice(0, 140));
           const ok = picks => { const c = cloneCost(cost); for (const i of picks) { c.generic += cs[i].generic; c.pips.push(...cs[i].pips); } return L.payPlan(g, c, obj) ? c : null; };
           let picks = ev.modes ? [].concat(ev.modes).map(Number).filter(i => i >= 0 && i < cs.length) : null;
-          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: cs.length, options: texts.map((text, index) => ({ index, text })), default: { modes: spree.picks },
-            text: `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && ok(p) ? p : spree.picks; });
+          const tier = def.keywords.has('tiered');   // tiered (702.183): exactly one mode
+          if (tier && picks && picks.length !== 1) picks = null;
+          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: tier ? 1 : cs.length, options: texts.map((text, index) => ({ index, text: tier ? text.replace(/^\+ /, '') : text })), default: { modes: spree.picks },
+            text: tier ? `${def.name}: choose one mode (tiered: its cost is added)` : `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && (!tier || p.length === 1) && ok(p) ? p : spree.picks; });
           picks = [...new Set(picks)].sort((x, y) => x - y);
           const c2 = ok(picks) || ok(spree.picks);
           if (c2) { cost.generic = c2.generic; cost.pips = c2.pips; spree = { picks: ok(picks) ? picks : spree.picks, cost: null }; }
