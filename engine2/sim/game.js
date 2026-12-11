@@ -101,7 +101,7 @@ const EMPTY_KW = new Set();
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);   // 122.1b
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
-const P50_ALT = new Set(['flashback', 'madness', 'foretell']);   // P50: their costs from read/keyword.js (Game#spellCost)
+const P50_ALT = new Set(['flashback', 'madness', 'foretell', 'miracle']);   // K6: miracle   // P50: their costs from read/keyword.js (Game#spellCost)
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
 const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
@@ -1442,8 +1442,10 @@ class Game {
       }
       // Dredge N: instead of drawing, mill N and return the card from the graveyard to hand.
       if (this.phase !== 'setup' && !(opts && opts.silent) && this.pilot.wantsDredge) {
-        const dc = this.you.graveyard.find(o => o.def.keywords.has('dredge') && this.you.library.length >= (+o.def.keywords.get('dredge') || 0) + 10 && this.pilot.wantsDredge(this, o));
-        if (dc) { const k = +dc.def.keywords.get('dredge') || 0; this.note('dredge ' + k + ': ' + dc.def.name + ' returns to hand instead of a draw'); this.mill(k); if (dc.zone === 'graveyard') this.move(dc, 'hand'); continue; }
+        // (K6: N from read/keyword.js rdKw.dredge; 702.52b: at least N cards in the library. Unread: never dredged.)
+        const dN = o => { const r = RKW.kw(o.def, 'dredge'); return r && r.param > 0 ? r.param : 0; };
+        const dc = this.you.graveyard.find(o => dN(o) && this.you.library.length >= dN(o) && this.pilot.wantsDredge(this, o));
+        if (dc) { const k = dN(dc); this.note('dredge ' + k + ': ' + dc.def.name + ' returns to hand instead of a draw'); this.mill(k); if (dc.zone === 'graveyard') this.move(dc, 'hand'); continue; }
       }
       // Underrealm Lich: look at the top N, one to hand, the rest to the graveyard (an empty library still loses).
       const dig = this.phase !== 'setup' && !(opts && opts.silent) && this.you.library.length && this.rules().drawDig;
@@ -1468,10 +1470,12 @@ class Game {
       }
       this.move(c, 'hand');
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
-      // Miracle: the first card drawn this turn may be cast for its miracle cost as it is drawn.
-      if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && c.def.alternative.some(a => a.name === 'miracle') && !this.over) {
-        const mi = this.castable(c, 'miracle');
-        if (mi && (!this.pilot.mayCast || this.pilot.mayCast(this, c, 'miracle'))) { this.note('miracle: ' + c.def.name + ' is the first card drawn this turn'); this.cast(c, mi); }
+      // Miracle (702.94a, K6): the first card drawn this turn may be revealed as it is drawn; when it is, a trigger goes on the
+      // stack and, as it resolves, its owner may cast it for its miracle cost (read/keyword.js rdKw.miracle; MIRACLE_REC).
+      if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && RKW.kw(c.def, 'miracle') && !this.over && this.castable(c, 'miracle')) {
+        this.note('miracle: ' + c.def.name + ' is the first card drawn this turn (revealed)');
+        c.miracleKey = this.turnKey;
+        this.queue.push({ src: c, rec: MIRACLE_REC, evt: { obj: c, controller: 'you', event: 'draw' } });
       }
     }
   }
@@ -4996,7 +5000,8 @@ class Game {
     if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, harmonizePow); cost.generic -= harmonizeCut; }
     // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
     let delve = 0, convoke = [];
-    if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
+    // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
+    if (mode === 'retrace' && (obj.zone !== 'graveyard' || !RKW.kw(d, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
     // paid (Soulflayer, Ancient Imperiosaur), so the payment keeps its play (KEEP_PLAY_KW) and the card stays unverified
@@ -6972,11 +6977,13 @@ class Game {
     for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
       let p = obj.def.keywords.get(kind);
       if (kind === 'unearth' && obj.def.keywords.has('unearth')) { const ur = RKW.kw(obj.def, 'unearth'); p = ur ? ur.cost : null; }   // P50: its printed cost, read/keyword.js (unread: never)
+      let parts = null;
+      if (kind === 'eternalize' && obj.def.keywords.has('eternalize')) { const er = RKW.kw(obj.def, 'eternalize'); p = er ? er.cost : null; parts = er ? er.parts : null; if (parts && parts.length && !this.optPartsOk({ parts }, obj)) continue; }   // K6: read/keyword.js (unread: never)
       if (!p && kind === 'unearth') p = this.unearthGrant(obj);
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature && grantEnc.some(t => obj.def.subLc.includes(t))) p = '{' + Math.max(0, obj.def.mv) + '}';
       if (!p || !obj.def.isCreature || !/\{/.test(p)) continue;
       const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);
-      if (plan) out.push({ obj, kind, cost, plan });
+      if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}));
     }
     return out;
   }
@@ -6998,7 +7005,26 @@ class Game {
       this.note(`activate unearth of ${d.name}`);
       if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: d.name + ' (unearth)', effs: [], ctx: {}, resolve: back }); else back();
       this.flush();
-    } else if (o.kind === 'eternalize' || o.kind === 'embalm') {
+    } else if (o.kind === 'eternalize') {
+      // K6: eternalize (702.129a) is an activated ability: the card is exiled as part of its cost (with the cost's other parts,
+      // read/keyword.js rdKw.eternalize.parts: Sunscourge Champion's discard); as it resolves, a token copy, except it's black,
+      // 4/4, has no mana cost and is a Zombie in addition to its other types (707.9b).
+      const parts = o.parts || [];
+      if (parts.length) this.payOptParts({ parts }, obj, 1, `${d.name} (eternalize)`);
+      this.move(obj, 'exile');
+      this.note(`activate eternalize of ${d.name}`);
+      const make = () => {
+        if (!d._zombie) d._zombie = {};
+        if (!d._zombie.eternalize) {
+          const z = d._zombie.eternalize = Object.assign(Object.create(Object.getPrototypeOf(d)), d, { colors: ['B'], subtypes: d.subtypes.includes('Zombie') ? d.subtypes : d.subtypes.concat('Zombie'), subLc: d.subLc.includes('zombie') ? d.subLc : d.subLc.concat('zombie'), cost: parseCost(''), mv: 0, isToken: true, _zombie: null });
+          z.basePower = 4; z.baseToughness = 4;
+        }
+        this.note(`eternalize ${d.name}: a 4/4 black Zombie token copy`);
+        this.createToken(d._zombie.eternalize, {});
+      };
+      if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: d.name + ' (eternalize)', effs: [], ctx: {}, resolve: make }); else make();
+      this.flush();
+    } else if (o.kind === 'embalm') {
       // A token copy, except it's a black 4/4 (eternalize) or white (embalm) Zombie with no mana cost.
       const et = o.kind === 'eternalize';
       this.note(`${o.kind} ${d.name}: a ${et ? '4/4 black' : 'white'} Zombie token copy`);
@@ -7908,6 +7934,18 @@ function konrad(rec, event) {
 // Exalted's trigger (Game#combatPhase queues it with the lone attacker as the event's object).
 const EXALTED_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Exalted' }, idx: 'exalted', keyword: true,
   run: (g, ctx) => { const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: 1, t: 1, until: 'eot' }); g.note(`    ${o.def.name} gets +1/+1 (exalted)`); } };
+// Miracle (702.94a, K6): "When you reveal this card this way, you may cast it by paying [cost] rather than its mana cost."
+// Cast as the trigger resolves (608.2g: timing permissions do not apply), only while the card is still in its owner's hand.
+const MIRACLE_REC = { a: { kind: 'triggered', trigger: { event: 'draw', controller_scope: 'you' }, effects: [], text: 'Miracle' }, idx: 'miracle', keyword: true,
+  run: (g, ctx) => {
+    const c = ctx.src;
+    if (!c || c.zone !== 'hand' || !g.you.hand.includes(c) || c.miracleKey !== g.turnKey) { g.note('    miracle: the card is no longer revealed in hand'); return; }
+    c.miracleKey = null;
+    const mi = g.castable(c, 'miracle');
+    if (!mi) { g.note(`    miracle: ${c.def.name} cannot be cast now`); return; }
+    if (g.pilot.mayCast && !g.pilot.mayCast(g, c, 'miracle')) { g.note(`    miracle: ${c.def.name} is not cast`); return; }
+    g.cast(c, mi);
+  } };
 // Battle cry (702.91a): "Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."
 const RAVENOUS_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Ravenous — when this creature enters, if X is 5 or more, draw a card' }, idx: 'ravenous', keyword: true,
   check: (g, ctx) => (ctx.src.ravenousX || 0) >= 5,

@@ -652,6 +652,7 @@ function craftOwnRecord(a) {
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
+  if (module.exports.eternalizeOwnRecord(def, a)) return true;   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;
@@ -1476,3 +1477,55 @@ SPECIAL.double = (def) => {
   return { unread: linesOf(def).find(l => DOUBLE_WORD.test(l)) || '(no ability names doubling)' };
 };
 DONE.push('double');
+
+// ---------------------------------------------------------------------------------------------------------------------
+// K6: miracle (702.94), assist (702.132), retrace (702.81), replicate (702.56), boast (702.142), umbra armor (702.89),
+// dredge (702.52), bloodrush (an ability word, 207.2c), battle cry (702.91), eternalize (702.129), fuse (702.102). Every
+// wording decision of them is made here; game.js, pilot.js, cards.js and live/legal.js read the fields only.
+//   miracle { cost }                 the printed "Miracle {cost}" (X allowed: Entreat the Angels); Game#spellCost (P50_ALT)
+//   replicate { cost, parts }        "Replicate {cost}" / "Replicate—Tap an untapped Dalek you control." (parseOptCost parts)
+//   eternalize { cost, parts }       "Eternalize {cost}" / "Eternalize—{2}{W}{W}, Discard a card."
+//   dredge { param: N }              "Dredge N" (NUMBERED)
+//   assist, retrace, umbra armor (also printed "totem armor"), battle cry, fuse: plain (strictKw: a sticker / mode line unread)
+//   boast { recs }                   each printed "Boast — <cost>: <effect>" line is one of the card's activated abilities
+//                                    read/activated.js reads as boast (rd.boast); a line with no such record is unread
+//   bloodrush { recs }               each printed "Bloodrush — <cost>, Discard this card: <effect>" line is one of the
+//                                    card's hand abilities; a line with no such record is unread
+const K6_PLAIN = ['assist', 'retrace', 'umbra armor', 'totem armor', 'battle cry', 'fuse'];
+for (const k of K6_PLAIN) SPECIAL[k] = strictKw(k);
+SPECIAL.miracle = (def, lines) => kwCost(def, lines, 'miracle', { x: true });
+SPECIAL.replicate = (def, lines) => {
+  const r = kwCost(def, lines, 'replicate', { parts: true });
+  if (r.unread) return r;
+  return Object.assign(r, { words: r.line ? /^replicate\s*[—–-]?\s*(.+?)\.?$/i.exec(r.line)[1] : r.cost });
+};
+SPECIAL.eternalize = (def, lines) => kwCost(def, lines, 'eternalize', { parts: true });
+NUMBERED.add('dredge');
+/** The card's records of an ability-word / ability keyword line ("Boast — …", "Bloodrush — …") in `zones`, matched to the
+ * printed lines that start with the word; a printed line with no record (or a record `ok` refuses) is unread. */
+const abilityLines = (word, zones, ok) => (def, lines) => {
+  const raw = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
+  const own = raw.filter(l => new RegExp('^' + word + '\\s*[—–-]', 'i').test(l));
+  if (!own.length) {
+    if (def.kwStub || !lines.length) return { param: null, restriction: null, cost: null, n: 1, recs: [] };
+    const named = lines.filter(l => new RegExp('\\b' + word + '\\b', 'i').test(l));
+    return named.length && named.every(l => SENTENCE.test(l)) ? { param: null, restriction: null, cost: null, n: 0, notPrinted: true, recs: [] } : { unread: named[0] || '(no printed ' + word + ' line)' };
+  }
+  const norm = s => String(s || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
+  const recs = [];
+  for (const l of own) {
+    const rec = zones.flatMap(z => def[z] || []).find(r => r && r.a && norm(r.a.text) === norm(l));
+    if (!rec || !ok(rec, def)) return { unread: l };
+    recs.push(rec);
+  }
+  return { param: null, restriction: null, cost: null, n: recs.length, recs };
+};
+SPECIAL.boast = abilityLines('boast', ['activated'], (rec, def) => { const rd = require('./activated').read(rec.a, def); return !!(rd && rd.boast); });
+SPECIAL.bloodrush = abilityLines('bloodrush', ['handAbilities'], (rec, def) => { const rd = require('./activated').read(rec.a, def); return !!(rd && rd.zone === 'hand'); });
+for (const k of ['miracle', 'assist', 'retrace', 'replicate', 'boast', 'umbra armor', 'totem armor', 'dredge', 'bloodrush', 'battle cry', 'eternalize', 'fuse']) if (!DONE.includes(k)) DONE.push(k);
+/** K6: the data's own copy of fuse ("Fuse", or its reminder filed as a permission "You may cast one or both halves of this card
+ * from your hand."): cards.js drops it from both halves (the fuse cast mode is the keyword's). */
+module.exports.fuseOwnRecord = a => /^(fuse\s*)?\(?you may cast one or both halves of this card from your hand\.?\)?$/i.test(String((a && a.text) || '').trim()) || /^fuse$/i.test(String((a && a.text) || '').trim());
+/** K6: the data's own spelled-out eternalize ability ("Eternalize {2}{G}{G}" filed as a graveyard ability) of a card whose
+ * eternalize keyword is read: dropped (cards.js castOptions); Game#graveyardKeywordOptions runs the keyword from rdKw. */
+module.exports.eternalizeOwnRecord = (def, a) => !!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize');

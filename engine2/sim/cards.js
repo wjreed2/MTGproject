@@ -53,6 +53,9 @@ const KEYWORDS_MOOT = new Set([
   'inspired', 'imprint', 'channel', 'secret council', 'survival', 'valiant', 'expend', 'eerie', 'flurry', 'renew', 'void',
   'eminence', 'corrupted', 'vivid', 'hire a mercenary', 'sell contraband', 'buy information', 'hive mind', 'locus of slaanesh',
   'jump', 'storied', 'treasure hunter', 'power-up', 'brand-new sky', 'solved', 'will of the planeswalkers',
+  // K6: assist (702.132a): another player MAY pay generic mana of the spell's cost; the caster may choose nobody (601.2h). Every
+  // other seat is an AI pilot, which never offers to help: the caster pays the whole cost, a legal play (keyword:assist).
+  'assist',
   // deck building: nothing in play
   'partner', "doctor's companion", 'choose a background', 'friends forever',
 ]);
@@ -425,7 +428,8 @@ function castOptions(def, entry) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     // offspring / squad (P40): the cost words are read/keyword.js's
     const rk = (kw === 'offspring' || kw === 'squad' || kw === 'buyback') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;   // P50: buyback's too
-    const t = rk !== undefined ? (rk && rk.cost) : kwCostText(def, kw);
+    const rr = kw === 'replicate' && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;   // K6: replicate's cost words (read/keyword.js)
+    const t = rk !== undefined ? (rk && rk.cost) : rr !== undefined ? (rr && rr.words) : kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
     const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
@@ -452,7 +456,8 @@ function castOptions(def, entry) {
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
-  require('./read/keyword').cyclingRecords(def);   // P50: one hand ability per read cycling instance (draw, or search for its kind)
+  require('./read/keyword').cyclingRecords(def);
+  def.gyAbilities = (def.gyAbilities || []).filter(r => !require('./read/keyword').eternalizeOwnRecord(def, r.a));   // K6: eternalize is the keyword's (Game#graveyardKeywordOptions)   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/activated').parse(def);     // P11: every activated ability's cost and timing, read once (a.rd)
   require('./gift').parse(def);               // gift (702.174)
   require('./read/add_mana').parse(def);      // which colours each "Add …" makes, read once (any colour is not the commander's identity)
@@ -527,10 +532,10 @@ function castOptions(def, entry) {
   require('./read/filter').mark(def);         // P34: a target qualifier no reader reads marks its effect unread (after every part reader)
   ravenousOptions(def);
   def.fuseDef = null;
-  if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
+  if (require('./read/keyword').kw(def, 'fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {   // K6: fuse read (read/keyword.js)
     const L = def, Rt = def.backDef, cost = parseCost('');
     // the fuse reminder filed as a permission ("You may cast one or both halves of this card from your hand."): it is fuse itself
-    const fuseLine = r => /^(fuse\s*)?\(?you may cast one or both halves of this card from your hand\.?\)?$/i.test(String(r.a.text || '').trim()) || /^fuse$/i.test(String(r.a.text || '').trim());
+    const fuseLine = r => require('./read/keyword').fuseOwnRecord(r.a);
     L.statics = L.statics.filter(r => !fuseLine(r)); Rt.statics = Rt.statics.filter(r => !fuseLine(r));
     for (const c of [L.cost, Rt.cost]) { cost.generic += c.generic; cost.pips.push(...c.pips); }
     cost.mv = (L.cost.mv || 0) + (Rt.cost.mv || 0);
