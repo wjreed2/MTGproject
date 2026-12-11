@@ -159,6 +159,13 @@ for (const [walker, land, other] of [['Sheoldred, Whispering One', 'Swamp', 'Isl
   const after = t.canBlock(op, hg, g, w);
   check(`${walker}: blockable with only ${other}; unblockable once the defender controls ${land}`, before && !after, { before, after });
 }
+{ // Sheoldred, Whispering One plays by name (card-lock-proven): swampwalk, and each opponent's upkeep sacrifice
+  const { t, g, op, put } = pod(['Sheoldred, Whispering One'], ['Hill Giant']);
+  const sh = put(g, 'Sheoldred, Whispering One'), hg = put(op, 'Hill Giant');
+  t.active = op; op._phase && op._phase('upkeep'); op.emit('upkeep', { controller: 'you' }); resolveAll(t);
+  check('Sheoldred, Whispering One: at the opponent\'s upkeep that player sacrifices a creature (Hill Giant)', hg.zone === 'graveyard' && sh.zone === 'battlefield', { hg: hg.zone });
+  t.active = g;
+}
 { // the AI: attacks with the walker into a board that cannot block it, and does not try to block it
   const { t, g, op, put } = pod(['Cold-Eyed Selkie'], ['Hill Giant', 'Serra Angel']);
   const w = put(g, 'Cold-Eyed Selkie'); put(op, 'Island'); const sa = put(op, 'Serra Angel');
