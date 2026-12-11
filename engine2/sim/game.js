@@ -5529,13 +5529,16 @@ class Game {
       if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
+    // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
+    for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
   }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
-    if (obj.zone === 'graveyard') {
+    if (obj.zone === 'graveyard' && obj.gyPlayLand && obj.gyCastUntil >= this.turnSeq) obj.gyCastUntil = 0;   // its own permission (Tablet of Discovery): no standing one used
+    else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
       else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; } }

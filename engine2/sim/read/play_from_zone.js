@@ -188,6 +188,9 @@ function classify(e, rd, w, at, def, a) {
   // your graveyard, exile it instead." (Mission Briefing): chosen on resolution, not targeted
   if (from === 'graveyard' && !rd.free && /^(?:then )?choose an? [a-z ]+ card in your graveyard\. you may cast it this turn\b/.test(w)) { rd.form = 'gy_target'; rd.chooseOnly = true; rd.exileAfter = /exile it instead/.test(w + ' ' + at); return; }
   if (from === 'graveyard' && !rd.free && /^you may cast an? ([a-z ]+?) spell from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_one_turn'; return; }
+  // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the
+  // graveyard, this turn, a land with the land play (Game#gyLands), a spell for its cost as its type allows (castFromOptions)
+  if (from === 'graveyard' && !rd.free && /^you may (play|cast) (?:that card|it|those cards|them) this turn$/.test(w)) { rd.form = 'gy_permit'; rd.verb = /^you may play/.test(w) ? 'play' : 'cast'; rd.dur = 'turn'; return; }
   // "You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into
   // a graveyard, exile it instead." (Chandra, Acolyte of Flame): cast now, during resolution, paying its cost
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card(?: with mana value \d+ or less)? from your graveyard$/.test(w)) {

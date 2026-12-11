@@ -2550,6 +2550,122 @@
      }
     }
    ]
+  },
+  {
+   "card": "Tablet of Discovery",
+   "variation": "graveyard: the card just milled, this turn (a land, with the land play)",
+   "text": "When this artifact enters, mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "put": "me:Tablet of Discovery"
+    },
+    {
+     "where": {
+      "me:Command Tower": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tablet of Discovery",
+   "variation": "graveyard: the card just milled, this turn (a spell, for its cost; not next turn)",
+   "text": "When this artifact enters, mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Tablet of Discovery"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ark of Hunger",
+   "variation": "graveyard: the card just milled, this turn (the person is offered it)",
+   "human": "me",
+   "text": "{T}: Mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Ark of Hunger"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Ark of Hunger"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "play": "me:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
   }
  ]
 }

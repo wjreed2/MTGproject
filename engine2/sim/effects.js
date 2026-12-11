@@ -4316,6 +4316,16 @@ const OPS = {
         g.note(`    may cast ${o.def.name} from the graveyard this turn`);
         return true;
       }
+      case 'gy_permit': {
+        // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery): the cards the effect before it put into
+        // the graveyard; a spell is cast later for its cost (Game#castFromOptions), a land played with the land play (gyLands)
+        if (ctx.announcing) return false;
+        const pool = [].concat(ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));
+        if (!pool.length) return false;
+        for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
+        g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
+        return true;
+      }
       case 'gy_one_turn': {
         // "You may cast a creature spell from your graveyard this turn" (Chainer): one card that fits, this turn, for its cost
         if (ctx.announcing) return false;
