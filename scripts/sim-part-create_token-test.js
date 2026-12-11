@@ -511,7 +511,7 @@ const SCEN = {
   timelesswitness() {
     const { t, g, put } = pod([['Timeless Witness'], []]);
     const w = put(g[0], 'Timeless Witness', 'graveyard');
-    activate(t, g[0], w, 0, null, null, 'gyAbilities');
+    { for (let i = 0; i < 12; i++) g[0].you.pool.push('WUBRG'); const op = g[0].graveyardKeywordOptions().find(o => o.obj === w && o.kind === 'eternalize'); if (op) { g[0].useGraveyardKeyword(op); t.run(); } g[0].you.pool.length = 0; }   // K6: eternalize is the keyword's path (Game#graveyardKeywordOptions)
     const [c] = toks(g[0], 'Timeless Witness');
     check('eternalize: a copy, except 4/4 black Zombie, no mana cost', c && pt(c).join('/') === '4/4' && c.def.colors.join() === 'B' && c.def.subLc.includes('zombie'), c && { pt: pt(c), c: c.def.colors, s: c.def.subLc });
     check('…the card itself is exiled (cost)', g[0].you.exile.includes(w));
@@ -519,7 +519,7 @@ const SCEN = {
   fanatic() {
     const { t, g, put } = pod([['Fanatic of Rhonas'], []]);
     const w = put(g[0], 'Fanatic of Rhonas', 'graveyard');
-    activate(t, g[0], w, 0, null, null, 'gyAbilities');
+    { for (let i = 0; i < 12; i++) g[0].you.pool.push('WUBRG'); const op = g[0].graveyardKeywordOptions().find(o => o.obj === w && o.kind === 'eternalize'); if (op) { g[0].useGraveyardKeyword(op); t.run(); } g[0].you.pool.length = 0; }   // K6: eternalize is the keyword's path (Game#graveyardKeywordOptions)
     const [c] = toks(g[0], 'Fanatic of Rhonas');
     check('eternalize: 4/4 black Zombie copy (keeps its mana ability)', c && pt(c).join('/') === '4/4' && c.def.colors.join() === 'B', c && { pt: pt(c), c: c.def.colors });
   },

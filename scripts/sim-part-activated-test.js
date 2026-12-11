@@ -37,7 +37,7 @@ function stubD(answers, asked) {
 function pod(names, opts) {
   opts = opts || {};
   const asked = [];
-  const seats = [names, []].map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: i === 0 && opts.human ? makeHumanPilot(stubD(opts.human, asked)) : sim.makePilot({ interaction: 'fire' }) }));
+  const seats = [names, opts.opp || []].map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: i === 0 && opts.human ? makeHumanPilot(stubD(opts.human, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   if (opts.human) { t.games[0].isHuman = true; t.games[0].asked = asked; }
   for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
@@ -313,7 +313,8 @@ for (const [name, idx, setup] of [
 
 console.log('from the hand: channel (with its cost cut) and cycling-like abilities');
 for (const [name, land] of [['Takenuma, Abandoned Mire', 'Swamp'], ['Boseiju, Who Endures', 'Forest'], ['Otawara, Soaring City', 'Island']]) {
-  const { g, put, lands } = pod([name, 'Derevi, Empyrial Tactician']);
+  const { t, g, put, lands } = pod([name, 'Derevi, Empyrial Tactician'], { opp: ['Memnite'] });
+  { const h = t.games[1], m = h.you.library.find(x => x.def.name === 'Memnite'); h.move(m, 'battlefield'); h.flush(); }   // K6: a legal target for the channel ability (602.2b: no target, no activation)
   const o = put(name, 'hand'); const rec = o.def.handAbilities[0];
   const n0 = (rec.a.cost.mana.match(/\{\d+\}/) || ['{0}'])[0].replace(/\D/g, '') * 1 + (rec.a.cost.mana.match(/\{[WUBRG]\}/g) || []).length;
   const ls = lands(n0 - 1, land);

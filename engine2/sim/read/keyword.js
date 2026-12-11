@@ -48,6 +48,7 @@ function keywordItems(line) {
 }
 
 /** Read one printed keyword of `def`. */
+function readNumbered(def, name, lines) { const sp = SPECIAL[name]; delete SPECIAL[name]; try { return readOne(def, name, lines); } finally { SPECIAL[name] = sp; } }
 function readOne(def, name, lines) {
   if (SPECIAL[name]) return SPECIAL[name](def, lines);
   if (/cycling$/.test(name)) return module.exports.cyclingOf(def, lines);   // P50: every cycling keyword of the card reads the same instances
@@ -1492,7 +1493,10 @@ DONE.push('double');
 //   bloodrush { recs }               each printed "Bloodrush — <cost>, Discard this card: <effect>" line is one of the
 //                                    card's hand abilities; a line with no such record is unread
 const K6_PLAIN = ['assist', 'retrace', 'umbra armor', 'totem armor', 'battle cry', 'fuse'];
-for (const k of K6_PLAIN) SPECIAL[k] = strictKw(k);
+// a card with no printed line naming the keyword at all (a test card, a granted stub): the data's keyword (P55b's rule)
+const bareOk = (k, f) => (def, lines) => { const r = f(def, lines); return r.unread && !lines.some(l => l.toLowerCase().includes(k)) ? { param: null, restriction: null, cost: null, n: 1 } : r; };
+for (const k of K6_PLAIN) SPECIAL[k] = bareOk(k, strictKw(k));
+SPECIAL.dredge = (def, lines) => { const p = String(def.keywords.get('dredge') || '').trim(); if (/^\d+$/.test(p) && !lines.some(l => /dredge/i.test(l))) return { param: +p, restriction: null, cost: null, n: 1 }; return readNumbered(def, 'dredge', lines); };
 SPECIAL.miracle = (def, lines) => kwCost(def, lines, 'miracle', { x: true });
 SPECIAL.replicate = (def, lines) => {
   const r = kwCost(def, lines, 'replicate', { parts: true });
