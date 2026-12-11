@@ -5682,7 +5682,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     // A target "creature" with no controller named is any creature on the table (115.1): the person is offered their own too;
     // the AI aims a hindrance at an opponent's.
     const own = !theirs && f.controller !== 'opp' && g.isHuman ? g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src)) : [];
-    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, 'tap');
+    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, RS.of(e, { text: ctx.abilityText }).form === 'block_req' ? 'block_req' : 'tap');   // T4: the person's prompt names a block requirement (provoke) as one
     return isTargeted(e) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
   }
   return ownTargets(g, e, ctx, { creatures: !anyPermanent });

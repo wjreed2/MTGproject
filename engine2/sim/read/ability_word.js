@@ -265,4 +265,46 @@ function unreadOf(def) {
   for (const k of def.keywords.keys()) { const w = lc(k); if (!WORDS.includes(w)) continue; const u = unreadLines(def, w); if (u) out.push([w, u]); }
   return out;
 }
-module.exports = { WORDS, unreadLines, unreadOf, linesUnder, striveOf };
+// T4 label words (207.2c ability words and 207.2d flavor words that are not in WORDS): "Exterminate! — When this creature enters,
+// …", "Eminence — Whenever you cast …", "Smear Campaign — {1}, {T}: …". The word has no rules meaning; the line under it is an
+// ordinary ability the card data holds as its own record, whose parts the lock counts like any other. A word is a label only
+// when EVERY printed line that names it starts "<word> — " (a keyword with rules of its own is printed on its own line or with
+// a cost or number: "Banding", "Provoke", "Job select"), and it is not a keyword the engine runs (read/keyword.js DONE,
+// cards.js KEYWORDS_MODELLED / KEYWORDS_SPELLED / KEYWORDS_UNREAD) nor one of WORDS above (read by unreadLines).
+// LABEL_RULES: words in that form that DO have rules (Cases: "Solved —" works only once the Case is solved, 719.3c; not modelled).
+const LABEL_RULES = new Set(['solved', 'to solve', 'visit', 'companion']);   // companion (702.139): a deck-building condition and the companion's own play from outside the game
+const kwSets = () => { const C = require('../cards'), K = require('./keyword'); return [new Set(K.DONE), C.KEYWORDS_MODELLED, C.KEYWORDS_SPELLED, C.KEYWORDS_UNREAD]; };
+const REC_KINDS = ['triggers', 'activated', 'statics', 'manaAbilities', 'replacements', 'handAbilities', 'gyAbilities', 'loyaltyAbilities'];
+const normKey = s => lc(s).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+/** Is keyword k of this card a label word? false (not one: its own part), or { unread: null | '<words>' }. Cached on def.rdLabel. */
+function labelOf(def, k) {
+  if (!def) return false;
+  const w = lc(k);
+  const cache = def.rdLabel || (Object.defineProperty(def, 'rdLabel', { value: {}, enumerable: false, writable: true }), def.rdLabel);
+  if (w in cache) return cache[w];
+  const no = () => (cache[w] = false);
+  if (!w || WORDS.includes(w) || LABEL_RULES.has(w) || kwSets().some(s => s.has(w))) return no();
+  const head = new RegExp('^' + esc(w) + ' \u2014 ', 'i');
+  const named = new RegExp('(?:^|[^a-z])' + esc(w) + '(?![a-z])', 'i');
+  const all = linesOf(def);
+  const ls = all.filter(l => named.test(l));
+  if (!ls.length || !ls.every(l => head.test(l))) return no();
+  let unread = null;
+  for (const line of ls) {
+    const body = line.replace(head, '');
+    // 701.38 voting: no engine path counts votes ("each player votes for …", "the most votes"): a silent wrong card otherwise
+    if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { unread = w + ': voting is not modelled: ' + body.slice(0, 80); break; }
+    const u = lineUnread(def, w, line);   // every condition in the line read by read/branch.js
+    if (u) { unread = w + ': ' + u; break; }
+    const key = normKey(body);
+    let hit = false;
+    for (const d of [def, def.backDef].filter(Boolean)) {
+      for (const kind of REC_KINDS) for (const r of d[kind] || []) if (r && r.a && normKey(String(r.a.text || '').replace(head, '')) === key) hit = true;
+      for (const a of d.abilities || []) if (a && normKey(String(a.text || '').replace(head, '')) === key) hit = true;
+      for (const r of d.restrictions || []) if (r && normKey(String(r.text || '').replace(head, '')) === key) hit = true;   // a card-level rule ("Wraith can't be blocked"): read/restriction.js
+    }
+    if (!hit) { unread = w + ': no ability record for: ' + body.slice(0, 80); break; }
+  }
+  return (cache[w] = { unread });
+}
+module.exports = { WORDS, unreadLines, unreadOf, linesUnder, striveOf, labelOf, LABEL_RULES };

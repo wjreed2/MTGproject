@@ -171,6 +171,7 @@ function useGaps(def) {
   const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
   for (const a of def.abilities) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
+    if (require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // T4: a keyword's own data copy (never run: Restoration Seminar's 'Paradigm' static)
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     // A "this way" condition with a step before it in the same list is answered only from that step's record (effects.js
@@ -211,6 +212,10 @@ function useGaps(def) {
     const a = rec && rec.a; if (!a) continue;
     for (const e of a.effects || []) {
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
+      // T4 (label-word table: Clamavus 'for each +1/+1 counter on it' filed as a condition, K-9 'As long as K-9 is untapped'):
+      // Game#_chars asks a layer effect's own condition through filter.condition with { src, obj }; null there records
+      // 'static condition: …' / 'grant_keyword: condition not read' in play and the effect does nothing. Asked on both probes.
+      if (e.condition && e.condition.text && !e.rdCond && !(e.rd && e.rd.condRead) && !levelBand(e.condition) && !stepOnly(e.condition, a) && (nul(e.condition, { obj }) || pnul(e.condition, {}))) out.push({ part: 'words:condition', reason: 'static condition not read: ' + e.condition.text });
       if (/\bspells?\b|\bpaired\b/i.test(String(((a.applies_to || (e.target && e.target.object)) || {}).text || ''))) continue;
       if (e.rd && e.rd.ownQual) continue;   // P1b: the effect's own reader read its subject whole (Teferi, Mage of Zhalfir's cast permission: Game#flashOk)
       const f = a.applies_to || (e && e.target && e.target.object);
@@ -642,7 +647,13 @@ function partsOf(def) {
   { let RC = null; try { RC = require('../engine2/sim/read/cost'); } catch (_) { RC = null; }
     if (RC && RC.unreadAdditional(def)) out.add('words:cost:additional');
     if (RC && RC.unreadAlternative(def)) out.add('words:cost:alternative'); }
-  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + kwPart(k));
+  // T4: a label word (207.2c / 207.2d: "Exterminate! — …", "Eminence — …"; read/ability_word.js labelOf) has no rules of its own:
+  // the part keyword:label word, words:keyword:label word when a line under it is not read (a condition, voting, no record)
+  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) {
+    const lab = require('../engine2/sim/read/ability_word').labelOf(def, k);
+    if (lab) { out.add('keyword:label word'); if (lab.unread) out.add('words:keyword:label word'); continue; }
+    out.add('keyword:' + kwPart(k));
+  }
   // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
   for (const [k] of RKW.unreadOf(def)) out.add('words:keyword:' + kwPart(k));
   // P53: an ability word (207.2c: threshold, delirium, raid, heroic, connive, …) whose lines read/ability_word.js finds a
