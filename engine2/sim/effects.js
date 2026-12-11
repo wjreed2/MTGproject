@@ -8823,9 +8823,9 @@ function runList(g, list, ctx) {
     else {
       // "Choose a creature type. Destroy all creatures that aren't of the chosen type." (Kindred Judgment): a spell's
       // choice, made as it resolves (the pilot's, or the person's at a live table), kept on the spell for the filters.
-      if (!ctx.announcing && ctx.src && !ctx.typeChosen && e.op !== 'choose' && ctx.spell && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'creature_type') {   // P48: read/choose.js spellChoice
+      if (!ctx.announcing && ctx.src && !ctx.typeChosen && e.op !== 'choose' && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'creature_type') {   // P48: read/choose.js spellChoice
         ctx.typeChosen = true;
-        ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src) : g.chosenType;
+        ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
       const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;

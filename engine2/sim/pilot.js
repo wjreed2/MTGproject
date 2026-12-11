@@ -2043,6 +2043,8 @@ function makePilot(options) {
      */
     chooseCreatureType(g, obj, c) {
       const n = new Map(), not = c && c.not;   // P48: "a creature type other than Wall" (read/choose.js)
+      // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
+      if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + w); };
       for (const o of g.you.library) add(o, 1);
@@ -2175,15 +2177,6 @@ function makePilot(options) {
       if (not) { const c = this.chooseColor(g, obj, Object.assign({}, ctx, { choice: null })); if (c !== not) return c; const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.you.library.concat(g.you.hand, g.bf)) for (const k of o.def.colors || []) n[k]++; return 'WUBRG'.split('').filter(k => k !== not).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
       // P48: a choice whose effect harms what has the colour (Sudden Demise: read/choose.js rd.harm): the opponents' most common colour
       if (ctx && ctx.choice && ctx.choice.harm) { const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c] += 1 + (g.isCreature ? 0 : 0); for (const o of g.bf) if (!o.def.isLand) for (const c of o.def.colors || []) n[c] -= 0.75; const best = 'WUBRG'.split('').sort((a, b) => n[b] - n[a])[0]; if (n[best] > 0) return best; }
-      // P48: protection for creatures something on the stack aims at (Gods Willing in response): that spell's or ability's colour
-      if (ctx && ctx.forProtection && ctx.forProtection.length && g.table) {
-        for (let i = g.table.stack.length - 1; i >= 0; i--) {
-          const it = g.table.stack[i], o = it.obj || it.src; if (!o || !o.def || it.g === g) continue;
-          const aims = it.ctx && it.ctx.picked ? [...it.ctx.picked.values()].flat() : [];
-          const cols = require('./table').colourNow ? require('./table').colourNow(o) : o.def.colors || [];
-          if (aims.some(x => ctx.forProtection.includes(x)) && cols.length) return cols[0];
-        }
-      }
       // "Choose a color. Add … of that color equal to your devotion to that color" (Nykthos): the colour that makes the most.
       const am = ctx && ctx.ability && (ctx.ability.effects || []).find(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'choose');
       if (am) { let best = null, bn = -1; for (const c of 'WUBRG') { const k = F.quantity(g, am.n, Object.assign({}, ctx, { chosenColor: c }), 1) || 0; if (k > bn || (k === bn && g.identity.includes(c) && !g.identity.includes(best))) { best = c; bn = k; } } if (best) return best; }
