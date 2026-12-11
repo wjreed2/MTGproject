@@ -117,7 +117,15 @@ function classify(e, rd, w0, at, a, def) {
         : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
+  // T3: "untap it and all Samurai you control" (Godo, Bandit Warlord): this permanent and every permanent you control of that
+  // subtype (a subtype word, filter.js subWord), as one untap
+  // (the data may split it: a self untap beside this one; then this one is the subtype's only)
+  { const m = /^(?:you may )?untap (?:it|this creature|~) and all ([a-z]+?)s? you control$/.exec(w);
+    if (m && !f.or_self && !/\btarget\b/.test(w)) return set('all', { whose: 'you', filter: { sub: [m[1]] }, andSelf: !((a && a.effects) || []).some(x => x !== e && x.op === 'untap' && x.target && x.target.object && x.target.object.or_self) }); }
   // "untap up to N lands", "untap two lands you control": chosen as it resolves, no target
+  // (T3: "untap a creature you control", White Plume Adventurer: one, chosen as it resolves)
+  { const m1 = /^(?:you may )?untap (a|an|one) (land|creature|artifact|permanent) you control$/.exec(w);
+    if (m1) return set('some', { n: 1, upTo: false, kind: KIND[m1[2]] }); }
   { const m = /^(?:you may )?untap (up to )?(\w+) (lands|creatures|artifacts|permanents|nonland permanents)(?: you control)?$/.exec(w);
     if (m && (num(m[2]) != null || (m[2] === 'x' && rd.xQty))) return set('some', { n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1], kind: KIND[m[3].replace(/s$/, '')] }); }
   // targets

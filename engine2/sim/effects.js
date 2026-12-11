@@ -6107,7 +6107,9 @@ function tapPicks(g, e, ctx, rd, verb) {
       else if (rd.whose === 'opp') pool = others();
       else if (rd.whose === 'player') { const s = side(e, ctx, 'opp1'); pool = s === 'you' ? g.bf.slice() : oppsFor(g, s).flatMap(p => (p.game ? p.game.bf : [])); }
       else pool = g.bf.concat(others());
-      return pool.filter(o => fits(o) && !(rd.other && o === ctx.src));
+      const out = pool.filter(o => fits(o) && !(rd.other && o === ctx.src));
+      if (rd.andSelf && onBf(ctx.src) && !out.includes(ctx.src)) out.unshift(ctx.src);   // T3: "untap it and all Samurai you control" (Godo)
+      return out;
     }
     case 'some': {                                                                // "untap up to two lands" (no target): yours
       if (ctx.announcing) return null;
