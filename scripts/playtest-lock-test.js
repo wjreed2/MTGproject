@@ -315,6 +315,16 @@ console.log('reading check');
   check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
+  console.log('K8: ability words (infusion, celebration, renew, flurry, …) whose lines read/ability_word.js leaves unread give words:keyword:<word>');
+  const L = require('./playtest-card-lock');
+  const ps = (w, text, extra) => L.partsOf(Object.assign({ name: 'Test K8', keywords: new Map([[w, null]]), text, abilities: [] }, extra || {}));
+  check('"Infusion — … as long as you gained life this turn." is keyword:infusion only', !ps('infusion', 'Infusion — This creature gets +2/+0 as long as you gained life this turn.').has('words:keyword:infusion') && ps('infusion', 'Infusion — This creature gets +2/+0 as long as you gained life this turn.').has('keyword:infusion'));
+  check('"Celebration — … as long as two or more nonland permanents entered …" is read (read/branch.js)', !ps('celebration', 'Celebration — This creature gets +0/+2 as long as two or more nonland permanents entered the battlefield under your control this turn.').has('words:keyword:celebration'));
+  check('"Renew — {B}, Exile this card from your graveyard: …" with no graveyard ability in the data is words:keyword:renew', ps('renew', 'Renew — {B}, Exile this card from your graveyard: Put a +1/+1 counter on target creature. Activate only as a sorcery.').has('words:keyword:renew'));
+  check('"Flurry — … copy that spell if it targets a permanent or player" (a condition no reader reads) is words:keyword:flurry', ps('flurry', 'Flurry — Whenever you cast your second spell each turn, copy that spell if it targets a permanent or player.').has('words:keyword:flurry'));
+  check('a word with no line under it ("Kinship" alone) is words:keyword:kinship', ps('kinship', 'Flying').has('words:keyword:kinship'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };

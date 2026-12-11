@@ -16,7 +16,9 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   'converge', 'strive', 'adamant', 'descend', 'eerie', 'void', 'inspired',
   // P53d (channel and imprint: the data lists them as keywords; each is an ability word naming an activated ability from the
   // hand / a trigger or activated ability, read by its own reader)
-  'channel', 'imprint', 'formidable', 'rally', 'lieutenant', 'undergrowth', 'survival'];
+  'channel', 'imprint', 'formidable', 'rally', 'lieutenant', 'undergrowth', 'survival',
+  // K8
+  'infusion', 'vivid', 'repartee', 'celebration', 'opus', 'kinship', 'flurry', 'cohort', 'addendum', 'pack tactics', 'fateful hour', 'valiant', 'renew'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
@@ -24,7 +26,9 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
 // (trigger_attack). The line's trigger record must exist, be filed under that event and be read by that reader.
 // P53d rally "whenever this creature or another Ally you control enters" (trigger_etb); survival "at the beginning of your
 // second main phase, if this creature is tapped" (trigger_main_phase).
-const TRIG = { rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
+// K8: repartee / opus / flurry 'whenever you cast …' (trigger_cast_spell), valiant 'whenever this creature becomes the target …'
+// (trigger_becomes_target), pack tactics 'whenever this creature attacks, if …' (trigger_attack), kinship 'at the beginning of your upkeep' (trigger_upkeep)
+const TRIG = { repartee: ['cast_spell'], opus: ['cast_spell'], flurry: ['cast_spell'], valiant: ['becomes_target'], 'pack tactics': ['attack'], kinship: ['upkeep'], rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -118,6 +122,14 @@ function lineUnread(def, word, line) {
     const rd = RA.read(r.r.a, def);
     if (rd.unread) return 'channel: ' + String(rd.unread).slice(0, 80);
     if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) return 'channel: the cost cut is not read: ' + (rd.cut.each || rd.cut.cond);
+  }
+  // K8 renew (207.2c): "Renew — {cost}, Exile this card from your graveyard: …" is an activated ability that works from the
+  // graveyard (cards.js def.gyAbilities; read/activated.js; Game#graveyardActivatable)
+  if (word === 'renew') {
+    const r = recOf(def, line, ['gyAbilities']);
+    if (!r) return 'renew: no ability from the graveyard for: ' + body.slice(0, 80);
+    const rd = RA.read(r.r.a, def);
+    if (rd.unread) return 'renew: ' + String(rd.unread).slice(0, 80);
   }
   // P53d imprint (207.2c): the line is a trigger ("When this artifact enters, you may exile …") read by its event's reader, or an
   // activated ability ("Imprint — {T}: Exile target artifact card from a graveyard") read by read/activated.js. What the other

@@ -1234,7 +1234,7 @@ function evalRd(g, rd, ctx, src) {
         case 'left_gy': return g.turnLog('leftGy').length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
         case 'entered': {   // P33b: permanents that entered under your control this turn (Game#move turnLog('perm'))
-          const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
+          const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'nonland permanent' ? !d.types.has('land') : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
           return g.turnLog('perm').filter(x => fits(x.def)).length >= rd.n;
         }
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);

@@ -7865,7 +7865,9 @@ function seatLose(g, s, n) { if (!(n > 0)) return 0; if (s === g) return g.loseL
  */
 function lifeSeats(g, e, ctx, rd, aimDefault) {
   const dw = rd.dw, w = e.target && e.target.who;
-  if (w !== dw && (w === 'you' || w === 'target_opponent')) return w === 'you' ? [g] : oppsFor(g, 'opp1');   // rewritten by runList
+  // rewritten by runList; not when the reading names the controller / owner of the object the effect is about (K8: the data's
+  // invented target player on "that creature's controller loses 3 life" (Foolish Fate) went to the first opponent)
+  if (w !== dw && (w === 'you' || (w === 'target_opponent' && rd.who !== 'controller' && rd.who !== 'owner'))) return w === 'you' ? [g] : oppsFor(g, 'opp1');
   switch (rd.who) {
     case 'you': return [g];
     case 'opps': return g.livingOpps();

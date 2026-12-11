@@ -164,7 +164,10 @@ const READ = [
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
   [/^(?:activate only )?if a creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
   [/^if (\w+) or more creatures died this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]) })],
-  [/^if you gained life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1 })],
+  // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
+  [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
+  // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
+  [/^(if|as long as|unless) you gained life this turn$/, m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   [/^if an opponent lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   [/^if an opponent lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_lost', n: num(m[1]) })],
@@ -868,13 +871,33 @@ function durations(def) {
 }
 /** Read every condition on the card once (trigger conditions, effect conditions, nested branches and modes). */
 function parse(def) {
+  let ab = null;
+  // K8 (Deluge Virtuoso): a branch the data gave no words of its own ("If five or more mana was spent …, this creature gets +2/+2
+  // until end of turn instead."): its "instead" is in the ability's sentence that starts with the condition
+  const insteadInSentence = e => {
+    const t = lc(ab && ab.text), c = lc(e.condition.text).trim().replace(/[.,]$/, '');
+    const i = c ? t.indexOf(c) : -1; if (i < 0) return false;
+    const end = t.indexOf('.', i + c.length); return /\binstead\b/.test(t.slice(i, end < 0 ? undefined : end));
+  };
   const walk = effs => {
     for (let i = 0; i < (effs || []).length; i++) {
       const e = effs[i];
       if (!e || typeof e !== 'object') continue;
       thoseTargets(e, i ? effs[i - 1] : null);
+      // K8 kinship: the data's condition "If it shares a creature type with this creature, you may reveal it. If you do" (the
+      // reveal and its "if you do" folded into it: never read, a gap at play) is split back into the condition and a "you may
+      // reveal it" reveal, the shape the other kinship cards have (Ink Dissolver)
+      // (no reveal in the data at all: one is put first)
+      if (e.op === 'branch' && e.condition && Array.isArray(e.sub) && e.sub.length && !(e.sub[0].op === 'reveal' && e.sub[0].text)) {
+        const km = /^(if it shares a creature type with this creature), you may reveal it\. if you do\.?$/i.exec(String(e.condition.text || '').trim());
+        if (km) {
+          e.condition.text = String(e.condition.text).trim().slice(0, km[1].length); delete e.condition.rd;
+          if (e.sub[0].op === 'reveal') e.sub[0].text = 'you may reveal it'; else e.sub.unshift({ op: 'reveal', target: { who: 'you' }, text: 'you may reveal it' });
+        }
+      }
       if (e.condition) {
         words(e.condition);
+        if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.
         if (e.op === 'branch' && e.condition.text && !isRead(e.condition) && !(e.rd && e.rd.unread)) {
@@ -888,7 +911,7 @@ function parse(def) {
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
     if (a.trigger && a.trigger.condition) words(a.trigger.condition);
-    walk(a.effects);
+    ab = a; walk(a.effects);
   }
 }
 
