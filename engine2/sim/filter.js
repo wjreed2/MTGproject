@@ -693,6 +693,8 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
+  // T6: the creature's power minus its base power (Sovereign Okinec Ahau: the repeat's creature, ctx.eachObj)
+  if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
   // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
   if (r.what === 'diff' && r.of === 'powerGap') {
     let t = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(o => o && o.def && o !== src); if (x) { t = x; break; } }

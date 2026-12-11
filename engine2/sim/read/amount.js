@@ -266,7 +266,7 @@ const OWN = [
   r => r.what === 'castMv',   // T6
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
-  r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap'),   // T6
+  r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap'),   // T6
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
   r => r.what === 'among' && AMONG.test(r.among),
   r => /^(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)$/.test(r.base || core(r.words || '')),   // the payment's colours (Game#settleSpent obj.spentAs)
@@ -317,6 +317,10 @@ function parse(def) {
   // +1/+1 counters on this creature equal to the difference" (Conformer Shuriken): the target's power minus this creature's
   if (/\btap target creature [^.]*\. if that creature has greater power than this creature, put a number of \+1\/\+1 counters on this creature equal to the difference\b/.test(t))
     each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'put_counter' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'powerGap', words: e.n.formula, lock: r.lock }; });
+  // T6: "for each creature you control with power greater than that creature's base power, put a number of +1/+1 counters on that
+  // creature equal to the difference" (Sovereign Okinec Ahau): that creature's power minus its base power (ctx.eachObj)
+  if (/\bfor each creature you control with power greater than that creature's base power, put a number of \+1\/\+1 counters on that creature equal to the difference\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'put_counter' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'baseGap', words: e.n.formula, lock: r.lock }; });
   // T6: "Roll two d12 and choose one result. ~ deals damage equal to that result to each creature. Then create a number of
   // Treasure tokens equal to the other result." (Reckless Endeavor): two d12 rolled as the damage is worked out, its controller
   // chooses which is the damage (pilot.chooseEndeavor), the Treasures are the other (filter.js ctx.endeavor)

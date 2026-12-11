@@ -3395,15 +3395,19 @@ const OPS = {
     if (rd.form === 'keyword') return false;
     // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on
     // that card"; suspend, 702.62): a card in exile has counters too (122.1)
-    if (rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) {
-      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+    // T6: and "exile … card from that player's graveyard and put a page counter on it" (Tasha, the Witch Queen: the data names
+    // the card in exile): the card the exile just before it exiled (ctx.last only: a repeat's earlier rounds are not "it")
+    const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && e.target && e.target.object && e.target.object.zone === 'exile';
+    if ((rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) || exIt) {
+      const cs = [...new Set([].concat(ctx.last || [], exIt ? [] : ctx.exiled || []))].filter(o => o && o.zone === 'exile');
       if (cs.length) {
         if (ctx.announcing) return false;
         const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: cs[0] }), 1);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
-        for (const o of cs) { o.counters = Object.assign({}, o.counters); o.counters.time = (o.counters.time || 0) + n; g.note(`    ${o.def.name} gets ${n} time counter${n === 1 ? '' : 's'} in exile`); }
+        for (const o of cs) { o.counters = Object.assign({}, o.counters); o.counters[kind] = (o.counters[kind] || 0) + n; g.note(`    ${o.def.name} gets ${n} ${kind} counter${n === 1 ? '' : 's'} in exile`); }
         return n > 0;
       }
+      if (exIt) return false;   // nothing exiled: no "it"
     }
     // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class
     // becomes level N" triggers). A level is not a counter.
@@ -4877,6 +4881,19 @@ const OPS = {
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
     if (rd.form === 'lead') return run(g, leadSubs(e), ctx);                      // P25b: the first sub reads "for each opponent" itself
+    if (rd.form === 'base_gap') {                                                 // T6: Sovereign Okinec Ahau
+      if (ctx.announcing) return false;
+      const sub0 = (e.sub || [])[0], each = g.bf.filter(o => g.isCreature(o) && g.chars(o).power > (o.def.basePower || 0));   // counted once (608.2h)
+      let did = false;
+      for (const o of each) {
+        if (o.zone !== 'battlefield') continue;
+        const c = Object.create(ctx); c.eachObj = o;
+        const k = F.quantity(g, sub0 && sub0.n, c, null);
+        if (k == null) return skip(g, ctx, 'repeat: ' + (e.text || 'the difference'));
+        if (k > 0) { g.putCounters(o, { '+1/+1': k }); did = true; }
+      }
+      return did;
+    }
     if (rd.form === 'batch_tokens') {                                             // T6: each token of the batch an opponent controls (Kambal)
       if (ctx.announcing) return false;
       const ev = ctx.evt || {}, objs = ((ev.tkBatch && ev.tkBatch.objs) || (ev.obj ? [ev.obj] : [])).filter(o => o && o.isToken && (o.home || g) !== g);

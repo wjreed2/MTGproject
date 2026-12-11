@@ -41,6 +41,8 @@ const extra = {
   tokCount: (c, st) => { const L = c.G(st.seat || 'me').bf.filter(o => o.isToken && o.def.name === st.tok), v = L.length + (st.tapped != null ? '/' + L.filter(o => o.tapped).length : ''); const w = st.n + (st.tapped != null ? '/' + st.tapped : ''); return { ok: v === w, det: v }; },
   // the seat in its second main phase (the AI convokes with creatures that no longer attack this turn, Game#castable)
   mainTwo: (c, st) => { c.G(st.seat || 'me').phase = 'main2'; },
+  // the counters on cards in exile (any seat's exile), by name: st.exCounters name -> { kind: n }
+  exCounters: (c, st) => { const out = []; let ok = true; for (const [n, w] of Object.entries(st.exCounters)) { const o = c.t.games.flatMap(h => h.you.exile).find(x => x.def.name === n); const v = o ? JSON.stringify(o.counters || {}) : 'not in exile'; out.push(n + ' ' + v); if (v !== JSON.stringify(w)) ok = false; } return { ok, det: out }; },
   treasures: (c, st) => { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken && o.def.name === 'Treasure').length; return { ok: n === st.n, det: n }; },
   bless: (c, st) => { c.G(st.seat).you.blessing = true; },
   gain: (c, st) => { c.G(st.seat).gainLife(st.n); },
