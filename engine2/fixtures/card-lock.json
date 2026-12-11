@@ -1595,10 +1595,6 @@
     "Season of Renewal": [
      "the deck check never saw this work: • Return target enchantment card from your graveyard to your hand."
     ],
-    "Song of Freyalise": [
-     "the deck check never saw this work: I, II — Until your next turn, creatures you control gain \"{T}: Add one mana of any color.\"",
-     "the engine can't yet do: I, II — Until your next turn, creatures you control gain \"{T}: Add one mana of any color.\""
-    ],
     "Storyweave": [
      "the deck check never saw this work: The next time one or more enchantment creatures you control enter this turn, each enters with two additional +1/+1 counters on it.",
      "the deck check never saw this work: • Put two lore counters on target Saga you control."
