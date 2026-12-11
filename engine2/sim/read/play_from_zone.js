@@ -472,6 +472,12 @@ function read(e, a, def, nested) {
   const clause = !own && !isStatic ? ((/(?:^|[."]\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';
   if (clause) rd.words = clause;
   classify(e, rd, own || (isStatic ? at : clause), at, def, a);
+  // "Choose an exiled card …. You may play it this turn without paying its mana cost." (Dauthi Voidwalker): the choice is this
+  // effect's words, read as a permission for the turn; the free play is the next sentence's (filed as a cost_reduction)
+  if (rd.form === 'permit' && !rd.free && /^choose an? [a-z ]*card\b/.test(own) && /\. you may (?:play|cast) (?:it|that card) this turn without paying its mana cost\.?$/.test(at)) {
+    rd.free = true; if (/\. you may play\b/.test(at)) rd.verb = 'play';
+    const ce = /^choose an exiled card an opponent owns with an? ([a-z]+) counter on it$/.exec(own);
+    if (ce) rd.chooseExiled = { owner: 'opp', counter: ce[1] }; else { rd.form = 'unread'; rd.unread = 'choose which exiled card: ' + own; } }
   // a permanent's static ability never resolves: only a standing permission (rd.st) or another part's reading does anything
   if (isStatic && def && def.isPermanent && !['static', 'by', 'none'].includes(rd.form)) { rd.unread = 'standing permission: ' + (own || at).slice(0, 140); rd.form = 'unread'; }
   return rd;

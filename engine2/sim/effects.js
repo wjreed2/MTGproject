@@ -4547,7 +4547,15 @@ const OPS = {
       }
       case 'permit': case 'permit_one': {
         if (ctx.announcing) return false;
-        const pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        // "Choose an exiled card an opponent owns with a void counter on it" (Dauthi Voidwalker; read/play_from_zone.js chooseExiled):
+        // one card from the opponents' exile, chosen as it resolves
+        if (rd.chooseExiled && g.table) {
+          const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[rd.chooseExiled.counter] || 0) > 0));
+          const val = o => (o.def.isLand ? 0.5 : o.def.mv || 0);
+          const one = cands.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands.slice().sort((a, b) => val(b) - val(a)), 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the exiled card you may play`) : null) || []).filter(o => cands.includes(o))[0] || cands.slice().sort((a, b) => val(b) - val(a))[0] : null;
+          pool = one ? [one] : [];
+        }
         // "Exile the top card of your library. You may play that card …" when the exile found nothing: nothing to play.
         if (!pool.length) return false;
         if (rd.form === 'permit_one') {

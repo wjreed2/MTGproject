@@ -360,6 +360,22 @@ function read(e, a, def) {
   e.rd = out;
   return out;
 }
+/** The play_from_zone / copy_spell effect beside a "without paying its mana cost" cost_reduction (same list, or the list of
+ *  an "if you do" branch it sits in) that is read as free; null when the cut sits under any other condition. */
+function freeSibling(e, a) {
+  const free = x => x && (x.op === 'play_from_zone' || x.op === 'copy_spell') && x.rd && x.rd.free === true && !x.rd.unread;
+  const find = (list, cond) => {
+    for (const x of list || []) {
+      if (x === e) return { list, cond };
+      if (x && x.op === 'branch') { const r = find(x.sub, x.condition); if (r) return r; }
+    }
+    return null;
+  };
+  const at = find(a.effects, null);
+  if (!at) return null;
+  if (at.cond && !/^if you do$/i.test(String(at.cond.text || '').trim())) return null;
+  return (at.list.find(free) || (at.cond ? (a.effects || []).find(free) : null)) || null;
+}
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (KARI_ZEV.test(text.trim())) return { scope: 'by', by: 'play_from_zone', mv: +KARI_ZEV.exec(text.trim())[1] };
@@ -373,6 +389,9 @@ function readReduction(e, a, def) {
     const tm = /^(the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn costs|(artifact|creature|noncreature|instant and sorcery) spells you cast this turn cost) \{(\d+)\} less to cast\.?$/i.exec(trim(text || at).replace(/\s+/g, ' ').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, ''));   // (a chapter's "II — ")
     if (tm) return { scope: 'turn', next: !!/^the next/i.test(tm[1]), kind: lc(tm[2] || tm[3] || '').replace(' and ', ' or ') || null, n: +tm[4] };
   }
+  // "… you may play / cast it without paying its mana cost" split from the play_from_zone (or cast-copy) effect of the same
+  // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.
+  if (a.kind !== 'static' && /\bwithout paying (?:its|their) mana costs?\b/i.test(text) && freeSibling(e, a)) return { scope: 'by', by: 'play_from_zone' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
