@@ -2571,7 +2571,7 @@ class Game {
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P31f: a token / exile / activation / shuffle / end-of-combat trigger decides from its reading only (read/trigger_<event>.js)
-        const rdX0 = P31F[tr.event] && !rec.keyword ? P31F[tr.event].read(rec, src.def) : null, rdX = rdX0 && !rdX0.foreign ? rdX0 : null;
+        const rdX0 = P31F[tr.event] && !rec.keyword ? P31F[tr.event].read(rec, src.def) : null, rdX = rdX0 && !rdX0.foreign && !rdX0.unread ? rdX0 : null;   // an unread head keeps its old path (the lock keeps it unread: words:trigger:<event>)
         if (rdX) {
           const ev0 = tr.event, R = P31F[ev0];
           const hear = ev0 === 'turn_ends' ? 'end_combat' : ev0 === 'activates_ability' ? rdX.hear : ev0;

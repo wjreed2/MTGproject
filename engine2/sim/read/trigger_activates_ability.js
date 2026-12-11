@@ -54,7 +54,7 @@ function readHead(h) {
   let s = x[2], y;
   if ((y = / that isn't a mana ability$/.exec(s))) { rd.noMana = true; s = s.slice(0, y.index); }
   if ((y = / without \{t\} in its activation cost$/.exec(s))) { rd.noTap = true; s = s.slice(0, y.index); }
-  if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
+  if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
   if (/^an ability$/.test(s)) return rd;
   if ((y = /^a loyalty ability of (enchanted planeswalker|a ([a-z]+) planeswalker)$/.exec(s))) {
     rd.kinds = ['loyalty'];
