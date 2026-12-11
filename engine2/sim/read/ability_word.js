@@ -16,7 +16,9 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   'converge', 'strive', 'adamant', 'descend', 'eerie', 'void', 'inspired',
   // P53d (channel and imprint: the data lists them as keywords; each is an ability word naming an activated ability from the
   // hand / a trigger or activated ability, read by its own reader)
-  'channel', 'imprint', 'formidable', 'rally', 'lieutenant', 'undergrowth', 'survival'];
+  'channel', 'imprint', 'formidable', 'rally', 'lieutenant', 'undergrowth', 'survival',
+  // K5 strange new worlds (207.2c): the amount 'the number of differently named lands you control' (filter.js quantity)
+  'strange new worlds'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
@@ -54,6 +56,7 @@ function recOf(def, line, kinds) {
   return null;
 }
 const DOMAIN = /\bbasic land types? among lands you control\b/i;
+const SNW = /\bthe number of differently named lands you control\b/i;   // K5
 
 /** Is this one line under `word` read? null (read) or the words not read. */
 function lineUnread(def, word, line) {
@@ -141,6 +144,15 @@ function lineUnread(def, word, line) {
   // P53d undergrowth: the amount "the number of creature cards in your graveyard" / "for each creature card in your graveyard"
   // (filter.js quantity); a line that counts nothing else is not the word's
   if (word === 'undergrowth' && !UNDERGROWTH.test(body)) return 'undergrowth: ' + body.slice(0, 80);
+  // K5 strange new worlds: the line counts 'differently named lands you control' (filter.js quantity, read/amount.js); its
+  // trigger head or activated ability (with its "costs {X} less" cut) is read by its own reader; what the line then does is
+  // its effects' parts
+  if (word === 'strange new worlds') {
+    if (!SNW.test(body)) return 'strange new worlds: ' + body.slice(0, 80);
+    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities', 'statics']);
+    if (r && r.kind === 'triggers') { const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null; try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'strange new worlds filed as ' + ev + ': ' + body.slice(0, 80); } if (rd && rd.unread) return 'strange new worlds head: ' + String(rd.unread).slice(0, 80); }
+    if (r && (r.kind === 'activated' || r.kind === 'manaAbilities')) { const rd = RA.read(r.r.a, def); if (rd.unread) return 'strange new worlds: ' + String(rd.unread).slice(0, 80); if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) return 'strange new worlds: the cost cut is not read: ' + (rd.cut.each || rd.cut.cond); }
+  }
   // domain: the count of basic land types is filter.js quantity's; any other "for each" / "number of" in the line is its part's
   if (word === 'domain' && !DOMAIN.test(body) && !/^domain — /i.test(line)) return 'domain: ' + body.slice(0, 80);
   return null;

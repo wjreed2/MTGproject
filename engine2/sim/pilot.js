@@ -2524,6 +2524,9 @@ function makePilot(options) {
     /** "Sacrifice any number of creatures" as an effect (P16): only what costs nothing to lose (tokens with power 1 or less). */
     // (lands: every one: "sacrifice any number of lands. Search for up to that many land cards", Scapeshift)
     chooseSacAny(g, cands, src) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)); },
+    /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
+     *  The AI pairs with the creature with the most power (both share the bonus). */
+    chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
     chooseExploit(g, src, cands) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;

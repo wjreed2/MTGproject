@@ -899,6 +899,11 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
     },
+    /** K5 soulbond (702.95a): the person chooses the creature to pair with, or none (may). */
+    chooseSoulbond(g, src, cands) {
+      const r = D.choose({ what: 'soulbond', text: `${src.def.name} (soulbond): you may pair it with ${cands.length === 1 ? cands[0].def.name : 'one of these creatures'} (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseSoulbond(g, src, cands)].filter(Boolean), source: src, suggest: false });
+      return (r && r[0]) || null;
+    },
     chooseExploit(g, src, cands) {
       const r = D.choose({ what: 'exploit', text: `${src.def.name} (exploit): you may sacrifice a creature (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseExploit(g, src, cands)].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;

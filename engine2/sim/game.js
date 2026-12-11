@@ -1311,13 +1311,7 @@ class Game {
       if (fodder.length) { this.note(`    ${d.name} devours ${fodder.length}`); for (const o of fodder) this.sacrifice(o); entAdd('+1/+1', k * fodder.length); }
     }
     this.putCounters(obj, ent, { entering: true, by: this });
-    // Soulbond: pair with an unpaired creature as either enters.
-    if (this.isCreature(obj)) {
-      const free = o => o.zone === 'battlefield' && this.isCreature(o) && !(o.pairedWith && o.pairedWith.zone === 'battlefield');
-      const mate = d.keywords.has('soulbond') ? this.bf.filter(o => o !== obj && free(o)).sort((a, b) => this.chars(b).power - this.chars(a).power)[0]
-        : this.bf.find(o => o !== obj && o.def.keywords.has('soulbond') && free(o));
-      if (mate) { obj.pairedWith = mate; mate.pairedWith = obj; this.dirty(); this.note(`    ${d.name} is paired with ${mate.def.name}`); }
-    }
+    obj.pairedWith = null;   // K5: soulbond pairs by its trigger (cards.js keywordTriggers, 702.95a); a new object is unpaired (400.7)
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
     obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
@@ -1604,9 +1598,10 @@ class Game {
   addCounter(obj, kind, n, opts) {
     if (obj.zone !== 'battlefield' || !n) return;
     if (n > 0) return void this.putCounters(obj, { [kind]: n }, opts);
-    const c = obj.counters = obj.counters || {};
+    const c = obj.counters = obj.counters || {}, was = c[kind] || 0;
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
+    if (kind === 'time' && was > 0 && !c[kind]) this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
   }
   /**
    * One counter event (122.6): `bundle` { kind: n } put on `obj` at once (everything a permanent enters with is one event,
@@ -2132,7 +2127,7 @@ class Game {
    * ascend, you get the city's blessing for the rest of the game. Checked whenever the game checks its state.
    */
   ascendCheck() {
-    if (!this.you.blessing && this.bf.length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && o.def.keywords && o.def.keywords.has('ascend'))) {
+    if (!this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && RKW.kw(o.def, 'ascend'))) {   // K5: read/keyword.js; phased-out permanents don't count (702.26b)
       this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`);
     }
     return !!this.you.blessing;
@@ -2141,6 +2136,7 @@ class Game {
     // 704.5b: attempted to draw from an empty library since the last check
     if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
     this.ascendCheck();
+    for (const o of this.bf) if (o.pairedWith && (!RKW.pairedMate(o) || !this.isCreature(o) || !this.isCreature(o.pairedWith))) { const m = o.pairedWith; o.pairedWith = null; if (m && m.pairedWith === o) m.pairedWith = null; this.note(`    ${o.def.name} is no longer paired`); }   // K5: soulbond (702.95e)
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
@@ -5637,7 +5633,7 @@ class Game {
     const d = obj.def;
     // Ascend on an instant or sorcery (702.131a): as it resolves, ten or more permanents give the city's blessing, whether or
     // not the spell then asks about it (a later permanent's "if you have the city's blessing" sees it too).
-    if (!d.isPermanent && d.keywords && d.keywords.has('ascend') && !this.you.blessing && this.bf.length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
+    if (!d.isPermanent && RKW.kw(d, 'ascend') && !this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
     if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick, ctx)) {
       // Bestow (702.103e): not countered — it stops being bestowed and resolves as an enchantment creature spell.
@@ -8022,7 +8018,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip']);
+  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

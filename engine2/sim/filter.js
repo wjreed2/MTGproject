@@ -299,7 +299,7 @@ function interpretText(text) {
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
-  eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (o === src.pairedWith && !!src.pairedWith && src.pairedWith.zone === 'battlefield')));   // soulbond
+  eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
   eat(/,?\s*\boptional\b/g, null);                                          // "you may put…": the choice is the pilot's
   // "a spell that targets only Zada": the spell on the stack has exactly one target, and it is this permanent.
   eat(/\bthat targets only (a single creature you control|[a-z' ,-]+)$/, (g, o, src) => {
@@ -755,7 +755,8 @@ function quantity0(g, n, ctx, dflt) {
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
     // Sisay: "for each color among other legendary permanents you control".
-    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // All-Fates Scroll
+    // K5: the data also holds it as { types: ['land'], controller: 'you', text: 'differently named' } (strange new worlds: The Traveler)
+    if (/^differently named lands you control$/i.test(String(of.text || '').trim()) || (/^differently named$/i.test(String(of.text || '').trim()) && (of.types || []).length === 1 && /^land$/i.test(of.types[0]) && of.controller === 'you' && !of.zone)) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // All-Fates Scroll
     if (/^legendary,? counted by colou?r$/i.test(String(of.text || '').trim())) { const os = select(g, Object.assign({}, of, { text: 'legendary' }), ctx && ctx.src, null); return new Set(os.flatMap(o => o.def.colors || [])).size; }
     // "…for each creature your opponents control" (Riot Control): the other players' battlefields at a table.
     if (g.table && of.controller === 'opp' && (!of.zone || of.zone === 'battlefield')) return g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj)).length;
@@ -780,6 +781,7 @@ function quantity0(g, n, ctx, dflt) {
   }
   const f = lc(n.formula);
   const src = ctx && ctx.src;
+  if (/^(?:x,? (?:where x is )?)?the number of differently named lands you control$/.test(f.trim().replace(/\.$/, ''))) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // K5: strange new worlds (Deep Space Scan, Species 8472)
   if (/^(?:for each time |the number of times )you'?ve cast your commander from the command zone this game$/.test(f.trim())) return g.you.commanderCasts || 0;
   if (/^(?:x, where x is )?the number of creatures in your party$|^for each creature in your party$/.test(f.trim())) return partySize(g);
   { const cc = /^(\w+) \+1\/\+1 counters? for each time you'?ve cast your commander from the command zone this game$/.exec(f.trim()); if (cc) return (WORD_NUM[cc[1]] || +cc[1] || 1) * (g.you.commanderCasts || 0); }   // The Swarmlord
@@ -1268,7 +1270,7 @@ function evalRd(g, rd, ctx, src) {
     case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
     case 'blessing': {
       // Ascend on an instant or sorcery (702.131a): the blessing comes as that spell resolves, with ten or more permanents.
-      if (src && !src.def.isPermanent && src.def.keywords && src.def.keywords.has('ascend') && g.bf.length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
+      if (src && !src.def.isPermanent && require('./read/keyword').kw(src.def, 'ascend') && g.bf.filter(o => !o.phasedOut).length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
       const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return rd.neg ? !b : b;
     }
     case 'party': return partySize(g) === 4;
@@ -1605,7 +1607,7 @@ function condition(g, cond, ctx) {
     sm = W(65);
     if (sm && src) return g.phase !== 'opp' && ((src.counters || {})[sm[1]] || 0) > 0;
     if (!!W(66)) return false;                    // done by the untap step itself (Game._othersUntap)
-    if (!!W(67)) return !!(src && src.pairedWith && src.pairedWith.zone === 'battlefield' && src.zone === 'battlefield');
+    if (!!W(67)) return !!(src && require('./read/keyword').pairedMate(src));   // K5: soulbond (702.95e)
     { const tp = W(68); if (tp) return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0) >= +tp[1]; }
     if (!!W(69)) return false;
   }
