@@ -29,7 +29,7 @@ const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
-  'turned_face_up', 'transforms']);   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
+  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime']);   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -421,6 +421,7 @@ class Table {
       if (l.kind === 'silence' && this.active === s && s !== g) return `${o.def.name}: you can't cast spells during ${s.name}'s turn`;
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return `${o.def.name}: you can cast spells only when you could cast a sorcery`;
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
+      if (l.kind === 'no_cast_named' && o.chosenName && d.name === o.chosenName) return `${o.def.name}: spells named ${o.chosenName} can't be cast`;   // P48
       if (l.kind === 'max_one' && typesOk(d, l.types) && g.castsThisTurn(x => typesOk(x, l.types)) >= 1) return `${o.def.name}: you can't cast more than one ${l.types.length ? l.types.join(' ').replace(/^non/, 'non') + ' ' : ''}spell each turn`;
     }
     // Single Combat, Silence, Ranger-Captain of Eos: a ban for a while, not a permanent's rule.
@@ -443,6 +444,7 @@ class Table {
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
       if (l.kind === 'no_activate' && l.types.some(is)) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
+      if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
       if (l.kind === 'silence' && l.acts && this.active === s && s !== g && l.acts.some(is)) return `${o.def.name}: you can't activate abilities of ${l.acts.map(t => t + 's').join(', ')} during ${s.name}'s turn`;
     }
     return null;

@@ -1021,7 +1021,7 @@ console.log('a four-player table');
       const opts = g0.graveyardKeywordOptions();
       check('unearth and encore are offered from the graveyard', opts.length === 2, opts.map(o => o.kind));
       g0.useGraveyardKeyword(opts.find(o => o.kind === 'unearth')); tt.run();
-      check('unearth returns the creature with haste', dig.zone === 'battlefield' && !dig.sick);
+      check('unearth returns the creature with haste', dig.zone === 'battlefield' && g0.chars(dig).keywords.has('haste'));   // (P50: haste granted, 702.84a)
       g0.useGraveyardKeyword(g0.graveyardKeywordOptions().find(o => o.kind === 'encore')); tt.run();
       const copies = g0.bf.filter(o => o.isToken && o.def.name === 'Test Echoer');
       check('encore makes a hasty token copy for each opponent and exiles the card', copies.length === 3 && copies.every(o => !o.sick) && ech.zone === 'exile', [copies.length, ech.zone]);
@@ -1524,7 +1524,7 @@ console.log('kicker, offspring, buyback, goad, milled this way');
   const { Table } = require('../engine2/sim/table');
   const E = require('../engine2/sim/effects');
   const F = require('../engine2/sim/filter');
-  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
+  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], keywords: [{ name: 'Kicker', param: '{2}' }], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
     abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'if this spell was kicked' } }], text: 'If this spell was kicked, draw a card.' }] });
   const off = card('Test Offspring', { mana_cost: '{1}{U}', types: T(['Creature'], ['Lizard']), colors: ['U'], pt: { power: '3', toughness: '2' }, costs: { additional: [{ kind: 'kicker', text: 'Offspring {1}' }], alternative: [] },
     abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'If you paid the offspring cost' } },
@@ -2780,7 +2780,7 @@ console.log('p13 trigger events: exiled, put_into_graveyard, leaves_graveyard, m
   const mk = (name, ev, sub, head) => card(name, { mana_cost: '{2}', types: T(['Enchantment']), abilities: [{ kind: 'triggered', trigger: Object.assign({ event: ev, controller_scope: 'you' }, sub ? { subject: sub } : {}), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: (head || 'Whenever ' + ev) + ', you gain 1 life.' }] });   // (P27: a leaving head is read from its words)
   const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' } }, { qty: 4 });
   const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 10 });
-  const { g, put } = table({ name: 'EV', cards: [mk('Test Exiled', 'exiled', { controller: 'you' }), mk('Test Gy', 'put_into_graveyard', { controller: 'you' }, 'Whenever a card is put into your graveyard from anywhere'), mk('Test Leaves', 'leaves_graveyard'), mk('Test Main', 'main_phase', null, 'At the beginning of your first main phase'), bear, mtn] });
+  const { g, put } = table({ name: 'EV', cards: [mk('Test Exiled', 'exiled', { controller: 'you' }), mk('Test Gy', 'put_into_graveyard', { controller: 'you' }, 'Whenever a card is put into your graveyard from anywhere'), mk('Test Leaves', 'leaves_graveyard', null, 'Whenever one or more cards leave your graveyard'), mk('Test Main', 'main_phase', null, 'At the beginning of your first main phase'), bear, mtn] });
   ['Test Exiled', 'Test Gy', 'Test Leaves', 'Test Main'].forEach(n => put(n));
   const life = () => g.you.life;
   let l0 = life(); const b = put('Test Bear'); g.move(b, 'graveyard'); g.flush();
@@ -3048,7 +3048,7 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   const kd = put(g, 'Test Kindred'); const s0 = g.skips.size; g.audit(kd);
   check('choose a creature type as it enters (op choose): moot, nothing skipped', g.skips.size === s0, [...g.skips.keys()].slice(-3));
   const skipped = (gg, re) => [...gg.skips.values()].some(set => [...set].some(r => re.test(r)));
-  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not modelled \(card_name\)/));
+  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not (?:modelled \(card_name\)|read)/));
   // ── dice and coins ──
   const cone = [{ op: 'roll_die', sides: 20, modes: { choose: 1, options: [
     [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '1—9 | You gain 1 life.' }],

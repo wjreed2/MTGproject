@@ -99,7 +99,7 @@ function unreadBy(e, a, def) {
 }
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
-const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up'];   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
+const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up', 'counter_placed', 'leaves_graveyard', 'becomes_monstrous', 'plotted', 'searches_library', 'commits_crime'];   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
 // P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
 const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
 const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effect ("you may", "up to N", "any number of") uses the part optional
@@ -151,6 +151,9 @@ function partsOf(def) {
     let cr = null; try { cr = require('../engine2/sim/read/restriction').cardRead(r, def); } catch (_) { cr = null; }
     if (cr && cr.unread) out.add('words:restriction:' + ((r && r.kind) || 'other'));
   }
+  // P48: the choices a permanent makes as it enters (read/choose.js def.rdChoose; the data often folds that line into
+  // another ability): the part choose, and words:choose when read/choose.js leaves one unread.
+  { let RCH = null; try { RCH = require('../engine2/sim/read/choose'); } catch (_) { RCH = null; } if (RCH && def) for (const p of RCH.cardParts(def)) out.add(p); }
   if (def && (def.additional || []).length) out.add('cost:additional');
   if (def && (def.alternative || []).length) out.add('cost:alternative');
   // P32: a cost line is not an effect; an additional or alternative cost line read/cost.js leaves unread is never verified

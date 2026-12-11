@@ -1255,7 +1255,9 @@ function makePilot(options) {
   }
 
   function cycleOption(g) {
-    for (const o of g.you.hand) {
+    // P50: every read cycling instance is a hand ability (read/keyword.js cyclingRecords; handAbilityOption uses it). A cycling
+    // keyword whose words are unread is not cycled from its parameter (Edge of Autumn's "Sacrifice a land" was free).
+    for (const o of []) {
       const cyc = o.def.keywords.get('cycling');
       if (!cyc || o.def.handAbilities.length) continue;
       if (!isDead(g, o)) continue;
@@ -2044,16 +2046,46 @@ function makePilot(options) {
      * "Choose a creature type": the type most of our creatures still to come (library, hand) and on the
      * battlefield share, the commander's counting double — usually the deck's tribe.
      */
-    chooseCreatureType(g, obj) {
-      const n = new Map();
-      const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) n.set(s, (n.get(s) || 0) + w); };
+    chooseCreatureType(g, obj, c) {
+      const n = new Map(), not = c && c.not;   // P48: "a creature type other than Wall" (read/choose.js)
+      // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
+      if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
+      if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
+      const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not && (!c || !c.opts || c.opts.includes(s))) n.set(s, (n.get(s) || 0) + w); };
       for (const o of g.you.library) add(o, 1);
       for (const o of g.you.hand) add(o, 1.5);
       for (const o of g.bf) add(o, 1);
       for (const o of g.you.command) add(o, 3);
-      let best = g.chosenType, bv = best ? (n.get(best) || 0) : -1;
+      let best = g.chosenType !== not ? g.chosenType : null, bv = best ? (n.get(best) || 0) : -1;
       for (const [s, v] of n) if (v > bv) { bv = v; best = s; }
-      return best;
+      if (c && c.opts && !c.opts.includes(best)) best = null;
+      return best || (c && c.opts ? c.opts[0] : not === 'human' ? 'elf' : 'human');
+    },
+    /**
+     * P48: "Choose a card name" (read/choose.js rd: nonland, creature, …). A ban (Pithing Needle, Phyrexian Revoker,
+     * Nevermore: the source's printed lock reads the chosen name) names the opponents' best card it would stop: a
+     * permanent with an ability the ban stops, a commander, a card seen in their graveyard; never one of our own. Otherwise
+     * (Demonic Consultation, Tamiyo) the best card still in our library. Always a name that fits the words.
+     */
+    chooseCardName(g, src, rd, ctx) {
+      const CH = require('./read/choose'), fits = o => o && o.def && !o.isToken && CH.nameFits(rd || {}, o.def);
+      const locks = src && src.def ? (require('./read/restriction').rdr(src.def).locks || []) : [];
+      const ban = locks.find(l => l.kind === 'no_activate_named' || l.kind === 'no_cast_named');
+      const opps = g.table ? g.livingOpps().map(p => p.game) : [];
+      const mine = new Set(g.bf.concat(g.you.hand, g.you.command).map(o => o.def.name));
+      const worth = o => (o.isCommander ? 20 : 0) + (o.def.mv || 0) + threat(g, o);
+      if (ban || !(ctx && ctx.spell) || opps.length) {
+        const seen = [];
+        for (const h of opps) for (const o of h.bf.concat(h.you.command, h.you.graveyard, h.you.exile || [])) if (fits(o) && !mine.has(o.def.name)) seen.push(o);
+        const stops = o => !ban || ban.kind === 'no_cast_named' ? true : (o.def.activated || []).concat(o.def.loyaltyAbilities || []).length > 0 || (!ban.nonmana && (o.def.manaAbilities || []).length > 0);
+        const pool = seen.filter(stops);
+        if (ban && pool.length) return pool.sort((a, b) => worth(b) - worth(a))[0].def.name;
+        if (!ban && ctx && ctx.spell) { /* fall through to our library */ } else if (seen.length) return seen.sort((a, b) => worth(b) - worth(a))[0].def.name;
+      }
+      const lib = g.you.library.filter(fits);
+      if (lib.length) return lib.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0].def.name;
+      const any = g.you.library.concat(g.you.graveyard, g.you.hand, g.bf).find(fits);
+      return any ? any.def.name : null;
     },
     // ── alternative casts and attack choices a live table offers the AI seats (engine2/live/driver.js asks these) ──
     /**
@@ -2147,6 +2179,10 @@ function makePilot(options) {
       return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },
     chooseColor(g, obj, ctx) {
+      const not = ctx && ctx.choice && ctx.choice.not;   // P48: "a color other than blue" (read/choose.js)
+      if (not) { const c = this.chooseColor(g, obj, Object.assign({}, ctx, { choice: null })); if (c !== not) return c; const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.you.library.concat(g.you.hand, g.bf)) for (const k of o.def.colors || []) n[k]++; return 'WUBRG'.split('').filter(k => k !== not).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
+      // P48: a choice whose effect harms what has the colour (Sudden Demise: read/choose.js rd.harm): the opponents' most common colour
+      if (ctx && ctx.choice && ctx.choice.harm) { const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c] += 1 + (g.isCreature ? 0 : 0); for (const o of g.bf) if (!o.def.isLand) for (const c of o.def.colors || []) n[c] -= 0.75; const best = 'WUBRG'.split('').sort((a, b) => n[b] - n[a])[0]; if (n[best] > 0) return best; }
       // "Choose a color. Add … of that color equal to your devotion to that color" (Nykthos): the colour that makes the most.
       const am = ctx && ctx.ability && (ctx.ability.effects || []).find(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'choose');
       if (am) { let best = null, bn = -1; for (const c of 'WUBRG') { const k = F.quantity(g, am.n, Object.assign({}, ctx, { chosenColor: c }), 1) || 0; if (k > bn || (k === bn && g.identity.includes(c) && !g.identity.includes(best))) { best = c; bn = k; } } if (best) return best; }

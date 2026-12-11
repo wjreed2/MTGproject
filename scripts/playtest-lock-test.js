@@ -41,6 +41,14 @@ console.log('card lock');
     check('a read discard trigger: trigger:discard only', st('discard', 'Whenever you discard a card, draw a card.') === 'draw,trigger:discard', st('discard', 'Whenever you discard a card, draw a card.'));   // P31d
     check('a read main phase trigger (filed turn_begins): trigger:turn_begins only', st('turn_begins', 'At the beginning of your first main phase, draw a card.') === 'draw,trigger:turn_begins', st('turn_begins', 'At the beginning of your first main phase, draw a card.'));   // P31e
     check('an unread main phase head adds words:trigger:main_phase', st('main_phase', 'Visit — Draw a card.') === 'draw,trigger:main_phase,words:trigger:main_phase', st('main_phase', 'Visit — Draw a card.'));
+    check('a read counter trigger: trigger:counter_placed only', st('counter_placed', 'Whenever one or more +1/+1 counters are put on this creature, draw a card.') === 'draw,trigger:counter_placed');   // P31e
+    check('an unread counter head adds words:trigger:counter_placed', st('counter_placed', 'Whenever a time counter is removed from this card while it\'s exiled, draw a card.') === 'draw,trigger:counter_placed,words:trigger:counter_placed');
+    check('a read leaves-graveyard trigger: trigger:leaves_graveyard only', st('leaves_graveyard', 'Whenever one or more cards leave your graveyard, draw a card.') === 'draw,trigger:leaves_graveyard');   // P31e
+    check('an unread leaves-graveyard head adds words:trigger:leaves_graveyard', st('leaves_graveyard', 'Whenever a Spirit card leaves your graveyard, draw a card.') === 'draw,trigger:leaves_graveyard,words:trigger:leaves_graveyard');
+    check('a read monstrous trigger: trigger:becomes_monstrous only', st('becomes_monstrous', 'When this creature becomes monstrous, draw a card.') === 'draw,trigger:becomes_monstrous');   // P31e
+    check('a read plotted trigger: trigger:plotted only', st('plotted', 'When this card becomes plotted, draw a card.') === 'draw,trigger:plotted');   // P31e
+    check('a read search trigger: trigger:searches_library only', st('searches_library', 'Whenever an opponent searches their library, draw a card.') === 'draw,trigger:searches_library');   // P31e
+    check('a read crime trigger: trigger:commits_crime only', st('commits_crime', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:commits_crime');   // P31e
     check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
     check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }
@@ -153,6 +161,37 @@ console.log('reading check');
   check('soulshift X is words:keyword:soulshift', L.partsOf(odd).has('words:keyword:soulshift'), [...L.partsOf(odd)]);
   check('soulshift 3 is plain keyword:soulshift', !L.partsOf(plain).has('words:keyword:soulshift') && L.partsOf(plain).has('keyword:soulshift'), [...L.partsOf(plain)]);
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
+}
+{
+  console.log('P50: cycling / kicker / flashback / buyback / madness / unearth / foretell wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['cycling', { name: 'Test Edge', keywords: new Map([['cycling', 'Sacrifice a land']]), text: 'Draw a card.\nCycling—Sacrifice a land.', abilities: [] }, { name: 'Test Triome', keywords: new Map([['cycling', '{3}']]), text: 'Cycling {3} ({3}, Discard this card: Draw a card.)', abilities: [] }],
+    ['islandcycling', { name: 'Test Odd Islander', keywords: new Map([['islandcycling', '{X}']]), text: 'Islandcycling—Exile a card from your graveyard.', abilities: [] }, { name: 'Test Islander', keywords: new Map([['islandcycling', '{2}']]), text: 'Islandcycling {2}', abilities: [] }],
+    ['kicker', { name: 'Test Battlemage', keywords: new Map([['kicker', '{1}{U} and/or {B}']]), text: 'Kicker {1}{U} and/or {B}', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
+    ['flashback', { name: 'Test Screech', keywords: new Map([['flashback', null]]), text: 'Draw a card.\nFlashback—Tap three untapped white creatures you control.', abilities: [] }, { name: 'Test Looting', keywords: new Map([['flashback', '{2}{R}']]), text: 'Draw a card.\nFlashback {2}{R}', abilities: [] }],
+    ['foretell', { name: 'Test Starnheim', keywords: new Map([['foretell', '{X}{X}{W}']]), text: 'Draw a card.\nForetell {X}{X}{W}', abilities: [] }, { name: 'Test Bolt', keywords: new Map([['foretell', '{R}']]), text: 'Draw a card.\nForetell {R}', abilities: [] }],
+    ['madness', { name: 'Test Mad', keywords: new Map([['madness', null]]), text: 'Draw a card.\nMadness—Sacrifice X creatures.', abilities: [] }, { name: 'Test Temper', keywords: new Map([['madness', '{R}']]), text: 'Draw a card.\nMadness {R}', abilities: [] }],
+    ['unearth', { name: 'Test Odd Unearth', keywords: new Map([['unearth', '{X}']]), text: 'Unearth {X}', abilities: [] }, { name: 'Test Gatekeeper', keywords: new Map([['unearth', '{R}']]), text: 'Unearth {R}', abilities: [] }],
+    ['buyback', { name: 'Test Odd Buyback', keywords: new Map([['buyback', null]]), text: 'Draw a card.\nBuyback—Exile two cards from your hand.', abilities: [] }, { name: 'Test Whispers', keywords: new Map([['buyback', '{5}']]), text: 'Buyback {5}\nDraw a card.', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${k}: the unread wording is words:keyword:${k}, the plain one is not`, L.partsOf(odd).has('words:keyword:' + k) && !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [[...L.partsOf(odd)], [...L.partsOf(plain)]]);
+    check(`${k}: so only the plain card is verified`, L.cleanState(odd, new Set(['keyword:' + k]), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:' + k]), new Set(), true) === 'verified');
+  }
+}
+{
+  console.log('P51: crew / echo / cumulative upkeep wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Discard a card']]), text: 'Flying\nEcho\u2014Discard a card.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
+    ['cumulative upkeep', { name: 'Test Gorger', keywords: new Map([['cumulative upkeep', 'Sacrifice a creature']]), text: 'Cumulative upkeep\u2014Sacrifice a creature.', abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
+    ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${odd.text.split('\n').pop()} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);
+    check(`${plain.text.split('\n').pop()} is plain keyword:${k}`, !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [...L.partsOf(plain)]);
+  }
 }
 {
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
