@@ -1,6 +1,7 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Sheoldred, Whispering One": { "test": "scripts/sim-part-keyword-p52-test.js", "why": "P52: swampwalk no longer makes it unblockable against any land (the data's umbrella landwalk), so the sparring games block it and its upkeep trigger may not come up; the table plays the opponent's upkeep sacrifice by name." },
     "Oath of Jace": { "test": "scripts/sim-part-mill-test.js", "fixture": "scripts/fixtures/parts/mill.json", "why": "P46: its upkeep scry X (X = planeswalkers you control) is scry 0 with none, which does nothing and triggers nothing (701.22b); the table plays it by name with Arwen out." },
     "Grist, the Hunger Tide": { "test": "scripts/sim-part-mill-test.js", "fixture": "scripts/fixtures/parts/mill.json", "why": "P46: +1 makes an Insect and mills a card; the table plays it by name (mill read by read/mill.js, the 'milled this way' condition by read/branch.js)." },
     "Countryside Crusher": { "test": "scripts/sim-part-mill-test.js", "fixture": "scripts/fixtures/parts/mill.json", "why": "P46: reveal the top card, lands into the graveyard and repeat (read/mill.js repeat_land); the table plays it by name." },
