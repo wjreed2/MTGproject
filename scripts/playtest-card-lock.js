@@ -224,6 +224,57 @@ function sourceGaps(def) {
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';
   if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(noTap))
     out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(noTap).text });
+  for (const u of sourceGapsB(def, mana, parseCost)) out.push(u);   // D10b
+  return out;
+}
+// D10b (DET4, D4c audit: The Great Henge, Interplanar Beacon): Game#sources (a) makes a mana ability's mana and passes over
+// every other effect but damage (its pain): "You gain 2 life", "draw a card" never happen; a modal of add_mana modes and the
+// counter branch ("if it has a luck counter on it, instead add") are its own forms; (b) offers ONE of a permanent's mana
+// abilities per tap (choose: unless every option is one plain mana, the highest net, then less life, then less input; a
+// spend-restricted ability competes with the free ones): an ability that never wins that order on its own card is never used.
+// Both -> words:add_mana. Asked only of def.manaAbilities (the records Game#sources reads; a spell's "Add" is its effect).
+function sourceGapsB(def, mana, parseCost) {
+  const out = [];
+  const recs = def.manaAbilities ? new Set(def.manaAbilities.map(r => r && r.a).filter(Boolean)) : null, live = mana.filter(a => !recs || recs.has(a));
+  let RBr = null; try { RBr = require('../engine2/sim/read/branch'); } catch (_) { RBr = null; }
+  for (const a of live) for (const e of a.effects || []) {
+    if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage') continue;
+    let rm = null; try { rm = RMANA.ability(a); } catch (_) { rm = null; }
+    // read with the ability (a.rdMana): the spend restriction ("Spend this mana only …", "can't be spent to pay generic"), "you
+    // don't lose this mana" (lasts), "If that mana is spent on a creature spell, it gains haste" (grant: Game#cast reads it),
+    // and Nykthos' "Choose a color" (an add_mana read as colours 'choose': Game#sources builds perColour)
+    if (e.op === 'restriction' && rm && (rm.only || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
+    if (e.op === 'branch' && rm && rm.grant && rm.grant.branch === e) continue;
+    if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
+    if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
+    if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;
+    out.push({ part: 'words:add_mana', reason: 'mana ability effect Game#sources passes over (' + e.op + '): ' + a.text }); break;
+  }
+  // (b) a static view of each option Game#sources builds: units, input, life; left out when the order can change in play
+  const opt = a => { const c = a.cost || {}; if (!c.tap) return null;
+    let mc = null; try { mc = c.mana ? parseCost(c.mana) : null; } catch (_) { return null; } if (mc && mc.x) return null;
+    let units = 0, pain = 0;
+    for (const e of a.effects || []) { if (!e) continue;
+      if (e.condition || (e.n && e.n.kind !== 'fixed')) return null;
+      if (e.op === 'damage') { if (e.target && e.target.who === 'you' || /\bto you\b/i.test(e.text || a.text || '')) pain += (e.n && +e.n.value) || 1; continue; }
+      if (e.op === 'modal' && e.modes && (e.modes.options || []).every(o => o.length === 1 && o[0].op === 'add_mana')) { units += 1; continue; }
+      if (e.op !== 'add_mana') continue;
+      const sy = String(e.mana || '').split(/,| or /)[0].match(/\{[WUBRGCS]\}/g);
+      units += sy && sy.length ? sy.length * (e.n && /^\{[WUBRGCS]\}$/.test(String(e.mana).trim()) ? +e.n.value || 1 : 1) : e.n ? +e.n.value || 0 : RMANA.count(e, a.text); }
+    { const W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, wm = /\badd (two|three|four|five|six|seven|eight|nine|ten) mana\b/i.exec(String(a.text || '')); if (wm) units = Math.max(units, W[wm[1].toLowerCase()]); }
+    const input = mc ? (mc.generic || 0) + (mc.pips || []).length : 0;
+    if (!units || units <= input) return null;   // D10 (a)'s
+    let rm = null; try { rm = RMANA.ability(a); } catch (_) { rm = null; }
+    return { a, units, input, life: (+c.life || 0) + pain, pain, simple: units === 1 && !input && !c.other && !c.remove_counter && !(+c.life),
+      only: !!(rm && rm.only), steady: !c.sacrifice && !c.other && !c.remove_counter && !(+c.life) && !a.condition && !/\bActivate only\b/i.test(a.text || '') && a.activation_limit !== 'once_each_turn' };
+  };
+  const os = live.map(opt).filter(Boolean);
+  if (os.length < 2) return out;
+  const free = os.filter(o => !o.only);
+  const beats = (b, o) => { const nb = b.units - b.input, no = o.units - o.input; return nb > no || (nb === no && (b.life < o.life || (b.life === o.life && b.input < o.input))); };
+  const loses = o => { const all = free.includes(o) ? free : free.concat([o]); if (all.every(x => x.simple && x.life === x.pain)) return false;
+    return free.some(b => b !== o && b.steady && (beats(b, o) || (!beats(o, b) && all.indexOf(b) < all.indexOf(o)))); };
+  for (const o of os) if (loses(o)) { out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources never picks (another {T} ability on the card nets as much): ' + o.a.text }); break; }
   return out;
 }
 // D1c (DET3, D4b audit: Sceptre of Eternal Glory): the same questions on a table WITH permanents (lands, creatures, an
