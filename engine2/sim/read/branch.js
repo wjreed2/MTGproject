@@ -466,6 +466,7 @@ const READ_TAIL = [
   // this creature's toughness" (Sharp-Eyed Rookie)
   [/^if that creature'?s power is greater than this creature'?s$/, () => ({ k: 'pt_vs', stats: ['power'] })],
   [/^if (?:that creature|it) has greater power or toughness than (?:this creature|[a-z][a-z' ,-]*)$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
+  [/^if that creature has greater power than this creature$/, () => ({ k: 'pt_vs', stats: ['power'] })],   // T6: Conformer Shuriken (that creature: the tap's target)
   [/^if its power is greater than this creature'?s power or its toughness is greater than this creature'?s toughness$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
   // the object's P/T as it last existed: "if its power was 2 or greater" (Deathknell Berserker), "if its toughness was less
   // than 1" (Massacre Girl), "if that creature had power 2 or less" (Driftgloom Coyote), "if that creature is 1/1" (Sigil Captain)

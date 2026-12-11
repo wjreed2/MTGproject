@@ -558,8 +558,8 @@ const Q_KINDS = new Set(['variable', 'count']);
 const Q_OPS = new Set(['draw', 'discard', 'mill', 'create_token', 'put_counter', 'remove_counter', 'monstrosity', 'add_mana', 'extra_turn', 'exile', 'damage', 'gain_life', 'lose_life', 'drain', 'cost_reduction', 'cost_increase']);
 const RAM = require('../engine2/sim/read/amount');
 // the part reader's own amount fields (its handler counts these itself, before or instead of filter.quantity)
-const Q_FORMS = new Set(['hand', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes']);
-const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX'];
+const Q_FORMS = new Set(['hand', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount']);   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
+const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv'];   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter)
 const Q_OP_FORMS = { exile: new Set(['library']) };   // exile counts with filter.quantity only from the top of a library
 function qtyGaps(def) {
   const out = [];
@@ -587,7 +587,10 @@ function qtyGaps(def) {
       let rda = null; if (q && typeof q === 'object' && Q_KINDS.has(q.kind)) try { rda = RAM.read(q); } catch (_) { rda = null; }
       if (q && typeof q === 'object' && Q_KINDS.has(q.kind) && !q.unread) thr(q, a, e, ops.slice());   // D15
       ops.push(e.op);
-      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
+      // (T6: a move's taking half, "move a counter of each kind not on ~ / one or more counters from …": the put_counter after it
+      // read how many (read/put_counter.js move_to sets e.rdMove.amount on this one; effects.js moves them; no amount, no rdMove)
+      const moveRead = e.op === 'remove_counter' && e.rd && e.rd.form === 'move' && e.rdMove && e.rdMove.amount;
+      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !moveRead && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
         // a count's filter words that name no subtype (filter.matches records "filter: …" only once an object passes the rest)
         const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }

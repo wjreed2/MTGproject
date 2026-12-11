@@ -628,13 +628,14 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent
   if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?opponents? you attacked this turn$/.test(it.noun || '')) v = (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).filter(p => p.game && p.game.attackedByTurn && p.game.attackedByTurn[g.seat] === g.turnSeq).length;
   else if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
+  else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
   else if (it && it.what === 'carry' && it.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
   else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : null;   // "half X", "twice X": X as paid
@@ -680,6 +681,82 @@ function ownAmount(g, r, ctx) {
     if (r.stat === 'power') return o.lastPower != null ? o.lastPower : o.def.basePower || 0;
     return o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0;
   }
+  // T6: a creature an earlier step or the event took, as it last existed (608.2h): the dies event's creature, the last card the
+  // exile before it exiled (none exiled: 0), the permanent the destroy / exile before it took (else its target)
+  // T6: per player (ctx.tpNow), the creature the exile before it took from that player (last known controller, Game#move lki.g)
+  if (r.what === 'stat' && r.of === 'theyExiled') {
+    const tp = ctx && ctx.tpNow, h = tp ? (tp.self ? g : tp.opp && tp.opp.game) : null;
+    if (!h) return null;
+    const o = ((ctx.exiled || ctx.last) || []).find(x => x && x.def && x.lki && x.lki.g === h);
+    if (!o) return 0;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0);
+  }
+  if (r.what === 'stat' && ['died', 'exiledWay', 'thatPerm'].includes(r.of)) {
+    let o = null;
+    if (r.of === 'died') o = ctx && ctx.evt && ctx.evt.obj;
+    else if (r.of === 'exiledWay') { const L = ctx && (ctx.exiledWay || ctx.exiled); if (!L || !L.length) return 0; o = L[L.length - 1]; }
+    else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
+      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+    if (!o || !o.def) return null;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }
+    const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness);
+    return Math.max(0, v || 0);
+  }
+  // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
+  if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
+  // T6: the creature's power minus its base power (Sovereign Okinec Ahau: the repeat's creature, ctx.eachObj)
+  if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
+  // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
+  if (r.what === 'diff' && r.of === 'powerGap') {
+    let t = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(o => o && o.def && o !== src); if (x) { t = x; break; } }
+    if (!t || !src || t.zone !== 'battlefield' || src.zone !== 'battlefield') return 0;
+    return Math.max(0, (t.home || g).chars(t).power - (src.home || g).chars(src).power);
+  }
+  // T6: the total mana value of the spells you cast this turn (Game#cast castLog), "other": not this spell itself
+  if (r.what === 'castMv') return (g.you.castLog || []).filter(c => !(r.other && src && c.obj === src)).reduce((k, c) => k + (c.mv || 0), 0);
+  // T6: the cards the ability exiled still in exile (Dragonhawk's delayed damage: what was played from there is gone), N each
+  if (r.what === 'stillExiled') return ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile').length * r.per;
+  // T6: "Roll two dN and choose one result … that result … the other result" (Reckless Endeavor): rolled once as it resolves
+  // (effects.js rollDiceN: roll triggers, advantage), its controller choosing which is "that result" (pilot.chooseEndeavor)
+  if (r.what === 'endeavor') {
+    if (!ctx || ctx.announcing) return null;
+    let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
+    if (!base.endeavor) {
+      const [a, b] = require('./effects').rollDiceN(g, 2, r.sides, ctx);
+      const first = g.pilot.chooseEndeavor ? g.pilot.chooseEndeavor(g, ctx, a, b) !== false : a >= b;
+      base.endeavor = first ? [a, b] : [b, a];
+      g.note(`    rolled ${a} and ${b}: chose ${base.endeavor[0]}, the other is ${base.endeavor[1]}`);
+    }
+    return base.endeavor[r.which === 'other' ? 1 : 0];
+  }
+  // T6: '2ˣ': X as paid
+  if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
+  // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)
+  if (r.what === 'count' && (r.count === 'tpCards' || r.count === 'attackingThem')) {
+    const p = ctx && ctx.tpNow; if (!p) return null;
+    if (r.count === 'tpCards') { const h = p.self ? g : p.opp && p.opp.game; if (!h) return null; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
+    const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
+    return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
+  }
+  // T6: the Auras its controller controlled on the creature that died, as it last existed (Hateful Eidolon; trigger_leave.js snapshot)
+  if (r.what === 'count' && r.count === 'diedAuras') { const o = ctx && ctx.evt && ctx.evt.obj, v = o && o.lki; return v && v.auraCtl ? v.auraCtl.filter(h => h === g).length : 0; }
+  if (r.what === 'count' && r.count === 'oppsHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length <= r.max).length;
+  // T6: 'the greatest / total power among creatures sacrificed this way' (the sacrifice before it, ctx.sacrificedAll), as they last existed
+  if (r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || '')) {
+    const L = (ctx && (ctx.sacrificedAll || (ctx.sacrificed ? [ctx.sacrificed] : []))) || [];
+    const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower || 0) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0)));
+    return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
+  }
+  // T6: 'the greatest number of <noun> an opponent controls': the most any one living opponent controls
+  if (r.what === 'count' && r.count === 'oppMax') {
+    const hs = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [];
+    let best = 0; for (const h of hs) { const os = phraseObjs(h, r.noun, src); if (!os) return null; best = Math.max(best, os.length); }
+    return best;
+  }
+  // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
+  if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
   if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
@@ -714,6 +791,9 @@ function turnTally(g, r, ctx) {
     return 0;
   };
   if (r.tally === 'oppsLost') return opps.filter(h => h.lostThisTurn() > 0).length;
+  if (r.tally === 'oppsNcDmg') return g.oppNcDamageThisTurn ? g.oppNcDamageThisTurn() : 0;   // T6 (Chandra's Incinerator)
+  if (r.tally === 'oppsDrew') return opps.filter(h => (h.you.drawnThisTurn || 0) >= r.min).length;   // T6 (Smuggler's Share)
+  if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
   if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
@@ -769,6 +849,12 @@ function quantity0(g, n, ctx, dflt) {
     const of = n.of || {};
     // "…for each card in target opponent's hand" (Jeska's Will): the hand of the player chosen as its target (effects
     // handCountKey); none chosen, or no longer a legal target, counts nothing.
+    // T6: "the damage dealt to target opponent this turn" (Knollspine Dragon): that player's (Game#damageOpp hurtN), chosen as a target
+    if (n.target && n.target.who === 'target_opponent' && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) {
+      const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && p.opp && !p.opp.dead && p.opp.game;
+      if (!h || (h.playerHexproof && h.playerHexproof())) return 0;
+      return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0;
+    }
     if (n.target && /^target_(opponent|player)$/.test(n.target.who || '') && of.zone === 'hand' && ctx && ctx.tpPick && ctx.tpPick.has(n)) {
       const p = ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
       if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;

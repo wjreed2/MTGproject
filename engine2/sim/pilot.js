@@ -2563,6 +2563,17 @@ function makePilot(options) {
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
       return [];
     },
+    /** T6: "You may repeat this process any number of times" (Ad Nauseam): once more while there is a card to take and life to spare. */
+    chooseRepeat(g, ctx) { return g.you.library.length > 0 && g.you.life > 12 && g.you.hand.length < 12; },
+    /**
+     * T6: Reckless Endeavor's two d12: true = a is the damage to each creature (b the Treasures), false = the other way. The
+     * creatures each order kills (the opponents' worth 3 each, yours -3 each, by power + toughness when it is close) plus the Treasures.
+     */
+    chooseEndeavor(g, ctx, a, b) {
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o)).map(o => [h, o]));
+      const worth = (d, k) => all.reduce((s, [h, o]) => { const ch = h.chars(o); if (ch.toughness - (o.damage || 0) > d || h.hasKw(o, 'indestructible')) return s; return s + (h === g ? -1 : 1) * (3 + (ch.power + ch.toughness) / 10); }, 0) + k;
+      return worth(a, b) >= worth(b, a);
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       if (why === 'braids_answer') return cands.find(o => o.isToken) || null;

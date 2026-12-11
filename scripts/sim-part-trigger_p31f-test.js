@@ -85,7 +85,8 @@ for (const name of ['Nesting Dovehawk', 'Securitron Squadron', 'Leonardo, the Ba
   const recs = S.def.triggers.filter(r => r.a.trigger.event === 'token_created');
   hook = null; const by = []; const rt = Game.prototype._triggerCtx; Game.prototype._triggerCtx = function (q) { const c = rt.call(this, q); if (c && q.src === S) by.push(q.rec.a.trigger.rdTok.whose); return c; };
   alarm(P.o); settle(P.t);
-  check('Kambal: an opponent makes two tokens -> its "your opponents" trigger once', by.filter(x => x === 'opp').length === 1 && !by.includes('you'), by);
+  // (T6: the "your opponents" trigger now makes its two tapped copies: tokens you control entering, so the "you control" one too, once)
+  check('Kambal: an opponent makes two tokens -> its "your opponents" trigger once (and its copies set off the "you control" one once)', by.filter(x => x === 'opp').length === 1 && by.filter(x => x === 'you').length === 1, by);
   by.length = 0; alarm(P.g); settle(P.t);
   check('Kambal: you make two tokens -> its "you control" trigger once', by.filter(x => x === 'you').length === 1, by);
   Game.prototype._triggerCtx = rt; }

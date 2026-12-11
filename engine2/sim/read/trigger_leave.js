@@ -237,7 +237,8 @@ function snapshot(g, o, F) {
     faceDown: !!o.faceDown, commander: !!o.isCommander, attacking: !!o.attacking, blocking: !!o.blocking, tapped: !!o.tapped, mv: d.mv || 0,
     hurtKey: o.hurtKey, hurtBy: o.hurtBy ? o.hurtBy.slice() : null,
     ...(() => { const on = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => x.attachedTo === o).map(x => [h, x]));
-      return { equipped: on.some(([, x]) => x.def.isEquipment), enchanted: on.some(([, x]) => x.def.isAura), ownAura: on.some(([h, x]) => x.def.isAura && h === (o.home || g)) }; })(),
+      return { equipped: on.some(([, x]) => x.def.isEquipment), enchanted: on.some(([, x]) => x.def.isAura), ownAura: on.some(([h, x]) => x.def.isAura && h === (o.home || g)),
+        auraCtl: on.filter(([, x]) => x.def.isAura).map(([h]) => h) }; })(),   // T6: each Aura's controller (Hateful Eidolon)
   };
 }
 /** What the object was: its battlefield last known information, or (a card that never was there) the card itself. */
