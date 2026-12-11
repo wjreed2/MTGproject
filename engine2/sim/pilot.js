@@ -2179,7 +2179,7 @@ function makePilot(options) {
       }
       let best = null;
       for (const c of 'WUBRG') if (n[c] > 0 && !avoid.has(c) && (!best || n[c] > n[best])) best = c;
-      return best || g.identity.find(c => !avoid.has(c)) || [...'WUBRG'].find(c => !avoid.has(c)) || 'W';
+      return best || [...(g.identity || '')].find(c => !avoid.has(c)) || [...'WUBRG'].find(c => !avoid.has(c)) || 'W';
     },
     chooseFlip(g, cands) {
       const v = o => { const d = o.faceDown.def; return (d.isCreature ? 20 + (d.basePower || 0) + (d.baseToughness || 0) : 0) + (flipValue(d) ? 8 : 0) + d.mv; };
