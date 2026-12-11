@@ -2779,6 +2779,508 @@
      }
     }
    ]
+  },
+  {
+   "card": "Bloodsoaked Insight // Sanguine Morass",
+   "variation": "opponent's library: until the end of your next turn, mana of any type (rider)",
+   "seats": 3,
+   "text": "Target opponent exiles the top three cards of their library. Until the end of your next turn, you may play those cards. If you cast a spell this way, mana of any type can be spent to cast it.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel",
+      "op:Hill Giant",
+      "op:Command Tower"
+     ]
+    },
+    {
+     "cast": "me:Bloodsoaked Insight",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile",
+      "op:Hill Giant": "exile",
+      "op:Command Tower": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "playable": {
+      "op2:Grizzly Bears": null
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true,
+      "op:Command Tower@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "G",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@op": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "play": "op:Command Tower",
+     "by": "me"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel",
+     "Hill Giant",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Elder Brain",
+   "variation": "that player's hand: for as long as they remain exiled, mana of any colour",
+   "seats": 3,
+   "text": "Whenever this creature attacks a player, exile all cards from that player's hand, then they draw that many cards. You may play lands and cast spells from among the exiled cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+   "steps": [
+    {
+     "put": "me:Elder Brain"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Elder Brain",
+     "event": "attacks",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "colour": "U",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Moonstone, Harsh Mistress",
+   "variation": "graveyard to exile: if you do, until the end of your next turn",
+   "text": "Whenever you discard a card, you may exile that card from your graveyard. If you do, until the end of your next turn, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Moonstone, Harsh Mistress"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Moonstone, Harsh Mistress",
+     "event": "discard",
+     "evtObj": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonstone, Harsh Mistress",
+   "variation": "if you do: declined, nothing to play",
+   "text": "Whenever you discard a card, you may exile that card from your graveyard. If you do, until the end of your next turn, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Moonstone, Harsh Mistress"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Moonstone, Harsh Mistress",
+     "event": "discard",
+     "evtObj": "me:Hill Giant",
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Hope's Beacon",
+   "variation": "exile: one instant or sorcery from among them, until the end of your next turn",
+   "text": "+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.",
+   "steps": [
+    {
+     "put": "me:Chandra, Hope's Beacon"
+    },
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Hope's Beacon",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Divination": "exile",
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Divination": true,
+      "me:Opt": true,
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Opt": false,
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Hope's Beacon",
+   "variation": "the person: only instants and sorceries offered",
+   "human": "me",
+   "text": "+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.",
+   "steps": [
+    {
+     "put": "me:Chandra, Hope's Beacon"
+    },
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Hope's Beacon",
+     "loyalty": 1
+    },
+    {
+     "options": {
+      "me:Divination": true,
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "King Narfi's Betrayal",
+   "variation": "exiled with this Saga from an opponent's graveyard: this turn, mana of any colour",
+   "seats": 3,
+   "text": "II, III — Until end of turn, you may cast spells from among cards exiled with this Saga, and you may spend mana as though it were mana of any color to cast those spells.",
+   "steps": [
+    {
+     "put": "me:King Narfi's Betrayal"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:King Narfi's Betrayal"
+     }
+    },
+    {
+     "lore": "me:King Narfi's Betrayal"
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "colour": "U",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Valgavoth, Terror Eater",
+   "variation": "exiled with it: during your turn, life rather than mana",
+   "seats": 3,
+   "text": "During your turn, you may play cards exiled with Valgavoth. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "steps": [
+    {
+     "put": "me:Valgavoth, Terror Eater"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Valgavoth, Terror Eater",
+      "op:Command Tower": "me:Valgavoth, Terror Eater"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true,
+      "op:Command Tower@me": true
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "pool": 0
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "lifeIs": {
+      "me": 36
+     }
+    },
+    {
+     "play": "op:Command Tower",
+     "by": "me"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Valgavoth, Terror Eater",
+   "variation": "not on an opponent's turn; not with too little life; ends when it leaves",
+   "seats": 3,
+   "text": "During your turn, you may play cards exiled with Valgavoth. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "steps": [
+    {
+     "put": "me:Valgavoth, Terror Eater"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Valgavoth, Terror Eater"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "life": {
+      "me": 3
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "life": {
+      "me": 40
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "leave": "me:Valgavoth, Terror Eater"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }

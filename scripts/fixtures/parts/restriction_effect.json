@@ -101,6 +101,24 @@
   {"v": "cant_be_blocked_combat", "card": "Yuan Shao's Infantry", "how": "unblk", "src": "attack", "blk": ["Craw Wurm"], "can": [false], "note": "attacks alone"},
   {"v": "landwalk_restated", "card": "Mire Boa", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "lands": ["Swamp"], "can": [false], "note": "swampwalk, defender has a Swamp"},
   {"v": "landwalk_restated", "card": "Mire Boa", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "can": [true], "note": "swampwalk, no Swamp"},
-  {"v": "landwalk_restated", "card": "Righteous Avengers", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "lands": ["Plains"], "can": [false], "note": "plainswalk"}
- ]
+  {"v": "landwalk_restated", "card": "Righteous Avengers", "how": "unblk", "src": "static", "blk": ["Craw Wurm"], "lands": ["Plains"], "can": [false], "note": "plainswalk"},
+  {"v": "defender_ok static", "card": "Arcades, the Strategist", "on": "Wall of Omens", "src": "static", "kw": "defender_ok", "ok": true, "how": "permit"},
+  {"v": "by_toughness static", "card": "Arcades, the Strategist", "on": "Wall of Omens", "src": "static", "kw": "by_toughness", "ok": true, "how": "permit"},
+  {"v": "by_toughness static", "card": "Arcades, the Strategist", "on": "Hill Giant", "src": "static", "kw": "by_toughness", "ok": false, "note": "no defender", "how": "permit"},
+  {"v": "defender_ok static", "card": "Rolling Stones", "on": "Wall of Roots", "src": "static", "kw": "defender_ok", "ok": true, "all": true, "note": "every Wall, any controller", "how": "permit"},
+  {"v": "defender_ok static condition", "card": "Demon Wall", "on": "Demon Wall", "src": "counter", "kw": "defender_ok", "ok": true, "how": "permit"},
+  {"v": "defender_ok static condition", "card": "Demon Wall", "on": "Demon Wall", "src": "counter", "kw": "defender_ok", "ok": false, "note": "no counter", "how": "permit"},
+  {"v": "defender_ok this turn", "card": "Hightide Hermit", "on": "Hightide Hermit", "src": "act", "kw": "defender_ok", "ok": true, "energy": 2, "how": "permit"},
+  {"v": "defender_ok this turn", "card": "Assault Formation", "on": "Wall of Omens", "src": "act", "aim": true, "kw": "defender_ok", "ok": true, "how": "permit"},
+  {"v": "defender_ok this turn", "card": "Wakestone Gargoyle", "on": "Wall of Omens", "src": "act", "kw": "defender_ok", "ok": true, "how": "permit"},
+  {"v": "by_toughness static", "card": "Bedrock Tortoise", "on": "Wall of Omens", "src": "static", "kw": "by_toughness", "ok": true, "how": "permit"},
+  {"v": "by_toughness static", "card": "Bedrock Tortoise", "on": "Hill Giant", "src": "static", "kw": "by_toughness", "ok": false, "note": "power not less than toughness", "how": "permit"},
+  {"v": "by_toughness aura", "card": "Gauntlets of Light", "on": "Hill Giant", "src": "aura", "kw": "by_toughness", "ok": true, "how": "permit"},
+  {"v": "by_toughness aura", "card": "Treefolk Umbra", "on": "Hill Giant", "src": "aura", "kw": "by_toughness", "ok": true, "how": "permit"},
+  {"v": "blim max_n other", "card": "Familiar Ground", "att": "Hill Giant", "src": "static", "how": "maxn"},
+  {"v": "blim max_n other", "card": "Ironhoof Ox", "src": "self", "how": "maxn"},
+  {"v": "blim max_n other", "card": "Safewright Cavalry", "src": "self", "how": "maxn"},
+  {"v": "blim max_n other", "card": "Alpha Authority", "att": "Hill Giant", "src": "aura", "how": "maxn"},
+  {"v": "blim max_n other", "card": "Rope", "att": "Hill Giant", "src": "equip", "how": "maxn"}
+]
 }

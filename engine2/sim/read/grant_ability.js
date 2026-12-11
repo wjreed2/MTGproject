@@ -392,7 +392,9 @@ function formOf(a, e, def) {
   // permanent the group names, while the grant lasts (Game#manaRecs)
   if (gr && sub.length && sub.every(x => x.op === 'add_mana') && hostIs === 'each' && until !== 'permanent') {
     const ab = abilityOf(gr, sub, text, 'mana');
-    if (ab && ab.cost && Object.keys(ab.cost).length) return { form: 'mana_group', a: ab, until };
+    // (not a sacrifice cost: Game#sources merges a land's one-mana options into one tap, so "Sacrifice this land: Add {B}"
+    // (Rain of Filth) would be paid by tapping; left unread, read/words_only.js D2)
+    if (ab && ab.cost && Object.keys(ab.cost).length && !ab.cost.sacrifice && !/\bsacrifice\b/i.test(text)) return { form: 'mana_group', a: ab, until };
   }
   // ('Until end of turn, creatures you control gain "{T}: This creature deals 1 damage to any target."', Lightning Volley:
   // each permanent the group names as it resolves, hostIs 'each')

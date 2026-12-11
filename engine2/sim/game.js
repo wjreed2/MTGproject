@@ -1794,15 +1794,21 @@ class Game {
     if (o.zone !== 'exile') return false;
     // a standing permission: "you may play [lands and cast spells from among] cards exiled with this creature" (Valgavoth,
     // Nightveil Specter, Rogue Class): only while that permanent is on the battlefield (rules().castFrom, read/play_from_zone.js)
-    if (o.exiledWith) for (const k of this.rules().castFrom) {
-      if (k.zone !== 'exile_with' || o.exiledWith !== k.src || k.src.zone !== 'battlefield') continue;
+    const xw = o.exiledWith || o.viaExiledWith;
+    if (xw) for (const k of this.rules().castFrom) {
+      if (k.zone !== 'exile_with' || xw !== k.src || k.src.zone !== 'battlefield') continue;
+      if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') continue;   // a stand-in whose card left exile
       if (k.yourTurn && this.table && this.table.active !== this) continue;
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.anyMana) o.anyMana = true;
+      // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
+      if (k.life && !o.def.isLand && this.you.life < (o.def.mv || 0)) continue;
+      o.playLife = !!k.life && !o.def.isLand;
       return true;
     }
     if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
+    if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
@@ -4363,7 +4369,7 @@ class Game {
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni') && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
-    if (mode === 'exile' && obj.playFree) base = parseCost('');                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
+    if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
     if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);   // 903.8: per commander
@@ -5204,6 +5210,7 @@ class Game {
       }
       this.casting = { obj, ctx: pre };
     }
+    if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
@@ -6065,6 +6072,21 @@ class Game {
     const n = this.newObj(card.frontDef || card.def, 'gone');
     n.stolen = { from: h, card, held: true }; n.zone = 'exile'; this.you.exile.push(n);
     return n;
+  }
+  /**
+   * P15c: cards in another player's exile that this player may play because they were exiled with one of this player's
+   * permanents ("you may play cards exiled with Valgavoth", Nightveil Specter): each gets one stand-in in this player's exile
+   * (Game#borrow), which carries the mark so Game#exilePlayable reads the standing permission. Call before looking at exile.
+   */
+  syncExiledWith() {
+    if (!this.table) return;
+    const ks = this.rules().castFrom.filter(k => k.zone === 'exile_with');
+    if (!ks.length) return;
+    for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
+      if (!c.exiledWith || !ks.some(k => k.src === c.exiledWith)) continue;
+      if (this.you.exile.some(x => x.stolen && x.stolen.card === c)) continue;
+      const n = this.borrow(h, c, 'quiet'); if (n) n.viaExiledWith = c.exiledWith;   // not exiledWith: "cards exiled with it" effects find the real card
+    }
   }
   /** Standing permissions to cast from the graveyard or the top of the library (Muldrotha, Conspicuous Snoop, Bolas's Citadel, Squee). */
   castFromOptions() {
