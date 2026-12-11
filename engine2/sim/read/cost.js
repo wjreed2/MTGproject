@@ -434,8 +434,9 @@ function readReduction(e, a, def) {
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   // "Activated abilities of creatures [you control] cost {2} less to activate. This effect can't reduce the mana in that cost
   // to less than one mana." (Training Grounds, Heartstone): Game#groupAbilityCut, on each activation of such an ability
-  { const g2 = /^activated abilities of creatures( you control)? cost \{(\d+)\} less to activate\.?(?: this effect can'?t reduce the mana in that cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
-    if (g2 && /less than one mana/i.test(at || text)) return { scope: 'ability', by: 'group', types: ['creature'], mine: !!g2[1], n: +g2[2], floor: 1 }; }
+  // (Forensic Gadgeteer: artifacts, the same floor; Blossoming Tortoise: lands, no floor — the generic mana may go to {0})
+  { const g2 = /^activated abilities of (creatures|artifacts|lands)( you control)? cost \{(\d+)\} less to activate\.?(?: this effect can'?t reduce the mana in that cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (g2) return { scope: 'ability', by: 'group', types: [g2[1].toLowerCase().replace(/s$/, '')], mine: !!g2[2], n: +g2[3], floor: /less than one mana/i.test(at || text) ? 1 : 0 }; }
   if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));

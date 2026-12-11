@@ -621,6 +621,31 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     for (const o of g.bf) if (o.def.isLand) o.tapped = true; g.dirty();
     check('…and an opponent\'s Heartstone ({1} more off): still {1}, never below one mana: not with no untapped land', !g.activatable(ww, rec()), 'activatable for nothing');
   }
+  console.log('…of a group of artifacts (never below one mana) and of lands (no floor)');
+  {   // Forensic Gadgeteer: artifacts you control, {1} less, never below one mana
+    const { g, op, putIn, lands } = pod(['Forensic Gadgeteer', "Wayfarer's Bauble", 'Mind Stone'], ['Forensic Gadgeteer']);
+    lands(g, 'Plains', 1);
+    const wb = putIn(g, "Wayfarer's Bauble"), ms = putIn(g, 'Mind Stone'); ms.tapped = true; g.dirty();   // (its own {C} would pay)
+    const rb = () => wb.def.activated[0], rm = () => ms.def.activated.find(r => /draw/i.test(r.a.text || ''));
+    check("Wayfarer's Bauble's {2} ability: not with one land", !g.activatable(wb, rb()), 'activatable');
+    putIn(op, 'Forensic Gadgeteer'); op.dirty(); g.dirty();
+    check("…an opponent's Forensic Gadgeteer cuts nothing for it", !g.activatable(wb, rb()), 'activatable');
+    putIn(g, 'Forensic Gadgeteer'); g.dirty();
+    check("…its controller's Forensic Gadgeteer ({1} less): {1}, activatable with one land", !!g.activatable(wb, rb()), sk(g));
+    for (const o of g.bf) if (o.def.isLand) o.tapped = true; g.dirty();
+    for (const o of g.bf) if (o.def.name === 'Mind Stone') o.tapped = false;
+    check("…Mind Stone's {1}, {T}, sacrifice: still {1}, never below one mana: not with no untapped land", !g.activatable(ms, rm()), 'activatable for nothing');
+  }
+  {   // Blossoming Tortoise: lands you control, {1} less, no floor
+    const { g, putIn, lands } = pod(['Blossoming Tortoise', 'Mutavault'], []);
+    const mv = putIn(g, 'Mutavault'); g.dirty();
+    const rec = () => mv.def.activated.find(r => /\{1\}/.test(r.a.text || '') && !/add/i.test(r.a.text || ''));
+    mv.tapped = true; g.dirty();
+    check("Mutavault's {1} ability: not with no untapped mana", !g.activatable(mv, rec()), 'activatable');
+    putIn(g, 'Blossoming Tortoise'); g.dirty();
+    check('…with Blossoming Tortoise ({1} less, no floor): {0}, activatable with nothing', !!g.activatable(mv, rec()), sk(g));
+    void lands;
+  }
   // ── "Whenever this creature attacks, the next spell you cast this turn costs {1} less" (read/cost.js scope 'turn') ────
   console.log('a cut for the rest of the turn, made by a trigger: the next spell, used up as it is cast');
   {
