@@ -4344,6 +4344,93 @@
      }
     }
    ]
+  },
+  {
+   "card": "Aetherflux Conduit",
+   "variation": "cast any number of spells from your hand free",
+   "text": "{T}, Pay fifty {E}: Draw seven cards. You may cast any number of spells from your hand without paying their mana costs.",
+   "steps": [
+    {
+     "put": "me:Aetherflux Conduit"
+    },
+    {
+     "energy": {
+      "me": 50
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Aetherflux Conduit",
+     "k": 0,
+     "pool": 0
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oskar, Rubbish Reclaimer",
+   "variation": "the discarded card: cast now from the graveyard, for its cost",
+   "text": "Whenever you discard a nonland card, you may cast it from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Oskar, Rubbish Reclaimer"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "graveyard": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "fire": "me:Oskar, Rubbish Reclaimer",
+     "evtObj": "me:Sol Ring",
+     "event": "discard"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oskar, Rubbish Reclaimer",
+   "variation": "no mana: it stays in the graveyard",
+   "text": "Whenever you discard a nonland card, you may cast it from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Oskar, Rubbish Reclaimer"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Oskar, Rubbish Reclaimer",
+     "evtObj": "me:Hill Giant",
+     "event": "discard"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
   }
  ]
 }
