@@ -3512,10 +3512,12 @@ class Game {
     // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
     const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
     for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
-      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : null;
+      // (or filed as a granted ability: read/grant_ability.js st 'cast_flash', spellTypes any of several words)
+      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : e.op === 'grant_ability' && e.rd && !e.rd.unread && e.rd.st && e.rd.st.kind === 'cast_flash' ? e.rd.st : null;
       if (!rd || !(mine || rd.anyPlayer) || !this.active(o, r)) continue;
-      const w = rd.spellType;
-      if (w && !(w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : def.types.has(w) || (def.subLc || []).includes(w))) continue;
+      const fit = w => (w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
+      const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
+      if (ws && !ws.some(fit)) continue;
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
       if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
       return true;

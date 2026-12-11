@@ -231,6 +231,10 @@ function staticOf(a, e, def) {
   // standing combat permissions, as keyword flags on what has them (Game#continuous): "Enchanted creature can block any
   // number of creatures" (Entangler), "Enchanted Wall can attack as though it didn't have defender" (Animate Wall)
   { const ks = !e.condition && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks }; }
+  // "You may cast [artifact / Aura and Equipment / historic / colorless] spells as though they had flash" (Leyline of
+  // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
+  // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)
+  { const cf = castFlashOf(lc(a.text) || lc(e.text)); if (cf) return cf; }
   if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
@@ -281,6 +285,18 @@ function staticOf(a, e, def) {
   return null;
 }
 
+const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
+let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
+/** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */
+function castFlashOf(t) {
+  t = String(t || '').trim().replace(/\.$/, '');
+  let m = /^(any player|you) may cast (?:([a-z]+(?: and [a-z]+)*) )?spells as though they had flash$/.exec(t), first = false;
+  if (!m) { m = /^the first ([a-z]+) spell you cast each turn costs \{\d+\} less to cast and can be cast as though it had flash$/.exec(t); if (m) { m = [m[0], 'you', m[1]]; first = true; } }
+  if (!m) return null;
+  const ws = m[2] ? m[2].split(' and ').map(w => (FLASH_TYPES.has(w) ? w : w.replace(/s$/, ''))) : null;
+  if (ws && !ws.every(w => FLASH_TYPES.has(w) || SUBS().has(w))) return null;
+  return { kind: 'cast_flash', spellTypes: ws, anyPlayer: m[1] === 'any player', firstEachTurn: first };
+}
 /** The combat-permission flags these words give, each clause read; null when any clause is something else. */
 function combatKws(text) {
   const t = lc(text).trim().replace(/\.$/, '').replace(/^(that|this|target) creature /, '').replace(/^it /, '');
@@ -290,8 +306,8 @@ function combatKws(text) {
     let m;
     if (/^can attack (this turn )?as though it didn'?t have defender$/.test(c)) out.push('defender_ok');
     else if (/^assigns combat damage equal to its toughness rather than its power( this turn)?$/.test(c)) out.push('by_toughness');
-    else if (/^can block any number of creatures( this turn)?$/.test(c)) out.push('block_any');
-    else if ((m = /^can block (?:up to )?(an|one|two|three) additional creatures?( this turn)?$/.exec(c))) out.push('extra_block:' + ({ an: 1, one: 1, two: 2, three: 3 })[m[1]]);
+    else if (/^can block any number of creatures( this turn| each combat)?$/.test(c)) out.push('block_any');
+    else if ((m = /^can block (?:up to )?(an|one|two|three) additional creatures?( this turn| each combat)?$/.exec(c))) out.push('extra_block:' + ({ an: 1, one: 1, two: 2, three: 3 })[m[1]]);
     else return null;
   }
   return out;
