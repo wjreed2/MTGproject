@@ -171,6 +171,7 @@ function useGaps(def) {
   const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
   for (const a of def.abilities) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
+    if (require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // T4: a keyword's own data copy (never run: Restoration Seminar's 'Paradigm' static)
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     // A "this way" condition with a step before it in the same list is answered only from that step's record (effects.js

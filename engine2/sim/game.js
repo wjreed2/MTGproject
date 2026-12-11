@@ -5952,7 +5952,7 @@ class Game {
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
       // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
       const paradigm = d.keywords.has('paradigm') && !fizzled;
-      if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
+      if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, def: d, from: this.turnSeq }); }
       // Cipher (702.99a): "Then you may exile this spell card encoded on a creature you control" — as it resolves, after
       // its effects; only the card itself (a copy is not a card). The creature: pilot.chooseCipherHost (the person is asked).
       if (d.cipher && !fizzled && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && !this.over) {
@@ -6036,6 +6036,19 @@ class Game {
     const want = this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0;
     if (!want) { this.note(`    ${card.def.name}: the copy is not cast (${why})`); return false; }
     this.note(`    casts a copy of ${card.def.name} (${why})`);
+    this.cast(cp, info);
+    return true;
+  }
+  /** Paradigm (702.192a): a copy of the spell as it resolved, made in exile, cast without paying its mana cost if the player wants. */
+  castParadigm(p) {
+    if (this.over) return false;
+    const cp = this.newObj(copyFace(p.def || p.obj.def), 'exile');
+    cp.isCopy = false; cp.castCopy = true; cp.copyOf = p.obj;
+    const info = this.castable(cp, 'free');
+    if (!info) { this._remove(cp); cp.zone = 'gone'; this.note(`    ${cp.def.name}: the paradigm copy cannot be cast`); return false; }
+    const want = this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0;
+    if (!want) { this._remove(cp); cp.zone = 'gone'; this.note(`    ${cp.def.name}: the paradigm copy is not cast`); return false; }
+    this.note(`    casts a copy of ${cp.def.name} (paradigm)`);
     this.cast(cp, info);
     return true;
   }
@@ -7671,13 +7684,14 @@ class Game {
     this.radStep();
     this._mainNth = 1; this.emit('precombat_main'); this.flush();
     for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
+    // Paradigm (702.192a, T4): a delayed trigger at the beginning of each of your precombat main phases after the first time a
+    // spell with that name resolved: create a copy of it in exile; you may CAST the copy without paying its mana cost (a spell
+    // on the stack: targets chosen as it is cast, can be countered, "whenever you cast" hears it; Game#castParadigm).
     if (this.paradigms) for (const [name, p] of this.paradigms) {
       if (p.from === this.turnSeq || this.over) continue;
-      this.note(`cast a copy of ${name} (paradigm)`);
-      this.emit('cast_spell', { obj: p.obj }); this.flush();
-      for (const rec of p.obj.def.statics) effects.run(this, rec.a.effects, { src: p.obj, spell: true, x: 0 });
-      this.flush();
+      this.queueDelayed(p.obj, `Paradigm (${name}): at the beginning of your precombat main phase, create a copy of ${name} in exile; you may cast it without paying its mana cost`, { run: () => this.castParadigm(p) });
     }
+    if (this.paradigms) this.flush();
     this.pilot.mainPhase(this); this.flush();
     if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
     if (this.skipNext && this.skipNext.all_combat > 0) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
