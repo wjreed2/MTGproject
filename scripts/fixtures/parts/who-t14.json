@@ -1,6 +1,6 @@
 {
  "part": "who (t14 reading-flag rows)",
- "note": "T14, 11 Dec: three-seat rows behind two narrowings of the reading check's target_invented (scripts/playtest-reading-check.js eventFollow, giveChosen). 'That player' said once and then 'it' / 'their': the damaged player (op2, with hexproof from Leyline of Sanctity: no target) loses the cards, op nothing. 'An opponent gains control of it': the controller chooses the opponent as it resolves (the person is asked; the AI picks); not a target. Runner: scripts/sim-part-reflexive-test.js. 'The exiled card's owner creates': the owner of the card exiled with Skyclave Apparition gets the token (read/create_token.js exiled_owner). A granted ability's verb inside quotes (Harmonic Sliver, Necrotic Sliver): the granted ability destroys the target it names. Damage replacements filed with a target_opponent (Fiendish Duo, Twinflame Tyrant, Ojer Axonil): the amount changes only for the players the words name; nothing is targeted.",
+ "note": "T14, 11 Dec: three-seat rows behind two narrowings of the reading check's target_invented (scripts/playtest-reading-check.js eventFollow, giveChosen). 'That player' said once and then 'it' / 'their': the damaged player (op2, with hexproof from Leyline of Sanctity: no target) loses the cards, op nothing. 'An opponent gains control of it': the controller chooses the opponent as it resolves (the person is asked; the AI picks); not a target. Runner: scripts/sim-part-reflexive-test.js. 'The exiled card's owner creates': the owner of the card exiled with Skyclave Apparition gets the token (read/create_token.js exiled_owner). A granted ability's verb inside quotes (Harmonic Sliver, Necrotic Sliver): the granted ability destroys the target it names. Damage replacements filed with a target_opponent (Fiendish Duo, Twinflame Tyrant, Ojer Axonil): the amount changes only for the players the words name; nothing is targeted. 'One or more ... cards are put into your graveyard from anywhere', once each turn (Crawling Infestation, Crawling Sensation): the first card fires it, no more that turn; yours only; Infestation only on your turn.",
  "rows": [
   {
    "card": "Thief of Sanity",
@@ -907,6 +907,156 @@
    "expect": {
     "pt": {
      "me:Sol Ring": "4/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crawling Infestation",
+   "variation": "one or more creature cards put into your graveyard from anywhere during your turn, once each turn",
+   "decks": {
+    "me": [
+     "Crawling Infestation",
+     "Hill Giant",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Crawling Infestation"
+   ],
+   "do": [
+    {
+     "toGy": "me:Hill Giant",
+     "active": "op"
+    },
+    {
+     "toGy": "op:Hill Giant",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Llanowar Elves",
+     "active": "me"
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 2,
+     "op:battlefield": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crawling Infestation",
+   "variation": "one or more creature cards put into your graveyard from anywhere during your turn, once each turn",
+   "decks": {
+    "me": [
+     "Crawling Infestation",
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Crawling Infestation"
+   ],
+   "do": [
+    {
+     "toGy": "me:Hill Giant",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Llanowar Elves",
+     "active": "me"
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crawling Sensation",
+   "variation": "one or more land cards put into your graveyard from anywhere for the first time each turn",
+   "decks": {
+    "me": [
+     "Crawling Sensation"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Crawling Sensation"
+   ],
+   "do": [
+    {
+     "toGy": "op:Forest",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Forest",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Island",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Swamp",
+     "active": "op",
+     "newTurn": 2
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 3,
+     "op:battlefield": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sand Scout",
+   "variation": "one or more land cards put into your graveyard from anywhere, once each turn",
+   "decks": {
+    "me": [
+     "Sand Scout"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sand Scout"
+   ],
+   "do": [
+    {
+     "toGy": "op:Forest",
+     "active": "op"
+    },
+    {
+     "toGy": "me:Forest",
+     "active": "op"
+    },
+    {
+     "toGy": "me:Island",
+     "active": "op"
+    },
+    {
+     "toGy": "me:Swamp",
+     "active": "me",
+     "newTurn": 2
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 3,
+     "op:battlefield": 0
     },
     "skips": 0
    }

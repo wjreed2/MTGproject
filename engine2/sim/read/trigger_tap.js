@@ -109,6 +109,13 @@ function read(rec, def) {
   // an intervening "if" (603.4) stays the trigger's condition: Game#_triggerCtx / _resolveTrigger check it on trigger and resolution
   if (!rd.unread && tr.condition && tr.condition.text && /^if\b/.test(lc(tr.condition.text).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(tr.condition.text);
   if (!rd.unread && tr.condition && tr.condition.text && !/^if\b/.test(lc(tr.condition.text).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(tr.condition.text); }
+  // T14: a mana-adding "tapped for mana" trigger is a triggered mana ability (605.1b) that cards.js reads as the source's
+  // manaBonus (read/add_mana.js bonusHead + bonus: which permanent, whose, monarch, {C}, the chosen colour) and Game#sources
+  // applies as the mana is made, never through the stack: read when that reading reads it whole (hear nothing here)
+  if (tr.event === 'tapped_for_mana') {
+    const RM = require('./add_mana');
+    if (RM.addsMana(rec.a.text) && RM.bonusHead(rec.a.text) && RM.bonus(def || {}, rec.a)) { const k = rd.key; for (const x of Object.keys(rd)) delete rd[x]; Object.assign(rd, { ev: 'tapped_for_mana', hear: [], manaRule: true }); }
+  }
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, 'rdTap', { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;
