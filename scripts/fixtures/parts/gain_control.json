@@ -2370,6 +2370,257 @@
     }
    ],
    "tag": "p25b"
+  },
+  {
+   "card": "Assault Suit",
+   "variation": "give: that player gains control of equipped creature until end of turn (three seats: the opponent whose upkeep it is, not the other)",
+   "text": "At the beginning of each opponent's upkeep, you may have that player gain control of equipped creature until end of turn. If you do, untap it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "me:Assault Suit",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Assault Suit",
+     "opp": "op2",
+     "controller": "opp"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:op2": "ctl:me:Hill Giant:op2",
+      "tapped:me:Hill Giant:0": "tapped:me:Hill Giant:0",
+      "on:me:Assault Suit:me:Hill Giant": "on:me:Assault Suit:me:Hill Giant",
+      "ctl:me:Assault Suit:me": "ctl:me:Assault Suit:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Assault Suit",
+   "variation": "give: declined (you may), nothing changes",
+   "text": "At the beginning of each opponent's upkeep, you may have that player gain control of equipped creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Assault Suit",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Assault Suit",
+     "opp": "op",
+     "controller": "opp",
+     "decline": true
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Drooling Ogre",
+   "variation": "give: that player (the one who cast the artifact spell) gains control of this creature, for good (three seats)",
+   "text": "Whenever a player casts an artifact spell, that player gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Drooling Ogre"
+    },
+    {
+     "fire": "me:Drooling Ogre",
+     "opp": "op2",
+     "controller": "opp"
+    },
+    {
+     "expect": {
+      "ctl:me:Drooling Ogre:op2": "ctl:me:Drooling Ogre:op2"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:me:Drooling Ogre:op2": "ctl:me:Drooling Ogre:op2"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Kain, Traitorous Dragoon",
+   "variation": "give: the player it dealt combat damage to gains control of Kain (three seats)",
+   "text": "Whenever Kain deals combat damage to a player, that player gains control of Kain.",
+   "steps": [
+    {
+     "put": "me:Kain, Traitorous Dragoon"
+    },
+    {
+     "fire": "me:Kain, Traitorous Dragoon",
+     "k": 0,
+     "opp": "op2"
+    },
+    {
+     "expect": {
+      "ctl:me:Kain, Traitorous Dragoon:op2": "ctl:me:Kain, Traitorous Dragoon:op2"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Steal Enchantment",
+   "variation": "aura: you control enchanted enchantment",
+   "text": "You control enchanted enchantment.",
+   "steps": [
+    {
+     "put": "op:Glorious Anthem"
+    },
+    {
+     "put": "me:Steal Enchantment",
+     "attach": "op:Glorious Anthem"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Glorious Anthem:me": "ctl:op:Glorious Anthem:me"
+     }
+    },
+    {
+     "leave": "me:Steal Enchantment"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Glorious Anthem:op": "ctl:op:Glorious Anthem:op"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Domineer",
+   "variation": "aura: you control enchanted artifact creature",
+   "text": "You control enchanted artifact creature.",
+   "steps": [
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "me:Domineer",
+     "attach": "op:Ornithopter"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Ornithopter:me": "ctl:op:Ornithopter:me"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Aura Thief",
+   "variation": "all: you gain control of all enchantments (each opponent's, three seats)",
+   "text": "When this creature dies, you gain control of all enchantments.",
+   "steps": [
+    {
+     "put": "op:Glorious Anthem"
+    },
+    {
+     "put": "op2:Pacifism",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Aura Thief"
+    },
+    {
+     "fire": "me:Aura Thief"
+    },
+    {
+     "expect": {
+      "ctl:op:Glorious Anthem:me": "ctl:op:Glorious Anthem:me",
+      "ctl:op2:Pacifism:me": "ctl:op2:Pacifism:me"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Bazaar Trader",
+   "variation": "give: target player gains control of target artifact, creature, or land you control",
+   "text": "{T}: Target player gains control of target artifact, creature, or land you control.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Bazaar Trader"
+    },
+    {
+     "activate": "me:Bazaar Trader",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Stiltzkin, Moogle Merchant",
+   "variation": "give: target opponent gains control of another target permanent you control",
+   "text": "{2}, {T}: Target opponent gains control of another target permanent you control.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Stiltzkin, Moogle Merchant"
+    },
+    {
+     "activate": "me:Stiltzkin, Moogle Merchant",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op",
+      "ctl:me:Stiltzkin, Moogle Merchant:me": "ctl:me:Stiltzkin, Moogle Merchant:me"
+     }
+    }
+   ],
+   "tag": "p25b3"
   }
  ]
 }

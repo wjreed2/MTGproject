@@ -2658,14 +2658,16 @@ const OPS = {
           ctx.last = [n]; T.settle(); return true;
         }
         if (ctx.announcing) return false;
-        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : src;
+        // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
+        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : rd.of === 'equipped' ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'last' ? (ctx.last || [])[0] : src;
         if (!o || o.zone !== 'battlefield') return false;
         const from = o.home || g;
         let to = null;
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
+        else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else { const p = rd.to === 'target_opp' ? g.thatOpp || g.targetOpp() : g.targetOpp(); to = p && !p.dead ? p.game : null; }
         if (!to || to.eliminated || to === from) return false;
-        const n = to.takeControl(o, {});
+        const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
         if (!n) return false;
         ctx.last = [n]; T.settle(); return true;
       }
