@@ -172,8 +172,8 @@ function whoChooses(e, a, leaves) {
     const m = WHO_THAT.exec(own);
     // RF3: a trigger about the player a creature dealt combat damage to: the target is chosen among that player's objects
     // (read/filter.js thatHits gives the filter a test, effects.js announce / runList bind g.thatBound to the event's
-    // player). Not damage (its 'any target' aim is read/damage.js's, not the filter), not activated abilities or spells.
-    if (m && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && e.op !== 'damage' && require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e)) return null;
+    // player; a damage aim's filter is a copy of it, effects.js aimFits). Not activated abilities or spells.
+    if (m && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && (require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e) || /\b(?:that player|they) controls?\b/i.test(String((e.target.object && e.target.object.text) || '')))) return null;   // (in the filter's own text: filter.js reads the same binding)
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
