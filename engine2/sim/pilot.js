@@ -1713,7 +1713,10 @@ function makePilot(options) {
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
-    chooseCreatures(g, cands, n, purpose, ctx) {
+    chooseCreatures(g, cands, n, purpose, ctx, op) {
+      // "Return up to one target nonland permanent" (Psychic Pickpocket) with nothing of an opponent's to take: none (it may
+      // choose no target), never a permanent of its own
+      if (purpose === 'permanent_optional' && /^(bounce|exile|destroy|sacrifice|tuck|put_library)$/.test(op || '')) return cands.filter(o => g.isForeign(o)).slice(0, n);
       // Backup (702.165, K7c): on our turn before combat, another creature of ours that can attack now — the one with the
       // most power (it gets the counters and the abilities) — else the creature with backup itself (the counters stay).
       if (purpose === 'backup') {
