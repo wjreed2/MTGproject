@@ -271,7 +271,9 @@ function topQualified(t, at) {
   if (/\bif you cast [^.]* this way\b/.test(at)) return { unread: 'rider' };   // the rider on what was cast this way: not read
   const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
   if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
-  const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null, once: !!m[1], landWords: m[3] ? ['historic'] : null };
+  const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null };
+  if (m[1]) st.once = true;
+  if (m[3]) st.landWords = ['historic'];
   const q = m[5].trim();
   let c;
   if (!q) return st;
