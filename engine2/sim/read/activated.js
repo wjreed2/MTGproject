@@ -264,9 +264,10 @@ function counterCost(spec, selfName) {
 }
 
 // ── a cost reduction of the ability's own ──────────────────────────────────────────────────────────────────────────
-const CUT = /\bthis ability costs \{(\d+)\} less to activate(?: (for each [^.]+?|if [^.]+?|during your turn))?\.?(?:$|\n|\s{2})/i;
+// (rf1: "… for each Equipment you control. Activate only as a sorcery." — a sentence after it on the same line ends it too)
+const CUT = /\bthis ability costs \{(\d+)\} less to activate(?: (for each [^.]+?|if [^.]+?|during your turn))?(?:\.?(?:$|\n|\s{2})|\.(?=\s+activate only\b))/i;
 function cutOf(line) {
-  const m = CUT.exec(String(line || ''));
+  const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();
   if (!tail) return { n: +m[1] };
