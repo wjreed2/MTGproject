@@ -159,6 +159,9 @@ function readOne(e, abilityText) {
   // K8 (Prismabasher): "up to X target creatures …, where X is <an amount>": the number of targets is that amount, which no
   // targeting code counts (one target was chosen): unread
   if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is\b/i.test(words) && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
+  // T11: "<it> and that creature each get +2/+0" (two subjects, one of them the creature an earlier effect chose): the data holds
+  // one subject, the handler pumps only that one: unread, never half the words
+  if (/\band that (?:creature|permanent) each gets? [+\-−–]/i.test(own || '') && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
   if (rd.amount && !e.n) {
     const wx = /\bwhere x is ([^.]+)/i.exec(words), fe = /\bfor each ([^."]+?)\.?"?$/i.exec(sentence) || /\bfor each ([^."]+?)\.?"?$/i.exec(sentenceAt(own, -1));
     if (wx) rd.n = { kind: 'variable', formula: wx[1].trim() };

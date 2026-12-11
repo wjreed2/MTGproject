@@ -76,6 +76,9 @@ function readWords(s, def, a) {
     if (kind === 'player' || kind === 'opponent' || kind === 'land') return null;
     return { form: 'target', wearer: it && !self ? 'made' : 'self', whose: m[3] === ' you control' ? 'you' : m[3] ? 'opp' : 'any', kind, quals: m[2].split(' ').slice(0, -1), upTo: !!m[1], may };
   }
+  // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
+  // creature its controller chooses as it resolves (no target, 701.3)
+  if (/^(?:you may )?attach it to a creature you control$/.test(s) && !self) return { form: 'made_to_yours', wearer: 'made', may: may || /^you may\b/.test(s) };
   // "if it's an Equipment, attach it to ~ / this creature" (Thieving Skydiver): what the ability took, onto the card itself
   if (/^attach it to (?:this creature|~)$/.test(s) && !self) return { form: 'self_host', wearer: 'made', may };
   // "[then] attach this Equipment / it to it / to that creature / to the token / to this creature"

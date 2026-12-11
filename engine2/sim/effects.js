@@ -1989,6 +1989,17 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'per_player') {
+      // T11 (Dismantling Wave): up to one target per player in rd.scope, among that player's permanents of the target's kind
+      const f = (e.target && e.target.object) || {};
+      const seats = rd.scope === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : g.livingOpps().map(p => p.game);
+      const picks = chosen(g, e, ctx, () => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); } }
+      g.sba(); if (g.table) g.table.settle();
+      return n > 0;
+    }
     if (rd.form === 'countered') {   // P33h (read/destroy.js): the permanent whose ability the counter before countered
       if (ctx.announcing) return false;
       const o = (ctx.counteredAb || [])[0];
@@ -2062,10 +2073,12 @@ const OPS = {
       else if (rd.of === 'other') { const o = ctx.evt && (ctx.evt.other || ctx.evt.obj); objs = o && o.zone === 'battlefield' ? [o] : []; }
       else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
       if (!objs.length) { g.note('    nothing to destroy later: it has left the battlefield'); return false; }
+      const atKey = g.turnKey;   // (T11: "if it attacked this turn": the turn the ability resolved in)
       for (const o of objs) {
         const at = rd.of === 'event' && ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
         later(g, ctx, rd.when, () => {
           if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) { g.note(`    ${o.def.name} is no longer there: nothing is destroyed`); return; }
+          if (rd.ifAttacked && o.attackedKey !== atKey) { g.note(`    ${o.def.name} did not attack this turn: it is not destroyed`); return; }   // T11 (Berserk)
           g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); g.sba(); if (g.table) g.table.settle();
         });
       }
@@ -4490,6 +4503,17 @@ const OPS = {
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
+    if (rd.form === 'made_to_yours') {
+      // T11: "attach it to a creature you control": chosen as it resolves, not targeted
+      if (ctx.announcing) return false;
+      const w = (ctx.last || []).find(wearable);
+      if (!w || w.zone !== 'battlefield') return false;
+      const cands = g.bf.filter(o => o !== w && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && fits(w, o));
+      if (!cands.length) return false;
+      if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to a creature you control`)) return false;
+      const host = (g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx) || []).find(o => cands.includes(o)) || cands[0];
+      return put(w, host);
+    }
     if (rd.form === 'eq_to_host') {
       // "you may attach an Equipment you control to it": the creature the ability just made or named; the Equipment is this
       // player's choice as it resolves (the one doing the most where it is now: an unattached one first)
@@ -5454,6 +5478,7 @@ const OPS = {
         const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
           if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
+          if (rd.toSelf) return xs.some(a => a.cands.includes(ctx.src));   // T11 (Spellskite): only a target this could become
           return xs.some(a => a.cands.length > 0);
         })());
         const opts = items.map(it => ({ it, aims: aims(it).filter(a => a.cands.length) }));
@@ -5463,6 +5488,12 @@ const OPS = {
         const was0 = ctx.announced && ctx.announced.has(e);
         const opts1 = was0 ? opts.filter(o => o.it === aimed) : opts;
         if (!opts1.length) { if (was0 && aimed) g.note(`    ${stackObj(aimed).def.name}: no other legal target, its target stays`); return false; }
+        if (rd.toSelf) {   // T11: "change a target of target spell or ability to this creature": the target it can take (115.7d)
+          const o = opts1[0], a = o.aims.find(x => x.cands.includes(ctx.src));
+          if (!a || !ctx.src || ctx.src.zone !== 'battlefield') { g.note(`    ${stackObj(o.it).def.name}: ${ctx.src ? ctx.src.def.name : 'this'} is no legal target for it, its targets stay`); return false; }
+          setRetarget(g, { it: o.it, k: a.k, was: a.was, to: ctx.src });
+          return true;
+        }
         let pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts1, ctx.src, was0 ? aimed : ctx.aim || null) : null;
         // "Change the target" is not optional (115.7a): with another legal target, it changes — the AI's least bad one
         if ((!pick || !pick.to) && !may) { const o = opts1[0], a = o.aims[0]; pick = { it: o.it, k: a.k, was: a.was, to: leastBad(g, o.it, a.cands) }; }
@@ -5485,6 +5516,17 @@ const OPS = {
       } }
     // "The Ring tempts you" filed as a choice of Ring-bearer.
     if (rd.form === 'ring') return !ctx.announcing && ringTempts(g);
+    if (rd.form === 'deck') return false;            // T11: a deck-building rule (a Background as a second commander): nothing in play
+    if (rd.form === 'by') return !ctx.announcing;    // T11: the next effect makes this choice (Single Combat: sacrifice_forced 'rest')
+    if (rd.form === 'set_x') { if (ctx.announcing) return false; ctx.x = rd.n; g.note(`    X is ${rd.n}`); return true; }   // T11: a die result's X (Wand of Wonder)
+    if (rd.form === 'spare_pick') {
+      // T11 (Avatar's Wrath): "Choose up to one target creature": any creature, chosen as the spell is cast; the airbend spares it
+      const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); if (!cands.length) return []; const mine = cands.filter(o => !g.isForeign(o)).sort((a, b) => (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0) || g.chars(b).power - g.chars(a).power); return (g.pilot.chooseCreatures(g, mine.concat(cands.filter(o => !mine.includes(o))), 1, 'spare', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); });
+      if (ctx.announcing) return false;
+      ctx.chosenSpare = picks[0] || null;
+      if (picks[0]) g.note(`    ${picks[0].def.name} is chosen`);
+      return true;
+    }
     if (rd.form === 'player') return true;           // "choose an opponent / target player": the later effects read it (chosenOppEffect, chosenPlayer)
     if (rd.form === 'named') return true;            // the Sieges: Game#_entered (def._named)
     if (rd.form !== 'value') return skip(g, ctx, 'choice not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 60));
@@ -6506,10 +6548,12 @@ function exilePermanents(g, e, ctx, rd, f) {
   const blown = o => { if (air && o.zone === 'exile' && !o.def.isLand) { o.airbent = true; o.playableUntil = Infinity; } };
   // "Choose up to one target creature, then airbend all other creatures": your own best creature stays.
   const spare = air && rd.spare && !ctx.announcing
-    ? g.bf.filter(o => g.isCreature(o)).sort((a, b) => (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0) || g.chars(b).power - g.chars(a).power)[0] : null;
+    ? ctx.chosenSpare !== undefined ? ctx.chosenSpare : g.bf.filter(o => g.isCreature(o)).sort((a, b) => (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0) || g.chars(b).power - g.chars(a).power)[0] : null;
   const ownCard = o => { const c = o.ownerCard && o.ownerCard.card; if (blink && c && c.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(c); };
   const opts = blink ? { blink: true } : { commanderExile: true };
-  const did = removal(g, e, ctx, (o, h) => {
+  // (T11: the data's "all other creatures than the chosen one" is the spare above, not a filter word)
+  const e1 = air && rd.spare && e.target && e.target.object && /^all other creatures than the chosen one$/i.test(String(e.target.object.text || '')) ? Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: null, other: false }) }) }) : e;
+  const did = removal(g, e1, ctx, (o, h) => {
     if (o === spare) return;
     const hh = h && h !== g ? h : g;
     if (hh.move(o, 'exile', opts) || o.zone === 'exile') { if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; (ctx.exiled = ctx.exiled || []).push(o); } else ownCard(o);
@@ -7183,19 +7227,53 @@ function copyPermanent(g, e, ctx) {
     }
     return did;
   }
+  if (rd.form === 'pick') {
+    // T11: "Choose target creature you control." (Nanogene Conversion): only the target, which the next effect copies
+    const f = (e.target && e.target.object) || {};
+    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
+    if (ctx.announcing) return false;
+    ctx.copyPick = picks[0] || null;
+    return !!picks[0];
+  }
+  if (rd.form === 'each_become') {
+    // T11: "Each other creature [you control] becomes a copy of that creature until end of turn[, except it isn't legendary]"
+    // (Nanogene Conversion, Naga Fleshcrafter: the creature the effect before chose) / "you may choose a token you control. If
+    // you do, each other token you control becomes a copy of that token" (Brudiclad: chosen as it resolves, 707.2 for good)
+    if (ctx.announcing) return false;
+    let orig = null;
+    if (rd.choose) {
+      const cands = g.bf.filter(o => !o.phasedOut && o.isToken && !g.isForeign(o));
+      if (!cands.length) return false;
+      if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may choose a token you control: each other token you control becomes a copy of it')) return false;
+      orig = (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).find(o => cands.includes(o)) || cands[0];
+    } else orig = ctx.copyPick && ctx.copyPick.zone === 'battlefield' ? ctx.copyPick : (() => { const p = lastPick(ctx); return p && p.zone === 'battlefield' && legalTarget(g, p, ctx) ? p : null; })();
+    if (!orig) return false;
+    const seats = rd.scope.you ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
+    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : h.isCreature(o))));
+    for (const o of them) becomeCopy(g, o, orig, rd, ctx);
+    if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'creatures'} become copies of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    return them.length > 0;
+  }
   if (rd.form === 'become') {
     // "This creature becomes a copy of [another] target creature [until end of turn][, except its name is ~ and it has this
     // ability]" (707.2 on itself; 707.9b: the exception is part of it). Its own card comes back when the copy ends (cleanup).
     const f = (e.target && e.target.object) || {}, self = ctx.src;
-    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && F.matches(o.home || g, Object.assign({}, f, { other: false }), o, self) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    // (T11: rd.gy: a card in your graveyard of rd.gyTypes, rd.mvX: with mana value X; rd.of 'evt': the trigger's object, no
+    // target; rd.except: 707.9b exceptions as create_token's copy reads them)
+    const xNow = () => Math.max(0, ctx.x != null ? ctx.x : 0);
+    const gyFits = o => rd.gyTypes.some(t => t === 'permanent' ? o.def.isPermanent : t === 'creature' ? !!o.def.isCreature : o.def.types.has(t)) && (!rd.mvX || (o.def.mv || 0) === xNow());
+    const picks = rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
     if (ctx.announcing) return false;
     const orig = picks[0];
-    if (!orig || !self || self.zone !== 'battlefield') return false;
-    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may have ' + self.def.name + ' become a copy of ' + orig.def.name)) return false;
-    const own = self.frontDef && self.cloneOf ? self.frontDef : LAY.own(self), base = copiableOf(orig), h = self.home || g;
+    if (!orig || !self || self.zone !== 'battlefield' || orig === self) return false;
+    if (rd.gy && (orig.zone !== 'graveyard' || !gyFits(orig))) return false;
+    if (rd.mvX && !rd.gy && (orig.def.mv || 0) !== xNow()) return false;
+    if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may have ' + self.def.name + ' become a copy of ' + orig.def.name)) return false;
+    const own = self.frontDef && self.cloneOf ? self.frontDef : LAY.own(self), h = self.home || g;
+    const base = rd.except ? exceptDef(copiableOf(orig), rd.except, orig, g) : copiableOf(orig);
     let nd = Object.create(base);
     if (rd.keepName) nd.name = own.name;
-    if (rd.thisAbility) { const rec = ctx.rec || ctx.triggerRec; const kind = rec && rec.a && rec.a.kind === 'activated' ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); }
+    if (rd.thisAbility) { const rec = ctx.rec || ctx.triggerRec || (ctx.activated ? (own.activated || []).find(r => r && r.a && r.a.text === ctx.abilityText) : null); const kind = (rec && rec.a && rec.a.kind === 'activated') || (ctx.activated && !ctx.rec && !ctx.triggerRec) ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); else return skip(g, ctx, 'becomes a copy: "this ability" not found on ' + own.name); }
     LAY.lift(h, self);
     if (!(self.frontDef && self.cloneOf)) self.frontDef = own;
     self.def = nd; self.cloneOf = base; self.cloneUntil = rd.until === 'eot' ? true : null;
@@ -7204,6 +7282,16 @@ function copyPermanent(g, e, ctx) {
     return true;
   }
   return ctx.announcing ? false : skip(g, ctx, e.op + ' not read');
+}
+/** T11: permanent `self` becomes a copy of `orig` (707.2; rd.except 707.9b; rd.until 'eot': its own card back at cleanup). */
+function becomeCopy(g, self, orig, rd, ctx) {
+  const h = self.home || g;
+  const own = self.frontDef && self.cloneOf ? self.frontDef : LAY.own(self);
+  const base = rd.except ? exceptDef(copiableOf(orig), rd.except, orig, g) : copiableOf(orig);
+  LAY.lift(h, self);
+  if (!(self.frontDef && self.cloneOf)) self.frontDef = own;
+  self.def = Object.create(base); self.cloneOf = base; self.cloneUntil = rd.until === 'eot' ? true : null;
+  h.dirty(); LAY.sync(h);
 }
 function populate(g, ctx) {
   if (ctx.announcing) return false;

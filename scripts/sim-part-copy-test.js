@@ -14,6 +14,8 @@
 //   "kw:<seat>:<Name>:<keyword>"      it has that keyword
 //   "noKw:<seat>:<Name>:<keyword>"    it does not have that keyword
 //   "tapped:<seat>:<Name>"            it is tapped
+//   "dmg:<seat>:<Name>:<n>"           it has n damage marked (T11)
+//   "act:<seat>:<Name>:<n>" / "trig:…" it has n activated / triggered abilities (T11: "except it has this ability")
 //   "fdCopy:<seat>"                   <seat> controls a copy of its face-down permanent: a nameless 2/2 with no abilities, face up
 // Steps "run": "transform:<seat>:<Name>" transforms it; "faceDown:<seat>:<Name>" turns it face down (manifest);
 // "flush" settles.
@@ -34,10 +36,14 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'notType') return c => { const { g, o } = at(c, p[1], p[2]); const h = o && (o.home || g); return { ok: !!o && !o.def.types.has(p[3]) && !(p[3] === 'creature' && h.isCreature(o)), det: o ? [...o.def.types] : 'gone' }; };   // T2
   if (kind === 'notLegendary') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && !o.def.isLegendary && !(o.def.supertypes && o.def.supertypes.has('legendary')), det: o ? 'legendary' : 'gone' }; };
   if (kind === 'kw' || kind === 'noKw') return c => { const { g, o } = at(c, p[1], p[2]); const has = !!o && (o.home || g).hasKw(o, p[3]); return { ok: !!o && has === (kind === 'kw'), det: o ? has : 'gone' }; };
+  if (kind === 'act' || kind === 'trig') return c => { const { o } = at(c, p[1], p[2]); const n = o ? (o.def[kind === 'act' ? 'activated' : 'triggers'] || []).length : -1; return { ok: n === +p[3], det: n }; };   // T11: how many activated / triggered abilities it has
+  if (kind === 'dmg') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && (o.damage || 0) === +p[3], det: o ? o.damage : 'gone' }; };   // T11: damage marked on it
+  if (kind === 'ncre') return c => { const g = c.G(p[1]); const n = g.bf.filter(o => g.isCreature(o)).length; return { ok: n === +p[2], det: n }; };   // T11: how many creatures the seat controls
   if (kind === 'tapped') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && o.tapped, det: o ? 'untapped' : 'gone' }; };
   if (kind === 'fdCopy') return c => { const g = c.G(p[1]); const fd = g.bf.find(o => o.faceDown); const x = fd && g.bf.find(o => o !== fd && !o.faceDown && o.def.name === fd.def.name && g.chars(o).power === 2 && g.chars(o).toughness === 2 && !(o.def.triggers || []).length); return { ok: !!x, det: g.bf.map(o => o.def.name + ' ' + g.chars(o).power + '/' + g.chars(o).toughness) }; };
   if (kind === 'transform') return c => { const { g, o } = at(c, p[1], p[2]); (o.home || g).transform(o); };
   if (kind === 'faceDown') return c => { const { g, o } = at(c, p[1], p[2]); (o.home || g).putFaceDown(o, 'manifest'); };
+  if (kind === 'attacked') return c => { const { g, o } = at(c, p[1], p[2]); o.attackedKey = (o.home || g).turnKey; };   // T11: it attacked this turn
   if (kind === 'flush') return () => {};
   return undefined;
 } });

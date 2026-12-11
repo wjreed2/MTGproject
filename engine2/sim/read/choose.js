@@ -127,8 +127,24 @@ function readWords(w, e, a, def) {
     return ch.length && !ch.some(c => c.unread) ? { form: 'enters' } : { unread: (ch.find(c => c.unread) || {}).unread || at || '(no words)' };
   }
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
+  // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
+  if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
+  // T11: "Each player chooses a creature or planeswalker they control, then sacrifices the rest" (Single Combat): the choice is
+  // the next effect's, sacrifice_forced form 'rest' (it keeps one of each player's, chosen by that player)
+  if (/^each player chooses an? [a-z]+(?: or [a-z]+)? they control$/.test(t) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    if (nx && nx.op === 'sacrifice_forced' && /^then sacrifices the rest$/.test(lc(nx.text))) return { form: 'by', by: 'sacrifice_forced' };
+  }
+  // T11: a die result "1—9 | X is one." (Wand of Wonder): X for the rest of the ability
+  if ((m = /^\d+(?:—\d+|\+)? \| x is (one|two|three|four|five|\d+)$/.exec(t))) return { form: 'set_x', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1] };
+  // T11: "Choose up to one target creature, then airbend all other creatures." (Avatar's Wrath): the target is the one the
+  // airbend spares (exile rd.spare reads ctx.chosenSpare)
+  if (/^choose up to one target creature, then airbend all other creatures\.?$/.test(t || (at.split(/\n/)[0] || '').trim()) && e.target && e.target.n_targets && e.target.up_to) return { form: 'spare_pick' };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
-  if ((m = /^(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  // T11: "Change a target of target spell or ability to this creature." (Spellskite): one of its targets becomes this, if this
+  // is a legal target for it (115.7d); otherwise nothing changes
+  if ((m = /^change a target of target (spell or ability|spell|instant or sorcery spell) to (?:this creature|~)$/.exec(t.split(lc(def && def.name)).join('~')))) return { form: 'retarget', kind: m[1], single: false, may: false, toSelf: true };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
