@@ -2372,6 +2372,10 @@ class Game {
       h.pay(plan); h.you.pool = plan.poolAfter;
       total += want; this.note(`    ${h.name} pays {${want}}`);
     }
+    // kept on the resolution's own ctx: a per-player ctx (Object.create(ctx), effects.js millOp / each_player loops) sees it
+    // through its prototype, so the next player's X is not asked again (Shared Trauma milled only the caster)
+    let root = ctx; for (let p = Object.getPrototypeOf(root); p && p !== Object.prototype; p = Object.getPrototypeOf(root)) root = p;
+    root.joinForces = total;
     return (ctx.joinForces = total);
   }
   /**

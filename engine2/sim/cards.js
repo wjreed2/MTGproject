@@ -954,6 +954,16 @@ function keywordTriggers(def) {
       g.addMod(s, { p: 1, t: 1, until: 'eot' }); g.note(`    prowess: ${s.def.name} gets +1/+1`);
     });
   }
+  // Increment (702.190a, POOLA): "Whenever you cast a spell, if the amount of mana you spent to cast it is greater than this
+  // creature's power or toughness, put a +1/+1 counter on this creature." The mana spent is the spell's own record
+  // (Game#cast obj.manaSpent; a copy is not cast); the intervening if is checked as it triggers and as it resolves (603.4).
+  if (kw.has('increment')) {
+    const more = (g, ctx) => { const s = ctx && ctx.src, sp = ctx && ctx.evt && ctx.evt.obj; if (!s || !sp || ctx.evt.copy || s.zone !== 'battlefield') return false; const c = g.chars(s), m = sp.manaSpent || 0; return m > c.power || m > c.toughness; };
+    add('cast_spell', null, 'Increment', more, (g, ctx) => {
+      if (!more(g, ctx)) return;
+      g.addCounter(ctx.src, '+1/+1', 1); g.note(`    increment: a +1/+1 counter on ${ctx.src.def.name}`);
+    });
+  }
   // Frenzy N (702.68a): "Whenever this creature attacks and isn't blocked, it gets +N/+0 until end of turn." Each instance
   // triggers (a granted one too: Frenzy Sliver, Game#kwTrigRecs with its N).
   if (kw.has('frenzy')) {

@@ -100,6 +100,11 @@ const extra = new Proxy({}, { get: (_, k) => {
     const was = x.t.active; x.t.active = g; g.extraCombats = 0; g.phase = 'combat'; g.combatPhase(0); x.settle(); g.phase = 'main1'; x.t.active = was; }; }
   // POOLA: expect "ctr2:<seat>"  exactly two +1/+1 counters in all on the seat's creatures
   if (kind === 'ctr2') return x => { const n = x.G(a).bf.reduce((s, o) => s + ((o.counters || {})['+1/+1'] || 0), 0); return { ok: n === 2, det: n }; };
+  // POOLA join forces: run "zmark:<zone>" remembers every seat's zone size; expect "zsame:<zone>:<min>" every seat's growth since
+  // is the same and at least min (the caster's own spell card aside: "zsame:graveyard:1:me" takes one off that seat)
+  if (kind === 'zmark') return x => { x.t.zmark = x.t.games.map(h => h.you[a].length); };
+  if (kind === 'zsame') return x => { const ds = x.t.games.map((h, i) => h.you[a].length - x.t.zmark[i] - (c && x.G(c) === h ? 1 : 0)); return { ok: ds.every(v => v === ds[0]) && ds[0] >= +b, det: ds }; };
+  if (kind === 'tokall') return x => { const ns = x.t.games.map(h => h.bf.filter(o => o.isToken && o.def.name === a).length); return { ok: ns.every(v => v === ns[0]) && ns[0] >= +b, det: ns }; };
   // POOLA: run "end:<seat>"  that player's end step as Game#yourTurn has it: 'end_step' triggers (each other seat sees it as an
   // opponent's), then the delayed ones
   if (kind === 'end') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g._phase('end'); g.emit('end_step'); g.flush();

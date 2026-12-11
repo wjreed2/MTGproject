@@ -31,7 +31,9 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   'parley', 'radiance',
   // POOLA: disappear (condition 'if a permanent left the battlefield under your control this turn'), battlefront (amount 'the
   // number of opponents you attacked this turn')
-  'disappear', 'battlefront'];
+  'disappear', 'battlefront',
+  // POOLA: join forces (Game#joinForces: each player in turn order may pay; X = 'the total amount of mana paid this way')
+  'join forces'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
