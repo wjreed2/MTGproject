@@ -4446,6 +4446,8 @@ class Game {
       const rd = RC.read(e, rec.a, d);
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
+      // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
+      if (rd.targetIf) { const fits = o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking); const any = this.foreignBf().some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any ? { fits } : null; if (!any) continue; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
