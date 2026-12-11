@@ -48,6 +48,7 @@ console.log('card lock');
     check('a read monstrous trigger: trigger:becomes_monstrous only', st('becomes_monstrous', 'When this creature becomes monstrous, draw a card.') === 'draw,trigger:becomes_monstrous');   // P31e
     check('a read plotted trigger: trigger:plotted only', st('plotted', 'When this card becomes plotted, draw a card.') === 'draw,trigger:plotted');   // P31e
     check('a read search trigger: trigger:searches_library only', st('searches_library', 'Whenever an opponent searches their library, draw a card.') === 'draw,trigger:searches_library');   // P31e
+    check('a read crime trigger: trigger:commits_crime only', st('commits_crime', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:commits_crime');   // P31e
     check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
     check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }

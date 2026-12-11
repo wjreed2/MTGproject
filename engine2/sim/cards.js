@@ -507,6 +507,7 @@ function castOptions(def, entry) {
   }
   spliceCipherCasualty(def, entry);
   plotOptions(def);
+  require('./read/trigger_commits_crime').parse(def);   // P31e: crime heads filed under other events become commits_crime
   require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
   require('./read/explore').parse(def);       // P26e: who explores, how many times (e.rd; def.exploreUnread)
   require('./read/filter').mark(def);         // P34: a target qualifier no reader reads marks its effect unread (after every part reader)

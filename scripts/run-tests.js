@@ -221,6 +221,7 @@ const TESTS = [
   "sim-part-trigger_becomes_monstrous-test.js",   // P31e
   "sim-part-trigger_plotted-test.js",   // P31e
   "sim-part-trigger_searches_library-test.js",   // P31e
+  "sim-part-trigger_commits_crime-test.js",   // P31e
   "sim-part-trigger_main_phase-test.js",   // P31e
   "sim-part-trigger_leave-test.js",
   "sim-part-trigger_attack-test.js",
