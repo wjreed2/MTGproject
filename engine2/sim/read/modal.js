@@ -189,6 +189,14 @@ function readAll(e, text, def) {
     const m = /^(.*?\bchoose (?:one|two|one or both|one or more|up to one)\s*—)\s*(.+)$/is.exec(et);
     if (m) { const parts = m[2].split(/\s+(?:—|\/)\s+/).map(s => s.trim()).filter(Boolean); if (parts.length === n) { ws = parts; head = m[1]; } }
   }
+  // POOLB endure (701.63): "<it> endures N" = put N +1/+1 counters on it or create an N/N white Spirit token, chosen as it
+  // resolves by its controller (608.2d): the data's two options, one a +1/+1 put_counter and one a white Spirit token
+  if (!ws && n === 2 && /\bendures? (?:\d+|x)\b/i.test(et || text) && !/\bendures? (?:\d+|x)\b[^.]*\bendures?\b/i.test(et || text)) {
+    const o = e.modes.options.map(x => [].concat(x));
+    const pc = o.findIndex(l => l.length === 1 && l[0] && l[0].op === 'put_counter' && l[0].counter_kind === '+1/+1');
+    const tk = o.findIndex(l => l.length === 1 && l[0] && l[0].op === 'create_token' && l[0].token && /spirit/i.test(String(l[0].token.name || '') + ' ' + String(l[0].token.types || '')) && (l[0].token.colors || []).join('') === 'W');
+    if (pc >= 0 && tk >= 0 && pc !== tk) return { form: 'choice', modes: null, at: 'resolve', chooser: 'you', endure: true, diffNames };
+  }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;
