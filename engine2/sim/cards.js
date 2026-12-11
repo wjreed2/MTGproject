@@ -742,6 +742,9 @@ function finishDef(def) {
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
       if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
+    // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
+    // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
+    if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

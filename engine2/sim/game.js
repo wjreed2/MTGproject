@@ -7862,6 +7862,7 @@ class Game {
     while (this.phaseQ.length && !this.over && n++ < 30) {
       const ph = this.phaseQ.shift();
       if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
+      else if (ph === 'beginning') this.beginningPhase();                         // T15: Sphinx of the Second Sun (500.8)
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
       else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
@@ -7965,6 +7966,25 @@ class Game {
     else if (where === 'after_main2' && this.phase !== 'main2') { at = q.indexOf('main2') + 1; if (at === 0) return false; }
     q.splice(at, 0, ...phases);
     return true;
+  }
+  /** T15: an additional beginning phase (500.8, 501.1): its untap, upkeep and draw steps, as at the start of a turn. */
+  beginningPhase() {
+    this.note('additional beginning phase');
+    this._phase('untap');
+    const phasing = this.bf.filter(o => !o.neutered && this.hasKw(o, 'phasing'));
+    if (this.skipsStep('untap')) this.note('untap step skipped'); else { this.untapPhasing(phasing); this.untapStep(); }
+    this.flush();
+    this._phase('upkeep');
+    if (this.skipsStep('upkeep')) this.note('upkeep step skipped'); else this.emit('upkeep');
+    this._upkeepTriggers();
+    if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);
+    if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
+    this.flush();
+    if (this.over) return;
+    this._phase('draw');
+    if (this.skipsStep('draw')) this.note('draw step skipped');
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    this.flush();
   }
   combatPhase(index) {
     this._phase('combat');

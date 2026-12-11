@@ -4703,6 +4703,14 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase
+    if (rd.form === 'beginning') {
+      if (ctx.announcing) return false;
+      const act = (g.table && g.table.active) || g;
+      if (!act.addPhases(Array(Math.min(rd.n || 1, 5)).fill('beginning'))) return skip(g, ctx, 'additional beginning phase: outside the turn\'s phases');
+      g.note(`    an additional beginning phase after this phase${act !== g ? ' (' + act.name + '\'s turn)' : ''}`);
+      return true;
+    }
     let h = g;
     if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;   // runList: the player chosen on the stack
     else if (rd.who !== 'you') {

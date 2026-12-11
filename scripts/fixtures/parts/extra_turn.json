@@ -343,17 +343,6 @@
    "unreadOk": true
   },
   {
-   "card": "Sphinx of the Second Sun",
-   "variation": "tail: unread",
-   "text": "",
-   "steps": [
-    {
-     "put": "me:Sphinx of the Second Sun"
-    }
-   ],
-   "unreadOk": true
-  },
-  {
    "card": "Sage of Hours",
    "variation": "tail: unread",
    "text": "",
@@ -397,6 +386,9 @@
      }
     }
    ]
-  }
- ]
+  },
+{"card": "Sphinx of the Second Sun", "variation": "additional beginning phase after this phase: your postcombat main gives a second untap, upkeep and draw step in the same turn (500.8)", "text": "At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase.", "steps": [{"put": "me:Sphinx of the Second Sun"}, {"run": "mark"}, {"run": "turn:me"}, {"expect": {"seq:me": "seq:me", "draws:me:2": "draws:me:2"}}]},
+{"card": "Shadow of the Second Sun", "seats": 3, "variation": "additional beginning phase: WHO, the enchanted player's turn only (three seats)", "text": "At the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase.", "steps": [{"put": "me:Shadow of the Second Sun"}, {"run": "enchantP:me:Shadow of the Second Sun:op"}, {"run": "mark"}, {"run": "turn:op"}, {"run": "turn:op2"}, {"run": "turn:me"}, {"expect": {"draws:op:2": "draws:op:2", "draws:op2:1": "draws:op2:1", "draws:me:1": "draws:me:1"}}]},
+{"card": "Shadow of the Second Sun", "variation": "additional beginning phase: enchanting its own controller", "text": "Enchanting you: your turn gets the extra beginning phase.", "steps": [{"put": "me:Shadow of the Second Sun"}, {"run": "enchantP:me:Shadow of the Second Sun:me"}, {"run": "mark"}, {"run": "turn:me"}, {"expect": {"draws:me:2": "draws:me:2"}}]}
+]
 }
