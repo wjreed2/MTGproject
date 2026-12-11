@@ -193,7 +193,14 @@ function useGaps(def) {
     if (!rec || !rec.a || !rec.a.trigger || rec.a.trigger.event === 'saga_chapter' || /creature card (?:is put into a graveyard from anywhere other than the battlefield|leaves your graveyard)/i.test(rec.a.text || '')) continue;   // a chapter triggers by Game#_lore, Syr Konrad's head by Game#_emit: neither asks it
     if (require('../engine2/sim/read/keyword').ownRecord(def, rec.a)) continue;   // K6b: a keyword's own data copy (never run)
     let tc = null; try { tc = g.trigCond(rec); } catch (_) { tc = null; }
-    if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
+    // POOLA: a condition that only restates what Game#active gates (a Class's level, rec.minLevel; a Siege's chosen mode, the
+    // record's "• <Mode> —") plus pieces of the record's own head (no "if"/"while" of its own) is read
+    const gated = t => { const ps = String(t).split(/;\s*/).map(p => p.trim().toLowerCase().replace(/[.,]$/, '')); let any = false;
+      const ok = ps.every(p => { let m = /^class is level (\d)(?: or higher)?$/.exec(p); if (m) { any = true; return (rec.minLevel || 1) === +m[1]; }
+        m = /^([a-z]+) (?:was )?chosen$/.exec(p); if (m) { any = true; const b = /^\s*(?:•\s*)?([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); const nm = require('../engine2/sim/read/choose').namedModes(def); return !!b && b[1].toLowerCase() === m[1] && !!nm && nm.includes(m[1]); }
+        return !!p && !/^(?:if|as long as|unless|only|while)\b/.test(p) && String(rec.a.text || '').toLowerCase().includes(p); });
+      return any && ok; };
+    if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && !gated(tc.text) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
   }
   // D14 (DET4, D4c audit: Master of Death): a trigger whose own "if" needs this card in your graveyard (branch.js k
   // 'self_in_gy': "if this card is in your graveyard") works from the graveyard only when cards.js marks rec.gy (Game#_refresh

@@ -267,9 +267,10 @@ class Game {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
     if (rec.stationN && !K7D.charged(obj, rec.stationN)) return false;          // station symbol {N+} (721.2a)
     if (rec.levelBand && !K7E.inBand(obj, rec.levelBand)) return false;         // level symbol {LEVEL N1-N2} / {LEVEL N3+} (711.2)
+    // (POOLA: the data's records drop the bullet, Hollowmurk Siege: matched without it)
     // "As this enchantment enters, choose Mardu or Jeskai. • Mardu — … • Jeskai — …" (the Sieges): only the chosen one.
     if (obj.def._named === undefined) obj.def._named = namedModes(obj.def);
-    if (obj.def._named) { const m = /^\s*•\s*([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); if (m && obj.def._named.includes(m[1].toLowerCase())) return obj.chosenMode === m[1].toLowerCase(); }
+    if (obj.def._named) { const m = /^\s*(?:•\s*)?([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); if (m && obj.def._named.includes(m[1].toLowerCase())) return obj.chosenMode === m[1].toLowerCase(); }
     return true;
   }
   shuffle(arr) { if (arr === this.you.library && this.table && this.table.resolving && !this.over) { const it = this.table.resolving; this.emit('shuffles', { controller: 'you', byOwn: it.g === this }); }   // P31f: a spell or ability made this player shuffle (701.24)

@@ -91,6 +91,7 @@ function read(rec, def) {
     // P31j: cards.js marks a self_in_gy trigger rec.gy, so Game keeps the card as a source there and its gate checks the if
     else if (/^if this card is in your graveyard$/.test(lc(c).trim())) { if (!rec.gy && !((def && def.triggers) || []).some(r => r.a === rec.a && r.gy)) rd.unread = 'condition: ' + lc(c) + ' (a graveyard trigger the source list does not reach)'; }
     else if (/^if\b/.test(lc(c).trim())) { if (!require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(c); }
+    else if (require('./branch').read(tr.condition).k === 'named_mode') rd.condRead = true;   // POOLA: a Siege's "Sultai chosen" (Game#active gates the record)
     else if (condRestated(c, h) || (rd.first && /^for the first time each turn$/.test(lc(c).trim()))) rd.condRead = true;
     else rd.unread = 'condition: ' + lc(c);
   }
