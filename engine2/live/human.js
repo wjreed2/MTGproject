@@ -251,6 +251,11 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'begin_with', card: obj, dflt: true, yesWord: 'Begin with it', noWord: 'Keep it in hand',
         text: `${obj.def.name} is in your opening hand: begin the game with it on the battlefield${exileOne ? ' (then exile a card from your hand)' : ''}?` });
     },
+    /** Behold (701.66a): which <quality> permanent you control or card in your hand (POOLA; Game#beholdPick). */
+    chooseBehold(g, cands, obj, bc) {
+      const r = D.choose({ what: 'behold', text: `${obj.def.name}: behold ${/^[aeiou]/.test(bc.sub) ? 'an' : 'a'} ${bc.sub} (one you control or a card from your hand)${bc.exile ? ': it is exiled' : ''}`, cands, min: 1, max: 1, dflt: [cands.find(o => o.zone === 'hand') || cands[0]] });
+      return (r && r[0]) || null;
+    },
     chooseDiscard(g, n, except, opts) {
       const only = opts && opts.only;
       const cands = g.you.hand.filter(o => o !== except && (!only || only(o)));

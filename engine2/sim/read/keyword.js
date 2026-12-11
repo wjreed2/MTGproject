@@ -43,6 +43,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
+DONE.push('behold');   // POOLA
 DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
@@ -714,6 +715,21 @@ SPECIAL.reconfigure = (def, lines) => {
 };
 // K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.
 SPECIAL.ingest = strictKw('ingest');
+// POOLA behold (701.66a): "As an additional cost to cast this spell, behold a <quality> [and exile it]" (read/cost.js BEHOLD;
+// Game#beholdPick pays it: the AI's pick, the person's choice among the permanents they control and the cards in their hand;
+// the exiled card is obj.beheld, which "return the exiled card" returns: read/bounce.js 'beheld'). Read when every printed
+// line that beholds is that cost and the data holds it as an additional cost; any other behold ("behold … or pay {2}", "you
+// may behold", an effect's "You may behold an Elf. If you do") is unread.
+SPECIAL.behold = (def, lines) => {
+  const RC = require('./cost');
+  const ls = lines.filter(l => /\bbeh[oe]ld\b/i.test(l));
+  if (!ls.length) return { unread: '(no printed line)' };
+  for (const l of ls) {
+    if (!RC.BEHOLD.test(l)) return { unread: l };
+    if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
+  }
+  return { param: null, restriction: null, cost: null, n: 1 };
+};
 const INGEST_TEXT = 'Whenever this creature deals combat damage to a player, that player exiles the top card of their library.';
 function ingestTriggers(def) {
   const r = kw(def, 'ingest'); if (!r || r.notPrinted) return;

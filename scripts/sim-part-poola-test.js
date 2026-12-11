@@ -90,6 +90,21 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'handmax') return x => { const n = x.G(a).you.hand.length; return { ok: n >= 1 && n <= +b, det: n }; };   // expect "handmax:<seat>:<n>" (1..n)
   if (kind === 'handn') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };   // expect "handn:<seat>:<n>"
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
+  // POOLA: run "attack2:<seat>:<A1>:<opp seat>:<A2>:<opp seat>"  one combat, two attackers, each at the seat named (no blocks)
+  if (kind === 'attack2') { const [, , , , , e2, f2] = String(k).split(':'); return x => {
+    const g = x.G(a), A1 = x.bfRef(a + ':' + b).o, A2 = x.bfRef(a + ':' + d).o, p1 = g.opps.find(q => q.game === x.G(c)), p2 = g.opps.find(q => q.game === x.G(e2));
+    for (const y of x.t.games) y.pilot.chooseBlocks = () => new Map();
+    let once = true; g.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[A1, p1], [A2, p2]]); return [A1, A2]; };
+    g.pilot.chooseDefender = (h, o) => h.attackPlan && h.attackPlan.get(o);
+    for (const o of [A1, A2]) { o.sick = false; o.tapped = false; }
+    const was = x.t.active; x.t.active = g; g.extraCombats = 0; g.phase = 'combat'; g.combatPhase(0); x.settle(); g.phase = 'main1'; x.t.active = was; }; }
+  // POOLA: expect "ctr2:<seat>"  exactly two +1/+1 counters in all on the seat's creatures
+  if (kind === 'ctr2') return x => { const n = x.G(a).bf.reduce((s, o) => s + ((o.counters || {})['+1/+1'] || 0), 0); return { ok: n === 2, det: n }; };
+  // POOLA: run "end:<seat>"  that player's end step as Game#yourTurn has it: 'end_step' triggers (each other seat sees it as an
+  // opponent's), then the delayed ones
+  if (kind === 'end') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g._phase('end'); g.emit('end_step'); g.flush();
+    for (const h of x.t.games) if (h !== g && !h.eliminated) { const opp = h.opps.find(p => p.game === g); h.emit('end_step', { controller: 'opp', opp }); h.flush(); }
+    g.runAt(g.endStep); x.settle(); g.phase = 'main1'; x.t.active = was; };
   // POOLA: expect "dmg:<seat>:<Card>:<n>" damage marked on it; "untapped:<seat>:<Card>"
   if (kind === 'dmg') return x => { const { o } = x.bfRef(a + ':' + b); const n = o ? (o.damage || 0) : -1; return { ok: n === +c, det: n }; };
   if (kind === 'untapped') return x => { const { o } = x.bfRef(a + ':' + b); return { ok: !!o && !o.tapped, det: o ? o.tapped : 'gone' }; };

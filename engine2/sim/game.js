@@ -4112,8 +4112,15 @@ class Game {
     return null;
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
-  beholdPick(bc, obj) {
+  beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
+    // POOLA: the person chooses among every way (701.66a: a <quality> permanent they control, or a <quality> card from their hand);
+    // asked only as the cost is paid (pay), never while legality is checked
+    if (this.isHuman && this.pilot.chooseBehold) {
+      const cands = this.you.hand.filter(is).concat(this.bf.filter(is));
+      if (!pay || cands.length < 2) return cands[0] || null;
+      return this.pilot.chooseBehold(this, cands, obj, bc) || cands[0];
+    }
     const hand = this.you.hand.filter(is);
     if (hand.length) return this.pilot.chooseDiscard(this, 1, obj, { only: is })[0] || hand[0];
     const bf = this.bf.filter(o => is(o) && !o.isCommander && (!bc.exile || o.isToken || o.def.mv <= 2)).sort((a, b) => (a.isToken ? 0 : 1) - (b.isToken ? 0 : 1) || a.def.mv - b.def.mv);
@@ -5532,7 +5539,7 @@ class Game {
         if (shown) { obj.revealed = shown; this.note(`    reveals ${shown.def.name}`); }
       }
       else if (ard.pay === 'behold') {
-        const bc = beholdCost(ac), pick = this.beholdPick(bc, obj);
+        const bc = beholdCost(ac), pick = this.beholdPick(bc, obj, true);
         if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }
       }
     }
