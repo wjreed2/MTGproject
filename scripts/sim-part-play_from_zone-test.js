@@ -18,6 +18,7 @@
 //   play      "seat:Card"      play or cast it through that permission (a land is played: the land play is used); `x`
 //   landsPlayed { seat: n }    lands played this turn
 //   exileTop  { seat: n }      the top n cards of that seat's library are exiled for nothing (fixture set-up)
+//   lore      "seat:Saga"      its next chapter; lifeIs { seat: n } asserts a life total (P15c)
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -130,6 +131,10 @@ function runRow(r) {
       for (const s of [].concat(st.graveyard)) put(s, 'graveyard');
     } else if (st.handCards) {
       for (const [seat, names] of Object.entries(st.handCards)) for (const n of names) put(seat + ':' + n, 'hand');
+    } else if (st.lore) {                    // a Saga's next chapter (a lore counter, 714.2b)
+      const { g, o } = bfRef(st.lore); g._lore(o); settle();
+    } else if (st.lifeIs) {
+      for (const [seat, n] of Object.entries(st.lifeIs)) check(`${r.card} [${r.variation}]: ${seat} is at ${n} life`, G(seat).you.life === n, G(seat).you.life);
     } else if (st.life) {
       for (const [seat, n] of Object.entries(st.life)) G(seat).you.life = n;
     } else if (st.cast) {
@@ -191,7 +196,8 @@ function runRow(r) {
     } else if (st.options) {
       for (const [k, want] of Object.entries(st.options)) {
         const by = /@(me|op|op2)$/.exec(k), kk = by ? k.slice(0, by.index) : k;
-        const g = by ? G(by[1]) : split(kk).g, f = find(kk), o = f && (by ? g.you.exile.find(x => x === f.o || (x.stolen && x.stolen.card === f.o)) : f.o);
+        const g = by ? G(by[1]) : split(kk).g; g.syncExiledWith();
+        const f = find(kk), o = f && (by ? g.you.exile.find(x => x === f.o || (x.stolen && x.stolen.card === f.o)) : f.o);
         for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); g.dirty();
         const ai = !!o && canPlayAI(g, o), hm = !!o && humanOffers(g, o);
         g.you.pool.length = 0; g.dirty();
@@ -199,6 +205,7 @@ function runRow(r) {
       }
     } else if (st.play) {
       const f = find(st.play), g = st.by ? G(st.by) : split(st.play).g;
+      g.syncExiledWith();
       const o = f && (st.by ? g.you.exile.find(x => x === f.o || (x.stolen && x.stolen.card === f.o)) : f.o);   // another player's card: the stand-in in the player's exile
       aimPilot(g, st);
       if (!o) { check(`${tag}${st.play} exists`, false); continue; }
