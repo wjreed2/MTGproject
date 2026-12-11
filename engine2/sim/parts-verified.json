@@ -404,26 +404,7 @@
     "unread_wordings": 45,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:untap on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
-  "counter_spell": {
-    "variations": [
-      "a target spell by type and qualifier (14 cards)",
-      "unless its controller pays (10 cards)",
-      "an activated or triggered ability (4 cards)",
-      "a spell that can't be countered: the rest still resolves (4 cards)",
-      "exile is not a counter (1 cards)",
-      "where the countered card goes (8 cards)",
-      "a countered commander goes to the command zone (4 cards)",
-      "riders on its controller or you (9 cards)",
-      "the AI never counters its own spell unless that is right (3 cards)"
-    ],
-    "cards_in_table": 48,
-    "unread_wordings": 77,
-    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:counter_spell on that card (never verified). The unread tail is parked under TAILS in QUEUE.md.",
-    "test": "scripts/sim-part-counter-copy-test.js",
-    "fixture": "scripts/fixtures/parts/counter_spell.json",
-    "reader": "engine2/sim/read/counter_spell.js",
-    "verified": "2026-12-09"
-  },
+  "counter_spell": {"variations":["a target spell by type and qualifier (14 cards)","unless its controller pays (10 cards)","an activated or triggered ability (4 cards)","a spell that can't be countered: the rest still resolves (4 cards)","exile is not a counter (1 cards)","where the countered card goes (8 cards)","a countered commander goes to the command zone (4 cards)","riders on its controller or you (9 cards)","the AI never counters its own spell unless that is right (3 cards)","a counted amount: mana value up to a count (Spellstutter Sprite), a tax that counts (Spell Stutter, Repulsive Mutation); {X} in its mana cost (Frontline Medic); not cast from its owner hand (Wash Away) (5 cards)"],"cards_in_table":53,"unread_wordings":77,"unread_note":"Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:counter_spell on that card (never verified). The unread tail is parked under TAILS in QUEUE.md.","test":"scripts/sim-part-counter-copy-test.js","fixture":"scripts/fixtures/parts/counter_spell.json","reader":"engine2/sim/read/counter_spell.js","verified":"2026-12-09"},
   "copy_spell": {
     "variations": [
       "copying a target instant or sorcery spell (5 cards)",

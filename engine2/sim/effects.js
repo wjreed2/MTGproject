@@ -129,6 +129,7 @@ function counterTax(g, e, ctx) {
       : u.per === 'domain' ? ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.types.has('land') && F.hasSub(g, o, t))).length : 0;
     n *= k;
   }
+  if (u.q) n += (u.qk || 1) * Math.max(0, F.quantity(g, u.q, ctx) || 0);
   return { n };
 }
 
@@ -726,6 +727,7 @@ function csMv(rd, it, g, ctx) {
   const n = rd.mv.n;
   if (typeof n === 'number') return n;
   if (n === 'gy_ctl') return it.g ? it.g.you.graveyard.length : 0;
+  if (n && n.q) return Math.max(0, F.quantity(g, n.q, ctx) || 0);
   if (n === 'x') return ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : (g && g._runX) || 0;
   return null;
 }
@@ -757,6 +759,8 @@ function csFits(rd, it, g, ctx) {
     const d = it.obj.def;
     if (!rd.spells.some(alt => spellAltFits(alt, d, g))) return false;
     if (rd.mv) { const n = csMv(rd, it, g, ctx); if (n == null || !cmpMv(d.mv || 0, rd.mv.op, n)) return false; }
+    if (rd.hasX && !(d.cost && d.cost.x)) return false;
+    if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
