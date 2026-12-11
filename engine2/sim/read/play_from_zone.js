@@ -154,10 +154,16 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   // ── cast now from hand / from the cards looked at ──
-  if (from === 'hand' && (to === 'stack' || !to) && /from your hand without paying its mana cost/.test(w || at)) {
+  if (from === 'hand' && (to === 'stack' || !to) && /from your hand(?: with mana value [a-z0-9 ]+?)? without paying its mana cost/.test(w || at)) {
     rd.form = 'cast_now'; rd.pool = 'hand'; rd.free = true; rd.max = 1; rd.nc = /\bnoncreature spell\b/.test(w || at);
     const mv = /with mana value (\d+) or less/.exec(w); if (mv) rd.mvMax = +mv[1];
-    if (/mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
+    // P15b: "with mana value X or less" (X of this spell: Electrodominance), "less than or equal to that damage" (the damage
+    // the trigger's event dealt: Buster Sword, Glamdring); any other amount is unread
+    if (/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value x or less (?:from your hand )?without paying its mana cost$/.test(w)) rd.mvCap = 'x';
+    else if (/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to that damage (?:from your hand )?without paying its mana cost$/.test(w)) rd.mvCap = 'damage';
+    // the data's condition that only restates the cap ("a spell with mana value X or less") is read here
+    if (rd.mvCap && e.condition && /^an? [a-z ]*?spell with mana value (?:x or less|less than or equal to that damage)$/.test(lc(e.condition.text))) rd.condRead = true;
+    if (!rd.mvCap && /mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
     return;
   }
   if (from === 'library' && rd.free && /from among them/.test(w)) {

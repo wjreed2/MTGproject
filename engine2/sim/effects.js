@@ -7114,7 +7114,10 @@ function castNow(g, e, ctx, rd, ff) {
   switch (rd.pool) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
-      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (rd.mvMax == null || o.def.mv <= rd.mvMax) && F.matches(g, ff, o, ctx.src)), 1) > 0;
+    { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
+      if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
+      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), 1) > 0; }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');

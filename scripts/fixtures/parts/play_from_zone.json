@@ -2666,6 +2666,119 @@
      }
     }
    ]
+  },
+  {
+   "card": "Electrodominance",
+   "variation": "free cast from hand, mana value cap: X of this spell",
+   "text": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Electrodominance",
+     "x": 4,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:life": 36
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrodominance",
+   "variation": "free cast from hand, mana value cap: X of this spell (X too small: nothing cast)",
+   "text": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Electrodominance",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Buster Sword",
+   "variation": "free cast from hand, mana value cap: that damage",
+   "text": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Buster Sword"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Buster Sword",
+     "amount": 4,
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glamdring",
+   "variation": "free cast from hand, mana value cap: that damage, instant or sorcery only",
+   "text": "Whenever equipped creature deals combat damage to a player, you may cast an instant or sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Glamdring"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Divination"
+      ]
+     }
+    },
+    {
+     "fire": "me:Glamdring",
+     "amount": 3,
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
   }
  ]
 }

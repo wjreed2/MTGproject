@@ -178,7 +178,7 @@ function runRow(r) {
       }
       const gk = st.granted ? g.rules().grantTriggers.filter(k => k.src === o)[st.k || 0] : null;   // a trigger it grants (in quotation marks): on itself
       const rec = gk ? gk.rec : o.def.triggers[st.k || 0];
-      const evt = Object.assign({ obj: st.evtObj ? refOf(st.evtObj) : o, controller: st.controller || 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {}, st.event ? { event: st.event } : {});
+      const evt = Object.assign({ obj: st.evtObj ? refOf(st.evtObj) : o, controller: st.controller || 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {}, st.event ? { event: st.event } : {}, st.amount != null ? { amount: st.amount } : {});
       g.queue.push({ src: o, rec, evt }); settle();
     } else if (st.turn) {
       const g = G(st.turn); t.active = g; for (const x of t.games) x.phase = x === g ? (st.phaseOf || 'main1') : 'opp'; t.stack.length = 0;
