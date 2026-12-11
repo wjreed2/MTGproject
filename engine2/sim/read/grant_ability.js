@@ -109,8 +109,6 @@ const inward = x => !x.target || !x.target.object || !!x.target.object.or_self |
 /** …and one about other permanents ("Creature tokens you control get +2/+2", "Equipped creature gets +1/+1"). */
 const outward = x => (x.op === 'pump' || x.op === 'grant_keyword') && !!x.target && !!x.target.object && !x.target.object.or_self && (!!x.target.object.all || /^(equipped|enchanted) (creature|permanent)$/.test(lc(x.target.object.text).trim()));
 
-/** Does an effect of the granted ability carry a condition the condition reader (read/branch.js) does not read? */
-const condUnread = sub => (sub || []).some(x => x && x.condition && x.condition.text && !require('./branch').isRead(x.condition));
 /** A granted ability in the structured shape: grant_ability { granted: { kind, event, cost_* }, sub: [effects] }. */
 function structured(a, e, f, def) {
   const gr = e.granted, sub = e.sub || [];
@@ -138,7 +136,6 @@ function structured(a, e, f, def) {
     const once = /\bthis ability triggers only once each turn\b/.test(qt), yourTurn = /^when(?:ever)? [^,]* during your turn,/.test(qt);
     for (const x of sub) if (x.condition && /^(?:during your turn(?:; this ability triggers only once each turn)?|this ability triggers only once each turn)\.?$/i.test(String(x.condition.text || '').trim())
       && (once || !/once/i.test(x.condition.text)) && (yourTurn || !/during/i.test(x.condition.text))) x.condition = null;
-    if (condUnread(sub)) return null;
     const ev = OBJECT_EVENTS[gr.event];
     // a head about other objects ("Whenever another creature dies, put a +1/+1 counter on this creature", Necrosynthesis):
     // read where Game#_emit decides from the trigger's own words (read/trigger_etb.js, read/trigger_leave.js): the holder
@@ -222,15 +219,16 @@ function elsewhereOf(e, a) {
  * top card of your library.)
  */
 function inheritOf(at, def) {
-  let t = lc(at).trim().replace(/\.$/, '');
+  let t = lc(at).trim().replace(/\.$/, '').replace(/^[a-z' -]+ — /, '');   // (an ability word: "Prismatic Gallery — ", Trazyn)
   const nm = lc(def && (def.frontName || def.name)), first = nm.split(',')[0].trim();
   for (const n of [nm, first]) if (n) t = t.split(n).join('~');
+  { const w = first.split(' ')[0]; if (w.length > 3) t = t.replace(new RegExp('\\b' + w.replace(/[^a-z]/g, '') + '\\b', 'g'), '~'); }   // a short name ("Trazyn")
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
   const words = w => { const ws = w.split(/ or | and /).map(x => x.trim()); return ws.every(x => FLASH_TYPES.has(x) || x === 'land' || SUBS().has(x)) ? ws : null; };
   let x;
-  if (cond && !/^this (artifact|creature|permanent) is on the battlefield$/.test(cond)) {
+  if (cond && !/^(?:this (artifact|creature|permanent)|~) is on the battlefield$/.test(cond)) {
     // "As long as the top card of your library is a Goblin card / an artifact or creature card, … has all activated abilities of that card"
     const tm = /^the top card of your library is an? (.+?) card$/.exec(cond), ws = tm && words(tm[1]);
     if (!ws || src !== 'that card') return null;
@@ -295,7 +293,7 @@ function staticOf(a, e, def) {
   // A granted trigger whose shape the data left out: 'has "Whenever this creature attacks, create a Treasure token."'
   {
     const q = /(?:^|")\s*(?:has |have |gains? )?"?when(?:ever)? (?:this creature|this permanent|it) (attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to a player|enters|blocks)\b/.exec(lc(e.text) || '');
-    if (q && e.sub && e.sub.length && !condUnread(e.sub)) {
+    if (q && e.sub && e.sub.length) {
       const attached = attachedHere();
       const filter = attached ? null : (Object.keys(f).length ? f : null);
       if (attached || filter) {
