@@ -31,6 +31,10 @@
 //     who_other          the clause doing the effect names another player ("that opponent", "that player", "its controller",
 //                        "the exiled card's owner", "defending player", "each opponent") and target.who is controller / you
 //                        (or owner, for another card's owner): the engine gives it to the ability's controller
+//   (added by DET2, 11 Dec audit: Sentinel of the Eternal Watch, Graveyard Shovel)
+//     reflexive_lost     "… When you do, … target …" with no reflexive branch in the data (Ancient Bronze Dragon)
+//     who_chooses        "target creature that player controls" (one player's objects; the filter can only say every
+//                        opponent's) or "target player exiles a card from their graveyard" (that player chooses; no field)
 //
 //   NO FIELD (the text says something the data has no place for, so the engine can only get it from the words; these
 //   are counted, not held against the card: they are the work list for the part readers, engine2/sim/read/):
@@ -58,6 +62,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
 const OPTIONAL = require(path.join(ROOT, 'engine2', 'sim', 'read', 'optional'));
+const RB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'branch'));   // D7: isReflexive
 
 const args = process.argv.slice(2);
 const has = n => args.includes('--' + n);
@@ -140,6 +145,31 @@ function whoOther(e, a, leaves) {
   }
   return null;
 }
+// D8 (DET2, 11 Dec audit: Sentinel of the Eternal Watch, Graveyard Shovel): who chooses, and whose objects.
+//   (a) "target <noun> that player controls" / "… they control" bound to ONE player of the ability (the trigger's
+//       opponent, the targeted player): the data's filter can only say controller 'opp' and filter.js reads "that player
+//       controls" as any opponent's, so at a three-seat table the other opponents' objects are offered too. Not when the
+//       words give one target per player ("for each opponent / player, … that player controls": repeat_for_each per_opp).
+//   (b) "target player / target opponent / that player exiles / returns / puts a card … from their <zone>": that player
+//       chooses (the card is not targeted); the data has no field for the chooser, and the handlers of these ops pick for
+//       the ability's controller (Relic of Progenitus: the activator is asked). "Each player / each opponent …" is done
+//       seat by seat, each choosing its own (Exhume), and is left out.
+const WHO_THAT = /\btarget (?:(?!opponent|player|sacrifices?|the|half)[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|card|spell)s? (?:that player|they) controls?\b/;
+const WHO_CHOOSER = /^(?:then\s+)?(target player|target opponent|that player)\s+(exiles|returns|puts)\s+(?:a|an|one|two|three|x|up to (?:one|two|three|x)|that many)\s[^.]*?\b(?:from (?:their|his or her) (?:graveyard|hand|library)|they (?:control|own))\b/;
+const CHOOSER_OPS = new Set(['exile', 'reanimate', 'return_from_gy', 'bounce', 'tuck', 'put_on_library', 'gain_control', 'mill']);
+function whoChooses(e, a, leaves) {
+  const own = String(e.text || (leaves.length === 1 ? a.text || '' : '')).toLowerCase();
+  const at = String(a.text || '').toLowerCase();
+  if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at)) {
+    const m = WHO_THAT.exec(own);
+    if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
+  }
+  if (CHOOSER_OPS.has(e.op)) {
+    const w = whoClauses(e.text || a.text).map(c => WHO_CHOOSER.exec(c)).find(Boolean);   // no words of its own: the ability's clause with that verb
+    if (w) return `"${w[1]} ${w[2]} …": that player chooses, the data has no chooser (${e.op}, who ${(e.target && e.target.who) || 'none'})`;
+  }
+  return null;
+}
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
   let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
@@ -181,6 +211,7 @@ function checkFace(face, oracle, kwNames) {
         if (want != null && bullets && e.modes.choose !== want) W('modes_choose', `"${head.trim().slice(-50)}" but choose is ${e.modes.choose}`);
         continue;
       }
+      if (!t && !CONTAINERS.has(e.op)) { const wc = whoChooses(e, a, leaves); if (wc) W('who_chooses', wc); }   // D8: an effect with no words of its own (Graveyard Shovel)
       if (!t || CONTAINERS.has(e.op)) continue;
       // words shared by several effects describe more than this one; an ability's words also describe its trigger and cost
       const shared = !!e.text && textUses.get(e.text) > 1, ownWords = !!e.text && !shared;
@@ -222,6 +253,7 @@ function checkFace(face, oracle, kwNames) {
       // poison counter", "the exiled card's owner creates …", "its controller adds …") and the data's who is the ability's
       // controller ('controller' / 'you', or 'owner' for another card's owner): the engine gives it to the wrong player.
       { const ow = whoOther(e, a, leaves); if (ow) W('who_other', ow); }
+      { const wc = whoChooses(e, a, leaves); if (wc) W('who_chooses', wc); }   // D8
       // whose permanents
       if (f && ownWords && !/\b(whenever|when|if|for each|as long as|unless|where x)\b/.test(tl)) {
         const m = /\b(?:target|each|all)\b[^.,;:]{0,60}?\b(you control|you don't control|an opponent controls|your opponents control|opponents control)\b/.exec(tl);
@@ -295,6 +327,12 @@ function checkFace(face, oracle, kwNames) {
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
+    // D7 (DET2, 11 Dec audit: Ancient Bronze Dragon): "… When you do, <… target …>" is a reflexive trigger (603.12), its target
+    // chosen after the action; with no "when you do" branch in the data (read/branch.js isReflexive) the target is chosen as the
+    // ability goes on the stack and the effect runs whether or not the action was done. Exert ("you may exert …") is Game#_exertGate's.
+    { const rm = /\bwhen (?:you|they|that player) (?:do|does)\b,?\s*([^.]*)/.exec(al);
+      if (rm && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+        W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;
     if (a.kind === 'triggered' && ev === 'landfall' && /\bplays? a land\b/.test(al)) W('trigger_event', `landfall (a land entering), but the words say "plays a land": ${at.trim().slice(0, 90)}`);

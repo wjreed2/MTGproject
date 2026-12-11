@@ -228,7 +228,11 @@ function partsOf(def) {
   // condition, head or amount in that no reader reads is never verified by "keyword:<word>".
   for (const [k] of require('../engine2/sim/read/ability_word').unreadOf(def)) out.add('words:keyword:' + k);
   for (const u of useGaps(def)) out.add(u.part);   // D1: a gap the engine finds only in play
-  for (const w of require('../engine2/sim/read/words_only').cardGaps(def)) out.add(w.part);   // D2: words no handler plays (the lock only: Game#audit recording them is held back, see QUEUE.md D2)
+  for (const w of require('../engine2/sim/read/words_only').cardGaps(def)) out.add(w.part);
+  // D5 (DET2, 11 Dec audit: Primevals' Glorious Rebirth): a legendary instant or sorcery may be cast only while its caster
+  // controls a legendary creature or planeswalker (205.4e); Game#castable does not check it, so it is cast with none: the
+  // part words:rule:legendary_spell, never verified until Game#castable checks it (then list the part in parts-verified.json).
+  if (def && def.supertypes && typeof def.supertypes.has === 'function' && def.supertypes.has('legendary') && def.types && (def.types.has('instant') || def.types.has('sorcery'))) out.add('words:rule:legendary_spell');   // D2: words no handler plays (the lock only: Game#audit recording them is held back, see QUEUE.md D2)
   return out;
 }
 const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));

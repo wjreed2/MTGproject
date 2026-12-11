@@ -152,5 +152,35 @@ console.log('D3: who gets it (who_other)');
   check('"that player may pay …, you create" (a choice aside) is not', !codes([ab(st2, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, token: { name: 'Treasure', predefined: true } }], 'triggered', { trigger: { event: 'cast_spell' } })], st2).split(',').includes('who_other'));
 }
 
+console.log('D8: who chooses, and whose (who_chooses)');
+{
+  const SE = "At the beginning of combat on each opponent's turn, tap target creature that player controls.";
+  const se = [ab(SE, [{ op: 'tap', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text: 'tap target creature that player controls' }], 'triggered', { trigger: { event: 'begin_combat' } })];
+  check('"target creature that player controls" is who_chooses (Sentinel of the Eternal Watch)', codes(se, SE).split(',').includes('who_chooses'), codes(se, SE));
+  const GO = 'For each opponent, tap up to one target creature that player controls.';
+  check('…not "for each opponent, … that player controls" (one target per player)', !codes([ab(GO, [{ op: 'tap', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1, up_to: true }, text: GO }], 'sorcery')], GO).split(',').includes('who_chooses'));
+  const TO = 'Destroy target creature an opponent controls.';
+  check('…not "an opponent controls"', !codes([ab(TO, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text: TO }], 'sorcery')], TO).split(',').includes('who_chooses'));
+  const GS = '{2}, {T}: Target player exiles a card from their graveyard. If it\'s a creature card, you gain 2 life.';
+  const gs = [ab(GS, [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player', n_targets: 1, object: { zone: 'graveyard' } } }, { op: 'branch', condition: { text: "If it's a creature card" }, sub: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }], 'activated')];
+  check('"target player exiles a card from their graveyard" is who_chooses (Graveyard Shovel)', codes(gs, GS).split(',').includes('who_chooses'), codes(gs, GS));
+  const EX = 'Each player puts a creature card from their graveyard onto the battlefield.';
+  check('…not "each player puts a …" (each seat chooses its own)', !codes([ab(EX, [{ op: 'reanimate', target: { who: 'each_player', object: { types: ['creature'], zone: 'graveyard' } }, text: EX }], 'sorcery')], EX).split(',').includes('who_chooses'));
+  const LD = 'Target player exiles all cards from their graveyard.';
+  check('…not "exiles all cards" (no choice)', !codes([ab(LD, [{ op: 'exile', target: { who: 'target_player', object: { all: true, zone: 'graveyard' } }, text: LD }], 'sorcery')], LD).split(',').includes('who_chooses'));
+}
+
+console.log('D7: a reflexive trigger with a target (reflexive_lost)');
+{
+  const AB = 'Whenever this creature deals combat damage to a player, roll a d20. When you do, put X +1/+1 counters on each of up to two target creatures, where X is the result.';
+  const abd = [ab(AB, [{ op: 'roll_die', sides: 20 }, { op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'x', formula: 'the result' }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 2, up_to: true } }], 'triggered', { trigger: { event: 'deal_combat_damage' } })];
+  check('"When you do, … target" with no reflexive branch is reflexive_lost (Ancient Bronze Dragon)', codes(abd, AB).split(',').includes('reflexive_lost'), codes(abd, AB));
+  const OW = 'Whenever Old Man Willow attacks, you may sacrifice another creature or a token. When you do, target creature an opponent controls gets -2/-2 until end of turn.';
+  const ow = [ab(OW, [{ op: 'sacrifice_forced', target: { who: 'you', object: { types: ['creature'], controller: 'you', other: true } }, text: 'you may sacrifice another creature or a token' }, { op: 'branch', condition: { text: 'When you do' }, sub: [{ op: 'pump', pump: { p: -2, t: -2 }, duration: 'eot', target: { who: 'any', object: { controller: 'opp', types: ['creature'] }, n_targets: 1 } }] }], 'triggered', { trigger: { event: 'attack' } })];
+  check('…not with a "When you do" branch (Old Man Willow: effects.js queues it, 603.12)', !codes(ow, OW).split(',').includes('reflexive_lost'), codes(ow, OW));
+  const NT = 'When this creature enters, you may sacrifice a creature. When you do, draw two cards.';
+  check('…not without a target', !codes([ab(NT, [{ op: 'sacrifice_forced', target: { who: 'you', object: { types: ['creature'] } } }, { op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], 'triggered', { trigger: { event: 'etb' } })], NT).split(',').includes('reflexive_lost'));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
