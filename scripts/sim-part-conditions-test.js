@@ -845,5 +845,19 @@ console.log('P33d single wordings that complete a card (four seats where a playe
   me.putCounters(ft, { '+1/+1': 1 }, { by: a }); side('Fairgrounds Trumpeter, seat 1 put a counter on YOUR permanent', me, cft, { src: ft }, true);
   t._beginTurn(a); side('next turn: Fairgrounds Trumpeter reset', me, cft, { src: ft }, false);
 }
+console.log('P33d D1c: Sceptre of Eternal Glory\'s mana condition decides on a table with lands; D1c leaves connive\'s and level up\'s own words to them');
+{ const { g } = pod([['Sceptre of Eternal Glory', 'Forest', 'Mountain', 'Baron Strucker, HYDRA Overlord', 'Brimstone Mage'], ['Forest']]);
+  const me = g[0], sc = P(me, 'Sceptre of Eternal Glory');
+  const c = { text: 'Activate only if you control three or more lands with the same name.' };
+  const forests = () => me.bf.filter(o => o.def.name === 'Forest').length;
+  const mk = () => { const f = me.you.library.concat(me.you.hand).find(o => o.def.name === 'Forest'); if (f) { me.move(f, 'battlefield'); me.flush(); } return !!f; };
+  check('Sceptre, ' + forests() + ' Forests: false', ev(me, c, { src: sc }) === false);
+  // the fixture deck has one Forest: give the seat more by copies of its def
+  for (let i = 0; i < 3; i++) { const f = P(me, 'Forest'); const cp = Object.assign(Object.create(Object.getPrototypeOf(f)), f, { id: 9000 + i, zone: 'battlefield' }); me.bf.push(cp); }
+  me.flush(); check('Sceptre with ' + forests() + ' Forests (and a Mountain): true', ev(me, c, { src: sc }) === true, forests());
+  check('Sceptre for seat 1 (one Forest): false', ev(g[1], c, { src: sc }) === false);
+  const L = require('./playtest-card-lock');
+  for (const n of ['Sceptre of Eternal Glory', 'Baron Strucker, HYDRA Overlord', 'Brimstone Mage']) { const d = me.bf.concat(me.you.library, me.you.hand).find(o => o.def.name === n).def; check(n + ': no words:condition from the lock (D1b / D1c)', !L.partsOf(d).has('words:condition'), L.useGaps(d)); }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
