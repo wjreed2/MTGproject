@@ -274,14 +274,23 @@ function formOf(a, e, def) {
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
-  { const src = [text, at].find(t => /\byou get an emblem with "/i.test(t || '')) || '';
-    const em = /\byou get an emblem with "([^"]+)"/i.exec(src);
+  { const src = [text, at].find(t => /\b(?:you get|target opponent gets|each opponent gets) an emblem with "/i.test(t || '')) || '';
+    const em = /\b(?:you get|target opponent gets|each opponent gets) an emblem with "([^"]+)"/i.exec(src);
+    // an emblem with two abilities ('… "At the beginning of your draw step, draw two additional cards" and "At the beginning
+    // of your end step, discard your hand."': Sarkhan, the Dragonspeaker): this effect's own quotation
+    if (em && text.trim() && !/\bemblem\b/i.test(text)) { const want = lc(text).trim().replace(/\.$/, ''), q = (src.slice(em.index).match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)).find(x => lc(x).includes(want)); if (q) em[1] = q; }
+    // (Ob Nixilis Reignited, Garruk, Apex Predator: "Target opponent gets an emblem with …": that player's emblem; only a
+    // triggered one is read for another player)
+    const toOpp = /\b(target|each) opponent gets an emblem\b/i.test(src);
+    if (em && toOpp && !(gr && gr.kind === 'triggered' && gr.event && sub.length)) return null;
     if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
         return { form: 'emblem', text: em[1], how: 'static' };
       // a triggered ability: the emblem is a trigger source (Game#addEmblem); its head and effects are their own readers'
       if (gr && gr.kind === 'triggered' && gr.event && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
+      // a standing grant to a group of your permanents ("Islands you control have '{T}: Draw a card.'": Mu Yanling, Koth, Arlinn)
+      if (!toOpp) { let st2 = null; try { st2 = staticOf(a, e, def); } catch (_) { st2 = null; } if (st2 && /^grant_(activated|mana|trigger)$/.test(st2.kind) && !st2.attached) return { form: 'emblem', text: em[1], how: 'grant' }; }
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
