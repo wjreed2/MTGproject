@@ -140,10 +140,10 @@ console.log('card lock');
     check('D12: …a spell restriction no reader holds ("Spells can\'t be copied this turn.") is words:restriction', L.partsOf(sp("Spells can't be copied this turn.")).has('words:restriction'));
     const perm = Object.assign(sp("Damage can't be prevented."), { isPermanent: true, types: new Set(['enchantment']) });
     check('D12: …the same words on a permanent are not asked', !L.useGaps(perm).some(u => /with no form/.test(u.reason))); }
-  // D5: a legendary instant / sorcery (205.4e, not checked by Game#castable) is words:rule:legendary_spell
+  // D5: a legendary instant / sorcery (205.4e, checked by Game#castable since T3) is rule:legendary_spell
   { const sp = (sup, type) => ({ name: 'L', supertypes: new Set(sup), types: new Set([type]), keywords: new Map(), abilities: [] });
-    check('D5: a legendary sorcery is words:rule:legendary_spell', L.partsOf(sp(['legendary'], 'sorcery')).has('words:rule:legendary_spell'));
-    check('D5: …a legendary instant too; a plain sorcery and a legendary creature not', L.partsOf(sp(['legendary'], 'instant')).has('words:rule:legendary_spell') && !L.partsOf(sp([], 'sorcery')).has('words:rule:legendary_spell') && !L.partsOf(sp(['legendary'], 'creature')).has('words:rule:legendary_spell')); }
+    check('D5: a legendary sorcery is rule:legendary_spell', L.partsOf(sp(['legendary'], 'sorcery')).has('rule:legendary_spell'));
+    check('D5: …a legendary instant too; a plain sorcery and a legendary creature not', L.partsOf(sp(['legendary'], 'instant')).has('rule:legendary_spell') && !L.partsOf(sp([], 'sorcery')).has('rule:legendary_spell') && !L.partsOf(sp(['legendary'], 'creature')).has('rule:legendary_spell')); }
   // D6: the damage head reader reads "an artifact creature" as both types (Sharding Sphinx), "an artifact or creature" as either
   { const TD = require('../engine2/sim/read/trigger_damage'), sim = require('../engine2/sim');
     const g = new sim.Game({ unique: [], cards: [], defs: [] }, { opponents: 'silent', pilot: sim.makePilot({}), rng: sim.mulberry32(1) });

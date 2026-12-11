@@ -140,6 +140,9 @@
    "text": "Target player takes an extra turn after this one. Return up to one target nonland permanent to its owner's hand.",
    "steps": [
     {
+     "put": "me:Medomai the Ageless"
+    },
+    {
      "cast": "me:Karn's Temporal Sundering",
      "aim": "player:me"
     },

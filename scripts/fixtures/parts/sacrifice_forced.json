@@ -2661,8 +2661,251 @@
     }
    ]
   },
-  {"card": "Omen of Fire", "variation": "a Plains or a white permanent, for each white permanent that player controls", "text": "Return all Islands to their owners' hands. Each player sacrifices a Plains or a white permanent of their choice for each white permanent they control.", "steps": [{"put": "me:Plains"}, {"put": "op:Plains"}, {"put": "op:Savannah Lions"}, {"put": "op:Serra Angel"}, {"put": "op:Island"}, {"sacPick": {"op": ["Savannah Lions", "Serra Angel"]}}, {"cast": "me:Omen of Fire"}, {"where": {"op:Savannah Lions": "graveyard", "op:Serra Angel": "graveyard", "op:Island": "hand", "me:Plains": "battlefield"}}, {"skipped": false}]},
-  {"card": "Command Bridge", "variation": "unless you tap an untapped permanent: one to tap, it stays", "text": "When this land enters, sacrifice it unless you tap an untapped permanent you control.", "steps": [{"put": "me:Command Bridge"}, {"put": "me:Hill Giant"}, {"fire": "me:Command Bridge"}, {"where": {"me:Command Bridge": "battlefield"}}, {"tappedIs": {"me:Hill Giant": true}}, {"skipped": false}]},
-  {"card": "Command Bridge", "variation": "unless you tap an untapped permanent: nothing to tap, it is sacrificed", "text": "When this land enters, sacrifice it unless you tap an untapped permanent you control.", "steps": [{"put": "me:Command Bridge"}, {"fire": "me:Command Bridge"}, {"where": {"me:Command Bridge": "graveyard"}}, {"skipped": false}]}
-]
+  {
+   "card": "Omen of Fire",
+   "variation": "a Plains or a white permanent, for each white permanent that player controls",
+   "text": "Return all Islands to their owners' hands. Each player sacrifices a Plains or a white permanent of their choice for each white permanent they control.",
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "op:Plains"
+    },
+    {
+     "put": "op:Savannah Lions"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "sacPick": {
+      "op": [
+       "Savannah Lions",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Omen of Fire"
+    },
+    {
+     "where": {
+      "op:Savannah Lions": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op:Island": "hand",
+      "me:Plains": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Command Bridge",
+   "variation": "unless you tap an untapped permanent: one to tap, it stays",
+   "text": "When this land enters, sacrifice it unless you tap an untapped permanent you control.",
+   "steps": [
+    {
+     "put": "me:Command Bridge"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Command Bridge"
+    },
+    {
+     "where": {
+      "me:Command Bridge": "battlefield"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Command Bridge",
+   "variation": "unless you tap an untapped permanent: nothing to tap, it is sacrificed",
+   "text": "When this land enters, sacrifice it unless you tap an untapped permanent you control.",
+   "steps": [
+    {
+     "put": "me:Command Bridge"
+    },
+    {
+     "fire": "me:Command Bridge"
+    },
+    {
+     "where": {
+      "me:Command Bridge": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Lich-Knights' Conquest",
+   "variation": "T3 any number of <kind>s, <kind>s, and/or tokens (the person chooses; another kind is not offered)",
+   "text": "Sacrifice any number of artifacts, enchantments, and/or tokens. Return that many creature cards from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Phyrexian Arena"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "me:Serra Angel",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "cast": "me:Lich-Knights' Conquest"
+    },
+    {
+     "asked": {
+      "sacrifice": true
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Phyrexian Arena": "graveyard",
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield",
+      "me:Craw Wurm": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "sacrifice": [
+     "Sol Ring",
+     "Phyrexian Arena",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Lich-Knights' Conquest",
+   "variation": "T3 any number: none chosen, nothing returns",
+   "text": "the person sacrifices nothing: no creature card returns",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "graveyard": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Lich-Knights' Conquest"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield",
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "sacrifice": []
+   }
+  },
+  {
+   "card": "Malevolent Witchkite",
+   "variation": "T3 any number of <kind>s, <kind>s, and/or tokens (the person chooses)",
+   "text": "When this enters, sacrifice any number of artifacts, enchantments, and/or tokens. Draw a card for each permanent sacrificed this way.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Phyrexian Arena"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Malevolent Witchkite"
+    },
+    {
+     "asked": {
+      "sacrifice": true
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Phyrexian Arena": "battlefield",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "sacrifice": [
+     "Sol Ring",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Reprocess",
+   "variation": "T3 any number of artifacts, creatures, and/or lands (the person chooses; an enchantment is not offered)",
+   "text": "Sacrifice any number of artifacts, creatures, and/or lands. Draw a card for each permanent sacrificed this way.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Phyrexian Arena"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Reprocess"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Phyrexian Arena": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "sacrifice": [
+     "Sol Ring",
+     "Phyrexian Arena",
+     "Hill Giant"
+    ]
+   }
+  }
+ ]
 }

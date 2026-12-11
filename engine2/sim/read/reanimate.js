@@ -177,7 +177,7 @@ function fromOf(s, e) {
 function objectOf(rd, o) {
   let m;
   if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
-  if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
+  if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
   if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }

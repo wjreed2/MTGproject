@@ -1791,6 +1791,36 @@
      }
     }
    ]
+  },
+  {
+   "card": "Urza's Ruinous Blast",
+   "variation": "all permanents of a kind",
+   "text": "Exile all nonland permanents that aren't legendary (a legendary sorcery: cast while I control a legendary creature, 205.4e).",
+   "steps": [
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "cast": "me:Urza's Ruinous Blast"
+    },
+    {
+     "where": {
+      "me:Isamaru, Hound of Konda": "battlefield",
+      "me:Sol Ring": "exile",
+      "op:Hill Giant": "exile",
+      "op:Forest": "battlefield"
+     }
+    }
+   ]
   }
  ]
 }

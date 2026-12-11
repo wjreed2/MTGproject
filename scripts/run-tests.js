@@ -392,6 +392,7 @@ const TESTS = [
   "sim-part-trigger_damage-test.js",
   "sim-part-life-test.js scripts/fixtures/parts/life.json",
   "sim-part-search_library-test.js scripts/fixtures/parts/search_library.json",
+  "sim-part-legendary_spell-test.js scripts/fixtures/parts/legendary_spell.json",
   "sim-part-named-cost-gy-exile-test.js",
   "sim-playtest-ai-survival-block-test.js",
   "sim-playtest-final-combat-test.js",

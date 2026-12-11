@@ -597,6 +597,7 @@ function announce(g, list, ctx) {
           const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
           // wording read/modal.js does not understand and the engine would play wrong: a gap, nothing chosen
           if (RMODAL.blocked(e)) { ctx.announced.add(e); (ctx.modePicks = ctx.modePicks || new Map()).set(e, []); continue; }
+          if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }   // T3: not modes (Dina's Guidance: one search)
           // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
           // vigilance or lifelink"), not modes (700.2): nothing is chosen now unless an option names a target
           if (rd.at === 'resolve') {
@@ -4018,7 +4019,7 @@ const OPS = {
         if (where === 'hand') { if (rd.toWhose === 'you' && lib !== g) { g.skip(cardName(ctx), "search: into your hand from another player's library"); return; } lib.move(o, 'hand'); }
         else if (where === 'battlefield') {
           if (rd.toWhose === 'you' && lib !== g) { const p = g.borrow(lib, o, 'quiet'); if (p) { g.move(p, 'battlefield', { tapped }); ctx.last.push(p); } return; }
-          lib.move(o, 'battlefield', { tapped });
+          lib.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));
         } else if (where === 'graveyard') lib.move(o, 'graveyard');
         else if (where === 'exile') { lib.move(o, 'exile'); if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; }
         else if (where === 'bottom') { const L = lib.you.library; L.splice(L.indexOf(o), 1); L.push(o); }
@@ -4878,6 +4879,7 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), ctx);   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
     let picks = ctx.modePicks && ctx.modePicks.get(e), lists = ctx.modeLists && ctx.modeLists.get(e);
@@ -6154,7 +6156,9 @@ function tapPicks(g, e, ctx, rd, verb) {
       else if (rd.whose === 'opp') pool = others();
       else if (rd.whose === 'player') { const s = side(e, ctx, 'opp1'); pool = s === 'you' ? g.bf.slice() : oppsFor(g, s).flatMap(p => (p.game ? p.game.bf : [])); }
       else pool = g.bf.concat(others());
-      return pool.filter(o => fits(o) && !(rd.other && o === ctx.src));
+      const out = pool.filter(o => fits(o) && !(rd.other && o === ctx.src));
+      if (rd.andSelf && onBf(ctx.src) && !out.includes(ctx.src)) out.unshift(ctx.src);   // T3: "untap it and all Samurai you control" (Godo)
+      return out;
     }
     case 'some': {                                                                // "untap up to two lands" (no target): yours
       if (ctx.announcing) return null;
@@ -7554,6 +7558,8 @@ function gyReturn(g, e, ctx) {
   const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
+  if (rd.n == null && /^return that many /.test(rd.words || "") && typeof ctx.amount === "number") n = ctx.amount;   // T3: "that many" is the step before's count, 0 included (Lich-Knights' Conquest)
+  if (n === 0) { g.note("    none returned"); return false; }
   if (rd.all || rd.any || (e.target && e.target.object && e.target.object.all) || (e.n && e.n.kind === 'count' && !rd.targeted)) n = cands.length;
   if (!Number.isFinite(n)) n = cands.length;
   if (ctx.announcing && !rd.targeted) return false;
@@ -7843,6 +7849,15 @@ function putOf(g, e, ctx, rd, f) {
     // "…then you may put a land card from your hand or graveyard onto the battlefield" (Bonny Pall): one land from either.
     const cands = rd.zones.flatMap(z => g.you[z].filter(o => o.def.isLand));
     if (!cands.length) return false;
+    // T3: "up to X land cards from your hand and/or graveyard" (Worldsoul's Rage): up to that many, all at once
+    if (rd.upTo && rd.n != null) {
+      const k = Math.min(cands.length, rd.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.n);
+      if (k <= 0) return false;
+      const picks = (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter((o, i, l) => cands.includes(o) && l.indexOf(o) === i).slice(0, k);
+      for (const o of picks) { g.note(`    put ${o.def.name} onto the battlefield from ${o.zone === 'hand' ? 'hand' : 'the graveyard'}`); g.move(o, 'battlefield', { tapped }); }
+      if (picks.length) ctx.last = picks.slice();
+      return picks.length > 0;
+    }
     const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
     if (!pick) return false;
     g.note(`    put ${pick.def.name} onto the battlefield from ${pick.zone === 'hand' ? 'hand' : 'the graveyard'}`);

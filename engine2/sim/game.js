@@ -111,7 +111,7 @@ const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'susp
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
 const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
 // Overload: every "target" becomes "each".
-const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
+const overloaded = effs => (effs || []).map(e => { if (!(e.target && e.target.object && e.target.n_targets)) return e; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }); if (e.op === 'damage') delete c.rd; return c; });   // T3: damage re-reads its "each" form (its cached rd is the one-target reading)
 const MAX_PERMANENTS = 300, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
@@ -4882,6 +4882,9 @@ class Game {
     try {
       const r = this._castable(obj, mode);
       // A modal instant or sorcery none of whose modes can be chosen (each needs a target that is not there) cannot be cast (601.2c).
+      // A legendary instant or sorcery: only while you control a legendary creature or planeswalker (205.4e).
+      if (r && obj.def && obj.def.isLegendary && obj.def.types && (obj.def.types.has('instant') || obj.def.types.has('sorcery'))
+        && !this.bf.some(o => (o.home || this) === this && o.def.isLegendary && (this.isCreature(o) || o.def.types.has('planeswalker')))) return null;
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && !this.modesStartable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj, obj.def.text, true)) return null;
       return r;
     } finally { this._inCastable = false; this._reserve = null; }

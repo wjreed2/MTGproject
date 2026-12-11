@@ -403,7 +403,8 @@ function altKeywordOptions(def) {
   const own = String(def.faceText || def.text || '');
   const mana = s => (s && /^(?:\{[^}]+\})+$/.test(String(s).trim()) ? String(s).trim().toUpperCase() : null);
   const drop = re => {
-    def.alternative = (def.alternative || []).filter(a => !re.test(String(a.text || a.name || '').trim()) && !re.test(String(a.name || '')));
+    // (T3: a line the data kept only as its condition, "You may cast this spell for its freerunning cost if …": Overpowering Attack)
+    def.alternative = (def.alternative || []).filter(a => !re.test(String(a.text || a.name || '').trim()) && !re.test(String(a.name || '')) && !(!a.text && a.condition && re.test(String(a.condition.text || ''))));
     for (const z of ['triggers', 'statics', 'replacements', 'additional']) def[z] = (def[z] || []).filter(r => r.keyword || !re.test(String(r.a ? r.a.text || '' : r.text || '').trim()));
   };
   for (const k of ['harmonize', 'freerunning']) {
@@ -880,7 +881,11 @@ function keywordTriggers(def) {
   let idx = 900;
   const add = (event, subject, text, check, run) => {
     // The card data may spell the keyword out as a trigger of its own: this one replaces it.
-    def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + text + '\\b', 'i').test(String(r.a.text || '').trim()));
+    const own = new RegExp('^' + text + '\\b', 'i');
+    def.triggers = def.triggers.filter(r => r.keyword || !own.test(String(r.a.text || '').trim()));
+    // T3: tell the lock the data's own copy is covered by the keyword (its ops never run: Ulamog's Crusher's 'Annihilator 2'
+    // filed as sacrifice_forced); a stub def (keywordTriggerRecs) has no abilities
+    if (!def.kwStub) (def.abilities || []).forEach((a, i) => { if (a && a.kind === 'triggered' && own.test(String(a.text || '').trim())) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); });
     def.triggers.push({ a: { kind: 'triggered', trigger: { event, subject, controller_scope: 'you' }, effects: [], text }, idx: idx++, check, run, keyword: true });
   };
   const payOrSacrifice = (g, src, cost, what) => {

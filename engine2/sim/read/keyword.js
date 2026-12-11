@@ -2282,7 +2282,10 @@ for (const k of ['miracle', 'assist', 'retrace', 'replicate', 'boast', 'umbra ar
 module.exports.fuseOwnRecord = a => /^(fuse\s*(?:[—–-]\s*)?)?\(?(?:you may )?cast one or both halves of this card from your hand\.?\)?$/i.test(String((a && a.text) || '').trim()) || /^fuse$/i.test(String((a && a.text) || '').trim());
 /** K6: the data's own spelled-out eternalize ability ("Eternalize {2}{G}{G}" filed as a graveyard ability) of a card whose
  * eternalize keyword is read: dropped (cards.js castOptions); Game#graveyardKeywordOptions runs the keyword from rdKw. */
-module.exports.eternalizeOwnRecord = (def, a) => !!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize');
+module.exports.eternalizeOwnRecord = (def, a) => (!!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize'))
+  // T3: the data's own spelled-out encore ("Encore {12} ({12}, Exile this card from your graveyard: …)", Phyrexian Triniform):
+  // Game#graveyardKeywordOptions runs the keyword from its read cost (k2Cost)
+  || (!!a && a.kind === 'activated' && /^\s*encore\b/i.test(String(a.text || '')) && !!(def && def.keywords && def.keywords.has && def.keywords.has('encore')) && !!module.exports.k2Cost(def, 'encore'));
 /** K6: the data's own copy of a read replicate ("Replicate—Pay {E}{E}{E}." filed as a cast trigger or an alternative cost):
  * Game#cast copies the spell from rdKw (cards.js castOptions drops the copy). */
 module.exports.replicateOwnRecord = (def, a) => !!a && /^\s*replicate\b/i.test(String(a.text || '')) && !!kw(def, 'replicate');
@@ -2367,9 +2370,9 @@ function disturbFaceUnread(back) {
 module.exports.disturbFaceUnread = disturbFaceUnread;
 // Overload (702.96a): "target" becomes "each" (game.js overloaded: target.object.all). Read only when every targeted
 // effect of the spell is an effect type whose 'each' form the K2 table proves (scripts/fixtures/parts/keyword_overload.json);
-// any other ('each creature you don't control' damage / tap reach one opponent, 'each player' discards, doubling,
+// damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
-const OVERLOAD_OK = new Set(['bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
+const OVERLOAD_OK = new Set(['damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
 function overloadWhy(def) {
   const bad = [];
   const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };

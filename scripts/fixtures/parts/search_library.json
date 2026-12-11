@@ -3030,7 +3030,7 @@
   },
   {
    "card": "Dina's Guidance",
-   "variation": "to: hand or graveyard (the person picks the graveyard)",
+   "variation": "to: hand or graveyard, chosen after the card is found (the person picks the graveyard; T3: not modes)",
    "text": "into your hand or graveyard",
    "steps": [
     {
@@ -3038,7 +3038,8 @@
     },
     {
      "asked": {
-      "modes": true
+      "modes": false,
+      "zone": true
      }
     },
     {
@@ -3052,9 +3053,7 @@
     "search": [
      "Serra Angel"
     ],
-    "modes": [
-     1
-    ]
+    "zone": "into your graveyard"
    },
    "decks": {
     "me": [
@@ -6275,6 +6274,314 @@
    "decks": {
     "me": [
      "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Grim Servant",
+   "variation": "T3 find: mana value <= your devotion to black (an amount counted on resolution)",
+   "text": "search for a card with mana value less than or equal to your devotion to black, reveal it, put it into your hand. Devotion 3 (Grim Servant 1 + Gray Merchant 2): Murder (3) is found",
+   "steps": [
+    {
+     "put": "me:Gray Merchant of Asphodel"
+    },
+    {
+     "put": "me:Grim Servant"
+    },
+    {
+     "search": {
+      "me": "Murder"
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Grim Servant"
+    },
+    {
+     "where": {
+      "me:Murder": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grim Servant",
+   "variation": "T3 find: mana value <= devotion: above it is not found",
+   "text": "devotion 3: Shivan Dragon (6) stays in the library",
+   "steps": [
+    {
+     "put": "me:Gray Merchant of Asphodel"
+    },
+    {
+     "put": "me:Grim Servant"
+    },
+    {
+     "search": {
+      "me": "Shivan Dragon"
+     }
+    },
+    {
+     "fire": "me:Grim Servant"
+    },
+    {
+     "where": {
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grim Servant",
+   "variation": "T3 find: mana value <= devotion counts only your permanents' black symbols",
+   "text": "devotion 1 (Grim Servant alone; the opponent's Gray Merchant does not count): Murder (3) is not found, Lightning Bolt (1) is",
+   "steps": [
+    {
+     "put": "op:Gray Merchant of Asphodel"
+    },
+    {
+     "put": "me:Grim Servant"
+    },
+    {
+     "search": {
+      "me": [
+       "Murder",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Grim Servant"
+    },
+    {
+     "where": {
+      "me:Murder": "library",
+      "me:Lightning Bolt": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Murder",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Moonsilver Key",
+   "variation": "T3 find: an artifact card with a mana ability or a basic land card",
+   "text": "an artifact with a mana ability (Sol Ring) is found and put into the hand",
+   "steps": [
+    {
+     "put": "me:Moonsilver Key"
+    },
+    {
+     "search": {
+      "me": "Sol Ring"
+     }
+    },
+    {
+     "activate": "me:Moonsilver Key"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Moonsilver Key": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Moonsilver Key",
+   "variation": "T3 find: an artifact without a mana ability is not found",
+   "text": "Bonesplitter (no mana ability) stays; Command Tower (not basic) stays",
+   "steps": [
+    {
+     "put": "me:Moonsilver Key"
+    },
+    {
+     "search": {
+      "me": [
+       "Bonesplitter",
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "activate": "me:Moonsilver Key"
+    },
+    {
+     "where": {
+      "me:Bonesplitter": "library",
+      "me:Command Tower": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Bonesplitter",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Moonsilver Key",
+   "variation": "T3 find: or a basic land card",
+   "text": "a Forest is found",
+   "steps": [
+    {
+     "put": "me:Moonsilver Key"
+    },
+    {
+     "search": {
+      "me": "Forest"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Moonsilver Key"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "logHas": {
+      "1 card (revealed)": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neoform",
+   "variation": "T3 to battlefield with an additional +1/+1 counter; mana value 1 plus the sacrificed creature's",
+   "text": "sacrifice Llanowar Elves (1): Sakura-Tribe Elder (2) enters with a +1/+1 counter",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": "Sakura-Tribe Elder"
+     }
+    },
+    {
+     "cast": "me:Neoform"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Sakura-Tribe Elder": "battlefield"
+     }
+    },
+    {
+     "counters": {
+      "me:Sakura-Tribe Elder": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neoform",
+   "variation": "T3 Neoform: mana value must be exactly 1 more",
+   "text": "sacrifice Llanowar Elves (1): Hill Giant (4) is not found",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": "Hill Giant"
+     }
+    },
+    {
+     "cast": "me:Neoform"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Captain Jean-Luc Picard",
+   "variation": "T3 to battlefield with seven charge counters on it",
+   "text": "tap seven Officers: Uthros Research Craft (a Spacecraft) enters with seven charge counters",
+   "steps": [
+    {
+     "put": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "count": {
+      "me:Officer Token": 7
+     }
+    },
+    {
+     "search": {
+      "me": "Uthros Research Craft"
+     }
+    },
+    {
+     "activate": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "where": {
+      "me:Uthros Research Craft": "battlefield"
+     }
+    },
+    {
+     "counters": {
+      "me:Uthros Research Craft": {
+       "charge": 7
+      }
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Uthros Research Craft"
     ]
    }
   }

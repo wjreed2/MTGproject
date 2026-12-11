@@ -117,12 +117,13 @@
   {
    "card": "Mizzium Mortars",
    "text": "overload: the each form of damage:  is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "variation": "overload {3}{R}{R}{R} (702.96a-b): the printed cost line read; its each form is damage (T3 rows below)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Mizzium Mortars:overload:unread",
-      "the lock keeps it out": "part:Mizzium Mortars:overload:has"
+      "cost": "cost:Mizzium Mortars:overload:{3}{R}{R}{R}",
+      "read": "kw:Mizzium Mortars:overload:read",
+      "not words:keyword": "part:Mizzium Mortars:overload:not"
      }
     }
    ]
@@ -143,12 +144,13 @@
   {
    "card": "Electrickery",
    "text": "overload: the each form of damage:  is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "variation": "overload {1}{R} (702.96a-b): the printed cost line read; its each form is damage (T3 rows below)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Electrickery:overload:unread",
-      "the lock keeps it out": "part:Electrickery:overload:has"
+      "cost": "cost:Electrickery:overload:{1}{R}",
+      "read": "kw:Electrickery:overload:read",
+      "not words:keyword": "part:Electrickery:overload:not"
      }
     }
    ]
@@ -1032,6 +1034,114 @@
     {
      "expect": {
       "offered": "legal:me:Damn:overload:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Mortars",
+   "variation": "overloaded (702.96a-b): deals 4 damage to each creature you don't control (three seats: WHO asserted)",
+   "text": "Overload {3}{R}{R}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Mizzium Mortars",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Hill Giant": "graveyard",
+      "op2:Hill Giant": "graveyard",
+      "op2:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Mortars",
+   "variation": "cast for its mana cost: 4 damage to one target creature you don't control",
+   "text": "Mizzium Mortars deals 4 damage to target creature you don't control.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Mizzium Mortars",
+     "aim": "op2:Hill Giant",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Hill Giant": "battlefield",
+      "op2:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrickery",
+   "variation": "overloaded (702.96a-b): deals 1 damage to each creature you don't control (three seats: WHO asserted)",
+   "text": "Overload {1}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Electrickery",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "op:Llanowar Elves": "graveyard",
+      "op2:Llanowar Elves": "graveyard",
+      "op2:Hill Giant": "battlefield"
      }
     }
    ]
