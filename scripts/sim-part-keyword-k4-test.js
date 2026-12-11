@@ -405,5 +405,60 @@ for (const [name, land, warp] of [['Exalted Sunborn', 'Plains', 2], ['Weftstalke
 }
 { const v = defOf('Timeline Culler').rdKw.warp; check('Timeline Culler: "cast from your graveyard using its warp ability" is unread (parked)', !!(v && v.unread), v); }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+console.log('\nearthbend (701.66a): target land you control, chosen on the stack; a 0/0 land creature with haste, N +1/+1 counters; returns tapped when it dies or is exiled');
+const p1 = o => ((o.counters || {})['+1/+1'] || 0);
+const ebLands = g => g.bf.filter(o => o.def.isLand && p1(o) > 0);
+for (const [name, n, how] of [['Earthbending Lesson', 4, 'cast'], ['Badgermole Cub', 1, 'enters'], ['Bumi, Unleashed', 4, 'enters'], ['Dai Li Agents', 2, 'enters'], ["Bumi's Feast Lecture", 2, 'cast']]) {
+  const { t, g, put } = pod([name].concat(Array(6).fill('Forest')), [], []);
+  lands(g, put, 'Forest', 6);
+  if (how === 'cast') { g.you.pool = g.you.pool || []; castHand(g, name); } else { put(g, name); resolveAll(t); }
+  const eb = ebLands(g), tot = eb.reduce((a, o) => a + p1(o), 0), l = eb[0];
+  const ch = l && g.chars(l);
+  check(`${name}: ${n} +1/+1 counter${n === 1 ? '' : 's'} on land${how === 'enters' ? ' (its enters trigger)' : ''}, once (the reminder's pieces are not run again)${name === "Bumi's Feast Lecture" ? ': X = twice the Foods you control (read/amount.js)' : ''}`, tot === n, { tot, lands: eb.map(o => o.def.name + ':' + p1(o)) });
+  check(`${name}: that land is a creature with haste and still a land, power ${p1(l || {})}`, !!l && g.isCreature(l) && ch.keywords.has('haste') && l.def.isLand && ch.power === p1(l), ch && { p: ch.power, kw: [...ch.keywords] });
+}
+{ // the person's seat: asked which land, while the spell is on the stack; X/N in the prompt
+  let onStack = null, pick = null;
+  const { t, g, put } = pod(['Earthbending Lesson'].concat(Array(6).fill('Forest')), [], [], { human: true, ans: { targets: q => { if (q.purpose !== 'earthbend') return q.dflt; onStack = (g.you.hand.concat(g.you.library).find(x => x.def.name === 'Earthbending Lesson') || { zone: 'stack' }).zone === 'stack' || !!(t.stack && t.stack.length); pick = q.cands[2]; return [pick]; } } });
+  lands(g, put, 'Forest', 5);
+  castHand(g, 'Earthbending Lesson');
+  check('person\'s seat: asked for the target land as Earthbending Lesson goes on the stack (601.2c), the land picked gets the 4 counters', onStack === true && !!pick && p1(pick) === 4, { onStack, pick: pick && p1(pick) });
+}
+{ // the target is gone on resolution: the spell does nothing (608.2b), no other land is chosen
+  const { t, g, put } = pod(['Earthbending Lesson'].concat(Array(6).fill('Forest')), [], []);
+  lands(g, put, 'Forest', 5);
+  const o = g.you.library.find(x => x.def.name === 'Earthbending Lesson'); g.move(o, 'hand');
+  let tgt = null; const c0 = g.pilot.chooseEarthbendLand; g.pilot.chooseEarthbendLand = (h, cands) => (tgt = c0.call(g.pilot, h, cands));
+  const info = g.castable(o, 'hand'); g.cast(o, info); for (const x of t.games) x.flush();
+  if (tgt) g.move(tgt, 'graveyard');
+  resolveAll(t);
+  check('the target land left before resolution: no land gets counters (608.2b)', !!tgt && ebLands(g).length === 0, { tgt: tgt && tgt.def.name, eb: ebLands(g).length });
+}
+{ // dies: returns tapped by a trigger on the stack
+  const { t, g, put } = pod(['Earthbending Lesson', 'Earthbending Lesson'].concat(Array(6).fill('Forest')), [], []);
+  lands(g, put, 'Forest', 5); castHand(g, 'Earthbending Lesson');
+  const l = ebLands(g)[0];
+  const L0 = g.log.length;
+  g.destroy ? g.destroy(l) : g.move(l, 'graveyard'); resolveAll(t);
+  const seen = g.log.slice(L0).map(x => x.text).filter(x => /triggers \(delayed\)|returns tapped \(earthbent\)/i.test(x));
+  check('the earthbent land dies: it returns to the battlefield tapped, a plain land (no counters, not a creature)', !!l && l.zone === 'battlefield' && l.tapped && p1(l) === 0 && !g.isCreature(l), l && { zone: l.zone, tapped: l.tapped });
+  check('…by a trigger that used the stack (603.2, the reminder\'s "When it dies")', seen.length === 2 && /triggers \(delayed\)/.test(seen[0]), seen);
+  const l2 = l; l2.tapped = false; { const sp = g.you.graveyard.find(x => x.def.name === 'Earthbending Lesson'); if (sp) g.move(sp, 'hand'); } for (const x of g.bf) x.tapped = false; castHand(g, 'Earthbending Lesson');
+  const l3 = ebLands(g)[0]; g.move(l3, 'exile'); resolveAll(t);
+  check('…and exiled: it returns too (701.66a "dies or is put into exile")', !!l3 && l3.zone === 'battlefield' && l3.tapped);
+}
+{ // WHO: three seats; seat 2 earthbends its own land; seats 1 and 3 untouched
+  const { t, g, op, op2, put } = pod(Array(6).fill('Forest'), ['Earthbending Lesson'].concat(Array(6).fill('Forest')), Array(6).fill('Forest'));
+  lands(g, put, 'Forest', 3); lands(op2, put, 'Forest', 3); lands(op, put, 'Forest', 5);
+  t.active = op; op.phase = 'main1'; castHand(op, 'Earthbending Lesson');
+  check('WHO: seat 2\'s Earthbending Lesson earthbends a land seat 2 controls; seats 1 and 3 have none', ebLands(op).length === 1 && ebLands(g).length === 0 && ebLands(op2).length === 0, [ebLands(g).length, ebLands(op).length, ebLands(op2).length]);
+  void t;
+}
+for (const [name, why] of [['The Legend of Kyoshi // Avatar Kyoshi', 'That land becomes an Island'], ['Toph, Greatest Earthbender', 'X: the amount of mana spent to cast her'], ['Earthshape', "that land's power"], ['Fatal Fissure', 'an earthbend in a delayed trigger'], ['Rockalanche', 'no ability record holds it']]) {
+  let v = null; try { v = defOf(name).rdKw.earthbend; } catch (_) { v = { unread: 'not in fixture' }; }
+  check(`${name}: ${why}: unread (parked)`, !!(v && v.unread), v);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

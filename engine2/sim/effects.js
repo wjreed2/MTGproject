@@ -651,6 +651,7 @@ function announce(g, list, ctx) {
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
         { const dk = e.op === 'draw' && e.rd ? (e.rd.diff && e.rd.diff.tgt ? e.rd.diff : e.rd.chooserPick || null) : null;
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
+        if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
@@ -5891,8 +5892,38 @@ function rollPlanar(g, n, ctx) {
   return true;
 }
 
+/**
+ * K4: earthbend as read/earthbend.js marked it (e.rdEb { n, x }), 701.66a: "target land you control" is chosen as the ability
+ * goes on the stack (the announce walk: chosen(); the person is asked, pilot.chooseEarthbendLand), and on resolution that
+ * land, if still a legal target, becomes a 0/0 land creature with haste with N +1/+1 counters (N: the number, or X read by
+ * read/amount.js now); when it dies or is exiled it returns tapped under its earthbender's control (Game#move, a trigger).
+ * "That land" after it is ctx.last.
+ */
+function earthbendTarget(g, e, ctx) {
+  const rd = e.rdEb;
+  return chosen(g, e, ctx, () => {
+    const own = g.bf.filter(o => o.zone === 'battlefield' && o.def.isLand);
+    if (!own.length) return [];
+    const p = g.pilot.chooseEarthbendLand ? g.pilot.chooseEarthbendLand(g, own, ctx.src, rd.n != null ? rd.n : 'X') : own[0];
+    return p ? [p] : [];
+  });
+}
+function earthbendRead(g, e, ctx) {
+  const rd = e.rdEb;
+  const land = (earthbendTarget(g, e, ctx) || []).find(o => o && o.zone === 'battlefield' && g.bf.includes(o));
+  if (ctx.announcing) return false;
+  const n = rd.n != null ? rd.n : Math.max(0, F.quantity(g, { kind: 'variable', formula: rd.x }, ctx, 0) || 0);
+  if (!land) { g.note('    earthbend: no legal target land'); return false; }
+  land.earthbent = g; land.earthbentMoves = land.moves || 0;
+  if (n > 0) g.addCounter(land, '+1/+1', n);
+  g.dirty();
+  g.note(`    earthbend ${n}: ${land.def.name} is a ${g.chars(land).power}/${g.chars(land).toughness} land creature with haste`);
+  ctx.last = [land];
+  g.bend('earth');
+  return true;
+}
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;
-/** Earthbend N: a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters; it returns tapped when it dies or is exiled. */
+/** Earthbend N (a wording read/earthbend.js leaves unread): a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters. */
 function earthbend(g, n, ctx) {
   if (ctx.announcing) return false;
   const lands = g.bf.filter(o => o.def.isLand && !o.def.isCreature);
@@ -9185,6 +9216,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = true; any = true; continue;
     }
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
+    if (e.rdEb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbendRead(g, e, ctx); ctx.prevDid = d0; any = any || d0; continue; }   // K4
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."

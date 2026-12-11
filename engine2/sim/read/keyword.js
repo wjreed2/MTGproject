@@ -110,7 +110,7 @@ function renownTriggers(def) {
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
   const lines = linesOf(def), rd = def.rdKw || {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'heal' || n === 'discover')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'heal' || n === 'discover' || n === 'earthbend')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;
 }
@@ -1421,6 +1421,16 @@ DONE.push('power-up');
 // the alternative cost, live/legal.js altOf offers it; the AI: driver aiAltCasts / pilot.warpWanted), exiled at the next end
 // step and castable from exile after this turn (Game#_resolve, Game#castFromOptions, legal.js). Any other line naming warp
 // ("You may cast this card from your graveyard using its warp ability", Timeline Culler) is unread.
+// K4: earthbend N (701.66a): read/earthbend.js marks, per ability, the head effect (rdEb { n, x }) and claims the pieces the
+// data cut the reminder into (rdBy); effects.js earthbend reads those fields. Unread: any earthbend it cannot place.
+SPECIAL.earthbend = (def) => {
+  const all = require('./earthbend').ofDef(def);
+  const bad = all.find(r => r.unread);
+  if (bad) return { unread: bad.unread };
+  if (!all.length) return { unread: '(no ability holds the earthbend)' };
+  return { param: null, restriction: null, cost: null, n: all.length };
+};
+DONE.push('earthbend');
 SPECIAL.warp = (def, lines) => {
   let cost = null, life = 0, n = 0;
   for (const l of lines) {
