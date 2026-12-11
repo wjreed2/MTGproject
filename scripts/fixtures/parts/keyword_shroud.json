@@ -1,0 +1,12 @@
+{"part":"keyword:shroud (702.18)","ops":[],"cards":"fixtures/parts/p55e-kw-cards.json",
+"note":"read/keyword.js SPECIAL.shroud (strictKw); effects.legalTarget refuses a permanent with shroud for every spell and ability, its controller's too (702.18a, P55e).",
+"rows":[
+{"card":"Argothian Enchantress","variation":"no opponent's spell or ability can target it (702.18a)","seats":3,"steps":[{"put":"me:Argothian Enchantress"},{"put":"me:Hill Giant"},{"expect":{"op can't":"target:op:me:Argothian Enchantress:no","op2 can't":"target:op2:me:Argothian Enchantress:no","its controller can't either":"target:me:me:Argothian Enchantress:no","a creature without shroud can be":"target:op:me:Hill Giant:yes","read":"kw:Argothian Enchantress:shroud:read","no words part":"part:Argothian Enchantress:shroud:not"}}]},
+{"card":"Wall of Denial","variation":"'Defender, flying' + 'Shroud': nobody may target it","steps":[{"put":"op:Wall of Denial"},{"expect":{"me can't":"target:me:op:Wall of Denial:no","op can't":"target:op:op:Wall of Denial:no","read":"kw:Wall of Denial:shroud:read"}}]},
+{"card":"Inkwell Leviathan","variation":"an artifact creature with shroud","steps":[{"put":"op:Inkwell Leviathan"},{"expect":{"me can't":"target:me:op:Inkwell Leviathan:no","op can't":"target:op:op:Inkwell Leviathan:no"}}]},
+{"card":"Helix Pinnacle","variation":"an enchantment with shroud","steps":[{"put":"me:Helix Pinnacle"},{"expect":{"op can't":"target:op:me:Helix Pinnacle:no","me can't":"target:me:me:Helix Pinnacle:no"}}]},
+{"card":"Argothian Enchantress","variation":"play: an AI's Lightning Bolt never hits it","steps":[{"put":"me:Argothian Enchantress"},{"cast":"op:Lightning Bolt","ai":true},{"expect":{"still on the battlefield":"zone:me:Argothian Enchantress:battlefield"}}]},
+{"card":"Argothian Enchantress","variation":"person's seat: the person's own Giant Growth cannot be put on it","human":"me","answers":{"targets":"Argothian Enchantress"},"steps":[{"put":"me:Argothian Enchantress"},{"put":"me:Hill Giant"},{"cast":"me:Giant Growth"},{"expect":{"Enchantress not pumped":"pt:me:Argothian Enchantress:0:1"}}]},
+{"card":"Giant Solifuge","variation":"'Trample; haste; shroud' (a semicolon list)","steps":[{"expect":{"read":"kw:Giant Solifuge:shroud:read"}}]},
+{"card":"Diplomatic Immunity","variation":"printed Shroud read; 'Enchanted creature has shroud' is a grant","steps":[{"expect":{"read":"kw:Diplomatic Immunity:shroud:read"}}]}
+]}
