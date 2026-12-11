@@ -321,10 +321,6 @@
      "the deck check never saw this work: Proliferate, then choose any number of permanents you control that had a counter put on them this way.",
      "the engine can't yet do: Proliferate, then choose any number of permanents you control that had a counter put on them this way."
     ],
-    "Ruinous Intrusion": [
-     "the deck check never saw this work: Put X +1/+1 counters on target creature you control, where X is the mana value of the permanent exiled this way.",
-     "the engine can't yet do: Put X +1/+1 counters on target creature you control, where X is the mana value of the permanent exiled this way."
-    ],
     "Thieving Skydiver": [
      "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
     ],
@@ -381,10 +377,6 @@
     ],
     "Windcrag Siege": [
      "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
-    ],
-    "Within Range": [
-     "the deck check never saw this work: Whenever you attack, each opponent loses life equal to the number of creatures attacking them.",
-     "the engine can't yet do: Whenever you attack, each opponent loses life equal to the number of creatures attacking them."
     ],
     "Zurgo Stormrender": [
      "the deck check never saw this work: Whenever a creature token you control leaves the battlefield, draw a card if it was attacking.",
@@ -533,8 +525,7 @@
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
     "Spellskite": [
-     "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature.",
-     "the engine can't yet do: {U/P}: Change a target of target spell or ability to this creature."
+     "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature."
     ],
     "Sylvan Library": [
      "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards.",
@@ -775,10 +766,6 @@
     "Aurora Phoenix": [
      "the deck check never saw this work: Whenever you cast a spell with cascade, return this card from your graveyard to your hand."
     ],
-    "Call Forth the Tempest": [
-     "the deck check never saw this work: Call Forth the Tempest deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn.",
-     "the engine can't yet do: Call Forth the Tempest deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn."
-    ],
     "Chimil, the Inner Sun": [
      "the deck check never saw this work: Spells you control can't be countered. At the beginning of your end step, discover 5."
     ],
@@ -805,8 +792,7 @@
    "hash": "d1de4a5c848ab6754a2d78f5679c807b83661de1",
    "problems": {
     "Bottle-Cap Blast": [
-     "the deck check never saw this work: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens.",
-     "the engine can't yet do: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens."
+     "the deck check never saw this work: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens."
     ],
     "Enslaved Dwarf": [
      "the deck check never saw this work: {R}, Sacrifice this creature: Target black creature gets +1/+0 and gains first strike until end of turn."
@@ -823,10 +809,6 @@
     "Magda, the Hoardmaster": [
      "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste.",
      "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
-    ],
-    "Óin the Brave": [
-     "the deck check never saw this work: As long as you have an enduring story, Óin gets +1/+0 and has haste.",
-     "the engine can't yet do: As long as you have an enduring story, Óin gets +1/+0 and has haste."
     ],
     "Portal to Phyrexia": [
      "the deck check never saw this work: At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control.",
@@ -888,8 +870,7 @@
     ],
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
-     "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage.",
-     "the engine can't yet do: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller."
+     "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
     ],
     "Elspeth, Sun's Champion": [
      "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
@@ -1088,9 +1069,7 @@
      "the engine can't yet do: You gain life rather than lose life from radiation."
     ],
     "Struggle for Project Purity": [
-     "the deck check never saw this work: • Brotherhood — At the beginning of your upkeep, each opponent draws a card.",
-     "the deck check never saw this work: • Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters.",
-     "the engine can't yet do: You draw a card for each card drawn this way."
+     "the deck check never saw this work: • Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
     ],
     "Tato Farmer": [
      "the deck check never saw this work: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped.",
@@ -1203,11 +1182,6 @@
      "the engine can't yet do: After you roll a die, you may pay 1 life.",
      "the engine can't yet do: Whenever you roll a 6, create a 2/2 black Zombie Employee creature token."
     ],
-    "Reckless Endeavor": [
-     "the deck check never saw this work: Roll two d12 and choose one result.",
-     "the deck check never saw this work: Then create a number of Treasure tokens equal to the other result.",
-     "the engine can't yet do: Roll two d12 and choose one result."
-    ],
     "Recruitment Drive": [
      "the deck check never saw this work: 1—9 | Create two 1/1 white Soldier creature tokens.",
      "the engine can't yet do: Roll a d20."
@@ -1263,15 +1237,6 @@
     "Vexing Puzzlebox": [
      "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
      "the engine can't yet do: {T}: Add one mana of any color."
-    ],
-    "Wand of Wonder": [
-     "the deck check never saw this work: 10—19 | X is two.",
-     "the deck check never saw this work: 1—9 | X is one.",
-     "the deck check never saw this work: 20 | X is three.",
-     "the deck check never saw this work: {4}, {T}: Roll a d20.",
-     "the engine can't yet do: 10—19 | X is two.",
-     "the engine can't yet do: 1—9 | X is one.",
-     "the engine can't yet do: 20 | X is three."
     ],
     "Wyll's Reversal": [
      "the deck check never saw this work: 15+ | You may choose new targets for that spell or ability.",
@@ -1338,10 +1303,6 @@
      "the deck check never saw this work: • Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.",
      "the engine can't yet do: • Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures."
     ],
-    "Quartzwood Crasher": [
-     "the deck check never saw this work: Whenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player.",
-     "the engine can't yet do: Whenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player."
-    ],
     "Topiary Stomper": [
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
@@ -1378,10 +1339,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Hex Magic": [
-     "the deck check never saw this work: Exile all the cards from your hand, then draw that many cards.",
-     "the engine can't yet do: Exile all the cards from your hand, then draw that many cards."
-    ],
     "Ignite the Future": [
      "the deck check never saw this work: If this spell was cast from a graveyard, you may play cards this way without paying their mana costs."
     ],
@@ -1398,11 +1355,6 @@
     ],
     "Rain of Riches": [
      "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
-    ],
-    "Reckless Endeavor": [
-     "the deck check never saw this work: Roll two d12 and choose one result.",
-     "the deck check never saw this work: Then create a number of Treasure tokens equal to the other result.",
-     "the engine can't yet do: Roll two d12 and choose one result."
     ],
     "Spinerock Knoll": [
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
@@ -1540,9 +1492,7 @@
      "the engine can't yet do: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
     ],
     "One Ring to Rule Them All": [
-     "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power.",
-     "the deck check never saw this work: III — Each opponent loses 1 life for each creature card in that player's graveyard.",
-     "the engine can't yet do: III — Each opponent loses 1 life for each creature card in that player's graveyard."
+     "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
     ],
     "Orcish Medicine": [
      "the deck check never saw this work: Target creature gains your choice of lifelink or indestructible until end of turn. Amass Orcs 1."
@@ -1577,10 +1527,6 @@
      "the deck check never saw this work: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost.",
      "the engine can't yet do: Amass Orcs X. Mill X cards. You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost. Flashback—{3}{U}{R}, Exile X cards from your graveyard.",
      "the engine can't yet do: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost."
-    ],
-    "The Balrog of Moria": [
-     "the deck check never saw this work: When you do, for each opponent, exile up to one target creature that player controls.",
-     "the engine can't yet do: When you do, for each opponent, exile up to one target creature that player controls."
     ],
     "The Black Gate": [
      "the deck check never saw this work: Target creature can't be blocked by creatures that player controls this turn.",
@@ -1707,11 +1653,6 @@
      "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
      "the engine can't yet do: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control."
     ],
-    "Goldberry, River-Daughter": [
-     "the deck check never saw this work: If you do, draw a card.",
-     "the deck check never saw this work: {T}: Move a counter of each kind not on Goldberry from another target permanent you control onto Goldberry.",
-     "the deck check never saw this work: {U}, {T}: Move one or more counters from Goldberry onto another target permanent you control."
-    ],
     "Historian's Boon": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
      "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
@@ -1734,9 +1675,7 @@
      "the engine can't yet do: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
     ],
     "One Ring to Rule Them All": [
-     "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power.",
-     "the deck check never saw this work: III — Each opponent loses 1 life for each creature card in that player's graveyard.",
-     "the engine can't yet do: III — Each opponent loses 1 life for each creature card in that player's graveyard."
+     "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
     ],
     "Satsuki, the Living Lore": [
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
@@ -2009,8 +1948,7 @@
     ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
-     "the deck check never saw this work: Each creature that convoked this spell connives.",
-     "the engine can't yet do: Each creature that convoked this spell connives."
+     "the deck check never saw this work: Each creature that convoked this spell connives."
     ],
     "Lyse Hext": [
      "the deck check never saw this work: As long as you've cast two or more noncreature spells this turn, Lyse Hext has double strike.",
@@ -2206,10 +2144,6 @@
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
-    "Moonsilver Key": [
-     "the deck check never saw this work: {1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle.",
-     "the engine can't yet do: {1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
-    ],
     "Not of This World": [
      "the deck check never saw this work: Counter target spell or ability that targets a permanent you control.",
      "the deck check never saw this work: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater.",
@@ -2224,10 +2158,6 @@
     ],
     "The Eternity Elevator": [
      "the engine can't yet do: {T}: Add {C}{C}{C}. Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery.) 20+ | {T}: Add X mana of any one color, where X is the number of charge counters on The Eternity Elevator."
-    ],
-    "Thespian's Stage": [
-     "the deck check never saw this work: {2}, {T}: This land becomes a copy of target land, except it has this ability.",
-     "the engine can't yet do: {2}, {T}: This land becomes a copy of target land, except it has this ability."
     ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
@@ -2325,8 +2255,7 @@
      "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
     ],
     "Court of Vantress": [
-     "the deck check never saw this work: If you're not the monarch, you may have this enchantment become a copy of it, except it has this ability.",
-     "the deck check never saw this work: If you're the monarch, you may create a token that's a copy of it."
+     "the deck check never saw this work: If you're not the monarch, you may have this enchantment become a copy of it, except it has this ability."
     ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -2342,8 +2271,7 @@
     ],
     "Mechanized Production": [
      "the deck check never saw this work: At the beginning of your upkeep, create a token that's a copy of enchanted artifact.",
-     "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game.",
-     "the engine can't yet do: At the beginning of your upkeep, create a token that's a copy of enchanted artifact."
+     "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game."
     ],
     "Palace Siege": [
      "the deck check never saw this work: • Dragons — At the beginning of your upkeep, each opponent loses 2 life and you gain 2 life."
@@ -2399,10 +2327,6 @@
     ],
     "Sphinx's Tutelage": [
      "the deck check never saw this work: If two nonland cards that share a color were milled this way, repeat this process."
-    ],
-    "Tasha's Hideous Laughter": [
-     "the deck check never saw this work: Each opponent exiles cards from the top of their library until that player has exiled cards with total mana value 20 or greater.",
-     "the engine can't yet do: Each opponent exiles cards from the top of their library until that player has exiled cards with total mana value 20 or greater."
     ],
     "The Ancient One": [
      "the deck check never saw this work: When you discard a card this way, target player mills cards equal to its mana value.",
@@ -2515,10 +2439,6 @@
      "the engine can't yet do: If planeswalk gets more votes, planeswalk.",
      "the engine can't yet do: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos."
     ],
-    "Phyrexian Triniform": [
-     "the deck check never saw this work: Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)",
-     "the engine can't yet do: When this creature dies, create three 3/3 colorless Phyrexian Golem artifact creature tokens. Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
-    ],
     "Scrap Trawler": [
      "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value.",
      "the engine can't yet do: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
@@ -2536,10 +2456,8 @@
      "the deck check never saw this work: Otherwise, put that card into your hand."
     ],
     "Communal Brewing": [
-     "the deck check never saw this work: Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.",
      "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
-     "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment.",
-     "the engine can't yet do: Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way."
+     "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment."
     ],
     "Coveted Jewel": [
      "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
@@ -2607,8 +2525,7 @@
     ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
-     "the deck check never saw this work: Each creature that convoked this spell connives.",
-     "the engine can't yet do: Each creature that convoked this spell connives."
+     "the deck check never saw this work: Each creature that convoked this spell connives."
     ],
     "Luck Bobblehead": [
      "the deck check never saw this work: If you rolled 6 exactly seven times, you win the game.",
@@ -2681,10 +2598,6 @@
     "Goblin Welder": [
      "the deck check never saw this work: If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.",
      "the deck check never saw this work: {T}: Choose target artifact a player controls and target artifact card in that player's graveyard."
-    ],
-    "Hoard-Smelter Dragon": [
-     "the deck check never saw this work: This creature gets +X/+0 until end of turn, where X is that artifact's mana value.",
-     "the engine can't yet do: This creature gets +X/+0 until end of turn, where X is that artifact's mana value."
     ],
     "Impact Resonance": [
      "the deck check never saw this work: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn.",
@@ -2831,10 +2744,6 @@
   "precon-kalamax-copy": {
    "hash": "5f2279d5d3cf2c68069d2e1576ebd82515ac66a6",
    "problems": {
-    "Artifact Mutation": [
-     "the deck check never saw this work: Destroy target artifact.",
-     "the engine can't yet do: Create X 1/1 green Saproling creature tokens, where X is that artifact's mana value."
-    ],
     "Channeled Force": [
      "the deck check never saw this work: Channeled Force deals X damage to up to one target creature or planeswalker.",
      "the deck check never saw this work: Target player draws X cards."
@@ -3178,8 +3087,7 @@
     ],
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
-     "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage.",
-     "the engine can't yet do: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller."
+     "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
     ],
     "Elspeth, Sun's Champion": [
      "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
@@ -3251,10 +3159,6 @@
     "Selfless Squire": [
      "the deck check never saw this work: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.",
      "the engine can't yet do: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature."
-    ],
-    "Smuggler's Share": [
-     "the deck check never saw this work: At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.",
-     "the engine can't yet do: At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn."
     ],
     "Soul Snare": [
      "the deck check never saw this work: {W}, Sacrifice this enchantment: Exile target creature that's attacking you or a planeswalker you control."
@@ -3340,10 +3244,6 @@
   "precon-saheeli-artifacts": {
    "hash": "a7ecbc40b063927983ef6e3e5b94018ba6c8970d",
    "problems": {
-    "Brudiclad, Telchor Engineer": [
-     "the deck check never saw this work: Then you may choose a token you control.",
-     "the engine can't yet do: If you do, each other token you control becomes a copy of that token."
-    ],
     "Coveted Jewel": [
      "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
      "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
@@ -3469,10 +3369,6 @@
     "Clamavus": [
      "the deck check never saw this work: Proclamator Hailer — Each creature you control gets +1/+1 for each +1/+1 counter on it.",
      "the engine can't yet do: Proclamator Hailer — Each creature you control gets +1/+1 for each +1/+1 counter on it."
-    ],
-    "Death's Presence": [
-     "the deck check never saw this work: Whenever a creature you control dies, put X +1/+1 counters on target creature you control, where X is the power of the creature that died.",
-     "the engine can't yet do: Whenever a creature you control dies, put X +1/+1 counters on target creature you control, where X is the power of the creature that died."
     ],
     "Genestealer Locus": [
      "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn."
@@ -3641,9 +3537,8 @@
      "the deck check never saw this work: At the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent."
     ],
     "Gogo, Mysterious Mime": [
-     "the deck check never saw this work: At the beginning of combat on your turn, you may have Gogo become a copy of another target creature you control until end of turn, except its name is Gogo, Mysterious Mime.",
      "the deck check never saw this work: If you do, Gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able.",
-     "the engine can't yet do: At the beginning of combat on your turn, you may have Gogo become a copy of another target creature you control until end of turn, except its name is Gogo, Mysterious Mime."
+     "the engine can't yet do: If you do, Gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able."
     ],
     "Interceptor, Shadow's Hound": [
      "the deck check never saw this work: Whenever you attack with one or more legendary creatures, you may pay {2}{B}."
@@ -3668,10 +3563,6 @@
     ],
     "Rise of the Dark Realms": [
      "the deck check never saw this work: Put all creature cards from all graveyards onto the battlefield under your control."
-    ],
-    "Sepulchral Primordial": [
-     "the deck check never saw this work: When this creature enters, for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under your control.",
-     "the engine can't yet do: When this creature enters, for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under your control."
     ],
     "Setzer, Wandering Gambler": [
      "the deck check never saw this work: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
@@ -3978,9 +3869,6 @@
      "the deck check never saw this work: Whenever equipped creature dies, return it to its owner's hand.",
      "the engine can't yet do: At the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control."
     ],
-    "Kíli the Resourceful": [
-     "the engine can't yet do: As long as you have an enduring story, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn."
-    ],
     "Land Tax": [
      "the deck check never saw this work: At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle."
     ],
@@ -4022,8 +3910,7 @@
      "the deck check never saw this work: Whenever you cast a Dragon creature spell from your graveyard, it gains \"When this creature dies, exile it.\""
     ],
     "Sarkhan, Soul Aflame": [
-     "the deck check never saw this work: Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types.",
-     "the engine can't yet do: Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
+     "the engine can't yet do: Dragon spells you cast cost {1} less to cast. Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
     ],
     "Scion of the Ur-Dragon": [
      "the deck check never saw this work: If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn.",
