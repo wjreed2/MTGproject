@@ -220,7 +220,7 @@ const ELSEWHERE = [
   [/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/, 'ninjutsu', 'sp'],
   [/^you may activate abilities of creatures you control as though those creatures had haste\.?$/, 'haste_abilities', 'first'],
   [/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/, 'combat', 'first'],
-  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
+  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
 ];
 function elsewhereOf(e, a) {
   const et = lc(e.text), at = lc(a.text);
@@ -279,6 +279,10 @@ function staticOf(a, e, def) {
   // "You may spend mana as though it were mana of any color [to …]" (Chromatic Orrery, Agatha's Soul Cauldron): read/spend_any.js,
   // Game#spendAnyFor (a rule of what may pay, not a granted ability)
   { const sp = require('./spend_any').read(e.text || a.text); if (sp && !sp.unread) return { kind: 'spend_any', spend: sp }; }
+  // "[During your turn,] <kinds> cards in your graveyard have retrace / dredge N" (Six, Deeproot Historian, The Necrobloom;
+  // 702.81, 702.52): a keyword the cards have where they are, read by Game#gyKw (castable 'retrace', live/legal.js, the AI's
+  // graveyard casts, Game#draw's dredge)
+  { const gk = gyKwOf(a, e); if (gk) return gk; }
   // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -362,6 +366,15 @@ function staticOf(a, e, def) {
   return null;
 }
 
+/** A keyword granted to cards in your graveyard → { kind: 'gy_kw', kw, n, words, yourTurn } or null. */
+function gyKwOf(a, e) {
+  const t = lc(a.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const m = /^(during your turn, )?([a-z ]+?) cards? in your graveyard ha(?:s|ve) (retrace|dredge (\d+))$/.exec(t);
+  if (!m || !e.keyword || lc(e.keyword) !== m[3].split(' ')[0]) return null;
+  const words = m[2].split(/ and | or /).map(w => w.trim());
+  if (!words.every(w => w === 'nonland permanent' || w === 'land' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
+  return { kind: 'gy_kw', kw: m[3].split(' ')[0], n: m[4] ? +m[4] : null, words, yourTurn: !!m[1] };
+}
 const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
 /** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */

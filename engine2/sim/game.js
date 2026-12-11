@@ -729,6 +729,7 @@ class Game {
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
       }
@@ -1565,7 +1566,7 @@ class Game {
       // Dredge N: instead of drawing, mill N and return the card from the graveyard to hand.
       if (this.phase !== 'setup' && !(opts && opts.silent) && this.pilot.wantsDredge) {
         // (K6: N from read/keyword.js rdKw.dredge; 702.52b: at least N cards in the library. Unread: never dredged.)
-        const dN = o => { const r = RKW.kw(o.def, 'dredge'); return r && r.param > 0 ? r.param : 0; };
+        const dN = o => { const r = this.gyKw(o, 'dredge'); return r && r.param > 0 ? r.param : 0; };
         const dc = this.you.graveyard.find(o => dN(o) && this.you.library.length >= dN(o) && this.pilot.wantsDredge(this, o));
         if (dc) { const k = dN(dc); this.note('dredge ' + k + ': ' + dc.def.name + ' returns to hand instead of a draw'); this.mill(k); if (dc.zone === 'graveyard') this.move(dc, 'hand'); continue; }
       }
@@ -1923,6 +1924,23 @@ class Game {
    * Escape granted to a graveyard card it doesn't have itself (Underworld Breach, The Master of Keys: a static of this
    * player's permanents; The Grim Captain's Locker: obj.escGrant until end of turn). { mana | null, n } or null.
    */
+  /**
+   * A keyword a card in this player's graveyard has: its own (read/keyword.js) or one a permanent of this player's grants
+   * ("Merfolk and Druid cards in your graveyard have retrace", "During your turn, nonland permanent cards in your graveyard
+   * have retrace", "Land cards in your graveyard have dredge 2": read/grant_ability.js gy_kw). → { param } or null.
+   */
+  gyKw(obj, kw) {
+    if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj)) return null;
+    const own = RKW.kw(obj.def, kw); if (own) return own;
+    const d = obj.def;
+    for (const k of this.rules().gyKws || []) {
+      if (k.kw !== kw || (k.src && k.src.neutered)) continue;
+      if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (!k.words.some(w => (w === 'nonland permanent' ? d.isPermanent && !d.isLand : w === 'land' ? !!d.isLand : d.types.has(w) || (d.subLc || []).includes(w)))) continue;
+      return { param: k.n, granted: true };
+    }
+    return null;
+  }
   escapeGrant(obj) {
     if (!obj || obj.zone !== 'graveyard' || (obj.def.alternative || []).some(a => a.name === 'escape')) return null;
     const now = this.table ? this.table.turnId() : this.turnKey;
@@ -5309,7 +5327,7 @@ class Game {
     // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
     let delve = 0, convoke = [];
     // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
-    if (mode === 'retrace' && (obj.zone !== 'graveyard' || !RKW.kw(d, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
+    if (mode === 'retrace' && (obj.zone !== 'graveyard' || !this.gyKw(obj, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
     if (mode === 'jumpstart' && (!RKW.kw(d, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // jump-start (702.133a, read/keyword.js): discard a card as well
     if (mode === 'mayhem' && !this.mayhemOk(obj)) return null;   // K6b: mayhem (702.191a)
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
