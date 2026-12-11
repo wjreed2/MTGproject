@@ -10,7 +10,11 @@
 {"card":"Champions of the Shoal","variation":"a Merfolk from hand","steps":[{"handCards":{"me":["Silvergill Adept"]}},{"cast":"me:Champions of the Shoal"},{"where":{"me:Silvergill Adept":"exile","me:Champions of the Shoal":"battlefield"}}]},
 {"card":"Champions of the Shoal","variation":"no Merfolk: not castable","steps":[{"handCards":{"me":["Llanowar Elves","Champions of the Shoal"]}},{"expect":{"no":"cancast:me:Champions of the Shoal:no"}}]},
 {"card":"Champion of the Weird","variation":"the printed behold line is read","steps":[{"expect":{"read":"kw:Champion of the Weird:behold:read","no words part":"part:Champion of the Weird:behold:not"}}]},
-{"card":"Sarkhan, Dragon Ascendant","variation":"TAIL: an effect's 'you may behold a Dragon. If you do': unread","steps":[{"expect":{"unread":"kw:Sarkhan, Dragon Ascendant:behold:unread"}}]},
-{"card":"Elven Passage","variation":"TAIL: 'You may behold an Elf. If you do, untap that land': unread","steps":[{"expect":{"unread":"kw:Elven Passage:behold:unread"}}]},
+{"card":"Sarkhan, Dragon Ascendant","variation":"'you may behold a Dragon. If you do, create a Treasure': a Dragon in hand, beheld (revealed, stays in hand): a Treasure","steps":[{"handCards":{"me":["Shivan Dragon"]}},{"cast":"me:Sarkhan, Dragon Ascendant"},{"count":{"me:Treasure Token":1}},{"where":{"me:Shivan Dragon":"hand"}}]},
+{"card":"Sarkhan, Dragon Ascendant","variation":"no Dragon: no Treasure","steps":[{"cast":"me:Sarkhan, Dragon Ascendant"},{"count":{"me:Treasure Token":0}}]},
+{"card":"Sarkhan, Dragon Ascendant","variation":"the person's seat declines: no Treasure","human":"me","answers":{"may":false},"steps":[{"handCards":{"me":["Shivan Dragon"]}},{"cast":"me:Sarkhan, Dragon Ascendant"},{"count":{"me:Treasure Token":0}}]},
+{"card":"Elven Passage","variation":"'You may behold an Elf. If you do, untap that land': an Elf I control, the land untapped","steps":[{"put":"me:Elven Passage"},{"put":"me:Llanowar Elves"},{"activate":"me:Elven Passage"},{"expect":{"untapped":"untapped:me:Forest"}}]},
+{"card":"Elven Passage","variation":"no Elf: the land stays tapped (it untapped before: a silent fault)","steps":[{"put":"me:Elven Passage"},{"activate":"me:Elven Passage"},{"expect":{"tapped":"tappedc:me:Forest"}}]},
+{"card":"Elven Passage","variation":"WHO: an opponent's Elf does not count (3 seats)","seats":3,"steps":[{"put":"me:Elven Passage"},{"put":"op:Llanowar Elves"},{"put":"op2:Fyndhorn Elves"},{"activate":"me:Elven Passage"},{"expect":{"tapped":"tappedc:me:Forest"}}]},
 {"card":"Kinsbaile Aspirant","variation":"TAIL: 'behold a Kithkin or pay {2}': unread","steps":[{"expect":{"unread":"kw:Kinsbaile Aspirant:behold:unread"}}]}
 ]}

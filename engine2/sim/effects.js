@@ -9249,6 +9249,20 @@ function runList0(g, list, ctx) {
     // ("At the beginning of your upkeep, if you control three or more creature tokens, you may transform this creature":
     // the intervening "if" clause is passed over too — Poppet Stitcher.)
     // P37: read once (read/optional.js, e.rdMay): the person is asked with the card's words, the AI through chooseOptional.
+    // POOLA: "You may behold a <quality>. If you do, …" (read/keyword.js beholdMay): with no such permanent or card nothing
+    // happens; else the player is asked, beholds (the AI's pick / the person's choice, Game#beholdPick), and the effect runs
+    { const bm = !ctx.announcing && require('./read/keyword').beholdMay(e);
+      if (bm) {
+        const can = g.beholdPick(bm, ctx.src, false);
+        const yes = !!can && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'behold ' + (/^[aeiou]/.test(bm.sub) ? 'an ' : 'a ') + bm.sub) : true);
+        if (!yes) { if (can) g.note(`    ${g.name} declines to behold`); ctx.prevDid = false; continue; }
+        const pick = g.beholdPick(bm, ctx.src, true) || can;
+        g.note(`    beholds ${pick.def.name}`); if (pick.zone === 'hand') g.revealed([pick], 'hand');
+        const c = Object.assign({}, e, { condition: null }); if (e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });
+        const d0 = e.op === 'branch' ? runList(g, e.sub || [], ctx) : runList(g, [c], ctx);
+        ctx.prevDid = d0; any = any || d0; continue;
+      }
+    }
     ctx.mayYesFor = ctx.mayPre && ctx.mayPre === e ? e : null;
     { const M = OPT.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
       // "You may sacrifice a land. If you do, search …" filed as one branch whose first step is the optional one (Springbloom

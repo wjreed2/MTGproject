@@ -720,11 +720,25 @@ SPECIAL.ingest = strictKw('ingest');
 // the exiled card is obj.beheld, which "return the exiled card" returns: read/bounce.js 'beheld'). Read when every printed
 // line that beholds is that cost and the data holds it as an additional cost; any other behold ("behold … or pay {2}", "you
 // may behold", an effect's "You may behold an Elf. If you do") is unread.
+// An effect's "You may behold a <quality>. If you do, …" (Sarkhan, Dragon Ascendant; Elven Passage): the data files it as a may
+// condition on the effect (or on a branch). beholdMay(e) -> { sub } (effects.js runList: no such permanent / card, nothing; the
+// AI's pick or the person's choice, then the effect) | null.
+const BEHOLD_MAY = /^you may behold (?:a|an) ([a-z]+)\. if you do$/i;
+function beholdMay(e) {
+  const t = e && e.condition && String(e.condition.text || '').trim();
+  const m = t && BEHOLD_MAY.exec(t);
+  return m ? { sub: m[1].toLowerCase(), exile: false } : null;
+}
+function hasBeholdMay(def) {
+  const walk = es => (es || []).some(e => e && (beholdMay(e) || (e.sub && walk(e.sub))));
+  return ['triggers', 'activated', 'statics'].some(k => (def[k] || []).some(r => r && r.a && walk(r.a.effects)));
+}
 SPECIAL.behold = (def, lines) => {
   const RC = require('./cost');
   const ls = lines.filter(l => /\bbeh[oe]ld\b/i.test(l));
   if (!ls.length) return { unread: '(no printed line)' };
   for (const l of ls) {
+    if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
     if (!RC.BEHOLD.test(l)) return { unread: l };
     if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
   }
@@ -1102,7 +1116,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------

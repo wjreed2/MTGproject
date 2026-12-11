@@ -107,6 +107,7 @@ const extra = new Proxy({}, { get: (_, k) => {
     g.runAt(g.endStep); x.settle(); g.phase = 'main1'; x.t.active = was; };
   // POOLA: expect "dmg:<seat>:<Card>:<n>" damage marked on it; "untapped:<seat>:<Card>"
   if (kind === 'dmg') return x => { const { o } = x.bfRef(a + ':' + b); const n = o ? (o.damage || 0) : -1; return { ok: n === +c, det: n }; };
+  if (kind === 'tappedc') return x => { const { o } = x.bfRef(a + ':' + b); return { ok: !!o && !!o.tapped, det: o ? o.tapped : 'gone' }; };
   if (kind === 'untapped') return x => { const { o } = x.bfRef(a + ':' + b); return { ok: !!o && !o.tapped, det: o ? o.tapped : 'gone' }; };
   return undefined;
 } });
