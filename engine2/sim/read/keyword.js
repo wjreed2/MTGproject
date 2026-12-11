@@ -994,6 +994,8 @@ function craftOwnRecord(a) {
 function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
+  // K6b: the data's spelled-out 'Start your engines!' (speed starts at 1 / goes up): Game#_entered and Game#damageOpp run the keyword's
+  if (a && /^start your engines!?\s*(\([^)]*\))?\s*$/i.test(String(a.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('start your engines!') && kw(def, 'start your engines!')) return true;
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
@@ -2033,3 +2035,74 @@ NUMBERED.add('tribute');
 /** The data's own copy of tribute (a replacement "an opponent of your choice may put N +1/+1 counters on it"). */
 const tributeCopy = r => /^tribute \d+\b/i.test(String((r.a || r).text || '').trim()) || ((r.a || r).effects || []).some(e => e && e.condition && /^an opponent of your choice may put\b/i.test(String(e.condition.text || '')));
 module.exports.tributeCopy = tributeCopy;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// K6b: start your engines! (702.179) and max speed (702.178).
+//   start your engines! { n }   a plain printed line; Game#_entered gives its controller speed 1 if they have none (702.179a)
+//   max speed { recs }          each printed "Max speed — <ability>" line is one of the card's records: an activated or mana
+//                               ability (Game#activatable / Game#sources refuse it while its controller's speed is below 4:
+//                               keyword.maxSpeedOff), or a static / triggered / replacement ability whose data already
+//                               carries the max-speed condition (filter.condition reads it: speed 4). A line with no record,
+//                               or a static / trigger / replacement record without that condition, is unread.
+SPECIAL['start your engines!'] = (def, lines) => {
+  const n = lines.filter(l => /^start your engines!?$/i.test(l)).length;
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub || !lines.some(l => /start your engines/i.test(l))) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => /start your engines/i.test(l)) };
+};
+const MS_COND = /\bmax speed\b/i;
+SPECIAL['max speed'] = (def, lines) => {
+  const raw = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
+  const own = raw.filter(l => /^max speed\s*[—–-]/i.test(l));
+  if (!own.length) {
+    if (def.kwStub || !lines.some(l => /max speed/i.test(l))) return { param: null, restriction: null, cost: null, n: 1 };
+    const named = lines.filter(l => /max speed/i.test(l));
+    return named.every(l => SENTENCE.test(l)) ? { param: null, restriction: null, cost: null, n: 0, notPrinted: true } : { unread: named[0] };
+  }
+  const norm = s => String(s || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
+  const body = s => norm(s).replace(/^max speed\s*[—–-]\s*/, '');
+  const recs = [];
+  for (const l of own) {
+    let hit = null;
+    for (const z of ['activated', 'manaAbilities', 'gyAbilities', 'handAbilities', 'statics', 'triggers', 'replacements']) for (const r of def[z] || []) if (!hit && r && r.a && (norm(r.a.text) === norm(l) || body(r.a.text) === body(l))) hit = { r, z };
+    if (!hit) return { unread: l };
+    if (!['activated', 'manaAbilities', 'gyAbilities', 'handAbilities'].includes(hit.z)) {
+      const a = hit.r.a, tc = a.trigger && a.trigger.condition, effs = (a.effects || []).filter(Boolean);
+      const gated = (a.condition && MS_COND.test(a.condition.text || '')) || (tc && MS_COND.test(tc.text || '')) || (effs.length && effs.every(e => e.condition && MS_COND.test(e.condition.text || '')));
+      if (!gated) return { unread: l };
+    }
+    recs.push(hit.r);
+  }
+  const r = { param: null, restriction: null, cost: null, n: recs.length };
+  Object.defineProperty(r, 'recs', { value: recs, enumerable: false });
+  return r;
+};
+for (const k of ['start your engines!', 'max speed']) if (!DONE.includes(k)) DONE.push(k);
+/** K6b: is record `rec` of `def` a max speed ability (702.178a) whose controller `g` does not have max speed now? */
+module.exports.maxSpeedOff = (g, def, rec) => {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('max speed')) return false;
+  const r = kw(def, 'max speed');
+  if (!r || !r.recs || !r.recs.some(x => x === rec || (x.idx != null && x.idx === rec.idx && x.a === rec.a))) return false;
+  return (g.speed || 0) < 4;
+};
+// ---------------------------------------------------------------------------------------------------------------------
+// K6b: sneak (702.190) and mayhem (702.191). "Sneak {cost}" / "Mayhem {cost}": the cost, read here (kwCost); a line with
+// other words, a bare "Mayhem" (Oscorp Industries: a land played from the graveyard) is unread. Game#ninjutsuOptions casts a
+// sneak card from rdKw; Game#castable mode 'mayhem' casts from the graveyard a card discarded this turn (obj.discardKey).
+SPECIAL.sneak = (def, lines) => kwCost(def, lines, 'sneak');
+SPECIAL.mayhem = (def, lines) => kwCost(def, lines, 'mayhem');
+for (const k of ['sneak', 'mayhem']) if (!DONE.includes(k)) DONE.push(k);
+{ const k6a = module.exports.k6AltKeyword;
+  /** K6b: the data's "Sneak {…}" / "Mayhem {…}" alternative-cost record of a card whose keyword is read is the keyword's line. */
+  module.exports.k6AltKeyword = (a, def) => { const t = String((a && a.text) || '').trim(), m = /^(sneak|mayhem)\b/i.exec(t);
+    if (m && kw(def, m[1].toLowerCase())) return m[1].toLowerCase();
+    // a record with no words, only the keyword's cost (Leonardo, Big Brother: {W}): that keyword's
+    if (!t && a && a.cost && def && def.keywords && def.keywords.has) for (const k of ['sneak', 'mayhem']) { const r = def.keywords.has(k) && kw(def, k); if (r && r.cost && String(r.cost).toUpperCase().replace(/\s/g, '') === String(a.cost).toUpperCase().replace(/\s/g, '')) return k; }
+    return k6a(a, def); }; }
+// K6b: mutate (702.140): "Mutate {cost}" read here (kwCost); Game#castable / #spellCost mode 'mutate' use it (unread: never
+// cast that way); the target (pilot.chooseMutateHost) and over / under (pilot.chooseMutateOnTop) are the controller's.
+SPECIAL.mutate = (def, lines) => { const r = kwCost(def, lines, 'mutate');
+  // a card with no printed 'Mutate …' line (a test card): the data's mutate alternative cost, plain mana
+  if (r.unread && !lines.some(l => /^mutate\b/i.test(l))) { const a = (def.alternative || []).find(x => x.name === 'mutate'); const m = a && manaWords(String(a.cost || '').trim()); if (m) return { param: null, restriction: null, cost: m, parts: [], n: 1 }; }
+  return r; };
+if (!DONE.includes('mutate')) DONE.push('mutate');

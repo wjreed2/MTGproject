@@ -191,6 +191,7 @@ function useGaps(def) {
   // filter whose words name no subtype (filter.matches: "filter: …", On Wings of Gold's "that are Zombies and/or tokens").
   for (const rec of def.triggers || []) {
     if (!rec || !rec.a || !rec.a.trigger || rec.a.trigger.event === 'saga_chapter' || /creature card (?:is put into a graveyard from anywhere other than the battlefield|leaves your graveyard)/i.test(rec.a.text || '')) continue;   // a chapter triggers by Game#_lore, Syr Konrad's head by Game#_emit: neither asks it
+    if (require('../engine2/sim/read/keyword').ownRecord(def, rec.a)) continue;   // K6b: a keyword's own data copy (never run)
     let tc = null; try { tc = g.trigCond(rec); } catch (_) { tc = null; }
     if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
   }
@@ -560,7 +561,7 @@ function qtyGaps(def) {
       return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, recs), null); });
     if (m) out.push({ part: 'words:' + e.op, reason: 'throws: ' + e.op + ' amount ' + (q.formula || (q.of && q.of.text) || q.kind) + ' (' + m + ')' }); };
   for (const a of def.abilities) {
-    if (!a || a.kind === 'replacement') continue;
+    if (!a || a.kind === 'replacement' || require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // K6b: a keyword's own data copy
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
       const q = (e.rd && e.rd.n) || e.n;
