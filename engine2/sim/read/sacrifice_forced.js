@@ -270,7 +270,7 @@ function classify(e, rd, w0, at, def, a) {
       // the trigger's head: "When this creature becomes the target …" / "When the sixth plan counter is put on this enchantment"
       // is about this permanent, so "it" is this permanent
       const head = (/^(?:when|whenever|at)\b[^,]*(?:, if [^,]*)?/.exec(before) || [''])[0];
-      const selfHead = /^(?:when|whenever) (?:this (?:creature|enchantment|artifact|aura|land|permanent|equipment|vehicle)|~)\b/.test(head) || /\bon this (?:creature|enchantment|artifact|land|permanent)$/.test(head)
+      const selfHead = /^(?:when|whenever) (?:this (?:creature|enchantment|artifact|aura|land|permanent|equipment|vehicle)|~)(?!\w)/.test(head) || /\bon this (?:creature|enchantment|artifact|land|permanent)$/.test(head)
         || (nm && (head.startsWith('when ' + nm) || head.startsWith('whenever ' + nm) || (short && (head.startsWith('when ' + short + ' ') || head.startsWith('whenever ' + short + ' ')))));
       const body = before.slice(head.length);
       let of = made ? 'last' : /\btarget\b/.test(body) ? 'target' : 'evt';

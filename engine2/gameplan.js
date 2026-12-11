@@ -1019,7 +1019,7 @@ function isLegendaryCopy(plan, card) {
   return abilities(card).some(a => {
     const text = `${a.text || ''} ${R.effectsOf(a).map(e => e.text || '').join(' ')}`;
     return R.effectsOf(a).some(e => (e.op === 'clone' || e.op === 'copy_permanent' || (e.op === 'create_token' && /\bcopy of (?:target|another|a creature|any)/i.test(`${e.text || ''} ${a.text || ''}`)))
-        && !/^opp/.test(String(e.target?.object?.controller || '')) && !/copy of (?:it|this|~|one of them|that creature|those creatures|each)\b/i.test(`${e.text || ''} ${a.text || ''}`))
+        && !/^opp/.test(String(e.target?.object?.controller || '')) && !/copy of (?:it|this|~|one of them|that creature|those creatures|each)(?!\w)/i.test(`${e.text || ''} ${a.text || ''}`))
       && !/\b(?:isn't|is not|aren't|it's not|not) legendary\b/i.test(text) && !/nonlegendary/i.test(text)
       && /creature/i.test(text + JSON.stringify(R.effectsOf(a).map(e => e.target?.object?.types || [])));
   });

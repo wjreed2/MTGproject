@@ -79,7 +79,7 @@ function cardFacts(def) {
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
     // exiled card's card types": Myr Welder, Mirror Golem)
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)\b/.test(dt) || !!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)/.test(dt) || !!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
   };
@@ -116,8 +116,8 @@ function classify(e, rd, w, at, def, a) {
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
   const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
   const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
-  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)\b[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)\b[a-z ]*? leaves the battlefield$/.test(cond) ? 'leaves' : null;
-  if (/^until (?:this|~|it)\b[a-z ]*? leaves the battlefield$/.test(cond)) rd.condRead = true;     // the data filed the duration as a condition
+  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cond) ? 'leaves' : null;
+  if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cond)) rd.condRead = true;     // the data filed the duration as a condition
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
@@ -205,7 +205,7 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b/.test(w) ? 'that' : 'you';
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
-    const until = rd.until || (/\buntil (?:this|~)\b[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
+    const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
     return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text, whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
   }
 
