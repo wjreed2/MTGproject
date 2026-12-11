@@ -671,7 +671,7 @@ class Game {
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
-          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
+          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
@@ -858,7 +858,8 @@ class Game {
   manaRecs(obj) {
     const d = obj.def;
     if (!d.inherits && !obj.gainedMana) return d.manaAbilities;
-    const out = d.manaAbilities.concat(obj.gainedMana || []);
+    const now = this.table ? this.table.turnId() : this.turnKey;   // a grant until end of turn / your next turn ends (effects mana_group)
+    const out = d.manaAbilities.concat((obj.gainedMana || []).filter(rec => rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0))));
     for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
@@ -5465,8 +5466,13 @@ class Game {
         const host = cands.length && this.pilot.chooseCipherHost ? this.pilot.chooseCipherHost(this, obj, cands) : null;
         if (host && cands.includes(host)) { this.move(obj, 'exile'); if (obj.zone === 'exile') this.encode(obj, host); }
       }
-      const rebound = !fizzled && d.keywords.has('rebound') && obj.castFrom === 'hand' && obj.zone === 'stack';
-      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
+      // Rebound (702.88a): cast from the hand and resolving (not countered, not fizzled), it is exiled instead of going to the
+      // graveyard; at the beginning of its owner's next upkeep a delayed trigger (on the stack) lets them cast it from exile
+      // without paying its mana cost (pilot.mayCast: the person is asked). Not cast (declined, or no legal way): it stays in
+      // exile (702.88a). Printed (read/keyword.js rdKw.rebound) or granted ("spells you cast from your hand have rebound":
+      // read/grant_keyword.js spell_kw); instances are redundant (702.88b). A copy is not cast from a hand.
+      const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
+      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
@@ -5536,6 +5542,13 @@ class Game {
    * Lands this player may play from the graveyard now: every one under a standing permission (Crucible of Worlds; one a
    * turn for Muldrotha), and those a narrower one allows (Kagha: a land milled this turn, sharing its once a turn).
    */
+  /** P15b: the top card of the library when a standing permission lets this player play it as a land ("you may play lands
+   * from the top of your library"; "historic lands" only those: Crystal Skull), else null. */
+  topLand() {
+    const r = this.rules(), top = this.you.library[0];
+    if (!top || !top.def.isLand) return null;
+    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) ? top : null;
+  }
   gyLands() {
     const r = this.rules(), out = new Set();
     if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);
@@ -5544,13 +5557,16 @@ class Game {
       if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
+    // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
+    for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
   }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
-    if (obj.zone === 'graveyard') {
+    if (obj.zone === 'graveyard' && obj.gyPlayLand && obj.gyCastUntil >= this.turnSeq) obj.gyCastUntil = 0;   // its own permission (Tablet of Discovery): no standing one used
+    else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
       else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; } }
@@ -6058,7 +6074,7 @@ class Game {
       if (k.zone === 'exile_with') continue;                               // Game#exilePlayable offers those
       const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
       for (const o of pool) {
-        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this))) continue;
+        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this, k.src))) continue;
         const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
         const key = keys.find(x => src.used[x] !== this.turnKey);
         if (keys.length && !key) continue;

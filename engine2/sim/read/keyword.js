@@ -1254,6 +1254,11 @@ const ninjaKw = name => (def, lines) => {
 };
 SPECIAL.ninjutsu = ninjaKw('ninjutsu'); SPECIAL['commander ninjutsu'] = ninjaKw('commander ninjutsu');
 DONE.push('ninjutsu', 'commander ninjutsu');
+// P55b: rebound (702.88a): a plain keyword line "Rebound" (n instances, redundant: 702.88b); Game#resolve reads rdKw.rebound.
+// A card whose text never names rebound (one built from data only: the engine's own test cards) is read from its keyword
+// data; a line that names it in any other way is unread.
+DONE.push('rebound');
+SPECIAL.rebound = (def, lines) => { const r = plain('rebound')(def, lines); return r.unread && (def.kwStub || !lines.some(l => /\brebound\b/i.test(l))) ? { param: null, restriction: null, cost: null, n: 1 } : r; };
 /**
  * P51: "Whenever this Vehicle becomes crewed, …" (Mobilizer Mech, Ghost Ark's "Repair Barge —") triggers on
  * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.

@@ -13,6 +13,7 @@
 //                                       (702.49a) for the first unblocked attacker after blockers (mana in the pool)
 //   "noninja:<seat>:<Ninja>"            run as ninja, but asserts ninjutsu was NOT offered (no unblocked attacker)
 //   "tokens:<seat>:<Name>:<n>"          that many tokens named <Name> on the seat's battlefield
+//   run "upkeep:<seat>"                 P55b: that player's "at the beginning of your next upkeep" delayed triggers (rebound)
 const { runTable } = require('./sim-part-p26-run');
 const table = require(require('path').resolve(process.argv[2] || './fixtures/parts/keyword_explore.json'));
 const sim = require('../engine2/sim');
@@ -51,6 +52,9 @@ const extra = new Proxy({}, { get: (_, k) => {
     g.combatPhase(); x.settle(); x.t.active = was;
     if (kind === 'noninja' && offered) throw new Error('ninjutsu was offered with no unblocked attacker');
   };
+  // P55b: run "upkeep:<seat>": the delayed triggers waiting for that player's next upkeep (Game#atUpkeep: rebound) go on
+  // the stack and resolve, with that seat active (the step's aim / aims choose the targets of what is cast then)
+  if (kind === 'upkeep') return (x, st) => { const g = x.G(a), was = x.t.active; x.t.active = g; g.phase = 'upkeep'; x.aimPilot(g, st || {}); g.runAt(g.atUpkeep || []); x.settle(); g.phase = 'main1'; x.t.active = was; };
   if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };

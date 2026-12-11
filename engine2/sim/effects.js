@@ -4048,7 +4048,7 @@ const OPS = {
       // Helix): the creature has the ability (obj.gainedActs; Game#grantedAbilities) until the grant ends. Its controller
       // activates it; its cost and timing are read like a printed ability's (read/activated.js).
       case 'activated': {
-        const hosts = grantHosts(g, e, ctx, rd);
+        const hosts = rd.hostIs === 'each' ? eachHost(g, e, ctx) : grantHosts(g, e, ctx, rd);
         if (ctx.announcing) return false;
         if (!hosts.length) return false;
         const until = grantUntil(g, rd);
@@ -4058,6 +4058,20 @@ const OPS = {
           (o.home || g).dirty();
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }
+        g.dirty();
+        return true;
+      }
+      case 'mana_group': {
+        const hosts = eachHost(g, e, ctx);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const until = grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: Object.assign({}, rd.a, { kind: 'mana', effects: e.sub, text }), idx: 'gained:mana:' + (ctx.src ? ctx.src.id : 0) + ':' + text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0 };
+          o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+          (o.home || g).dirty();
+        }
+        g.note(`    ${hosts.length} permanent${hosts.length > 1 ? 's' : ''} gain "${text.slice(0, 70)}"${until && until.by ? ' until your next turn' : ' until end of turn'}`);
         g.dirty();
         return true;
       }
@@ -4314,6 +4328,16 @@ const OPS = {
         if (!o || o.zone !== 'graveyard') return false;
         o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyExileAfter = !!rd.exileAfter;
         g.note(`    may cast ${o.def.name} from the graveyard this turn`);
+        return true;
+      }
+      case 'gy_permit': {
+        // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery): the cards the effect before it put into
+        // the graveyard; a spell is cast later for its cost (Game#castFromOptions), a land played with the land play (gyLands)
+        if (ctx.announcing) return false;
+        const pool = [].concat(ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));
+        if (!pool.length) return false;
+        for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
+        g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
         return true;
       }
       case 'gy_one_turn': {
@@ -4792,6 +4816,28 @@ const OPS = {
       for (const o of hit) o.noRegenKey = g.table.turnId();
       if (hit.length) g.note(`    ${hit.map(o => o.def.name).join(', ')} can't be regenerated this turn`);
       return hit.length > 0;
+    }
+    // P54e: "Target creature blocks this creature / it / that Wolf this turn if able" (509.1c): the target gets a requirement to
+    // block ONE attacker (rd.blockReq: 'self' the source, 'evt' the trigger's object, 'prev' the earlier effect's target);
+    // Table#blockReqs reads it in the AI's and the person's block declarations.
+    if (rd.form === 'block_req') {
+      let att = null;
+      if (rd.blockReq === 'prev') {
+        if (ctx.announcing) { restrictionTargets(g, e, ctx, true); return false; }
+        const pk = e._pickOf;
+        const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
+        att = ((pkey && ctx.picked.get(pkey)) || [])[0] || null;
+      }
+      const hit = restrictionTargets(g, e, ctx, true);
+      if (ctx.announcing) return false;
+      if (rd.blockReq === 'self') att = ctx.src;
+      else if (rd.blockReq === 'evt') att = ctx.evt && ctx.evt.obj;
+      if (!att || att.zone !== 'battlefield') return false;
+      const src = cardName(ctx);
+      for (const o of hit) { if (o === att) continue; const m = { blockReq: true, until: 'eot', src }; Object.defineProperty(m, 'att', { value: att, enumerable: false }); (o.home || g).addMod(o, m); }
+      const on = hit.filter(o => o !== att);
+      if (on.length) { g.note(`    ${on[0].def.name} must block ${att.def.name} this turn if able`); if (g.table) g.table.crossDirty = true; }
+      return on.length > 0;
     }
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
@@ -7104,7 +7150,10 @@ function castNow(g, e, ctx, rd, ff) {
   switch (rd.pool) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
-      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (rd.mvMax == null || o.def.mv <= rd.mvMax) && F.matches(g, ff, o, ctx.src)), 1) > 0;
+    { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
+      if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
+      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), 1) > 0; }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
@@ -9051,6 +9100,13 @@ COV.wrapOps(OPS);
  * beside it picked. "It gains …" after an effect that picked it: that one. A target of its own is chosen as the spell or
  * ability goes on the stack (any player's permanent is legal, 115.1) and rechecked as it resolves.
  */
+/** The permanents a group grant names as it resolves ("creatures you control", "all creatures", "Angels you control"). */
+function eachHost(g, e, ctx) {
+  if (ctx.announcing) return [];
+  const tf = (e.target && e.target.object) || {}, T = g.table;
+  const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
+  return all.filter(o => o.zone === 'battlefield' && (tf.controller !== 'you' || (o.home || g) === g) && (tf.controller !== 'opponent' || (o.home || g) !== g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null }), o, ctx.src));
+}
 function grantHosts(g, e, ctx, rd) {
   const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
   let hosts = null;

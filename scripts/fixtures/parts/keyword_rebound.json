@@ -1,0 +1,528 @@
+{
+ "part": "keyword:rebound",
+ "ops": [],
+ "cards": "./fixtures/parts/p55-cards.json",
+ "rows": [
+  {
+   "card": "Terramorph",
+   "variation": "Printed Rebound, the AI seat: cast from the hand it is exiled as it resolves; at the beginning of its owner's next upkeep (not another player's) a delayed trigger casts it from exile without paying its mana cost, and that cast goes to the graveyard (702.88a, 603.7, 608.2n) (three seats: another player's upkeep does not cast it)",
+   "text": "Rebound",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": "me:library"
+    },
+    {
+     "cast": "me:Terramorph"
+    },
+    {
+     "where": {
+      "me:Terramorph": "exile"
+     }
+    },
+    {
+     "run": "upkeep:op"
+    },
+    {
+     "run": "upkeep:op2"
+    },
+    {
+     "where": {
+      "me:Terramorph": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Terramorph": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Staggershock",
+   "variation": "Printed Rebound, the AI seat: cast from the hand it is exiled as it resolves; at the beginning of its owner's next upkeep (not another player's) a delayed trigger casts it from exile without paying its mana cost, and that cast goes to the graveyard (702.88a, 603.7, 608.2n)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "cast": "me:Staggershock"
+    },
+    {
+     "where": {
+      "me:Staggershock": "exile"
+     }
+    },
+    {
+     "expect": {
+      "op took 2": "life:op:38"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Staggershock": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "op took 2 more": "life:op:36"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terramorph",
+   "variation": "Printed Rebound, the AI seat: cast from the hand it is exiled as it resolves; at the beginning of its owner's next upkeep (not another player's) a delayed trigger casts it from exile without paying its mana cost, and that cast goes to the graveyard (702.88a, 603.7, 608.2n) (a sorcery, cast during the upkeep: 702.88a ignores timing)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "mark": "me:library"
+    },
+    {
+     "cast": "me:Terramorph"
+    },
+    {
+     "where": {
+      "me:Terramorph": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Terramorph": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Transpose",
+   "variation": "Printed Rebound, the AI seat: cast from the hand it is exiled as it resolves; at the beginning of its owner's next upkeep (not another player's) a delayed trigger casts it from exile without paying its mana cost, and that cast goes to the graveyard (702.88a, 603.7, 608.2n) (the recast is not from the hand: no Wizard)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "cast": "me:Transpose"
+    },
+    {
+     "where": {
+      "me:Transpose": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Wizard Token": 1
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Transpose": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Wizard Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Distortion Strike",
+   "variation": "The person's seat: the rebound cast is a may, asked (may_cast); yes casts it, no leaves it in exile for good (702.88a) (yes)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Distortion Strike"
+    },
+    {
+     "where": {
+      "me:Distortion Strike": "exile"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "asked": {
+      "may_cast": true
+     }
+    },
+    {
+     "where": {
+      "me:Distortion Strike": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_cast": true
+   }
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "The person's seat: the rebound cast is a may, asked (may_cast); yes casts it, no leaves it in exile for good (702.88a) (no)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Ephemerate"
+    },
+    {
+     "where": {
+      "me:Ephemerate": "exile"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "asked": {
+      "may_cast": true
+     }
+    },
+    {
+     "where": {
+      "me:Ephemerate": "exile"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_cast": false
+   }
+  },
+  {
+   "card": "Terramorph",
+   "variation": "The person's seat: the rebound cast is a may, asked (may_cast); yes casts it, no leaves it in exile for good (702.88a) (yes, a sorcery in the upkeep)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "mark": "me:library"
+    },
+    {
+     "cast": "me:Terramorph"
+    },
+    {
+     "where": {
+      "me:Terramorph": "exile"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "asked": {
+      "may_cast": true
+     }
+    },
+    {
+     "where": {
+      "me:Terramorph": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-3"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_cast": true
+   }
+  },
+  {
+   "card": "Emerge Unscathed",
+   "variation": "A rebound spell that does not resolve (all its targets gone: 608.2b) goes to the graveyard, not exile (702.88a 'as it resolves')",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Emerge Unscathed",
+     "aim": "me:Llanowar Elves",
+     "hold": true
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Emerge Unscathed": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Distortion Strike",
+   "variation": "A rebound spell that does not resolve (all its targets gone: 608.2b) goes to the graveyard, not exile (702.88a 'as it resolves')",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Distortion Strike",
+     "aim": "me:Llanowar Elves",
+     "hold": true
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Distortion Strike": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "A rebound spell that does not resolve (all its targets gone: 608.2b) goes to the graveyard, not exile (702.88a 'as it resolves')",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Ephemerate",
+     "aim": "me:Llanowar Elves",
+     "hold": true
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Ephemerate": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Distortion Strike",
+   "variation": "No legal way to cast it at that upkeep (no legal target: 601.2c): it stays in exile (702.88a)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Distortion Strike",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Distortion Strike": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "No legal way to cast it at that upkeep (no legal target: 601.2c): it stays in exile (702.88a)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Ephemerate",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Ephemerate": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quantum Misalignment",
+   "variation": "No legal way to cast it at that upkeep (no legal target: 601.2c): it stays in exile (702.88a)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Quantum Misalignment",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Quantum Misalignment": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Llanowar Elves Token": 1
+     }
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Quantum Misalignment": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Llanowar Elves Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cast Through Time",
+   "variation": "Rebound granted to spells by a static (Cast Through Time 'Instant and sorcery spells you control have rebound'; 702.88a, 702.88b)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Cast Through Time"
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "expect": {
+      "op took 3": "life:op:37"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "op took 3 more": "life:op:34"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cast Through Time",
+   "variation": "Rebound granted to spells by a static (Cast Through Time 'Instant and sorcery spells you control have rebound'; 702.88a, 702.88b) (a copy of the spell is not cast from the hand; a creature spell is not an instant or sorcery)",
+   "text": "Rebound",
+   "steps": [
+    {
+     "put": "me:Cast Through Time"
+    },
+    {
+     "cast": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "The person's seat: the rebound cast is a may, asked (may_cast); yes casts it, no leaves it in exile for good (702.88a) (yes)",
+   "text": "Rebound",
+   "human": "me",
+   "answers": {
+    "may_cast": true
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Ephemerate"
+    },
+    {
+     "where": {
+      "me:Ephemerate": "exile"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "asked": {
+      "may_cast": true
+     }
+    },
+    {
+     "where": {
+      "me:Ephemerate": "graveyard",
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  }
+ ]
+}
