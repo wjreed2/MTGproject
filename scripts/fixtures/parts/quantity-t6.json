@@ -2,14 +2,18 @@
  "part": "words:quantity (T6)",
  "ops": [
   "add_mana",
+  "copy_permanent",
   "cost_reduction",
   "create_token",
+  "destroy",
   "discard",
   "draw",
   "exile",
   "gain_life",
   "lose_life",
-  "put_counter"
+  "put_counter",
+  "reanimate",
+  "repeat_for_each"
  ],
  "cards": "./fixtures/parts/t6-cards.json",
  "rows": [
@@ -1306,6 +1310,416 @@
      }
     }
    ]
+  },
+  {
+   "card": "The Balrog of Moria",
+   "variation": "repeat_for_each per_opp after 'When you do,': one creature of each opponent exiled; WHO: not yours",
+   "text": "When The Balrog of Moria dies, you may exile it. When you do, for each opponent, exile up to one target creature that player controls.",
+   "steps": [
+    {
+     "put": "me:The Balrog of Moria"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "leave": "me:The Balrog of Moria"
+    },
+    {
+     "where": {
+      "me:The Balrog of Moria": "exile",
+      "op:Craw Wurm": "exile",
+      "op2:Hill Giant": "exile",
+      "me:Savannah Lions": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "The Balrog of Moria",
+   "variation": "declined: Balrog stays in the graveyard, nothing exiled",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:The Balrog of Moria"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "pilot": {
+      "me": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "leave": "me:The Balrog of Moria"
+    },
+    {
+     "where": {
+      "me:The Balrog of Moria": "graveyard",
+      "op:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eumidian Hatchery",
+   "variation": "repeat_for_each count 'for each hatchling counter on it' (last known): three counters, three Insects; WHO: yours only",
+   "text": "When this land is put into a graveyard from the battlefield, for each hatchling counter on it, create a 1/1 black Insect creature token with flying.",
+   "steps": [
+    {
+     "put": "me:Eumidian Hatchery",
+     "counters": {
+      "hatchling": 3
+     }
+    },
+    {
+     "leave": "me:Eumidian Hatchery"
+    },
+    {
+     "count": {
+      "me:Insect Token": 3,
+      "op:Insect Token": 0,
+      "op2:Insect Token": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Eumidian Hatchery",
+   "variation": "no counters: no Insect",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Eumidian Hatchery"
+    },
+    {
+     "leave": "me:Eumidian Hatchery"
+    },
+    {
+     "count": {
+      "me:Insect Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Windgrace's Judgment",
+   "variation": "repeat_for_each per_opp 'for any number of opponents': a nonland permanent of each opponent destroyed; WHO: yours untouched",
+   "text": "For any number of opponents, destroy target nonland permanent that player controls.",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "cast": "me:Windgrace's Judgment",
+     "aims": [
+      "op:Craw Wurm",
+      "op2:Sol Ring"
+     ]
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard",
+      "op2:Sol Ring": "graveyard",
+      "me:Savannah Lions": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Windgrace's Judgment",
+   "variation": "only one opponent chosen: the other keeps its permanent",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Windgrace's Judgment",
+     "aims": [
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "battlefield",
+      "op2:Hill Giant": "graveyard"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Ocelot Pride",
+   "variation": "copy_tokens 'for each token you control that entered this turn' under the city's blessing: the Cat just made and a Saproling made this turn are copied (4 tokens); WHO: none for the opponents",
+   "text": "At the beginning of your end step, if you gained life this turn, create a 1/1 white Cat creature token. Then if you have the city's blessing, for each token you control that entered this turn, create a token that's a copy of it.",
+   "steps": [
+    {
+     "put": "me:Ocelot Pride"
+    },
+    {
+     "run": "bless",
+     "seat": "me"
+    },
+    {
+     "run": "gain",
+     "seat": "me",
+     "n": 1
+    },
+    {
+     "put": "op:Pacifism"
+    },
+    {
+     "cast": "me:Aura Mutation",
+     "aim": "op:Pacifism"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 2
+     }
+    },
+    {
+     "fire": "me:Ocelot Pride",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Cat Token": 2,
+      "me:Saproling Token": 4,
+      "op:Cat Token": 0,
+      "op2:Cat Token": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Ocelot Pride",
+   "variation": "no city's blessing: the Cat only, nothing copied",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Ocelot Pride"
+    },
+    {
+     "run": "gain",
+     "seat": "me",
+     "n": 1
+    },
+    {
+     "fire": "me:Ocelot Pride",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Cat Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ocelot Pride",
+   "variation": "a token from an earlier turn is not copied",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Ocelot Pride"
+    },
+    {
+     "run": "bless",
+     "seat": "me"
+    },
+    {
+     "run": "gain",
+     "seat": "me",
+     "n": 1
+    },
+    {
+     "put": "op:Pacifism"
+    },
+    {
+     "cast": "me:Aura Mutation",
+     "aim": "op:Pacifism"
+    },
+    {
+     "run": "oldTokens",
+     "seat": "me"
+    },
+    {
+     "fire": "me:Ocelot Pride",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Cat Token": 2,
+      "me:Saproling Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Redoubled Stormsinger",
+   "variation": "copy_tokens 'for each creature token you control that entered this turn': tapped and attacking copies, sacrificed at the next end step",
+   "text": "Whenever this creature attacks, for each creature token you control that entered this turn, create a tapped and attacking token that's a copy of that token. At the beginning of the next end step, sacrifice those tokens.",
+   "steps": [
+    {
+     "put": "me:Redoubled Stormsinger"
+    },
+    {
+     "put": "op:Pacifism"
+    },
+    {
+     "cast": "me:Aura Mutation",
+     "aim": "op:Pacifism"
+    },
+    {
+     "run": "attackAt",
+     "plan": {
+      "me:Redoubled Stormsinger": "op"
+     }
+    },
+    {
+     "fire": "me:Redoubled Stormsinger",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 4
+     }
+    },
+    {
+     "expect": {
+      "two of them tapped and attacking": "tappedAttacking"
+     },
+     "tok": "Saproling",
+     "n": 2
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Redoubled Stormsinger",
+   "variation": "tokens from an earlier turn: none copied",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Redoubled Stormsinger"
+    },
+    {
+     "put": "op:Pacifism"
+    },
+    {
+     "cast": "me:Aura Mutation",
+     "aim": "op:Pacifism"
+    },
+    {
+     "run": "oldTokens",
+     "seat": "me"
+    },
+    {
+     "run": "attackAt",
+     "plan": {
+      "me:Redoubled Stormsinger": "op"
+     }
+    },
+    {
+     "fire": "me:Redoubled Stormsinger",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sepulchral Primordial",
+   "variation": "per_opp from that player's graveyard: one creature card of each opponent's graveyard enters under your control; WHO: not from your own graveyard",
+   "text": "When this creature enters, for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under your control.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Craw Wurm",
+      "op2:Hill Giant",
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "put": "me:Sepulchral Primordial"
+    },
+    {
+     "count": {
+      "me:Craw Wurm": 1,
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "where": {
+      "me:Savannah Lions": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:graveyard": 0,
+      "op2:graveyard": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Sepulchral Primordial",
+   "variation": "one opponent with no creature card: only the other's",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "op2:Hill Giant",
+      "op:Island"
+     ]
+    },
+    {
+     "put": "me:Sepulchral Primordial"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "op:graveyard": 1
+     }
+    }
+   ],
+   "seats": 3
   }
  ]
 }

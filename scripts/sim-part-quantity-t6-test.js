@@ -9,8 +9,12 @@ const { runTable } = require('./sim-part-p26-run');
 const table = require('./fixtures/parts/quantity-t6.json');
 const cards = require('./fixtures/parts/t6-cards.json').cards;
 const extra = {
+  bless: (c, st) => { c.G(st.seat).you.blessing = true; },
+  gain: (c, st) => { c.G(st.seat).gainLife(st.n); },
+  oldTokens: (c, st) => { const g = c.G(st.seat); for (const o of g.bf) if (o.isToken) o.enteredTurn = g.turn - 1; },
+  tappedAttacking: (c, st) => { const n = c.G('me').bf.filter(o => o.isToken && o.def.name === st.tok && o.tapped && o.attacking).length; return { ok: n === st.n, det: n }; },
   // attackers declared (Game#attackPlan: attacker -> the defending player's record), no combat damage
-  attackAt: (c, st) => { const g = c.G('me'); g.attackPlan = new Map(); for (const [k, seat] of Object.entries(st.plan)) { const { o } = c.bfRef(k); o.attacking = true; o.tapped = true; g.attackPlan.set(o, g.opps.find(p => p.game === c.G(seat))); } },
+  attackAt: (c, st) => { const g = c.G('me'); g.attackPlan = new Map(); g.combat = { attackers: [], index: 1 }; for (const [k, seat] of Object.entries(st.plan)) { const { o } = c.bfRef(k); o.attacking = true; o.tapped = true; g.combat.attackers.push(o); g.attackPlan.set(o, g.opps.find(p => p.game === c.G(seat))); } },
   level: (c, st) => { const { o } = c.bfRef(st.card); o.level = st.level; },
   emptyHands: (c, st) => { for (const s of st.seats) { const g = c.G(s); for (const o of g.you.hand.slice()) g.move(o, 'library'); } },
   horror: (c, st) => { const f = c.G('me').bf.find(o => o.isToken && /Horror/.test(o.def.name)); const ch = f && c.G('me').chars(f); const v = ch ? ch.power + '/' + ch.toughness : 'no Horror'; return { ok: v === st.want, det: v }; },
@@ -23,14 +27,14 @@ const extra = {
 let failed = runTable(table, extra);
 let p = 0, f = 0;
 const ck = (label, ok, det) => { if (ok) { p++; console.log('  ✓ ' + label); } else { f++; console.log('  ✗ ' + label + (det !== undefined ? ' — ' + JSON.stringify(det) : '')); } };
-console.log('\nthe lock (no words:quantity on the table cards)');
+console.log('\nthe lock (no words:quantity / words:repeat_for_each on the table cards)');
 { const sim = require('../engine2/sim'), L = require('./playtest-card-lock.js');
   for (const name of [...new Set(table.rows.map(r => r.card))]) {
     const row = cards.find(c => c.name === name);
     const deck = sim.loadDeck({ name: 't', commander: name, cards: [Object.assign({}, row, { qty: 1 })] });
     const def = (deck.unique || []).find(d => d.name === name);
-    const gaps = def ? L.useGaps(def).filter(x => x.part === 'words:quantity') : ['no def'];
-    ck(name + ': no words:quantity gap', !gaps.length, gaps);
+    const gaps = def ? L.useGaps(def).filter(x => x.part === 'words:quantity').concat([...L.partsOf(def)].filter(x => x === 'words:quantity' || x === 'words:repeat_for_each')) : ['no def'];
+    ck(name + ': no words:quantity / words:repeat_for_each', !gaps.length, gaps);
   } }
 console.log(`\n${p} lock checks passed, ${f} failed`);
 process.exit(failed || f ? 1 : 0);

@@ -4880,6 +4880,9 @@ const OPS = {
       return run(g, list, ctx);
     }
     if (rd.form === 'per_opp') {
+      // T6: "… you may exile it. When you do, for each opponent, …" (The Balrog of Moria; the data gives no branch): only if the
+      // action before it was done (603.12)
+      if (rd.whenDo && !ctx.announcing && !ctx.prevDid) return false;
       let did = false; const tw = g.thatOpp;
       try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText; did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
       return did;
@@ -6045,9 +6048,11 @@ function perOppSubs(g, e) {
   const seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
   return seats.map(p => {
     if (!memo.has(p.game)) memo.set(p.game, (e.sub || []).map(x => {
-      const pg = p.game, f0 = x.target.object, f1 = Object.assign({}, f0, { pred: (gg, o, s) => (o.home || gg) === pg && (!f0.pred || f0.pred(gg, o, s)) });
+      // (T6: a card in a graveyard is that player's when it is in that player's graveyard: Sepulchral Primordial)
+      const pg = p.game, f0 = x.target.object, f1 = Object.assign({}, f0, { pred: (gg, o, s) => (o.zone === 'graveyard' ? pg.you.graveyard.includes(o) : (o.home || gg) === pg) && (!f0.pred || f0.pred(gg, o, s)) });
       // a sub the data gave no words of its own has the repeat's sentence after "for each opponent," (rd.subText), read by its own reader
-      const c = Object.assign({}, x, { target: Object.assign({}, x.target, { object: f1 }) }, x.text ? {} : { text: e.rd.subText, rd: undefined });
+      // T6: "for any number of opponents, destroy target …" (rd.anyOpps): up to one target of each opponent's
+      const c = Object.assign({}, x, { target: Object.assign({}, x.target, { object: f1 }, e.rd && e.rd.anyOpps ? { up_to: true, who: 'any' } : {}) }, x.text ? {} : { text: e.rd.subText, rd: undefined });
       if (x.rd && x.text) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true });
       else delete c.rd;
       COV.alias(c, x);
