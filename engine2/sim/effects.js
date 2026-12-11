@@ -655,7 +655,9 @@ function announce(g, list, ctx) {
           if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
         // "Add {R} for each card in target opponent's hand" (Jeska's Will): the player whose hand is counted is a target.
         { const hk = handCountKey(e);
-          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
+          const hurtOf = p => { const r = p.game ? p.game.you : p; return r.hurtKey === g.dmgKey() ? r.hurtN || 0 : 0; };   // (T6 Knollspine: the most damaged)
+          const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
+          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
           if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
         // "If target opponent has more cards in hand than you, draw cards equal to the difference" (Balance of Power): the
@@ -878,6 +880,8 @@ const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.prot
  */
 function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
+  // T6: "draw cards equal to the damage dealt to target opponent this turn" (Knollspine Dragon): that opponent is a target too
+  if (of && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_opponent' }, enumerable: false }); return n; }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\bfor each (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));

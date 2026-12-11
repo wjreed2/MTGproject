@@ -4060,6 +4060,116 @@
      }
     }
    ]
+  },
+  {
+   "card": "Knollspine Dragon",
+   "variation": "'the damage dealt to target opponent this turn': Shock (2) at one opponent, Lightning Bolt (3) at the other; it enters with two cards in hand: discard both, draw 3 (the AI targets its chosen opponent, Game#targetOpp: the one it just burned); WHO: the other opponent's 2 not added",
+   "text": "When this creature enters, you may discard your hand and draw cards equal to the damage dealt to target opponent this turn.",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "put": "me:Knollspine Dragon"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:graveyard": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Knollspine Dragon",
+   "variation": "Lightning Bolt at one opponent only (3), one card in hand: discard it, draw 3",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Knollspine Dragon"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Knollspine Dragon",
+   "variation": "a person: no damage dealt this turn, they decline: the hand is kept",
+   "text": "",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "may": false,
+    "may_discard": false
+   },
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Knollspine Dragon"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "asked": {
+      "may_discard": true
+     }
+    }
+   ]
   }
  ]
 }

@@ -215,6 +215,9 @@ function readOf(n) {
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && !(of.types || []).length ? turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
+    // T6: 'target opponent, damage dealt this turn' (Knollspine Dragon): that opponent, a target of its own (effects.js
+    // handCountKey), counted by filter.js quantity0
+    if (/^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHurt', words: of.text };
     // T6: 'Aura you controlled that was attached to it' (Hateful Eidolon: "whenever an enchanted creature dies, draw a card for
     // each …"): the dies event's creature as it last existed (read/trigger_leave.js snapshot auraCtl: who controlled each Aura on it)
     if (/^auras? you controlled that (?:was|were) attached to it$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'diedAuras', words: of.text, t6: true };

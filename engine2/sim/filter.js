@@ -826,6 +826,12 @@ function quantity0(g, n, ctx, dflt) {
     const of = n.of || {};
     // "…for each card in target opponent's hand" (Jeska's Will): the hand of the player chosen as its target (effects
     // handCountKey); none chosen, or no longer a legal target, counts nothing.
+    // T6: "the damage dealt to target opponent this turn" (Knollspine Dragon): that player's (Game#damageOpp hurtN), chosen as a target
+    if (n.target && n.target.who === 'target_opponent' && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) {
+      const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && p.opp && !p.opp.dead && p.opp.game;
+      if (!h || (h.playerHexproof && h.playerHexproof())) return 0;
+      return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0;
+    }
     if (n.target && /^target_(opponent|player)$/.test(n.target.who || '') && of.zone === 'hand' && ctx && ctx.tpPick && ctx.tpPick.has(n)) {
       const p = ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
       if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
