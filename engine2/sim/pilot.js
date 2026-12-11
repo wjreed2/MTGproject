@@ -1611,6 +1611,12 @@ function makePilot(options) {
       if (lands === 2) return mulligans >= 2 || cheap >= 1;
       return lands >= 2 && lands <= 5;
     },
+    /** P54d: "You may choose not to untap this <permanent> during your untap step" (502.3): keep it tapped when a control effect
+     * that lasts "for as long as it remains tapped" (Vedalken Shackles) would end if it untapped. */
+    chooseKeepTapped(g, obj) {
+      const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
+      return g.bf.some(holds);
+    },
     /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
     wantsDredge(g, obj) {
       const d = obj.def;

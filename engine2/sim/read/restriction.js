@@ -17,7 +17,7 @@
 //   form    how it is done ON RESOLUTION (OPS.restriction): 'emblem_nomax' | 'life_lock' | 'no_block_colour' |
 //           'no_combat_dmg' | 'attack_next_combat' | 'opps_attack_turn' | 'attack_bar' | 'tidebinder' | 'gambit_remove' |
 //           'gambit' | 'vow' | 'goad' | 'cast_ban_next' | 'extra_land' | 'kw' | 'untap' | 'uncounterable' | 'cast_ban' |
-//           'mana_persists' | 'spend_only' | 'lose_kw' | 'no_regen' | 'life_ban' | null
+//           'mana_persists' | 'spend_only' | 'lose_kw' | 'no_regen' | 'life_ban' | 'land_ban' | null
 //   (form fields) types, opps, n, lasting, thatSpell, tapFreeze, loseKw, noRegen
 //   subject { anaphor (it / that creature / those creatures), theirs (an opponent's permanents), target }
 //   unread  the words when the engine has no way to honour them: the handler records a gap and does nothing
@@ -26,7 +26,7 @@
 // Game#_untapLocks, Game#mayAttackAt, Game#_entersTapped, Game#castTimingOk …): see printed() below.
 
 const lc = s => String(s || '').toLowerCase();
-const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
 // "Green spells you control" / "Creature and enchantment spells you control" (Table#uncounterable): {types, colours}, any one of
 // each list; both empty = every spell. A qualifier word outside those is not read ({unread}).
 const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -74,6 +74,10 @@ const LOCKS = [
   // P54b: "Players can't pay life [or sacrifice creatures] to cast spells or [to] activate abilities [that aren't mana abilities]"
   // (Karn's Sylex, Angel of Jubilation): the cost can't be paid (Table#costBanWhy, Game#castable / activatable).
   [/players can'?t pay life (or sacrifice creatures )?to cast spells or (?:to )?activate abilities( that aren'?t mana abilities)?/i, m => ({ kind: 'no_pay', all: true, life: true, sac: !!m[1], nonmana: !!m[2] })],
+  // P54d: "Players can't play lands." (Worms of the Earth, Territorial Dispute), "You can't play lands." (Aggressive Mining):
+  // Game#landBanWhy (no land play; the person is refused with the card's name).
+  [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
+  [/(?:^|\n|\. )you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', you: true })],
   [/(?:^|\n|\. )players can'?t search libraries\.?(?:$|\n)/i, () => ({ kind: 'no_search', all: true })],             // Mindlock Orb (P17)
   [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
@@ -146,6 +150,7 @@ function kwsFor(e, a) {
     // lure_all / lure_one Table#lures reads.
     case 'must_be_blocked': return lureKw(t);
     // The IR keeps only the tail of "Equipped creature can't be blocked except by Walls." (Prowler's Helm): the ability text.
+    case 'loses_abilities': { const l = loseKws(t, LOSE_ST); return l && !/\buntil\b|\bthis turn\b/.test(t) ? l.map(x => 'lose:' + x) : null; }
     case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text ? blockLimit(a.text) : null); return b ? [b] : null; }
     default: return null;
   }
@@ -249,8 +254,13 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward)';
-const LOSE_RE = new RegExp('^(?:[a-z ,]+ )?lose ' + LOSE_KW + '((?:,? (?:and )?' + LOSE_KW + ')*)(?: until end of turn)?\\.?$', 'i');
+const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect)';
+// P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
+const LOSE_RE = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?:and )?' + LOSE_KW + ')*)(?: until end of turn| until your next turn)?\\.?$', 'i');
+// P54d: a static's loss ("Equipped creature gets +10/+10 and loses flying", "Creatures your opponents control lose flying and can't
+// have or gain flying"): pseudo-keywords lose:<kw> on what it applies to; Game#chars removes <kw> after every gain.
+const LOSE_ST = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?:and )?' + LOSE_KW + ')*)(?: and can\'?t have or gain ' + LOSE_KW + ')?\\.?$', 'i');
+function loseKws(t, re) { const m = re.exec(String(t || '').trim()); return m ? (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')) : null; }
 // Each entry: [kind test (null: any), pattern over the words (e.text, or a list of words), builder]. Order matters (the first wins),
 // exactly as OPS.restriction tried them.
 function onResolution(e, at, ot) {
@@ -260,6 +270,8 @@ function onResolution(e, at, ot) {
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : { form: 'life_lock', unread: t };
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
+  // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
+  if (k === 'loses_abilities') { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
@@ -295,11 +307,13 @@ function onceOf(e, a, at, t) {
       // "during their controller's next untap step" is one untap step, not a lock
       lasting: (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(t)) && !/\bnext untap steps?\b/i.test(t),
     };
+    // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
+    case 'cant_play_lands': return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
     case 'cant_be_countered': return { form: 'uncounterable', thatSpell: /\b(it|that spell|the spell)\b/i.test(t) };
     case 'cant_cast': return { form: 'cast_ban' };
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
     case 'spend_only': return { form: 'spend_only' };
-    case 'loses_abilities': { const m = LOSE_RE.exec(t.trim()); if (!m) return { form: 'lose_kw', unread: t }; return { form: 'lose_kw', loseKw: (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')) }; }
+    case 'loses_abilities': { const l = loseKws(t, LOSE_RE); return l ? { form: 'lose_kw', loseKw: l } : { form: 'lose_kw', unread: t }; }
     // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn"
     case 'cant_gain_life': return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
     // "You can't lose life this turn" (Courageous Resolve), "Players can't lose life this turn" (Everybody Lives!): Table lossBans
@@ -336,6 +350,8 @@ function subjectOf(e) {
     anaphor: /\b(it|that creature|those creatures|that permanent|that token|those tokens)\b/i.test(text) && !/\btarget\b/i.test(e.text || ''),
     theirs: /\b(you don'?t control|your opponents control|an opponent controls|defending player controls)\b/i.test(ft),
     textTheirs: /\b(you don'?t control|your opponents control|an opponent controls)\b/i.test(ft),
+    // P54d: the object's words with the restriction itself filed on them ("That permanent loses indestructible": Rebel Salvo)
+    ftext: e.restriction_kind === 'loses_abilities' && new RegExp(' loses? ' + LOSE_KW).test(ft) ? ft.replace(new RegExp(' loses? ' + LOSE_KW + '.*$', 'i'), '') : undefined,
   };
 }
 
@@ -380,6 +396,7 @@ function readByPrinted(e, a, def) {
   if (r) {
     if (r.locks.length && locksIn(a && a.text).length) return true;
     if (r.cantBlockSelf && /can'?t block\b/.test(t)) return true;
+    if (r.mayNotUntap && /may choose not to untap\b[^.]* during your untap step/.test(t)) return true;
     if (r.unblockableSelf && /can'?t be blocked/.test(t)) return true;
     if (r.blockedPowerLe != null && /can'?t be blocked by creatures with power \d+ or less/.test(t)) return true;
     if (r.blockOnlyFliers && /can block only creatures with flying/.test(t)) return true;
@@ -396,6 +413,7 @@ function readByPrinted(e, a, def) {
     if (r.entersTapped && /enters? (the battlefield )?tapped/.test(t)) return true;
     if (r.noLegendRule && /legend rule/.test(t)) return true;
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
+    if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if (r.noCountersSelf && /can'?t have counters put on/.test(t)) return true;
@@ -500,6 +518,8 @@ function printed(def) {
   const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
   const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?) don'?t untap during their controllers'? untap steps?/i.exec(text);
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
+  // P54d: "You may choose not to untap this artifact / <name> during your untap step" (Game#untapStep asks pilot.chooseKeepTapped)
+  const mnu = new RegExp('(?:^|\\n)you may choose not to untap (?:this (?:artifact|creature|land|permanent)|' + name + '|' + name.split(/,| of | the /)[0] + ') during your untap step\\.?(?:\\n|$)', 'i').test(face);
   // Only the restrictions that are this permanent's own "enters tapped" (P44 cardRead): not a lock on others' permanents, not an
   // effect's or a keyword reminder's words the data also filed as the card's rule (Frontier Guide, Turncoat Kunoichi, Narfi).
   const hasK = k => (def.restrictions || []).some(r => r.kind === k);
@@ -507,6 +527,7 @@ function printed(def) {
   if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
   return {
+    mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
     locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => !/^as long as\b/i.test(x.trim())).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
@@ -543,6 +564,8 @@ function printed(def) {
     // Mirror Box, Sakashima: Game#sba's legend rule (704.5j) skips this player's permanents.
     noLegendRule: /the "legend rule" doesn'?t apply to permanents you control/i.test(text),
     // Necrodominance: "Your maximum hand size is five" (Game#maxHandSize).
+    // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
+    maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
