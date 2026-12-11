@@ -1941,6 +1941,133 @@
      }
     }
    ]
+  },
+  {
+   "card": "Rousing Refrain",
+   "variation": "'for each card in target opponent's hand' (formula): {R} per card in the TARGET opponent's hand (op2: 3), not the other's (op: 1)",
+   "text": "Add {R} for each card in target opponent's hand. Until end of turn, you don't lose this mana as steps and phases end.",
+   "steps": [
+    {
+     "run": "emptyHands",
+     "seats": [
+      "op",
+      "op2"
+     ]
+    },
+    {
+     "handCards": {
+      "op": [
+       "Island"
+      ],
+      "op2": [
+       "Island",
+       "Hill Giant",
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "cast": "me:Rousing Refrain",
+     "aim": "player:op2",
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "R",
+      "R"
+     ],
+     "hold": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "3 red mana": "redPool"
+     },
+     "want": 3
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Rousing Refrain",
+   "variation": "an empty hand: no mana",
+   "text": "",
+   "steps": [
+    {
+     "run": "emptyHands",
+     "seats": [
+      "op"
+     ]
+    },
+    {
+     "cast": "me:Rousing Refrain",
+     "aim": "player:op",
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "R",
+      "R"
+     ],
+     "hold": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "no red mana": "redPool"
+     },
+     "want": 0
+    }
+   ]
+  },
+  {
+   "card": "Jeska's Will",
+   "variation": "'for each card in target opponent's hand' (count): the target's hand (op2: 2)",
+   "text": "Choose one or more — • Add {R} for each card in target opponent's hand. • Exile the top three cards of your library. You may play them this turn.",
+   "steps": [
+    {
+     "run": "emptyHands",
+     "seats": [
+      "op",
+      "op2"
+     ]
+    },
+    {
+     "handCards": {
+      "op2": [
+       "Island",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Jeska's Will",
+     "aim": "player:op2",
+     "modes": [
+      0
+     ],
+     "pool": [
+      "R",
+      "R",
+      "R"
+     ],
+     "hold": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "2 red mana": "redPool"
+     },
+     "want": 2
+    }
+   ],
+   "seats": 3
   }
  ]
 }
