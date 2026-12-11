@@ -173,10 +173,15 @@ function useGaps(def) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
-    const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
-      const c = e.condition;
+    // A "this way" condition with a step before it in the same list is answered only from that step's record (effects.js
+    // ctx.died / exiled / counteredAb ...), never on a bare probe table: D1c-b thisWayGaps asks it WITH the records (the same
+    // walk, the same guards). Asked here it is null on every such card (Teferi's Response once D1e walked instants).
+    const wayLater = (c, prev) => { if (!prev || !c || !c.text || !/\bthis way\b/i.test(c.text) || /^\s*unless\b/i.test(c.text) || !RB.isRead(c)) return false;
+      let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (r.k === 'way' || r.k === 'died_way'); };
+    const walk = effs => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
+      const c = e.condition, wl = wayLater(c, prev); prev = e;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);

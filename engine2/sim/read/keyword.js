@@ -53,6 +53,7 @@ function keywordItems(line) {
 }
 
 /** Read one printed keyword of `def`. */
+function readNumbered(def, name, lines) { const sp = SPECIAL[name]; delete SPECIAL[name]; try { return readOne(def, name, lines); } finally { SPECIAL[name] = sp; } }
 function readOne(def, name, lines) {
   if (SPECIAL[name]) return SPECIAL[name](def, lines);
   if (/cycling$/.test(name)) return module.exports.cyclingOf(def, lines);   // P50: every cycling keyword of the card reads the same instances
@@ -736,6 +737,7 @@ function craftOwnRecord(a) {
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
+  if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
@@ -1563,6 +1565,76 @@ SPECIAL.double = (def) => {
   return { unread: linesOf(def).find(l => DOUBLE_WORD.test(l)) || '(no ability names doubling)' };
 };
 DONE.push('double');
+
+// ---------------------------------------------------------------------------------------------------------------------
+// K6: miracle (702.94), assist (702.132), retrace (702.81), replicate (702.56), boast (702.142), umbra armor (702.89),
+// dredge (702.52), bloodrush (an ability word, 207.2c), battle cry (702.91), eternalize (702.129), fuse (702.102). Every
+// wording decision of them is made here; game.js, pilot.js, cards.js and live/legal.js read the fields only.
+//   miracle { cost }                 the printed "Miracle {cost}" (X allowed: Entreat the Angels); Game#spellCost (P50_ALT)
+//   replicate { cost, parts }        "Replicate {cost}" / "Replicate—Tap an untapped Dalek you control." (parseOptCost parts)
+//   eternalize { cost, parts }       "Eternalize {cost}" / "Eternalize—{2}{W}{W}, Discard a card."
+//   dredge { param: N }              "Dredge N" (NUMBERED)
+//   assist, retrace, umbra armor (also printed "totem armor"), battle cry, fuse: plain (strictKw: a sticker / mode line unread)
+//   boast { recs }                   each printed "Boast — <cost>: <effect>" line is one of the card's activated abilities
+//                                    read/activated.js reads as boast (rd.boast); a line with no such record is unread
+//   bloodrush { recs }               each printed "Bloodrush — <cost>, Discard this card: <effect>" line is one of the
+//                                    card's hand abilities; a line with no such record is unread
+const K6_PLAIN = ['assist', 'retrace', 'umbra armor', 'totem armor', 'battle cry', 'fuse'];
+// a card with no printed line naming the keyword at all (a test card, a granted stub): the data's keyword (P55b's rule)
+const bareOk = (k, f) => (def, lines) => { const r = f(def, lines); return r.unread && !lines.some(l => l.toLowerCase().includes(k)) ? { param: null, restriction: null, cost: null, n: 1 } : r; };
+for (const k of K6_PLAIN) SPECIAL[k] = bareOk(k, strictKw(k));
+SPECIAL.dredge = (def, lines) => { const p = String(def.keywords.get('dredge') || '').trim(); if (/^\d+$/.test(p) && !lines.some(l => /dredge/i.test(l))) return { param: +p, restriction: null, cost: null, n: 1 }; return readNumbered(def, 'dredge', lines); };
+SPECIAL.miracle = (def, lines) => kwCost(def, lines, 'miracle', { x: true });
+SPECIAL.replicate = (def, lines) => {
+  const r = kwCost(def, lines, 'replicate', { parts: true });
+  if (r.unread) return r;
+  return Object.assign(r, { words: r.line ? /^replicate\s*[—–-]?\s*(.+?)\.?$/i.exec(r.line)[1] : r.cost });
+};
+SPECIAL.eternalize = (def, lines) => kwCost(def, lines, 'eternalize', { parts: true });
+NUMBERED.add('dredge');
+/** The card's records of an ability-word / ability keyword line ("Boast — …", "Bloodrush — …") in `zones`, matched to the
+ * printed lines that start with the word; a printed line with no record (or a record `ok` refuses) is unread. */
+const abilityLines = (word, zones, ok) => (def, lines) => {
+  const raw = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
+  const own = raw.filter(l => new RegExp('^' + word + '\\s*[—–-]', 'i').test(l));
+  if (!own.length) {
+    if (def.kwStub || !lines.length) return { param: null, restriction: null, cost: null, n: 1, recs: [] };
+    const named = lines.filter(l => new RegExp('\\b' + word + '\\b', 'i').test(l));
+    return named.length && named.every(l => SENTENCE.test(l)) ? { param: null, restriction: null, cost: null, n: 0, notPrinted: true, recs: [] } : { unread: named[0] || '(no printed ' + word + ' line)' };
+  }
+  const norm = s => String(s || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
+  const recs = [];
+  for (const l of own) {
+    const rec = zones.flatMap(z => def[z] || []).find(r => r && r.a && norm(r.a.text) === norm(l));
+    if (!rec || !ok(rec, def)) return { unread: l };
+    recs.push(rec);
+  }
+  const r = { param: null, restriction: null, cost: null, n: recs.length };
+  Object.defineProperty(r, 'recs', { value: recs, enumerable: false });   // (records: not part of the reading's fields)
+  return r;
+};
+SPECIAL.boast = abilityLines('boast', ['activated'], (rec, def) => { const rd = require('./activated').read(rec.a, def); return !!(rd && rd.boast); });
+SPECIAL.bloodrush = abilityLines('bloodrush', ['handAbilities'], (rec, def) => { const rd = require('./activated').read(rec.a, def); return !!(rd && rd.zone === 'hand'); });
+for (const k of ['miracle', 'assist', 'retrace', 'replicate', 'boast', 'umbra armor', 'totem armor', 'dredge', 'bloodrush', 'battle cry', 'eternalize', 'fuse']) if (!DONE.includes(k)) DONE.push(k);
+/** K6: the data's own copy of fuse ("Fuse", or its reminder filed as a permission "You may cast one or both halves of this card
+ * from your hand."): cards.js drops it from both halves (the fuse cast mode is the keyword's). */
+module.exports.fuseOwnRecord = a => /^(fuse\s*(?:[—–-]\s*)?)?\(?(?:you may )?cast one or both halves of this card from your hand\.?\)?$/i.test(String((a && a.text) || '').trim()) || /^fuse$/i.test(String((a && a.text) || '').trim());
+/** K6: the data's own spelled-out eternalize ability ("Eternalize {2}{G}{G}" filed as a graveyard ability) of a card whose
+ * eternalize keyword is read: dropped (cards.js castOptions); Game#graveyardKeywordOptions runs the keyword from rdKw. */
+module.exports.eternalizeOwnRecord = (def, a) => !!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize');
+/** K6: the data's own copy of a read replicate ("Replicate—Pay {E}{E}{E}." filed as a cast trigger or an alternative cost):
+ * Game#cast copies the spell from rdKw (cards.js castOptions drops the copy). */
+module.exports.replicateOwnRecord = (def, a) => !!a && /^\s*replicate\b/i.test(String(a.text || '')) && !!kw(def, 'replicate');
+/** K6: an alternative-cost record that is only a K6 keyword's reminder or line on a card whose keyword is read (read/cost.js
+ * alternative: the keyword's own part runs it): retrace's reminder ("You may cast this card from your graveyard by
+ * discarding a land card in addition to paying its other costs."), "Fuse (…)", "Replicate—…". Returns the keyword or null. */
+module.exports.k6AltKeyword = (a, def) => {
+  const t = String((a && a.text) || '').trim();
+  if (/^(?:retrace\s*\(?)?you may cast this card from your graveyard by discarding a land card in addition to paying its other costs\.?\)?$/i.test(t) && kw(def, 'retrace')) return 'retrace';
+  if (module.exports.fuseOwnRecord(a) && kw(def, 'fuse')) return 'fuse';
+  if (module.exports.replicateOwnRecord(def, a)) return 'replicate';
+  return null;
+};
 // ---------------------------------------------------------------------------------------------------------------------
 // K2 (11 Dec): the cast / graveyard keywords entwine (702.42), splice (702.47), overload (702.96), escape (702.138),
 // disturb (702.146), dash (702.109), encore (702.141), embalm (702.128), blitz (702.152). Every wording decision is made
@@ -1632,7 +1704,22 @@ function disturbFaceUnread(back) {
   return null;
 }
 module.exports.disturbFaceUnread = disturbFaceUnread;
-for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
+// Overload (702.96a): "target" becomes "each" (game.js overloaded: target.object.all). Read only when every targeted
+// effect of the spell is an effect type whose 'each' form the K2 table proves (scripts/fixtures/parts/keyword_overload.json);
+// any other ('each creature you don't control' damage / tap reach one opponent, 'each player' discards, doubling,
+// become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
+const OVERLOAD_OK = new Set(['bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
+function overloadWhy(def) {
+  const bad = [];
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  for (const r of def.statics || []) { walk(r.a && r.a.effects); if (r.a && DOUBLE_WORD.test(String(r.a.text || '').replace(/\([^)]*\)/g, ''))) bad.push('doubling: ' + String(r.a.text).slice(0, 80)); }
+  return bad.length ? 'overload: the each form of ' + bad.join(' / ') + ' is not proven' : null;
+}
+module.exports.overloadWhy = overloadWhy;
+// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). A spliced card whose own
+// effect is a mana ability's "Add …" (Desperate Ritual) adds nothing on the host (the K2 table): unread, words:keyword:splice.
+function spliceWhy(def) { for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) if (e && e.op === 'add_mana') return 'splice: a spliced "' + String(e.text || r.a.text || 'Add').slice(0, 60) + '" adds no mana on the host'; return null; }
+for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
