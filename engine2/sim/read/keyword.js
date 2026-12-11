@@ -530,6 +530,8 @@ function actionKw(name) {
     return { param: null, restriction: null, cost: null, n };
   };
 }
+SPECIAL.explore = (def) => require('./explore').keywordOf(def);   // P55: keyword:explore (read/explore.js)
+DONE.push('explore');
 SPECIAL.mill = actionKw('mill'); SPECIAL.scry = actionKw('scry'); SPECIAL.surveil = actionKw('surveil');
 SPECIAL['role token'] = (def, lines) => {
   const roles = [];

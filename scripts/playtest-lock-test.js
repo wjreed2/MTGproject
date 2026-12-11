@@ -168,6 +168,14 @@ console.log('reading check');
   }
 }
 {
+  console.log('P55: an explore wording read/explore.js leaves unread gives words:keyword:explore; a Map maker and a trigger head do not');
+  const L = require('./playtest-card-lock');
+  const ex = (t, abilities) => L.partsOf({ name: 'Test Scout', keywords: new Map([['explore', null]]), text: t, abilities: abilities || [] });
+  check('an explores line no ability reads is words:keyword:explore', ex('At the beginning of combat on your turn, each Merfolk creature you control explores.').has('words:keyword:explore'));
+  check('a Map token maker is keyword:explore only', !ex('When this creature enters, create a Map token. (It\'s an artifact with "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.")').has('words:keyword:explore'));
+  check('"whenever a creature you control explores" is the trigger\'s, not the keyword\'s', !ex('Whenever a creature you control explores, put a +1/+1 counter on this creature.').has('words:keyword:explore'));
+}
+{
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };
