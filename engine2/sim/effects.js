@@ -4326,6 +4326,7 @@ const OPS = {
         if (!c.length) return [];
         return rd.whose === 'you' ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : g.pilot.chooseEnemyTargets(g, c, 1, 'attach').slice(0, 1);
       });
+      if (picks && picks.length) ctx.aimed = picks.slice();   // "…attach it to target creature you control. Untap that creature." (Galadhrim Bow: read/untap.js 'aimed')
       if (ctx.announcing) return false;
       const w = wearer(), host = (picks || []).find(o => cands.includes(o));
       if (!w || !host || !fits(w, host)) return false;
@@ -6418,6 +6419,17 @@ function removal(g, e, ctx, act) {
       return go();
     } }
   if (!f) return false;
+  // "return three creatures you control to their owner's hand" (read/bounce.js chooseN): no target; N of yours (all, if
+  // fewer), chosen as it resolves (pilot.chooseReturnOwn; the person: live/human.js)
+  if (xr && xr.chooseN) {
+    if (ctx.announcing) return false;
+    const own = Object.assign({}, f, { controller: null });
+    const cands = g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, own, o, ctx.src));
+    if (!cands.length) return false;
+    const picks = cands.length <= xr.chooseN ? cands : (g.pilot.chooseReturnOwn ? g.pilot.chooseReturnOwn(g, cands, xr.chooseN, ctx.src) : cands.slice(0, xr.chooseN));
+    for (const o of picks.slice(0, xr.chooseN)) if (o.zone === 'battlefield') act(o);
+    return true;
+  }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
   if (e.target.who === 'controller' && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
     // "Whenever a player casts a spell, that player returns a land they control" (Mana Breach): whoever cast it, from their own side.

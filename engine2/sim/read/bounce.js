@@ -21,6 +21,7 @@
 //          'revived'     "return it to its owner's hand" about what an earlier effect returned to the battlefield
 //          'countered'   "If that spell is countered this way, return it to its owner's hand instead" (runList moves it)
 //          'unread'      not understood: the handler records a gap and does nothing
+//   chooseN  N of your own, no target (Dust Elemental), chosen as it resolves (pilot.chooseReturnOwn)
 //   anaphor 'that' | 'it'    targets (the ability says "target")   theirs ("an opponent controls" / "you don't control")
 //   youOwn ("… you own")     upTo     may     n     xTargets     anyNumber     thatPlayer ("that player returns …")
 //   unread   the words, when not understood
@@ -66,6 +67,10 @@ function classify(e, rd, w0, at, a, def) {
   rd.thatPlayer = /\bthat player returns\b|\bthey return\b/.test(w);
   { const m = /\breturn (?:up to )?(\w+) (?:other )?target\b/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
+  // "return three creatures you control to their owner's hand" (Dust Elemental): no target; that many of yours, chosen as it
+  // resolves (all of them when there are fewer): `chooseN`
+  { const m = /^(?:you may )?return (two|three|four|five|six|\d+) (?:other )?(?:creatures?|permanents?|lands?|artifacts?|enchantments?|nonland permanents?) you control to (?:its|their) owners?'?s? hands?$/.exec(w);
+    if (m && !/\btarget\b/.test(w)) rd.chooseN = num(m[1]); }
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
   rd.words = w;
 

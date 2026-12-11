@@ -1179,6 +1179,7 @@
      }
     }
    ]
-  }
- ]
+  },
+  {"card": "Galadhrim Bow", "variation": "'that creature' after an attach's target", "text": "When this Equipment enters, attach it to target creature you control. Untap that creature.", "steps": [{"put": "me:Llanowar Elves", "tapped": true}, {"cast": "me:Galadhrim Bow", "aim": "me:Llanowar Elves"}, {"tapped": {"me:Llanowar Elves": false}}, {"skipped": false}]}
+]
 }
