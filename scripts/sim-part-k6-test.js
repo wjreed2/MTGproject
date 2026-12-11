@@ -7,7 +7,8 @@
 //   "part:<Card>:<keyword>:has|not"        the card lock gives the card words:keyword:<keyword> (playtest-card-lock.js partsOf)
 //   "zone:<seat>:<Card>:<zone>"            where the card is (its owner's zones)
 //   "tokens:<seat>:<Name>:<n>"             that many tokens named <Name> on the seat's battlefield
-//   "life:<seat>:<n>" / "hand:<seat>:<n>" / "gy:<seat>:<n>" / "lib:<seat>:<n>"   life total, cards in hand / graveyard / library
+//   "life:<seat>:<n>" / "hand:<seat>:<n>" / "gy:<seat>:<n>" / "lib:<seat>:<n>" / "ex:<seat>:<n>"   life total, cards in hand / graveyard / library / exile
+//   "haskw:<seat>:<Card>:<keyword>:yes|no"  it has the keyword now (Game#chars)
 //   "pt:<seat>:<Card>:<power>:<toughness>"  its power and toughness now (Game#chars); "#2" after the name: the second one
 //   "tokpt:<seat>:<Name>:<power>:<toughness>:<colour letters>:<mv>"   the first token named <Name>: P/T, colours, mana value
 //   "offer:<seat>:<Card>:<word>:yes|no"    the person's legal actions (live/legal.js legalActions) hold one for the card whose
@@ -24,6 +25,7 @@
 //   run "attacked:<seat>:<Card>"            the creature attacked this turn (boast's condition)
 //   run "boast:<seat>:<Card>[:yes|no]"      activate its boast ability (activated[k], k from step.k); no: asserts it is refused
 //   run "handact:<seat>:<Card>"             activate its first hand ability (bloodrush) with twelve WUBRG
+//   run "nohandact:<seat>:<Card>"           asserts Game#handActivatable refuses it (no legal target)
 //   run "destroy:<seat>:<Card>"             destroy it (Game#destroy)
 //   run "lethal:<seat>:<Card>:<n>"          it is dealt n damage by nothing in particular, then state-based actions
 //   run "attachto:<seat>:<Aura>:<seat2>:<Creature>"  the Aura (on the battlefield) is attached to that creature
@@ -43,10 +45,11 @@ const extra = new Proxy({}, { get: (_, key) => {
   if (kind === 'zone') return x => { const fd = x.find(a + ':' + b); return { ok: !!fd && fd.z === c, det: fd ? fd.z : 'nowhere' }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
-  if (kind === 'hand' || kind === 'gy' || kind === 'lib') return x => { const z = { hand: 'hand', gy: 'graveyard', lib: 'library' }[kind]; const n = x.G(a).you[z].length; return { ok: n === +b, det: n + ' (' + x.G(a).you[z].map(o => o.def.name).join(', ').slice(0, 200) + ')' }; };
+  if (kind === 'haskw') return x => { const { g, o } = x.bfRef(a + ':' + b); const h = !!o && g.chars(o).keywords.has(c); return { ok: d === 'yes' ? h : !h, det: o ? [...g.chars(o).keywords] : 'gone' }; };
+  if (kind === 'hand' || kind === 'gy' || kind === 'lib' || kind === 'ex') return x => { const z = { hand: 'hand', gy: 'graveyard', lib: 'library', ex: 'exile' }[kind]; const n = x.G(a).you[z].length; return { ok: n === +b, det: n + ' (' + x.G(a).you[z].map(o => o.def.name).join(', ').slice(0, 200) + ')' }; };
   if (kind === 'pt') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'not on the battlefield' }; const ch = g.chars(o); return { ok: ch.power === +c && ch.toughness === +d, det: ch.power + '/' + ch.toughness }; };
   if (kind === 'tokpt') return x => { const g = x.G(a), o = g.bf.find(t => t.isToken && t.def.name === b); if (!o) return { ok: false, det: 'no token' }; const ch = g.chars(o); const cols = (o.def.colors || []).join(''); const ok = ch.power === +c && ch.toughness === +d && cols === e && (o.def.mv || 0) === +f && g.chars(o).subtypes ? true : ch.power === +c && ch.toughness === +d && cols === e && (o.def.mv || 0) === +f; return { ok, det: { pt: ch.power + '/' + ch.toughness, cols, mv: o.def.mv, subs: o.def.subLc } }; };
-  if (kind === 'offer') return x => { const g = x.G(a); pool(g); let acts; try { acts = require('../engine2/live/legal').legalActions(g); } finally { g.you.pool.length = 0; } const hit = acts.filter(t => t.card && (t.card.name === b || String(t.card.name).split(' // ')[0] === b) && new RegExp(c, 'i').test(String(t.label || '') + ' ' + String(t.mode || '') + ' ' + String(t.ability || ''))); return { ok: d === 'no' ? !hit.length : hit.length > 0, det: acts.filter(t => t.card && String(t.card.name).startsWith(b.split(' ')[0])).map(t => t.label || t.mode) }; };
+  if (kind === 'offer') return x => { const g = x.G(a); pool(g); let acts; try { acts = require('../engine2/live/legal').legalActions(g); } finally { g.you.pool.length = 0; } const hit = acts.filter(t => t.card && (t.card.name === b || String(t.card.name).split(' // ')[0] === b) && new RegExp(c, 'i').test(JSON.stringify(Object.assign({}, t, { _: undefined, card: undefined })))); return { ok: d === 'no' ? !hit.length : hit.length > 0, det: acts.filter(t => t.card && String(t.card.name).startsWith(b.split(' ')[0])).map(t => t.label || t.mode) }; };
   if (kind === 'nogap') return x => { const got = x.t.games.flatMap(h => [...(h.skips || new Map())].filter(([n]) => n === a || n === a.split(' // ')[0]).flatMap(([, v]) => [...v])); return { ok: !got.length, det: got }; };
   if (kind === 'draw') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; if (c === 'first') g.you.drawnThisTurn = 0; g.draw(+b); x.settle(); x.t.active = was; };
   if (kind === 'dredge') return x => { x.G(a).pilot.wantsDredge = () => b === 'yes'; };
@@ -91,6 +94,13 @@ const extra = new Proxy({}, { get: (_, key) => {
     pool(g); const rec = o.def.handAbilities[0], info = rec && g.handActivatable(o, rec);
     if (!info) { g.you.pool.length = 0; x.t.active = was; throw new Error('hand ability refused'); }
     g.activateFromHand(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was;
+  };
+  if (kind === 'nohandact') return x => {
+    const g = x.G(a), was = x.t.active; x.t.active = g;
+    const o = ['library', 'hand', 'graveyard'].map(z => g.you[z].find(q => q.def.name === b)).find(Boolean); if (!o) throw new Error('not in deck: ' + b);
+    if (o.zone !== 'hand') g.move(o, 'hand');
+    pool(g); const rec = o.def.handAbilities[0], info = rec && g.handActivatable(o, rec); g.you.pool.length = 0; x.t.active = was;
+    if (info) throw new Error('the hand ability was allowed');
   };
   if (kind === 'destroy') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); (o.home || g).destroy(o); x.settle(); };
   if (kind === 'lethal') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); o.damage = (o.damage || 0) + +c; (o.home || g).dirty(); for (const h of x.t.games) h.sba(); x.settle(); };

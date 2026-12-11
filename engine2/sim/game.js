@@ -6873,6 +6873,7 @@ class Game {
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (this.actTimingWhy(obj, rec, rd)) return null;
     if (this.activationCondition(obj, rec.a) === false) return null;
+    if (!this.targetsAvailable(rec.a.effects || [], obj, { words: rec.a.text || '' })) return null;   // K6: no legal target, can't be activated (602.2b, 601.2c: bloodrush with no attacking creature)
     // P50: "Cycling—Pay 2 life" (Street Wraith): the life is paid with the rest of the cost (119.4: no more than you have)
     if (rec.cycInst && rec.cycInst.cost.life && (this.you.life < rec.cycInst.cost.life || this.lifeFrozen())) return null;
     const cost = parseCost((rec.a.cost || {}).mana);

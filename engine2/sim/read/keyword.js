@@ -652,7 +652,7 @@ function craftOwnRecord(a) {
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
-  if (module.exports.eternalizeOwnRecord(def, a)) return true;   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
+  if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;
@@ -1518,14 +1518,29 @@ const abilityLines = (word, zones, ok) => (def, lines) => {
     if (!rec || !ok(rec, def)) return { unread: l };
     recs.push(rec);
   }
-  return { param: null, restriction: null, cost: null, n: recs.length, recs };
+  const r = { param: null, restriction: null, cost: null, n: recs.length };
+  Object.defineProperty(r, 'recs', { value: recs, enumerable: false });   // (records: not part of the reading's fields)
+  return r;
 };
 SPECIAL.boast = abilityLines('boast', ['activated'], (rec, def) => { const rd = require('./activated').read(rec.a, def); return !!(rd && rd.boast); });
 SPECIAL.bloodrush = abilityLines('bloodrush', ['handAbilities'], (rec, def) => { const rd = require('./activated').read(rec.a, def); return !!(rd && rd.zone === 'hand'); });
 for (const k of ['miracle', 'assist', 'retrace', 'replicate', 'boast', 'umbra armor', 'totem armor', 'dredge', 'bloodrush', 'battle cry', 'eternalize', 'fuse']) if (!DONE.includes(k)) DONE.push(k);
 /** K6: the data's own copy of fuse ("Fuse", or its reminder filed as a permission "You may cast one or both halves of this card
  * from your hand."): cards.js drops it from both halves (the fuse cast mode is the keyword's). */
-module.exports.fuseOwnRecord = a => /^(fuse\s*)?\(?you may cast one or both halves of this card from your hand\.?\)?$/i.test(String((a && a.text) || '').trim()) || /^fuse$/i.test(String((a && a.text) || '').trim());
+module.exports.fuseOwnRecord = a => /^(fuse\s*(?:[—–-]\s*)?)?\(?(?:you may )?cast one or both halves of this card from your hand\.?\)?$/i.test(String((a && a.text) || '').trim()) || /^fuse$/i.test(String((a && a.text) || '').trim());
 /** K6: the data's own spelled-out eternalize ability ("Eternalize {2}{G}{G}" filed as a graveyard ability) of a card whose
  * eternalize keyword is read: dropped (cards.js castOptions); Game#graveyardKeywordOptions runs the keyword from rdKw. */
 module.exports.eternalizeOwnRecord = (def, a) => !!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize');
+/** K6: the data's own copy of a read replicate ("Replicate—Pay {E}{E}{E}." filed as a cast trigger or an alternative cost):
+ * Game#cast copies the spell from rdKw (cards.js castOptions drops the copy). */
+module.exports.replicateOwnRecord = (def, a) => !!a && /^\s*replicate\b/i.test(String(a.text || '')) && !!kw(def, 'replicate');
+/** K6: an alternative-cost record that is only a K6 keyword's reminder or line on a card whose keyword is read (read/cost.js
+ * alternative: the keyword's own part runs it): retrace's reminder ("You may cast this card from your graveyard by
+ * discarding a land card in addition to paying its other costs."), "Fuse (…)", "Replicate—…". Returns the keyword or null. */
+module.exports.k6AltKeyword = (a, def) => {
+  const t = String((a && a.text) || '').trim();
+  if (/^(?:retrace\s*\(?)?you may cast this card from your graveyard by discarding a land card in addition to paying its other costs\.?\)?$/i.test(t) && kw(def, 'retrace')) return 'retrace';
+  if (module.exports.fuseOwnRecord(a) && kw(def, 'fuse')) return 'fuse';
+  if (module.exports.replicateOwnRecord(def, a)) return 'replicate';
+  return null;
+};
