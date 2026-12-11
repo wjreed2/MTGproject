@@ -1,0 +1,237 @@
+{
+ "part": "keyword:triple",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword_triple-cards.json",
+ "rows": [
+  {
+   "card": "City on Fire",
+   "variation": "triple damage as a replacement (701.11, 614.1a): a source you control to a player (three seats: only the damaged player)",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage instead.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:City on Fire"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op took 9": "life:op:31",
+      "WHO: op2 untouched": "life:op2:40",
+      "WHO: me untouched": "life:me:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "City on Fire",
+   "variation": "triple damage: to a permanent (Lightning Bolt's 3 becomes 9: a 4/4 Serra Angel dies)",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage instead.",
+   "steps": [
+    {
+     "put": "me:City on Fire"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "run": "any:me:op:Serra Angel"
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "City on Fire",
+   "variation": "triple damage: an opponent's source is not tripled (a source YOU control)",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage instead.",
+   "steps": [
+    {
+     "put": "me:City on Fire"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "me took 3": "life:me:37"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Emancipation",
+   "variation": "triple damage: combat damage of my attacker to the blocker (Hill Giant's 3 -> 9 kills a 4/4 Serra Angel) and none to op",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage to that permanent or player instead.",
+   "steps": [
+    {
+     "put": "me:Fiery Emancipation"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "run": "combat:me:op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "op's life untouched": "life:op:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Emancipation",
+   "variation": "triple damage: unblocked combat damage to the player (Hill Giant 3 -> 9)",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage to that permanent or player instead.",
+   "steps": [
+    {
+     "put": "me:Fiery Emancipation"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op took 9": "life:op:31"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Emancipation",
+   "variation": "triple damage: combat damage of my attacker to the blocker (Hill Giant's 3 -> 9 kills a 4/4 Serra Angel) and none to op",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage to that permanent or player instead.",
+   "steps": [
+    {
+     "put": "me:Fiery Emancipation"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "run": "combat:me:op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "op's life untouched": "life:op:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tifa's Limit Break",
+   "variation": "triple power and toughness: pump rd.double k 2 (701.11b: +2X)",
+   "text": "• Final Heaven — {6}{G} — Triple target creature's power and toughness until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "spree:me:2"
+    },
+    {
+     "cast": "me:Tifa's Limit Break",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant 9/9": "pt:me:Hill Giant:9:9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "City on Fire",
+   "variation": "the keyword's reading: every ability naming tripling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword triple read": "kw:City on Fire:triple:read",
+      "lock gives no words:keyword:triple": "part:City on Fire:triple:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Emancipation",
+   "variation": "the keyword's reading",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword triple read": "kw:Fiery Emancipation:triple:read",
+      "lock gives no words:keyword:triple": "part:Fiery Emancipation:triple:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tifa's Limit Break",
+   "variation": "the keyword's reading",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword triple read": "kw:Tifa's Limit Break:triple:read"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jeska, Thrice Reborn",
+   "variation": "unread: a tripling inside an effect no reader reads ('until your next turn … deals triple that damage'): words:keyword:triple",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword triple unread": "kw:Jeska, Thrice Reborn:triple:unread",
+      "lock gives words:keyword:triple": "part:Jeska, Thrice Reborn:triple:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sulu, Heroic Helmsman",
+   "variation": "unread: 'as though his power were tripled' (crew / station)",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword triple unread": "kw:Sulu, Heroic Helmsman:triple:unread",
+      "lock gives words:keyword:triple": "part:Sulu, Heroic Helmsman:triple:has"
+     }
+    }
+   ]
+  }
+ ]
+}
