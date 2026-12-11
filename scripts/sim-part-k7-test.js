@@ -50,6 +50,15 @@ const extra = new Proxy({}, { get: (_, k) => {
   // "tokens:<seat>:<Name>:<n>"; "hand:<seat>:<n>"; "lib:<seat>:<n>"
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
   if (kind === 'hand') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };
+  // "castmode:<seat>:<Card>:<mode>:yes|no" Game#castable(card, mode) (the AI's path; the card in hand, mana in the pool);
+  // "offers:<seat>:<Card>:<mode>:yes|no" the person's seat is offered that cast (engine2/live/legal.js castCandidates)
+  if (kind === 'castmode' || kind === 'offers') return x => { const g = x.G(a), f = x.find(a + ':' + b); if (!f) return { ok: false, det: 'no card' };
+    if (f.z !== 'hand') x.put(a + ':' + b, 'hand'); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); const was = x.t.active; x.t.active = g; let ok;
+    if (kind === 'castmode') ok = !!g.castable(f.o, c); else ok = require('../engine2/live/legal').castCandidates(g).some(m => (m.obj || m.o || m.card) === f.o && m.mode === c);
+    g.you.pool.length = 0; x.t.active = was; return { ok: d === 'yes' ? ok : !ok, det: ok }; };
+  // run "dealt:<seat>": an Assassin or commander of the seat dealt combat damage to a player this turn (Game#freerunKey, as
+  // Game#combatPhase sets it)
+  if (kind === 'dealt') return x => { const g = x.G(a); g.freerunKey = g.turnKey; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

@@ -29,7 +29,7 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
   'exalted', 'shroud', 'storm', 'exert',
   // K7: skulk (702.118; plain)
-  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher'];
+  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher', 'freerunning'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft', 'afflict']);
 
@@ -962,6 +962,10 @@ SPECIAL.cipher = (def, lines) => {
   if (r.unread) return r;
   return def.types && (def.types.has('instant') || def.types.has('sorcery')) ? r : { unread: 'cipher on a card that is not an instant or sorcery' };
 };
+// K7: freerunning (702.173a): "Freerunning [mana cost]" (rd.cost; cards.js def.freerunning, Game#castable mode 'freerunning'
+// once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
+// a blue creature you control to its owner's hand", Escape Detection) is unread.
+SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
 SPECIAL.foretell = (def, lines) => {

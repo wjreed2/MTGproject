@@ -403,8 +403,10 @@ function altKeywordOptions(def) {
   };
   for (const k of ['harmonize', 'freerunning']) {
     if (!def.keywords.has(k)) continue;
-    const m = new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
-    def[k] = mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
+    // K7: freerunning is read/keyword.js's (rdKw.freerunning.cost); harmonize still reads its line here
+    const rk = k === 'freerunning' ? require('./read/keyword').kw(def, 'freerunning') : null;
+    const m = k === 'freerunning' ? null : new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
+    def[k] = k === 'freerunning' ? (rk ? rk.cost : null) : mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
     if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
     drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
   }
