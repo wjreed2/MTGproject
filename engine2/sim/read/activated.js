@@ -91,6 +91,9 @@ function costPart(p, selfName) {
   if (/^pay x \{e\}$/.test(s)) return { k: 'energy_x' };
   if (/^pay x life$/.test(s)) return { k: 'life_x' };
   if (/^discard x cards$/.test(s)) return { k: 'discard_x' };
+  // T15: "Discard a card with mana value X" (Kozilek, the Great Distortion; Knollspine Invocation): X announced, then a card of
+  // that mana value discarded (the data may split it into discard: 1 and the words "a card with mana value X")
+  if (/^(?:discard )?a card with mana value x$/.test(s)) return { k: 'discard_mv_x' };
   // T10: the keyword actions as a cost (engine2/sim/kwaction.js): "Forage" (701.61a), "Collect evidence N" (701.59a)
   if (s === 'forage') return { k: 'kwact', act: 'forage' };
   if ((m = /^collect evidence (\d+)$/.exec(s))) return { k: 'kwact', act: 'evidence', n: +m[1] };                           // k7d.js's craft record (rec.craft pays it)

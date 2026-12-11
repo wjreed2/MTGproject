@@ -6279,7 +6279,7 @@ class Game {
     }
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)
-      if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
+      if (cs && this.table && !rd.parts.some(p => p.k === 'discard_mv_x' || p.k === 'energy_x') && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
     // "Copy target instant or sorcery spell you control" (Twinning Staff): such a spell of ours on the stack to target (602.2b, 601.2c).
     { const ca = this.table && effects.copySpellAim({ statics: [{ a }], name: obj.def.name });
       if (ca && !effects.copyAimOnStack(this, ca, obj)) return null; }
@@ -6444,7 +6444,18 @@ class Game {
         if (dflt == null || (!this.isHuman && dflt < 1)) return null;
         X({ energyX: { max: E, dflt } }); break;
       }
-      case 'life_x': X({ lifeX: true }); break;                                                 // with {X} in the mana cost: the same X (below)
+      case 'life_x': X({ lifeX: true }); break;
+      case 'discard_mv_x': {
+        // T15: the mana values in hand are the X that can be paid; the AI takes the largest that leaves a legal target ("target
+        // spell with mana value X"); with {X} in the mana cost the same X (below)
+        const mvs = [...new Set(this.you.hand.filter(o => o !== obj).map(o => o.def.mv || 0))].sort((p1, p2) => p2 - p1);
+        if (!mvs.length) return null;
+        let dflt = mvs[0];
+        if (/\bwith mana value x\b/i.test(String(a.text || '').split(':').slice(1).join(':'))) { const was = this._runX; dflt = null; try { for (const k of mvs) { this._runX = k; if (this.targetsAvailable(a.effects || [], obj, { words: a.text || '' })) { dflt = k; break; } } } finally { this._runX = was; } }
+        if (dflt == null) return null;
+        const st = { x: dflt };
+        X({ discardMvX: { mvs, st }, discardN: 1, discardOnly: o => o !== obj && (o.def.mv || 0) === st.x }); break;
+      }                                                 // with {X} in the mana cost: the same X (below)
       case 'discard_x': {
         const hand = this.you.hand.filter(o => o !== obj);
         if (!hand.length) return null;
@@ -6490,7 +6501,10 @@ class Game {
     if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
-      if (!this.targetsAvailable(a.effects, obj)) return null;
+      { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with
+        const px = extra && (extra.discardMvX ? extra.discardMvX.st.x : extra.energyX ? extra.energyX.dflt : null), was = this._runX;
+        if (px != null) this._runX = px;
+        try { if (!this.targetsAvailable(a.effects, obj)) return null; } finally { this._runX = was; } }
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn" (the condition reader, read/branch.js).
@@ -6574,6 +6588,7 @@ class Game {
       x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
+      if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       if (x < (gyX && !this.pilot.chooseGyX ? 0 : 1)) return null; cost.generic += x * cost.x;
     }
@@ -6752,6 +6767,10 @@ class Game {
       for (const o of picks.slice(0, n)) this.discard(o);
       info.x = n; info.xChosen = true;
       this.note(`    discards ${n} card${n === 1 ? '' : 's'} (X=${n})`);
+    }
+    if (info.extra && info.extra.discardMvX) {
+      const dm = info.extra.discardMvX;
+      if (!dm.fixed) { let n = this.pilot.chooseDiscardMvX ? +this.pilot.chooseDiscardMvX(this, obj, dm.mvs, dm.st.x) : dm.st.x; if (!dm.mvs.includes(n)) n = dm.st.x; dm.st.x = n; info.x = n; info.xChosen = true; }
     }
     if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {

@@ -552,6 +552,34 @@ console.log('T15: an X paid in energy ("Pay X {E}"), life ("Pay X life" with {X}
   }
 }
 
+console.log('T15: "Discard a card with mana value X" (Kozilek: X is the countered spell\'s; Knollspine Invocation: with {X})');
+for (const human of [false, true]) {
+  const { t, g, put } = pod(['Kozilek, the Great Distortion', 'Hill Giant', 'Opt', 'Llanowar Elves'], Object.assign({ opp: ['Hill Giant'] }, human ? { human: { discard_mv_x: 4 } } : {}));
+  const o = put('Kozilek, the Great Distortion'); put('Opt', 'hand'); put('Llanowar Elves', 'hand');
+  const rec = o.def.activated.find(r => /mana value X/.test(r.a.text)), rd = RA.read(rec.a, o.def);
+  if (!human) check('Kozilek, the Great Distortion: "Discard a card with mana value X" read', !rd.unread && rd.parts.some(p => p.k === 'discard_mv_x'), rd.unread);
+  const op = t.games[1], sp = op.you.library.find(x => x.def.name === 'Hill Giant');
+  const hg = g.you.library.find(x => x.def.name === 'Hill Giant'); g.move(hg, 'exile');
+  op.move(sp, 'stack'); const item = { kind: 'spell', g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => { op.move(sp, 'battlefield'); } }; t.stack.push(item);
+  if (!human) check('  an opposing Hill Giant (4) on the stack, no card of mana value 4 in hand → not offered', !quiet(g, () => g.activatable(o, rec)));
+  g.move(hg, 'hand');
+  const info = quiet(g, () => g.activatable(o, rec));
+  check(`  ${human ? 'the person' : 'the AI'}: a Hill Giant in hand → offered`, !!info, why(g, o, rec));
+  if (!info) continue;
+  g.activate(o, rec, info); settle(t);
+  check('  X=4: my Hill Giant discarded (not Opt or Elves), the opposing Hill Giant countered', g.you.graveyard.some(x => x.def.name === 'Hill Giant') && g.you.hand.length === 2 && sp.zone === 'graveyard' && t.stack.indexOf(item) < 0, { gy: g.you.graveyard.map(x => x.def.name), hand: g.you.hand.map(x => x.def.name), sp: sp.zone, asked: g.asked });
+  if (human) check('  the person was asked X', (g.asked || []).includes('discard_mv_x'), g.asked);
+}
+{
+  const { t, g, put, lands } = pod(['Knollspine Invocation', 'Hill Giant', 'Opt']);
+  lands(3, 'Mountain'); const o = put('Knollspine Invocation'); put('Opt', 'hand'); put('Hill Giant', 'hand');
+  const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+  check('Knollspine Invocation: "{X}, Discard a card with mana value X" read', !rd.unread && rd.parts.some(p => p.k === 'discard_mv_x'), rd.unread);
+  const info = quiet(g, () => g.activatable(o, rec));
+  check('  three lands, Opt (1) and Hill Giant (4) in hand: offered with X = 1 (no card of mana value 2 or 3)', !!info && info.x === 1, info && info.x);
+  if (info) { const l0 = t.games[1].you.life; g.activate(o, rec, info); settle(t); check('  Opt discarded, Hill Giant kept, 1 damage dealt', g.you.graveyard.some(x => x.def.name === 'Opt') && g.you.hand.some(x => x.def.name === 'Hill Giant') && t.games[1].you.life === l0 - 1, { gy: g.you.graveyard.map(x => x.def.name), life: t.games[1].you.life - l0 }); }
+}
+
 console.log('cost reductions on abilities');
 {
   const { g, put, lands } = pod(['Dragonfire Blade', 'Grizzly Bears']);

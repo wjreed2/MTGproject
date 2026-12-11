@@ -3010,6 +3010,7 @@ function makePilot(options) {
     // T15: an X paid in energy / cards: the planned X (Game#activatable)
     chooseEnergyX(g, obj, max, dflt) { return dflt; },
     chooseDiscardX(g, obj, max, dflt) { return dflt; },
+    chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
     chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
     chooseEnergyPay(g, have, ctx, w) {
