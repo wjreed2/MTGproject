@@ -2323,6 +2323,9 @@ class Game {
     for (let i = i0; i < trs.length; i++) {
       const r = trs[i], ev = r.a && r.a.trigger && r.a.trigger.event;
       let kind = null, later = null, bound = false;
+      // P31h: "at the beginning of your next upkeep / the next end step" (603.7): made as the ability resolves, after its effects
+      const rdN = STEP[ev] && !r.keyword ? STEP[ev].read(r, src.def) : null;
+      if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
       else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
       if (!kind) { if (rec) break; continue; }
@@ -2341,6 +2344,22 @@ class Game {
       (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs });
       this.note(`    until end of ${later}: ${String(r.a.text || '').slice(0, 90)}`);
     }
+  }
+  /**
+   * P31h: a delayed step trigger (603.7a) "at the beginning of your next upkeep" (this player's own next upkeep) / "of the next
+   * end step" (whoever's comes first), made now by its source's spell or ability (read/trigger_phase.js rd.delayed). It goes on
+   * the stack then with what the making ability knew (ctx.last: Firecat Blitz's tokens). An effect that is itself a delayed
+   * one (its reading's form 'later': "exile them at the beginning of the next end step") is made by running it now.
+   */
+  armStep(src, r, rd, ctx) {
+    const effs = r.a.effects || [];
+    if (effs.length && effs.every(e => e && e.rd && e.rd.form === 'later')) { effects.run(this, effs, Object.assign({}, ctx, { rec: r, abilityText: r.a.text })); return; }
+    const carry = effects.carryOf ? effects.carryOf(ctx) : null, text = r.a.text, g = this;
+    const f = () => { if (!g.eliminated && !g.over) g.queueDelayed(src, text, { effects: effs, carry }); };   // runAt calls it; queueDelayed puts the trigger on the stack
+    if (r.a.trigger.event === 'end_step') (rd.delayed.whose === 'you' ? this : ((this.table && this.table.active) || this)).endStep.push(f);
+    else if (rd.delayed.whose === 'you') (this.atUpkeep = this.atUpkeep || []).push(f);
+    else (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    this.note(`    delayed trigger: ${String(text || '').slice(0, 90)}`);
   }
   /** The armed delayed triggers of a kind still alive (this turn; this combat). */
   laterTrigs(kind) {
@@ -2511,6 +2530,7 @@ class Game {
         if (rdS) {
           if (event !== tr.event) continue;
           if (rdS.unread) { this.skip(src.def.frontName || src.def.name, 'step trigger not read: ' + rdS.unread); continue; }
+          if (rdS.delayed) continue;   // P31h: "at the beginning of your next upkeep": armed by the ability that makes it (armLater)
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!STEP[tr.event].fits(this, rdS, evt, src)) continue;
           if (tr.once_each_turn && !rdS.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -4465,6 +4485,7 @@ class Game {
       if (!this.active(src, rec)) continue;
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
       if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;
@@ -7281,7 +7302,11 @@ class Game {
       attackers = attackers.slice().sort((a, b) => this.chars(b).power - this.chars(a).power).slice(0, 1);
       this.note(`    (only one creature may attack: ${this.table.locked(this, 'one_attacker')[0].o.def.name})`);
     }
-    if (this.table) attackers = this.fixAttackTargets(this.forceGoaded(attackers));
+    if (this.table) attackers = this.forceGoaded(attackers);
+    // P55e (508.1b): each attacker's player is chosen as it is declared, not when damage is dealt: an attacker the pilot left
+    // without one gets it now, so attack triggers ("whenever a creature attacks you", "the player it's attacking") see it
+    if (this.table && attackers.length) { this.attackPlan = this.attackPlan || new Map(); for (const o of attackers) if (!this.attackPlan.get(o)) { const d = this.defenderFor(o, Math.max(0, this.combatPower(o))); const p = d && (d.game ? d : this.livingOpps().find(q => q.game === d)); if (p) this.attackPlan.set(o, p); } }
+    if (this.table) attackers = this.fixAttackTargets(attackers);
     if (this.table) attackers = this.table.capAttackers(this, attackers);     // P54g: "no more than N creatures can attack [you]"
     attackers = this.pruneAttackers(attackers);                                // P44d: "can't attack alone" … (508.1c)
     if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);

@@ -404,7 +404,7 @@ function qtyGaps(def) {
         const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }
           let g0 = null; try { g0 = useGame(); } catch (_) { g0 = null; }
-          if (g0 && t && t.words.length && !(rda.what === 'count' && (rda.count === 'counters' || rda.count === 'players')) && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
+          if (g0 && t && t.words.length && rda.what === 'count' && (rda.count === 'permanents' || rda.count === 'cards') && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
       if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));

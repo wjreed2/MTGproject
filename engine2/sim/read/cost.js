@@ -294,6 +294,7 @@ function cutSymbols(e, at) {
   return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
 }
 /** "<Kind> abilities you activate cost {N} less to activate" (read/activated.js othersCuts). */
+const EQUIP_ALT = t => String(t).replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.');
 const ABILITY_KIND = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i;
 const KARI_ZEV = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i;
 function read(e, a, def) {
@@ -340,7 +341,7 @@ function readReduction(e, a, def) {
     return out;
   }
   if (/this ability costs/i.test(both)) return { scope: 'ability', by: 'activated' };
-  const m = ABILITY_KIND.exec(trim(text || at));
+  const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   // "Activated abilities of creatures [you control] cost {2} less to activate. This effect can't reduce the mana in that cost
   // to less than one mana." (Training Grounds, Heartstone): Game#groupAbilityCut, on each activation of such an ability
@@ -352,13 +353,16 @@ function readReduction(e, a, def) {
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
-  if (e.condition) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + String(e.condition.text).slice(0, 120) }; }
+  // "The second spell you cast each turn costs {1} less" (Uthros Psionicist): Game#spellCost asks you.spellsThisTurn
+  const nth = e.condition && /^the second spell you cast each turn\.?$/i.test(String(e.condition.text || '').trim());
+  if (nth) { out.nth = 2; if (filter && filter.text && !filter.types && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
+  else if (e.condition) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + String(e.condition.text).slice(0, 120) }; }
   const cs = cutSymbols(e, at);
   if (cs && /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text)) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
   if (cs) out.cut = cs;
   // "… cost {2} less to cast if you had another Angel enter the battlefield under your control this turn" (Starnheim Aspirant): the clause the extraction drops.
   if (!e.condition) { const h = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec((def && def.text) || ''); if (h) out.hadEnter = h[1].toLowerCase(); }
-  if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };
+  if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond && !out.nth) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };
   if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
   return out;
 }
