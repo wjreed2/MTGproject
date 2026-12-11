@@ -1021,7 +1021,7 @@ console.log('a four-player table');
       const opts = g0.graveyardKeywordOptions();
       check('unearth and encore are offered from the graveyard', opts.length === 2, opts.map(o => o.kind));
       g0.useGraveyardKeyword(opts.find(o => o.kind === 'unearth')); tt.run();
-      check('unearth returns the creature with haste', dig.zone === 'battlefield' && !dig.sick);
+      check('unearth returns the creature with haste', dig.zone === 'battlefield' && g0.chars(dig).keywords.has('haste'));   // (P50: haste granted, 702.84a)
       g0.useGraveyardKeyword(g0.graveyardKeywordOptions().find(o => o.kind === 'encore')); tt.run();
       const copies = g0.bf.filter(o => o.isToken && o.def.name === 'Test Echoer');
       check('encore makes a hasty token copy for each opponent and exiles the card', copies.length === 3 && copies.every(o => !o.sick) && ech.zone === 'exile', [copies.length, ech.zone]);
@@ -1524,7 +1524,7 @@ console.log('kicker, offspring, buyback, goad, milled this way');
   const { Table } = require('../engine2/sim/table');
   const E = require('../engine2/sim/effects');
   const F = require('../engine2/sim/filter');
-  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
+  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], keywords: [{ name: 'Kicker', param: '{2}' }], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
     abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'if this spell was kicked' } }], text: 'If this spell was kicked, draw a card.' }] });
   const off = card('Test Offspring', { mana_cost: '{1}{U}', types: T(['Creature'], ['Lizard']), colors: ['U'], pt: { power: '3', toughness: '2' }, costs: { additional: [{ kind: 'kicker', text: 'Offspring {1}' }], alternative: [] },
     abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'If you paid the offspring cost' } },
