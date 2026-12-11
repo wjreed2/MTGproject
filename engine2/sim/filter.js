@@ -427,7 +427,10 @@ function matches(g, f, obj, src, ref, opts) {
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
     if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
   }
-  if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
+  if (f.rdCombat) {   // P31j (D13): "attacking" / "blocking" held as tapped: true (read/filter.js combatOf)
+    const blk = !!obj.blocking && !!g.table && !!g.table.active && obj.blocking === g.table.active.turnKey && !!g.table.active.combat;
+    if (f.rdCombat === 'attacking' ? !obj.attacking : f.rdCombat === 'blocking' ? !blk : !(obj.attacking || blk)) return false;
+  } else if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
   if (f.named && lc(f.named) !== lc(d.name)) return false;
   if (f.colors && f.colors.length) {
@@ -483,6 +486,8 @@ function controlClause(g, clause, src) {
     else if ((m = /^exactly (\w+) /.exec(t)) && num(m[1]) != null) { op = '='; n = num(m[1]); t = t.slice(m[0].length); }
     else if ((m = /^no /.exec(t))) { op = '='; n = 0; t = t.slice(m[0].length); }
     else if ((m = /^(an?|another) /.exec(t))) { t = (m[1] === 'another' ? 'other ' : '') + t.slice(m[0].length); }
+    // (P9c) "creatures named Mine Worker and Power Plant Worker" (Tower Worker): one of each name
+    if ((m = /^creatures named (.+) and (.+)$/.exec(t))) { if (![m[1], m[2]].every(nm => g.bf.some(o => g.isCreature(o) && lc(o.def.name) === nm.trim()))) return false; continue; }
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     if ((m = / with different names$/.exec(t))) { distinct = true; t = t.slice(0, m.index); }
@@ -509,11 +514,12 @@ function controlClause(g, clause, src) {
         else if (w === 'untapped') preds.push(o => !o.tapped);
         else if (/^\d+\/\d+$/.test(w)) { const [pp, tt] = w.split('/').map(Number); preds.push(o => g.isCreature(o) && g.chars(o).power === pp && g.chars(o).toughness === tt); }   // P44d: Lovestruck Beast "a 1/1 creature"
         else if (CARD_TYPES.has(sing)) preds.push(sing === 'permanent' ? () => true : sing === 'token' ? o => !!o.isToken : sing === 'creature' ? o => g.isCreature(o) : o => o.def.types.has(sing));
-        else if (subWord(g, w)) { const sw = subWord(g, w); preds.push(o => o.def.subLc.includes(sw)); }
+        else if (subWord(g, w)) { const sw = subWord(g, w); preds.push(o => o.def.subLc.includes(sw) || o.def.subLc.some(x => x.split(' ').includes(sw))); }   // (P9c) "urza's tower" held as one: Urza's and Tower
         else ok = false;
       }
       // Not types or subtypes: a card name ("Urza's Mine").
-      if (!ok) { const nm = a.replace(/^an? /, ''); if (!g.knownNames || !g.knownNames.has(nm)) return null; tests.push(o => lc(o.def.name) === nm); }
+      // (P9c) "an Urza's Power-Plant" names Urza's Power Plant: a hyphen in the words is a space in the name
+      if (!ok) { const nm = a.replace(/^an? /, ''), sp = nm.replace(/-/g, ' '); if (!g.knownNames || !(g.knownNames.has(nm) || g.knownNames.has(sp))) return null; tests.push(o => lc(o.def.name) === nm || lc(o.def.name) === sp); }
       else tests.push(o => preds.every(p => p(o)));
     }
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));

@@ -275,7 +275,13 @@ function buildDef(entry) {
   // reader says so (form 'self' from the graveyard); a trigger for the card dying or leaving is not one of these.
   for (const rec of def.triggers || []) {
     const a = rec.a, ev = a && a.trigger && a.trigger.event;
-    if (rec.gy || !ev || ev === 'dies' || ev === 'ltb' || ev === 'to_graveyard' || ev === 'put_into_graveyard') continue;
+    if (rec.gy || !ev) continue;
+    // P31j (D14): the trigger's own intervening "if this card is in your graveyard" (read/branch.js k 'self_in_gy': Master
+    // of Death, Genesis, Pyre Zombie, Bridge from Below) says it works from the graveyard only, whatever its event or effect.
+    const tc = a.trigger.condition;
+    let k = null; try { k = tc && tc.text ? (require('./read/branch').read(tc) || {}).k : null; } catch (_) { k = null; }
+    if (k === 'self_in_gy') { rec.gy = true; def.hasGyTrigger = true; continue; }
+    if (ev === 'dies' || ev === 'ltb' || ev === 'to_graveyard' || ev === 'put_into_graveyard') continue;
     if ((a.effects || []).some(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.rd && e.rd.form === 'self' && e.rd.gy && e.rd.obj === 'self')) { rec.gy = true; def.hasGyTrigger = true; }
   }
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
