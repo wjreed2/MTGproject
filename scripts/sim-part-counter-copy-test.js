@@ -204,6 +204,8 @@ function runRow(r) {
       if ('kick' in st) info.kicks = st.kick ? 1 : 0;
       if (st.hold) { t.running = true; g.cast(o, info); g.you.pool.length = 0; held = was; continue; }
       g.cast(o, info); g.you.pool.length = 0; settle(); t.active = was;
+    } else if (st.activatable) {
+      for (const [k, want] of Object.entries(st.activatable)) { const { g, o } = bfRef(k); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const got = !!(o && g.activatable(o, o.def.activated[st.k || 0])); g.you.pool.length = 0; check(`${tag}${k} can${want ? '' : 'not'} be activated now`, got === want, got); }
     } else if (st.activate) {
       const { g, o } = bfRef(st.activate);
       if (!o) { check(`${tag}${st.activate} is on the battlefield`, false); continue; }

@@ -171,7 +171,7 @@ function runRow(r) {
     } else if (st.cast) {
       const [seat] = split(st.cast), g = G(seat);
       aimPilot(g, st);
-      const o = anyRef(st.cast).zone === (st.mode === 'flashback' ? 'graveyard' : 'hand') ? anyRef(st.cast).o : put(st.cast, 'hand');
+      const o = anyRef(st.cast).zone === (st.mode === 'flashback' ? 'graveyard' : st.mode === 'exile' ? 'exile' : 'hand') ? anyRef(st.cast).o : put(st.cast, 'hand');
       const was = t.active; if (!st.notActive) t.active = g;
       if (!st.free) { for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); g.you.pool.push('C', 'C'); }
       const info = g.castable(o, st.mode || 'hand');
@@ -200,6 +200,16 @@ function runRow(r) {
       if (a.x != null) info.x = a.x;
       if (a.hold) t.running = true;
       h.activate(o, rec, info); h.you.pool.length = 0; settle(); t.active = was;
+    } else if (st.handact) {   // an ability activated from the hand (Masked Bandits): { on, text, pool, aim }
+      const a = st.handact, { g, o } = anyRef(a.on);
+      const rec = o && o.zone === 'hand' ? (o.def.handAbilities || []).find(x => lcq(x.a && x.a.text).includes(lcq(a.text))) : null;
+      if (!rec) { check(`${tag}${a.on} has "${a.text}" in hand`, false); continue; }
+      aimPilot(g, a);
+      for (let i = 0; i < (a.pool || 0); i++) g.you.pool.push('WUBRG');
+      const was = t.active; t.active = g;
+      const info = g.handActivatable(o, rec);
+      if (!info) { check(`${tag}"${a.text}" of ${a.on} can be activated from the hand`, false); g.you.pool.length = 0; t.active = was; continue; }
+      g.activateFromHand(o, rec, info); g.you.pool.length = 0; settle(); t.active = was;
     } else if (st.gyact) {   // an ability activated from the graveyard (Llanowar Greenwidow): { on, text, pool }
       const a = st.gyact, { g, o } = anyRef(a.on);
       const rec = o && o.zone === 'graveyard' ? (o.def.gyAbilities || []).find(x => lcq(x.a && x.a.text).includes(lcq(a.text))) : null;
@@ -259,6 +269,23 @@ function runRow(r) {
     } else if (st.gain) { for (const [seat, n] of Object.entries(st.gain)) { G(seat).gainLife(n); } settle();
     } else if (st.upkeep) { const g = G(st.upkeep); t.active = g; if (t.nextUpkeep && t.nextUpkeep.length) g.runAt(t.nextUpkeep); if (g.atUpkeep && g.atUpkeep.length) g.runAt(g.atUpkeep); g.emit('upkeep'); settle();
     } else if (st.endStep) { const g = G(st.endStep); t.active = g; g._phase && g._phase('end'); g.emit('end_step'); settle(); g.runAt(g.endStep); settle();
+    } else if (st.gainedMana) {   // { ref: [texts it has gained as mana abilities, now] } (Game#manaRecs, granted ones only)
+      for (const [k, want] of Object.entries(st.gainedMana)) {
+        const { g, o } = bfRef(k); if (!o) { check(`${tag}${k} is on the battlefield`, false); continue; }
+        const got = (o.home || g).manaRecs(o).filter(x => x.granted).map(x => lcq(x.a && x.a.text));
+        if (process.env.DBG) console.log('      gainedMana', k, JSON.stringify((o.gainedMana || []).map(x => ({ u: x.until && (x.until.seq != null ? { seq: x.until.seq, now: x.until.by.turnSeq } : x.until), e: x.entry, b: o.bfEntries }))));
+        check(`${tag}${k} has gained ${want.length ? want.map(w => '"' + w + '"').join(', ') : 'no mana ability'}`, got.length === want.length && want.every(w => got.some(x => x.includes(lcq(w)))), got);
+      }
+    } else if (st.spend) {   // { seat, mana: "{B}{B}" }: the seat's payment planner pays it from its sources (Game#planPay / pay)
+      const g = G(st.spend.seat), cost = require('../engine2/sim/mana').parseCost(st.spend.mana);
+      g.dirty(); const plan = g.planPay(cost);
+      check(`${tag}${st.spend.seat} can pay ${st.spend.mana}`, !!plan === (st.spend.can !== false));
+      if (plan) { g.pay(plan); g.you.pool.length = 0; settle(); }
+    } else if (st.beginCombat) {   // the beginning of combat on that seat's turn; a modal trigger takes st.modes (indices)
+      const g = G(st.beginCombat); t.active = g; g.phase = 'combat';
+      if (st.modes) g.pilot.chooseModes = () => st.modes.slice();
+      if (st.aim) aimPilot(g, st);
+      g.emit('begin_combat'); settle(); g.phase = 'main1';
     } else if (st.turn) { nextTurn(st.turn); settle();
     } else if (st.mark) { for (const k of [].concat(st.mark)) marks[k] = valOf(k);
     } else if (st.count) {

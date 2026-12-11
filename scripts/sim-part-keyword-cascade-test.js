@@ -107,6 +107,19 @@ console.log('cascade granted by a static');
   check('two grants are two instances (702.85c): Maelstrom Nexus + The First Sliver, the first spell is a Sliver: cascade twice', cast(t, g, 'Muscle Sliver') === 2 && inGy(g, 'Lightning Bolt') && inGy(g, 'Shock'));
 }
 
+{   // filed as grant_ability with the keyword named: refiled as the keyword grant it is (read/grant_ability.js refiledSpellKw)
+  const { t, g } = pod(['Wildsear, Scouring Maw', 'Fires of Yavimaya', 'Hill Giant'], ['Lightning Bolt']);
+  put(g, 'Wildsear, Scouring Maw');
+  check('Wildsear: an enchantment spell from hand has cascade (Fires of Yavimaya)', cast(t, g, 'Fires of Yavimaya') === 1 && inGy(g, 'Lightning Bolt'));
+  check('…a creature spell does not (Hill Giant)', cast(t, g, 'Hill Giant') === 0);
+}
+{
+  const { t, g } = pod(['Zhulodok, Void Gorger', "Ulamog's Crusher", 'Craterhoof Behemoth'], ['Lightning Bolt', 'Shock']);
+  put(g, 'Zhulodok, Void Gorger');
+  check('Zhulodok: a colorless spell with mana value 7 or greater from hand has "Cascade, cascade" (Ulamog\'s Crusher: two)', cast(t, g, "Ulamog's Crusher") === 2 && inGy(g, 'Lightning Bolt') && inGy(g, 'Shock'));
+  check('…a green one with mana value 8 does not (Craterhoof Behemoth)', cast(t, g, 'Craterhoof Behemoth') === 0);
+}
+
 console.log('cascade granted by an ability, for the next spell');
 {
   const { t, g } = pod(['Dark Apostle', 'Hill Giant', 'Divination', 'Opt'], ['Lightning Bolt', 'Shock']);

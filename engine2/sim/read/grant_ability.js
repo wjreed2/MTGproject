@@ -173,7 +173,9 @@ function structured(a, e, f, def) {
       if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
       const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
       // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only, life: lifeM ? +lifeM[1] : 0 } : null;
+      // (tap: the data's cost_tap, or the quoted cost when the data does not say: "Sacrifice this permanent: Add {B}{B}." has
+      // no {T}, Basal Sliver: a summoning-sick or tapped Sliver still pays it)
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap != null ? gr.cost_tap !== false : !sac || /\{t\}/i.test(qt), sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only, life: lifeM ? +lifeM[1] : 0 } : null;
     }
     // The cost and the timing are the activated reader's (read/activated.js), on the quoted words: what it cannot read,
     // or an ability the engine runs through a keyword path of its own, is not granted.
@@ -250,6 +252,9 @@ function staticOf(a, e, def) {
   const types = (f.types || []).map(lc);
   // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
   { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
+  // "You may spend mana as though it were mana of any color [to …]" (Chromatic Orrery, Agatha's Soul Cauldron): read/spend_any.js,
+  // Game#spendAnyFor (a rule of what may pay, not a granted ability)
+  { const sp = require('./spend_any').read(e.text || a.text); if (sp && !sp.unread) return { kind: 'spend_any', spend: sp }; }
   // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -378,6 +383,9 @@ const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condit
 const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
 
+/** A granted mana ability's sacrifice cost is the permanent itself ("Sacrifice this land / artifact / creature"): Game#sources
+ *  pays it as a printed one (an option apart, oneShot). Any other sacrifice is an outlet the granted ability does not get. */
+const sacThis = (ab, text) => /^\{t\}, sacrifice this (?:land|artifact|creature|permanent|token)$|^sacrifice this (?:land|artifact|creature|permanent|token)$/.test(lc(String(text || '').split(':')[0]).trim()) && (!ab.cost.sacrifice || typeof ab.cost.sacrifice !== 'object' || !(ab.cost.sacrifice.types || ab.cost.sacrifice.sub) || /^this\b/i.test(ab.cost.sacrifice.text || ''));
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
 function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
@@ -500,9 +508,23 @@ function formOf(a, e, def) {
   // permanent the group names, while the grant lasts (Game#manaRecs)
   if (gr && sub.length && sub.every(x => x.op === 'add_mana') && hostIs === 'each' && until !== 'permanent') {
     const ab = abilityOf(gr, sub, text, 'mana');
-    // (not a sacrifice cost: Game#sources merges a land's one-mana options into one tap, so "Sacrifice this land: Add {B}"
-    // (Rain of Filth) would be paid by tapping; left unread, read/words_only.js D2)
-    if (ab && ab.cost && Object.keys(ab.cost).length && !ab.cost.sacrifice && !/\bsacrifice\b/i.test(text)) return { form: 'mana_group', a: ab, until };
+    // ("Sacrifice this land: Add {B}", Rain of Filth: Game#sources keeps a sacrifice option apart from the land's own tap
+    // (never merged into one tap: the planner sacrifices it, oneShot) and offers it tapped or not)
+    if (ab && ab.cost && Object.keys(ab.cost).length && (!ab.cost.sacrifice || sacThis(ab, text))) return { form: 'mana_group', a: ab, until };
+  }
+  // 'Target land gains "{T}: Add {G}{G}{G}" until end of turn' (Glorious Sunrise): the same mana ability on the permanent
+  // the effect targeted (or the one the effect before it handled), while the grant lasts; no sacrifice cost (as above)
+  // ... on itself until your next turn (Hydro-Man, Fluid Felon); or until the card that gave it is cast from exile (Masked
+  // Bandits, Shattered Seraph: "{2}, Exile this card from your hand: Target land gains … until this card is cast from exile";
+  // Game#cast counts obj.exileCasts)
+  const castExile = until === 'permanent' && e.duration === 'while_condition' && e.condition && /^until this card is cast from exile\.?$/i.test(String(e.condition.text || '').trim());
+  if (gr && sub.length && sub.every(x => x.op === 'add_mana') && (hostIs === 'target' || hostIs === 'that' || hostIs === 'self') && (until !== 'permanent' || castExile)) {
+    const ab = abilityOf(gr, sub, text, 'mana');
+    if (ab && ab.cost && Object.keys(ab.cost).length && (!ab.cost.sacrifice || sacThis(ab, text))) {
+      // (the duration is this effect's, not a true / false: effects.js run does not ask it, as read/branch.js durations marks)
+      if (castExile) try { Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'mana_target', a: ab, until: castExile ? 'cast_exile' : until, hostIs, targeted };
+    }
   }
   // ('Until end of turn, creatures you control gain "{T}: This creature deals 1 damage to any target."', Lightning Volley:
   // each permanent the group names as it resolves, hostIs 'each')
@@ -570,10 +592,25 @@ function readGranted(e, a, def) {
   for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readGranted', r, def.name, err.message); } }
 }
 
+/**
+ * "Enchantment spells you cast from your hand have cascade" filed as grant_ability with its keyword named (Wildsear): a
+ * keyword grant to spells, the grant_keyword reader's spell_kw (Game#spellKwCount). Refiled in place, as cards.js refiles a
+ * granted ward; only when that reader reads it whole.
+ */
+function refiledSpellKw(e, a, def, k) {
+  if (k !== 'statics' || !e.keyword || a.kind !== 'static') return false;
+  const RGK = require('./grant_keyword');
+  const c = Object.assign({}, e, { op: 'grant_keyword' }); delete c.rd;
+  const r = RGK.read(c, a, def);
+  if (!r || r.unread || r.form !== 'spell_kw') return false;
+  e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
+  return true;
+}
 function parse(def) {
   if (!def) return def;
   for (const k of LISTS) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability' && refiledSpellKw(e, a, def, k)) continue;
     for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { const rd = read(e, a, def, k); readGranted(e, a, def); if (rd && !rd.unread && rd.st && rd.st.kind === 'inherit') def.inherits = rd.st.inherit; }   // (the reading is cached on the card data: set the def from it each time)
   }
   return def;
