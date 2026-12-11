@@ -388,6 +388,12 @@ function formOf(a, e, def) {
   }
   // 'Until end of turn, target creature gains "{T}: Return target nonland permanent to its owner's hand."' (Retraction
   // Helix): the creature has the ability while the grant lasts. Its cost and timing are the activated reader's.
+  // 'Until end of turn, lands you control gain "{T}: Add one mana of any color."' (Divergent Growth): a mana ability on each
+  // permanent the group names, while the grant lasts (Game#manaRecs)
+  if (gr && sub.length && sub.every(x => x.op === 'add_mana') && hostIs === 'each' && until !== 'permanent') {
+    const ab = abilityOf(gr, sub, text, 'mana');
+    if (ab && ab.cost && Object.keys(ab.cost).length) return { form: 'mana_group', a: ab, until };
+  }
   // ('Until end of turn, creatures you control gain "{T}: This creature deals 1 damage to any target."', Lightning Volley:
   // each permanent the group names as it resolves, hostIs 'each')
   if (gr && gr.kind === 'activated' && sub.length && !sub.every(x => x.op === 'add_mana') && (hostIs !== 'each' || until !== 'permanent')) {

@@ -858,7 +858,8 @@ class Game {
   manaRecs(obj) {
     const d = obj.def;
     if (!d.inherits && !obj.gainedMana) return d.manaAbilities;
-    const out = d.manaAbilities.concat(obj.gainedMana || []);
+    const now = this.table ? this.table.turnId() : this.turnKey;   // a grant until end of turn / your next turn ends (effects mana_group)
+    const out = d.manaAbilities.concat((obj.gainedMana || []).filter(rec => rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0))));
     for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
