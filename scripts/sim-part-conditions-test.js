@@ -859,5 +859,22 @@ console.log('P33d D1c: Sceptre of Eternal Glory\'s mana condition decides on a t
   const L = require('./playtest-card-lock');
   for (const n of ['Sceptre of Eternal Glory', 'Baron Strucker, HYDRA Overlord', 'Brimstone Mage']) { const d = me.bf.concat(me.you.library, me.you.hand).find(o => o.def.name === n).def; check(n + ': no words:condition from the lock (D1b / D1c)', !L.partsOf(d).has('words:condition'), L.useGaps(d)); }
 }
+console.log('P33f (DET4 D1d): "<permanents> enter tapped" is a rule on OTHER permanents (a lock), never the card\'s own enters tapped');
+{ const L = require('./playtest-card-lock');
+  const ET = ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor', 'Sol Ring', 'Raging Goblin', 'Phyrexian Revoker', 'Command Tower', 'Exotic Orchard', 'Archelos, Lagoon Mystic', 'Uphill Battle'];
+  const run = (lockCard, rows, self) => { const { g } = pod([ET, ET, ET]); const lk = P(g[0], lockCard);
+    check(lockCard + ' itself enters ' + (self ? 'tapped (its own "This artifact enters tapped")' : 'untapped (614.12: the rule is not on yet)'), !!lk.tapped === !!self);
+    for (const [seat, name, want] of rows) { const o = P(g[seat], name); check(`${lockCard} (seat 0): seat ${seat}'s ${name} enters ${want ? 'tapped' : 'untapped'}`, !!o.tapped === want, o.tapped); } };
+  run('Manglehorn', [[1, 'Sol Ring', true], [2, 'Sol Ring', true], [0, 'Sol Ring', false], [1, 'Raging Goblin', false]]);
+  run('Phyrexian Censor', [[1, 'Raging Goblin', true], [0, 'Raging Goblin', true], [2, 'Phyrexian Revoker', false], [1, 'Sol Ring', false]]);
+  run('Zhao, the Moon Slayer', [[1, 'Command Tower', true], [0, 'Exotic Orchard', true], [2, 'Island', false], [1, 'Raging Goblin', false]]);
+  run('Root Maze', [[1, 'Sol Ring', true], [0, 'Sol Ring', true], [2, 'Island', true], [1, 'Raging Goblin', false]]);
+  run('False Floor', [[1, 'Raging Goblin', true], [0, 'Raging Goblin', true], [2, 'Sol Ring', false]], true);
+  { const { g } = pod([ET, ET, ET]); const ar = P(g[0], 'Archelos, Lagoon Mystic'), ub = P(g[1], 'Uphill Battle');
+    check('Archelos ("other permanents enter tapped" as long as it is tapped) does not enter tapped itself', !ar.tapped);
+    check('Uphill Battle ("Creatures played by your opponents") does not enter tapped itself', !ub.tapped);
+    for (const n of ['Archelos, Lagoon Mystic', 'Uphill Battle']) check(n + ': still a gap for the lock (unread, not verified)', [...L.partsOf(ar.def.name === n ? ar.def : ub.def)].some(x => /^words:/.test(x)), [...L.partsOf(ar.def.name === n ? ar.def : ub.def)]); }
+  { const { g } = pod([ET]); for (const n of ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor']) { const d = P(g[0], n, 'hand').def; check(n + ': D1d no longer flags its scope (words:filter)', !L.partsOf(d).has('words:filter'), L.useGaps(d)); } }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
