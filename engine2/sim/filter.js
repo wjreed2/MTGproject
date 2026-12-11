@@ -40,6 +40,13 @@ function interpretText(text) {
     // "that dealt damage to you this turn" (Spear of Heliod, Retaliate, Giltspire Avenger): any damage, to the source's
     // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
+    // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
+    eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
+    // P13c: "that has a -1/-1 counter on it" (Banewhip Punisher): a counter of that kind (122)
+    { const hm = /\bthat (?:has|have) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
+      if (hm) { const k = hm[1]; eat(/\bthat (?:has|have) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
+    // P13c: "all other creatures that share a color with it" (Spreading Plague): with the event's object (603.10a: as it last was)
+    eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return (o.def.colors || []).some(c => rc.includes(c)); });
     // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)
     eat(/\bwith no counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0));
     // "with total power and toughness 5 or less" (Cut Down): its power plus its toughness, now
@@ -94,7 +101,7 @@ function interpretText(text) {
   // "creature with toxic / shadow / …": it has that keyword (layers, counters and granted abilities included); each "with"
   // its own keyword. The event's object that has left the battlefield is read as it last was there (603.10: "whenever a
   // creature with flying dies" sees flying it had been granted).
-  { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted|modular)';
+  { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted|modular|islandwalk|swampwalk|mountainwalk|forestwalk|plainswalk)';   // P13c: landwalk (702.14)
     const re = new RegExp('\\bwith ' + KW2 + '\\b', 'g');
     let m;
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }

@@ -265,14 +265,16 @@
       "qualifier: blocked or was blocked (by a legendary creature / it) this turn, blocking or blocked by this creature / its name, it's blocking (P13b)",
       "count: mana value equal to the number of charge counters on this artifact / land (P13b)",
       "later: this creature at end of combat / the next end step; the other creature of a block at end of combat (P13b)",
-      "can't be regenerated folded into the filter's words (P13b)"
+      "can't be regenerated folded into the filter's words (P13b)",
+      "who: all of a kind target player / target opponent controls, only the chosen player's (3 seats, P13c)",
+      "qualifiers: Curses attached to you, that has a -1/-1 counter on it, that share a color with it, with islandwalk (P13c)"
     ],
-    "cards_in_table": 78,
-    "unread_wordings": 165,
+    "cards_in_table": 84,
+    "unread_wordings": 160,
     "test": "scripts/sim-part-destroy-test.js",
     "reader": "engine2/sim/read/destroy.js",
     "verified": "2026-12-09",
-    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every destroy wording the reader cannot read (165 effects on 157 catalogue cards, 11 Dec P13b) is marked rd.unread, which the card lock turns into the part words:destroy on that card (never verified). The tail is parked under TAILS in QUEUE.md."
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every destroy wording the reader cannot read (160 effects on 152 catalogue cards, 11 Dec P13c) is marked rd.unread, which the card lock turns into the part words:destroy on that card (never verified). The tail is parked under TAILS in QUEUE.md."
   },
   "restriction": {
     "test": "scripts/sim-part-restriction-test.js",

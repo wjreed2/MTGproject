@@ -199,6 +199,12 @@ function classify(e, rd, w0, at, def, a, own) {
     if (me && !f.mv_cmp && !/equal to/.test(lc(f.text))) { const AM = require('./amount').read({ kind: 'variable', formula: me[1] });
       if (!AM || AM.unread) return unread(w);
       rd.mvEq = me[1]; w = w.slice(0, me.index); } }
+  // P13c: "destroy all creatures target player / target opponent controls" (Rain of Daggers, Mogg Infestation): only the
+  // chosen player's (runList ctx.tpNow); the handler reads tpWhose and records a gap when no player was chosen
+  if (f.all && (who === 'target_player' || who === 'target_opponent') && /\btarget (?:player|opponent) controls\b/.test(w)) {
+    rd.tpWhose = true;
+    if (/^(?:all )?[a-z ]+? target (?:player|opponent) controls$/.test(lc(f.text))) rd.dropText = true;
+  }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
   { const ft = lc(f.text).replace(/\.$/, ''), rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
     for (const re of ODD) if (re.test(rest)) return unread(w); }
