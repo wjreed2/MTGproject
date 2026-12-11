@@ -5670,6 +5670,180 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Fighter Class",
+   "variation": "the data kept only the end of the search sentence: an Equipment card, revealed, to hand",
+   "text": "When this Class enters, search your library for an Equipment card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": "Swiftfoot Boots"
+     }
+    },
+    {
+     "put": "me:Fighter Class"
+    },
+    {
+     "where": {
+      "me:Swiftfoot Boots": "hand"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "logHas": {
+      "(revealed)": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vorinclex // The Grand Evolution",
+   "variation": "the data kept only the end: up to two Forest cards to hand",
+   "text": "When Vorinclex enters, search your library for up to two Forest cards, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest#2"
+      ]
+     }
+    },
+    {
+     "put": "me:Vorinclex"
+    },
+    {
+     "count": {
+      "me:hand": "2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Nessian Wanderer",
+   "variation": "pick among the top three: a land card, revealed, to hand (\"put that card\"); the rest on the bottom",
+   "text": "look at the top three cards of your library. You may reveal a land card from among them and put that card into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Nessian Wanderer"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": "Command Tower"
+     }
+    },
+    {
+     "fire": "me:Nessian Wanderer"
+    },
+    {
+     "where": {
+      "me:Command Tower": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Living Phone",
+   "variation": "pick qualifier between \"card\" and \"from among\": a creature with power 2 or less",
+   "text": "You may reveal a creature card with power 2 or less from among them and put it into your hand.",
+   "steps": [
+    {
+     "put": "me:Living Phone"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "leave": "me:Living Phone"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Living Phone",
+   "variation": "power 3 is not offered",
+   "text": "creature card with power 2 or less",
+   "steps": [
+    {
+     "put": "me:Living Phone"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "leave": "me:Living Phone"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ]
   }
  ]
 }

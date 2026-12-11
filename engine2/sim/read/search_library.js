@@ -299,16 +299,18 @@ function pickWords(s, rd) {
   const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s.replace(/^and (up to (?:one|two|three|\w+) )/, 'put $1'));
   if (pm) {
     const body2 = pm[3];
-    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: that [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
+    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: (?:that|with) [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
     if (f) {
       rd.form = 'among'; rd.may = !!pm[1]; rd.reveal = pm[2] === 'reveal ';
       rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' ? 'all' : numOf(f[2]);
+      // "a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card" (Harper Recruiter): one of each, not read here
+      if (/\bcards?,? (?:and\/or |or |and )?an? /.test(f[3] || '')) { rd.unread = 'pick: one of each of ' + f[3].slice(0, 40); return rd; }
       const desc = descOf(f[3] || '');
       if (!desc) { rd.unread = 'pick: ' + (f[3] || '') + ' card'; return rd; }
       rd.find = desc.any ? { any: true } : { alts: desc.alts };
       if (f[5] && !qualOf(f[5], rd.find)) { rd.unread = 'pick qualifier: ' + f[5].trim().slice(0, 50); return rd; }
       let tail = f[7].trim();
-      const zm = /^(?:and put (?:it|them) )?(into your hand|onto the battlefield(?: tapped)?|into your graveyard)(.*)$/.exec(tail);
+      const zm = /^(?:and put (?:it|them|that card|those cards) )?(into your hand|onto the battlefield(?: tapped)?|into your graveyard)(.*)$/.exec(tail);
       if (!zm) { rd.unread = 'pick: ' + s.slice(0, 60); return rd; }
       const z = zoneOf(zm[1]); rd.to = z.to; rd.tapped = !!z.tapped;
       return restOf(zm[2], rd);
@@ -353,6 +355,14 @@ function read(e, a, def, done) {
   // an effect whose words span several sentences ("Choose target creature. When that creature dies this turn, search …"): the one that searches
   let i = own ? ss.findIndex(x => (strip(x).includes(own) || own.includes(strip(x))) && (/\bsearch/.test(x) || !/\bsearch/.test(own))) : ss.findIndex((x, k) => /\bsearch(?:es)?\b/.test(x) && !(done && done.has(k)));
   if (i < 0 && own) i = ss.findIndex(x => strip(x).includes(own.slice(0, 30)));
+  // the data kept only the end of the search sentence ("reveal it, then shuffle" of "search your library for an Equipment card,
+  // reveal it, put it into your hand, then shuffle": Fighter Class, Vorinclex): the ability's one search sentence, when every
+  // word of the effect is in it, in order
+  if (i < 0 && own && !/\bsearch/.test(own)) {
+    const hits = ss.map((x, k) => k).filter(k => /\bsearch(?:es)? (?:your|their|target|that|its|each)\b/.test(ss[k]));
+    const inOrder = (a, b) => { let p = 0; for (const w of a.split(/[ ,.]+/).filter(Boolean)) { const q = b.indexOf(w, p); if (q < 0) return false; p = q + w.length; } return true; };
+    if (hits.length === 1 && (a && a.effects || []).filter(x => x && x.op === 'search_library').length === 1 && inOrder(own, strip(ss[hits[0]]))) i = hits[0];
+  }
   // a search whose words are only partly in the effect ("put it onto the battlefield tapped, then shuffle"): the sentence
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
