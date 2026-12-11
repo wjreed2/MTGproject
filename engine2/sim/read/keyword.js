@@ -1114,3 +1114,61 @@ function crewedTriggers(def) {
 }
 module.exports.crewedTriggers = crewedTriggers;
 module.exports.BECOMES_CREWED = BECOMES_CREWED;
+// ---------------------------------------------------------------------------------------------------------------------
+// P51b: the payment keywords convoke (702.51), improvise (702.126), delve (702.66) and affinity (702.41). Every wording
+// decision is made here; Game#spellCost / Game#castable / the person's castIntent read the fields only.
+//   convoke, improvise, delve: plain ({ n })  ("Convoke, delve" on one line: Hogaak)
+//   affinity: { param: '<words>', of: <filter spec for F.matches>, n } ("Affinity for artifacts", "for snow lands",
+//             "for historic permanents", "for outlaws", "for Elves"); words naming nothing it can count are unread.
+SPECIAL.convoke = (def, lines) => (unnamed(lines, /\bconvoke\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('convoke')(def, lines));
+SPECIAL.improvise = (def, lines) => (unnamed(lines, /\bimprovise\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('improvise')(def, lines));
+SPECIAL.delve = (def, lines) => (unnamed(lines, /\bdelve\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('delve')(def, lines));
+const AFF_TYPES = { artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment', planeswalkers: 'planeswalker', lands: 'land', permanents: 'permanent' };
+const AFF_QUAL = { artifact: { types: ['artifact'] }, snow: { sub: ['snow'] }, legendary: { sub: ['legendary'] }, historic: { historic: true } };
+const OUTLAWS = ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'];   // 700.16
+const IRREG = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', allies: 'ally', plains: 'plains', fishes: 'fish', foxes: 'fox' };
+let SUBS = null;
+/** "artifacts", "snow lands", "Elves", "outlaws", "tokens" → a filter spec for F.matches (always "you control"), or null. */
+function affinityOf(words) {
+  const ws = String(words || '').toLowerCase().trim().split(/\s+/), head = ws.pop(), f = { controller: 'you', types: [], sub: [] };
+  for (const q of ws) { const x = AFF_QUAL[q]; if (!x) return null; if (x.types) f.types.push(...x.types); if (x.sub) f.sub.push(...x.sub); if (x.historic) f.historic = true; }
+  if (AFF_TYPES[head]) f.types.push(AFF_TYPES[head]);
+  else if (head === 'tokens' && !ws.length) f.token = true;
+  else if (head === 'outlaws' && !ws.length) f.sub = OUTLAWS.slice();
+  else {
+    if (ws.length) return null;
+    SUBS = SUBS || new Set(require('../subtypes.json'));
+    const s = IRREG[head] || (SUBS.has(head) ? head : head.replace(/s$/, ''));
+    if (!SUBS.has(s)) return null;
+    f.sub.push(s);
+  }
+  if (f.historic && f.types.length === 1 && f.types[0] === 'permanent') f.types = [];
+  if (f.types.length > 1) f.typesAll = true;
+  if (!f.types.length) delete f.types;
+  if (!f.sub.length) delete f.sub;
+  return f;
+}
+SPECIAL.affinity = (def, lines) => {
+  let n = 0, param = null, of = null;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    const m = /^affinity for (.+)$/.exec(it);
+    if (!m) continue;
+    const f = affinityOf(m[1]);
+    if (!f || (param != null && m[1] !== param)) return { unread: l };
+    param = m[1]; of = f; n++;
+  }
+  if (!n && (def.kwStub || unnamed(lines, /\baffinity\b/i))) {
+    const p = String(def.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim(), f = p && affinityOf(p);
+    if (f) return { param: p, restriction: null, cost: null, of: f, n: 1 };
+  }
+  if (n) return { param, restriction: null, cost: null, of, n };
+  return { unread: lines.find(l => /\baffinity\b/i.test(l)) || '(no printed line)' };
+};
+/** P51b: does `o` count for an affinity reading `rd` (rd.of)? */
+function affinityCounts(g, F, o, rd) {
+  if (rd.of.historic && !(o.def.types.has('artifact') || (o.def.supertypes && o.def.supertypes.has('legendary')) || F.hasSub(g, o, 'saga'))) return false;
+  return F.matches(g, rd.of, o, null);
+}
+module.exports.affinityOf = affinityOf;
+module.exports.affinityCounts = affinityCounts;
+DONE.push('convoke', 'improvise', 'delve', 'affinity');

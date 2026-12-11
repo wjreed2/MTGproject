@@ -202,6 +202,20 @@ console.log('reading check');
   }
 }
 {
+  console.log('P51b: convoke / improvise / delve / affinity wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['affinity', { name: 'Test Widget Golem', keywords: new Map([['affinity', 'for widgets']]), text: 'Affinity for widgets', abilities: [] }, { name: 'Test Frogmite', keywords: new Map([['affinity', 'for artifacts']]), text: 'Affinity for artifacts', abilities: [] }],
+    ['convoke', { name: 'Test Odd Convoke', keywords: new Map([['convoke', null]]), text: 'This spell has convoke as long as you control a Knight.', abilities: [] }, { name: 'Test Chord', keywords: new Map([['convoke', null]]), text: 'Convoke\nSearch your library.', abilities: [] }],
+    ['delve', { name: 'Test Odd Delve', keywords: new Map([['delve', null]]), text: 'This spell has delve if you control a Wizard.', abilities: [] }, { name: 'Test Cruise', keywords: new Map([['delve', null]]), text: 'Delve\nDraw three cards.', abilities: [] }],
+    ['improvise', { name: 'Test Odd Improvise', keywords: new Map([['improvise', null]]), text: 'This spell has improvise during your turn.', abilities: [] }, { name: 'Test Whir', keywords: new Map([['improvise', null]]), text: 'Improvise\nDraw a card.', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${odd.text.split('\n')[0]} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);
+    check(`${plain.text.split('\n')[0]} is plain keyword:${k}`, !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [...L.partsOf(plain)]);
+  }
+}
+{
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };

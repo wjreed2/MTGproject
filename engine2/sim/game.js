@@ -4386,10 +4386,11 @@ class Game {
     { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true);
       if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
     // Affinity for <something>: one less for each you control.
+    // P51b: the words are read/keyword.js's (rd.of); generic mana only (702.41a), once per instance; unread: a gap, no cut
     if (d.keywords.has('affinity')) {
-      const w = String(d.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim().replace(/s$/, '');
-      if (w) cut += this.bf.filter(o => F.hasSub(this, o, w) || o.def.types.has(w)).length;
-      else this.skip(d.name, 'affinity with no readable subject');
+      const ra = RKW.kw(d, 'affinity');
+      if (ra) cut += (ra.n || 1) * this.bf.filter(o => RKW.affinityCounts(this, F, o, ra)).length;
+      else this.skip(d.name, 'affinity: wording not read');
     }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
@@ -4731,24 +4732,37 @@ class Game {
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
-    if (d.keywords.has('delve') || this.spellKw(obj, 'delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
-    // Improvise: tap artifacts that are not making mana to pay for generic mana.
-    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise') || this.spellGrantsNow(obj, 'improvise', obj.zone, true))) {
-      const mana = new Set(this.sources().map(s => s.obj));
-      const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && !mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'));
-      convoke = convoke.concat(idle.slice(0, cost.generic)); cost.generic -= Math.min(cost.generic, idle.length);
+    // P51b: printed delve / improvise / convoke only when read/keyword.js reads them (an unread line: Game#audit's gap)
+    const kwOn = k => d.keywords.has(k) && !!RKW.kw(d, k);
+    let delvePicks = null, improvised = [], convokePips = [];
+    const payKw = { delve: false, improvise: false, convoke: false };   // which of them this spell has (the person's castIntent asks)
+    if (kwOn('delve') || this.spellKw(obj, 'delve')) {
+      payKw.delve = true;
+      // the AI exiles noncreature cards first (a creature card may come back); never the spell itself (702.66a)
+      const gy = this.you.graveyard.filter(o => o !== obj);
+      delve = Math.min(cost.generic, gy.length); cost.generic -= delve;
+      delvePicks = gy.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, delve);
     }
-    if ((d.keywords.has('convoke') || this.spellKw(obj, 'convoke')) && cost.generic > 0) {
-      const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
+    // Improvise: tap artifacts that are not making mana to pay for generic mana.
+    payKw.improvise = kwOn('improvise') || this.spellKw(obj, 'improvise') || !!this.spellGrantsNow(obj, 'improvise', obj.zone, true);
+    if (cost.generic > 0 && payKw.improvise) {
+      const mana = new Set(this.sources().map(s => s.obj));
+      const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && (this.isHuman || (!mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'))));
+      improvised = idle.slice(0, cost.generic); convoke = convoke.concat(improvised); cost.generic -= improvised.length;
+    }
+    if ((kwOn('convoke') || this.spellKw(obj, 'convoke')) && !payKw.convoke) payKw.convoke = true;
+    if (payKw.convoke) {
+      // (the AI keeps its attackers and mana creatures; the person's seat may tap any untapped creature: castIntent asks which)
+      const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && !improvised.includes(o) && (this.isHuman || ((this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o))));
       // (creatures of a colour the spell's coloured symbols need are kept for those, below)
       const paysPip = o => cost.pips.some(p => String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
       idle.sort((a, b) => (paysPip(a) ? 1 : 0) - (paysPip(b) ? 1 : 0));
-      convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
+      const cv = idle.slice(0, cost.generic); convoke = convoke.concat(cv); cost.generic -= cv.length;
       // 702.51a: a creature tapped for convoke pays {1} or one mana of its colour; with the mana left short, coloured
       // symbols too (each by an idle creature of that colour not already tapped for it).
       if (!this.planPay(cost, obj)) for (let i = cost.pips.length - 1; i >= 0; i--) {
         const p = cost.pips[i], c = idle.find(o => !convoke.includes(o) && String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
-        if (c) { convoke.push(c); cost.pips.splice(i, 1); if (this.planPay(cost, obj)) break; }
+        if (c) { convoke.push(c); convokePips.push(cost.pips.splice(i, 1)[0]); if (this.planPay(cost, obj)) break; }
       }
     }
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
@@ -4770,7 +4784,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -5075,9 +5089,16 @@ class Game {
       for (const o of picks) this.move(o, 'exile');
       obj.escaped = true;
     }
-    if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
+    // Delve (702.66a): the cards castable (or the person) chose; Soulflayer-style "exiled with its delve" reads obj.delved
+    if (info.delve) {
+      const picks = (info.delvePicks || this.you.graveyard.filter(o => o !== obj).sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0))).filter(o => o.zone === 'graveyard' && o !== obj).slice(0, info.delve);
+      if (picks.length < info.delve) this.skip(d.name, 'delve: fewer cards in the graveyard than chosen');
+      obj.delved = picks.slice();
+      for (const o of picks) this.move(o, 'exile');
+    } else obj.delved = null;
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
-    obj.convokedWith = info.convoke && info.convoke.length ? info.convoke.slice() : null;   // "each creature that convoked this spell" (Lethal Scheme)
+    // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
+    { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
