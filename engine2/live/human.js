@@ -646,6 +646,7 @@ function makeHumanPilot(D) {
     },
     /** "Draw up to N cards": how many. */
     chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
+    chooseCountersRemoved(g, obj, kind, have, a) { return D.askNumber({ what: 'counters_removed', card: obj, text: `${obj.def.name}: remove how many ${kind} counters (0 to ${have})?`, min: 0, max: have, dflt: ai.chooseCountersRemoved(g, obj, kind, have, a) }); },
     chooseEnergyPay(g, have, ctx, w) { return D.askNumber({ what: 'energy_pay', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': p' : 'P'}ay how much energy? ${w && w.mvWipe ? 'Each permanent it names with mana value up to that is destroyed' : 'It deals that much damage' + (w && w.target ? ' to ' + w.target.def.name : '')} (you have ${have})`, min: 0, max: have, dflt: ai.chooseEnergyPay(g, have, ctx, w) }); },
     chooseDrawCount(g, max, ctx) { return D.askNumber({ what: 'draw_up_to', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': d' : 'D'}raw how many cards (0 to ${max})?`, min: 0, max, dflt: ai.chooseDrawCount(g, max, ctx) }); },
     /** "You may have <that player> draw" / "<that player> may have you draw": yes or no. */
@@ -782,8 +783,9 @@ function makeHumanPilot(D) {
       return left === 0 ? out : dflt;
     },
     /** (P11b) A cost that takes cards or permanents of the person's: 'exile' (a creature you control) or 'top' (a card from hand on top of the library). */
-    chooseCostCards(g, cands, n, obj, verb) {
-      const dflt = ai.chooseCostCards(g, cands, n, obj, verb);
+    chooseCostCards(g, cands, n, obj, verb, k) {
+      const dflt = ai.chooseCostCards(g, cands, n, obj, verb, k);
+      if (verb === 'blight') { if (cands.length <= 1) return cands.slice(0, 1); const r = D.choose({ what: 'blight', purpose: 'cost', source: obj, cands, min: 1, max: 1, dflt, text: `${obj.def.name}: blight ${k}: put ${k === 1 ? 'a -1/-1 counter' : k + ' -1/-1 counters'} on which creature you control?` }); return r && r.length === 1 ? r : dflt; }
       if (cands.length <= n) return cands.slice(0, n);
       const r = D.choose({ what: verb === 'top' ? 'top' : 'exile', purpose: 'cost', source: obj, cands, min: n, max: n, dflt, private: verb === 'top',
         text: `${obj.def.name}: ${verb === 'top' ? `put which card${n === 1 ? '' : 's'} from your hand on top of your library` : `exile which ${n === 1 ? 'one' : n} of yours`} to pay?` });

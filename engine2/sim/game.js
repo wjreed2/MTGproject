@@ -6427,6 +6427,14 @@ class Game {
         if (cands.length < p.n || (!this.isHuman && !cands.some(o => o !== obj && !o.isCommander))) return null;
         X({ exileOwn: { n: p.n, cands } }); break;
       }
+      // T15: blight N as a cost: N -1/-1 counters on a creature you control (the controller picks as it is paid; the AI only
+      // one that survives them)
+      case 'blight': {
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o));
+        const ok = this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > p.n);
+        if (!ok.length) return null;
+        X({ blight: { n: p.n, cands } }); break;
+      }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -6466,14 +6474,14 @@ class Game {
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
     if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
-    if (extra && (extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
+    if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       if (!this.targetsAvailable(a.effects, obj)) return null;
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn" (the condition reader, read/branch.js).
     if (this.activationCondition(obj, a) === false) return null;
     // A free ability: once a turn for the AI (a loop guard, not a rule); one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && Object.keys(extra).length);
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !rd.counter && !tapOther && !(extra && Object.keys(extra).length);
     obj.used = obj.used || {};
     if (empty && !this.isHuman && obj.used['a' + rec.idx] === this.turnKey) return null;
     if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
@@ -6481,7 +6489,7 @@ class Game {
     let x = 0;
     // Remove counters (rd.counter): from this permanent; X / "any number of" chosen as it is activated.
     let rc = null;
-    if (c.remove_counter) {
+    if (c.remove_counter || rd.counter) {   // (T15: or read from the cost's words, rd.counter)
       const spec = rd.counter;
       if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
       else if (spec && (spec.x || spec.any)) {
@@ -6490,7 +6498,7 @@ class Game {
         if (this.pilot.chooseCostX) n = this.pilot.chooseCostX(this, obj, a, have, { kind: 'counters', counter: spec.kind, min: spec.x ? 1 : 0 });
         if (!(n >= (spec.x ? 1 : 0)) || n > have) return null;
         if (spec.x) x = n;
-        rc = { kind: spec.kind, n };
+        rc = { kind: spec.kind, n, any: !!spec.any && !this.pilot.chooseCostX, have };   // T15: "any number of": how many is chosen as it is paid (activate)
       } else { rc = this.counterPay(obj, spec); if (!rc) return null; }
     }
     if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
@@ -6649,7 +6657,11 @@ class Game {
         for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}`); }
         if (plan.length) this.dirty();
       }
-      else if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
+      else {
+        // T15: "Remove any number of storage counters" (602.2b: the number is chosen as the cost is paid): the controller's choice
+        if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
+        if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
+      }
     }
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
     if (ex0 && ex0.exileTop) { const top = this.you.library.slice(0, ex0.exileTop); this.note(`    exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of the library`); for (const o of top) this.move(o, 'exile'); }
@@ -6691,6 +6703,7 @@ class Game {
       for (const o of live) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); }
     }
+    if (ex && ex.blight) this.payBlight(obj, ex.blight);
     if (ex && ex.handTop) {
       const hand = this.you.hand.filter(o => o !== obj), n = ex.handTop;
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, hand, n, obj, 'top') : null) || []).filter(o => hand.includes(o)).slice(0, n);
@@ -6755,7 +6768,7 @@ class Game {
       return;
     }
     this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
-    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
@@ -7306,8 +7319,18 @@ class Game {
     if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
     else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
+    // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays
+    let blight = null;
+    { const bp = (rd.parts || []).find(p => p.k === 'blight'); if (bp) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (!(this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > bp.n)).length) return null; blight = { n: bp.n, cands }; } }
     const plan = this.planPay(cost);
-    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn } : null;
+    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight } : null;
+  }
+  /** T15: blight N as a cost: the controller puts N -1/-1 counters on a creature it controls (picked as the cost is paid). */
+  payBlight(obj, b) {
+    const live = b.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o)), n = b.n;
+    const pick = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, 1, obj, 'blight', n) : null) || []).find(o => live.includes(o)) || live[0];
+    if (pick) { this.note(`    blights ${n}: ${n} -1/-1 counter${n === 1 ? '' : 's'} on ${pick.def.name}`); this.addCounter(pick, '-1/-1', n); this.dirty(); }
+    else this.skip(obj.def.name, 'cost not paid: blight ' + n);
   }
   activateFromGraveyard(obj, rec, info) {
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
@@ -7316,6 +7339,7 @@ class Game {
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
     if (info.sacNs) sacGroupsPay(this, info.sacNs, obj);
+    if (info.blight) this.payBlight(obj, info.blight);
     if (info.sacCands) { const cands = info.sacCands.filter(o => o.zone === 'battlefield'); const o = (this.pilot.chooseSacrifice(this, cands, 1, obj) || []).find(x => cands.includes(x)) || cands[0]; if (o) this.sacrifice(o); }
     for (let k = 0; info.retOwn && k < info.retOwn.n; k++) {
       const cands = info.retOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this);

@@ -389,6 +389,69 @@ for (const name of ['Llanowar Elves', 'Sol Ring', 'Gilded Lotus']) {
   check(`${name}: tapped for mana, the mana is in the pool at once and nothing went on the stack`, r == null && g.you.pool.length > 0 && t.stack.length === 0, { r, pool: g.you.pool, stack: t.stack.length });
 }
 
+console.log('T15: "Remove any number of storage counters from this land: Add {C} for each" (counters chosen as it is activated), the cost filed in words (Mage-Ring Network) or as a counter cost (Bottomless Vault, Dwarven Hold)');
+for (const [name, col, human] of [['Mage-Ring Network', 'C', true], ['Bottomless Vault', 'B', true], ['Dwarven Hold', 'R', false], ['Mage-Ring Network', 'C', false]]) {
+  const { t, g, put } = pod([name], human ? { human: { counters_removed: 2 } } : {});
+  const o = put(name); o.counters = { storage: 3 };
+  const rec = o.def.manaAbilities.find(r => /storage counter/i.test(r.a.text || ''));
+  const rd = RA.read(rec.a, o.def);
+  check(`${name}${human ? ' (person)' : ' (AI)'}: cost read as "any number of storage counters"`, !rd.unread && rd.counter && rd.counter.any && rd.counter.kind === 'storage', rd);
+  const info = quiet(g, () => g.activatable(o, rec));
+  check('  activatable with three storage counters', !!info, why(g, o, rec));
+  if (!info) continue;
+  const before = g.you.pool.length;
+  g.activate(o, rec, info); settle(t);
+  const want = human ? 2 : 3, made = g.you.pool.slice(before);
+  check(`  ${want} counters removed, ${want} {${col}} made, land tapped, nothing on the stack`, (o.counters.storage || 0) === 3 - want && made.length === want && made.every(u => String(u.c || u.colour || u).includes(col)) && o.tapped && t.stack.length === 0, { counters: o.counters, made, pool: g.you.pool, tapped: o.tapped, asked: g.asked, skips: [...(g.skips.get(name) || [])], log: (t.log || g.log || []).slice(-6) });
+  if (human) check('  the person was asked how many', (g.asked || []).length > 0, g.asked);
+}
+
+console.log('T15: "Remove three spore counters from this creature" (the count in the words, the data\'s counter cost only "spore": Thorn Thallid, Sporesower Thallid; filed whole: Thallid Germinator)');
+for (const name of ['Thorn Thallid', 'Sporesower Thallid', 'Thallid Germinator']) {
+  const { g, put } = pod([name, 'Hill Giant']);
+  const o = put(name); const rec = o.def.activated.find(r => /spore counters/i.test(r.a.text || ''));
+  const rd = RA.read(rec.a, o.def);
+  check(`${name}: cost read as three spore counters`, !rd.unread && rd.counter && rd.counter.n === 3 && rd.counter.kind === 'spore', rd.counter || rd.unread);
+  o.counters = { spore: 2 }; g.dirty();
+  check('  two spore counters → not offered', !can(g, o, rec));
+  o.counters = { spore: 4 }; g.dirty();
+  const info = quiet(g, () => g.activatable(o, rec));
+  check('  four → offered', !!info, why(g, o, rec));
+  if (info) { g.activate(o, rec, info); check('  activated: three removed, one left', o.counters.spore === 1, o.counters); }
+}
+
+console.log('T15: blight N as a cost ("Blight 1", "Blight 2", written out "Put a -1/-1 counter on a creature you control"): N -1/-1 counters on a creature of yours, picked as it is paid');
+{
+  const m11 = (g, o) => (o.counters || {})['-1/-1'] || 0;
+  for (const [name, n, list, zone] of [['Gristle Glutton', 1, 'activated'], ['Sting-Slinger', 1, 'activated'], ['Hatchet Bully', 1, 'activated'], ['Champion of the Weird', 2, 'activated'], ['Spiral into Solitude', 1, 'activated'], ['Wandering Mage', 1, 'activated'], ["Evershrike's Gift", 2, 'gyAbilities', 'graveyard']]) {
+    for (const human of [false, true]) {
+      const { t, g, put, lands } = pod([name, 'Hill Giant', 'Memnite'], human ? { human: { blight: 'Memnite' } } : {});
+      lands(3, /Spiral|Evershrike|Wandering/.test(name) ? 'Plains' : /Champion/.test(name) ? 'Swamp' : 'Mountain'); lands(3, 'Forest');
+      if (/Wandering/.test(name)) lands(2, 'Swamp');
+      const o = put(name, zone || 'battlefield');
+      const rec = o.def[list].find(r => /blight|-1\/-1 counter on a creature you control/i.test(r.a.text || ''));
+      const rd = RA.read(rec.a, o.def);
+      if (!human) check(`${name}: cost read as blight ${n}`, !rd.unread && rd.parts.some(p => p.k === 'blight' && p.n === n) && (zone ? rd.zone === zone : true), rd);
+      if (/Spiral/.test(name)) { const hg = g.bf.find(x => x.def.name === 'Hill Giant'); g.attach ? null : null; o.attachedTo = hg; }
+      if (!human && !/Slinger|Bully|Glutton|Champion|Mage/.test(name)) check('  no creature of yours → not offered', !quiet(g, () => zone ? g.graveyardActivatable(o, rec) : g.activatable(o, rec)));
+      const giant = put('Hill Giant'), mem = put('Memnite');
+      if (/Spiral/.test(name)) o.attachedTo = giant;
+      if (/Wandering/.test(name)) { t.games[1].you.life = 40; }
+      g.phase = 'main1'; g.dirty();
+      const gy = zone === 'graveyard';
+      const info = quiet(g, () => gy ? g.graveyardActivatable(o, rec) : g.activatable(o, rec));
+      check(`  ${human ? 'the person' : 'the AI'}: offered with Hill Giant and Memnite`, !!info, why(g, o, rec));
+      if (!info) continue;
+      const own = g.bf.filter(x => g.isCreature(x)), before = new Map(own.map(x => [x, m11(g, x)]));
+      if (gy) g.activateFromGraveyard(o, rec, info); else g.activate(o, rec, info); settle(t);
+      const got = own.filter(x => m11(g, x) > before.get(x));
+      if (human) check(`  the person picked Memnite: ${n} -1/-1 counter${n > 1 ? 's' : ''} on it (it dies), nothing on the others`, got.length === 0 && mem.zone === 'graveyard' && (g.asked || []).includes('blight'), { got: got.map(x => x.def.name), asked: g.asked, zone: mem.zone });
+      else check(`  the AI: ${n} on one creature that survives it`, got.length === 1 && m11(g, got[0]) - before.get(got[0]) === n && got[0].zone === 'battlefield', got.map(x => [x.def.name, m11(g, x)]));
+      if (zone === 'graveyard' && !human) check('  the ability resolved: the card is back in hand', o.zone === 'hand', o.zone);
+    }
+  }
+}
+
 console.log('cost reductions on abilities');
 {
   const { g, put, lands } = pod(['Dragonfire Blade', 'Grizzly Bears']);

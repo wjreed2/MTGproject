@@ -101,6 +101,10 @@ function costPart(p, selfName) {
   if ((m = /^exile this (creature|artifact|enchantment|permanent|card|land)$/.exec(s))) return { k: 'exile_self' };
   if ((m = /^sacrifice this (creature|artifact|enchantment|permanent|land|aura|equipment|vehicle)$/.exec(s))) return { k: 'sac_self' };
   if ((m = /^return this (creature|artifact|enchantment|permanent|land|aura) to its owner'?s hand$/.exec(s))) return { k: 'return_self' };
+  // T15: "Blight N" (put N -1/-1 counters on a creature you control; the reminder may follow), and the same written out
+  // ("Put a -1/-1 counter on a creature you control": Hatchet Bully, Wandering Mage): any creature of yours, this one included
+  if ((m = /^blight (\d+)(?: \(to blight \d+, put (?:an?|\w+) -1\/-1 counters? on a creature you control\.?\)| \(put (?:an?|\w+) -1\/-1 counters? on a creature you control\))?$/.exec(s))) return { k: 'blight', n: +m[1] };
+  if ((m = new RegExp('^put ' + N + ' -1\\/-1 counters? on a creature you control$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'blight', n }; }
   if (s === 'discard your hand') return { k: 'discard_hand' };
   if (s === 'discard a card at random') return { k: 'discard_random' };
   if ((m = new RegExp('^discard ' + N + ' ?((?:non)?[a-z]+(?: or [a-z]+)?)? cards?$').exec(s))) {
@@ -321,6 +325,13 @@ function readWith(a, line, selfName) {
         // (P11c) the data splits "Discard a creature card" into discard: 1 and the words "a creature card" (Tortured Existence,
         // Seismic Assault): the words are the discarded card's kind
         if (c.discard && /^(?:an?|one) [a-z]+ card(?: or (?:an? )?[a-z]+ card)?$/.test(p)) p = 'discard ' + p;
+        // T15: the data sometimes files "Remove any number of storage counters from this land" (Mage-Ring Network) in the
+        // words instead of cost.remove_counter, or the kind alone there ("spore") with the count in the words ("Remove three
+        // spore counters from this creature": Thorn Thallid): the words are the counter cost (rd.counter), read by counterCost
+        if (!rd.counter && /^remove .*\bcounters?\b.* from (?:this [a-z]+|it)$/.test(p) && (!c.remove_counter || p.includes(String(c.remove_counter).toLowerCase().trim()))) {
+          const rc = counterCost(p.replace(/^remove /, ''), selfName);
+          if (rc && !rc.unread) { rd.counter = rc; continue; }
+        }
         let r = costPart(p, selfName);
         if (r && r.k === 'sac_self' && !c.sacrifice) r = { k: 'sac_self', paidHere: true };
         if (r) rd.parts.push(r); else bad.push(p);
@@ -343,7 +354,8 @@ function readWith(a, line, selfName) {
       const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
       const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
         || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
-      if (!o || m || sacOther) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays
+      if (!o || m || sacOther || blightOnly) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
@@ -351,7 +363,7 @@ function readWith(a, line, selfName) {
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
     if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile'); }
-  if (c.remove_counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
