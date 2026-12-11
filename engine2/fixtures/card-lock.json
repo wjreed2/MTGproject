@@ -810,6 +810,7 @@
     "Hit the Mother Lode": [
      "the deck check never saw this work: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
      "the engine can't yet do: Discover 10.",
+     "the engine can't yet do: Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
      "the engine can't yet do: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference."
     ],
     "Koma, Cosmos Serpent": [
@@ -2607,9 +2608,6 @@
      "the deck check never saw this work: Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn.",
      "the engine can't yet do: Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn."
     ],
-    "Peerless Recycling": [
-     "the engine can't yet do: Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.) Return target permanent card from your graveyard to your hand. If the gift was promised, instead return two target permanent cards from your graveyard to your hand."
-    ],
     "Steelburr Champion": [
      "the engine can't yet do: Offspring {1}{W} (You may pay an additional {1}{W} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Vigilance Whenever an opponent casts a noncreature spell, put a +1/+1 counter on this creature."
     ],
@@ -4361,9 +4359,6 @@
    "problems": {
     "Ajani's Presence": [
      "the deck check never saw this work: Strive — This spell costs {2}{W} more to cast for each target beyond the first."
-    ],
-    "Crumb and Get It": [
-     "the engine can't yet do: Gift a Food (You may promise an opponent a gift as you cast this spell. If you do, they create a Food token before its other effects. It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\") Target creature you control gets +2/+2 until end of turn. If the gift was promised, that creature also gains indestructible until end of turn."
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",

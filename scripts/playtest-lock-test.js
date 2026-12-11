@@ -315,6 +315,28 @@ console.log('reading check');
   check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
+  console.log('K4: heal / firebending / saddle / discover / exhaust / gift wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities, param) => L.partsOf({ name: 'Test K4', keywords: new Map([[k, param === undefined ? null : param]]), text, abilities: abilities || [] });
+  check('"Firebending 2" is keyword:firebending only', !ps('firebending', 'Firebending 2', [], '2').has('words:keyword:firebending') && ps('firebending', 'Firebending 2', [], '2').has('keyword:firebending'));
+  check('"Firebending X, where X is <no amount>" is words:keyword:firebending', ps('firebending', 'Firebending X, where X is the number of times the moon rose.', [], 'X').has('words:keyword:firebending'));
+  check('"Saddle 2" is keyword:saddle only', !ps('saddle', 'Saddle 2', [], '2').has('words:keyword:saddle'));
+  check('"...target creature that saddled it this turn" is words:keyword:saddle', ps('saddle', 'Whenever this creature attacks while saddled, put a +1/+1 counter on target creature that saddled it this turn.\nSaddle 3', [], '3').has('words:keyword:saddle'));
+  check('"Gift a card" is keyword:gift only', !ps('gift', 'Gift a card\nDraw two cards.', [], 'a card').has('words:keyword:gift'));
+  check('"Gift a unicorn" is words:keyword:gift', ps('gift', 'Gift a unicorn\nDraw two cards.', [], 'a unicorn').has('words:keyword:gift'));
+  check('heal only in a regeneration line with no regeneration read is words:keyword:heal', ps('heal', 'If damage would be dealt to this creature, all other damage already dealt to it is healed.').has('words:keyword:heal'));
+  check('"you may discover X" (a choice the discover code does not ask) is words:keyword:discover', ps('discover', 'When this creature dies, you may discover X, where X is its toughness.', [{ kind: 'triggered', trigger: { event: 'dies' }, text: 'When this creature dies, you may discover X, where X is its toughness.', effects: [{ op: 'play_from_zone', text: 'you may discover X, where X is its toughness', n: { kind: 'variable', formula: 'its toughness' } }] }]).has('words:keyword:discover'));
+  check('an "Exhaust — " line with no exhaust ability in the data is words:keyword:exhaust', ps('exhaust', 'Exhaust \u2014 {3}: Draw a card.').has('words:keyword:exhaust'));
+  check('"Each power-up ability ... an additional time" is words:keyword:power-up', ps('power-up', 'Each power-up ability of permanents you control can be activated an additional time.').has('words:keyword:power-up'));
+  check('a "Power-up — " line read by read/activated.js is keyword:power-up only', !ps('power-up', 'Power-up \u2014 {3}{G}: Put two +1/+1 counters on this creature.', [{ kind: 'activated', cost: { mana: '{3}{G}' }, text: 'Power-up \u2014 {3}{G}: Put two +1/+1 counters on this creature.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 2 } }] }]).has('words:keyword:power-up'));
+  check('"Warp {1}{W}" is keyword:warp only', !ps('warp', 'Warp {1}{W}', [], '{1}{W}').has('words:keyword:warp') && ps('warp', 'Warp {1}{W}', [], '{1}{W}').has('keyword:warp'));
+  { const eb = (t, effs) => ps('earthbend', t, [{ kind: 'triggered', trigger: { event: 'etb' }, text: t, effects: effs }], '2');
+    check('"Earthbend 2. That land becomes an Island ..." is words:keyword:earthbend', eb('When this creature enters, earthbend 2. That land becomes an Island in addition to its other types.', [{ op: 'put_counter', text: 'earthbend 2' }, { op: 'change_type', text: '' }]).has('words:keyword:earthbend'));
+    check('an earthbend with no effect holding it is words:keyword:earthbend', eb('When this creature enters, earthbend 2.', []).has('words:keyword:earthbend')); }
+  check('"Target creature becomes prepared." is words:keyword:prepared', ps('prepared', '{3}, {T}: Target creature becomes prepared.').has('words:keyword:prepared'));
+  check('"cast this card from your graveyard using its warp ability" is words:keyword:warp', ps('warp', 'You may cast this card from your graveyard using its warp ability.\nWarp {2}{B}', [], '{2}{B}').has('words:keyword:warp'));
+}
+{
   console.log('K8: ability words (infusion, celebration, renew, flurry, …) whose lines read/ability_word.js leaves unread give words:keyword:<word>');
   const L = require('./playtest-card-lock');
   const ps = (w, text, extra) => L.partsOf(Object.assign({ name: 'Test K8', keywords: new Map([[w, null]]), text, abilities: [] }, extra || {}));

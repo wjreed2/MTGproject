@@ -1301,7 +1301,7 @@ for (const respond of ['able', 'stops']) {
     { 0: {}, 1: { battlefield: ['Mountain'], hand: ['Test Warp Scout'] } }, {}, { maxTurns: 1, skill });
   const w1 = runW(undefined), w0 = runW('expert-warp');
   const scout = w1.T.games[1].you.exile.find(o => o.def.name === 'Test Warp Scout');
-  check('an AI seat warps a creature with an enters ability a turn early: cast for {R}, its life gain, exiled at the end step, castable from exile later', !!scout && w1.T.games[1].you.life === 43 && scout.playableUntil === Infinity && w1.A.ops.some(op => /warp/.test(op.text || '') && /Test Warp Scout/.test(op.text || '')), { zone: at(w1.T, 1, 'Test Warp Scout'), life: w1.T.games[1].you.life });
+  check('an AI seat warps a creature with an enters ability a turn early: cast for {R}, its life gain, exiled at the end step, castable from exile later', !!scout && w1.T.games[1].you.life === 43 && !!scout.warpedAt && scout.warpedAt === w1.T.games[1].turnMark() && !w1.T.games[1].exilePlayable(scout) && w1.A.ops.some(op => /warp/.test(op.text || '') && /Test Warp Scout/.test(op.text || '')), { zone: at(w1.T, 1, 'Test Warp Scout'), life: w1.T.games[1].you.life });
   check('…ablation "expert-warp": it waits', at(w0.T, 1, 'Test Warp Scout') === 'hand');
 
   const champAI = () => made({ name: 'Test Exert Champ', types: ['creature'], cost: '{2}{R}', pt: [3, 3], keywords: [{ name: 'Exert', param: null }], abilities: [{ kind: 'triggered', trigger: { event: 'attack', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'You may exert this creature as it attacks' } },

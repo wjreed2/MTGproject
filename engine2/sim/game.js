@@ -42,6 +42,7 @@ const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 const { parseCost, cloneCost, phyWay, twoWay, planPayment, spentNeeds, costsFor } = require('./mana');
 const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
+const RD_KW_K4 = require('./read/keyword');
 const RPC = require('./read/put_counter');
 const DE = require('./damage-events');
 const DMG_EVENTS = require('./read/trigger_damage').EVENTS;   // P30
@@ -1011,7 +1012,7 @@ class Game {
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -1107,7 +1108,7 @@ class Game {
     if (from === 'graveyard') obj.fbGrant = null;
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
-    const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile');
+    const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile') ? (obj.earthbent === true ? this : obj.earthbent) : null;
     if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.setP = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
     if (from === 'exile' && to !== 'exile') obj.airbent = false;
     // An Aura had made it a plain 1/1 (blank.js): it leaves as that (what saw it leave saw no abilities) and is its own card
@@ -1180,7 +1181,16 @@ class Game {
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.defending = obj.dmgTo = obj.blkWith = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
-    if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
+    // 701.66a: "When it dies or is put into exile, return it to the battlefield tapped under your control": a trigger of the
+    // earthbender's (K4: on the stack); the card must still be where it went (400.7)
+    if (quake && obj.zone === to) {
+      const eg = quake.queueDelayed ? quake : this, mv = obj.moves || 0, home = this;
+      eg.queueDelayed(obj, 'Earthbend — return that land to the battlefield tapped', { run: () => {
+        if (obj.zone !== to || (obj.moves || 0) !== mv) return;
+        eg.note(`    ${obj.def.name} returns tapped (earthbent)`);
+        home.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); }
+      } });
+    }
     if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
     if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
     return true;
@@ -1948,6 +1958,7 @@ class Game {
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
     if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
     if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
+    if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
@@ -3748,8 +3759,11 @@ class Game {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
+    const rk = o.def.keywords.has(k) && !o.neutered && RD_KW_K4.DONE.includes(k) ? RD_KW_K4.kw(o.def, k) : null;   // K4: the printed number as read/keyword.js read it
     if (o.def.keywords.has(k) && !o.neutered && k === 'bushido') { const r = RKW.kw(o.def, k); out.push(r && r.n ? r.param : null); }   // K1: read/keyword.js
     else if (o.def.keywords.has(k) && !o.neutered && KW_NUM_READ.has(k)) { const r = RKW.kw(o.def, k); for (let i = 0; i < (r ? r.n || 1 : 0); i++) out.push(r.param); }   // K8: read/keyword.js (an unread wording: none, kwInstances recorded the gap)
+    else if (rk && (rk.param != null || rk.x)) { const v = rk.param != null ? rk.param : F.quantity(this, { kind: 'variable', formula: rk.x }, { src: o, g: this }); out.push(Number.isFinite(v) ? v : null); }
+    else if (o.def.keywords.has(k) && !o.neutered && RD_KW_K4.DONE.includes(k)) out.push(null);   // an unread printed instance: a gap below
     else if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
     // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
     for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : v && v.x ? this.kwX(o, v.x) : null);
@@ -5425,7 +5439,7 @@ class Game {
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
-    if (info.mode === 'warp' && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
+    if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
     if (info.mode === 'mutate') { const hs = this.mutateHosts(obj); obj.mutateOnto = hs.length ? this.pilot.chooseMutateHost(this, hs, obj) || hs[0] : null; if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }   // K6b: the target is the controller's choice (702.140a)
@@ -5822,6 +5836,18 @@ class Game {
       // K2: dash (702.109a) and blitz (702.152a): it gains haste (while it stays this object, 400.7); the end-step trigger
       // returns / sacrifices only that object. Blitz also gives "When this creature dies, draw a card": whenever it dies
       // (in combat too), its controller draws (Game#_emit dies, obj.blitzMoves), not only when the end step sacrifices it.
+      // K4: warp (702.185a): "if this spell's warp cost was paid, exile the permanent this spell becomes at the beginning of the
+      // next end step" (a delayed trigger, the stack); its owner may cast it from exile after this turn (obj.warpedAt: legal.js
+      // for the person, Game#castFromOptions for the AI).
+      else if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) {
+        const mv = obj.moves || 0;
+        ((this.table && this.table.active) || this).endStep.push(this.delayed(() => {
+          if (obj.zone !== 'battlefield' || (obj.moves || 0) !== mv) return;
+          this.note(`${d.name} is exiled (warp); it may be cast from exile on a later turn`);
+          const h = obj.home || this; h.move(obj, 'exile');
+          if (obj.zone === 'exile') obj.warpedAt = h.turnMark();
+        }, obj, 'Warp — exile it at the beginning of the next end step'));
+      }
       else if (info.mode === 'dash' || info.mode === 'blitz') {
         const mv = obj.moves || 0, dash = info.mode === 'dash';
         if (obj.zone === 'battlefield') { this.addMod(obj, { kw: 'haste', [info.mode]: true }); obj.sick = false; if (!dash) obj.blitzMoves = mv; }
@@ -6006,7 +6032,8 @@ class Game {
       const twice = rd.boast && this.isCreature(obj) && this.bf.some(o => !o.neutered && RA.boastTwice(o.def));
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
-    if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
+    if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
+    if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0)) return `${name}'s power-up ability has been activated already`;   // K4: once per object (400.7)
     return null;
   }
   /** A remove-counter cost (rd.counter) against this permanent: { kind, n } to remove, { energy } , or null when it can't be paid. */
@@ -6295,6 +6322,13 @@ class Game {
       if (this.phase !== 'opp' && this.forgeKey !== this.turnKey && this.bf.some(o => RA.equipFree(o.def))) { cost.generic = 0; cost.pips = []; X({ forge: true }); }
       else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip'));
     }
+    // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
+    // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
+    if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
+      const mc = obj.def.cost || { generic: 0, pips: [] };
+      cost.generic = Math.max(0, cost.generic - (mc.generic || 0));
+      for (const p of mc.pips || []) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); }
+    }
     // "This ability costs {1} less to activate …" (rd.cut): for each …, if …, during your turn, for each colour of its target.
     if (rd.cut) {
       if (rd.cut.colours) {
@@ -6449,7 +6483,8 @@ class Game {
         this.move(land, 'hand');
       }
     }
-    if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = true; this.exhaustKey = this.turnKey; }
+    if (rd.powerup) (obj.poweredUp = obj.poweredUp || {})[rec.idx] = obj.moves || 0;   // K4
+    if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (rd.equip) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
@@ -7284,7 +7319,7 @@ class Game {
   }
   /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
    *  of turn (or until it leaves the battlefield). Only as a sorcery: your main phase, the stack empty. */
-  saddleOf(o) { const n = o && o.def.keywords ? parseInt(o.def.keywords.get('saddle'), 10) : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }
+  saddleOf(o) { const r = o && o.zone === 'battlefield' && o.def.keywords && this.hasKw(o, 'saddle') ? RD_KW_K4.kw(o.def, 'saddle') : null, n = r ? r.param : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }   // K4: read/keyword.js rd.param
   isSaddled(o) { return !!o && o.saddledKey === this.turnKeyOf() && o.saddledMoves === (o.moves || 0); }
   turnKeyOf() { return this.table ? this.table.turnId() : this.turnKey; }
   saddle(mount, riders) {
@@ -7717,10 +7752,8 @@ class Game {
       // granted with its N (Fire Nation Palace "gains firebending 4", Sozin's Comet), on its own (Game#kwParams).
       for (const o of attackers) {
         if (!this.hasKw(o, 'firebending')) continue;
-        for (const n of this.kwParams(o, 'firebending')) {
-          if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
-          this.bend('fire');
-        }
+        // K4: a triggered ability (702.189a): one trigger per instance on the stack; the mana is added as it resolves
+        for (const n of this.kwParams(o, 'firebending')) this.queue.push({ src: o, rec: FIREBEND_REC, evt: { obj: o, n, controller: 'you', event: 'attack' } });
       }
       this.emit('you_attack', { amount: attackers.length, attackers: attackers.slice() });   // (attackers: "those creatures", Game#armLater)
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
@@ -8156,6 +8189,11 @@ const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controlle
   } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+/** K4: Firebending N (702.189a): "Whenever this creature attacks, add N {R}. Until end of combat, you don't lose this mana as
+ *  steps and phases end." (combat steps never empty the pool here: Game#_phase empties it as main 2 begins); 702.189b: the
+ *  player firebends as it resolves (Game#bend). */
+const FIREBEND_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Firebending' }, idx: 'firebending', keyword: true,
+  run: (g, ctx) => { const n = ctx.evt.n; if (n > 0) { for (let i = 0; i < n; i++) g.you.pool.push('R'); g.dirty(); g.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); } g.bend('fire'); } };
 const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Persist / undying' }, idx: 'comeback', keyword: true,
   run: (g, ctx) => { const { ck, h, card, gyLeft } = ctx.evt; const kw = ck === '-1/-1' ? 'persist' : 'undying';
     if (!card || card.zone !== 'graveyard' || (card.gyLeft || 0) !== gyLeft || h.eliminated) { g.note(`    ${card ? card.def.name : kw}: it is no longer in the graveyard (${kw} does nothing)`); return; }
