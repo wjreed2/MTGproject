@@ -5960,6 +5960,9 @@ class Game {
       // read/grant_keyword.js spell_kw); instances are redundant (702.88b). A copy is not cast from a hand.
       const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
       if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
+      // Epic (702.50a, POOLA): for the rest of the game its controller can't cast spells (Table#cantCastWhy); at the beginning of
+      // each of their upkeeps, a copy of the spell, except for its epic ability (a copy has none here: isCopy), its targets new.
+      if (!fizzled && !obj.isCopy && !this.over && RKW.kw(d, 'epic')) { this.epicLock = true; (this.epics = this.epics || []).push({ obj, x: info.x, kicked: obj.kicked }); this.note(`    epic: ${this.name} can't cast spells for the rest of the game`); }
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
@@ -7766,6 +7769,7 @@ class Game {
    */
   /** The upkeep's own triggered abilities beyond Game#emit('upkeep'): the initiative's venture (725.2), suspend (702.62a). */
   _upkeepTriggers() {
+    if (this.epics && this.epics.length) for (const ep of this.epics) (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { effects.copyStackSpell(this, { obj: ep.obj, ctx: { x: ep.x } }, 1, 'epic', { noTwin: true }); }, ep.obj, `Epic — copy ${ep.obj.def.name}`));   // POOLA
     if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
     // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
     // a triggered ability of each suspended card you own (Game#suspendTick)

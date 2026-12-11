@@ -1,0 +1,9 @@
+{"part":"keyword:undaunted (702.125a)","cards":"fixtures/parts/keyword-poola-cards.json","ops":[],"note":"already played (Game#spellCost: {1} less for each opponent, read/keyword.js DONE); this table verifies it.","rows":[
+{"card":"Sublime Exhalation","variation":"2 seats: {6}{W} costs {5}{W}","steps":[{"put":"op:Hill Giant"},{"cast":"me:Sublime Exhalation","pool":["W","C","C","C","C","C"]},{"where":{"op:Hill Giant":"graveyard"}}]},
+{"card":"Sublime Exhalation","variation":"WHO: 3 seats, two opponents: costs {4}{W}","seats":3,"steps":[{"put":"op:Hill Giant"},{"put":"op2:Gray Ogre"},{"cast":"me:Sublime Exhalation","pool":["W","C","C","C","C"]},{"where":{"op:Hill Giant":"graveyard","op2:Gray Ogre":"graveyard"}}]},
+{"card":"Coastal Breach","variation":"3 seats: {6}{U} for {4}{U}, all nonland permanents return","seats":3,"steps":[{"put":"op:Hill Giant"},{"put":"op2:Gray Ogre"},{"cast":"me:Coastal Breach","pool":["U","C","C","C","C"]},{"where":{"op:Hill Giant":"hand","op2:Gray Ogre":"hand"}}]},
+{"card":"Curtains' Call","variation":"3 seats: {5}{B} for {3}{B}, two creatures destroyed","seats":3,"steps":[{"put":"op:Hill Giant"},{"put":"op2:Gray Ogre"},{"cast":"me:Curtains' Call","pool":["B","C","C","C"],"aims":["op:Hill Giant","op2:Gray Ogre"]},{"where":{"op:Hill Giant":"graveyard","op2:Gray Ogre":"graveyard"}}]},
+{"card":"Sublime Exhalation","variation":"PERSON'S seat pays the reduced cost (3 seats)","seats":3,"human":"me","steps":[{"put":"op:Hill Giant"},{"cast":"me:Sublime Exhalation","pool":["W","C","C","C","C"]},{"where":{"op:Hill Giant":"graveyard"}}]},
+{"card":"Seeds of Renewal","variation":"the printed undaunted line is read","steps":[{"expect":{"read":"kw:Seeds of Renewal:undaunted:read"}}]},
+{"card":"Divergent Transformations","variation":"the printed undaunted line is read","steps":[{"expect":{"read":"kw:Divergent Transformations:undaunted:read"}}]}
+]}
