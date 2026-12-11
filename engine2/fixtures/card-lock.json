@@ -845,10 +845,6 @@
     ],
     "Selvala, Heart of the Wilds": [
      "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
-    ],
-    "Sunbird's Invocation": [
-     "the deck check never saw this work: You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost.",
-     "the engine can't yet do: You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost."
     ]
    }
   },
@@ -1391,8 +1387,7 @@
     "Kotis, the Fangkeeper": [
      "the deck check never saw this work: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt.",
      "the deck check never saw this work: You may cast any number of spells with mana value X or less from among them without paying their mana costs.",
-     "the engine can't yet do: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt.",
-     "the engine can't yet do: You may cast any number of spells with mana value X or less from among them without paying their mana costs."
+     "the engine can't yet do: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt."
     ],
     "Mysterious Egg": [
      "the deck check never saw this work: Whenever this creature mutates, put a +1/+1 counter on it."
@@ -3589,8 +3584,7 @@
     ],
     "Varchild, Betrayer of Kjeldor": [
      "the deck check never saw this work: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.",
-     "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors.",
-     "the engine can't yet do: When Varchild leaves the battlefield, gain control of all Survivors."
+     "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors."
     ],
     "Vedalken Humiliator": [
      "the deck check never saw this work: Metalcraft — Whenever this creature attacks, if you control three or more artifacts, creatures your opponents control lose all abilities and have base power and toughness 1/1 until end of turn.",
@@ -3923,10 +3917,6 @@
      "the deck check never saw this work: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery.",
      "the deck check never saw this work: Sketch and Lore — {2}{R}, {T}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card."
     ],
-    "Summon: Esper Valigarmanda": [
-     "the deck check never saw this work: You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
-     "the engine can't yet do: You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell."
-    ],
     "The Falcon, Airship Restored": [
      "the deck check never saw this work: Whenever The Falcon deals combat damage to a player, you may sacrifice it."
     ],
@@ -4126,9 +4116,7 @@
      "the deck check never saw this work: Prevent all combat damage that would be dealt this turn. Clash with an opponent. If you win, creatures that player controls don't untap during the player's next untap step."
     ],
     "Reins of Power": [
-     "the deck check never saw this work: Untap all creatures you control and all creatures target opponent controls.",
-     "the deck check never saw this work: You and that opponent each gain control of all creatures the other controls until end of turn.",
-     "the engine can't yet do: You and that opponent each gain control of all creatures the other controls until end of turn."
+     "the deck check never saw this work: Untap all creatures you control and all creatures target opponent controls."
     ],
     "Ruhan of the Fomori": [
      "the deck check never saw this work: At the beginning of combat on your turn, choose an opponent at random.",
