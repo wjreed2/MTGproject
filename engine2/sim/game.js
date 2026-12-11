@@ -4855,6 +4855,9 @@ class Game {
     try {
       const r = this._castable(obj, mode);
       // A modal instant or sorcery none of whose modes can be chosen (each needs a target that is not there) cannot be cast (601.2c).
+      // A legendary instant or sorcery: only while you control a legendary creature or planeswalker (205.4e).
+      if (r && obj.def && obj.def.isLegendary && obj.def.types && (obj.def.types.has('instant') || obj.def.types.has('sorcery'))
+        && !this.bf.some(o => (o.home || this) === this && o.def.isLegendary && (this.isCreature(o) || o.def.types.has('planeswalker')))) return null;
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && !this.modesStartable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj, obj.def.text, true)) return null;
       return r;
     } finally { this._inCastable = false; this._reserve = null; }
