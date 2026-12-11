@@ -3949,6 +3949,117 @@
      }
     }
    ]
+  },
+  {
+   "card": "Chandra's Incinerator",
+   "variation": "'the total amount of noncombat damage dealt to your opponents this turn': Lightning Bolt (3) at one opponent, Shock (2) at the other: {5} less, costs {R}; WHO: both opponents counted",
+   "text": "This spell costs {X} less to cast, where X is the total amount of noncombat damage dealt to your opponents this turn.",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "costs {0}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Chandra's Incinerator",
+      "generic": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra's Incinerator",
+   "variation": "Lightning Bolt at an opponent: {3} less, costs {2}{R}",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "costs {2}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Chandra's Incinerator",
+      "generic": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra's Incinerator",
+   "variation": "combat damage only (Hill Giant hits for 3): not noncombat, full cost {5}{R}",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Hill Giant": "op"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    },
+    {
+     "expect": {
+      "costs {5}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Chandra's Incinerator",
+      "generic": 5
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra's Incinerator",
+   "variation": "Lightning Bolt at an opponent's creature: damage to a creature, not to an opponent: full cost",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "run": "dmgAims",
+     "dmgAims": [
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "expect": {
+      "costs {5}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Chandra's Incinerator",
+      "generic": 5
+     }
+    }
+   ]
   }
  ]
 }

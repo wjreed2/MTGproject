@@ -98,6 +98,8 @@ function turnTally(s) {
   if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // P35e (Game#discard: turnLog 'discarded')
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
+  // T6: "the total amount of noncombat damage dealt to your opponents this turn" (Chandra's Incinerator; Game#damageOpp ncHurtN)
+  if (/^(?:x is )?the total amount of noncombat damage dealt to your opponents this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsNcDmg', whose: 'opps' };
   // T6: "for each opponent who drew two or more cards this turn", "… who had two or more lands enter the battlefield under their
   // control this turn" (Smuggler's Share): the opponents whose own tally this turn is that high (drawnThisTurn; turnLog 'perm')
   if ((m = /^for each opponent who drew (one|two|three|four|five|\d+) or more cards this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'oppsDrew', min: num(m[1]), whose: 'opps' };
