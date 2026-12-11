@@ -1595,10 +1595,6 @@
     "Season of Renewal": [
      "the deck check never saw this work: • Return target enchantment card from your graveyard to your hand."
     ],
-    "Song of Freyalise": [
-     "the deck check never saw this work: I, II — Until your next turn, creatures you control gain \"{T}: Add one mana of any color.\"",
-     "the engine can't yet do: I, II — Until your next turn, creatures you control gain \"{T}: Add one mana of any color.\""
-    ],
     "Storyweave": [
      "the deck check never saw this work: The next time one or more enchantment creatures you control enter this turn, each enters with two additional +1/+1 counters on it.",
      "the deck check never saw this work: • Put two lore counters on target Saga you control."
@@ -2100,9 +2096,6 @@
     ],
     "Thousand-Year Storm": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn."
-    ],
-    "Vadrik, Astral Archmage": [
-     "the deck check never saw this work: Whenever day becomes night or night becomes day, put a +1/+1 counter on Vadrik."
     ]
    }
   },
@@ -3011,10 +3004,6 @@
   "precon-felothar-defenders": {
    "hash": "6f9e106b6014b2c2ee5864cbde12cd9fc2e7fe16",
    "problems": {
-    "Assault Formation": [
-     "the deck check never saw this work: {G}: Target creature with defender can attack this turn as though it didn't have defender.",
-     "the engine can't yet do: {G}: Target creature with defender can attack this turn as though it didn't have defender."
-    ],
     "Betor, Ancestor's Voice": [
      "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield.",
      "the engine can't yet do: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
@@ -3040,10 +3029,6 @@
     ],
     "Sidar Kondo of Jamuraa": [
      "the engine can't yet do: Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.) Creatures your opponents control without flying or reach can't block creatures with power 2 or less. Partner (You can have two commanders if both have partner.)"
-    ],
-    "Wakestone Gargoyle": [
-     "the deck check never saw this work: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender.",
-     "the engine can't yet do: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender."
     ],
     "Wall of Roots": [
      "the engine can't yet do: Defender Put a -0/-1 counter on this creature: Add {G}. Activate only once each turn."

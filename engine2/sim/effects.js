@@ -4061,6 +4061,20 @@ const OPS = {
         g.dirty();
         return true;
       }
+      case 'mana_group': {
+        const hosts = eachHost(g, e, ctx);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const until = grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: Object.assign({}, rd.a, { kind: 'mana', effects: e.sub, text }), idx: 'gained:mana:' + (ctx.src ? ctx.src.id : 0) + ':' + text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0 };
+          o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+          (o.home || g).dirty();
+        }
+        g.note(`    ${hosts.length} permanent${hosts.length > 1 ? 's' : ''} gain "${text.slice(0, 70)}"${until && until.by ? ' until your next turn' : ' until end of turn'}`);
+        g.dirty();
+        return true;
+      }
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
       // for as long as it stays on the battlefield.
       case 'self_ability': {

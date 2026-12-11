@@ -108,7 +108,7 @@ console.log('reading check: rules from the P42 audit');
 
   // the trigger event
   const HG = 'Whenever a player plays a land, that player draws a card.';
-  check('trigger_event: "plays a land" filed as landfall (Horn of Greed)', codes([ab(HG, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG) === 'trigger_event');
+  check('trigger_event: "plays a land" filed as landfall (Horn of Greed)', codes([ab(HG, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG).split(',').includes('trigger_event'));   // (D3: "that player draws" with who controller is also who_other)
   const IM = 'Whenever a creature you control connives, put a +1/+1 counter on each Villain you control.';
   check('trigger_event: "connives" filed as draw (Iron Monger)', codes([ab(IM, [{ op: 'put_counter', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'draw' } })], IM) === 'trigger_event');
   const ML = "Untap all creatures you control during each other player's untap step.";
@@ -131,6 +131,25 @@ console.log('reading check: rules from the P42 audit');
   check('effect_lost: "becomes a ... creature" with no type change anywhere in the data (Inkmoth Nexus)', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot' }], 'activated')], IN) === 'effect_lost');
   check('the same words held on the set_pt effect (read/change_type.js reads them) are not', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot', text: IN }], 'activated')], IN) === '');
   check('earthbend (a keyword action the engine does in code) is not', codes([ab('When this creature enters, earthbend 1.', [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, text: 'earthbend 1' }], 'triggered', { trigger: { event: 'etb' } })], 'When this creature enters, earthbend 1.') === '');
+}
+
+console.log('D3: who gets it (who_other)');
+{
+  const ND = 'Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter.';
+  const nd = who => [ab(ND, [{ op: 'put_counter', counter_kind: 'poison', n: { kind: 'fixed', value: 1 }, target: { who, n_targets: 1 } }], 'triggered', { trigger: { event: 'deal_combat_damage' } })];
+  check('"that opponent gets a poison counter" with who controller is who_other (Norn\'s Decree)', codes(nd('controller'), ND).split(',').includes('who_other'), codes(nd('controller'), ND));
+  check('…with who you as well', codes(nd('you'), ND).split(',').includes('who_other'));
+  check('…not when the data names another player', !codes(nd('opponent'), ND).split(',').includes('who_other'));
+  const SP = "When this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.";
+  const sp = who => [ab(SP, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: 'X/X' }, text: 'where X is the mana value of the exiled card' }], 'triggered', { trigger: { event: 'ltb' } })];
+  check('"the exiled card\'s owner creates" with who owner is who_other (Severance Priest)', codes(sp('owner'), SP).split(',').includes('who_other'), codes(sp('owner'), SP));
+  const IO = "When this creature dies, return it to the battlefield under its owner's control.";
+  check('"its owner" with who owner is not', !codes([ab('Whenever a creature dies, its owner draws a card.', [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'owner' } }], 'triggered', { trigger: { event: 'dies' } })], 'Whenever a creature dies, its owner draws a card.').split(',').includes('who_other'));
+  const YD = 'When this creature enters, you draw a card.';
+  check('"you draw" with who you is not', !codes([ab(YD, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], 'triggered', { trigger: { event: 'etb' } })], YD).split(',').includes('who_other'));
+  const ST = 'Whenever an opponent casts a spell, unless that player pays {1}, you create a Treasure token.';
+  const st2 = 'Whenever an opponent casts a spell, that player may pay {2}. If they don\'t, you create a Treasure token.';
+  check('"that player may pay …, you create" (a choice aside) is not', !codes([ab(st2, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, token: { name: 'Treasure', predefined: true } }], 'triggered', { trigger: { event: 'cast_spell' } })], st2).split(',').includes('who_other'));
 }
 
 console.log(passed + ' passed, ' + failed + ' failed');

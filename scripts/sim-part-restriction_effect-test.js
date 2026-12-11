@@ -67,6 +67,8 @@ function runRow(r) {
   if (r.how === 'land') return landRow(r, tag);
   if (r.how === 'untap') return untapRow(r, tag);
   if (r.how === 'hand') return handRow(r, tag);
+  if (r.how === 'permit') return permitRow(r, tag);
+  if (r.how === 'maxn') return maxnRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -301,6 +303,63 @@ function handRow(r, tag) {
   check(`${tag}maximum hand size ${r.max}`, g.maxHandSize() === r.max, g.maxHandSize());
   check(`${tag}the other seat keeps seven`, h.maxHandSize() === 7, h.maxHandSize());
   if (r.max < 10) { while (g.you.hand.length < r.max + 2) { const o = g.you.library[0]; g.move(o, 'hand'); } g.flush(); t.active = g; const n0 = g.you.hand.length; g.cleanupHand(); check(`${tag}cleanup discards down to ${r.max}`, g.you.hand.length === r.max, [n0, g.you.hand.length]); }
+}
+
+// P54f combat permissions in restriction words (other): "can attack [this turn] as though it didn't have defender" (defender_ok,
+// Game#defenderMayAttack / cantAttackWhy) and "assigns combat damage equal to its toughness rather than its power"
+// (by_toughness, Game#combatPower). r.on: the creature it should (r.ok) or should not apply to; r.src: 'static' (the card on
+// the battlefield), 'aura' (attached to r.on), 'act' (activate r.ab of r.card, aimed at r.on), 'counter' (a counter on r.on
+// meets the condition). Three seats: the other seat's creature of the same name is never touched (WHO); "this turn" ends at
+// cleanup; a static ends when the card leaves; can't beats can (101.2: "can't attack" still refuses it).
+function permitRow(r, tag) {
+  const t = scene([r.card, r.on, 'Island'], 3), [g, h] = t.games;
+  lands(g, 4, 'Forest'); lands(g, 2, 'Plains'); lands(g, 2, 'Island');
+  const on = r.on === r.card ? put(g, r.card) : put(g, r.on), theirs = put(h, r.on);
+  const go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  let src = r.on === r.card ? on : null;
+  if (r.src === 'static' && !src) src = put(g, r.card);
+  if (r.src === 'aura') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: on }); g.flush(); if (src.attachedTo !== on) src.attachedTo = on; }
+  if (r.src === 'counter' && r.ok) { on.counters = Object.assign(on.counters || {}, { '+1/+1': 1 }); }
+  if (r.energy) g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: r.energy });
+  for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+  const has = o => r.kw === 'defender_ok' ? !(o.home || g).cantAttackWhy(o) : (o.home || g).combatPower(o) === (o.home || g).chars(o).toughness && (o.home || g).chars(o).toughness !== (o.home || g).chars(o).power;
+  if (r.src === 'act') {
+    check(`${tag}before: ${r.kw === 'defender_ok' ? 'refused "it has defender"' : 'assigns its power'}`, !has(on), r.kw === 'defender_ok' ? g.cantAttackWhy(on) : g.combatPower(on));
+    if (!src) src = put(g, r.card);
+    const rec = src.def.activated[r.ab || 0], info = g.activatable(src, rec); check(`${tag}activatable`, !!info, L.whyNotAbility(g, src, rec));
+    if (!info) return;
+    g.activate(src, rec, Object.assign({}, info, r.aim ? { aim: on } : {})); go();
+  }
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction/.test(x))), [...g.skips]);
+  const why = g.cantAttackWhy(on);
+  if (r.kw === 'defender_ok') check(`${tag}AI and person: ${r.ok ? 'may attack' : 'refused "it has defender"'}`, r.ok ? !why : why === 'it has defender', why);
+  else check(`${tag}assigns combat damage ${r.ok ? 'equal to its toughness' : 'equal to its power'}`, has(on) === !!r.ok, [g.combatPower(on), g.chars(on)]);
+  if (!r.ok) return;
+  check(`${tag}WHO: seat 1's ${r.on} ${r.all ? 'too (every one)' : 'is not touched'}`, has(theirs) === !!r.all, r.kw === 'defender_ok' ? h.cantAttackWhy(theirs) : h.combatPower(theirs));
+  if (r.kw === 'defender_ok') { g.addMod(on, { kw: 'cant_attack', until: 'eot' }); g.dirty(); check(`${tag}can't beats can: "can't attack" still refuses it`, !!g.cantAttackWhy(on)); on.mods = on.mods.filter(m => m.kw !== 'cant_attack'); g.dirty(); }
+  if (r.src === 'act') { t.cleanup(); for (const x of t.games) x.dirty(); check(`${tag}"this turn": gone after cleanup`, !has(on), r.kw === 'defender_ok' ? g.cantAttackWhy(on) : g.combatPower(on)); }
+  else if (src !== on) { g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; check(`${tag}gone when ${r.card} leaves`, !has(on)); }
+}
+
+// P54f "can't be blocked by more than one creature" filed as other (blim:max_n:1: Table#declareBlocks keeps one blocker, the
+// person's extra blockers are refused by driver.js from the same keyword). r.src: 'self' | 'static' (r.card beside r.att) |
+// 'aura' | 'equip'. Three seats: seat 1's creature of the same name is not limited (WHO); without the card, two block.
+function maxnRow(r, tag) {
+  const blockers = ['Llanowar Elves', 'Prodigal Sorcerer'], an = r.att || r.card;
+  const t = scene([r.card, an, ...blockers], 3), [g, h, k] = t.games;
+  for (const b of blockers) put(h, b);
+  const att = put(g, an), theirs = put(k, an);
+  let src = r.src === 'self' ? att : null;
+  if (r.src === 'static') src = put(g, r.card);
+  if (r.src === 'aura' || r.src === 'equip') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: att }); g.flush(); if (src.attachedTo !== att) src.attachedTo = att; }
+  for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction/.test(x))), [...g.skips]);
+  const lim = o => (o.home || g).chars(o).keywords.has ? (o.home || g).chars(o).keywords.has('blim:max_n:1') : [...(o.home || g).chars(o).keywords].includes('blim:max_n:1');
+  check(`${tag}${an} can't be blocked by more than one creature`, lim(att));
+  if (r.src === 'self') check(`${tag}seat 2's ${an} has its own rule too`, lim(theirs)); else check(`${tag}WHO: seat 2's ${an} is not limited`, !lim(theirs));
+  const blocks = () => { for (const b of h.bf) { b.blocking = null; b.blockingAtts = null; } const out = t.declareBlocks(g, new Map([[att, g.opps.find(p => p.game === h)]])); const x = out.get(att); return x ? x.blockers.length : 0; };
+  check(`${tag}AI: at most one blocker`, blocks() <= 1, blocks());
+  if (src !== att) { g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; check(`${tag}gone when ${r.card} leaves`, !lim(att)); }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
