@@ -4780,6 +4780,172 @@
      }
     }
    ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "graveyard: the dead card as an Adventure until the end of your next turn (sorcery timing)",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "where": {
+      "me:Mosswood Dreadknight // Dread Whispers": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "play": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "where": {
+      "me:Mosswood Dreadknight // Dread Whispers": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "graveyard: the permission ends after your next turn",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "the person: the Adventure offered from the graveyard, as a sorcery (not on an opponent's turn)",
+   "human": "me",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hildibrand Manderville // Gentleman's Rise",
+   "variation": "the person: the dead card as an Adventure (an instant: on an opponent's turn too)",
+   "text": "When Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "leave": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Hildibrand Manderville // Gentleman's Rise",
+   "variation": "graveyard: it left the graveyard, the permission is gone",
+   "text": "When Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "leave": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise",
+     "zone": "graveyard"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": false
+     }
+    }
+   ]
   }
  ]
 }

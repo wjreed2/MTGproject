@@ -4531,6 +4531,16 @@ const OPS = {
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
         return true;
       }
+      case 'gy_self_adventure': {
+        // P15e: "you may cast it from your graveyard as an Adventure until the end of your next turn" (Mosswood Dreadknight): the
+        // dead card, in this player's graveyard, its Adventure half (Game#castFromOptions casts it as 'back'); ends when it leaves
+        if (ctx.announcing) return false;
+        const o = ctx.src;
+        if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return skip(g, ctx, 'cast it from the graveyard as an Adventure: the card is not in your graveyard');
+        o.gyAdvUntil = (g.turnSeq || 0) + 1;
+        g.note(`    may cast ${o.def.name} from the graveyard as an Adventure until the end of your next turn`);
+        return true;
+      }
       case 'gy_one_turn': {
         // "You may cast a creature spell from your graveyard this turn" (Chainer): one card that fits, this turn, for its cost
         if (ctx.announcing) return false;
