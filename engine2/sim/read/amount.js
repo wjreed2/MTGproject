@@ -98,6 +98,10 @@ function turnTally(s) {
   if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // P35e (Game#discard: turnLog 'discarded')
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
+  // T6: "for each opponent who drew two or more cards this turn", "… who had two or more lands enter the battlefield under their
+  // control this turn" (Smuggler's Share): the opponents whose own tally this turn is that high (drawnThisTurn; turnLog 'perm')
+  if ((m = /^for each opponent who drew (one|two|three|four|five|\d+) or more cards this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'oppsDrew', min: num(m[1]), whose: 'opps' };
+  if ((m = /^for each opponent who had (one|two|three|four|five|\d+) or more lands enter the battlefield under their control this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'oppsLands', min: num(m[1]), whose: 'opps' };
   return null;
 }
 

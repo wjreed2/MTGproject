@@ -25,6 +25,10 @@ const extra = {
   },
   tappedRef: (c, st) => { const out = Object.entries(st.tappedRef).map(([k, w]) => { const { o } = c.bfRef(k); return [k, o ? !!o.tapped : 'gone', w]; }); return { ok: out.every(([, v, w]) => v === w), det: out.map(x => x[0] + '=' + x[1]) }; },
   payLife: (c, st) => { c.G(st.seat).pilot.chooseLifeToPay = () => st.n; },
+  // each seat named draws that many cards (Game#draw: drawnThisTurn; the table set-up leaves each seat 1 drawn: a turn with
+  // no draw before these); then the Treasures a seat has
+  drawN: (c, st) => { for (const h of c.t.games) h.you.drawnThisTurn = 0; for (const [s, n] of Object.entries(st.drawN)) c.G(s).draw(n); c.settle(); },
+  treasures: (c, st) => { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken && o.def.name === 'Treasure').length; return { ok: n === st.n, det: n }; },
   bless: (c, st) => { c.G(st.seat).you.blessing = true; },
   gain: (c, st) => { c.G(st.seat).gainLife(st.n); },
   oldTokens: (c, st) => { const g = c.G(st.seat); for (const o of g.bf) if (o.isToken) o.enteredTurn = g.turn - 1; },

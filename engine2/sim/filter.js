@@ -761,6 +761,8 @@ function turnTally(g, r, ctx) {
     return 0;
   };
   if (r.tally === 'oppsLost') return opps.filter(h => h.lostThisTurn() > 0).length;
+  if (r.tally === 'oppsDrew') return opps.filter(h => (h.you.drawnThisTurn || 0) >= r.min).length;   // T6 (Smuggler's Share)
+  if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
   if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;

@@ -2759,6 +2759,162 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Smuggler's Share",
+   "variation": "'for each opponent who drew two or more cards', '… had two or more lands enter': one opponent drew 2 and had 2 lands enter, the other drew 1 and had 1; you drew 3 and had 2 lands: draw 1, 1 Treasure; WHO: only opponents counted, only you draw",
+   "text": "At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.",
+   "steps": [
+    {
+     "put": "me:Smuggler's Share"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "op2:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "run": "drawN",
+     "drawN": {
+      "op": 2,
+      "op2": 1,
+      "me": 3
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Smuggler's Share",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "expect": {
+      "1 Treasures": "treasures"
+     },
+     "n": 1
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Smuggler's Share",
+   "variation": "both opponents drew 2 and had 2 lands enter: draw 2, 2 Treasures",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Smuggler's Share"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "op2:Island"
+    },
+    {
+     "put": "op2:Forest"
+    },
+    {
+     "run": "drawN",
+     "drawN": {
+      "op": 2,
+      "op2": 3
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Smuggler's Share",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "expect": {
+      "2 Treasures": "treasures"
+     },
+     "n": 2
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Smuggler's Share",
+   "variation": "no opponent drew 2 or had 2 lands: nothing",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Smuggler's Share"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "run": "drawN",
+     "drawN": {
+      "op": 1
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Smuggler's Share",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "expect": {
+      "0 Treasures": "treasures"
+     },
+     "n": 0
+    }
+   ],
+   "seats": 3
   }
  ]
 }
