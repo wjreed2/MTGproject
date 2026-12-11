@@ -11,7 +11,13 @@
 //
 //   unreadLines(def, word) -> null (every line under the word is read) | '<the first line, or the words, not read>'
 const RB = require('./branch');
-const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', 'metalcraft', 'morbid', 'ferocious', 'spell mastery', 'revolt', 'hellbent', 'coven'];
+const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', 'metalcraft', 'morbid', 'ferocious', 'spell mastery', 'revolt', 'hellbent', 'coven', 'constellation', 'magecraft', 'enrage', 'corrupted', 'battalion', 'alliance'];
+// P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
+// constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
+// (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
+// this creature is dealt damage" (trigger_damage), battalion "whenever this and at least two other creatures attack"
+// (trigger_attack). The line's trigger record must exist, be filed under that event and be read by that reader.
+const TRIG = { constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -50,6 +56,15 @@ function lineUnread(def, word, line) {
     if (ev === 'cast_spell') { const rd = require('./trigger_cast_spell').read(rec, def); if (rd.unread || !rd.targets || rd.targets.k !== 'self') return 'heroic head: ' + body.slice(0, 80); }
     else if (ev === 'becomes_target') { const rd = require('./trigger_becomes_target').read(rec, def); if (rd.unread || !rd.cast) return 'heroic head: ' + body.slice(0, 80); }
     else return 'heroic filed as ' + ev + ': ' + body.slice(0, 80);
+  }
+  if (TRIG[word]) {
+    const key = lc(body).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+    const rec = (def.triggers || []).find(r => { const t = lc(r.a.text).replace(new RegExp('^' + esc(word) + ' — '), '').replace(/[^a-z0-9]+/g, ' ').trim(); return t && (t.slice(0, 40) === key || (nameRe && t.slice(0, 30) === lc(body.replace(nameRe, 'this creature')).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 30))); });
+    if (!rec) return 'no trigger for: ' + body.slice(0, 80);
+    const ev = rec.a.trigger && rec.a.trigger.event;
+    if (!TRIG[word].includes(ev)) return word + ' filed as ' + ev + ': ' + body.slice(0, 80);
+    const rd = require('./trigger_' + ev).read(rec, def);
+    if (rd && rd.unread) return word + ' head: ' + String(rd.unread).slice(0, 80);
   }
   // connive (701.50): every effect of the card that connives is read by the draw part as form 'connive'
   if (word === 'connive' && /\bconnives?\b/i.test(body)) {
