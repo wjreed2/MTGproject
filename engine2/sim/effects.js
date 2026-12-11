@@ -6001,6 +6001,7 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
       o.tapped = false; h.dirty(); untapped.push(o); did = true;
     }
   }
+  if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
   for (const o of tapped) (o.home || g).tappedNow([o]);
   for (const o of untapped) (o.home || g).untappedNow([o]);
   if (tapped.length) g.note(`    tap ${tapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${tapped.length > 4 ? ' and ' + (tapped.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);

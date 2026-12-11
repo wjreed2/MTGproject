@@ -441,7 +441,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = prev && prev.rd && prev.rd.to === 'aim' && !e._first ? 'aim' : 'evt';
     // "…you may sacrifice another creature. When you do, ~ deals damage equal to that creature's power" (Ziatora): the sacrificed one
     if (/\bsacrifices? (?:another|a|an) (?:creature|artifact creature|nontoken creature)\b[^.]*\.\s*(?:when|if) you do\b/.test(bw || '')) rd.statOf = 'sac';
-  } else if (/^(?:equal to )?twice (the number of .+)$/.test(nf) || /^(?:equal to )?(the number of .+ (?:they control|that player controls))$/.test(nf)) {
+  } else if ((/^(?:equal to )?twice (the number of .+)$/.test(nf) && !/\bcounters? on (?:it|this [a-z]+|~)\b/.test(nf)) || /^(?:equal to )?(the number of .+ (?:they control|that player controls))$/.test(nf)) {
     // twice, or once: "…to that player and each creature that player controls equal to the number of creatures they control"
     // (Incite Rebellion): counted on the battlefield of the player it is dealt to
     rd.of = RegExp.$1; rd.amount = /^(?:equal to )?twice /.test(nf) ? 'twice' : 'count';

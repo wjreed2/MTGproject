@@ -2,7 +2,11 @@
  "part": "amount",
  "ops": [
   "create_token",
-  "put_counter"
+  "put_counter",
+  "damage",
+  "gain_life",
+  "draw",
+  "pump"
  ],
  "cards": "./fixtures/parts/p35e-cards.json",
  "rows": [
@@ -146,6 +150,312 @@
     {
      "count": {
       "me:Fractal Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Harmony of Nature",
+   "variation": "'4 life for each creature tapped this way': the creatures the tap really tapped (ctx.tappedWay)",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Harmony of Nature"
+    },
+    {
+     "count": {
+      "me:life": "+8"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Marshaling the Troops",
+   "variation": "a tapped creature is not tapped this way: only the untapped one counts",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "run": "tapit",
+     "tapit": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Marshaling the Troops"
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Devout Invocation",
+   "variation": "a token for each creature tapped this way (the same count in a token effect)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "cast": "me:Devout Invocation"
+    },
+    {
+     "count": {
+      "me:Angel Token": 2,
+      "op:Angel Token": 0,
+      "op2:Angel Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dihada's Ploy",
+   "variation": "life equal to the cards you've discarded this turn (Game#discard: turnLog 'discarded'), one before it and the one it discards",
+   "steps": [
+    {
+     "put": "me:Mind Rot",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Sol Ring",
+     "zone": "hand"
+    },
+    {
+     "run": "disc",
+     "disc": {
+      "me": 1
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Dihada's Ploy"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dihada's Ploy",
+   "variation": "on the person's seat: nothing discarded before, 1",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Mind Rot",
+     "zone": "hand"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Dihada's Ploy"
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Change of Fortune",
+   "variation": "draw a card for each card you've discarded this turn (a draw effect): the hand just discarded",
+   "steps": [
+    {
+     "put": "me:Mind Rot",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Sol Ring",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Ornithopter",
+     "zone": "hand"
+    },
+    {
+     "cast": "me:Change of Fortune"
+    },
+    {
+     "count": {
+      "me:hand": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Volrath the Fallen",
+   "variation": "+X/+X, X = the discarded card's mana value (a cost discard: Craw Wurm, 6)",
+   "steps": [
+    {
+     "put": "me:Volrath the Fallen"
+    },
+    {
+     "put": "me:Craw Wurm",
+     "zone": "hand"
+    },
+    {
+     "activate": "me:Volrath the Fallen"
+    },
+    {
+     "expect": {
+      "Volrath is 12/10": "pt"
+     },
+     "pt": {
+      "me:Volrath the Fallen": "12/10"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bosh, Iron Golem",
+   "variation": "damage equal to the sacrificed artifact's mana value (Sol Ring, 1) to the opponent",
+   "steps": [
+    {
+     "put": "me:Bosh, Iron Golem"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Bosh, Iron Golem",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Imskir Iron-Eater",
+   "variation": "the sacrificed artifact's mana value as it last existed (Ornithopter, 0: no damage)",
+   "steps": [
+    {
+     "put": "me:Imskir Iron-Eater"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Imskir Iron-Eater",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dream Salvage",
+   "variation": "'target opponent' named only in the amount: no player is chosen, the draw records a gap (never a guess)",
+   "steps": [
+    {
+     "put": "op:Mind Rot",
+     "zone": "hand"
+    },
+    {
+     "run": "disc",
+     "disc": {
+      "op": 1
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Dream Salvage"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "skipped": true
+    }
+   ]
+  },
+  {
+   "card": "Misty Knight, Hero for Hire",
+   "variation": "a cost discard counts too: one before + the cost's = draw 2",
+   "steps": [
+    {
+     "put": "me:Misty Knight, Hero for Hire"
+    },
+    {
+     "put": "me:Mind Rot",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Sol Ring",
+     "zone": "hand"
+    },
+    {
+     "run": "disc",
+     "disc": {
+      "me": 1
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Misty Knight, Hero for Hire"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
      }
     }
    ]
