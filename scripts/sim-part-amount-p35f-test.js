@@ -13,6 +13,7 @@ const RDX = require('../engine2/sim/read/exile');
 const table = require('./fixtures/parts/amount-p35f.json');
 const cards = require('./fixtures/parts/p35f-cards.json').cards;
 const extra = {
+  tokCount: (c, st) => { for (const [seat, n] of Object.entries(st.tokCount)) { const got = c.G(seat).bf.filter(o => o.isToken).length; if (got !== n) throw new Error(seat + ' has ' + got + ' tokens, want ' + n); } },
   anyAim: (c, st) => { for (const [seat, k] of Object.entries(st.anyAim)) { const { o } = c.bfRef(k); c.G(seat).pilot.chooseAnyTarget = () => ({ obj: o }); } },
   pt: (c, st) => { const out = []; let ok = true; for (const [k, w] of Object.entries(st.pt)) { const { g, o } = c.bfRef(k); const ch = o && (o.home || g).chars(o); const v = ch ? ch.power + '/' + ch.toughness : 'gone'; out.push(v); if (v !== w) ok = false; } return { ok, det: out }; },
   dmg: (c, st) => { const out = []; let ok = true; for (const [k, w] of Object.entries(st.dmg)) { const { o } = c.bfRef(k); const v = o ? o.damage || 0 : 'gone'; out.push(v); if (v !== w) ok = false; } return { ok, det: out }; },

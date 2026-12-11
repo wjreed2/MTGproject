@@ -261,6 +261,42 @@
      }
     }
    ]
+  },
+  {
+   "card": "Hour of Eternity",
+   "variation": "X = 2: two creature cards exiled, a token copy for each card exiled this way (4/4 Zombies, 3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Craw Wurm",
+      "me:Savannah Lions",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Hour of Eternity",
+     "x": 2,
+     "aims": [
+      "me:Craw Wurm",
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "count": {
+      "me:exile": 2,
+      "op:exile": 0
+     }
+    },
+    {
+     "run": "tokCount",
+     "tokCount": {
+      "me": 2,
+      "op": 0,
+      "op2": 0
+     }
+    }
+   ]
   }
  ]
 }
