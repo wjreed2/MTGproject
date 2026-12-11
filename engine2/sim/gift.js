@@ -71,7 +71,8 @@ function audit(def) {
   if (!def.gift && !def.giftUnread) return [];
   const out = def.giftUnread ? [def.giftUnread] : [];
   const name = def.frontName || def.name;
-  if (!VERIFIED.has(name)) out.push('Gift (702.174): not yet verified by a kernel scenario');
+  // K4: keyword:gift is verified by its part table (scripts/sim-part-keyword-k4-test.js); an unread gift line is read/keyword.js's
+  void name;
   return out;
 }
 

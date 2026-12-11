@@ -120,7 +120,7 @@ function classify(e, rd, w, at, def, a) {
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part
   { const kw = /^(flashback|retrace|mayhem|escape|jump-start|disturb|harmonize|embalm|eternalize|unearth|encore|plot|foretell|madness|warp|sneak|blitz|aftermath|freerunning)\b/.exec(w);
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
-  if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; return; }
+  if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }

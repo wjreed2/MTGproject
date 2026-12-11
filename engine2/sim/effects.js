@@ -662,6 +662,7 @@ function announce(g, list, ctx) {
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
         { const dk = e.op === 'draw' && e.rd ? (e.rd.diff && e.rd.diff.tgt ? e.rd.diff : e.rd.chooserPick || null) : null;
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
+        if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
@@ -3295,7 +3296,7 @@ const OPS = {
       return true;
     }
     if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
-    if (rd.form === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
+    if (rd.form === 'prepared') return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
     const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
@@ -4097,6 +4098,7 @@ const OPS = {
   },
   // P24: what is given, to what and for how long is read once (read/grant_ability.js); this reads `rd` only.
   grant_ability(g, e, ctx) {
+    if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "it becomes prepared" (read/keyword.js SPECIAL.prepared)
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
@@ -4740,6 +4742,7 @@ const OPS = {
   // "Copy that spell": a copy goes on the stack above the original (copyStackSpell). P21: every wording decision is
   // read/copy_spell.js's (e.rd); this reads fields only.
   copy_spell(g, e, ctx) {
+    if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "this creature becomes prepared" filed as its reminder (read/keyword.js SPECIAL.prepared)
     const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
     // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter): the
@@ -5925,8 +5928,44 @@ function rollPlanar(g, n, ctx) {
   return true;
 }
 
+/**
+ * K4: earthbend as read/earthbend.js marked it (e.rdEb { n, x }), 701.66a: "target land you control" is chosen as the ability
+ * goes on the stack (the announce walk: chosen(); the person is asked, pilot.chooseEarthbendLand), and on resolution that
+ * land, if still a legal target, becomes a 0/0 land creature with haste with N +1/+1 counters (N: the number, or X read by
+ * read/amount.js now); when it dies or is exiled it returns tapped under its earthbender's control (Game#move, a trigger).
+ * "That land" after it is ctx.last.
+ */
+function earthbendTarget(g, e, ctx) {
+  const rd = e.rdEb;
+  return chosen(g, e, ctx, () => {
+    const own = g.bf.filter(o => o.zone === 'battlefield' && o.def.isLand);
+    if (!own.length) return [];
+    const p = g.pilot.chooseEarthbendLand ? g.pilot.chooseEarthbendLand(g, own, ctx.src, rd.n != null ? rd.n : 'X') : own[0];
+    return p ? [p] : [];
+  });
+}
+function earthbendRead(g, e, ctx) {
+  const rd = e.rdEb;
+  const land = (earthbendTarget(g, e, ctx) || []).find(o => o && o.zone === 'battlefield' && g.bf.includes(o));
+  if (ctx.announcing) return false;
+  const n = rd.n != null ? rd.n : Math.max(0, F.quantity(g, { kind: 'variable', formula: rd.x }, ctx, 0) || 0);
+  if (!land) { g.note('    earthbend: no legal target land'); return false; }
+  land.earthbent = g; land.earthbentMoves = land.moves || 0;
+  if (n > 0) g.addCounter(land, '+1/+1', n);
+  g.dirty();
+  g.note(`    earthbend ${n}: ${land.def.name} is a ${g.chars(land).power}/${g.chars(land).toughness} land creature with haste`);
+  ctx.last = [land];
+  g.bend('earth');
+  return true;
+}
+/** 722.3a: this permanent becomes prepared: only one with a prepare spell, on the battlefield, not prepared already (K4). */
+function prepareSelf(g, ctx) {
+  const o = ctx.src;
+  if (ctx.announcing || !o || o.zone !== 'battlefield' || !o.def.prepDef || o.prepared) return false;
+  o.prepared = true; g.note(`    ${o.def.name} becomes prepared`); g.dirty(); return true;
+}
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;
-/** Earthbend N: a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters; it returns tapped when it dies or is exiled. */
+/** Earthbend N (a wording read/earthbend.js leaves unread): a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters. */
 function earthbend(g, n, ctx) {
   if (ctx.announcing) return false;
   const lands = g.bf.filter(o => o.def.isLand && !o.def.isCreature);
@@ -9298,6 +9337,7 @@ function runList0(g, list, ctx) {
       ctx.prevDid = true; any = true; continue;
     }
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
+    if (e.rdEb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbendRead(g, e, ctx); ctx.prevDid = d0; any = any || d0; continue; }   // K4
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."
@@ -9461,20 +9501,24 @@ function runList0(g, list, ctx) {
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
     { const dm = (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd)
-        || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd);   // "Discover 4." filed as a search (read/search_library.js)
+        || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd)   // "Discover 4." filed as a search (read/search_library.js)
+        || (e.op === 'exile' && e.rd && e.rd.by === 'discover' && e.rd.runs && e.rd);   // K4: the three steps spelled out (read/exile.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;
-        if (n == null && /that creature'?s toughness/i.test((e.n && e.n.formula) || '') && ctx.evt && ctx.evt.obj) n = g.chars(ctx.evt.obj).toughness;
+        if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;
         while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
-        for (const c of seen) if (c.zone === 'exile') g.move(c, 'library', { bottom: true });
         if (hit) {
           const info = (g.pilot.mayCast ? g.pilot.mayCast(g, hit, 'free') : g.pilot.priority(g, hit) > 0) ? g.castable(hit, 'free') : null;
           g.note(`    discover ${n}: ${hit.def.name}`);
           if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
         }
+        // 701.57a: then the rest go to the bottom in a random order
+        const rest = seen.filter(c => c.zone === 'exile');
+        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+        for (const c of rest) g.move(c, 'library', { bottom: true });
         ctx.prevDid = !!hit; any = any || !!hit; continue;
       } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).

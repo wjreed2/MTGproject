@@ -1882,7 +1882,7 @@ function makePilot(options) {
     saddle(g) {
       if (!g.saddle) return;
       for (const m of g.bf.filter(o => g.saddleOf(o) && !o.tapped && canAttack(g, o) && !g.isSaddled(o))) {
-        const wants = m.def.triggers.some(r => /\bwhile saddled\b|\bif it'?s saddled\b/i.test(String(r.a.text || ''))) || (m.def.statics || []).some(r => /\bsaddled\b/i.test(String((r.a && r.a.text) || '')));
+        const rk = require('./read/keyword').kw(m.def, 'saddle'), wants = !!(rk && rk.wants);   // K4: read/keyword.js
         if (!wants) continue;
         const idle = g.bf.filter(o => o !== m && g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.crewPower(b) - g.crewPower(a));
         const riders = []; let sum = 0;
@@ -2032,6 +2032,11 @@ function makePilot(options) {
       return 0;
     },
     /** Awaken's land: one that is not already a creature, a basic first; untapped in the first main phase (haste: it can attack now). */
+    /** K4: earthbend's target land (701.66a): one already earthbent first (it grows), else a tapped one, else a basic. */
+    chooseEarthbendLand(g, cands) {
+      const basic = o => (o.def.supertypes && o.def.supertypes.has('basic') ? 1 : 0);
+      return cands.slice().sort((a, b) => (b.earthbent ? 1 : 0) - (a.earthbent ? 1 : 0) || (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || basic(b) - basic(a))[0] || null;
+    },
     chooseAwakenLand(g, cands) {
       const basic = o => (o.def.supertypes.has('basic') ? 2 : 0) + (o.def.activated.length ? 0 : 1);
       const ready = o => (g.phase === 'main1' && !o.tapped ? 1 : 0);
