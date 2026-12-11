@@ -85,7 +85,10 @@ function costPart(p, selfName) {
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();
   let m;
   if (!s) return { k: 'none' };
-  if (s === 'craft') return { k: 'none' };                           // k7d.js's craft record (rec.craft pays it)
+  if (s === 'craft') return { k: 'none' };
+  // T10: the keyword actions as a cost (engine2/sim/kwaction.js): "Forage" (701.61a), "Collect evidence N" (701.59a)
+  if (s === 'forage') return { k: 'kwact', act: 'forage' };
+  if ((m = /^collect evidence (\d+)$/.exec(s))) return { k: 'kwact', act: 'evidence', n: +m[1] };                           // k7d.js's craft record (rec.craft pays it)
   if (/^(exhaust|exhaust \(activate only once\))$/.test(s)) return { k: 'exhaust' };
   // (K8b: the data also writes it "Waterbend {N}" beside mana {N}, or with its reminder; the mana part carries the N)
   if (/^waterbend(?: \{\d+\}|: you can tap your artifacts and creatures to help; each one pays for \{1\})?$/.test(s)) return { k: 'waterbend' };

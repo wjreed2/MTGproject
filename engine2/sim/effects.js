@@ -377,6 +377,8 @@ const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "o
 const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
 const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 /** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
+/** T10: is a 'kwact' choice followed by "When you do" (a reflexive trigger)? The data sometimes keeps only "you may forage". */
+const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
 const reflexPayOf = e => RB.reflexPayEff(e);
@@ -636,6 +638,7 @@ function announce(g, list, ctx) {
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         // "When you do, …": a reflexive trigger (603.12), its targets chosen when it goes on the stack (runList queues it)
         if (e.op === 'branch' && e.sub && e.condition && RB.isReflexive(e.condition)) continue;
+        if (e.op === 'branch' && e.sub && e.condition && (RB.read(e.condition) || {}).k === 'kwact' && kwactWhen(RB.read(e.condition), ctx)) continue;   // T10: its reflexive trigger chooses later
         // RF3: the same when "When you do" is the condition of an effect itself (Gastal Blockbuster, Mount Velus Manticore):
         // it and the rest of the ability are the reflexive trigger, chosen for later (runList queues them, reflexLeaf)
         if (reflexLeaf(e)) break;
@@ -8844,6 +8847,20 @@ function runList0(g, list, ctx) {
         if (!did) { ctx.prevDid = false; continue; }
         const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
         g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub.slice(1), carry: carryOf(ctx), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
+    // T10: "you may forage / collect evidence N. If (When) you do, …" (read/branch.js rd.k 'kwact'): asked, performed
+    // (engine2/sim/kwaction.js), then the rest: at once ("if you do") or as a reflexive trigger ("when you do", 603.12)
+    { const ka = !ctx.announcing && e.op === 'branch' && e.sub && e.sub.length && e.condition ? RB.read(e.condition) : null;
+      if (ka && ka.k === 'kwact') {
+        const KA = require('./kwaction');
+        const yes = KA.can(g, ka) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        const did = yes && KA.perform(g, ka, ctx.src);
+        if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
+        if (kwactWhen(ka, ctx)) {
+          const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+          g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub, carry: carryOf(ctx), evt: ctx.evt });
+        } else runList(g, e.sub, ctx);
         ctx.prevDid = true; any = true; continue;
       } }
     if ((reflexLeaf(e) || (e.op === 'branch' && e.sub && e.sub.length && reflexPayOf(e))) && !ctx.announcing && list.indexOf(e) >= 0) {

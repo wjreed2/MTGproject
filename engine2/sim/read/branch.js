@@ -55,6 +55,9 @@ const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z
 
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
+  // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
+  // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
+  [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   [/^(?:you may|may )|^may$/, () => ({ k: 'may' })],
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it

@@ -40,7 +40,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'canact') return x => {
     const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'not on the battlefield' };
     for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
-    const can = !!g.activatable(o, o.def.activated[0]); g.you.pool.length = 0;
+    const can = !!g.activatable(o, o.def.activated[+d || 0]); g.you.pool.length = 0;   // (T10: ':<k>' the k-th ability)
     return { ok: c === 'yes' ? can : !can, det: can };
   };
   if (kind === 'manaok') return x => { const { g, o } = x.bfRef(a + ':' + b); const can = !!o && !o.tapped && (g.sources ? g.sources().some(s => s.obj === o || s === o || s.o === o) : true); return { ok: c === 'yes' ? can : !can, det: can }; };
@@ -89,6 +89,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'nocond') return () => { const p = require('./playtest-card-lock').partsOf(defOf(a)); return { ok: !p.has('words:condition') && !p.has('words:branch'), det: [...p].filter(x => /words/.test(x)).join(', ') }; };
   if (kind === 'handmax') return x => { const n = x.G(a).you.hand.length; return { ok: n >= 1 && n <= +b, det: n }; };   // expect "handmax:<seat>:<n>" (1..n)
   if (kind === 'handn') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };   // expect "handn:<seat>:<n>"
+  // run "manapay:<seat>:<Card>:<k>"  pay the cost of its k-th mana ability beyond {T} (Game#manaExtra; T10: '{T}, Forage: Add …')
+  if (kind === 'manapay') return x => { const { g, o } = x.bfRef(a + ':' + b); const pay = o && g.manaExtra(o, null, o.def.manaAbilities[+c || 0]); if (typeof pay === 'function') pay(); x.settle(); };
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
   return undefined;
 } });

@@ -4144,6 +4144,7 @@ class Game {
       // "{T}, Mill a card: Add {C}" (Millikin): while the library is deep enough.
       if (p.k === 'mill') { if (this.you.library.length < 15) return false; pays.push(() => { for (const c of this.you.library.slice(0, p.n)) this.move(c, 'graveyard'); }); continue; }
       if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; }); continue; }
+      if (p.k === 'kwact') { const KA = require('./kwaction'); if (!KA.can(this, p)) return false; pays.push(() => { KA.perform(this, p, obj); }); continue; }   // T10: '{T}, Forage: Add …' (Thornvault Forager)
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -6337,6 +6338,7 @@ class Game {
         break;
       }
       // (P11c) "Exile the top [creature] card of your graveyard": the card put there last (of that kind); none, no activation
+      case 'kwact': if (!require('./kwaction').can(this, p)) return null; X({ kwact: p }); break;   // T10: forage / collect evidence N as a cost
       case 'gy_top': { const top = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).pop(); if (!top) return null; X({ exileCard: top }); break; }
       case 'exile_top': if (this.you.library.length < p.n) return null; X({ exileTop: p.n }); break;
       case 'mill': if (this.you.library.length < p.n) return null; X({ mill: p.n }); break;
@@ -6612,6 +6614,7 @@ class Game {
     if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted`); }
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
+    if (ex && ex.kwact && !require('./kwaction').perform(this, ex.kwact, obj)) this.skip(obj.def.name, 'cost not paid: ' + (ex.kwact.act === 'forage' ? 'forage' : 'collect evidence ' + ex.kwact.n));   // T10
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)

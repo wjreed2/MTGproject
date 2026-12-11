@@ -1920,7 +1920,39 @@ SPECIAL.companion = (def, lines) => {
   return { unread: lines.find(x => /\bcompanion\b/i.test(x)) || '(no printed line)' };
 };
 DONE.push('companion');
-DONE.push('gravestorm');   // T10 (702.69a, plain): Game#cast queues the trigger; the data's own 'Gravestorm (…)' cast trigger is dropped (cards.js)
+DONE.push('gravestorm');
+// T10 forage (701.61a) / collect evidence N (701.59a): keyword actions, done by engine2/sim/kwaction.js. Each printed line that
+// names one is read only in a form the engine performs: a cost before ':' of an activated or mana ability (read/activated.js
+// costPart 'kwact'), "you may <action>. If / When you do, …" whose data branch read/branch.js reads as 'kwact', or a ward cost
+// (ward.js). Any other line (an additional or alternative cost, "if evidence was collected", "whenever you forage", a lone
+// "you may forage.", "exile it and collect evidence") is unread: words:keyword:<name>; play goes on as before (KEEP_PLAY_KW).
+function kwActLines(name) {
+  const word = name === 'forage' ? 'forage' : 'collect evidence';
+  const act = name === 'forage' ? 'forage' : 'evidence';
+  return (def, lines) => {
+    const named = lines.filter(l => new RegExp('\\b' + word + '\\b|\\bevidence was collected\\b|\\byou forage\\b', 'i').test(l));
+    if (!named.length) return def.kwStub || !lines.length ? { param: null, restriction: null, cost: null, n: 1 } : { unread: '(no printed line)' };
+    let RB = null;
+    const branches = [];
+    const walk = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'branch' && e.condition) branches.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+    for (const z of ['triggers', 'activated', 'statics']) for (const r of def[z] || []) walk(r.a && r.a.effects);
+    for (const l of named) {
+      const t = l.trim().toLowerCase().replace(/[—–]/g, '—');
+      const head = t.split(':')[0];
+      if (t.includes(':') && new RegExp('^(?:[^:—"]*,\\s*)?' + word + '(?: \\d+)?(?:,[^:]*)?$').test(head) && !/\bas an additional cost\b|\brather than\b/.test(head)) continue;   // a cost
+      if (name === 'collect evidence' && /^ward\s*—\s*collect evidence \d+\.?$/.test(t)) continue;   // ward.js pays it
+      const m = new RegExp('\\byou may (' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);
+      if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
+        RB = RB || require('./branch');
+        if (branches.some(e => { const rd = RB.read(e.condition); return rd && rd.k === 'kwact' && rd.act === act && (act === 'forage' || rd.n === +m[2]); })) continue;
+      }
+      return { unread: l.slice(0, 120) };
+    }
+    return { param: null, restriction: null, cost: null, n: 1 };
+  };
+}
+SPECIAL.forage = kwActLines('forage'); SPECIAL['collect evidence'] = kwActLines('collect evidence');
+DONE.push('forage', 'collect evidence');   // T10 (702.69a, plain): Game#cast queues the trigger; the data's own 'Gravestorm (…)' cast trigger is dropped (cards.js)
 const isTheDoctor = d => !!(d && d.isLegendary && d.types && d.types.has('creature') && (d.subLc || []).length === 2 && d.subLc.includes('time lord') && d.subLc.includes('doctor'));
 /** Two commanders by partner (702.124c / 702.124h-i): both "Partner", or both the same "Partner—[text]"; or a "Doctor's
  * companion" and the Doctor (702.124m). */
@@ -2012,7 +2044,7 @@ SPECIAL.prototype = (def, lines) => {
 DONE.push('bestow', 'prototype', 'emerge', 'evoke');
 /** P51: keywords whose unread payment keeps its old play (cards.js keywordTriggers): the unread wording only keeps the card
  * out of verified (the lock's words:keyword:<name>), it is not a new gap in play (P32's rule for unread cost lines). */
-module.exports.KEEP_PLAY_KW = new Set(['echo', 'cumulative upkeep', 'bestow', 'emerge', 'evoke', 'prototype']);   // the last four: their cost line is read/cost.js's (words:cost:alternative)
+module.exports.KEEP_PLAY_KW = new Set(['forage', 'collect evidence', 'echo', 'cumulative upkeep', 'bestow', 'emerge', 'evoke', 'prototype']);   // the last four: their cost line is read/cost.js's (words:cost:alternative)
 /** P51: the reading of keyword `name` alone, for code that runs before the card is fully built (cards.js finishDef): it
  * does not parse (and so fix) the card's other keywords early. */
 function kw1(def, name) {

@@ -380,6 +380,12 @@ function makeHumanPilot(D) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from a graveyard`, cands, min: n, max: n, dflt });
     },
+    /** T10 forage (701.61a): exile three cards from your graveyard or sacrifice a Food (both possible). */
+    chooseForage(g, foods, src) {
+      const d = ai.chooseForage(g, foods, src);
+      const i = D.pickOne({ what: 'forage', card: src, text: `${src ? src.def.name + ': ' : ''}forage how?`, options: ['Exile three cards from your graveyard', 'Sacrifice a Food'], dflt: d === 'food' ? 1 : 0 });
+      return i === 1 ? 'food' : 'exile';
+    },
     chooseExileFromGraveyard(g, cands, n) {
       if (!cands.length || n <= 0) return [];
       if (forced(cands, n)) return cands.slice(0, n);
