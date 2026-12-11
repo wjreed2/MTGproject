@@ -348,7 +348,35 @@ function readWith(a, line, selfName) {
   if (c.remove_counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
-    if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null }); }
+    if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
+    // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;
+    // "a Swamp and a Forest": Jarad; "this creature and another green creature": Magus of the Order; "a red creature, a green
+    // creature, and a white creature": Behemoth's Herald): one sac_n part per piece, each paid with a different permanent
+    // (602.2b, 118.3); the data's single sacrifice is replaced (rd.sacN). Words of a piece no filter reads: unread.
+    else if (c.sacrifice && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) {
+      // (the printed cost before ':', the card's own name read as "this permanent": the data's sacrifice text may hold only
+      // part of it, "three" (Teysa, Orzhov Scion), or nothing, "Sacrifice three Foods" (Peregrin Took))
+      let head = String(line || a.text || '').split(/:\s/)[0].replace(/\([^)]*\)/g, '').toLowerCase();
+      if (nm) for (const x of [nm, first]) if (x && head.includes(x)) head = head.split(x).join('this permanent');
+      const sm = /\bsacrifice ((?:(?!,\s*(?:pay|tap|untap|exile|discard|remove|return|put|mill|reveal|\{)).)+)/.exec(head);
+      const w = sm ? sm[1].replace(/\s*(?:,|and)\s*(?=(?:pay|tap|untap|exile|discard|remove|return|put|mill|reveal)\b).*$/, '').trim().replace(/\.$/, '') : '';
+      const pieces = w.split(/,\s*(?:and\s+)?|\s+and\s+(?!\/)/).map(x => x.trim()).filter(Boolean);
+      const NUMW = { a: 1, an: 1, one: 1, another: 1 };
+      const lead = p => { const m = /^(\w+)\s+(.+)$/.exec(p); if (!m) return null; if (m[1] === 'this') return { self: true }; const n = NUMW[m[1]] || num(m[1]); return n && n !== 'x' ? { n, words: m[1] === 'another' ? 'other ' + m[2] : m[2] } : null; };
+      const ls = pieces.map(lead);
+      const total = ls.reduce((k, l) => k + (l ? (l.self ? 1 : l.n) : 0), 0);
+      if (ls.every(Boolean) && total > 1) {
+        const out = [];
+        for (const l of ls) {
+          if (l.self) { out.push({ k: 'sac_self', paidHere: true }); continue; }
+          const f = /\bnamed\b/.test(l.words) ? null : filterWords(l.words);
+          if (!f || f.kw) { bad.push('sacrifice ' + w); out.length = 0; break; }
+          if (/^other\b/.test(l.words) || ls.some(x => x.self)) f.other = true;   // "other": not this permanent
+          out.push({ k: 'sac_n', n: l.n, f });
+        }
+        rd.parts.push(...out);
+      }
+    } }
   const text = String(a.text || '');
   rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');

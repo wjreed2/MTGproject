@@ -84,7 +84,8 @@ console.log('card lock');
   // D15 (DET5): an amount whose reader throws on the records the step before writes (Hellhole Rats) -> words:<op> 'throws'
   { const hr = first => ({ name: 'Hr', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'triggered', text: 'x', trigger: { event: 'etb' }, effects: [first, { op: 'damage', n: { kind: 'variable', formula: "that card's mana value" }, target: { who: 'target_player' } }] }], triggers: [], statics: [] });
     const tg = d => L.useGaps(d).filter(u => /^throws/.test(u.reason));
-    check('D15: "deals damage equal to that card\'s mana value" after a discard throws -> words:damage (Hellhole Rats)', tg(hr({ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player', n_targets: 1 } })).some(u => u.part === 'words:damage'), L.useGaps(hr({ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' } })));
+    // (FIX5 fixed filter.js's reading of ctx.discarded: the catalogue has no amount left that throws; the shape is checked clean)
+    check('D15: "deals damage equal to that card\'s mana value" after a discard no longer throws (Hellhole Rats, FIX5)', !tg(hr({ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player', n_targets: 1 } })).length, L.useGaps(hr({ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' } })));
     check('D15: …the same amount after a draw (no ctx.discarded) is not', !tg(hr({ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } })).length); }
   // D1e (DET5): a spell's effects (kind 'static' on a non-permanent) and "unless" conditions effects.js run asks F.condition
   { const sp = cond => ({ name: 'Sp', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text: 'x', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: cond } }] }] });
@@ -99,13 +100,17 @@ console.log('card lock');
   // D16 (DET5): a target the engine takes outside the target's own filter (Animal Sanctuary's subtype list) -> words:target
   { const as = sub => ({ name: 'As', isPermanent: true, types: new Set(['land']), keywords: new Map(), abilities: [{ kind: 'activated', text: '{2}, {T}: Put a +1/+1 counter on target ' + sub + '.', cost: { mana: '{2}', tap: true }, effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: '+1/+1', target: { who: 'any', object: { sub: [sub] }, n_targets: 1 } }] }], triggers: [], statics: [] });
     const tg = d => L.useGaps(d).filter(u => u.part === 'words:target');
-    check('D16: "+1/+1 counter on target Goat" taking a Bear is words:target (Animal Sanctuary)', tg(as('Goat')).length > 0, L.useGaps(as('Goat')));
+    // (FIX5: effects.js ownTargets filters the person's own permanents too: Animal Sanctuary is no longer flagged)
+    check('D16: "+1/+1 counter on target Goat" no longer takes a Bear (Animal Sanctuary, FIX5)', !tg(as('Goat')).length, L.useGaps(as('Goat')));
+    const tp = { name: 'Tp', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'activated', text: '{T}, Pay 2 life: Remove a counter from target nonland permanent.', cost: { tap: true, life: 2 }, effects: [{ op: 'remove_counter', n: { kind: 'fixed', value: 1 }, target: { who: 'any', object: { types: ['permanent'], text: 'nonland' }, n_targets: 1 }, text: 'Remove a counter from target nonland permanent.' }] }], triggers: [], statics: [] };
+    check('D16: "remove a counter from target nonland permanent" taking a Forest is words:target (Thrull Parasite, still open)', tg(tp).length > 0, L.useGaps(tp));
     const gg = { name: 'Gg', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text: 'Target creature gets +3/+3 until end of turn.', effects: [{ op: 'pump', n: { kind: 'fixed', value: 3 }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, duration: 'eot' }] }] };
     check('D16: …"target creature gets +3/+3" is not', !tg(gg).length, L.useGaps(gg)); }
   // D17 (DET5): a sacrifice cost naming two permanents read as one (Jarad, Golgari Lich Lord) -> words:cost
   { const jr = (text, sac) => ({ name: 'Jr', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'activated', text, cost: { sacrifice: sac }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }], triggers: [], statics: [] });
     const cg = d => L.useGaps(d).filter(u => u.part === 'words:cost');
-    check('D17: "Sacrifice a Swamp and a Forest" read as one Swamp is words:cost (Jarad)', cg(jr('Sacrifice a Swamp and a Forest: Draw a card.', { sub: ['Swamp'], text: 'a Swamp and a Forest' })).length === 1, L.useGaps(jr('Sacrifice a Swamp and a Forest: Draw a card.', { sub: ['Swamp'], text: 'a Swamp and a Forest' })));
+    // (FIX5: read/activated.js reads each piece as its own sac_n: the cost is read whole, or unread: no catalogue card is left)
+    check('D17: "Sacrifice a Swamp and a Forest" is read as two (Jarad, FIX5): not words:cost', !cg(jr('Sacrifice a Swamp and a Forest: Draw a card.', { sub: ['Swamp'], text: 'a Swamp and a Forest' })).length, L.useGaps(jr('Sacrifice a Swamp and a Forest: Draw a card.', { sub: ['Swamp'], text: 'a Swamp and a Forest' })));
     check('D17: …"Sacrifice a creature" is not', !cg(jr('Sacrifice a creature: Draw a card.', { types: ['creature'] })).length); }
   // D1c-b (DET4): a "this way" condition no step record answers (Come Back Wrong), or one the step before does not record
   { const sp = (op, cond) => ({ name: 'Cb', isPermanent: false, types: new Set(['sorcery']), keywords: new Map(), abilities: [{ kind: 'static', text: 'x', effects: [{ op, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, n: { kind: 'fixed', value: 1 } }, { op: 'branch', condition: { text: cond }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }] }] });
@@ -600,6 +605,20 @@ async function poolTests() {
   const plain = { name: 'Test Fury', keywords: new Map([['double', null]]), text: plainA.text, abilities: [plainA], activated: [{ a: plainA }] };
   check('mana doubling (no reader) is words:keyword:double', L.partsOf(odd).has('words:keyword:double') && L.partsOf(odd).has('keyword:double'), [...L.partsOf(odd)]);
   check('a pump that doubles power is plain keyword:double', !L.partsOf(plain).has('words:keyword:double') && L.partsOf(plain).has('keyword:double'), [...L.partsOf(plain)]);
+}
+{
+  console.log('K2: entwine / splice / overload / escape / disturb / dash / encore / embalm / blitz: an unread cost line gives words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const mk = (name, k, line) => ({ name, keywords: new Map([[k, null]]), text: line, abilities: [], statics: [] });
+  const CASES = [['escape', 'Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.', 'Escape—{3}{B}{B}, Exile four other cards from your graveyard.'],
+    ['overload', 'Overload {X}{X}{R}{R}', 'Overload {6}{U}'], ['blitz', 'Blitz—{2}{R}, Exile a creature card from your graveyard.', 'Blitz—{2}{B}{B}, Pay 2 life.'],
+    ['entwine', 'Entwine {X}', 'Entwine—Sacrifice two lands.'], ['splice', 'Splice onto Arcane—Discard two cards and pay {X}.', 'Splice onto Arcane {1}{R}'],
+    ['dash', 'Dash {X}{R}', 'Dash {1}{R}'], ['disturb', 'Disturb {X}', 'Disturb {1}{W}'], ['encore', 'Encore—{X}, Exile a creature card.', 'Encore {5}{R}'], ['embalm', 'Embalm—{1}, Exile a creature card from your graveyard.', 'Embalm {W}']];
+  for (const [k, oddLine, plainLine] of CASES) {
+    const o = mk('Test Odd ' + k, k, oddLine), p = mk('Test Plain ' + k, k, plainLine);
+    check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
+    check(`${k}: a read one is plain keyword:${k}`, !L.partsOf(p).has('words:keyword:' + k) && L.partsOf(p).has('keyword:' + k), [...L.partsOf(p)]);
+  }
 }
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);

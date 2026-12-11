@@ -80,6 +80,11 @@ function runRow(r) {
   if (r.how === 'xblk') return xblkRow(r, tag);
   if (r.how === 'walk') return walkRow(r, tag);
   if (r.how === 'deck') return deckRow(r, tag);
+  if (r.how === 'enter') return enterRow(r, tag);
+  if (r.how === 'legend') return legendRow(r, tag);
+  if (r.how === 'nowin') return nowinRow(r, tag);
+  if (r.how === 'ctr') return ctrRow(r, tag);
+  if (r.how === 'hex') return hexRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -686,6 +691,101 @@ function deckRow(r, tag) {
   check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|commander|deck/.test(x))), [...g.skips]);
 }
 
+// P54k: "<cards> in graveyards [and libraries] can't enter the battlefield" (lock no_enter, Table#enterBanWhy, Game#move): every
+// seat of four, from each zone the words name (refused, the card stays, the reason carries the card's words) and from a zone they
+// don't (enters); and once the lock leaves, the same card enters. r.victim: the card tried; r.zones {zone: true (barred) | false}.
+function enterRow(r, tag) {
+  const t = scene([r.card, r.victim, 'Zombify'], 4), [g] = t.games;
+  put(g, r.card); t.epoch = (t.epoch || 0) + 1;
+  for (const [i, x] of t.games.entries()) for (const [z, barred] of Object.entries(r.zones)) {
+    const o = x.you.library.find(c => same(c, r.victim)); if (z !== 'library') { x.move(o, z); x.flush(); }
+    const why = t.enterBanWhy(x, o, z), ok = x.move(o, 'battlefield'); x.flush();
+    check(`${tag}seat ${i}: ${r.victim} from ${z} ${barred ? "can't enter" : 'enters'}`, barred ? ok === false && o.zone === z : o.zone === 'battlefield', o.zone);
+    if (barred) check(`${tag}seat ${i}: the reason is the card's words`, !!why && why.includes(r.card) && why.includes(r.words), why);
+  }
+  // the AI's reanimation spell resolves and does nothing while the lock is there (seat 1 casts Zombify on its own creature card)
+  if (r.zombify) {
+    const h = t.games[1]; t.active = h; h.phase = 'main1';
+    const v = h.you.library.find(c => same(c, r.victim)); h.move(v, 'graveyard'); h.flush(); lands(h, 4, 'Swamp');
+    const z = h.you.library.find(c => same(c, 'Zombify')); h.move(z, 'hand'); h.flush();
+    const info = h.castable(z, 'hand'); check(`${tag}AI can cast Zombify`, !!info); if (info) { h.cast(z, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+    check(`${tag}Zombify's creature stays in the graveyard (${r.zombify})`, v.zone === r.zombify, v.zone);
+  }
+  // false: the lock gone, the same move succeeds
+  const lock = g.bf.find(o => same(o, r.card)); g.move(lock, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1;
+  const z0 = Object.keys(r.zones).find(z => r.zones[z]); if (!z0) return;
+  const o = g.you[z0].find(c => same(c, r.victim)) || g.you.library.find(c => same(c, r.victim));
+  if (o.zone !== z0) { g.move(o, z0); g.flush(); }
+  check(`${tag}false: with ${r.card} gone, ${r.victim} enters from the ${z0}`, g.move(o, 'battlefield') !== false && o.zone === 'battlefield', o.zone);
+}
+// P54k: 'The "legend rule" doesn't apply [to <x> you control]' (rdr.noLegendRule, Game#sba, 704.5j). r.copies: the legendary
+// card put twice on seat r.seat (r.token: both tokens); r.keeps: how many stay after state-based actions.
+function legendRow(r, tag) {
+  const t = scene([r.card, r.legend], 4), [g] = t.games;
+  put(g, r.card); const x = t.games[r.seat || 0];
+  const two = [0, 1].map(() => { const o = put(x, r.legend); if (r.token) o.isToken = true; return o; });
+  for (const y of t.games) { y.dirty(); y.sba(); }
+  const n = two.filter(o => o.zone === 'battlefield').length;
+  check(`${tag}seat ${r.seat || 0}: ${r.keeps} of two ${r.token ? 'token ' : ''}${r.legend} stay${r.keeps === 2 ? ' (legend rule does not apply)' : ' (legend rule)'}`, n === r.keeps, n);
+}
+// P54k: "<who> can't win the game [this turn]" filed as a restriction beside its cant_lose effect (read by read/cant_lose.js,
+// Table#cantWin): on seat 0 of four, which seats can't win (r.bound), and a spell's "this turn" over when the turn changes.
+function nowinRow(r, tag) {
+  const t = scene([r.card], 4), [g] = t.games;
+  if (r.life != null) g.you.life = r.life;
+  const o = r.src === 'static' ? put(g, r.card) : (() => { lands(g, 3, 'Plains'); const c = inHand(g, r.card), info = g.castable(c, 'hand'); check(`${tag}castable`, !!info); if (info) { g.cast(c, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); } return c; })();
+  const rd = (o.def.abilities || []).flatMap(a => a.effects || []).find(e => e.op === 'restriction' && /win the game/i.test(e.text || ''));
+  check(`${tag}the restriction is read (by cant_lose)`, rd && rd.rd && !rd.rd.unread && rd.rd.by === 'cant_lose', rd && rd.rd);
+  const bound = t.games.map((x, i) => t.cantWin(x) ? i : -1).filter(i => i >= 0);
+  check(`${tag}seats ${r.bound.join(',') || 'none'} of four can't win`, JSON.stringify(bound) === JSON.stringify(r.bound), bound);
+  if (r.src !== 'static') {
+    const real = t.turnId; t.turnId = () => 'later';
+    try { check(`${tag}"this turn": every seat can win on a later turn`, t.games.every(x => !t.cantWin(x))); } finally { t.turnId = real; }
+  } else { g.move(o, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1; check(`${tag}false: with ${r.card} gone, every seat can win`, t.games.every(x => !t.cantWin(x))); }
+}
+// P54k: counter bans (lock no_counters, Blossombind's Aura; Table#counterBanWhy, Game#putCounters): r.card on seat 0 (an Aura:
+// on seat 0's... r.host seat's r.victim), r.victim on every seat of four, one r.ckind counter put on each by its controller;
+// r.barred: the seats where none lands. Then the card leaves and the counter lands (false).
+function ctrRow(r, tag) {
+  const t = scene([r.card, r.victim], 4), [g] = t.games;
+  const vs = t.games.map(x => put(x, r.victim));
+  if (r.aura) { const au = inHand(g, r.card); g.move(au, 'battlefield', { attachTo: vs[r.aura] }); g.flush(); } else put(g, r.card);
+  for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  const barred = [];
+  vs.forEach((v, i) => { const why = t.counterBanWhy(v, r.ckind); (v.home || t.games[i]).addCounter(v, r.ckind, 1); const n = (v.counters || {})[r.ckind] || 0; if (!n) barred.push(i); if (!n) check(`${tag}seat ${i}: the reason is the card's own words`, !!why && why.includes(r.card), why); });
+  check(`${tag}no ${r.ckind} counter on seats ${r.barred.join(',') || 'none'} of four`, JSON.stringify(barred) === JSON.stringify(r.barred), barred);
+  const src = [].concat(...t.games.map(x => x.bf)).find(o => same(o, r.card)); (src.home || g).move(src, 'graveyard'); for (const x of t.games) x.flush(); t.epoch = (t.epoch || 0) + 1;
+  if (r.barred.length) { const v = vs[r.barred[0]], before = (v.counters || {})[r.ckind] || 0; (v.home || g).addCounter(v, r.ckind, 1); check(`${tag}false: with ${r.card} gone, the counter is put`, ((v.counters || {})[r.ckind] || 0) === before + 1); }
+}
+// P54k: "... can be the targets of spells and abilities [you control] as though they didn't have hexproof" (lock hex_ok,
+// Table#hexOk): r.card on seat 0 (or none), the hexproof creature on seat 1; which seats can target it (the AI's Murder
+// castable with no other creature on the table; the person's legal.targetable), r.can: seat indexes. r.ward: Nowhere to Run's
+// "Ward abilities of those creatures don't trigger" (Kappa Cannoneer: Murder resolves with no ward payment).
+function hexRow(r, tag) {
+  const t = scene([r.card || 'Sol Ring', r.victim, 'Murder'].filter(Boolean), 4), [g, h] = t.games;
+  if (r.card) put(g, r.card);
+  const v = put(h, r.victim); for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  if (r.ward) {
+    lands(g, 3, 'Swamp'); const m = inHand(g, 'Murder'), info = g.castable(m, 'hand'); check(`${tag}Murder castable at ${r.victim}`, !!info);
+    if (info) { g.cast(m, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+    check(`${tag}${r.ward === 'off' ? "ward doesn't trigger: it dies" : 'ward unpaid: it lives'}`, r.ward === 'off' ? v.zone !== 'battlefield' : v.zone === 'battlefield', v.zone);
+    return;
+  }
+  // each seat in its own scene: the AI casts Murder (its pick: effects.js legalTarget) and the hexproof creature dies or not;
+  // the person's legal.targetable says the same
+  const can = [];
+  for (const i of [0, 2, 3]) {
+    const t2 = scene([r.card || 'Sol Ring', r.victim, 'Murder'], 4), x = t2.games[i], h2 = t2.games[1];
+    if (r.card) put(t2.games[0], r.card);
+    const v2 = put(h2, r.victim); for (const y of t2.games) y.dirty(); t2.epoch = (t2.epoch || 0) + 1; t2.active = x; x.phase = 'main1';
+    const person = L.targetable(x, v2);
+    lands(x, 3, 'Swamp'); const m = inHand(x, 'Murder'), info = x.castable(m, 'hand');
+    if (info) { x.cast(m, info); t2.settle && t2.settle(); if (t2.resolveStack) t2.resolveStack(); }
+    const ai = v2.zone !== 'battlefield';
+    check(`${tag}seat ${i}: the AI's Murder ${ai ? 'destroys' : "can't target"} ${r.victim}, the person's seat agrees`, ai === person, { ai, person }); if (ai) can.push(i);
+  }
+  check(`${tag}seats ${r.can.join(',') || 'none'} can target ${r.victim}`, JSON.stringify(can) === JSON.stringify(r.can), can);
+}
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

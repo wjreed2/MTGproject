@@ -1,0 +1,671 @@
+{
+ "part": "keyword:embalm",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Sacred Cat",
+   "text": "Embalm {W}",
+   "variation": "embalm {W} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Sacred Cat:embalm:{W}",
+      "read": "kw:Sacred Cat:embalm:read",
+      "not words:keyword": "part:Sacred Cat:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Sacred Cat"
+     ]
+    },
+    {
+     "run": "gykw:me:Sacred Cat:embalm",
+     "pool": [
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Sacred Cat"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Sacred Cat:1",
+      "white Zombie": "tokcolor:me:Sacred Cat:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angel of Sanctions",
+   "text": "Embalm {5}{W}",
+   "variation": "embalm {5}{W} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Angel of Sanctions:embalm:{5}{W}",
+      "read": "kw:Angel of Sanctions:embalm:read",
+      "not words:keyword": "part:Angel of Sanctions:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Angel of Sanctions"
+     ]
+    },
+    {
+     "run": "gykw:me:Angel of Sanctions:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Angel of Sanctions"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Angel of Sanctions:1",
+      "white Zombie": "tokcolor:me:Angel of Sanctions:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aven Wind Guide",
+   "text": "Embalm {4}{W}{U}",
+   "variation": "embalm {4}{W}{U} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Aven Wind Guide:embalm:{4}{W}{U}",
+      "read": "kw:Aven Wind Guide:embalm:read",
+      "not words:keyword": "part:Aven Wind Guide:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Aven Wind Guide"
+     ]
+    },
+    {
+     "run": "gykw:me:Aven Wind Guide:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "W",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Aven Wind Guide"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Aven Wind Guide:1",
+      "white Zombie": "tokcolor:me:Aven Wind Guide:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anointer Priest",
+   "text": "Embalm {3}{W}",
+   "variation": "embalm {3}{W} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Anointer Priest:embalm:{3}{W}",
+      "read": "kw:Anointer Priest:embalm:read",
+      "not words:keyword": "part:Anointer Priest:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Anointer Priest"
+     ]
+    },
+    {
+     "run": "gykw:me:Anointer Priest:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Anointer Priest"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Anointer Priest:1",
+      "white Zombie": "tokcolor:me:Anointer Priest:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Honored Hydra",
+   "text": "Embalm {3}{G}",
+   "variation": "embalm {3}{G} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Honored Hydra:embalm:{3}{G}",
+      "read": "kw:Honored Hydra:embalm:read",
+      "not words:keyword": "part:Honored Hydra:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Honored Hydra"
+     ]
+    },
+    {
+     "run": "gykw:me:Honored Hydra:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "G"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Honored Hydra"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Honored Hydra:1",
+      "white Zombie": "tokcolor:me:Honored Hydra:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Heart-Piercer Manticore",
+   "text": "Embalm {5}{R}",
+   "variation": "embalm {5}{R} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Heart-Piercer Manticore:embalm:{5}{R}",
+      "read": "kw:Heart-Piercer Manticore:embalm:read",
+      "not words:keyword": "part:Heart-Piercer Manticore:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Heart-Piercer Manticore"
+     ]
+    },
+    {
+     "run": "gykw:me:Heart-Piercer Manticore:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Heart-Piercer Manticore"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Heart-Piercer Manticore:1",
+      "white Zombie": "tokcolor:me:Heart-Piercer Manticore:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Temmet, Vizier of Naktamun",
+   "text": "Embalm {3}{W}{U}",
+   "variation": "embalm {3}{W}{U} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Temmet, Vizier of Naktamun:embalm:{3}{W}{U}",
+      "read": "kw:Temmet, Vizier of Naktamun:embalm:read",
+      "not words:keyword": "part:Temmet, Vizier of Naktamun:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Temmet, Vizier of Naktamun"
+     ]
+    },
+    {
+     "run": "gykw:me:Temmet, Vizier of Naktamun:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "W",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Temmet, Vizier of Naktamun"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Temmet, Vizier of Naktamun:1",
+      "white Zombie": "tokcolor:me:Temmet, Vizier of Naktamun:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glyph Keeper",
+   "text": "Embalm {5}{U}{U}",
+   "variation": "embalm {5}{U}{U} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Glyph Keeper:embalm:{5}{U}{U}",
+      "read": "kw:Glyph Keeper:embalm:read",
+      "not words:keyword": "part:Glyph Keeper:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Glyph Keeper"
+     ]
+    },
+    {
+     "run": "gykw:me:Glyph Keeper:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Glyph Keeper"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Glyph Keeper:1",
+      "white Zombie": "tokcolor:me:Glyph Keeper:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oketra's Attendant",
+   "text": "Embalm {3}{W}{W}",
+   "variation": "embalm {3}{W}{W} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Oketra's Attendant:embalm:{3}{W}{W}",
+      "read": "kw:Oketra's Attendant:embalm:read",
+      "not words:keyword": "part:Oketra's Attendant:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Oketra's Attendant"
+     ]
+    },
+    {
+     "run": "gykw:me:Oketra's Attendant:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "W",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Oketra's Attendant"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Oketra's Attendant:1",
+      "white Zombie": "tokcolor:me:Oketra's Attendant:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Trueheart Duelist",
+   "text": "Embalm {2}{W}",
+   "variation": "embalm {2}{W} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Trueheart Duelist:embalm:{2}{W}",
+      "read": "kw:Trueheart Duelist:embalm:read",
+      "not words:keyword": "part:Trueheart Duelist:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Trueheart Duelist"
+     ]
+    },
+    {
+     "run": "gykw:me:Trueheart Duelist:embalm",
+     "pool": [
+      "C",
+      "C",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Trueheart Duelist"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Trueheart Duelist:1",
+      "white Zombie": "tokcolor:me:Trueheart Duelist:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aven Initiate",
+   "text": "Embalm {6}{U}",
+   "variation": "embalm {6}{U} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Aven Initiate:embalm:{6}{U}",
+      "read": "kw:Aven Initiate:embalm:read",
+      "not words:keyword": "part:Aven Initiate:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Aven Initiate"
+     ]
+    },
+    {
+     "run": "gykw:me:Aven Initiate:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Aven Initiate"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Aven Initiate:1",
+      "white Zombie": "tokcolor:me:Aven Initiate:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unwavering Initiate",
+   "text": "Embalm {4}{W}",
+   "variation": "embalm {4}{W} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Unwavering Initiate:embalm:{4}{W}",
+      "read": "kw:Unwavering Initiate:embalm:read",
+      "not words:keyword": "part:Unwavering Initiate:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Unwavering Initiate"
+     ]
+    },
+    {
+     "run": "gykw:me:Unwavering Initiate:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Unwavering Initiate"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Unwavering Initiate:1",
+      "white Zombie": "tokcolor:me:Unwavering Initiate:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Labyrinth Guardian",
+   "text": "Embalm {3}{U}",
+   "variation": "embalm {3}{U} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Labyrinth Guardian:embalm:{3}{U}",
+      "read": "kw:Labyrinth Guardian:embalm:read",
+      "not words:keyword": "part:Labyrinth Guardian:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Labyrinth Guardian"
+     ]
+    },
+    {
+     "run": "gykw:me:Labyrinth Guardian:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Labyrinth Guardian"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Labyrinth Guardian:1",
+      "white Zombie": "tokcolor:me:Labyrinth Guardian:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tah-Crop Skirmisher",
+   "text": "Embalm {3}{U}",
+   "variation": "embalm {3}{U} (702.128a): from the graveyard (exact mana), exile it: a token copy of it that is white, a Zombie, no mana cost (on the stack, as a sorcery)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Tah-Crop Skirmisher:embalm:{3}{U}",
+      "read": "kw:Tah-Crop Skirmisher:embalm:read",
+      "not words:keyword": "part:Tah-Crop Skirmisher:embalm:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Tah-Crop Skirmisher"
+     ]
+    },
+    {
+     "run": "gykw:me:Tah-Crop Skirmisher:embalm",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Tah-Crop Skirmisher"
+     }
+    },
+    {
+     "expect": {
+      "one token": "tokens:me:Tah-Crop Skirmisher:1",
+      "white Zombie": "tokcolor:me:Tah-Crop Skirmisher:W"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vizier of Many Faces",
+   "variation": "embalm {3}{U}{U} (702.128a): exile it from the graveyard as the cost, the ability resolves (the clone token's enter-as-copy is the clone part's tail: see TAILS)",
+   "text": "Embalm {3}{U}{U}",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Vizier of Many Faces:embalm:{3}{U}{U}",
+      "read": "kw:Vizier of Many Faces:embalm:read"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Vizier of Many Faces"
+     ]
+    },
+    {
+     "run": "gykw:me:Vizier of Many Faces:embalm",
+     "pool": [
+      "U",
+      "U",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Vizier of Many Faces"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sacred Cat",
+   "variation": "embalm on the PERSON'S seat: the legal actions offer it from the graveyard (702.128a)",
+   "text": "Embalm {W}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Sacred Cat"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "gylegal:me:Sacred Cat:embalm:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anointer Priest",
+   "variation": "embalm on the PERSON'S seat: the legal actions offer it from the graveyard (702.128a)",
+   "text": "Embalm {3}{W}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Anointer Priest"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "gylegal:me:Anointer Priest:embalm:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angel of Sanctions",
+   "variation": "embalm on the PERSON'S seat: the legal actions offer it from the graveyard (702.128a)",
+   "text": "Embalm {5}{W}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Angel of Sanctions"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "gylegal:me:Angel of Sanctions:embalm:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sacred Cat",
+   "variation": "embalm needs its cost: with too little mana it is not offered (602.2b)",
+   "text": "Embalm {W}",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Sacred Cat"
+     ]
+    },
+    {
+     "expect": {
+      "not offered with no mana": "nogykw:me:Sacred Cat:embalm"
+     }
+    }
+   ]
+  }
+ ]
+}
