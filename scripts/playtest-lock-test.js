@@ -167,6 +167,11 @@ console.log('reading check');
   check('a read saga chapter: trigger:saga_chapter only', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II') === 'draw,trigger:saga_chapter', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II'));
   check('a chapter with no number adds words:trigger:saga_chapter', st('saga_chapter', 'Whenever the final chapter ability of a Saga you control triggers, draw a card.', 'the final chapter ability of a Saga you control triggers') === 'draw,trigger:saga_chapter,words:trigger:saga_chapter');
   check('"whenever you roll a die" is read', st('gains_ability_word_bonus', 'Whenever you roll a die, draw a card.') === 'draw,trigger:gains_ability_word_bonus');
+  // P53b: corrupted (a condition), enrage / constellation (trigger words): unread lines give words:keyword:<word>
+  const cor = t => L.partsOf({ name: 'Test Apostle', keywords: new Map([['corrupted', null]]), text: t, abilities: [] });
+  check('a read corrupted line is keyword:corrupted only', !cor('Corrupted \u2014 This creature has double strike as long as an opponent has three or more poison counters.').has('words:keyword:corrupted'));
+  check('an unread corrupted line is words:keyword:corrupted', cor('Corrupted \u2014 This creature has double strike as long as they remain exiled.').has('words:keyword:corrupted'));
+  check('an enrage line with no trigger is words:keyword:enrage', L.partsOf({ name: 'Test Raptor', keywords: new Map([['enrage', null]]), text: 'Enrage \u2014 Whenever this creature is dealt damage, draw a card.', abilities: [] }).has('words:keyword:enrage'));
   check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
 }
 {
