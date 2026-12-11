@@ -495,6 +495,13 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
         text: `${obj.def.name}: choose a player` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
     },
+    /** P25c: you choose one of the players tied for a rule (Loxodon Peacekeeper); that player gains control of obj. */
+    chooseTiedPlayer(g, seats, obj) {
+      if (seats.length <= 1) return seats[0] || null;
+      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat), dflt = ai.chooseTiedPlayer(g, seats, obj) || seats[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
+        text: `${obj ? obj.def.name : 'Tie'}: players are tied, choose the one who gains control` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
+    },
     chooseNamedOpp(g, opps, label) {
       if (opps.length <= 1) return opps[0] || null;
       const dflt = ai.chooseNamedOpp(g, opps) || opps[0];

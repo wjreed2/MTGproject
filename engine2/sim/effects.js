@@ -1308,6 +1308,36 @@ function thatSeat(g, e, ctx, rd) {
   if (ctx.evt) return ctx.evt.controller === 'opp' ? null : g;
   return g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null;
 }
+/** P25c (read/gain_control.js give): "that creature's / that source's controller" — the trigger event's object's controller
+ *  (a creature that dealt combat damage to you) or the damage source's controller (damage-events.js sourceCtl), as a Game. */
+function givePlayerOfEvt(g, ctx, rd) {
+  if (!ctx.evt) return null;
+  if (rd.to === 'evt_src_ctl') { const h = ctx.evt.sourceCtl; return h && !h.eliminated ? h : null; }
+  const s = controllerSeat(g, ctx);
+  return s === g ? g : s && !s.dead ? s.game : null;
+}
+const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right']);
+/** P25c: the player a rule picks (read/gain_control.js give, rd.to): the most / lowest life, who controls the most of a kind
+ *  (rd.count), the player to your right (the living seat before yours in turn order: play passes to the left, 101.4).
+ *  A tie: rd.tie 'choose' (the controller chooses among the tied: pilot.chooseTiedPlayer, human twin), else nobody. */
+function givePlayerByRule(g, rd, o) {
+  const T = g.table; if (!T) return null;
+  const live = T.games.filter(h => !h.eliminated);
+  if (rd.to === 'right') {
+    const i = T.games.indexOf(g), n = T.games.length;
+    for (let k = 1; k < n; k++) { const h = T.games[(i - k + n) % n]; if (!h.eliminated) return h; }
+    return null;
+  }
+  const val = h => rd.to === 'most_count'
+    ? h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.count.type ? h.isCreature(x) : F.hasSub(h, x, rd.count.sub))).length
+    : rd.to === 'least_life' ? -h.you.life : h.you.life;
+  const best = Math.max(...live.map(val)), tied = live.filter(h => val(h) === best);
+  if (tied.length === 1) return tied[0];
+  if (rd.tie !== 'choose') { g.note(`    ${o ? o.def.name : 'it'}: players are tied, nobody gains control`); return null; }
+  const seats = tied.map(h => seatOfGame(g, h)).filter(Boolean);
+  const pick = g.pilot.chooseTiedPlayer ? g.pilot.chooseTiedPlayer(g, seats, o) : seats[0];
+  return !pick ? null : pick === g ? g : pick.game;
+}
 /** The permanent "its controller" / "its owner" is about: what the effect removed or targeted, the event's object, else the source. */
 function aboutObj(ctx) { if (ctx.removed) return ctx.removed; if (ctx.picked) for (const xs of ctx.picked.values()) if (xs && xs[0] && xs[0].def) return xs[0]; return (ctx.evt && ctx.evt.obj) || ctx.src || null; }
 function controllerSeat(g, ctx) {
@@ -2665,6 +2695,8 @@ const OPS = {
         let to = null;
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
+        else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
+        else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
         else { const p = rd.to === 'target_opp' ? g.thatOpp || g.targetOpp() : g.targetOpp(); to = p && !p.dead ? p.game : null; }
         if (!to || to.eliminated || to === from) return false;
         const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
