@@ -26,6 +26,10 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   'seek out', 'seek', 'jump',
   // K8
   'infusion', 'vivid', 'repartee', 'celebration', 'opus', 'kinship', 'flurry', 'cohort', 'addendum', 'pack tactics', 'fateful hour', 'valiant', 'renew',
+  // POOLB: grandeur (an activated ability with the cost 'Discard another card named ~', read/activated.js discard_named), fathomless
+  // descent (the amount 'the number of permanent cards in your graveyard'), paradox ('whenever you cast a spell from anywhere other
+  // than your hand', trigger_cast_spell; or that count as an amount), eminence, chroma (filter.js quantity: mana symbols of a colour)
+  'grandeur', 'fathomless descent', 'paradox', 'eminence', 'chroma',
   // POOLA: parley (reveal + 'for each nonland card revealed this way' + each player draws), radiance ('target X and each other X
   // that shares a color with it'): no condition of their own; the lines' effects are read by their own readers
   'parley', 'radiance',
@@ -33,11 +37,7 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   // number of opponents you attacked this turn')
   'disappear', 'battlefront',
   // POOLA: join forces (Game#joinForces: each player in turn order may pay; X = 'the total amount of mana paid this way')
-  'join forces',
-  // POOLB: grandeur (an activated ability with the cost 'Discard another card named ~', read/activated.js discard_named), fathomless
-  // descent (the amount 'the number of permanent cards in your graveyard'), paradox ('whenever you cast a spell from anywhere other
-  // than your hand', trigger_cast_spell; or that count as an amount). Chroma is NOT listed: its amounts count the wrong thing (QUEUE TAILS)
-  'grandeur', 'fathomless descent', 'paradox', 'eminence'];
+  'join forces'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
@@ -220,6 +220,9 @@ function lineUnread(def, word, line) {
     if (!/in the command zone/i.test(tc + ' ' + ec)) return 'eminence: the command-zone condition is not on the record: ' + body.slice(0, 80);
     if (r.kind === 'triggers') { const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null; try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'eminence filed as ' + ev + ': ' + body.slice(0, 80); } if (rd && rd.unread) return 'eminence head: ' + String(rd.unread).slice(0, 80); }
   }
+  // POOLB chroma: only the two counts filter.js quantity reads (mana symbols of a colour in the mana costs of permanents you
+  // control / of cards in your graveyard); 'in its mana cost' (per object), 'the revealed cards', 'the sacrificed creature' are unread
+  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
   // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it
