@@ -642,7 +642,13 @@ function partsOf(def) {
   { let RC = null; try { RC = require('../engine2/sim/read/cost'); } catch (_) { RC = null; }
     if (RC && RC.unreadAdditional(def)) out.add('words:cost:additional');
     if (RC && RC.unreadAlternative(def)) out.add('words:cost:alternative'); }
-  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + kwPart(k));
+  // T4: a label word (207.2c / 207.2d: "Exterminate! — …", "Eminence — …"; read/ability_word.js labelOf) has no rules of its own:
+  // the part keyword:label word, words:keyword:label word when a line under it is not read (a condition, voting, no record)
+  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) {
+    const lab = require('../engine2/sim/read/ability_word').labelOf(def, k);
+    if (lab) { out.add('keyword:label word'); if (lab.unread) out.add('words:keyword:label word'); continue; }
+    out.add('keyword:' + kwPart(k));
+  }
   // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
   for (const [k] of RKW.unreadOf(def)) out.add('words:keyword:' + kwPart(k));
   // P53: an ability word (207.2c: threshold, delirium, raid, heroic, connive, …) whose lines read/ability_word.js finds a
