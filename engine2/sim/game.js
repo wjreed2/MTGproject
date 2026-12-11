@@ -1,4 +1,30 @@
 'use strict';
+// FIX5: can groups [{ n, cands }] each be paid with different permanents? (a greedy plan, the scarcest group first)
+function sacGroupsPlan(groups) {
+  const used = new Set();
+  for (const gp of groups.slice().sort((a, b) => a.cands.length - b.cands.length)) {
+    const free = gp.cands.filter(o => !used.has(o));
+    if (free.length < gp.n) return false;
+    // (take the ones the fewest other groups want)
+    free.sort((a, b) => groups.filter(x => x.cands.includes(a)).length - groups.filter(x => x.cands.includes(b)).length);
+    for (const o of free.slice(0, gp.n)) used.add(o);
+  }
+  return true;
+}
+/** FIX5: pay the groups, each in turn (the pilot / the person picks each); a permanent paid for one is not offered for the next. */
+function sacGroupsPay(g, groups, obj) {
+  const taken = [];
+  for (let gi = 0; gi < groups.length; gi++) {
+    const grp = groups[gi], rest = groups.slice(gi + 1);
+    // only what leaves the later groups payable (118.3)
+    const live = grp.cands.filter(o => o.zone === 'battlefield' && !taken.includes(o) && sacGroupsPlan(rest.map(r => ({ n: r.n, cands: r.cands.filter(x => x !== o && !taken.includes(x)) }))));
+    const gone = (g.pilot.chooseSacrifice(g, live, grp.n, obj) || []).filter(o => live.includes(o)).slice(0, grp.n);
+    for (const o of live) { if (gone.length >= grp.n) break; if (!gone.includes(o)) gone.push(o); }
+    taken.push(...gone);
+  }
+  for (const o of taken) g.sacrifice(o);
+  return taken;
+}
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 const RM = require('./read/add_mana');
 const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
@@ -5975,9 +6001,13 @@ class Game {
       // a granted ability's cost that names the permanent giving it ("{T}, Sacrifice Blazing Torch: …", "Unattach Heartseeker")
       case 'sac_granter': case 'unattach_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
-        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !(c.tap && o === obj));
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
         if (cands.length < p.n) return null;
-        X({ sacN: { n: p.n, cands } });
+        // FIX5: several pieces ("a Swamp and a Forest", "this creature and another green creature"): each its own group, paid
+        // with different permanents (118.3): a way to pay them all must exist now
+        const groups = ((extra && extra.sacNs) || []).concat([{ n: p.n, cands }]);
+        if (!sacGroupsPlan(groups)) return null;
+        X({ sacN: groups[0], sacNs: groups });
         break;
       }
       case 'discard_hand': X({ discardHand: true }); break;      // paid with any hand, an empty one too (nothing is discarded)
@@ -6306,10 +6336,8 @@ class Game {
     if (rd.waterbend) this.bend('water');
     if (ex && ex.returnSelf && obj.zone === 'battlefield') { this.note(`    returns ${obj.def.name} to its owner's hand`); this.move(obj, 'hand'); }
     if (ex && ex.sacN) {
-      const live = ex.sacN.cands.filter(o => o.zone === 'battlefield');
-      const gone = (this.pilot.chooseSacrifice(this, live, ex.sacN.n, obj) || []).filter(o => live.includes(o)).slice(0, ex.sacN.n);
-      for (const o of live) { if (gone.length >= ex.sacN.n) break; if (!gone.includes(o)) gone.push(o); }
-      for (const o of gone) this.sacrifice(o);
+      // each group in turn (FIX5: "Sacrifice a Swamp and a Forest" asks for each); a permanent paid for one is not offered for the next
+      sacGroupsPay(this, ex.sacNs || [ex.sacN], obj);
     }
     let sacd = null;
     if (info.extra && info.extra.sacX) {
@@ -6897,10 +6925,13 @@ class Game {
     // "Return two lands you control to their owner's hand" (Multani)
     const c = rec.a.cost || {};
     let sacCands = null, retOwn = null;
-    if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
+    let sacNs = null;
+    // FIX5: "Sacrifice a Swamp and a Forest" (Jarad): read/activated.js sac_n groups, each paid with a different permanent
+    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
+    else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     const plan = this.planPay(cost);
-    return plan ? { plan, cost, exileCands, sacCands, retOwn } : null;
+    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn } : null;
   }
   activateFromGraveyard(obj, rec, info) {
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
@@ -6908,6 +6939,7 @@ class Game {
     this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the ${where}: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
+    if (info.sacNs) sacGroupsPay(this, info.sacNs, obj);
     if (info.sacCands) { const cands = info.sacCands.filter(o => o.zone === 'battlefield'); const o = (this.pilot.chooseSacrifice(this, cands, 1, obj) || []).find(x => cands.includes(x)) || cands[0]; if (o) this.sacrifice(o); }
     for (let k = 0; info.retOwn && k < info.retOwn.n; k++) {
       const cands = info.retOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this);

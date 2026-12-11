@@ -1272,7 +1272,8 @@ function ownTargets(g, e, ctx, opts) {
     // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
     // target (115.1); the person is offered all of them. The AI still picks among its own.
     const wide = opts && opts.anyController && g.isHuman && g.table && f && !f.controller && who === 'any' && isTargeted(e);
-    const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => wide ? true : F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src })));   // a target it can legally have (protection from the source: 702.16b)
+    // (every candidate, the person's own included, passes the target's own filter: Animal Sanctuary, The Ozolith)
+    const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
     if (!cands.length) return [];
     const n = (e.target && e.target.n_targets) || 1;
     // Cast in response to help one particular permanent.
@@ -4294,7 +4295,7 @@ const OPS = {
       // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); its qualifier
       // is rdKw.equip's. Gone, or no longer a legal target, and the ability does nothing.
       const src = ctx.src;
-      const eq = src ? RKW.equipQualOf(src.def, ctx.equipText || e.text || 'Equip') : null;
+      const eq = src ? RKW.equipQualOf(src.def, ctx.equipText || e.text || (ctx.activated && /^equip\b/i.test(String(ctx.abilityText || '')) ? ctx.abilityText : null) || 'Equip') : null;   // (an equip announced without Game#activate's equipText: the ability's own words, 'Equip Wizard {1}')
       const cands = eq ? g.bf.filter(o => g.isCreature(o) && o !== src && RKW.equipFits(g, eq, o) && legalTarget(g, o, { src })) : [];
       if (ctx.announcing) { chosen(g, e, ctx, () => (ctx.equipHost ? [ctx.equipHost] : cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : [])); return false; }
       if (!wearable(src) || !eq) return false;
@@ -6867,7 +6868,7 @@ function tokenCopies(g, e, rd, ctx) {
     const pool = zone === 'graveyard' ? (g.table ? g.table.games : [g]).filter(h => f.controller !== 'you' || h === g).flatMap(h => h.you.graveyard)
       : zone === 'exile' ? g.you.exile.filter(o => !/exiled with/i.test(f.text || '') || o.exiledWith === ctx.src)
       : g.bf.concat(g.table && f.controller !== 'you' ? g.foreignBf() : []);
-    const cands = pool.filter(o => F.matches(o.home || g, Object.assign({}, f, { zone: null, controller: f.controller === 'you' && (o.home || g) === g ? null : f.controller === 'you' ? 'you' : null, text: /exiled with/i.test(f.text || '') ? null : f.text }), o, ctx.src) && (zone !== 'battlefield' || (o.zone === 'battlefield' && legalTarget(g, o, ctx))) && !(f.other && o === ctx.src));
+    const cands = pool.filter(o => F.matches(o.home || g, Object.assign({}, f, { zone: null, controller: f.controller === 'you' && (o.home || g) === g ? null : f.controller === 'you' ? 'you' : null, text: /exiled with/i.test(f.text || '') ? null : f.text }), o, ctx.src) && (zone !== 'battlefield' || (o.zone === 'battlefield' && legalTarget(g, o, ctx))) && !(f.other && o === ctx.src) && !((f.controller === 'opp' || f.controller === 'opponent') && (o.home || g) === g));   // ("target artifact an opponent controls": not your own, Schema Thief)
     const picks = chosen(g, e, ctx, () => { if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });   // a target: the person must pick one
     if (ctx.announcing) return false;
     orig = picks[0] || null;
@@ -8379,6 +8380,9 @@ function dmgPlayerRef(g, e, rd, ctx) {
       const t = thatOppOf(g, ctx); return t && !t.dead ? { opp: t } : null;   // the event's attacked player (a trigger fired with it)
     }
     case 'evt': case 'defending': case 'attacked': {
+      // "Target player discards a card. ~ deals damage to that player …" (Hellhole Rats): the player the ability targeted
+      // (runList ctx.tpNow, the target followed from the effect before it), not the event's
+      if (rd.player === 'evt' && ctx.tpNow && !ctx.announcing) return ctx.tpNow;
       const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
       if (ev.player && ev.player.you) return pickOf(g, ev.player);
       if (ev.controller === 'you' || ev.player === g) return { self: true };
@@ -8614,6 +8618,9 @@ function runList(g, list, ctx) {
     const covFr = COV.COV.on ? COV.enter(g, e, ctx) : null;     // effect coverage (card pass, off by default): engine2/sim/coverage.js
     try {
     if (g.over) break;
+    // "If that creature would die this turn, exile it instead" (read/damage.js dieExile, P22b): the damage before it set the
+    // replacement on each creature it dealt damage to (o.exileIfDies): that is this clause done (Lava Coil, Betrayer's Bargain)
+    if (e && e.rdBy === 'damage' && covFr && (ctx.damaged || []).some(o => o && o.exileIfDies != null)) COV.credit();
     if (e && e.rdBy) continue;                                   // done by the connive / recruit before it (read/draw.js)
     // "Each player who discarded / sacrificed … this way draws" (read/draw.js rdWatch): every seat as the first such op starts
     if (e && e.rdWatch && !ctx.announcing && !(ctx.watchSnap && ctx.watchSnap.list === list)) ctx.watchSnap = { list, seats: watchSnap(g) };
