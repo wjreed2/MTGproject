@@ -28,7 +28,8 @@ const effects = require('./effects');
 const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard']);
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'becomes_target', 'to_graveyard',
+  'turned_face_up', 'transforms']);   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -687,6 +688,7 @@ class Table {
     else if (this.dayNight === 'night' && n >= 2) this.setDayNight('day');
   }
   setDayNight(x) {
+    const RKW = require('./read/keyword');   // P47: daybound / nightbound as read (rdKw)
     if (this.dayNight === x) return;
     const was = this.dayNight;
     this.dayNight = x;
@@ -694,8 +696,8 @@ class Table {
     if (was) for (const g of this.games) if (!g.eliminated) { g.emit('daynight', { to: x }); g.flush(); }
     for (const g of this.games) for (const o of g.bf.slice()) {
       const kw = o.def.keywords;
-      if (x === 'night' && kw.has('daybound') && o.def.backDef && !o.frontDef) g.transform(o);
-      else if (x === 'day' && kw.has('nightbound') && o.frontDef) g.transform(o);
+      if (x === 'night' && kw.has('daybound') && RKW.kw(o.def, 'daybound') && o.def.backDef && !o.frontDef) g.transform(o);
+      else if (x === 'day' && kw.has('nightbound') && RKW.kw(o.def, 'nightbound') && o.frontDef) g.transform(o);
     }
   }
   canBlock(dg, blocker, ag, attacker) {
