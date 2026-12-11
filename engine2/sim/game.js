@@ -4739,7 +4739,7 @@ class Game {
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
-      let amt = rd.party ? F.partySize(this) : F.quantity(this, e.n, { src: obj }, 1);
+      let amt = rd.party ? F.partySize(this) : rd.allAttackers ? this.bf.concat(this.foreignBf()).filter(o => o.attacking && (o.home || this).isCreature(o)).length : F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       if (rd.targetIf && obj.targetIf) obj.targetIfCut = { generic: amt * (rd.per || 1), pips: [] };
       cut += amt * (rd.per || 1);
