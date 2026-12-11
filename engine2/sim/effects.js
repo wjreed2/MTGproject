@@ -3992,6 +3992,13 @@ const OPS = {
       case 'goad': return OPS.goad(g, e, ctx);   // goad filed as a grant
       // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
       // turn'): its effects, aimed where the grant is.
+      // combat permissions until end of turn (read/grant_ability.js combatKws): granted as keyword flags, on the same object
+      case 'kw_now': {
+        e._kwNow = e._kwNow || rd.kws.map(k => Object.assign({}, e, { op: 'grant_keyword', keyword: k, rd: undefined, granted: undefined, duration: 'eot', _kwNow: undefined }));
+        let did = false;
+        for (const x of e._kwNow) { did = !!OPS.grant_keyword(g, x, ctx) || did; if (ctx.announcing) break; }   // (one target, announced once)
+        return did;
+      }
       case 'static_now': {
         let did = false;
         for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
