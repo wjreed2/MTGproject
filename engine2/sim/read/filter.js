@@ -67,7 +67,9 @@ function thatHits(effs, a) {
 function thatBound(effs, a) {
   for (const e of thatHits(effs, a)) {
     const f = e.target.object;
-    if (!f.pred) { try { Object.defineProperty(f, 'pred', { value: thatPred, enumerable: true, configurable: true, writable: true }); Object.defineProperty(f, 'rdThat', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    // (plain data, not a function: card data crosses worker / process boundaries by structured clone; filter.js matches
+    // runs thatPred for it. Enumerable, so the engine's Object.assign filter copies keep it.)
+    if (!f.pred && !f.thatCtl) { try { f.thatCtl = true; } catch (_) {} }
   }
 }
 function walk(effs, a) {
@@ -124,4 +126,4 @@ function mark(def) {
   }
 }
 
-module.exports = { read, qualifierUnread, unreadQualifier, parse, mark, isSub, combatWord, thatHits };
+module.exports = { thatPred, read, qualifierUnread, unreadQualifier, parse, mark, isSub, combatWord, thatHits };
