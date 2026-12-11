@@ -139,7 +139,7 @@ function kwsFor(e, a) {
   // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
   if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
   // P54g: the data files the last verb of "can't attack, block, or crew Vehicles / or transform" as its own 'other' effect
-  if (k === 'other' && /^(?:it |enchanted (?:creature|permanent) )?can'?t (crew vehicles|transform)\.?$/.test(t.trim())) return [/transform/.test(t) ? 'cant_transform' : 'cant_crew'];
+  if (k === 'other' && /^(?:it |enchanted (?:creature|permanent) )?can'?t (crew vehicles|transform)\.?$/.test(t.trim()) && /can'?t attack, block, or (?:crew vehicles|transform)\b/.test(lc(a && a.text))) return [/transform/.test(t) ? 'cant_transform' : 'cant_crew'];
   switch (k) {
     // P54e: the data keeps only the tail ("by artifact creatures", "this combat"): the ability's words say the rest
     case 'cant_be_blocked': { const aw = lc(a && a.text); if (/^(?:this|that) combat\.?$/.test(t.trim()) && /can'?t be blocked (?:this|that) combat\b/.test(aw)) return ['unblockable'];
