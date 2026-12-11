@@ -359,7 +359,7 @@ function later(g, ctx, when, fn) {
 const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
-const NOT_CARRIED = new Set(['tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
+const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
@@ -1575,7 +1575,8 @@ function connive(g, e, ctx, rd) {
     h.draw(n, { src: ctx.src }); if (h !== g) h.flush();
     const picks = h.pilot.chooseDiscard(h, Math.min(n, h.you.hand.length)) || [];
     let nonland = 0;
-    for (const c of picks) { if (!c.def.isLand) nonland++; h.discard(c); }
+    for (const c of picks) if (!c.def.isLand) nonland++;
+    h.discardAll(picks);   // P31d: one batch
     if (nonland && o.zone === 'battlefield') (o.home || g).putCounters(o, { '+1/+1': nonland }, { by: h });
     h.emit('connives', { obj: o, nonland, amount: n });
     any = true;
@@ -1736,7 +1737,7 @@ function discardNow(g, e, ctx, rd) {
     }
     if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
     const done = [];
-    for (const o of picks) if (o.zone === 'hand' && h.discard(o, { by: g, random: !!rd.random })) done.push(o);
+    done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random }));   // P31d: one batch
     if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
     by.set(h, done); all.push(...done);
     h.flush && h !== g && h.flush();
@@ -3450,7 +3451,7 @@ const OPS = {
   /**
    * Modular (702.43a), the dies half: "you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on
    * this permanent" (its counters as it left, last known). The target is chosen as the trigger goes on the stack: the
-   * person is offered every legal artifact creature, the AI its own; "you may" is asked on resolution (run(): LIVE_MAY),
+   * person is offered every legal artifact creature, the AI its own; "you may" is asked on resolution (runList: read/optional.js),
    * and the AI declines when only an opponent's creature could be targeted.
    */
   /** Mentor (702.134a): the target is chosen on the stack and checked again on resolution (still attacking, lesser power). */
@@ -7314,7 +7315,7 @@ function lifeOp(g, e, ctx) {
   if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
   if (ctx.announcing) return false;
   const label = cardName(ctx) || 'life';
-  // "you may …" on the person's seat is asked by run() (LIVE_MAY) when the words start so; otherwise here
+  // "you may …" is asked by runList (read/optional.js askedByRun) when the words start so; otherwise here
   const may = what => !rd.may || ctx.mayAsked === e || (ctx.mayAskedRd && ctx.mayAskedRd === rd) || !g.pilot.chooseMay || !!g.pilot.chooseMay(g, ctx, what);
   switch (rd.form) {
     case 'gain': {
@@ -7505,6 +7506,7 @@ function mayPay(g, ctx, list) {
 }
 /** Does this effect come after the "may pay" sentence (so it only happens if the cost was paid)? */
 function afterMayPay(e, ctx) {
+  if (e.rdMay && e.rdMay.gates === 'cost' && e.rdMay.ifDo && e.rdMay.verb === 'pay') return true;   // P37: the effect's own words hang it on the payment ("you may pay {1}. If you do, create …")
   if (e.condition && !!RB.flow(e.condition, 7)) return true;
   const pos = e.text ? ctx.abilityText.toLowerCase().indexOf(String(e.text).toLowerCase().slice(0, 30)) : -1;
   return pos < 0 || pos > ctx.mayPay.at;
@@ -7567,7 +7569,7 @@ function braidsEnd(g, ctx, list) {
   return true;
 }
 
-const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
+const OPT = require('./read/optional');   // P37: optional effects, one field
 const EMBLEMS_READ = GA.EMBLEMS_READ;   // the emblems the kernel reads (read/grant_ability.js)
 // ── damage (P6): what read/damage.js read into e.rd, dealt (CR 120) ─────────────────────────────────────────────────
 const RRC = require('./read/remove_counter');
@@ -8503,8 +8505,25 @@ function runList(g, list, ctx) {
     // damage, you may have The Sensational She-Hulk deal that much damage to any target.").
     // ("At the beginning of your upkeep, if you control three or more creature tokens, you may transform this creature":
     // the intervening "if" clause is passed over too — Poppet Stitcher.)
-    { const mt = e.text || (ctx.trigger && list.length === 1 && list[0] === e && /^(?:whenever|when|at the beginning of)\b/i.test(String(ctx.abilityText || '').trim()) ? String(ctx.abilityText).replace(/^[^,]*,\s*(?:if [^,]*,\s*)?/, '') : '');
-      if (g.pilot.chooseMay && !ctx.announcing && LIVE_MAY.test(mt) && e.op !== 'modal' && e.op !== 'branch') { if (!g.pilot.chooseMay(g, ctx, mt)) { ctx.prevDid = false; continue; } ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; } }
+    // P37: read once (read/optional.js, e.rdMay): the person is asked with the card's words, the AI through chooseOptional.
+    ctx.mayYesFor = ctx.mayPre && ctx.mayPre === e ? e : null;
+    { const M = OPT.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+      // "You may sacrifice a land. If you do, search …" filed as one branch whose first step is the optional one (Springbloom
+      // Druid): asked once; no, nothing happens; yes, the first step is done, and the rest only if it was (608.2c)
+      if (e.op === 'branch' && !ctx.announcing && (!e.condition || (RB.read(e.condition) || {}).k === 'may' && !RB.flow(e.condition, 13)) && Array.isArray(e.sub) && e.sub.length >= 2 && M && !M.unread && !M.implied
+        && M.who === 'you' && M.gates === 'effect' && M.ifDo && e.sub[0] && !e.sub[0].condition && !(e.sub[0].op === 'branch' || e.sub[0].op === 'modal')) {
+        const first = e.sub[0], words = String(M.words || '').replace(/\.\s*if you do\b.*$/i, '');
+        const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, first) : true;
+        if (!yes) { g.note(`    ${g.name} declines: ${words}`); ctx.prevDid = false; continue; }
+        const pre = ctx.mayPre; ctx.mayPre = first; ctx.mayYesSeat = g;
+        let d0 = false; try { d0 = runList(g, [first], ctx); } finally { ctx.mayPre = pre; }
+        const d1 = d0 ? runList(g, e.sub.slice(1), ctx) : false;
+        ctx.prevDid = d0; any = any || d0 || d1; continue;
+      }
+      if (!ctx.announcing && e.op !== 'modal' && e.op !== 'branch' && OPT.askedByRun(M) && ctx.mayAsked !== e) {
+        const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true;
+        if (!yes) { g.note(`    ${g.name} declines: ${M.words}`); ctx.prevDid = false; continue; }
+        ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
