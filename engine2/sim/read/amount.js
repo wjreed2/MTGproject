@@ -298,6 +298,10 @@ function parse(def) {
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))
     each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'spentMv', words: e.n.formula, lock: r.lock }; });
+  // T6: "Whenever a creature … is dealt excess [noncombat] damage, <it> deals damage equal to the excess …" (Toralf): the
+  // trigger's own amount (read/trigger_damage.js excess form: damage-events.js gives the event the excess as its amount)
+  if (/^whenever [^.]* is dealt excess (?:noncombat |combat )?damage, [^.]*\bdeals damage equal to the excess\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'damage' && /^(?:damage )?equal to the excess$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'carry', t6: true, words: e.n.formula, lock: r.lock }; });
 }
 
 // Parts whose handler takes its number from filter.js quantity and whose reader leaves the amount's words to this one: an

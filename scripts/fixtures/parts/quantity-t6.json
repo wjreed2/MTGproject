@@ -2174,6 +2174,146 @@
    "answers": {
     "repeat": false
    }
+  },
+  {
+   "card": "Toralf, God of Fury",
+   "variation": "'the excess': Lightning Bolt (3) on an opponent's Grizzly Bears (2/2): 1 excess, dealt to another opponent's Colossal Dreadmaw; WHO: the other seats' creatures",
+   "text": "Whenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, Toralf deals damage equal to the excess to any target other than that permanent.",
+   "steps": [
+    {
+     "put": "me:Toralf, God of Fury"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "dmgAims",
+     "dmgAims": [
+      "op:Grizzly Bears",
+      "op2:Colossal Dreadmaw"
+     ]
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 1": "dmg"
+     },
+     "dmg": {
+      "op2:Colossal Dreadmaw": 1
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Toralf, God of Fury",
+   "variation": "Lava Axe-sized: Flame Slash (4) on an opponent's Grizzly Bears: 2 excess",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Toralf, God of Fury"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "dmgAims",
+     "dmgAims": [
+      "op:Grizzly Bears",
+      "op2:Colossal Dreadmaw"
+     ]
+    },
+    {
+     "cast": "me:Flame Slash"
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 2": "dmg"
+     },
+     "dmg": {
+      "op2:Colossal Dreadmaw": 2
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Toralf, God of Fury",
+   "variation": "Shock (2) on an opponent's Grizzly Bears: exactly lethal, no excess, no trigger",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Toralf, God of Fury"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "dmgAims",
+     "dmgAims": [
+      "op:Grizzly Bears",
+      "op2:Colossal Dreadmaw"
+     ]
+    },
+    {
+     "cast": "me:Shock"
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 0": "dmg"
+     },
+     "dmg": {
+      "op2:Colossal Dreadmaw": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Toralf, God of Fury",
+   "variation": "WHO: Lightning Bolt on your own Grizzly Bears: not an opponent's, no trigger",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Toralf, God of Fury"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "dmgAims",
+     "dmgAims": [
+      "me:Grizzly Bears",
+      "op2:Colossal Dreadmaw"
+     ]
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 0": "dmg"
+     },
+     "dmg": {
+      "op2:Colossal Dreadmaw": 0
+     }
+    }
+   ],
+   "seats": 3
   }
  ]
 }
