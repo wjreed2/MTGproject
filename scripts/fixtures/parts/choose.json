@@ -1825,6 +1825,398 @@ false,
 0
 ]
 ]
+},
+{
+"v": "read enters, the purpose of the choice",
+"how": "read",
+"enters": true,
+"card": "Canker Abomination",
+"want": [
+{
+"kind": "opponent",
+"prefer": "fewest_creatures"
+}
+]
+},
+{
+"v": "read enters, the purpose of the choice",
+"how": "read",
+"enters": true,
+"card": "Banner of Kinship",
+"want": [
+{
+"kind": "creature_type",
+"count": "battlefield"
+}
+]
+},
+{
+"v": "AI chooses sensibly: the opponent with the fewest creatures (who, 3 seats)",
+"how": "chosen_player_count",
+"card": "Canker Abomination",
+"opp": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"theirs": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"opp2": [
+"Goblin Guide"
+],
+"theirs2": [
+"Goblin Guide"
+],
+"wantSeat": 2,
+"counter": "-1/-1",
+"want": 1,
+"note": "AI, seat 2 has fewer creatures"
+},
+{
+"v": "AI chooses sensibly: the opponent with the fewest creatures (who, 3 seats)",
+"how": "chosen_player_count",
+"card": "Canker Abomination",
+"opp": [
+"Goblin Guide"
+],
+"theirs": [
+"Goblin Guide"
+],
+"opp2": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"theirs2": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"wantSeat": 1,
+"counter": "-1/-1",
+"want": 1,
+"note": "AI, seat 1 has fewer creatures"
+},
+{
+"v": "AI chooses sensibly: the type on its battlefield, not the commander's",
+"how": "banner_kinship",
+"card": "Banner of Kinship",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"mine": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"type": "elf",
+"want": 2,
+"expect": [
+[
+"Llanowar Elves",
+2
+],
+[
+"Elvish Mystic",
+2
+],
+[
+"Goblin Guide",
+0
+]
+],
+"note": "AI"
+},
+{
+"v": "read enters odd or even",
+"how": "read",
+"enters": true,
+"card": "Ashling's Prerogative",
+"want": [
+{
+"kind": "parity",
+"own": true
+}
+]
+},
+{
+"v": "read enters odd or even",
+"how": "read",
+"enters": true,
+"card": "Lavabrink Venturer",
+"want": [
+{
+"kind": "parity",
+"own": false
+}
+]
+},
+{
+"v": "read enters odd or even",
+"how": "read",
+"enters": true,
+"card": "Gollum, Riddle Master",
+"want": [
+{
+"kind": "parity",
+"own": false
+}
+]
+},
+{
+"v": "read resolution odd or even",
+"how": "read",
+"card": "Twins of Discord",
+"want": [
+{
+"form": "value",
+"kind": "parity",
+"blockers": true
+}
+]
+},
+{
+"v": "enters odd or even, kept, a new object chooses again",
+"how": "enters",
+"card": "Ashling's Prerogative",
+"kind": "parity"
+},
+{
+"v": "enters odd or even, kept, a new object chooses again",
+"how": "enters",
+"card": "Lavabrink Venturer",
+"kind": "parity"
+},
+{
+"v": "enters odd or even, kept, a new object chooses again",
+"how": "enters",
+"card": "Gollum, Riddle Master",
+"kind": "parity"
+},
+{
+"v": "person offered odd and even",
+"how": "person_enters",
+"person": true,
+"card": "Ashling's Prerogative",
+"kind": "parity",
+"answers": {
+"odd or even": "Odd"
+},
+"offers": [
+"Odd",
+"Even"
+],
+"want": "odd"
+},
+{
+"v": "person offered odd and even",
+"how": "person_enters",
+"person": true,
+"card": "Lavabrink Venturer",
+"kind": "parity",
+"answers": {
+"odd or even": "Even"
+},
+"offers": [
+"Odd",
+"Even"
+],
+"want": "even"
+},
+{
+"v": "person offered odd and even",
+"how": "person_enters",
+"person": true,
+"card": "Gollum, Riddle Master",
+"kind": "parity",
+"answers": {
+"odd or even": "Odd"
+},
+"offers": [
+"Odd",
+"Even"
+],
+"want": "odd"
+},
+{
+"v": "AI chooses sensibly: odd or even",
+"how": "enters",
+"card": "Ashling's Prerogative",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"kind": "parity",
+"want": "odd",
+"note": "own odd creatures get haste"
+},
+{
+"v": "AI chooses sensibly: odd or even",
+"how": "enters",
+"card": "Lavabrink Venturer",
+"opp": [
+"Tarmogoyf",
+"Phyrexian Revoker",
+"Llanowar Elves"
+],
+"theirs": [
+"Tarmogoyf",
+"Phyrexian Revoker",
+"Llanowar Elves"
+],
+"kind": "parity",
+"want": "even",
+"note": "protection from the opponents' even permanents"
+},
+{
+"v": "other abilities read the choice: mana value of the chosen quality",
+"how": "parity_filter",
+"card": "Ashling's Prerogative",
+"parity": "odd",
+"words": "with mana value of the chosen quality",
+"cards": [
+[
+"Llanowar Elves",
+"mine",
+true
+],
+[
+"Memnite",
+"theirs",
+false
+],
+[
+"Tarmogoyf",
+"theirs",
+false
+]
+],
+"me": [
+"Llanowar Elves"
+],
+"opp": [
+"Memnite",
+"Tarmogoyf"
+]
+},
+{
+"v": "other abilities read the choice: mana value of the chosen quality",
+"how": "parity_filter",
+"card": "Gollum, Riddle Master",
+"parity": "even",
+"words": "with mana value of the chosen quality",
+"cards": [
+[
+"Llanowar Elves",
+"mine",
+false
+],
+[
+"Memnite",
+"theirs",
+true
+],
+[
+"Tarmogoyf",
+"theirs",
+true
+]
+],
+"me": [
+"Llanowar Elves"
+],
+"opp": [
+"Memnite",
+"Tarmogoyf"
+]
+},
+{
+"v": "other abilities read the choice: mana value of the chosen quality",
+"how": "parity_filter",
+"card": "Lavabrink Venturer",
+"parity": "odd",
+"words": "with mana value of the chosen quality",
+"cards": [
+[
+"Llanowar Elves",
+"mine",
+true
+],
+[
+"Memnite",
+"theirs",
+false
+],
+[
+"Tarmogoyf",
+"theirs",
+false
+]
+],
+"me": [
+"Llanowar Elves"
+],
+"opp": [
+"Memnite",
+"Tarmogoyf"
+]
+},
+{
+"v": "other abilities read the choice: mana value of the chosen quality",
+"how": "parity_filter",
+"card": "Ashling's Prerogative",
+"parity": "odd",
+"words": "without mana value of the chosen quality",
+"cards": [
+[
+"Llanowar Elves",
+"mine",
+false
+],
+[
+"Memnite",
+"theirs",
+true
+]
+],
+"me": [
+"Llanowar Elves"
+],
+"opp": [
+"Memnite"
+]
+},
+{
+"v": "chosen as the trigger resolves; that quality can't block (who)",
+"how": "parity_trigger",
+"card": "Twins of Discord",
+"opp": [
+"Tarmogoyf",
+"Phyrexian Revoker",
+"Llanowar Elves"
+],
+"theirs2": [
+"Tarmogoyf",
+"Phyrexian Revoker",
+"Llanowar Elves"
+],
+"want": "even",
+"blocks": [
+[
+"Tarmogoyf",
+false
+],
+[
+"Phyrexian Revoker",
+false
+],
+[
+"Llanowar Elves",
+true
+]
+]
 }
 ]
 }

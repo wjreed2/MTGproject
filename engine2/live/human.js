@@ -490,9 +490,9 @@ function makeHumanPilot(D) {
         text: `${label}: which opponent gains ${n} life?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
     /** "Choose an opponent." as a spell resolves (Intellectual Offering): not a target, any opponent. */
-    chooseDamagedPlayer(g, seats, obj) {
+    chooseDamagedPlayer(g, seats, obj, c) {
       if (seats.length <= 1) return seats[0] || null;
-      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat), dflt = ai.chooseDamagedPlayer(g, seats, obj) || seats[0];
+      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat), dflt = ai.chooseDamagedPlayer(g, seats, obj, c) || seats[0];
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
         text: `${obj.def.name}: choose a player` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
     },
@@ -985,6 +985,11 @@ function makeHumanPilot(D) {
     },
     chooseJoinForces(g, src, max, caster) {
       return D.askNumber({ what: 'join_forces', card: src, text: `${src ? src.def.name + ': ' : ''}join forces — pay how much mana? (0 to ${max}; every player gets X = the total paid)`, min: 0, max, dflt: ai.chooseJoinForces(g, src, max, caster) });
+    },
+    chooseParity(g, src, c) {   // P48c: "choose odd or even"
+      const dflt = ai.chooseParity(g, src, c), opts = ['odd', 'even'];
+      const i = D.pickOne({ card: src, text: `${src.def.name}: choose odd or even`, options: ['Odd', 'Even'], dflt: opts.indexOf(dflt) });
+      return opts[i] || dflt;
     },
     chooseNumber(g, src, lo, hi) {
       return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
