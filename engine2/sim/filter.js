@@ -1040,8 +1040,14 @@ function evalRd(g, rd, ctx, src) {
     case 'turn': {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        // P33c: the active player is the only one who attacks; each seat's counters are reset at every turn (Table)
+        case 'any_attacked': { const a = g.table ? g.table.active : g; const did = !!(a && a.attackedThisTurn); return rd.neg ? !did : did; }
+        case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
+        case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
+        case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }
+        case 'self_entered': { const o = rd.who === 'it' ? itOf(g, ctx, src) : src; if (!o) return undefined; const h = o.home || g; const did = o.zone === 'battlefield' && h.turnLog('perm').some(x => x.obj === o); return rd.neg ? !did : did; }
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
-        case 'died': return diedAll(g) >= rd.n;               // any player's creatures
+        case 'died': { const r = diedAll(g) >= rd.n; return rd.neg ? !r : r; }               // any player's creatures (P33c: 'no creatures died')
         case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': return (g.lifeGainTurn || 0) >= rd.n;
@@ -1058,9 +1064,9 @@ function evalRd(g, rd, ctx, src) {
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
-        case 'hurt': { const o = itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
+        case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
-        case 'land_played': return (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g);
+        case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
         case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
@@ -1077,7 +1083,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
-    case 'monarch': return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
+    case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
     case 'blessing': {
       // Ascend on an instant or sorcery (702.131a): the blessing comes as that spell resolves, with ten or more permanents.
       if (src && !src.def.isPermanent && src.def.keywords && src.def.keywords.has('ascend') && g.bf.length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
@@ -1109,6 +1115,7 @@ function evalRd(g, rd, ctx, src) {
       return last ? (rd.neg ? !has(last) : has(last)) : undefined;
     }
     case 'pt': {
+      if (rd.who === 'it' && rd.was) { const o = itOf(g, ctx, src); if (!o) return undefined; const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness; return v == null ? undefined : CMP[rd.cmp](v, rd.n); }   // P33c: as it last existed (608.2h)
       if (rd.who === 'it') { const o = itOf(g, ctx, src); return o ? CMP[rd.cmp](g.chars(o)[rd.stat], rd.n) : undefined; }   // P33: "if its power is 2" (Savage Swipe: the target)
       // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about
       const other = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj));
@@ -1116,6 +1123,28 @@ function evalRd(g, rd, ctx, src) {
       const about = other || src; if (!about) return undefined;
       return CMP[rd.cmp](g.chars(about)[rd.stat], rd.n);
     }
+    // ---- P33c: the trigger's player, every player, the battlefield, this creature against that one
+    case 'that_pl': {
+      const ev = (ctx && ctx.evt) || {};
+      const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player);
+      const h = p ? (p.game || (p.you ? p : null)) : null;
+      if (!h) return false;                                  // no player the trigger is about: nothing to be true of
+      if (rd.is === 'monarch') return !!h.you.monarch;
+      if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;
+      if (rd.has) { const r = h.bf.some(o => o.def.types.has(rd.has) || hasSub(h, o, rd.has)); return rd.neg ? !r : r; }
+      const stat = x => rd.stat === 'hand' ? x.you.hand.length : rd.stat === 'life' ? x.you.life : rd.stat === 'lands' ? x.bf.filter(o => o.def.isLand).length : x.bf.filter(o => x.isCreature(o)).length;
+      if (rd.more === 'you') return stat(h) > stat(g);
+      if (rd.more === 'each') return (h.table ? h.table.games : [h]).filter(x => x !== h && !x.dead).every(x => stat(h) > stat(x));
+      return CMP[rd.cmp](stat(h), rd.n);
+    }
+    case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
+    case 'bf_count': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what)).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'opp_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => rd.what === 'creature' ? p.game.isCreature(o) : o.def.types.has(rd.what)));
+    case 'opp_hand0': return g.livingOpps().some(p => p.game && p.game.you.hand.length === 0);
+    case 'library': return g.you.library.length >= rd.n;
+    case 'on_bf': return !!src && src.zone === 'battlefield';
+    case 'pt_vs': { const o = itOf(g, ctx, src); if (!o || !src) return undefined; if (o === src) return false; const a = o.zone === 'battlefield' ? (o.home || g).chars(o) : { power: o.lastPower, toughness: o.lastToughness }, b = (src.home || g).chars(src); return rd.stats.some(s => a[s] > b[s]); }
+    case 'pt_is': { const o = itOf(g, ctx, src); if (!o) return undefined; const c = (o.home || g).chars(o); return c.power === rd.p && c.toughness === rd.t; }
     // ---- P33 (the P7 tail)
     case 'mv': {
       const o = rd.who === 'spell' ? (evo || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o) return undefined;
@@ -1169,7 +1198,7 @@ function evalRd(g, rd, ctx, src) {
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'poison': { const o = itOf(g, ctx, src), h = (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
-    case 'has_kw': { const o = itOf(g, ctx, src); if (!o) return undefined; return o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); }
+    case 'has_kw': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); return rd.neg ? !r : r; }
     case 'state': {
       const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src); if (!o) return rd.who === 'host' ? false : undefined;
       if (o.zone !== 'battlefield') return false;
@@ -1178,7 +1207,7 @@ function evalRd(g, rd, ctx, src) {
         case 'tapped': return !!o.tapped;
         case 'attacking': return !!o.attacking;
         case 'blocking': return !!o.blocking;
-        case 'suspected': return !!o.suspected;
+        case 'suspected': return rd.neg ? !o.suspected : !!o.suspected;
         case 'untapped': return !o.tapped;
         case 'in_combat': return !!(o.attacking || o.blocking);   // P33b: "attacking or blocking"
         case 'blocked': return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o);
@@ -1318,6 +1347,7 @@ function condition(g, cond, ctx) {
     // Bestow cards: "as long as this permanent is a creature" (Triton Wavebreaker), "if this permanent is an Aura" (Erebos's Emissary).
     if (!!W(40) && src) return src.zone === 'battlefield' && (src.home || g).isCreature(src);
     if (!!W(41) && src) return src.zone === 'battlefield' && !!src.def.isAura;
+    { const m = W(42); if (m && src && /^(?:enchanted|equipped) (?:creature|land|permanent|artifact)$/.test(m[1])) { const h = src.attachedTo; return !!h && h.zone === 'battlefield' && !!h.tapped === !m[2]; } }   // P33c: the Aura's host (Veteran's Voice, Earthlore: 'Activate only if enchanted creature/land is untapped')
     { const m = W(42); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }
     // Rendmaw: "whenever you play or cast a card with two or more card types".
     if (!!W(43)) return !!(about0 && about0.def && about0.def.types && [...about0.def.types].filter(x => /^(artifact|creature|enchantment|land|instant|sorcery|planeswalker|battle|kindred)$/.test(x)).length >= 2);
