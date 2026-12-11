@@ -280,6 +280,8 @@ function formOf(a, e, def) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
         return { form: 'emblem', text: em[1], how: 'static' };
+      // a triggered ability: the emblem is a trigger source (Game#addEmblem); its head and effects are their own readers'
+      if (gr && gr.kind === 'triggered' && gr.event && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
@@ -389,4 +391,4 @@ function parse(def) {
   return def;
 }
 
-module.exports = { read, of, parse, quoted, staticOf, formOf, abilityOf, EMBLEMS_READ, DRAW_WATCH };
+module.exports = { read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, EMBLEMS_READ, DRAW_WATCH };

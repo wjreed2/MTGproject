@@ -869,6 +869,12 @@ class Table {
     if (!a || !a.def || a.neutered) return [];
     const out = [];
     for (const r of a.def.restrictions || []) { const rd = RS.cardRead(r, a.def); if (rd && !rd.unread && rd.mblk && rd.mblk.lure) out.push({ x: rd.mblk, text: String(r.text || '').replace(/\.$/, '') }); }
+    // P54c: a lure granted or given by an effect (pseudo-keywords lure_all / lure_one, read/restriction.js lureKw)
+    const ag = a.home || this.games.find(h => h.bf.includes(a));
+    if (ag) for (const [kw, lure] of [['lure_all', 'all'], ['lure_one', 'one']]) if (ag.hasKw(a, kw) && !out.some(o => o.x.lure === lure && !o.x.spec)) {
+      const m = (a.mods || []).find(y => y.kw === kw && y.src), on = this.games.map(h => h.bf.find(o => o !== a && o.attachedTo === a && !o.neutered)).find(Boolean);
+      out.push({ x: { lure }, text: `${m ? m.src : on ? on.def.name : a.def.name}: ${lure === 'all' ? 'all creatures able to block it do so' : 'it must be blocked if able'}` });
+    }
     return out;
   }
   /** Why blocker b (dg's) can't block attacker a (ag's) by the cards' own printed blocking rules: the rule's words, or ''. */

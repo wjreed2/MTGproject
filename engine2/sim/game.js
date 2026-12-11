@@ -240,6 +240,8 @@ class Game {
     }
     // "As long as this card is in your graveyard and …" (Anger): a static that works from the graveyard.
     for (const o of this.you.graveyard) if (o.def.statics.some(isGyStatic)) c.statics.push(o);
+    // An emblem with a triggered ability (114.1, 114.4; P24): a trigger source in the command zone (its record says emblem)
+    for (const em of this.emblems || []) if (em.obj && em.obj.def.triggers.length) c.trig.push(em.obj);
     // An emblem with a static ability (114.1, 114.4): a source in the command zone for the rest of the game.
     for (const em of this.emblems || []) if (em.obj) c.statics.push(em.obj);
     return c;
@@ -759,6 +761,12 @@ class Game {
    * nothing removes them.
    */
   addEmblem(em, statics) {
+    // a triggered ability (P24: "You get an emblem with 'Whenever you cast a spell, this emblem deals 5 damage to any target'")
+    if (em.trigger) {
+      const name = 'Emblem (' + (em.from || '') + ')', rec = Object.assign({ emblem: true, idx: 'emblem:' + ((this.emblems || []).length) }, em.trigger);
+      em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
+        def: { name, frontName: name, text: em.text, statics: [], triggers: [rec], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
+    }
     if (statics && statics.length) {
       const name = 'Emblem (' + (em.from || '') + ')';
       const rec = { a: { kind: 'static', effects: statics, text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
@@ -7150,7 +7158,7 @@ const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => { const m = /\bas this [a-z]+ enters(?: the battlefield)?, choose ([a-z]+) or ([a-z]+)\.(?:\n|$)/i.exec(d.text || ''); if (!m) return null; const ns = [m[1].toLowerCase(), m[2].toLowerCase()]; return ns.every(n => new RegExp('•\\s*' + n + ' —', 'i').test(d.text || '')) ? ns : null; };
 const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
-const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
+const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */
 function exertTrigger(q) {
