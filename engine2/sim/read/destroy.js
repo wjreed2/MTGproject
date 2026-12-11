@@ -135,6 +135,12 @@ function classify(e, rd, w0, at, def, a, own) {
   // destroy this Aura"): Game#umbraSave does it (702.89a)
   if (/\bremove all damage from it and destroy this aura\b/.test(w) || (def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor')) && /\binstead\b/.test(w)))
     return set('by', { by: 'umbra' });
+  // T11: the data split umbra armor's reminder: the replacement's own effect is only "destroy this Aura" (Snake Umbra)
+  if (a && a.kind === 'replacement' && /^destroy this aura$/.test(w) && def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor'))) return set('by', { by: 'umbra' });
+  // T11: "For each opponent, destroy up to one target artifact or enchantment that player controls." (Dismantling Wave): one
+  // target per player, each among that player's permanents (chosen on the stack, 601.2c)
+  { const pp = /^for each (opponent|player), destroy up to one target ([a-z ]+?) that player controls$/.exec(w);
+    if (pp && e.target && e.target.n_targets && !f.text) return set('per_player', { scope: pp[1] === 'player' ? 'all' : 'opps', upTo: true, targets: true }); }
   // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning), "Choose up to one creature. Destroy
   // the rest." (Duneblast), "Each player chooses three nonland permanents they control. Destroy all other nonland
   // permanents." (Fall of the First Civilization), "Each player chooses six lands they control. Destroy all other
@@ -214,6 +220,10 @@ function classify(e, rd, w0, at, def, a, own) {
 
   // the event's object, later (a delayed trigger, 603.7): "destroy that creature at end of combat", "destroy it at the
   // beginning of the next end step"; the timing in the words or filed as the effect's condition
+  // T11: "At the beginning of the next end step, destroy that creature if it attacked this turn." (Berserk): the target, later,
+  // only if it attacked this turn (checked as the delayed trigger resolves)
+  { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
+    if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
   { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);
     const c = /^(?:at )?(end of combat|the beginning of the next end step)$/.exec(cond);
     if (m && (m[2] || c)) {

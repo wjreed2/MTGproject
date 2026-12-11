@@ -90,7 +90,7 @@ function runRow(r) {
     if (st.pickCard) P.chooseCards = (gg, c, n) => c.filter(x => nameIs(x, st.pickCard)).concat(c).filter((x, i, a) => a.indexOf(x) === i).slice(0, n || 1);
     if (decline) { P.chooseMay = () => false; }
     if (st.aim && /^player:/.test(st.aim)) { const seat = st.aim.slice(7); const p = seat === SEATS[t.games.indexOf(g)] ? { self: true } : { opp: g.opps.find(q => q.game === G(seat)) }; P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; }
-    if (st.modes) P.chooseModes = () => st.modes.slice();
+    if (st.modes) { P.chooseModes = () => st.modes.slice(); P.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e), cost = { generic: 0, pips: [] }; for (const i of st.modes) { cost.generic += cs[i].generic; cost.pips.push(...cs[i].pips); } return { picks: st.modes.slice(), cost }; }; }   // (T11: a spree card's modes too)
     if (aims.length && st.auraAim !== false) { const h0 = P.chooseAuraHost; P.chooseAuraHost = (gg, a) => aims.find(x => !gg.enchantHosts || gg.enchantHosts(a).includes(x)) || (h0 ? h0.call(P, gg, a) : null); }   // (P25) an Aura spell's target
     if (st.keep) { const ks = [].concat(st.keep).map(refOf); P.chooseKeepN = (gg, c) => c.filter(x => ks.includes(x)); P.chooseKeep = (gg, c) => c.find(x => ks.includes(x)) || c[0]; }
   };

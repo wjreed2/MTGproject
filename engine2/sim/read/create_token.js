@@ -68,7 +68,7 @@ function copyOf(w, e, where, self) {
   if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled)\b/.test(w))) return 'target';
   if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle|this equipment)\b/.test(w)) return 'self';
   if (/^(equipped creature)\b/.test(w)) return 'equipped';
-  if (/^(enchanted creature|enchanted permanent)\b/.test(w)) return 'enchanted';
+  if (/^(enchanted creature|enchanted permanent|enchanted artifact|enchanted land|enchanted enchantment)\b/.test(w)) return 'enchanted';   // (T11: Mechanized Production's artifact)
   if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';
   if (/^the sacrificed creature\b/.test(w)) return 'sacrificed';
   if (/^that permanent\b|^that token\b/.test(w)) return 'copy_of';

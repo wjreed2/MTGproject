@@ -138,6 +138,31 @@ function read(e, a, def, where, ptext, prev, effs) {
         for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else return unread('becomes a copy, except: ' + x); } }
       return rd;
     } }
+  // ── T11: the wider "becomes a copy" family (707.2 on itself): the ability's own words when the effect has none (Thespian's
+  //    Stage), the card's name as the subject (Irma, Gogo, Sarkhan), "up to one other target", a card in your graveyard
+  //    (Shifting Woodland; "with mana value X": Likeness Looter), "a copy of it" (the trigger's object: Sarkhan; the effect's own
+  //    target: Court of Vantress), and exceptions (its name, this ability, keywords, types: 707.9b) ──
+  // (T11: an effect whose own words are only the target phrase, "target nontoken artifact you control with mana value X" (The
+  // Mycosynth Gardens): the ability's sentence)
+  { const bw = becomeOf(t && /\bbecomes? a copy of\b/.test(t) ? t : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? aw : t), def, e);
+    if (bw) { if (bw.unread) return unread(bw.unread); Object.assign(rd, bw);
+      // a "you may have ~ become …" branch around this one effect (Sarkhan): runList asks no branch with one step, so the copy asks
+      if (!rd.may && ptext && /^you may have\b/i.test(norm(ptext)) && lc(ptext).includes(t.slice(0, 30))) rd.may = true;
+      return rd; } }
+  // ── T11: "each other creature [you control] becomes a copy of that creature [until end of turn][, except it isn't legendary]"
+  //    (Nanogene Conversion, Naga Fleshcrafter: the creature an effect before it chose); "you may choose a token you control. if
+  //    you do, each other token you control becomes a copy of that token" (Brudiclad: chosen as it resolves) ──
+  { const eb = /^(?:(you may )?choose a token you control\. if you do, )?each other (creature|token)( you control)? becomes? a copy of that (?:creature|token)( until end of turn)?(?:, except (it isn't legendary))?$/.exec(t);
+    if (eb && (eb[2] === 'token') === !!(/^(?:you may )?choose a token/.test(t))) {
+      rd.form = 'each_become'; rd.scope = { you: !!eb[3], token: eb[2] === 'token' }; rd.until = eb[4] ? 'eot' : null;
+      if (eb[5]) rd.except = { notLegendary: true };
+      if (/^(?:you may )?choose a token/.test(t)) { rd.choose = true; rd.may = !!eb[1]; }
+      else if (!prev || !prev.target || !prev.target.n_targets) return unread('becomes a copy of that creature: no creature chosen before: ' + t);
+      return rd;
+    }
+    // "Choose target creature you control." before such an effect: the pick only
+    const nx = (effs || [])[(effs || []).indexOf(e) + 1];
+    if (/^choose target (?:[a-z]+ )?creature(?: you control)?$/.test(t) && e.target && e.target.n_targets && nx && /\beach other creature(?: you control)? becomes? a copy of that creature\b/i.test(nx.text || '')) { rd.form = 'pick'; return rd; } }
   // ── other "becomes a copy of" wordings: not read yet (a tail) ──
   if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
   // ── a spell copy is copy_spell's ──
@@ -205,6 +230,41 @@ function read(e, a, def, where, ptext, prev, effs) {
     return rd;
   }
   return unread('copy: ' + (t || aw || '(no words)'));
+}
+
+/** T11: "<self> becomes a copy of <what> [until end of turn][, except …]" → become fields, { unread }, or null (not this shape). */
+function becomeOf(s0, def, e) {
+  let s = String(s0 || '');
+  const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (nm) s = s.split(nm).join('~');
+  if (short && short.length > 2) s = s.replace(new RegExp('\\b' + esc(short) + '\\b', 'g'), '~');
+  s = s.replace(/^(?:[a-z' ]+ — )?(?:\{[^:]*|[−+]?\d+): /, '')                  // an ability word and the cost
+    .replace(/\. activate only (?:as a sorcery|if [^.]*|once each turn)\.?$/, '').replace(/\.$/, '');
+  const m = /^(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it))( until end of turn)?(?:, except (.+))?$/.exec(s);
+  if (!m) return null;
+  const rd = { form: 'become', may: /^you may\b/.test(s), other: !!m[3], until: m[9] ? 'eot' : null, upTo: !!m[2] };
+  if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
+  else {
+    if (!(e && e.target && e.target.n_targets)) return { unread: 'becomes a copy, no target in the data: ' + s };
+    const ts = m[4].replace(/^non[a-z]+ /, '').split(/, or |, | or /);
+    if (!ts.every(x => TYPES.has(x))) return { unread: 'becomes a copy of: ' + m[4] };
+    if (m[5]) { rd.gy = true; rd.gyTypes = ts; }
+    if (m[7]) rd.mvX = true;
+  }
+  if (m[10]) {
+    let x = m[10].replace(/\b(?:her|his) name is /g, 'its name is ').replace(/\b(?:she|he) has /g, 'it has ');
+    x = x.replace(/(?:^|,? and )its name is ~(?=$|,| and )/, () => { rd.keepName = true; return ''; }).replace(/^,?\s*(?:and )?/, '');
+    x = x.replace(/(?:^|,? and |(?<=it has [a-z ]+) and )(?:it has )?this ability$/, () => { rd.thisAbility = true; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
+    if (x) {
+      const r = CT.exceptOf(x);
+      if (r.unread) return { unread: 'becomes a copy, except: ' + x };
+      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw'].includes(k)) return { unread: 'becomes a copy, except: ' + x };
+      if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(y => y !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }
+      rd.except = r;
+    }
+  }
+  return rd;
 }
 
 function walk(effs, a, def, where, ptext) {
