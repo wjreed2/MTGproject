@@ -1060,5 +1060,136 @@ console.log('P33g the same words in four places: spell, trigger, "activate only 
   check('nothing enchanted: false in all four places', four().every(v => v === false), four());
   const pa = put(me, 'Pacifism'); pa.attachedTo = gb; me.dirty && me.dirty();
   check('my Bears enchanted: true in all four places', four().every(v => v === true), four()); }
+// ---- P33h: 'this way' records (countered abilities, destroyed under your control) and payments by another player
+{ const W = ['Green Slime', "Teferi's Response", 'Trickbind', 'Break the Spell', 'Demonic Junker', 'Paralyze', 'Unifying Theory', 'Dance of the Dead', 'Smothering Tithe', 'Wandering Archaic', 'Mind Stone', 'Glorious Anthem', 'Sol Ring', 'Grizzly Bears', 'Memnite', 'Rhystic Study', 'Mind Whip'];
+  const E = require('../engine2/sim/effects');
+  const skipsOf = h => [...(h.skips || new Map())].flatMap(([n, st]) => [...st].map(r => n + ': ' + r));
+  const mana = (h, n) => { for (let i = 0; i < n; i++) h.you.pool.push('WUBRG'); };
+  // a stack item: an ability of `src` (seat h), aimed at `aimAt` (its ctx.picked), as Table#settle builds them
+  const abItem = (h, src, aimAt, trig) => ({ kind: 'ability', g: h, src, label: src.def.name, effs: [], ctx: { picked: new Map(aimAt ? [['t', [aimAt]]] : []) }, trigger: trig ? {} : undefined, resolve() { this.resolved = true; } });
+  const runSpell = (h, o) => { const effs = o.def.abilities.find(a => a.effects && a.kind !== 'triggered').effects, ctx = { src: o, spell: true }; E.announce(h, effs, ctx); ctx.announcing = false; E.run(h, effs, ctx); return ctx; };
+
+  console.log('P33h "If a permanent\'s ability is countered this way, destroy that permanent" (Green Slime, Teferi\'s Response, Trickbind), three seats');
+  { const { t, g } = pod([W, W, W]); const [me, a, b] = g; const ms = P(a, 'Mind Stone'), ga = P(b, 'Glorious Anthem');
+    const it = abItem(a, ms); t.stack.push(it);
+    const gs = P(me, 'Green Slime'); settle(t);
+    check('Green Slime: seat 1\'s Mind Stone ability countered (off the stack, not resolved)', !t.stack.includes(it) && !it.resolved);
+    check('Green Slime: seat 1\'s Mind Stone destroyed (seat 1\'s graveyard)', ms.zone === 'graveyard' && a.you.graveyard.includes(ms), ms.zone);
+    check('Green Slime: seat 2\'s Glorious Anthem and Green Slime itself untouched', ga.zone === 'battlefield' && gs.zone === 'battlefield');
+    check('Green Slime: no gap', !skipsOf(me).length, skipsOf(me));
+    const c = condOf(gs, /countered this way/);
+    side('Green Slime, a permanent\'s ability countered', me, c, { src: gs, counteredAb: [ms], prevDid: true }, true);
+    side('Green Slime, the ability had no permanent source (nothing recorded)', me, c, { src: gs, counteredAb: [], prevDid: true }, false);
+    side('Green Slime, nothing countered (target gone)', me, c, { src: gs, prevDid: false }, false); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const ms = P(a, 'Mind Stone'); P(me, 'Memnite'); const myLand = P(me, 'Island');
+    const tr = P(me, "Teferi's Response", 'hand'), n0 = me.you.hand.length; const it = abItem(a, ms, myLand); t.stack.push(it);
+    const ctx = runSpell(me, tr);
+    check("Teferi's Response: the ability aimed at my Island countered, Mind Stone (seat 1) destroyed", !t.stack.includes(it) && ms.zone === 'graveyard', [t.stack.includes(it), ms.zone]);
+    check("Teferi's Response: then draws two", me.you.hand.length === n0 + 2, me.you.hand.length - n0);
+    const c = condOf(tr, /countered this way/); side("Teferi's Response, record of the resolution", me, c, ctx, true); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const ms = P(a, 'Mind Stone'); const myLand = P(me, 'Island'); const gb = P(a, 'Grizzly Bears');
+    const tr = P(me, "Teferi's Response", 'hand'); const it = abItem(a, ms, gb); t.stack.push(it);
+    runSpell(me, tr);
+    check("Teferi's Response at an ability that does not target my land: not countered, Mind Stone stays", t.stack.includes(it) && ms.zone === 'battlefield', [t.stack.includes(it), ms.zone]);
+    const tb = P(me, 'Trickbind', 'hand'), c = condOf(tb, /countered this way/);
+    side('Trickbind, a permanent\'s ability countered', me, c, { src: tb, counteredAb: [ms], prevDid: true }, true);
+    side('Trickbind, nothing countered', me, c, { src: tb, prevDid: false }, false); }
+
+  console.log('P33h "If a permanent you controlled or a token was destroyed this way" (Break the Spell), "a creature you controlled" (Demonic Junker), three seats');
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const gaMine = P(me, 'Glorious Anthem'), gaTheirs = P(a, 'Glorious Anthem');
+    const bs = P(me, 'Break the Spell', 'hand'); let n0 = me.you.hand.length; aim(me, gaTheirs); runSpell(me, bs);
+    check("Break the Spell on seat 1's Anthem: destroyed, no card drawn", gaTheirs.zone === 'graveyard' && me.you.hand.length === n0 - 0, [gaTheirs.zone, me.you.hand.length - n0]);
+    me.move(bs, 'hand'); n0 = me.you.hand.length; aim(me, gaMine); runSpell(me, bs);
+    check('Break the Spell on my own Anthem: destroyed, I draw a card', gaMine.zone === 'graveyard' && me.you.hand.length === n0 + 1, [gaMine.zone, me.you.hand.length - n0]);
+    const c = condOf(bs, /you controlled or a token/), tok = Object.assign(Object.create(Object.getPrototypeOf(gaTheirs)), gaTheirs, { isToken: true });
+    side('Break the Spell, seat 1\'s token destroyed', me, c, { src: bs, died: [tok], diedCtl: new Map([[tok, a]]), prevDid: true }, true);
+    side('Break the Spell, seat 1\'s card destroyed', me, c, { src: bs, died: [gaTheirs], diedCtl: new Map([[gaTheirs, a]]), prevDid: true }, false);
+    const dj = P(me, 'Demonic Junker', 'hand'), cj = condOf(dj, /creature you controlled/), gb = P(me, 'Grizzly Bears'), ob = P(a, 'Grizzly Bears');
+    side('Demonic Junker, my Bears destroyed (I controlled it)', me, cj, { src: dj, died: [gb], diedCtl: new Map([[gb, me]]), prevDid: true }, true);
+    side('Demonic Junker, seat 1\'s Bears destroyed', me, cj, { src: dj, died: [ob], diedCtl: new Map([[ob, a]]), prevDid: true }, false);
+    side('Demonic Junker, my Anthem (not a creature) destroyed', me, cj, { src: dj, died: [gaMine], diedCtl: new Map([[gaMine, me]]), prevDid: true }, false); }
+
+  console.log('P33h "that player may pay {N}. If the player does" (Unifying Theory, Paralyze, Dance of the Dead): the paying seat is asked, four seats');
+  { const { t, g } = pod([W, W, W, W]); const [me, a, b, c] = g; P(me, 'Unifying Theory');
+    const cast = (h, name) => { const o = P(h, name, 'hand'); const info = h.castable(o, 'hand'); if (info) h.cast(o, info); settle(t); return !!info; };
+    // (each cast takes Memnite into the hand first: +1, cast: -1, the draw: +1)
+    mana(b, 2); const hb = b.you.hand.length, hm = me.you.hand.length, ha = a.you.hand.length; t.active = b;
+    check('seat 2 casts Memnite', cast(b, 'Memnite'));
+    check('Unifying Theory: seat 2 (the caster) pays {2} and draws a card', b.you.hand.length === hb + 1 && b.you.pool.length === 0, [b.you.hand.length - hb, b.you.pool.length]);
+    check('Unifying Theory: seat 0 (the controller) and seat 1 draw nothing', me.you.hand.length === hm && a.you.hand.length === ha, [me.you.hand.length - hm, a.you.hand.length - ha]);
+    const hc = c.you.hand.length; t.active = c;
+    check('seat 3 casts Memnite with no mana', cast(c, 'Memnite'));
+    check('Unifying Theory: seat 3 cannot pay, draws nothing', c.you.hand.length === hc, c.you.hand.length - hc);
+    let asked = null; b.pilot.chooseMayPay = (h, cx, w) => { asked = h; return false; }; mana(b, 2); const hb2 = b.you.hand.length; t.active = b; P(b, 'Memnite', 'library');
+    cast(b, 'Memnite');
+    check('Unifying Theory: the person on seat 2 is asked (not seat 0) and declines: no draw, the mana stays', asked === b && b.you.hand.length === hb2 && b.you.pool.length === 2, [asked && asked.name, b.you.hand.length - hb2, b.you.pool.length]);
+    b.you.pool.length = 0; delete b.pilot.chooseMayPay;
+    const ut = me.bf.find(o => o.def.name === 'Unifying Theory'), cu = condOf(ut, /may pay/);
+    side('Unifying Theory, the player paid', me, cu, { src: ut, otherPaid: true }, true);
+    side('Unifying Theory, the player did not pay', me, cu, { src: ut, otherPaid: false }, false); }
+  { const { t, g } = pod([W, W, W]); const [me, a, b] = g; const gb = P(a, 'Grizzly Bears'), pz = P(me, 'Paralyze'); pz.attachedTo = gb; gb.tapped = true; me.dirty(); a.dirty();
+    const up = () => { const h = t.active; h.emit('upkeep'); settle(t); };
+    t.active = a; mana(a, 4); up();
+    check('Paralyze: on seat 1\'s upkeep seat 1 pays {4} and untaps its Bears', !gb.tapped && a.you.pool.length === 0, [gb.tapped, a.you.pool.length]);
+    gb.tapped = true; t.active = b; mana(b, 4); up();
+    check('Paralyze: seat 2\'s upkeep is not the enchanted creature\'s controller\'s: nothing paid, Bears stay tapped', gb.tapped && b.you.pool.length === 4, [gb.tapped, b.you.pool.length]);
+    b.you.pool.length = 0; t.active = a; up();
+    check('Paralyze: seat 1 cannot pay: Bears stay tapped', gb.tapped);
+    const cp = condOf(pz, /may pay/); side('Paralyze, paid', me, cp, { src: pz, otherPaid: true }, true); side('Paralyze, not paid', me, cp, { src: pz, otherPaid: false }, false);
+    const dd = P(me, 'Dance of the Dead', 'hand'), cd = condOf(dd, /may pay/);
+    check('Dance of the Dead: "{1}{B}" read as the paying player\'s cost', RB.read(cd).k === 'other_pays' && RB.read(cd).mana === '{1}{B}', RB.read(cd));
+    side('Dance of the Dead, paid', me, cd, { src: dd, otherPaid: true }, true); side('Dance of the Dead, not paid', me, cd, { src: dd, otherPaid: false }, false); }
+
+  console.log('P33h "that player may pay {2}. If the player doesn\'t" (Smothering Tithe, Wandering Archaic): the tax is the drawing / casting player\'s, four seats');
+  { const { t, g } = pod([W, W, W, W]); const [me, a, b] = g; const st = P(me, 'Smothering Tithe');
+    const treas = () => me.bf.filter(o => /Treasure/.test(o.def.name)).length;
+    t.active = a; const t0 = treas(); a.draw(1); settle(t);
+    check('Smothering Tithe: seat 1 draws with no mana, does not pay: I create a Treasure', treas() === t0 + 1, treas() - t0);
+    mana(b, 2); b.pilot.payUnless = () => true; const t1 = treas(); b.draw(1); settle(t);
+    check('Smothering Tithe: seat 2 pays {2} from its own mana: no Treasure', treas() === t1 && b.you.pool.length === 0, [treas() - t1, b.you.pool.length]);
+    const t2 = treas(); me.draw(1); settle(t); check('Smothering Tithe: I draw: no trigger, no Treasure', treas() === t2);
+    check('Smothering Tithe: no gap', !skipsOf(me).length, skipsOf(me));
+    const c = condOf(st, /may pay/); side('Smothering Tithe, reached only when not paid', me, c, { src: st }, true);
+    // Mind Whip: one sentence filed as two effects with one condition: the player is asked (and pays) once
+    { const gb = P(a, 'Grizzly Bears'), mw = P(me, 'Mind Whip'); mw.attachedTo = gb; me.dirty(); a.dirty(); const l1 = a.you.life, l0 = me.you.life, l2 = b.you.life;
+      a.you.pool.length = 0; mana(a, 6); a.pilot.payUnless = () => true; t.active = a; a.emit('upkeep'); settle(t);
+      check('Mind Whip: seat 1 pays {3} once (3 of 6 left), no damage, its Bears stay untapped', a.you.pool.length === 3 && a.you.life === l1 && !gb.tapped, [a.you.pool.length, a.you.life - l1, gb.tapped]);
+      a.you.pool.length = 0; a.emit('upkeep'); settle(t);
+      check('Mind Whip: seat 1 cannot pay: 2 damage to seat 1 and its Bears tapped; seats 0 and 2 untouched', a.you.life === l1 - 2 && gb.tapped && me.you.life === l0 && b.you.life === l2, [a.you.life - l1, gb.tapped, me.you.life - l0, b.you.life - l2]); }
+    const wa = P(me, 'Wandering Archaic'), cw = condOf(wa, /may pay/); side('Wandering Archaic, reached only when not paid', me, cw, { src: wa }, true); }
+
+  console.log('P33h "If the sacrificed creature was a Human / legendary", "the sacrificed permanent was a Treasure / Vehicle" (Falkenrath Aristocrat, Falkenrath Torturer, Nasty End, Evereth, Hellish Sideswipe)');
+  { const S = W.concat(['Falkenrath Aristocrat', 'Falkenrath Torturer', 'Nasty End', 'Evereth, Viceroy of Plunder', 'Hellish Sideswipe', 'Elite Vanguard', 'Isamaru, Hound of Konda']);
+    const { t, g } = pod([S, S, S]); const [me] = g; me.table = t;
+    const as = (o, x) => Object.assign(Object.create(Object.getPrototypeOf(o)), o, { sacrificedFor: x });
+    const act = (o, fodder) => { me.pilot.chooseSacrifice = (h, c, n) => c.filter(x => x === fodder).slice(0, n); const rec = o.def.activated.find(r => /Sacrifice/.test(r.a.text || '')); const info = me.activatable(o, rec); check(o.def.name + ' activatable (sacrifice ' + fodder.def.name + ')', !!info); if (info) me.activate(o, rec, info); settle(t); };
+    const fa = P(me, 'Falkenrath Aristocrat'), ev0 = P(me, 'Elite Vanguard'), gb = P(me, 'Grizzly Bears');
+    const k0 = (fa.counters || {})['+1/+1'] || 0; act(fa, gb);
+    check('Falkenrath Aristocrat, sacrificed Grizzly Bears (a Bear): indestructible, no counter', gb.zone === 'graveyard' && me.chars(fa).keywords.has('indestructible') && ((fa.counters || {})['+1/+1'] || 0) === k0, (fa.counters || {})['+1/+1']);
+    act(fa, ev0);
+    check('Falkenrath Aristocrat, sacrificed Elite Vanguard (a Human): a +1/+1 counter', ev0.zone === 'graveyard' && ((fa.counters || {})['+1/+1'] || 0) === k0 + 1, (fa.counters || {})['+1/+1']);
+    check('Falkenrath Aristocrat: no gap', !skipsOf(me).length, skipsOf(me));
+    const ft = P(me, 'Falkenrath Torturer'), cft = condOf(ft, /sacrificed creature/);
+    side('Falkenrath Torturer, a Human sacrificed (activation record)', me, cft, { src: ft, activated: true, sacrificed: ev0 }, true);
+    side('Falkenrath Torturer, a Bear sacrificed', me, cft, { src: ft, activated: true, sacrificed: gb }, false);
+    const ne = P(me, 'Nasty End', 'hand'), cne = condOf(ne, /legendary/), isa = P(me, 'Isamaru, Hound of Konda');
+    side('Nasty End, sacrificed Isamaru (legendary)', me, cne, { src: as(ne, isa), spell: true }, true);
+    side('Nasty End, sacrificed Grizzly Bears', me, cne, { src: as(ne, gb), spell: true }, false);
+    // the real cast: the additional cost sacrifices Isamaru, the spell draws three instead of two
+    { me.pilot.chooseSacrifice = (h, c, n) => c.filter(x => x === isa).slice(0, n); mana(me, 4); const n0 = me.you.hand.length, info = me.castable(ne, 'hand'); check('Nasty End castable', !!info);
+      if (info) me.cast(ne, info); settle(t); me.you.pool.length = 0;
+      check('Nasty End cast, Isamaru sacrificed: draws three cards (hand -1 +3)', isa.zone === 'graveyard' && me.you.hand.length === n0 - 1 + 3, [isa.zone, me.you.hand.length - n0]); }
+    const ev = P(me, 'Evereth, Viceroy of Plunder'), cev = condOf(ev, /Treasure/), hs = P(me, 'Hellish Sideswipe', 'hand'), chs = condOf(hs, /Vehicle/);
+    side('Evereth, sacrificed Ornithopter (not a Treasure)', me, cev, { src: ev, activated: true, sacrificed: P(me, 'Ornithopter') }, false);
+    side('Hellish Sideswipe, sacrificed Isamaru (not a Vehicle)', me, chs, { src: as(hs, isa), spell: true }, false); }
+
+  console.log('P33h the same words in four places: spell, trigger, "activate only if", cost reduction (Break the Spell\'s words)');
+  { const { g } = pod([W, W]); const [me, a] = g; const w = "If a permanent you controlled or a token was destroyed this way", gb = P(me, 'Grizzly Bears'), ob = P(a, 'Grizzly Bears'), bs = P(me, 'Break the Spell', 'hand'), st = P(me, 'Smothering Tithe');
+    const four = rec => [ev(me, { text: w }, Object.assign({ src: bs, spell: true }, rec)), ev(me, { text: w }, Object.assign({ src: st, trigger: true, evt: {} }, rec)), ev(me, { text: 'Activate only ' + w.replace(/^If/, 'if') }, Object.assign({ src: st, activated: true }, rec)), ev(me, { text: w }, Object.assign({ src: bs, beforeCast: true }, rec))];
+    check('mine destroyed: true in all four places', four({ died: [gb], diedCtl: new Map([[gb, me]]), prevDid: true }).every(v => v === true), four({ died: [gb], diedCtl: new Map([[gb, me]]), prevDid: true }));
+    check("seat 1's destroyed: false in all four places", four({ died: [ob], diedCtl: new Map([[ob, a]]), prevDid: true }).every(v => v === false), four({ died: [ob], diedCtl: new Map([[ob, a]]), prevDid: true })); }
+  { const L = require('./playtest-card-lock'); const { g } = pod([W]);
+    for (const n of ['Green Slime', "Teferi's Response", 'Break the Spell', 'Paralyze', 'Unifying Theory', 'Dance of the Dead', 'Smothering Tithe']) { const d = P(g[0], n, 'hand').def; check(n + ': no words:condition / words:branch', !L.partsOf(d).has('words:condition') && !L.partsOf(d).has('words:branch'), [...L.partsOf(d)].filter(x => /^words/.test(x))); } }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

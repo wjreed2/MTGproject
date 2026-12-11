@@ -123,6 +123,9 @@ function classify(e, rd, w0, at, def, a, own) {
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
   rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
   rd.targets = /\btarget\b/.test(at);
+  // P33h: "If a permanent's ability is countered this way, destroy that permanent" (Green Slime, Teferi's Response): the source
+  // of the ability the counter before it countered (effects.js counterItem ctx.counteredAb), not a target
+  if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
   rd.thatPlayer = /\bthat player destroys\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
   rd.xTargets = /\bdestroy x target\b/.test(w) || !!(e.n && e.n.kind === 'x' && /\bx target\b/.test(w));

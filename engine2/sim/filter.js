@@ -1127,14 +1127,22 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'otherwise': return !(ctx && ctx.prevDid);
+    // P33h: "that player may pay {4}. If the player does" (effects.js runList asks the paying seat and records ctx.otherPaid);
+    // "that player may pay {2}. If the player doesn't" (oppTax decided it before this is asked: reached only when not paid)
+    case 'other_pays': return !!(ctx && ctx.otherPaid);
+    case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
       if (!ctx) return undefined;
       const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died
         : rd.v === 'exiled' ? (ctx.exiled || ctx.removedAll ? (ctx.exiled || []).concat((ctx.removedAll || []).filter(o => o.zone === 'exile' && !(ctx.exiled || []).includes(o))) : null)
-        : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo : null;
+        : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo
+        : rd.v === 'countered_ab' ? ctx.counteredAb : null;   // P33h: the permanents whose abilities the counter before countered
       if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
       const RDI = require('./read/discard');
+      if (rd.v === 'countered_ab') return rec.some(o => !!o && !!o.def);
+      // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
+      if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
       return rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)));
     }
     case 'paid': {
@@ -1270,6 +1278,11 @@ function evalRd(g, rd, ctx, src) {
       if (!(ctx && ctx.milled)) return undefined;
       const RDI = require('./read/discard'), fk = RDI.cardKind(rd.kind);
       return !!fk && ctx.milled.some(o => RDI.fits(o, fk));
+    }
+    case 'sac_was': {   // P33h: the permanent sacrificed to pay this ability's / this spell's cost (read/branch.js), as it last existed
+      const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
+      if (!o || !o.def) return undefined;
+      return require('./read/discard').fits(o, rd.kind);
     }
     case 'discarded': {
       if (!(ctx && ctx.discarded)) return undefined;

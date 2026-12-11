@@ -296,6 +296,7 @@ function cutSymbols(e, at) {
 }
 /** "<Kind> abilities you activate cost {N} less to activate" (read/activated.js othersCuts). */
 const EQUIP_ALT = t => String(t).replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.');
+const EQUIP_TARGET = /^equip abilities you activate that target (.+?) cost \{(\d+)\} less to activate\.?$/i;
 const ABILITY_KIND = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i;
 const KARI_ZEV = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i;
 function read(e, a, def) {
@@ -342,6 +343,13 @@ function readReduction(e, a, def) {
     return out;
   }
   if (/this ability costs/i.test(both)) return { scope: 'ability', by: 'activated' };
+  // "Equip abilities you activate that target this creature [Cloud / enchanted creature] cost {2} less to activate"
+  // (Fervent Champion, Helitrooper, Dwarven Mauler, Cloud, Strong Back): the equip's cost follows the creature chosen as its
+  // target (Game#equipHostCost); host 'self' (this creature or its name) or 'enchanted'
+  { const q = EQUIP_TARGET.exec(trim(text || at));
+    if (q) { const w = q[1].toLowerCase(), nm = String((def && def.name) || '').toLowerCase();
+      const host = w === 'enchanted creature' ? 'enchanted' : w === 'this creature' || w === nm || w === nm.split(',')[0] ? 'self' : null;
+      if (host) return { scope: 'ability', by: 'equip_target', host, n: +q[2] }; } }
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   // "Activated abilities of creatures [you control] cost {2} less to activate. This effect can't reduce the mana in that cost
