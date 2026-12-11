@@ -219,6 +219,10 @@ class Game {
   note(text) { if (this.opts.trace) this.log.push({ turn: this.turn, phase: this.phase, text: this.tag ? this.tag + text : text }); }
   // ── at a table of real players (table.js) ────────────────────────────────
   /** Does this object belong to another player? */
+  // RF3: the one player "that player controls" means while an ability is announced / resolved (effects.js announce, runList).
+  // Kept on the table: a filter may be matched against an object's own Game (o.home), not the controller's.
+  get thatBound() { return this.table ? this.table._thatBound || null : this._thatBound || null; }
+  set thatBound(v) { if (this.table) this.table._thatBound = v; else this._thatBound = v; }
   isForeign(obj) { return !!obj.oppOwned || (!!obj.home && obj.home !== this); }
   /** Every permanent the other living players control. */
   foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }
@@ -3465,6 +3469,14 @@ class Game {
       const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
       for (const h of holders) if (!this.lostSince(h, k.src.ts)) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
     }
+    // …and one a spell gave it in quotation marks, for a while (Arm with Aether: 'creatures you control gain "Whenever this
+    // creature deals damage to an opponent, …" until end of turn'). "deals combat damage" is heard by _emit (obj.gained).
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
+      if (!isDmg(k.event) || k.event === 'deal_combat_damage' || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
+      if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+      for (const evt of DE.instances(this, o, k.rec, b)) { evt.event = k.event; this.queue.push({ src: o, rec: k.rec, evt }); }
+    }
   }
   /**
    * Blockers are declared (509.1, 509.3): every seat's "blocks" / "becomes blocked" triggers that the declaration sets off
@@ -5199,6 +5211,10 @@ class Game {
   /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? `o2.notSelf`: `obj` itself is not one ("another target"). */
   targetsAvailable(list, obj, o2) {
     for (const e of list || []) {
+      // RF3: an effect whose own condition is "When you do" begins a reflexive trigger (603.12): its targets (and those of the
+      // rest of the ability) are chosen when that trigger goes on the stack, not now
+      if (e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || RB.reflexPay(e.condition))))) break;
+      if (e.op === 'branch' && (RB.reflexPayEff(e) || RB.reflexAct(e))) continue;
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
       // "Counter target noncreature spell" / "… activated or triggered ability" (read/counter_spell.js e.rd): a spell or
       // ability on the stack its reading allows, other than this one (601.2c); "up to one" needs none.

@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+'use strict';
+// Part test RF3: reflexive triggers (603.12) and who chooses (115, 601.2c, 109.4), played on a three-seat table.
+//   reflexive  "When you do" as the condition of an effect (not a branch), "you may pay {N}. When you do" as the condition,
+//              and "<action>. When you do, …" with no condition in the data (read/branch.js reflexSplit): the action is
+//              done (or paid) as the ability resolves, THEN the reflexive trigger goes on the stack and its target is chosen.
+//              Not done / not paid: nothing more happens.
+//   who        (scripts/fixtures/parts/who-chooses.json) "target … that player controls" offers only that player's objects;
+//              "target player exiles a card from their graveyard": that player chooses.
+// Table: scripts/fixtures/parts/reflexive.json (or argv[2]); card rows + IR: scripts/fixtures/parts/reflexive-cards.json.
+// A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
+//   aim: "seat:Card" | "player:seat", do: [step], expect }
+//   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
+//          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
+//   expect: zone { "seat:Card": zone }, life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
+//   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
+//   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const tablePath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, 'fixtures/parts/reflexive.json');
+const table = require(tablePath);
+const cards = require(path.join(__dirname, 'fixtures/parts/reflexive-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const ZONES = ['battlefield', 'hand', 'library', 'graveyard', 'exile', 'command'];
+
+function zoneOf(H, s) {
+  const [seat, name] = s.split(':'), g = H.G(seat);
+  const is = o => o.def.name === name || o.def.name.split(' // ')[0] === name;
+  for (const h of H.t.games) if (h.bf.some(o => is(o) && (o.owner === g || (!o.owner && h === g)))) return h === g ? 'battlefield' : 'battlefield:' + ['me', 'op', 'op2'][H.t.games.indexOf(h)];
+  for (const z of ZONES.slice(1)) if (g.you[z].some(is)) return z;
+  return 'gone';
+}
+
+for (const r of table.rows) {
+  const label = `${r.card} — ${r.variation}${r.ai ? ' (AI seat)' : ' (person)'}`;
+  let H;
+  try {
+    H = mk(r.decks, { ai: !!r.ai, cards, seed: r.seed });
+    for (const p of r.put || []) { const [s, z] = [].concat(p); H.put(s, z); }
+    Object.assign(H.ans, r.ans || {});
+    if (r.aim) H.aim(H.G('me'), r.aim);
+    const seen = {};
+    for (const st of r.do || []) {
+      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim });
+      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });
+      else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
+      else if (st.turn) {
+        if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
+        H.turn(st.turn, { attack: st.attack, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
+      }
+    }
+    const x = r.expect || {};
+    for (const k of Object.keys(x.kws || {})) if (!(k in seen)) seen[k] = H.kws(k);   // no turn step: as it stands now
+    for (const [s, z] of Object.entries(x.zone || {})) check(`${label}: ${s} in ${z}`, zoneOf(H, s) === z, zoneOf(H, s));
+    for (const [s, n] of Object.entries(x.life || {})) check(`${label}: ${s} life ${n}`, H.G(s).you.life === n, H.G(s).you.life);
+    for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
+    for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
+    for (const [s, ks] of Object.entries(x.kws || {})) check(`${label}: ${s} has ${ks}`, ks.every(k => (seen[s] || []).includes(k)), seen[s]);
+    if (x.asked) { let i = 0; for (const q of H.asked) if (i < x.asked.length && q.startsWith(x.asked[i])) i++; check(`${label}: asked in order ${x.asked.join(' > ')}`, i === x.asked.length, H.asked); }
+    for (const q of x.notAsked || []) check(`${label}: not asked ${q}`, !H.asked.some(a => a.startsWith(q)), H.asked);
+    if (x.skips != null) check(`${label}: ${x.skips} gaps`, H.skips().length === x.skips, H.skips());
+    for (const re of x.log || []) check(`${label}: log /${re}/`, H.log(new RegExp(re), 400).length > 0);
+    for (const re of x.noLog || []) check(`${label}: no log /${re}/`, H.log(new RegExp(re), 400).length === 0, H.log(new RegExp(re), 5));
+  } catch (e) { check(`${label}: ran`, false, e.stack.split('\n').slice(0, 3).join(' ')); }
+}
+console.log(`\n${path.basename(tablePath)}: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
