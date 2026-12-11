@@ -5,6 +5,7 @@
   "copy_permanent",
   "cost_reduction",
   "create_token",
+  "damage",
   "destroy",
   "discard",
   "draw",
@@ -1875,6 +1876,68 @@
      "count": {
       "me:life": "-3",
       "me:hand": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Call Forth the Tempest",
+   "variation": "'the total mana value of other spells you've cast this turn': Lightning Bolt (1) and Divination (3) before it: 4 damage to each creature the opponents control (not its own 8); WHO: yours untouched",
+   "text": "Call Forth the Tempest deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn.",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "cast": "me:Call Forth the Tempest"
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 4": "dmg"
+     },
+     "dmg": {
+      "op:Colossal Dreadmaw": 4
+     }
+    },
+    {
+     "where": {
+      "op2:Llanowar Elves": "graveyard",
+      "me:Savannah Lions": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Call Forth the Tempest",
+   "variation": "no other spell this turn: 0 damage",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "cast": "me:Call Forth the Tempest"
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 0": "dmg"
+     },
+     "dmg": {
+      "op:Colossal Dreadmaw": 0
      }
     }
    ]

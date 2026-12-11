@@ -684,6 +684,8 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
+  // T6: the total mana value of the spells you cast this turn (Game#cast castLog), "other": not this spell itself
+  if (r.what === 'castMv') return (g.you.castLog || []).filter(c => !(r.other && src && c.obj === src)).reduce((k, c) => k + (c.mv || 0), 0);
   // T6: '2ˣ': X as paid
   if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
   // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)

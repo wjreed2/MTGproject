@@ -127,6 +127,8 @@ function family(s) {
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s loyalty$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|its|their|your)\b/.test(m[1])) return { what: 'count', count: 'counters', of: 'self', kind: 'loyalty', lki: true, named: true };
   // T6: 'the greatest number of artifacts an opponent controls' (Cavern-Hoard Dragon): the most any one opponent controls
   if ((m = /^the greatest number of ([a-z -]+?) an opponent controls$/.exec(s))) return { what: 'count', count: 'oppMax', noun: m[1] };
+  // T6: 'the total mana value of other spells you've cast this turn' (Call Forth the Tempest): the turn's cast log (Game#cast castLog mv)
+  if ((m = /^the total mana value of (other )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMv', other: !!m[1] };
   // T6: '2ˣ' (Mathemagics): two to the power of X as paid
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
@@ -247,6 +249,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
+  r => r.what === 'castMv',   // T6
   r => r.what === 'diff' && r.of === 'spentMv',   // T6
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
   r => r.what === 'among' && AMONG.test(r.among),
