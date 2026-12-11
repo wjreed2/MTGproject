@@ -5271,7 +5271,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     const it = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
     if (it.length) return it.slice(0, 1);
   }
-  const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : f.text });
+  const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
   if (f.all) {
     const mine = theirs ? [] : g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src));

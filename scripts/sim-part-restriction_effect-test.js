@@ -59,6 +59,7 @@ function runRow(r) {
     return;
   }
   if (r.how === 'lure') return lureRow(r, tag);
+  if (r.how === 'lose') return loseRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -135,6 +136,29 @@ function lureRow(r, tag) {
   if (r.src === 'aura' || r.src === 'equip') { g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; }
   else if (r.src === 'spell' || r.src === 'act') t.cleanup();
   if (r.src !== 'self') check(`${tag}${r.src === 'spell' || r.src === 'act' ? 'next turn' : 'after it leaves'}: no lure`, !t.lures(att).length, t.lures(att));
+}
+
+// P54d restriction:loses_abilities (named keywords): a static's "loses flying" (Equipment / Aura host, "creatures your opponents
+// control lose X and can't have or gain X": pseudo-keyword lose:<kw>, removed after every gain in Game#chars, so a later grant
+// does not bring it back: can't beats can, 101.2) and a resolved "<it> loses <kw> until end of turn" (mod loseKw, ends at
+// cleanup / the caster's next turn). Four seats: "your opponents" binds the three others, not the controller.
+function loseRow(r, tag) {
+  const t = scene([r.card, ...r.victims, 'Serra Angel'], r.seats || 2), [g, h] = t.games;
+  const vs = r.victims.map((n, i) => put(r.mine && r.mine[i] ? g : t.games[r.on ? r.on[i] : 1], n));
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const seatOf = v => v.home || t.games.find(x => x.bf.includes(v)) || h;
+  const has = (v, kw) => seatOf(v).chars(v).keywords.has(kw);
+  for (const [i, v] of vs.entries()) check(`${tag}${v.def.name} has ${r.kw} before`, has(v, r.kw));
+  let src = null;
+  if (r.src === 'attach') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: vs[0] }); g.flush(); if (src.attachedTo !== vs[0]) src.attachedTo = vs[0]; dirty(); }
+  else if (r.src === 'static') { src = put(g, r.card); dirty(); }
+  else if (r.src === 'spell') { lands(g, 6, 'Mountain'); lands(g, 2, 'Plains'); const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); dirty(); }
+  else if (r.src === 'act') { src = r.victims[0] === r.card ? vs[0] : put(g, r.card); lands(g, 6, 'Island'); const rec = src.def.activated[r.ab || 0], info = src.def.activated[r.ab || 0] && g.activatable(src, rec); check(`${tag}activatable`, !!info); g.activate(src, rec, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); dirty(); }
+  if (process.env.DBG) console.log(g.log.slice(-12).map(x => typeof x === 'string' ? x : JSON.stringify(x)).join('\n'), [...g.skips]);
+  for (const [i, v] of vs.entries()) { const want = r.loses[i]; if (v.zone !== 'battlefield') { check(`${tag}${v.def.name} still there`, false); continue; } check(`${tag}${v.def.name} (seat ${t.games.indexOf(seatOf(v))}) ${want ? 'loses' : 'keeps'} ${r.kw}`, has(v, r.kw) === !want); }
+  if (r.regrant) { const v = vs[r.loses.indexOf(true)]; seatOf(v).addMod(v, { kw: r.kw, until: 'eot' }); dirty(); check(`${tag}a later "gains ${r.kw}" does not bring it back (can't have or gain)`, !has(v, r.kw)); v.mods = (v.mods || []).filter(m => m.kw !== r.kw); dirty(); }
+  if (r.src === 'attach' || r.src === 'static') { g.move(src, 'graveyard'); g.flush(); dirty(); check(`${tag}after ${r.card} leaves: ${r.kw} is back`, has(vs[0], r.kw)); }
+  else { t.cleanup(); dirty(); check(`${tag}next turn: ${r.kw} is back`, vs.every(v => v.zone !== 'battlefield' || has(v, r.kw))); }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

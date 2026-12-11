@@ -43,6 +43,20 @@
   { "v": "detain", "card": "Lyev Skyknight", "how": "spell", "victim": "Icy Manipulator", "ok": false, "why": "Lyev Skyknight", "ends": "next_turn", "noAttack": true, "victimMana": 1, "note": "a noncreature permanent (P54c fix)" },
   { "v": "lure_all", "card": "Mortipede", "how": "lure", "src": "act", "lure": "all", "note": "activated, this creature" },
   { "v": "lure_one", "card": "Loathsome Catoblepas", "how": "lure", "src": "act", "lure": "one", "note": "activated, this creature" },
-  { "v": "lure_one", "card": "Satyr Piper", "how": "lure", "src": "act", "lure": "one", "note": "activated, target creature" }
+  { "v": "lure_one", "card": "Satyr Piper", "how": "lure", "src": "act", "lure": "one", "note": "activated, target creature" },
+  {"v": "lose_static_equip", "card": "Colossus Hammer", "how": "lose", "src": "attach", "kw": "flying", "victims": ["Serra Angel"], "mine": [true], "loses": [true]},
+  {"v": "lose_static_aura", "card": "Grounded", "how": "lose", "src": "attach", "kw": "flying", "victims": ["Baneslayer Angel"], "loses": [true]},
+  {"v": "lose_static_opps", "card": "Archetype of Imagination", "how": "lose", "src": "static", "kw": "flying", "seats": 4, "victims": ["Serra Angel", "Baneslayer Angel", "Serra Angel", "Baneslayer Angel"], "on": [0, 1, 2, 3], "loses": [false, true, true, true], "regrant": true},
+  {"v": "lose_static_opps", "card": "Archetype of Endurance", "how": "lose", "src": "static", "kw": "hexproof", "victims": ["Archetype of Endurance"], "on": [1], "loses": [true]},
+  {"v": "lose_eot_spell", "card": "Soul Sear", "how": "lose", "src": "spell", "kw": "indestructible", "victims": ["Darksteel Colossus"], "loses": [true]},
+  {"v": "lose_eot_spell", "card": "Rebel Salvo", "how": "lose", "src": "spell", "kw": "indestructible", "victims": ["Darksteel Colossus"], "loses": [true]},
+  {"v": "lose_eot_self", "card": "Swooping Talon", "how": "lose", "src": "act", "kw": "flying", "victims": ["Swooping Talon"], "mine": [true], "loses": [true]},
+  {"v": "lose_eot_self", "card": "Gargoyle Sentinel", "how": "lose", "src": "act", "kw": "defender", "victims": ["Gargoyle Sentinel"], "mine": [true], "loses": [true]},
+  {"v": "lose_static_equip", "card": "Magebane Armor", "how": "lose", "src": "attach", "kw": "flying", "victims": ["Baneslayer Angel"], "mine": [true], "loses": [true]},
+  {"v": "lose_static_aura", "card": "Tightening Coils", "how": "lose", "src": "attach", "kw": "flying", "victims": ["Serra Angel"], "loses": [true]},
+  {"v": "lose_static_opps", "card": "Archetype of Courage", "how": "lose", "src": "static", "kw": "first strike", "seats": 4, "victims": ["Baneslayer Angel", "Akroma, Angel of Wrath", "Baneslayer Angel", "Akroma, Angel of Wrath"], "on": [0, 1, 2, 3], "loses": [false, true, true, true], "regrant": true},
+  {"v": "lose_eot_spell", "card": "Smite the Deathless", "how": "lose", "src": "spell", "kw": "indestructible", "victims": ["Darksteel Colossus"], "loses": [true]},
+  {"v": "lose_eot_self", "card": "Leering Gargoyle", "how": "lose", "src": "act", "kw": "flying", "victims": ["Leering Gargoyle"], "mine": [true], "loses": [true]},
+  {"v": "lose_false", "card": "Grounded", "how": "lose", "src": "attach", "kw": "vigilance", "note": "false: only the named keyword is lost", "victims": ["Serra Angel"], "loses": [false]}
  ]
 }
