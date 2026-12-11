@@ -486,7 +486,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     // the object of the effect is the source ("Target creature you control deals damage … to each other creature and each opponent")
     const em = !o.all && rd.each.players === 'opps' && /\bto each (other )?(creature|planeswalker|permanent)\b/.exec(toW);
     if (em) { rd.each.perms = { types: em[2] === 'permanent' ? [] : [em[2]], all: true }; rd.each.other = !!em[1]; }
-  } else if (who === 'each_player') {
+  } else if (who === 'each_player' && !(ref === 'evt' && /^\s*to that player$/.test(toW))) {   // (Sulfuric Vortex: "each player's upkeep … to that player" is the event's player, not each)
     rd.to = 'each';
     rd.each = { perms: o.all && types.length ? Object.assign({}, o) : null, players: /\beach other player\b|\beach player other than you\b/.test(toW) ? 'others' : 'all' };
     // "…to each player and each other creature" (Exocrine): the permanents are in the words when the IR split them off

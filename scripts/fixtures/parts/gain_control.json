@@ -334,6 +334,44 @@
    ]
   },
   {
+   "card": "Willbreaker",
+   "variation": "that creature (AI: the one that became the target, not the bigger one beside it)",
+   "text": "Whenever a creature an opponent controls becomes the target of a spell or ability you control, gain control of that creature for as long as you control this creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Willbreaker"
+    },
+    {
+     "fire": "me:Willbreaker",
+     "evtObj": "op:Hill Giant",
+     "ai": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    },
+    {
+     "leave": "me:Willbreaker"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
    "card": "Control Magic",
    "variation": "while enchanted: you control it while the Aura is attached; back when the Aura leaves",
    "text": "Enchant creature. You control enchanted creature.",

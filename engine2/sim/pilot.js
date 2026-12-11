@@ -1713,7 +1713,10 @@ function makePilot(options) {
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
-    chooseCreatures(g, cands, n, purpose, ctx) {
+    chooseCreatures(g, cands, n, purpose, ctx, op) {
+      // "Return up to one target nonland permanent" (Psychic Pickpocket) with nothing of an opponent's to take: none (it may
+      // choose no target), never a permanent of its own
+      if (purpose === 'permanent_optional' && /^(bounce|exile|destroy|sacrifice|tuck|put_library)$/.test(op || '')) return cands.filter(o => g.isForeign(o)).slice(0, n);
       // Backup (702.165, K7c): on our turn before combat, another creature of ours that can attack now — the one with the
       // most power (it gets the counters and the abilities) — else the creature with backup itself (the counters stay).
       if (purpose === 'backup') {
@@ -2148,6 +2151,26 @@ function makePilot(options) {
       const am = ctx && ctx.ability && (ctx.ability.effects || []).find(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'choose');
       if (am) { let best = null, bn = -1; for (const c of 'WUBRG') { const k = F.quantity(g, am.n, Object.assign({}, ctx, { chosenColor: c }), 1) || 0; if (k > bn || (k === bn && g.identity.includes(c) && !g.identity.includes(best))) { best = c; bn = k; } } if (best) return best; }
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      let avoid = new Set();
+      // protection chosen for these permanents (Gods Willing): the colour of an opponent's spell or ability on the stack that
+      // targets one of them, the latest first; else (below) the opponents' permanents
+      if (ctx && ctx.forProtection && g.table) {
+        const prot = new Set(ctx.forProtection);
+        for (const it of g.table.stack.slice().reverse()) {
+          if (it.g === g || !it.ctx || !it.ctx.picked) continue;
+          if (![...it.ctx.picked.values()].some(xs => (xs || []).some(x => prot.has(x)))) continue;
+          const so = it.obj || it.src, cs = (so && so.def && so.def.colors) || [];
+          if (cs.length) return cs[0];
+        }
+        // never a colour of our own spell that is resolving or still targets them (Spiritual Visit with Blessed Breath and Lifted by
+        // Clouds spliced: protection from white would leave the rest of the white spell without its target)
+        avoid = new Set((obj && obj.def && obj.def.colors) || []);
+        for (const it of g.table.stack) if (it.g === g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(xs => (xs || []).some(x => prot.has(x)))) { const so = it.obj || it.src; for (const c of (so && so.def && so.def.colors) || []) avoid.add(c); }
+        for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c]++;
+        let b = null; for (const c of 'WUBRG') if (n[c] > 0 && !avoid.has(c) && (!b || n[c] > n[b])) b = c;
+        if (b) return b;
+        for (const c of 'WUBRG') n[c] = 0;
+      }
       // the opponents' colour: protection / hexproof from it, or unblockable by their creatures of it (Skrelv)
       if (/protection from the chosen colou?r|hexproof from that colou?r|can'?t be blocked by creatures of that colou?r/i.test(obj.def.text || '')) {
         for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c]++;
@@ -2155,8 +2178,8 @@ function makePilot(options) {
         for (const o of g.you.library.concat(g.you.hand, g.bf, g.you.graveyard)) if (!o.def.isLand) for (const c of o.def.colors || []) if (g.identity.includes(c)) n[c]++;
       }
       let best = null;
-      for (const c of 'WUBRG') if (n[c] > 0 && (!best || n[c] > n[best])) best = c;
-      return best || g.identity[0] || 'W';
+      for (const c of 'WUBRG') if (n[c] > 0 && !avoid.has(c) && (!best || n[c] > n[best])) best = c;
+      return best || [...(g.identity || '')].find(c => !avoid.has(c)) || [...'WUBRG'].find(c => !avoid.has(c)) || 'W';
     },
     chooseFlip(g, cands) {
       const v = o => { const d = o.faceDown.def; return (d.isCreature ? 20 + (d.basePower || 0) + (d.baseToughness || 0) : 0) + (flipValue(d) ? 8 : 0) + d.mv; };
