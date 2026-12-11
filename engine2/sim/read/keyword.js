@@ -1121,8 +1121,9 @@ function walkLand(g, o, w) {
   return false;
 }
 /** Is an attacker with keyword set `kws` (def `def`) unblockable because the defending player `dg` controls a land it walks (702.14c)? */
-function walkBlocked(dg, def, kws) {
-  for (const k of kws) for (const w of walksOf(def, k)) if (dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
+function walkBlocked(dg, def, kws, ok) {
+  // P54j: `ok(name)` true = this landwalk is ignored ("can be blocked as though they didn't have islandwalk": Table lock walk_ok)
+  for (const k of kws) for (const w of walksOf(def, k)) if (!(ok && ok(k === 'landwalk' ? (w.name || k) : k)) && dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
   return null;
 }
 // Protection (702.16): the qualities table.js protHits judges. A quality it does not know is unread.
