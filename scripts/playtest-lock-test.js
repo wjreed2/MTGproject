@@ -96,6 +96,17 @@ console.log('card lock');
     check('D1e: …"unless you pay {2}" / "unless that player pays {3}" (effects.js run\'s own unless paths) are not', !cg(et('unless you pay {2}')).length && !cg(et('unless that player pays {3}')).length);
     const echo = Object.assign(et('unless you pay its echo cost'), { keywords: new Map([['echo', null]]) });
     check('D1e: …nor a keyword\'s own cost ("unless you pay its echo cost")', !cg(echo).length); }
+  // D16 (DET5): a target the engine takes outside the target's own filter (Animal Sanctuary's subtype list) -> words:target
+  { const as = sub => ({ name: 'As', isPermanent: true, types: new Set(['land']), keywords: new Map(), abilities: [{ kind: 'activated', text: '{2}, {T}: Put a +1/+1 counter on target ' + sub + '.', cost: { mana: '{2}', tap: true }, effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: '+1/+1', target: { who: 'any', object: { sub: [sub] }, n_targets: 1 } }] }], triggers: [], statics: [] });
+    const tg = d => L.useGaps(d).filter(u => u.part === 'words:target');
+    check('D16: "+1/+1 counter on target Goat" taking a Bear is words:target (Animal Sanctuary)', tg(as('Goat')).length > 0, L.useGaps(as('Goat')));
+    const gg = { name: 'Gg', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text: 'Target creature gets +3/+3 until end of turn.', effects: [{ op: 'pump', n: { kind: 'fixed', value: 3 }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, duration: 'eot' }] }] };
+    check('D16: …"target creature gets +3/+3" is not', !tg(gg).length, L.useGaps(gg)); }
+  // D17 (DET5): a sacrifice cost naming two permanents read as one (Jarad, Golgari Lich Lord) -> words:cost
+  { const jr = (text, sac) => ({ name: 'Jr', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'activated', text, cost: { sacrifice: sac }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }], triggers: [], statics: [] });
+    const cg = d => L.useGaps(d).filter(u => u.part === 'words:cost');
+    check('D17: "Sacrifice a Swamp and a Forest" read as one Swamp is words:cost (Jarad)', cg(jr('Sacrifice a Swamp and a Forest: Draw a card.', { sub: ['Swamp'], text: 'a Swamp and a Forest' })).length === 1, L.useGaps(jr('Sacrifice a Swamp and a Forest: Draw a card.', { sub: ['Swamp'], text: 'a Swamp and a Forest' })));
+    check('D17: …"Sacrifice a creature" is not', !cg(jr('Sacrifice a creature: Draw a card.', { types: ['creature'] })).length); }
   // D1c-b (DET4): a "this way" condition no step record answers (Come Back Wrong), or one the step before does not record
   { const sp = (op, cond) => ({ name: 'Cb', isPermanent: false, types: new Set(['sorcery']), keywords: new Map(), abilities: [{ kind: 'static', text: 'x', effects: [{ op, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, n: { kind: 'fixed', value: 1 } }, { op: 'branch', condition: { text: cond }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }] }] });
     const wg = d => L.useGaps(d).filter(u => u.part === 'words:condition' && /this way condition/.test(u.reason)).map(u => u.reason);
