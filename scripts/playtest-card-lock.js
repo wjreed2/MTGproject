@@ -26,7 +26,7 @@
 // "words:<kind>" for an ability the data holds only as words (no effect of its own), and "words:<effect type>" for an
 // effect whose wording its part's reader leaves unread (never verified, so the card is not).
 //
-//   node scripts/playtest-card-lock.js [--decks a,b | --ready] [--jobs N] [--update [--force]] [--json out.json]
+//   node scripts/playtest-card-lock.js [--decks a,b | --ready] [--jobs N] [--update [--force]] [--json out.json] [--timing] [--whole-pool]
 //   node scripts/playtest-card-lock.js --owner <accountId>     the account's Commander decks too, against a baseline
 //                                                             kept OUTSIDE the repo (PLAYTEST_OWNER_LOCK, default
 //                                                             ~/dev/playtest-notes/lock/owner-card-lock.json): the
@@ -35,7 +35,8 @@
 //                                                             part verified (and pass the reading check)
 // Needs the local database (card rows and card data). Opponents in the card pass are the ones a house deck's own
 // verdict uses (lib/playtest/decks.js housePoolSnapshots all: every house deck the static pass reads; the card pass
-// takes the first three by name).
+// takes the first three by name). A deck's process reads only those three (decks.js housePoolFirst: the same snapshots,
+// without reading the other house decks, which was a third of every deck's time); --whole-pool reads them all as before.
 
 const fs = require('fs');
 const os = require('os');
@@ -187,6 +188,17 @@ function connect() {
   return require('mysql2/promise').createPool({ host: process.env.DB_HOST || '127.0.0.1', port: +process.env.DB_PORT || 3306, user: process.env.DB_USER, password: process.env.DB_PASS, database: process.env.DB_NAME, connectionLimit: 3 });
 }
 
+/**
+ * The order to start the decks in: the longest first, so the run does not end waiting on one long deck. The account's
+ * decks (their size is not known here) first, then the house decks by how many different cards they hold. The order
+ * changes nothing in a deck's result: each is tried in a process of its own.
+ */
+function longestFirst(specs, sizeOf) {
+  const size = s => (s.startsWith('owner:') ? Infinity : sizeOf(s));
+  return specs.map((s, i) => ({ s, i, n: size(s) })).sort((a, b) => (b.n === a.n ? a.i - b.i : b.n > a.n ? 1 : -1)).map(x => x.s);
+}
+const houseSize = spec => { const d = readJson(path.join(HOUSE_DIR, spec + '.json'), null); return d && Array.isArray(d.cards) ? new Set(d.cards.map(c => c && c.name)).size : 0; };
+
 /** A snapshot's card results: { hash, cards: { name: state }, problems: { name: [reasons] } }. */
 function lockSnapshot(snap, deck, spar) {
   quiet();
@@ -227,7 +239,8 @@ async function childDeck(spec) {
     } else deck = readJson(path.join(HOUSE_DIR, spec + '.json'));
     const snap = await snapshotDeck(db, { name: deck.name, commander: deck.commander, cards: deck.cards });
     quiet();
-    const spar = await require('../lib/playtest/decks').housePoolSnapshots(db, { all: true });
+    const PD = require('../lib/playtest/decks');
+    const spar = (!has('whole-pool') && await PD.housePoolFirst(db, require('../lib/playtest/card-pass').SPARRING_SEATS)) || await PD.housePoolSnapshots(db, { all: true });
     const r = lockSnapshot(snap, deck, spar);
     r.name = spec.startsWith('owner:') ? deck.name : spec;
     process.stdout.write('\n@@LOCK@@' + JSON.stringify(r) + '\n');
@@ -279,15 +292,16 @@ function compare(base, now) {
 }
 const baselineOf = now => { const o = {}; for (const k of Object.keys(now).sort()) o[k] = { hash: now[k].hash, problems: now[k].problems }; return o; };
 
-function runChildren(specs, jobs) {
+function runChildren(specs, jobs, extra) {
   return new Promise(resolve => {
-    const out = {}, errs = []; let next = 0, live = 0;
+    const out = {}, errs = [], took = {}; let next = 0, live = 0;
     const go = () => {
-      if (next >= specs.length && !live) return resolve({ out, errs });
+      if (next >= specs.length && !live) return resolve({ out, errs, took });
       while (live < jobs && next < specs.length) {
         const spec = specs[next++]; live++;
-        execFile(process.execPath, [__filename, '--child', spec], { cwd: ROOT, maxBuffer: 64 << 20, env: process.env }, (err, stdout) => {
-          live--;
+        const started = Date.now();
+        execFile(process.execPath, [__filename, '--child', spec].concat(extra || []), { cwd: ROOT, maxBuffer: 64 << 20, env: process.env }, (err, stdout) => {
+          live--; took[spec] = Date.now() - started;
           const m = /@@LOCK@@(.*)/.exec(stdout || '');
           if (m) { const r = JSON.parse(m[1]); out[spec.startsWith('owner:') ? 'owner:' + r.name : spec] = r; }
           else errs.push(`${spec}: ${String((err && err.message) || 'no result').slice(0, 200)}`);
@@ -315,7 +329,8 @@ async function main() {
     for (const r of rows) specs.push(`owner:${acct}:${r.id}`);
   }
   const jobs = Math.max(1, +opt('jobs', Math.max(2, Math.min(8, os.cpus().length - 2))));
-  const { out, errs } = await runChildren(specs, jobs);
+  const { out, errs, took } = await runChildren(longestFirst(specs, houseSize), jobs, has('whole-pool') ? ['--whole-pool'] : []);
+  if (has('timing')) for (const [s, ms] of Object.entries(took).sort((a, b) => b[1] - a[1])) console.log(`  timing: ${String(Math.round(ms / 100) / 10).padStart(6)} s  ${s.startsWith('owner:') ? 'owner deck ' + s.split(':')[2] : s}`);
   const houseNow = {}, ownerNow = {};
   for (const [k, r] of Object.entries(out)) (k.startsWith('owner:') ? ownerNow : houseNow)[k] = r;
 
@@ -356,4 +371,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven };
+module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst };
