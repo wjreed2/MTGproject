@@ -1820,7 +1820,9 @@ DONE.push('power-up');
 // read/grant_keyword.js form 'prepared' on the card itself (effects.js: only a card with a prepare spell, not already
 // prepared). Unread: "target creature becomes [un]prepared" (another creature's designation) and any other line.
 SPECIAL.prepared = (def, lines) => {
-  const ls = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
+  const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
+  // T8: a line that is two printed lines run together (Stensian Sanguinist's data) is not a second "becomes prepared"
+  const ls = ls0.filter(l => !ls0.some(x => x !== l && x.length < l.length && l.endsWith(x)));
   let self = 0;
   const recs = ['triggers', 'statics', 'activated'].flatMap(k => def[k] || []);
   const flat = es => (es || []).flatMap(e => (e && e.op === 'branch' && e.sub ? [e].concat(flat(e.sub)) : [e]));   // "If you do, this creature becomes prepared"
@@ -1831,6 +1833,9 @@ SPECIAL.prepared = (def, lines) => {
     // 'by' prepared) or a grant_ability "it becomes prepared": marked e.rdPrep, effects.js prepares the source
     let cr = null; if (e.op === 'copy_spell') { try { cr = e.rd || require('./copy_spell').read(e, r.a || r, def); } catch (_) { cr = null; } }
     if ((cr && cr.form === 'by' && cr.by === 'prepared' && def.prepDef) || (e.op === 'grant_ability' && /^prepared$/i.test(String(e.keyword || '')) && /^(?:it|this creature|~) becomes prepared\.?$/i.test(String(e.text || '').trim()))) { e.rdPrep = true; self++; }
+    // T8: a transform_flip "this creature becomes prepared[. While it's prepared, … / (reminder)]" (Grave Researcher, Scheming
+    // Silvertongue, Stensian Sanguinist): the same, read/transform_flip.js files it 'by' keyword
+    else if (e.op === 'transform_flip' && def.prepDef && /^(?:it|this creature|~) becomes prepared(?:\.?$|\. while it'?s prepared, you may cast a copy of its spell\. doing so unprepares it\.?$| \(while prepared, you may cast a copy of its spell; doing so unprepares it\)\.?$)/i.test(String(e.text || '').trim())) { e.rdPrep = true; self++; }
   }
   let need = 0;
   for (const l of ls) {
