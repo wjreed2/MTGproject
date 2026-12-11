@@ -1255,7 +1255,9 @@ function makePilot(options) {
   }
 
   function cycleOption(g) {
-    for (const o of g.you.hand) {
+    // P50: every read cycling instance is a hand ability (read/keyword.js cyclingRecords; handAbilityOption uses it). A cycling
+    // keyword whose words are unread is not cycled from its parameter (Edge of Autumn's "Sacrifice a land" was free).
+    for (const o of []) {
       const cyc = o.def.keywords.get('cycling');
       if (!cyc || o.def.handAbilities.length) continue;
       if (!isDead(g, o)) continue;

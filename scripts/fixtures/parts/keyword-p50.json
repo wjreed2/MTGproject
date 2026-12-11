@@ -1,0 +1,1803 @@
+{
+ "part": "keyword (P50)",
+ "rows": [
+  {
+   "kw": "cycling",
+   "card": "Ketria Triome",
+   "label": "cycled from the hand: discarded, its cost paid, a card drawn",
+   "scene": {
+    "hand": [
+     "Ketria Triome"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Ketria Triome"
+    }
+   ],
+   "expect": [
+    "c('Ketria Triome').zone === 'graveyard'",
+    "c('Divination').zone === 'hand'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 3"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Ketria Triome",
+   "label": "not from the graveyard",
+   "scene": {
+    "gy": [
+     "Ketria Triome"
+    ]
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Ketria Triome",
+     "zone": "graveyard",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Ketria Triome",
+   "label": "the person's seat: offered as a choice from the hand",
+   "scene": {
+    "hand": [
+     "Ketria Triome"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Ketria Triome",
+     "mode": "cycling",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Jetmir's Garden",
+   "label": "cycled from the hand: discarded, its cost paid, a card drawn",
+   "scene": {
+    "hand": [
+     "Jetmir's Garden"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Jetmir's Garden"
+    }
+   ],
+   "expect": [
+    "c(\"Jetmir's Garden\").zone === 'graveyard'",
+    "c('Divination').zone === 'hand'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 3"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Jetmir's Garden",
+   "label": "not from the graveyard",
+   "scene": {
+    "gy": [
+     "Jetmir's Garden"
+    ]
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Jetmir's Garden",
+     "zone": "graveyard",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Jetmir's Garden",
+   "label": "the person's seat: offered as a choice from the hand",
+   "scene": {
+    "hand": [
+     "Jetmir's Garden"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Jetmir's Garden",
+     "mode": "cycling",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Spara's Headquarters",
+   "label": "cycled from the hand: discarded, its cost paid, a card drawn",
+   "scene": {
+    "hand": [
+     "Spara's Headquarters"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Spara's Headquarters"
+    }
+   ],
+   "expect": [
+    "c(\"Spara's Headquarters\").zone === 'graveyard'",
+    "c('Divination').zone === 'hand'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 3"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Spara's Headquarters",
+   "label": "not from the graveyard",
+   "scene": {
+    "gy": [
+     "Spara's Headquarters"
+    ]
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Spara's Headquarters",
+     "zone": "graveyard",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Spara's Headquarters",
+   "label": "the person's seat: offered as a choice from the hand",
+   "scene": {
+    "hand": [
+     "Spara's Headquarters"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Spara's Headquarters",
+     "mode": "cycling",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Ketria Triome",
+   "label": "not from the battlefield",
+   "scene": {
+    "bf": [
+     "Ketria Triome"
+    ]
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Ketria Triome",
+     "zone": "battlefield",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Ketria Triome",
+   "label": "not without the mana",
+   "scene": {
+    "hand": [
+     "Ketria Triome"
+    ],
+    "lands": {
+     "Forest": 2,
+     "Island": 0,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Ketria Triome",
+     "zone": "hand",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "cycling",
+   "card": "Shark Typhoon",
+   "label": "when you cycle this card: an X/X Shark, X the cycling X",
+   "scene": {
+    "hand": [
+     "Shark Typhoon"
+    ],
+    "lands": {
+     "Island": 4,
+     "Forest": 0,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Shark Typhoon"
+    }
+   ],
+   "expect": [
+    "c('Shark Typhoon').zone === 'graveyard'",
+    "g.bf.filter(o => o.isToken && /Shark/.test(o.def.name)).length === 1",
+    "g.chars(g.bf.find(o => o.isToken)).power === 2"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Drannith Stinger",
+   "label": "whenever you cycle another card: 1 damage to each opponent",
+   "scene": {
+    "bf": [
+     "Drannith Stinger"
+    ],
+    "hand": [
+     "Ketria Triome"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Ketria Triome"
+    }
+   ],
+   "expect": [
+    "op.you.life === before.opLife - 1"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Archfiend of Ifnir",
+   "label": "whenever you cycle or discard another card: -1/-1 counters, once for each",
+   "scene": {
+    "bf": [
+     "Archfiend of Ifnir"
+    ],
+    "hand": [
+     "Ketria Triome",
+     "Divination"
+    ],
+    "opBf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Ketria Triome"
+    },
+    {
+     "act": "run",
+     "code": "g.discard(c('Divination','hand'))"
+    }
+   ],
+   "expect": [
+    "op.chars(oc('Hill Giant')).power === 1"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Valiant Rescuer",
+   "label": "whenever you cycle another card for the first time each turn: one token for two cycles",
+   "scene": {
+    "bf": [
+     "Valiant Rescuer"
+    ],
+    "hand": [
+     "Ketria Triome",
+     "Jetmir's Garden"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Ketria Triome"
+    },
+    {
+     "act": "cycle",
+     "card": "Jetmir's Garden"
+    }
+   ],
+   "expect": [
+    "g.bf.filter(o => o.isToken).length === 1"
+   ]
+  },
+  {
+   "kw": "landcycling",
+   "card": "Ash Barrens",
+   "label": "basic landcycling: a basic land card to the hand",
+   "scene": {
+    "hand": [
+     "Ash Barrens"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Ash Barrens"
+    }
+   ],
+   "expect": [
+    "c('Ash Barrens').zone === 'graveyard'",
+    "g.you.hand.length === 1 && g.you.hand[0].def.isLand && g.you.hand[0].def.supertypes.has('basic')",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 1"
+   ]
+  },
+  {
+   "kw": "landcycling",
+   "card": "Troll of Khazad-d\u00fbm",
+   "label": "swampcycling: a Swamp card",
+   "scene": {
+    "hand": [
+     "Troll of Khazad-d\u00fbm"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Troll of Khazad-d\u00fbm"
+    }
+   ],
+   "expect": [
+    "g.you.hand.length === 1 && g.you.hand[0].def.name === 'Swamp'"
+   ]
+  },
+  {
+   "kw": "landcycling",
+   "card": "L\u00f3rien Revealed",
+   "label": "islandcycling: an Island card",
+   "scene": {
+    "hand": [
+     "L\u00f3rien Revealed"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "L\u00f3rien Revealed"
+    }
+   ],
+   "expect": [
+    "g.you.hand.length === 1 && g.you.hand[0].def.name === 'Island'"
+   ]
+  },
+  {
+   "kw": "landcycling",
+   "card": "Jhessian Zombies",
+   "label": "islandcycling {2}, swampcycling {2}: each instance finds its own kind (Island)",
+   "scene": {
+    "hand": [
+     "Jhessian Zombies"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Jhessian Zombies",
+     "inst": 0
+    }
+   ],
+   "expect": [
+    "g.you.hand.length === 1 && g.you.hand[0].def.name === 'Island'"
+   ]
+  },
+  {
+   "kw": "landcycling",
+   "card": "Jhessian Zombies",
+   "label": "\u2026and the second (Swamp)",
+   "scene": {
+    "hand": [
+     "Jhessian Zombies"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Jhessian Zombies",
+     "inst": 1
+    }
+   ],
+   "expect": [
+    "g.you.hand.length === 1 && g.you.hand[0].def.name === 'Swamp'"
+   ]
+  },
+  {
+   "kw": "typecycling",
+   "card": "Step Through",
+   "label": "wizardcycling: a Wizard card",
+   "scene": {
+    "hand": [
+     "Step Through"
+    ],
+    "lib": [
+     "Snapcaster Mage",
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Step Through"
+    }
+   ],
+   "expect": [
+    "c('Snapcaster Mage').zone === 'hand'",
+    "c('Divination').zone === 'library'"
+   ]
+  },
+  {
+   "kw": "typecycling",
+   "card": "Step Through",
+   "label": "wizardcycling with no Wizard in the library: nothing found, still cycled",
+   "scene": {
+    "hand": [
+     "Step Through"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Step Through"
+    }
+   ],
+   "expect": [
+    "c('Step Through').zone === 'graveyard'",
+    "g.you.hand.length === 0"
+   ]
+  },
+  {
+   "kw": "typecycling",
+   "card": "Drannith Stinger",
+   "label": "a typecycling is a cycle: Drannith Stinger hears Troll's swampcycling",
+   "scene": {
+    "bf": [
+     "Drannith Stinger"
+    ],
+    "hand": [
+     "Troll of Khazad-d\u00fbm"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Troll of Khazad-d\u00fbm"
+    }
+   ],
+   "expect": [
+    "op.you.life === before.opLife - 1"
+   ]
+  },
+  {
+   "kw": "kicker",
+   "card": "Rite of Replication",
+   "label": "kicked (the AI pays it with the mana to spare): five copies",
+   "scene": {
+    "hand": [
+     "Rite of Replication"
+    ],
+    "bf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Rite of Replication"
+    }
+   ],
+   "expect": [
+    "g.bf.filter(o => o.isToken && o.def.name === 'Hill Giant').length === 5"
+   ]
+  },
+  {
+   "kw": "kicker",
+   "card": "Rite of Replication",
+   "label": "not kicked: one copy",
+   "scene": {
+    "hand": [
+     "Rite of Replication"
+    ],
+    "bf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Rite of Replication",
+     "kick": false
+    }
+   ],
+   "expect": [
+    "g.bf.filter(o => o.isToken && o.def.name === 'Hill Giant').length === 1"
+   ]
+  },
+  {
+   "kw": "kicker",
+   "card": "Rite of Replication",
+   "label": "the person's seat: the kicker is offered",
+   "scene": {
+    "hand": [
+     "Rite of Replication"
+    ],
+    "bf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Rite of Replication",
+     "field": "kicker",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "kicker",
+   "card": "Tear Asunder",
+   "label": "kicked: exile target nonland permanent (a creature)",
+   "scene": {
+    "hand": [
+     "Tear Asunder"
+    ],
+    "opBf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Tear Asunder"
+    }
+   ],
+   "expect": [
+    "oc('Hill Giant').zone === 'exile'"
+   ]
+  },
+  {
+   "kw": "kicker",
+   "card": "Tear Asunder",
+   "label": "not kicked: an artifact or enchantment only",
+   "scene": {
+    "hand": [
+     "Tear Asunder"
+    ],
+    "opBf": [
+     "Hill Giant",
+     "Sol Ring"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Tear Asunder",
+     "kick": false
+    }
+   ],
+   "expect": [
+    "oc('Hill Giant').zone === 'battlefield'",
+    "oc('Sol Ring').zone === 'exile'"
+   ]
+  },
+  {
+   "kw": "kicker",
+   "card": "Maddening Cacophony",
+   "label": "not kicked: each opponent mills eight",
+   "scene": {
+    "hand": [
+     "Maddening Cacophony"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Maddening Cacophony",
+     "kick": false
+    }
+   ],
+   "expect": [
+    "op.you.library.length === before.opLib - 8"
+   ]
+  },
+  {
+   "kw": "kicker",
+   "card": "Maddening Cacophony",
+   "label": "kicked: half their library, rounded up",
+   "scene": {
+    "hand": [
+     "Maddening Cacophony"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Maddening Cacophony"
+    }
+   ],
+   "expect": [
+    "op.you.library.length === Math.floor(before.opLib / 2)"
+   ]
+  },
+  {
+   "kw": "multikicker",
+   "card": "Everflowing Chalice",
+   "label": "multikicker {2}: a charge counter for each time paid (6 lands: 3)",
+   "scene": {
+    "hand": [
+     "Everflowing Chalice"
+    ],
+    "lands": {
+     "Forest": 2,
+     "Island": 2,
+     "Swamp": 2,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Everflowing Chalice"
+    }
+   ],
+   "expect": [
+    "(c('Everflowing Chalice').counters || {}).charge === 3"
+   ]
+  },
+  {
+   "kw": "multikicker",
+   "card": "Joraga Warcaller",
+   "label": "multikicker {1}{G}: two kicks, two +1/+1 counters",
+   "scene": {
+    "hand": [
+     "Joraga Warcaller"
+    ],
+    "lands": {
+     "Forest": 4,
+     "Island": 2,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Joraga Warcaller"
+    }
+   ],
+   "expect": [
+    "(c('Joraga Warcaller').counters || {})['+1/+1'] === 2"
+   ]
+  },
+  {
+   "kw": "multikicker",
+   "card": "Apex Hawks",
+   "label": "multikicker {1}{W}: two kicks",
+   "scene": {
+    "hand": [
+     "Apex Hawks"
+    ],
+    "lands": {
+     "Plains": 4,
+     "Island": 3,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Forest": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Apex Hawks"
+    }
+   ],
+   "expect": [
+    "(c('Apex Hawks').counters || {})['+1/+1'] === 2"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Faithless Looting",
+   "label": "cast from the graveyard for {2}{R}: resolves, then exiled",
+   "scene": {
+    "gy": [
+     "Faithless Looting"
+    ],
+    "lib": [
+     "Divination",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Faithless Looting",
+     "mode": "flashback",
+     "zone": "graveyard"
+    }
+   ],
+   "expect": [
+    "c('Faithless Looting').zone === 'exile'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 3",
+    "c('Divination').zone === 'graveyard' && c('Lightning Bolt').zone === 'graveyard'"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Faithless Looting",
+   "label": "not at instant speed (an opponent's turn)",
+   "scene": {
+    "gy": [
+     "Faithless Looting"
+    ]
+   },
+   "steps": [
+    {
+     "act": "run",
+     "code": "t.active = op"
+    },
+    {
+     "act": "legal",
+     "card": "Faithless Looting",
+     "mode": "flashback",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "flashback",
+   "card": "Faithless Looting",
+   "label": "the person's seat: offered from the graveyard on their turn",
+   "scene": {
+    "gy": [
+     "Faithless Looting"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Faithless Looting",
+     "mode": "flashback",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "flashback",
+   "card": "Faithless Looting",
+   "label": "not from the hand",
+   "scene": {
+    "hand": [
+     "Faithless Looting"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Faithless Looting",
+     "mode": "flashback",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "flashback",
+   "card": "Strike It Rich",
+   "label": "a Treasure, then exiled",
+   "scene": {
+    "gy": [
+     "Strike It Rich"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Strike It Rich",
+     "mode": "flashback",
+     "zone": "graveyard"
+    }
+   ],
+   "expect": [
+    "c('Strike It Rich').zone === 'exile'",
+    "g.bf.some(o => o.isToken && /Treasure/.test(o.def.name))"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Strike It Rich",
+   "label": "countered: exiled (it would leave the stack)",
+   "scene": {
+    "gy": [
+     "Strike It Rich"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Strike It Rich",
+     "mode": "flashback",
+     "zone": "graveyard",
+     "counter": true
+    }
+   ],
+   "expect": [
+    "c('Strike It Rich').zone === 'exile'",
+    "!g.bf.some(o => o.isToken)"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Strike It Rich",
+   "label": "cast from the hand and countered: the graveyard",
+   "scene": {
+    "hand": [
+     "Strike It Rich"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Strike It Rich",
+     "counter": true
+    }
+   ],
+   "expect": [
+    "c('Strike It Rich').zone === 'graveyard'"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Deep Analysis",
+   "label": "flashback\u2014{1}{U}, pay 3 life: life paid, two cards, exiled",
+   "scene": {
+    "gy": [
+     "Deep Analysis"
+    ],
+    "lib": [
+     "Divination",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Deep Analysis",
+     "mode": "flashback",
+     "zone": "graveyard"
+    }
+   ],
+   "expect": [
+    "g.you.life === before.life - 3",
+    "c('Divination').zone === 'hand'",
+    "c('Deep Analysis').zone === 'exile'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 2"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Dread Return",
+   "label": "flashback\u2014sacrifice three creatures",
+   "scene": {
+    "gy": [
+     "Dread Return",
+     "Craterhoof Behemoth"
+    ],
+    "bf": [
+     "Grizzly Bears",
+     "Grizzly Bears",
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Dread Return",
+     "mode": "flashback",
+     "zone": "graveyard"
+    }
+   ],
+   "expect": [
+    "c('Craterhoof Behemoth').zone === 'battlefield'",
+    "g.you.graveyard.filter(o => o.def.name === 'Grizzly Bears').length === 3",
+    "c('Dread Return').zone === 'exile'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 0"
+   ]
+  },
+  {
+   "kw": "flashback",
+   "card": "Dread Return",
+   "label": "\u2026not castable with two creatures to sacrifice",
+   "scene": {
+    "gy": [
+     "Dread Return",
+     "Craterhoof Behemoth"
+    ],
+    "bf": [
+     "Grizzly Bears",
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "act": "castable",
+     "card": "Dread Return",
+     "mode": "flashback",
+     "zone": "graveyard",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "buyback",
+   "card": "Whispers of the Muse",
+   "label": "buyback paid: draws, back to the hand",
+   "scene": {
+    "hand": [
+     "Whispers of the Muse"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Whispers of the Muse",
+     "buyback": true
+    }
+   ],
+   "expect": [
+    "c('Whispers of the Muse').zone === 'hand'",
+    "c('Divination').zone === 'hand'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 6"
+   ]
+  },
+  {
+   "kw": "buyback",
+   "card": "Whispers of the Muse",
+   "label": "not paid: the graveyard",
+   "scene": {
+    "hand": [
+     "Whispers of the Muse"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Whispers of the Muse",
+     "buyback": false
+    }
+   ],
+   "expect": [
+    "c('Whispers of the Muse').zone === 'graveyard'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 1"
+   ]
+  },
+  {
+   "kw": "buyback",
+   "card": "Whispers of the Muse",
+   "label": "paid but countered: the graveyard",
+   "scene": {
+    "hand": [
+     "Whispers of the Muse"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Whispers of the Muse",
+     "buyback": true,
+     "counter": true
+    }
+   ],
+   "expect": [
+    "c('Whispers of the Muse').zone === 'graveyard'"
+   ]
+  },
+  {
+   "kw": "buyback",
+   "card": "Whispers of the Muse",
+   "label": "the person's seat: buyback offered",
+   "scene": {
+    "hand": [
+     "Whispers of the Muse"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Whispers of the Muse",
+     "field": "buyback",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "buyback",
+   "card": "Capsize",
+   "label": "buyback {3}: the permanent bounced, Capsize back",
+   "scene": {
+    "hand": [
+     "Capsize"
+    ],
+    "opBf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Capsize",
+     "buyback": true
+    }
+   ],
+   "expect": [
+    "oc('Hill Giant').zone === 'hand'",
+    "c('Capsize').zone === 'hand'"
+   ]
+  },
+  {
+   "kw": "buyback",
+   "card": "Constant Mists",
+   "label": "buyback\u2014sacrifice a land",
+   "scene": {
+    "hand": [
+     "Constant Mists"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Constant Mists",
+     "buyback": true
+    }
+   ],
+   "expect": [
+    "c('Constant Mists').zone === 'hand'",
+    "g.bf.filter(l => l.def.isLand).length === 19"
+   ]
+  },
+  {
+   "kw": "madness",
+   "card": "Fiery Temper",
+   "label": "discarded: exiled, cast for {R}: 3 damage",
+   "scene": {
+    "hand": [
+     "Fiery Temper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "discard",
+     "card": "Fiery Temper"
+    }
+   ],
+   "expect": [
+    "op.you.life === before.opLife - 3",
+    "c('Fiery Temper').zone === 'graveyard'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 1"
+   ]
+  },
+  {
+   "kw": "madness",
+   "card": "Fiery Temper",
+   "label": "declined: into the graveyard, nothing cast",
+   "scene": {
+    "hand": [
+     "Fiery Temper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "discard",
+     "card": "Fiery Temper",
+     "decline": true
+    }
+   ],
+   "expect": [
+    "op.you.life === before.opLife",
+    "c('Fiery Temper').zone === 'graveyard'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 0"
+   ]
+  },
+  {
+   "kw": "madness",
+   "card": "Fiery Temper",
+   "label": "no mana for it: into the graveyard",
+   "scene": {
+    "hand": [
+     "Fiery Temper"
+    ],
+    "lands": {
+     "Forest": 0,
+     "Island": 0,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "discard",
+     "card": "Fiery Temper"
+    }
+   ],
+   "expect": [
+    "c('Fiery Temper').zone === 'graveyard'",
+    "op.you.life === before.opLife"
+   ]
+  },
+  {
+   "kw": "madness",
+   "card": "Big Game Hunter",
+   "label": "discarded: cast for {B}, its trigger destroys a power-4 creature",
+   "scene": {
+    "hand": [
+     "Big Game Hunter"
+    ],
+    "opBf": [
+     "Craterhoof Behemoth"
+    ]
+   },
+   "steps": [
+    {
+     "act": "discard",
+     "card": "Big Game Hunter"
+    }
+   ],
+   "expect": [
+    "c('Big Game Hunter').zone === 'battlefield'",
+    "oc('Craterhoof Behemoth').zone === 'graveyard'"
+   ]
+  },
+  {
+   "kw": "madness",
+   "card": "Basking Rootwalla",
+   "label": "madness {0}: onto the battlefield for nothing",
+   "scene": {
+    "hand": [
+     "Basking Rootwalla"
+    ]
+   },
+   "steps": [
+    {
+     "act": "discard",
+     "card": "Basking Rootwalla"
+    }
+   ],
+   "expect": [
+    "c('Basking Rootwalla').zone === 'battlefield'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 0"
+   ]
+  },
+  {
+   "kw": "madness",
+   "card": "Fiery Temper",
+   "label": "not cast from the hand for its madness cost",
+   "scene": {
+    "hand": [
+     "Fiery Temper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Fiery Temper",
+     "mode": "madness",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "unearth",
+   "card": "Molten Gatekeeper",
+   "label": "unearth {R}: back with haste, exiled at the next end step",
+   "scene": {
+    "gy": [
+     "Molten Gatekeeper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "unearth",
+     "card": "Molten Gatekeeper"
+    },
+    {
+     "act": "run",
+     "code": "S.hasteNow = g.chars(c('Molten Gatekeeper')).keywords.has('haste')"
+    },
+    {
+     "act": "endStep"
+    }
+   ],
+   "expect": [
+    "S.hasteNow === true",
+    "c('Molten Gatekeeper').zone === 'exile'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 1"
+   ]
+  },
+  {
+   "kw": "unearth",
+   "card": "Molten Gatekeeper",
+   "label": "destroyed while unearthed: exiled instead",
+   "scene": {
+    "gy": [
+     "Molten Gatekeeper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "unearth",
+     "card": "Molten Gatekeeper"
+    },
+    {
+     "act": "destroy",
+     "card": "Molten Gatekeeper"
+    }
+   ],
+   "expect": [
+    "c('Molten Gatekeeper').zone === 'exile'"
+   ]
+  },
+  {
+   "kw": "unearth",
+   "card": "Molten Gatekeeper",
+   "label": "the person's seat: offered at sorcery speed only",
+   "scene": {
+    "gy": [
+     "Molten Gatekeeper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Molten Gatekeeper",
+     "mode": "unearth",
+     "want": true
+    },
+    {
+     "act": "run",
+     "code": "t.active = op"
+    },
+    {
+     "act": "legal",
+     "card": "Molten Gatekeeper",
+     "mode": "unearth",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "unearth",
+   "card": "Archfiend of Sorrows",
+   "label": "unearth {3}{B}{B}: its enters trigger, then exiled",
+   "scene": {
+    "gy": [
+     "Archfiend of Sorrows"
+    ],
+    "opBf": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "act": "unearth",
+     "card": "Archfiend of Sorrows"
+    },
+    {
+     "act": "endStep"
+    }
+   ],
+   "expect": [
+    "oc('Llanowar Elves').zone === 'graveyard'",
+    "c('Archfiend of Sorrows').zone === 'exile'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 5"
+   ]
+  },
+  {
+   "kw": "unearth",
+   "card": "Anathemancer",
+   "label": "unearth {5}{B}{R}: damage for the target player's nonbasic lands",
+   "scene": {
+    "gy": [
+     "Anathemancer"
+    ],
+    "opBf": [
+     "Ketria Triome",
+     "Jetmir's Garden"
+    ]
+   },
+   "steps": [
+    {
+     "act": "unearth",
+     "card": "Anathemancer"
+    }
+   ],
+   "expect": [
+    "op.you.life === before.opLife - 2",
+    "c('Anathemancer').zone === 'battlefield'"
+   ]
+  },
+  {
+   "kw": "foretell",
+   "card": "Behold the Multiverse",
+   "label": "foretold for {2}, cast on a later turn for {1}{U}",
+   "scene": {
+    "hand": [
+     "Behold the Multiverse"
+    ],
+    "lib": [
+     "Divination",
+     "Lightning Bolt",
+     "Strike It Rich"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Behold the Multiverse",
+     "mode": "foretell_exile"
+    },
+    {
+     "act": "run",
+     "code": "S.ex = c('Behold the Multiverse').zone + ':' + g.bf.filter(l => l.def.isLand && l.tapped).length"
+    },
+    {
+     "act": "castable",
+     "card": "Behold the Multiverse",
+     "mode": "foretell",
+     "zone": "exile",
+     "want": false
+    },
+    {
+     "act": "nextTurn"
+    },
+    {
+     "act": "cast",
+     "card": "Behold the Multiverse",
+     "mode": "foretell",
+     "zone": "exile"
+    }
+   ],
+   "expect": [
+    "S.ex === 'exile:2'",
+    "c('Behold the Multiverse').zone === 'graveyard'",
+    "g.you.hand.length === 2",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 2"
+   ]
+  },
+  {
+   "kw": "foretell",
+   "card": "Demon Bolt",
+   "label": "foretold, then {R}: 4 damage to a creature",
+   "scene": {
+    "hand": [
+     "Demon Bolt"
+    ],
+    "opBf": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Demon Bolt",
+     "mode": "foretell_exile"
+    },
+    {
+     "act": "nextTurn"
+    },
+    {
+     "act": "cast",
+     "card": "Demon Bolt",
+     "mode": "foretell",
+     "zone": "exile"
+    }
+   ],
+   "expect": [
+    "oc('Hill Giant').zone === 'graveyard'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 1"
+   ]
+  },
+  {
+   "kw": "foretell",
+   "card": "Doomskar",
+   "label": "foretold, then {1}{W}{W}: destroy all creatures",
+   "scene": {
+    "hand": [
+     "Doomskar"
+    ],
+    "opBf": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cast",
+     "card": "Doomskar",
+     "mode": "foretell_exile"
+    },
+    {
+     "act": "nextTurn"
+    },
+    {
+     "act": "cast",
+     "card": "Doomskar",
+     "mode": "foretell",
+     "zone": "exile"
+    }
+   ],
+   "expect": [
+    "oc('Llanowar Elves').zone === 'graveyard'",
+    "oc('Hill Giant').zone === 'graveyard'",
+    "c('Doomskar').zone === 'graveyard'"
+   ]
+  },
+  {
+   "kw": "foretell",
+   "card": "Saw It Coming",
+   "label": "not foretold on an opponent's turn",
+   "scene": {
+    "hand": [
+     "Saw It Coming"
+    ]
+   },
+   "steps": [
+    {
+     "act": "run",
+     "code": "t.active = op"
+    },
+    {
+     "act": "castable",
+     "card": "Saw It Coming",
+     "mode": "foretell_exile",
+     "want": false
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "foretell",
+   "card": "Saw It Coming",
+   "label": "the person's seat: foretelling offered on their turn",
+   "scene": {
+    "hand": [
+     "Saw It Coming"
+    ]
+   },
+   "steps": [
+    {
+     "act": "legal",
+     "card": "Saw It Coming",
+     "mode": "foretell_exile",
+     "want": true
+    }
+   ],
+   "expect": []
+  },
+  {
+   "kw": "flashback",
+   "card": "Faithless Looting",
+   "label": "the AI casts it from the graveyard in its main phase",
+   "scene": {
+    "gy": [
+     "Faithless Looting"
+    ],
+    "hand": [
+     "Lightning Bolt",
+     "Divination"
+    ],
+    "lib": [
+     "Hill Giant",
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "act": "ai"
+    }
+   ],
+   "expect": [
+    "c('Faithless Looting').zone === 'exile'"
+   ]
+  },
+  {
+   "kw": "unearth",
+   "card": "Molten Gatekeeper",
+   "label": "the AI unearths in its main phase",
+   "scene": {
+    "gy": [
+     "Molten Gatekeeper"
+    ]
+   },
+   "steps": [
+    {
+     "act": "ai"
+    }
+   ],
+   "expect": [
+    "c('Molten Gatekeeper').zone === 'battlefield'"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Troll of Khazad-d\u00fbm",
+   "label": "the AI swampcycles a big creature when short of lands",
+   "scene": {
+    "hand": [
+     "Troll of Khazad-d\u00fbm"
+    ],
+    "lands": {
+     "Forest": 1,
+     "Island": 1,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "run",
+     "code": "g.you.landsPlayed = 1"
+    },
+    {
+     "act": "ai"
+    }
+   ],
+   "expect": [
+    "c('Troll of Khazad-d\u00fbm').zone === 'graveyard'",
+    "g.you.hand.some(o => o.def.name === 'Swamp')"
+   ]
+  },
+  {
+   "kw": "foretell",
+   "card": "Behold the Multiverse",
+   "label": "the AI foretells in its second main phase with mana to spare",
+   "scene": {
+    "hand": [
+     "Behold the Multiverse"
+    ],
+    "lands": {
+     "Forest": 1,
+     "Island": 1,
+     "Swamp": 0,
+     "Mountain": 0,
+     "Plains": 0
+    }
+   },
+   "steps": [
+    {
+     "act": "run",
+     "code": "g.you.landsPlayed = 1; g.phase = 'main2'"
+    },
+    {
+     "act": "ai"
+    }
+   ],
+   "expect": [
+    "c('Behold the Multiverse').zone === 'exile'"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Street Wraith",
+   "label": "cycling\u2014pay 2 life: life paid, no mana, a card drawn",
+   "scene": {
+    "hand": [
+     "Street Wraith"
+    ],
+    "lib": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "act": "cycle",
+     "card": "Street Wraith"
+    }
+   ],
+   "expect": [
+    "g.you.life === before.life - 2",
+    "c('Divination').zone === 'hand'",
+    "c('Street Wraith').zone === 'graveyard'",
+    "g.bf.filter(l => l.def.isLand && l.tapped).length === 0"
+   ]
+  },
+  {
+   "kw": "cycling",
+   "card": "Street Wraith",
+   "label": "\u2026not with less life than that",
+   "scene": {
+    "hand": [
+     "Street Wraith"
+    ],
+    "life": 1
+   },
+   "steps": [
+    {
+     "act": "activatable",
+     "card": "Street Wraith",
+     "zone": "hand",
+     "want": false
+    }
+   ],
+   "expect": []
+  }
+ ],
+ "read": [
+  [
+   "Ketria Triome",
+   "cycling",
+   true
+  ],
+  [
+   "Ash Barrens",
+   "basic landcycling",
+   true
+  ],
+  [
+   "Ash Barrens",
+   "typecycling",
+   true
+  ],
+  [
+   "Jhessian Zombies",
+   "swampcycling",
+   true
+  ],
+  [
+   "Step Through",
+   "wizardcycling",
+   true
+  ],
+  [
+   "Shark Typhoon",
+   "cycling",
+   true
+  ],
+  [
+   "Edge of Autumn",
+   "cycling",
+   false
+  ],
+  [
+   "Rite of Replication",
+   "kicker",
+   true
+  ],
+  [
+   "Thieving Skydiver",
+   "kicker",
+   true
+  ],
+  [
+   "Archangel of Wrath",
+   "kicker",
+   false
+  ],
+  [
+   "Everflowing Chalice",
+   "multikicker",
+   true
+  ],
+  [
+   "Faithless Looting",
+   "flashback",
+   true
+  ],
+  [
+   "Deep Analysis",
+   "flashback",
+   true
+  ],
+  [
+   "Dread Return",
+   "flashback",
+   true
+  ],
+  [
+   "Battle Screech",
+   "flashback",
+   false
+  ],
+  [
+   "Capsize",
+   "buyback",
+   true
+  ],
+  [
+   "Constant Mists",
+   "buyback",
+   true
+  ],
+  [
+   "Fiery Temper",
+   "madness",
+   true
+  ],
+  [
+   "Molten Gatekeeper",
+   "unearth",
+   true
+  ],
+  [
+   "Behold the Multiverse",
+   "foretell",
+   true
+  ],
+  [
+   "Starnheim Unleashed",
+   "foretell",
+   false
+  ],
+  [
+   "Salvation Colossus",
+   "unearth",
+   false
+  ],
+  [
+   "Emrakul, the World Anew",
+   "madness",
+   true
+  ],
+  [
+   "Street Wraith",
+   "cycling",
+   true
+  ]
+ ]
+}

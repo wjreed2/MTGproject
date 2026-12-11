@@ -153,6 +153,24 @@ console.log('reading check');
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
 }
 {
+  console.log('P50: cycling / kicker / flashback / buyback / madness / unearth / foretell wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['cycling', { name: 'Test Edge', keywords: new Map([['cycling', 'Sacrifice a land']]), text: 'Draw a card.\nCycling—Sacrifice a land.', abilities: [] }, { name: 'Test Triome', keywords: new Map([['cycling', '{3}']]), text: 'Cycling {3} ({3}, Discard this card: Draw a card.)', abilities: [] }],
+    ['islandcycling', { name: 'Test Odd Islander', keywords: new Map([['islandcycling', '{X}']]), text: 'Islandcycling—Exile a card from your graveyard.', abilities: [] }, { name: 'Test Islander', keywords: new Map([['islandcycling', '{2}']]), text: 'Islandcycling {2}', abilities: [] }],
+    ['kicker', { name: 'Test Battlemage', keywords: new Map([['kicker', '{1}{U} and/or {B}']]), text: 'Kicker {1}{U} and/or {B}', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
+    ['flashback', { name: 'Test Screech', keywords: new Map([['flashback', null]]), text: 'Draw a card.\nFlashback—Tap three untapped white creatures you control.', abilities: [] }, { name: 'Test Looting', keywords: new Map([['flashback', '{2}{R}']]), text: 'Draw a card.\nFlashback {2}{R}', abilities: [] }],
+    ['foretell', { name: 'Test Starnheim', keywords: new Map([['foretell', '{X}{X}{W}']]), text: 'Draw a card.\nForetell {X}{X}{W}', abilities: [] }, { name: 'Test Bolt', keywords: new Map([['foretell', '{R}']]), text: 'Draw a card.\nForetell {R}', abilities: [] }],
+    ['madness', { name: 'Test Mad', keywords: new Map([['madness', null]]), text: 'Draw a card.\nMadness—Sacrifice X creatures.', abilities: [] }, { name: 'Test Temper', keywords: new Map([['madness', '{R}']]), text: 'Draw a card.\nMadness {R}', abilities: [] }],
+    ['unearth', { name: 'Test Odd Unearth', keywords: new Map([['unearth', '{X}']]), text: 'Unearth {X}', abilities: [] }, { name: 'Test Gatekeeper', keywords: new Map([['unearth', '{R}']]), text: 'Unearth {R}', abilities: [] }],
+    ['buyback', { name: 'Test Odd Buyback', keywords: new Map([['buyback', null]]), text: 'Draw a card.\nBuyback—Exile two cards from your hand.', abilities: [] }, { name: 'Test Whispers', keywords: new Map([['buyback', '{5}']]), text: 'Buyback {5}\nDraw a card.', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${k}: the unread wording is words:keyword:${k}, the plain one is not`, L.partsOf(odd).has('words:keyword:' + k) && !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [[...L.partsOf(odd)], [...L.partsOf(plain)]]);
+    check(`${k}: so only the plain card is verified`, L.cleanState(odd, new Set(['keyword:' + k]), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:' + k]), new Set(), true) === 'verified');
+  }
+}
+{
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };
