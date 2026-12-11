@@ -294,6 +294,15 @@ function combatKws(text) {
 }
 // a turn trigger's head whose whose-ness is in the words: whose events it hears (Game#_emit controller_scope)
 const SCOPE_HEAD = /^whenever (a player|an opponent|a creature an opponent controls|you) /i;
+/** "Creatures you control get +N/+N[ and have <keyword>[ and <keyword>]]." → the pump and keyword effects, or null. */
+function groupStatic(words) {
+  const m = /^creatures you control get \+(\d+)\/\+(\d+)(?: and have ([a-z ,]+?))?\.?$/.exec(lc(words).trim());
+  if (!m) return null;
+  const tg = () => ({ who: 'you', object: { types: ['creature'], controller: 'you', all: true } });
+  const out = [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, target: tg() }];
+  for (const k of m[3] ? m[3].split(/, and |, | and /) : []) { if (!/^(flying|trample|haste|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|indestructible|hexproof)$/.test(k.trim())) return null; out.push({ op: 'grant_keyword', keyword: k.trim(), target: tg() }); }
+  return out;
+}
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
@@ -325,6 +334,9 @@ function formOf(a, e, def) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
         return { form: 'emblem', text: em[1], how: 'static' };
+      // the data gave the emblem no effects: "Creatures you control get +3/+3 and have trample." (Garruk, Cursed Huntsman)
+      // read from its words into the same pump and keyword effects
+      if (!sub.length) { const st = groupStatic(em[1]); if (st) return { form: 'emblem', text: em[1], how: 'static', statics: st }; }
       // a triggered ability: the emblem is a trigger source (Game#addEmblem); its head and effects are their own readers'
       if (gr && gr.kind === 'triggered' && gr.event && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
       // a standing grant to a group of your permanents ("Islands you control have '{T}: Draw a card.'": Mu Yanling, Koth, Arlinn)
