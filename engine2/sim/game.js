@@ -4732,8 +4732,9 @@ class Game {
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
-    // P51b: printed delve / improvise / convoke only when read/keyword.js reads them (an unread line: Game#audit's gap)
-    const kwOn = k => d.keywords.has(k) && !!RKW.kw(d, k);
+    // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
+    // paid (Soulflayer, Ancient Imperiosaur), so the payment keeps its play (KEEP_PLAY_KW) and the card stays unverified
+    const kwOn = k => d.keywords.has(k);
     let delvePicks = null, improvised = [], convokePips = [];
     const payKw = { delve: false, improvise: false, convoke: false };   // which of them this spell has (the person's castIntent asks)
     if (kwOn('delve') || this.spellKw(obj, 'delve')) {

@@ -1120,9 +1120,37 @@ module.exports.BECOMES_CREWED = BECOMES_CREWED;
 //   convoke, improvise, delve: plain ({ n })  ("Convoke, delve" on one line: Hogaak)
 //   affinity: { param: '<words>', of: <filter spec for F.matches>, n } ("Affinity for artifacts", "for snow lands",
 //             "for historic permanents", "for outlaws", "for Elves"); words naming nothing it can count are unread.
-SPECIAL.convoke = (def, lines) => (unnamed(lines, /\bconvoke\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('convoke')(def, lines));
+// A line that refers back to what paid ("each creature that convoked it", "exiled with this creature's delve ability") is read
+// only in the forms the engine plays: a put_counter on ALL the creatures that convoked it (filter.js 'that convoked it') and
+// "each creature that convoked this spell connives" (read/draw.js). Any other (an amount, "shares a creature type with a
+// creature that convoked it", a target the data keeps as one) leaves the keyword unread: the card is never verified.
+function effectsOf(def) {
+  const out = [], walk = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; out.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+  for (const k of ['triggers', 'statics', 'replacements', 'activated', 'abilities']) for (const r of [].concat(def[k] || [])) { const a = r && (r.a || r); if (a) walk(a.effects); }
+  return out;
+}
+function convokedRefsRead(def, lines) {
+  const refs = lines.filter(l => /\bconvoked\b/i.test(l));
+  if (!refs.length) return null;
+  const effs = effectsOf(def);
+  for (const l of refs) {
+    if (/\beach creature that convoked this spell connives\b/i.test(l)) continue;
+    const ok = /\bput an? [a-z0-9+\/ ]+ counters? on each creature that convoked it\.?$/i.test(l) && effs.some(e => e.op === 'put_counter' && e.target && e.target.object && e.target.object.all && /that convoked it/i.test(e.target.object.text || ''));
+    if (!ok) return l;
+  }
+  return null;
+}
+SPECIAL.convoke = (def, lines) => {
+  const r = unnamed(lines, /\bconvoke\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('convoke')(def, lines);
+  const bad = !r.unread && convokedRefsRead(def, lines);
+  return bad ? { unread: bad } : r;
+};
 SPECIAL.improvise = (def, lines) => (unnamed(lines, /\bimprovise\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('improvise')(def, lines));
-SPECIAL.delve = (def, lines) => (unnamed(lines, /\bdelve\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('delve')(def, lines));
+SPECIAL.delve = (def, lines) => {
+  const r = unnamed(lines, /\bdelve\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('delve')(def, lines);
+  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l));   // "exiled with this creature's delve ability" (Soulflayer): not played
+  return bad ? { unread: bad } : r;
+};
 const AFF_TYPES = { artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment', planeswalkers: 'planeswalker', lands: 'land', permanents: 'permanent' };
 const AFF_QUAL = { artifact: { types: ['artifact'] }, snow: { sub: ['snow'] }, legendary: { sub: ['legendary'] }, historic: { historic: true } };
 const OUTLAWS = ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'];   // 700.16
@@ -1172,3 +1200,4 @@ function affinityCounts(g, F, o, rd) {
 module.exports.affinityOf = affinityOf;
 module.exports.affinityCounts = affinityCounts;
 DONE.push('convoke', 'improvise', 'delve', 'affinity');
+for (const k of ['convoke', 'improvise', 'delve']) module.exports.KEEP_PLAY_KW.add(k);   // an unread line about what paid keeps the payment

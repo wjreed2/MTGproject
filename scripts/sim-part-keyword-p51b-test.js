@@ -64,6 +64,10 @@ const tapped = (g, n) => g.bf.filter(o => o.def.name === n && o.tapped).length;
     ['Gate Colossus', 'affinity', r => r.of.sub.join() === 'gate'], ['Cantankerous Keepers', 'affinity', r => r.of.sub.join() === 'elf'], ['Razor Golem', 'affinity', r => r.of.sub.join() === 'plains'],
   ];
   for (const [n, k, ok] of READ) { const r = rd(n, k); check(`read: ${n} — ${k}${r && r.param ? ' for ' + r.param : ''}`, r && !r.unread && ok(r), r); }
+  // what paid, referred back to: read only as a put_counter on ALL the creatures that convoked it (Venerated Loxodon) or "…connives"
+  check('read: Venerated Loxodon / Lethal Scheme ("each creature that convoked it / this spell") are read', !rd('Venerated Loxodon', 'convoke').unread && !rd('Lethal Scheme', 'convoke').unread);
+  for (const [n, k] of [['Ancient Imperiosaur', 'convoke'], ['Everything Comes to Dust', 'convoke'], ['Zephyr Singer', 'convoke'], ['Soulflayer', 'delve']])
+    check(`read: ${n} — its line about what paid is not played: ${k} unread (a tail; the card is never verified)`, !!rd(n, k).unread, rd(n, k));
   check('read: "Affinity for widgets" (no such subtype) is unread', RKW.affinityOf('widgets') === null && RKW.affinityOf('green artifacts') === null);
 }
 
