@@ -1952,7 +1952,8 @@ function kwActLines(name) {
   };
 }
 SPECIAL.forage = kwActLines('forage'); SPECIAL['collect evidence'] = kwActLines('collect evidence');
-DONE.push('forage', 'collect evidence');   // T10 (702.69a, plain): Game#cast queues the trigger; the data's own 'Gravestorm (…)' cast trigger is dropped (cards.js)
+DONE.push('forage', 'collect evidence');
+DONE.push('storied');   // T10: plain 'Storied' (Game#storyCheck; read/branch.js 'story')   // T10 (702.69a, plain): Game#cast queues the trigger; the data's own 'Gravestorm (…)' cast trigger is dropped (cards.js)
 const isTheDoctor = d => !!(d && d.isLegendary && d.types && d.types.has('creature') && (d.subLc || []).length === 2 && d.subLc.includes('time lord') && d.subLc.includes('doctor'));
 /** Two commanders by partner (702.124c / 702.124h-i): both "Partner", or both the same "Partner—[text]"; or a "Doctor's
  * companion" and the Doctor (702.124m). */

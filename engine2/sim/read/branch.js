@@ -203,6 +203,7 @@ const READ = [
   [/an opponent is the monarch/, () => ({ k: 'monarch', who: 'opp' })],
   [/you'?re the monarch|you are the monarch/, () => ({ k: 'monarch', who: 'you' })],
   [/city'?s blessing/, (m, t) => ({ k: 'blessing', neg: /^unless\b/.test(t) })],
+  [/^(?:if|as long as|unless) you have an enduring story$/, (m, t) => ({ k: 'story', neg: /^unless\b/.test(t) })],   // T10 storied (Game#storyCheck)
   [/^(?:if |as long as )?you have a full party$/, () => ({ k: 'party' })],
   [/^(?:if|as long as) you'?ve completed a dungeon$/, () => ({ k: 'dungeon' })],
   [/^if you haven'?t completed (lost mine of phandelver|tomb of annihilation|dungeon of the mad mage|undercity)$/, m => ({ k: 'dungeon', name: m[1], neg: true })],   // P26f (Acererak)

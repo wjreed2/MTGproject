@@ -2266,10 +2266,22 @@ class Game {
     }
     return !!this.you.blessing;
   }
+  /**
+   * T10 storied: "If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of
+   * the game" (the keyword's own rule, like ascend): checked whenever the game checks its state, while you control a permanent
+   * with storied. Phased-out permanents don't count (702.26b).
+   */
+  storyCheck() {
+    if (!this.you.story && this.bf.some(o => !o.phasedOut && !o.neutered && RKW.kw(o.def, 'storied'))
+      && this.bf.filter(o => !o.phasedOut && (o.def.types.has('artifact') || o.def.isLegendary || F.hasSub(this, o, 'saga'))).length >= 3) {
+      this.you.story = true; this.note(`    ${this.name} has an enduring story`);
+    }
+    return !!this.you.story;
+  }
   sbaPass() {
     // 704.5b: attempted to draw from an empty library since the last check
     if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
-    this.ascendCheck();
+    this.ascendCheck(); this.storyCheck();
     for (const o of this.bf) if (o.pairedWith && (!RKW.pairedMate(o) || !this.isCreature(o) || !this.isCreature(o.pairedWith))) { const m = o.pairedWith; o.pairedWith = null; if (m && m.pairedWith === o) m.pairedWith = null; this.note(`    ${o.def.name} is no longer paired`); }   // K5: soulbond (702.95e)
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];

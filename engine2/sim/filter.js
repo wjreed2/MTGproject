@@ -1289,6 +1289,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
     case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
+    case 'story': { const b = g.storyCheck ? g.storyCheck() : !!g.you.story; return rd.neg ? !b : b; }   // T10 storied: an enduring story (Game#storyCheck)
     case 'blessing': {
       // Ascend on an instant or sorcery (702.131a): the blessing comes as that spell resolves, with ten or more permanents.
       if (src && !src.def.isPermanent && require('./read/keyword').kw(src.def, 'ascend') && g.bf.filter(o => !o.phasedOut).length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
