@@ -1132,6 +1132,8 @@ function makeDriver(c, port, hs) {
         for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }
         // A creature of yours that must block and can (509.1c) must block.
         { const blocking = new Set([].concat(...[...plan.values()])); for (const o of cands) if (!blocking.has(o) && T.mustBlockNow(g, o) && attackers.some(a => T.canBlock(g, o, ag, a)) && !(one && blocking.size)) errs.push(`${o.def.name} must block this combat if able`); }
+        // P54e: a creature that must block one attacker (Table#blockReqs) blocks it if able
+        for (const o of cands) { const rq = T.blockReqs(g, o).filter(r => attackers.includes(r.a) && T.canBlock(g, o, ag, r.a)); if (rq.length && !rq.some(r => (plan.get(r.a) || []).includes(o)) && !(one && [...plan.values()].some(v => v.length))) errs.push(`${o.def.name} must block ${rq[0].a.def.name} this turn if able (${rq[0].src})`); }
         // P44d lures (Table#lures): "all creatures able to block it do so", "must be blocked if able" (509.1c)
         if (!one) for (const a of attackers) for (const { x, text } of T.lures(a)) {
           const ableL = cands.filter(b => T.canBlock(g, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, g, b, ag, a))), on = plan.get(a) || [];

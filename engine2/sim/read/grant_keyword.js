@@ -285,6 +285,9 @@ function read(e, a, def) {
   // Red-Handed, Convenient Target): a designation (menace, can't block) on the creature, until it is no longer suspected
   // (effects.js: the same targets as a plain grant; Game#_chars, Table#canBlock). "If it's suspected … Otherwise suspect it"
   // (Agrus Kos) and "you may suspect one of the other creatures" (Frantic Scapegoat's second ability) are other mechanics.
+  // P54e: the data also files "suspect it" as menace + a cant_block restriction (Person of Interest, Clandestine Meddler, Nelly
+  // Borca, Presumed Dead's granted trigger): the same designation (the restriction half is read by read/restriction.js as 'by').
+  if (rd.kw === 'menace' && /^suspect\b/i.test(String(e.text || '').trim())) rd.kw = 'suspect';
   if (rd.kw === 'suspect') {
     // "you may suspect one of the other creatures. If you do, this creature is no longer suspected" (Frantic Scapegoat): it passes on
     if (/\bone of the other creatures\b.*\bno longer suspected\b/i.test(at)) rd.passOn = true;
