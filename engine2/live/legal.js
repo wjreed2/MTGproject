@@ -189,7 +189,7 @@ function castCandidates(g) {
     // Harmonize (702.180, K7b): from the graveyard for its harmonize cost, tapping up to one creature (asked as it is cast).
     if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
     // Retrace (702.81a, K6): from the graveyard, discarding a land card as well (Game#cast asks which: chooseDiscard)
-    if (require('../sim/read/keyword').kw(o.def, 'retrace') && !o.def.isLand) add(o, 'retrace');
+    if (g.gyKw(o, 'retrace') && !o.def.isLand) add(o, 'retrace');   // its own or granted (Game#gyKw)
     if (!o.def.isLand && g.mayhemOk && g.mayhemOk(o)) add(o, 'mayhem');   // K6b: mayhem (702.191a), discarded this turn
     // Disturb: the back face, transformed, for the disturb cost.
     if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
@@ -629,7 +629,7 @@ function whyNotCast(g, obj, mode) {
   if (mode === 'freerunning' && !g.freerunOk()) return `${name}: freerunning only once an Assassin or a commander you control dealt combat damage to a player this turn`;
   if (mode === 'impending' && !obj.def.impending) return `${name} has no impending cost`;
   if (mode === 'harmonize' && !obj.def.harmonize) return `${name} has no harmonize cost`;
-  if (mode === 'retrace' && !require('../sim/read/keyword').kw(obj.def, 'retrace')) return `${name} has no retrace`;
+  if (mode === 'retrace' && !g.gyKw(obj, 'retrace')) return `${name} has no retrace`;
   if (mode === 'retrace' && !g.you.hand.some(o => o.def.isLand)) return `${name} (retrace): you need a land card in your hand to discard`;
   if (mode === 'mayhem' && !(g.mayhemOk && g.mayhemOk(obj))) return `${name} (mayhem): only from your graveyard, the turn you discarded it`;
   if (mode === 'mutate' && !(g.mutateHost && g.mutateHost(obj))) return `${name} (mutate): you need a non-Human creature you own on the battlefield`;

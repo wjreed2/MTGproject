@@ -58,7 +58,7 @@ function quoted(t) {
 }
 
 /** Kernel trigger events a granted trigger can use (data event → the event the kernel emits). */
-const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target' };
+const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target' };
 const PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
 
 /** Is the grant written for the permanent this Aura / Equipment is on? */
@@ -84,7 +84,8 @@ function abilityOf(gr, sub, text, kind, granterName) {
     const rest = [];
     for (const p of other.split(/,\s*/)) {
       const sm = /^sacrifice (a|an|another) (creature|artifact|land|enchantment|permanent)$/i.exec(p.trim()), lm = /^pay (\d+) life$/i.exec(p.trim());
-      if (sm && !cost.sacrifice) cost.sacrifice = Object.assign({ types: sm[2].toLowerCase() === 'permanent' ? [] : [sm[2].toLowerCase()], controller: 'you' }, /^another$/i.test(sm[1]) ? { other: true } : {});
+      if (/^\{q\}$/i.test(p.trim())) cost.untap_symbol = true;   // {Q} (107.6): untap this permanent, as a printed cost's data has it
+      else if (sm && !cost.sacrifice) cost.sacrifice = Object.assign({ types: sm[2].toLowerCase() === 'permanent' ? [] : [sm[2].toLowerCase()], controller: 'you' }, /^another$/i.test(sm[1]) ? { other: true } : {});
       else if (lm && cost.life == null) cost.life = +lm[1];
       else rest.push(p);
     }
@@ -136,17 +137,36 @@ function structured(a, e, f, def) {
     const once = /\bthis ability triggers only once each turn\b/.test(qt), yourTurn = /^when(?:ever)? [^,]* during your turn,/.test(qt);
     for (const x of sub) if (x.condition && /^(?:during your turn(?:; this ability triggers only once each turn)?|this ability triggers only once each turn)\.?$/i.test(String(x.condition.text || '').trim())
       && (once || !/once/i.test(x.condition.text)) && (yourTurn || !/during/i.test(x.condition.text))) x.condition = null;
+    // ("Whenever you cast a spell that shares a creature type with this creature; This ability triggers only once each turn.",
+    // Folk Hero: the data restates the head, then the once; each piece is the head's own or the once)
+    for (const x of sub) if (x.condition && /;/.test(String(x.condition.text || ''))) {
+      const ps = lc(x.condition.text).split(';').map(p => p.trim().replace(/\.$/, ''));
+      if (ps.every(p => (p === 'this ability triggers only once each turn' && once) || (p.length > 12 && /^when(?:ever)? /.test(p) && qt.startsWith(p)))) x.condition = null;
+    }
+    // ("for the first time each turn", Danny Pink: words of the counter head itself, which read/trigger_counter_placed.js reads)
+    if (gr.event === 'counter_placed') for (const x of sub) if (x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim()) && /\bfor the first time each turn,/.test(qt)) x.condition = null;
     const ev = OBJECT_EVENTS[gr.event];
     // a head about other objects ("Whenever another creature dies, put a +1/+1 counter on this creature", Necrosynthesis):
     // read where Game#_emit decides from the trigger's own words (read/trigger_etb.js, read/trigger_leave.js): the holder
     // hears it as its own trigger (Game#watchGrantRecs)
-    const watch = ev && !aboutHolder(qt, def);
+    let watch = ev && !aboutHolder(qt, def);
+    // "Whenever one or more counters are put on this creature …": the counter reader says whether it is about the holder
+    if (ev === 'counter_placed') { const rc = require('./trigger_counter_placed').read({ a: { text: quoted(e.text || a.text), trigger: { event: ev } } }, def); if (rc.unread || rc.foreign || !rc.self) return null; watch = false; }
     if (watch && (!TEXT_HEARD.has(ev) || /\bopponents?\b/.test(qt.split(',')[0]))) return null;   // (an opponent's object: not heard by the holder yet, Eternal Thirst: TAILS)
     // "When this creature becomes the target of a spell [an opponent controls], …": its head is read/trigger_becomes_target.js's
     // (by what, whose); Game#_emit asks TBT.fits with the holder as the source
     let tgt = null;
     if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.first || tgt.onlyIt) return null; }
     if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } } };
+    // "Whenever you cast a noncreature spell / a spell from exile / a spell that shares a creature type with this creature, …"
+    // (Black Mage's Rod, Passionate Archaeologist, Folk Hero): the player's cast, heard by every permanent that has it; the head
+    // is read/trigger_cast_spell.js's (Game#_emit asks CS.fits with the holder as the source)
+    if (gr.event === 'cast_spell') {
+      const rec = { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: 'cast_spell', controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } };
+      const rc = require('./trigger_cast_spell').read(rec, def);
+      if (rc.unread || rc.self || rc.kw || rc.alias || rc.copyWatch || rc.pair || rc.who !== 'you') return null;
+      return { kind: 'grant_trigger', filter, attached, event: 'cast_spell', holder: true, cast: true, condition: cond, rec };
+    }
     if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     return null;
   }
@@ -200,7 +220,7 @@ const ELSEWHERE = [
   [/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/, 'ninjutsu', 'sp'],
   [/^you may activate abilities of creatures you control as though those creatures had haste\.?$/, 'haste_abilities', 'first'],
   [/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/, 'combat', 'first'],
-  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
+  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
 ];
 function elsewhereOf(e, a) {
   const et = lc(e.text), at = lc(a.text);
@@ -248,13 +268,21 @@ function inheritOf(at, def) {
 /** A static grant_ability effect → what Game#rules files, or null (unread). */
 function staticOf(a, e, def) {
   const text = lc(e.text) + ' ' + lc(a.text);
-  const f = (e.target && e.target.object) || a.applies_to || {};
+  let f = (e.target && e.target.object) || a.applies_to || {};
+  // an emblem's group the data left out ('You get an emblem with "Swamps you control have \'{T}: Add {B}{B}{B}{B}.\'"', Liliana
+  // of the Dark Realms): the group its words name, a subtype's plural, your permanents
+  { const gm = !Object.keys(f).length && /\bemblem with "([a-z]+?)s you control have '/.exec(text);
+    if (gm && SUBS().has(gm[1])) f = { sub: [gm[1].charAt(0).toUpperCase() + gm[1].slice(1)], controller: 'you', all: true }; }
   const types = (f.types || []).map(lc);
   // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
   { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
   // "You may spend mana as though it were mana of any color [to …]" (Chromatic Orrery, Agatha's Soul Cauldron): read/spend_any.js,
   // Game#spendAnyFor (a rule of what may pay, not a granted ability)
   { const sp = require('./spend_any').read(e.text || a.text); if (sp && !sp.unread) return { kind: 'spend_any', spend: sp }; }
+  // "[During your turn,] <kinds> cards in your graveyard have retrace / dredge N" (Six, Deeproot Historian, The Necrobloom;
+  // 702.81, 702.52): a keyword the cards have where they are, read by Game#gyKw (castable 'retrace', live/legal.js, the AI's
+  // graveyard casts, Game#draw's dredge)
+  { const gk = gyKwOf(a, e); if (gk) return gk; }
   // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -309,7 +337,7 @@ function staticOf(a, e, def) {
   }
   // A granted activated ability whose shape the data left out: 'have "{T}: Add {G}."' / 'have "{T}: Target player mills…"'.
   // The mana it adds is the add_mana reader's; any other effect must be the data's own (e.sub).
-  m = /"?((?:\{[^}]+\}(?:, )?)+)(, sacrifice this (?:artifact|token|creature|permanent))?: ([^"]+?)\.?"?\s*$/.exec(lc(e.text) || lc(a.text));
+  m = /"?((?:\{[^}]+\}(?:, )?)+)(, sacrifice this (?:artifact|token|creature|permanent))?: ([^"]+?)\.?"?\s*$/.exec((lc(e.text) || lc(a.text)).replace(/\.?'"\s*$/, '"'));   // (an ability quoted inside an emblem's quotation: '…'")
   if (m) {
     const syms = m[1].match(/\{[^}]+\}/g) || [];
     const tap = syms.includes('{t}');
@@ -338,6 +366,15 @@ function staticOf(a, e, def) {
   return null;
 }
 
+/** A keyword granted to cards in your graveyard → { kind: 'gy_kw', kw, n, words, yourTurn } or null. */
+function gyKwOf(a, e) {
+  const t = lc(a.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const m = /^(during your turn, )?([a-z ]+?) cards? in your graveyard ha(?:s|ve) (retrace|dredge (\d+))$/.exec(t);
+  if (!m || !e.keyword || lc(e.keyword) !== m[3].split(' ')[0]) return null;
+  const words = m[2].split(/ and | or /).map(w => w.trim());
+  if (!words.every(w => w === 'nonland permanent' || w === 'land' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
+  return { kind: 'gy_kw', kw: m[3].split(' ')[0], n: m[4] ? +m[4] : null, words, yourTurn: !!m[1] };
+}
 const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
 /** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */

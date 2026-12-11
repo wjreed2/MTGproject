@@ -192,6 +192,8 @@ const TAILS = [
   [/ during their turn$/, rd => { rd.during = 'their_turn'; }],
   [/ during combat$/, rd => { rd.during = 'combat'; }],
   [/ this turn$/, rd => { rd.thisTurn = true; }],
+  // "a spell that shares a creature type with this creature" (Folk Hero's granted trigger): the trigger's source, as it is now
+  [/ that shares a creature type with (?:this creature|~)$/, rd => { rd.adj.sharesSrc = true; }],
 ];
 const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^each opponent$/, 'opp'], [/^a player$/, 'any'], [/^another player$/, 'other'],
   [/^enchanted player$/, 'enchanted'], [/^the chosen player$/, 'chosen']];
@@ -347,10 +349,20 @@ function adjFits(a, o, src, G) {
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
   if (a.newType && !d.isCreature) return false;
+  if (a.sharesSrc && !sharesType(G, o, src)) return false;
   if (a.sharesCommander && !(G && G.commander && G.commander.def.subLc.some(s => subs.includes(s)))) return false;
   return true;
 }
 
+/** 700.? kinship-style "shares a creature type": the spell's creature types against the source's current ones (changeling: all). */
+function sharesType(G, o, src) {
+  if (!src || !src.def || o === src) return false;
+  const ct = (x, subs) => (x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) ? (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : subs) : null;
+  const H = (src.home || G), a = ct(o, (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' && H && H.bf ? require('../filter').subsOf(H, src) : (src.def.subLc || []).slice());
+  if (!a || !b) return false;
+  if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
+  return a.some(x => b.includes(x));
+}
 /** The caster's spells this turn up to and including this one (castLog entries: { def, obj }), counted against nth.f. */
 function nthOk(G, rd, evt, src, F) {
   const nth = rd.nth; if (!nth) return true;
