@@ -115,11 +115,19 @@ console.log('reading check: rules from the P42 audit');
 
   // the trigger event
   const HG = 'Whenever a player plays a land, that player draws a card.';
-  check('trigger_event: "plays a land" filed as landfall (Horn of Greed)', codes([ab(HG, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG).split(',').includes('trigger_event'));   // (D3: "that player draws" with who controller is also who_other)
+  // t14: read/trigger_landfall.js reads "plays a land" as `played` (only a land played fires it): not flagged when it reads
+  // the head; a head it cannot read still is
+  check('t14: "plays a land" filed as landfall, read as played by the landfall reader (Horn of Greed)', !codes([ab(HG, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG).split(',').includes('trigger_event'));
+  const HG2 = 'Whenever a player plays a land from exile, that player draws a card.';
+  check('t14: "plays a land" filed as landfall, a head the reader cannot read', codes([ab(HG2, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG2).split(',').includes('trigger_event'));
   const IM = 'Whenever a creature you control connives, put a +1/+1 counter on each Villain you control.';
   check('trigger_event: "connives" filed as draw (Iron Monger)', codes([ab(IM, [{ op: 'put_counter', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'draw' } })], IM) === 'trigger_event');
   const ML = "Untap all creatures you control during each other player's untap step.";
-  check('trigger_event: a static ability filed as a trigger (Murkfiend Liege)', codes([ab(ML, [{ op: 'untap', target: { who: 'you', object: { types: ['creature'], controller: 'you' } } }], 'triggered', { trigger: { event: 'turn_begins' } })], ML) === 'trigger_event');
+  // t14: read/untap.js reads "untap all ... you control during each other player's untap step" as a static (form 'step'):
+  // not flagged; a subject it cannot read (Ivorytusk Fortress's "with a +1/+1 counter on it") still is
+  check('t14: an untap-step static filed as a trigger, read by the untap reader (Murkfiend Liege)', codes([ab(ML, [{ op: 'untap', target: { who: 'you', object: { types: ['creature'], controller: 'you' } } }], 'triggered', { trigger: { event: 'turn_begins' } })], ML) === '');
+  const IF = "Untap each creature you control with a +1/+1 counter on it during each other player's untap step.";
+  check('t14: an untap-step static filed as a trigger, a subject the reader cannot read (Ivorytusk Fortress)', codes([ab(IF, [{ op: 'untap', target: { who: 'you', object: { types: ['creature'], controller: 'you' } } }], 'triggered', { trigger: { event: 'turn_begins' } })], IF) === 'trigger_event');
   check('a Case\'s "To solve" is not', codes([ab('To solve — You control seven or more lands.', [{ op: 'change_type', text: 'this Case becomes solved' }], 'triggered', { trigger: { event: 'end_step' } })], 'To solve — You control seven or more lands.') === '');
 
   // a target the words never name
@@ -128,6 +136,13 @@ console.log('reading check: rules from the P42 audit');
   // never targets it (scripts/sim-part-event_player-test.js): not flagged; the same words outside a trigger, beside "each
   // opponent", or a chosen player still are
   check('rf1: "they lose 2 life" in a trigger is the event\'s player, not an invented target (Sheoldred)', codes([ab(SH, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 } }], 'triggered', { trigger: { event: 'draw' } })], SH) === '');
+  // t14: "that player's library, then exile it" (one earlier effect names the event's player): the same player, not flagged;
+  // "their library" with no earlier effect naming the player (Kotis) still is. "An opponent gains control of it": chosen as it
+  // resolves (read/gain_control.js give / chosen_opp), not flagged (scripts/fixtures/parts/who-t14.json)
+  const EK = "Whenever a Vehicle you control deals combat damage to a player, look at the top card of that player's library, then exile it face down.";
+  check('t14: "that player\'s library, then exile it" follows the event\'s player (Edward Kenway)', codes([ab(EK, [{ op: 'look_at', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' }, text: "look at the top card of that player's library" }, { op: 'exile', target: { who: 'target_player' }, text: 'then exile it face down' }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], EK) === '');
+  const KO = 'Whenever Kotis deals combat damage to a player, exile the top X cards of their library.';
+  check('t14: "their library" with no earlier "that player" is still flagged (Kotis)', codes([ab(KO, [{ op: 'exile', target: { who: 'target_opponent' }, text: 'exile the top X cards of their library' }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], KO) === 'target_invented');
   const KB = 'Whenever this creature attacks, defending player sacrifices an artifact of their choice.';
   check('rf1: "defending player sacrifices" in an attack trigger is not (Kibo)', codes([ab(KB, [{ op: 'sacrifice_forced', target: { who: 'target_player' }, text: 'defending player sacrifices an artifact of their choice' }], 'triggered', { trigger: { event: 'attack' } })], KB) === '');
   const SS = 'Whenever this creature deals combat damage to a player, that player discards a card.';
@@ -135,7 +150,10 @@ console.log('reading check: rules from the P42 audit');
   const BR = 'At the beginning of your end step, you may sacrifice a creature. If you do, each opponent may sacrifice a creature. For each opponent who doesn\'t, that player loses 2 life.';
   check('rf1: "that player" after "each opponent" is still flagged (Braids, Arisen Nightmare)', codes([ab(BR, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent' }, text: 'that player loses 2 life' }], 'triggered', { trigger: { event: 'end_step' } })], BR) === 'target_invented');
   const AH = 'When this creature enters, an opponent gains control of it.';
-  check('rf1: "an opponent" (no event player named) is still flagged (Akroan Horse)', codes([ab(AH, [{ op: 'gain_control', target: { who: 'target_opponent' }, text: 'an opponent gains control of it' }], 'triggered', { trigger: { event: 'etb' } })], AH) === 'target_invented');
+  // t14: read/gain_control.js reads "an opponent gains control of it" (give, chosen_opp): chosen as it resolves, not flagged
+  check('t14: "an opponent gains control of it" is chosen, not an invented target (Akroan Horse)', codes([ab(AH, [{ op: 'gain_control', target: { who: 'target_opponent' }, text: 'an opponent gains control of it' }], 'triggered', { trigger: { event: 'etb' } })], AH) === '');
+  const BM = 'If the {1}{B} cost was paid, an opponent draws a card.';
+  check('rf1: "an opponent" (no event player named) is still flagged (Baleful Mastery)', codes([ab(BM, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'an opponent draws a card' }], 'spell')], BM) === 'target_invented');
   const VC = '{T}: A player of your choice adds {C}.';
   check('rf1: an activated ability is still flagged (Victory Chimes)', codes([ab(VC, [{ op: 'add_mana', target: { who: 'target_player' } }], 'activated')], VC) === 'target_invented');
   const MS = 'Whenever a creature an opponent controls dies, that player loses 1 life.';
@@ -148,9 +166,18 @@ console.log('reading check: rules from the P42 audit');
   check('trigger_half: "attacks or becomes the target" with one trigger (Tectonic Giant)', codes([ab(TG, [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'attack' } })], TG) === 'trigger_half');
   check('two triggers for the two events are not', codes([ab(TG, [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'attack' } }), ab(TG, [{ op: 'draw', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'becomes_target' } })], TG) === '');
 
+  // t14: a granted ability's verb is inside the quotes the check strips (Harmonic Sliver): not flagged
+  const HS = 'All Slivers have "When this permanent enters, destroy target artifact or enchantment."';
+  check('t14: a granted destroy in quotes is not effect_type (Harmonic Sliver)', codes([ab(HS, [{ op: 'grant_ability', target: { who: 'any', object: { sub: ['Sliver'], all: true } }, granted: { kind: 'triggered', event: 'etb' }, sub: [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { types: ['artifact', 'enchantment'] } } }] }], 'static')], HS) === '');
+  // t14: a damage replacement read by read/damage.js as a mod: its target_opponent is never used (Fiendish Duo)
+  const FD = 'If a source would deal damage to an opponent, it deals double that damage to that player instead.';
+  check('t14: a damage replacement read as a mod is not an invented target (Fiendish Duo)', codes([ab(FD, [{ op: 'damage', n: { kind: 'variable', formula: 'double that damage' }, target: { who: 'target_opponent', n_targets: 1 } }], 'replacement')], FD) === '');
   // half an effect
   const IN = '{1}: This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn.';
-  check('effect_lost: "becomes a ... creature" with no type change anywhere in the data (Inkmoth Nexus)', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot' }], 'activated')], IN) === 'effect_lost');
+  // t14: a set_pt alone, read whole by read/change_type.js in its "becomes" sentence (types, subtypes, keywords): not flagged
+  check('t14: "becomes a ... creature" filed as a set_pt alone, read whole by the change_type reader (Inkmoth Nexus)', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot' }], 'activated')], IN) === '');
+  const AS = 'Enchanted creature gets +1/+1, has menace, and is a Symbiote in addition to its other types.';
+  check('effect_lost: "in addition to its other types" with no type change anywhere in the data (Alien Symbiosis)', codes([ab(AS, [{ op: 'pump', pump: { p: 1, t: 1 } }], 'static')], AS) === 'effect_lost');
   check('the same words held on the set_pt effect (read/change_type.js reads them) are not', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot', text: IN }], 'activated')], IN) === '');
   check('earthbend (a keyword action the engine does in code) is not', codes([ab('When this creature enters, earthbend 1.', [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, text: 'earthbend 1' }], 'triggered', { trigger: { event: 'etb' } })], 'When this creature enters, earthbend 1.') === '');
 }
@@ -165,6 +192,9 @@ console.log('D3: who gets it (who_other)');
   const SP = "When this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.";
   const sp = who => [ab(SP, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: 'X/X' }, text: 'where X is the mana value of the exiled card' }], 'triggered', { trigger: { event: 'ltb' } })];
   check('"the exiled card\'s owner creates" with who owner is who_other (Severance Priest)', codes(sp('owner'), SP).split(',').includes('who_other'), codes(sp('owner'), SP));
+  // t14: the same subject in the effect's own words, read by read/create_token.js as exiled_owner: not flagged (Skyclave Apparition)
+  const SA = "When this creature leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.";
+  check('t14: "the exiled card\'s owner creates" in the effect\'s own words is read (Skyclave Apparition)', !codes([ab(SA, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'owner' }, token: { name: 'Illusion', types: 'Creature — Illusion', pt: 'X/X' }, text: "the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card" }], 'triggered', { trigger: { event: 'ltb' } })], SA).split(',').includes('who_other'));
   const IO = "When this creature dies, return it to the battlefield under its owner's control.";
   check('"its owner" with who owner is not', !codes([ab('Whenever a creature dies, its owner draws a card.', [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'owner' } }], 'triggered', { trigger: { event: 'dies' } })], 'Whenever a creature dies, its owner draws a card.').split(',').includes('who_other'));
   const YD = 'When this creature enters, you draw a card.';
