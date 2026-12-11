@@ -29,7 +29,7 @@
 //   life         your life: cmp, n
 //   opp_life     an opponent has n or less life
 //   life_start   your life is less than your starting life total; more: at least n more than it
-//   turn         this turn's history: what = attacked | died | gained | opp_lost | player_lost | lost_none | no_spell |
+//   turn         this turn's history: what = attacked | died | left_yours (revolt) | gained | opp_lost | player_lost | lost_none | no_spell |
 //                token | land_entered | sacrificed (word); n (at least); neg ("unless you attacked this turn")
 //   your_turn    it's your turn (neg: "unless it's your turn")
 //   monarch      who = you | not_you | opp
@@ -166,6 +166,8 @@ const READ = [
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
   // ---- connive and its kin: the card the discard just before took
+  // P46: "if a land card is milled this way", "if at least one Zombie card is milled this way": the cards the mill before it took (ctx.milled)
+  [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // ---- whose turn, designations
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
@@ -182,6 +184,8 @@ const READ = [
   // Glorified, Sab-Sunen, Pipsqueak, Slumbering Dragon, Ketramose
   [/^if a player has no cards in hand$/, () => ({ k: 'any_hand_empty' })],
   [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
+  // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
+  [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],

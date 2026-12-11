@@ -98,7 +98,7 @@ function unreadBy(e, a, def) {
 }
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
-const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage'];   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
+const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus'];   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
 // P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
 const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
 /** The parts a card definition uses (see the header). */
@@ -159,6 +159,9 @@ function partsOf(def) {
   if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + kwPart(k));
   // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
   for (const [k] of RKW.unreadOf(def)) out.add('words:keyword:' + kwPart(k));
+  // P53: an ability word (207.2c: threshold, delirium, raid, heroic, connive, …) whose lines read/ability_word.js finds a
+  // condition, head or amount in that no reader reads is never verified by "keyword:<word>".
+  for (const [k] of require('../engine2/sim/read/ability_word').unreadOf(def)) out.add('words:keyword:' + k);
   return out;
 }
 const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));

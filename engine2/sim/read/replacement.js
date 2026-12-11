@@ -1,4 +1,5 @@
 'use strict';
+const RB = require('./branch');   // P53: a branch's condition around an enters-with
 // Reader for the part replacement (P22, 9 Dec): every wording decision about a replacement ability ("If … would …,
 // … instead", "As ~ enters …", "~ enters with …", "~ enters tapped") is made here, once, when the card is loaded. The code
 // that applies replacements (Game#move / _entered / draw / destroy / rules, prevent.js, effects.js) reads only fields:
@@ -176,7 +177,9 @@ function one(rec, def) {
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
-  if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter')) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, a, null, 'replacement').form === 'enters_with') || e.op === 'tap')) return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, a, null, 'replacement').form === 'enters_with') || e.op === 'tap'
+    // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
+    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with')))) return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   const cls = classify(rec);
   if (cls) {
     const rd = { form: cls.kind, cls };
