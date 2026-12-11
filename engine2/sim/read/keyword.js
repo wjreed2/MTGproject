@@ -685,6 +685,7 @@ function tokenForms(name, s) {
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
+  if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;

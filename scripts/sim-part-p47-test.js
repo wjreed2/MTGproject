@@ -218,6 +218,19 @@ const KIND = {
     check(`${r.theirs}: the opponent's face-down card's name is in no line the person gets`, !ops.some(x => strip(x).includes(r.theirs)), ops.filter(x => strip(x).includes(r.theirs)).map(x => x.text));
     check(`${r.card}: and the public lines say only "face-down creature"`, !pub.some(x => strip(x).includes(r.card)), pub.filter(x => strip(x).includes(r.card)).map(x => x.text));
   },
+  // "{5}: Transform target Incubator token you control" (P49's tail): the incubate keyword's sentence is read (form 'transform')
+  // and the Incubator becomes its Phyrexian artifact creature back face, keeping its counters.
+  incubator(r) {
+    const s = scene([r.card], []); const { me } = s;
+    const o = s.put(me, r.card); const inc = me.bf.find(x => /Incubator/.test(x.def.name));
+    const rk = RKW.kw(o.def, 'incubate');
+    check(`${r.card}: its incubate sentences are read, with "transform target Incubator token"`, !!rk && rk.forms.includes('transform'), RKW.unreadOf(o.def));
+    check(`${r.card}: an Incubator with ${r.n} +1/+1 counters, not a creature`, !!inc && inc.counters['+1/+1'] === r.n && !me.isCreature(inc), inc && inc.counters);
+    s.mana(me); const rec = o.def.activated[0], info = me.activatable(o, rec);
+    me.pilot.chooseOwnTargets = (g, c) => c.filter(x => x === inc);
+    me.activate(o, rec, info); me.you.pool.length = 0; s.settle();
+    check(`${r.card}: transformed, it is a ${r.pt} artifact creature`, me.isCreature(inc) && s.pt(me, inc) === r.pt && inc.def.types.has('artifact'), [s.pt(me, inc), [...inc.def.types]]);
+  },
   // A wording the reader leaves unread: the keyword is not run (no guess) and the card carries words:keyword:<name>.
   unread(r) {
     const s = scene([r.card], []); const { me } = s;

@@ -6335,6 +6335,12 @@ class Game {
     const shaped = LAY.lift(this, obj);                           // its real face turns; the effects on it go on applying (712.8)
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if (obj.isToken && obj.def.subLc.includes('incubator') && !this.isCreature(obj)) {
+      // P47: an Incubator token is double-faced (111.10j); "transform target Incubator token" turns it to its back face, a 0/0
+      // Phyrexian artifact creature with its counters (the token's own ability does the same: effects.js incubate_flip)
+      if (shaped) LAY.sync(this);
+      return effects.OPS.incubate_flip(this, {}, { src: obj });
+    }
     else { if (shaped) LAY.sync(this); return false; }
     obj.tfCount = (obj.tfCount || 0) + 1;
     obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
