@@ -4736,6 +4736,27 @@ const OPS = {
       o.noCombatDmg = g.dmgKey(); g.note(`    ${o.def.name} assigns no combat damage this turn`);
       return true;
     }
+    // P54g: a requirement to attack ONE player (508.1d): "This creature attacks that player this combat if able" after "choose an
+    // opponent at random" (Raving Dead, Knight Rampager, Ruhan: rd.attackAt 'random_opp', the game's own rng), "Target creature
+    // an opponent controls attacks you this turn if able" (Alluring Siren: 'you'). The mod o.attackAt Game#attackAtNow reads
+    // (Game#mustAttackNow, forceGoaded; the person's declaration is refused with the card's name).
+    if (rd.form === 'attack_at' && g.table) {
+      let o = null;
+      if (rd.attackSelf) o = ctx.src;
+      else [o] = chosen(g, e, ctx, () => {
+        const f = (e.target && e.target.object) || {};
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
+      });
+      if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
+      const h = o.home || g, opps = h.livingOpps();
+      const at = rd.attackAt === 'you' ? g : (randomPick(g, opps, 1)[0] || {}).game;
+      if (!at || at === h) return false;
+      o.attackAt = { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
+      h.dirty();
+      g.note(`    ${o.def.name} attacks ${at.name} ${rd.attackCombat ? 'this combat' : 'this turn'} if able`);
+      return true;
+    }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
     // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
     if (rd.form === 'attack_next_combat' && g.table) {

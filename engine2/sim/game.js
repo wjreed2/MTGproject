@@ -3712,6 +3712,13 @@ class Game {
   }
   /** How many spells this player has cast this turn (any player's turn) that fit `ok(def)`. */
   castsThisTurn(ok) { const k = this.table ? this.table.turnId() : this.turnKey; const l = this.turnCastLog && this.turnCastLog.key === k ? this.turnCastLog.list : []; return ok ? l.filter(ok).length : l.length; }
+  /** P54g: the player `o` must attack now if able (effects.js form attack_at: o.attackAt), as an opp entry, or null. */
+  attackAtNow(o) {
+    const a = o && o.attackAt, T = this.table;
+    if (!a || !T || a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
+    const p = this.livingOpps().find(q => q.game === a.game);
+    return p && this.mayAttackAt(o, p) ? p : null;
+  }
   /** Must `o` attack this combat if able? (goad, Illusionist's Gambit, Bident of Thassa, Trench Behemoth, "attacks each combat if able") */
   mustAttackNow(o) {
     const T = this.table;
@@ -3720,6 +3727,7 @@ class Game {
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
+    if (this.attackAtNow(o)) return true;                                       // P54g: "attacks that player / you ... if able"
     if (this.cardMust(o).some(x => !x.ifOther)) return true;                   // P44d: "attacks each combat if able" printed (read/restriction.js mustCard)
     return this.hasKw(o, 'must_attack');
   }
@@ -3761,6 +3769,7 @@ class Game {
     this.attackPlan = this.attackPlan || new Map();
     for (const o of enc) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, o.encoreAt); }
     for (const o of goaded) {
+      { const at = this.attackAtNow(o); if (at) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, at); if (this.walkerPlan) this.walkerPlan.delete(o); continue; } }   // P54g: that player
       const gb = this.gambitNow(o), eq = T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'));
       const gd = o.goad && o.goad.by !== this ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
