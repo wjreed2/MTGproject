@@ -167,6 +167,8 @@ function one(rec, def) {
   const t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
   const ev = lc(a.replaces && a.replaces.event);
   let m;
+  // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
+  if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
   // damage prevented or redirected: the prevention reader's (def.rdPrev)
   if (PD.VERB.test(t) && /\bdamage\b/.test(t)) {
     const pe = effs.find(x => x.op === 'prevent_damage');

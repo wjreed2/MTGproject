@@ -415,6 +415,12 @@ function makeHumanPilot(D) {
       });
     },
     /** Awaken: which land of theirs gets the counters (a target, chosen as the spell is cast). */
+    // K4: earthbend (701.66a): the target land, chosen as the ability goes on the stack
+    chooseEarthbendLand(g, cands, src, n) {
+      if (cands.length <= 1) return cands[0] || null;
+      const d = ai.chooseEarthbendLand(g, cands);
+      return D.choose({ what: 'targets', purpose: 'earthbend', text: `${src ? src.def.name : 'Earthbend'} (earthbend ${n}): which land of yours becomes a 0/0 creature with haste and gets ${n} +1/+1 counter${n === 1 ? '' : 's'}?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: src })[0] || d;
+    },
     chooseAwakenLand(g, cands, src, n) {
       if (cands.length <= 1) return cands[0] || null;
       const d = ai.chooseAwakenLand(g, cands);

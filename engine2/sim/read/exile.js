@@ -186,6 +186,19 @@ function classify(e, rd, w, at, def, a) {
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
+  // K4: discover spelled out by the data as three steps (Chimil, Daring Discovery: this exile, "cast it without paying its mana
+  // cost or put it into your hand", "put the rest on the bottom in a random order"), with no discover effect of its own: this
+  // exile runs the discover (effects.js, rd.runs, rd.n), and the two steps after it are claimed (rdBy 'discover').
+  { const dm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less$/.exec(w.trim());
+    if (dm && a && Array.isArray(a.effects)) {
+      const es = a.effects, i = es.indexOf(e), PZ = require('./play_from_zone');
+      const own = es.some(x => x && x !== e && ((x.op === 'play_from_zone' && /\bdiscover\b/i.test(String(x.text || ''))) || (x.op === 'search_library' && /^discover\b/i.test(String(x.text || '')))));
+      const pz = es[i + 1], tk = es[i + 2];
+      if (!own && i >= 0 && pz && pz.op === 'play_from_zone' && /^cast it without paying its mana cost or put it into your hand\.?$/i.test(String(pz.text || '').trim()) && tk && tk.op === 'tuck' && /^(?:then )?put the rest on the bottom (?:of your library )?in a random order\.?$/i.test(String(tk.text || '').trim())) {
+        pz.rdBy = 'discover'; tk.rdBy = 'discover'; void PZ;
+        return set('by', { by: 'discover', runs: true, n: +dm[1] });
+      }
+    } }
   if (/\buntil you exile a nonland card (?:that costs less|with (?:lesser )?mana value)\b/.test(w)) return set('by', { by: /costs less/.test(w) ? 'cascade' : 'discover' });
 
   // the top of a library
