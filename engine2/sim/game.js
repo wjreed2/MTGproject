@@ -3006,6 +3006,17 @@ class Game {
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
+    // Excess damage (120.4a): what is beyond lethal damage for a creature (1 from a deathtouch source; the damage already
+    // marked counts, this batch's earlier records too), beyond its loyalty for a planeswalker, beyond its defense for a battle;
+    // for a permanent that is more than one of them, beyond the greatest. Worked out before the damage is marked.
+    if (to && to.zone === 'battlefield') {
+      const h = to.home || this, ch = h.chars(to), before = (T.dmgOpen || []).filter(x => x.to === to).reduce((n, x) => n + x.amount, 0);
+      const needs = [];
+      if (h.isCreature(to)) { const left = Math.max(0, ch.toughness - (to.damage || 0) - before); needs.push(to.deathtouched || !left ? 0 : this.srcKw(src).has('deathtouch') ? 1 : left); }
+      if (to.def.isPlaneswalker && to.counters && to.counters.loyalty != null) needs.push(Math.max(0, to.counters.loyalty - before));
+      if (to.def.types && to.def.types.has('battle') && to.counters && to.counters.defense != null) needs.push(Math.max(0, to.counters.defense - before));
+      if (needs.length) r.excess = Math.max(0, amount - Math.max(...needs));
+    }
     // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
     if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
