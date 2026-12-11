@@ -367,5 +367,43 @@ for (const name of ['Hulk, Gamma Goliath', 'Wonder Man, Hollywood Hero', 'Kang t
   check(`${name}: a line about power-up abilities the engine does not play is unread (parked)`, !!(v && v.unread), v);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+console.log('\nwarp (702.185a): cast for the warp cost, exiled at the next end step (delayed trigger), castable from exile on a later turn');
+const LIVE = require('../engine2/live/legal');
+const endStep = (t, g) => { g.runAt(g.endStep); resolveAll(t); };
+for (const [name, land, warp] of [['Exalted Sunborn', 'Plains', 2], ['Weftstalker Ardent', 'Mountain', 1], ['Starfield Shepherd', 'Plains', 2], ['Bygone Colossus', 'Plains', 3]]) {
+  check(`${name}: the reader has its warp cost`, (defOf(name).rdKw.warp || {}).n === 1, defOf(name).rdKw.warp);
+  for (const who of ['AI', 'person']) {
+    const { t, g, put } = pod([name].concat(Array(9).fill(land)), [], [], { human: who === 'person' });
+    lands(g, put, land, warp);
+    const o = g.you.library.find(x => x.def.name === name); g.move(o, 'hand');
+    const info = LIVE.quietly(g, () => LIVE.altInfo(g, o, 'warp'));
+    check(`${who}: ${name} offered for its warp cost (${warp} mana)`, !!info && info.cost.generic + info.cost.pips.length === warp, info && info.cost);
+    if (!info) continue;
+    const cast = Object.assign({}, info); delete cast.sac;
+    g.cast(o, cast); resolveAll(t);
+    check(`${who}: ${name} enters; a spell was warped this turn (702.185c)`, o.zone === 'battlefield' && t.warped === t.turnId(), o.zone);
+    const stack = []; const run0 = t.run.bind(t); t.run = function () { if (t.stack && t.stack.length) stack.push(...t.stack.map(x => String(x.text || x.label || ''))); return run0(); };
+    endStep(t, g); t.run = run0;
+    check(`${who}: at the end step it is exiled by a delayed trigger`, o.zone === 'exile' && !!o.warpedAt, { zone: o.zone });
+    const sameTurn = who === 'person' ? LIVE.legalActions(g).some(a => a.card && a.card.name === name) : !!g.castable(o, 'exile');
+    check(`${who}: not castable from exile the same turn`, !sameTurn);
+    g.turnSeq++; t.round = (t.round || 0) + 1;
+    lands(g, put, land, Math.max(0, (defOf(name).mv || 0) - warp)); for (const l of g.bf) l.tapped = false;
+    const later = who === 'person' ? LIVE.legalActions(g).some(a => a.card && a.card.name === name) : !!g.castable(o, 'exile');
+    check(`${who}: castable from exile on a later turn`, later, { mark: o.warpedAt, now: g.turnMark(), ok: g.exilePlayable(o), c: !!g.castable(o, 'exile') });
+  }
+}
+{ // flickered before the end step: a new object (400.7), the delayed trigger does nothing
+  const { t, g, put } = pod(['Weftstalker Ardent', 'Mountain'], [], []);
+  lands(g, put, 'Mountain', 1);
+  const o = g.you.library.find(x => x.def.name === 'Weftstalker Ardent'); g.move(o, 'hand');
+  const info = LIVE.quietly(g, () => LIVE.altInfo(g, o, 'warp')); const c = Object.assign({}, info); delete c.sac;
+  g.cast(o, c); resolveAll(t); g.move(o, 'exile'); g.move(o, 'battlefield'); g.flush();
+  endStep(t, g);
+  check('Weftstalker Ardent left and returned before the end step: it stays on the battlefield (400.7)', o.zone === 'battlefield');
+}
+{ const v = defOf('Timeline Culler').rdKw.warp; check('Timeline Culler: "cast from your graveyard using its warp ability" is unread (parked)', !!(v && v.unread), v); }
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

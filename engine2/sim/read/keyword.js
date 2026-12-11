@@ -1417,6 +1417,23 @@ SPECIAL['power-up'] = (def) => {
   return { unread: printed[0] || '(no printed line)' };
 };
 DONE.push('power-up');
+// K4: warp (702.185): "Warp {cost}" / "Warp—{cost}, Pay N life" (rd.cost, rd.life): cast from hand for it (read/cost.js reads
+// the alternative cost, live/legal.js altOf offers it; the AI: driver aiAltCasts / pilot.warpWanted), exiled at the next end
+// step and castable from exile after this turn (Game#_resolve, Game#castFromOptions, legal.js). Any other line naming warp
+// ("You may cast this card from your graveyard using its warp ability", Timeline Culler) is unread.
+SPECIAL.warp = (def, lines) => {
+  let cost = null, life = 0, n = 0;
+  for (const l of lines) {
+    if (!/\bwarp\b/i.test(l)) continue;
+    const m = /^warp\s*(?:[\u2014-]\s*)?((?:\{[^}]+\})+)(?:,\s*pay (\d+) life)?\.?$/i.exec(l.trim());
+    if (!m) return { unread: l };
+    cost = m[1].toUpperCase(); life = m[2] ? +m[2] : 0; n++;
+  }
+  if (n) return { param: null, restriction: null, cost, life, n };
+  if (def.kwStub && /^(\{[^}]+\})+$/.test(String(def.keywords.get('warp') || '').trim())) return { param: null, restriction: null, cost: String(def.keywords.get('warp')).trim(), life: 0, n: 1 };
+  return { unread: '(no printed line)' };
+};
+DONE.push('warp');
 SPECIAL.partner = (def, lines) => {
   for (const l of lines) for (const it of keywordItems(l) || []) {
     if (it === 'partner') return { param: null, restriction: null, cost: null, variant: null, n: 1 };

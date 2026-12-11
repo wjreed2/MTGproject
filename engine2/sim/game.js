@@ -1002,7 +1002,7 @@ class Game {
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -1905,6 +1905,7 @@ class Game {
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
     if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
     if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
+    if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
@@ -5349,7 +5350,7 @@ class Game {
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
-    if (info.mode === 'warp' && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
+    if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
@@ -5738,6 +5739,18 @@ class Game {
       // K2: dash (702.109a) and blitz (702.152a): it gains haste (while it stays this object, 400.7); the end-step trigger
       // returns / sacrifices only that object. Blitz also gives "When this creature dies, draw a card": whenever it dies
       // (in combat too), its controller draws (Game#_emit dies, obj.blitzMoves), not only when the end step sacrifices it.
+      // K4: warp (702.185a): "if this spell's warp cost was paid, exile the permanent this spell becomes at the beginning of the
+      // next end step" (a delayed trigger, the stack); its owner may cast it from exile after this turn (obj.warpedAt: legal.js
+      // for the person, Game#castFromOptions for the AI).
+      else if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) {
+        const mv = obj.moves || 0;
+        ((this.table && this.table.active) || this).endStep.push(this.delayed(() => {
+          if (obj.zone !== 'battlefield' || (obj.moves || 0) !== mv) return;
+          this.note(`${d.name} is exiled (warp); it may be cast from exile on a later turn`);
+          const h = obj.home || this; h.move(obj, 'exile');
+          if (obj.zone === 'exile') obj.warpedAt = h.turnMark();
+        }, obj, 'Warp — exile it at the beginning of the next end step'));
+      }
       else if (info.mode === 'dash' || info.mode === 'blitz') {
         const mv = obj.moves || 0, dash = info.mode === 'dash';
         if (obj.zone === 'battlefield') { this.addMod(obj, { kw: 'haste', [info.mode]: true }); obj.sick = false; if (!dash) obj.blitzMoves = mv; }

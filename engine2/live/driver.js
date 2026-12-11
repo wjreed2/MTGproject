@@ -661,6 +661,7 @@ function makeDriver(c, port, hs) {
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
+      if (a.mode === 'warp') info.liveMode = 'warp';   // K4: arms the end-step exile (Game#_resolve)
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
       if (pk.delve || pk.improvise || pk.convoke) { info.delve = (payDelve || []).length; info.delvePicks = payDelve; info.improvised = payImp; info.convoke = payImp.concat(payConv); info.convokePips = []; }
@@ -694,7 +695,6 @@ function makeDriver(c, port, hs) {
         D.pre = { targets: ev.targets || null, modes: ev.modes || null };
         try { HumanGame.prototype.cast.call(g, obj, info, { aim }); } finally { D.pre = null; }
         if (base.commanderBack) { g.you.commanderCasts++; if (g.stats.commanderTurn == null) g.stats.commanderTurn = g.turn; }
-        if (a.mode === 'warp') D.warp(g, obj);
       };
       return { act: { obj, info: { liveAct: run }, run } };
     },
@@ -725,11 +725,10 @@ function makeDriver(c, port, hs) {
             const want = mode === 'emerge' ? g.pilot.emergeWanted(g, obj, info.sac) : g.pilot.warpWanted(g, obj);
             if (!want) continue;
             const sac = info.sac;
-            const cast = Object.assign({}, info); delete cast.sac; delete cast.liveMode;
+            const cast = Object.assign({}, info); delete cast.sac; if (mode !== 'warp') delete cast.liveMode;   // (K4: warp's liveMode arms its end-step exile in Game#_resolve)
             if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac); }
             else if (mode === 'warp') g.note(`cast ${obj.def.name} for its warp cost`);
             g.cast(obj, cast); g.flush();
-            if (mode === 'warp') D.warp(g, obj);
             did = true; break;
           }
           if (did) break;
@@ -757,7 +756,7 @@ function makeDriver(c, port, hs) {
         obj.warpTok = null;
         g.note(`${obj.def.name} is exiled (warp); it may be cast from exile on a later turn`);
         g.move(obj, 'exile');
-        if (obj.zone === 'exile') { obj.warpedAt = L.turnMark(g); if (g !== D.H) obj.playableUntil = Infinity; }      // an AI seat's pilot casts it from exile later
+        if (obj.zone === 'exile') obj.warpedAt = L.turnMark(g);      // (K4: no longer called: Game#_resolve arms warp for every seat)
       });
     },
     /**

@@ -196,9 +196,7 @@ function castCandidates(g) {
     if (o.foretold) { add(o, 'foretell'); continue; }
     if (o.plotted) { add(o, 'plot'); continue; }
     if (o.def.isLand) continue;
-    if (g.exilePlayable(o)) add(o, 'exile');
-    // Warped out at an end step: castable from exile on a later turn.
-    if (o.warpedAt && o.warpedAt !== turnMark(g)) add(o, 'exile');
+    if (g.exilePlayable(o)) add(o, 'exile');   // (a warped card too: Game#exilePlayable, K4)
     if (o.onAdventure) add(o, 'hand');
     if (o.def.castSelfFrom && o.def.castSelfFrom.includes('exile') && !o.stolen) add(o, 'hand');
   }

@@ -329,6 +329,8 @@ console.log('reading check');
   check('an "Exhaust — " line with no exhaust ability in the data is words:keyword:exhaust', ps('exhaust', 'Exhaust \u2014 {3}: Draw a card.').has('words:keyword:exhaust'));
   check('"Each power-up ability ... an additional time" is words:keyword:power-up', ps('power-up', 'Each power-up ability of permanents you control can be activated an additional time.').has('words:keyword:power-up'));
   check('a "Power-up — " line read by read/activated.js is keyword:power-up only', !ps('power-up', 'Power-up \u2014 {3}{G}: Put two +1/+1 counters on this creature.', [{ kind: 'activated', cost: { mana: '{3}{G}' }, text: 'Power-up \u2014 {3}{G}: Put two +1/+1 counters on this creature.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 2 } }] }]).has('words:keyword:power-up'));
+  check('"Warp {1}{W}" is keyword:warp only', !ps('warp', 'Warp {1}{W}', [], '{1}{W}').has('words:keyword:warp') && ps('warp', 'Warp {1}{W}', [], '{1}{W}').has('keyword:warp'));
+  check('"cast this card from your graveyard using its warp ability" is words:keyword:warp', ps('warp', 'You may cast this card from your graveyard using its warp ability.\nWarp {2}{B}', [], '{2}{B}').has('words:keyword:warp'));
 }
 {
   console.log('K6: miracle / assist / retrace / replicate / boast / umbra armor / dredge / bloodrush / battle cry / eternalize / fuse wordings read/keyword.js leaves unread give words:keyword:<name>');
