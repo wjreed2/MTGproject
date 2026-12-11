@@ -253,6 +253,11 @@ function interpretText(text) {
     const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
   // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
   eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
+  // P48c: "with / without mana value of the chosen quality" (Ashling's Prerogative, Gollum), "with mana value of that quality (odd or even)" (Twins of Discord): src.chosenParity; none held: nothing fits
+  { const par = (o, src) => { const q = src && src.chosenParity; return q ? ((o.def.mv || 0) % 2 === 1) === (q === 'odd') : null; };
+    const none = (g, src) => { if (src) g.skip(src.def.frontName || src.def.name, 'filter: odd or even, no choice held (the chosen quality)'); return false; };   // a choice nothing made (Thanos's activated sentence): a gap, never a guess
+    eat(/\bwithout mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === false; });
+    eat(/\b(?:with )?mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === true; }); }
   eat(/\bwith the chosen name\b|\bwith that name\b|\bnamed the chosen name\b/g, (g, o, src) => !!(src && src.chosenName) && o.def.name === src.chosenName);   // P48: read/choose.js (obj.chosenName)
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   let m;

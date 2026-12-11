@@ -56,7 +56,7 @@ const put = (G, name) => {
 };
 const inHand = (G, name) => { const o = find(G, name, ['library', 'hand', 'graveyard']); if (o.zone !== 'hand') { G.move(o, 'hand'); G.flush(); } return o; };
 const lands = (G, n, land) => { for (let i = 0; i < n; i++) { const o = G.you.library.find(x => x.def.name === land); if (!o) break; G.move(o, 'battlefield'); G.flush(); o.tapped = false; o.sick = false; } };
-const FIELD = { basic_land_type: 'chosenLandType', color: 'chosenColor', creature_type: 'chosenType', card_name: 'chosenName', number: 'chosenNumber', card_type: 'chosenCardType', opponent: 'chosenPlayer', player: 'chosenPlayer' };
+const FIELD = { basic_land_type: 'chosenLandType', color: 'chosenColor', creature_type: 'chosenType', card_name: 'chosenName', number: 'chosenNumber', card_type: 'chosenCardType', opponent: 'chosenPlayer', player: 'chosenPlayer', parity: 'chosenParity' };
 const val = (o, k) => { const v = o[FIELD[k]]; return v && v.game ? 'seat:' + v.game.seat : v && v.seat != null && v.you ? 'seat:' + v.seat : v; };
 const castAll = (G, name, land, n) => { lands(G, n || 7, land || 'Plains'); const o = inHand(G, name); const info = G.castable(o, 'hand'); if (!info) return { o, info }; G.cast(o, info); if (G.table && G.table.settle) G.table.settle(); return { o, info }; };
 
@@ -233,6 +233,22 @@ function runRow(r) {
     const k = (o.counters && o.counters.fellowship) || 0;
     check(`${tag}enters with ${r.want} fellowship counters (the ${r.type}s it saw)`, k === r.want, o.counters);
     for (const [n, dp] of r.expect) { const c = g.bf.find(x => same(x, n)); const ch = g.chars(c); check(`${tag}${n} gets +${dp}`, ch.power - c.def.basePower === dp, ch.power + '/' + ch.toughness); }
+    return;
+  }
+  if (r.how === 'parity_filter') {   // P48c: "with / without mana value of the chosen quality" reads the source's choice (filter.js)
+    const F = require('../engine2/sim/filter'), o = put(g, r.card); o.chosenParity = r.parity;
+    for (const [n, w, fits] of r.cards) { const G = w === 'theirs' ? h : g, c = put(G, n); check(`${tag}${n} (mana value ${c.def.mv}) ${fits ? 'is' : 'is not'} ${r.words} (${r.parity})`, F.matches(G, { types: ['creature'], text: r.words }, c, o) === fits); }
+    o.chosenParity = null; const c0 = g.bf.find(x => x !== o && g.isCreature(x));
+    if (c0) { const k0 = g.skips.size; F.matches(g, { types: ['creature'], text: r.words }, c0, o); check(`${tag}no choice held: nothing fits and a gap is recorded`, [...(g.skips.get(r.card) || [])].some(x => /chosen quality/.test(x)), [...g.skips.keys()]); }
+    return;
+  }
+  if (r.how === 'parity_trigger') {   // P48c: Twins of Discord: chosen as the attack trigger resolves; the creatures of that quality can't block
+    const E = require('../engine2/sim/effects'), o = put(g, r.card); for (const n of r.theirs2 || []) put(h, n);
+    const rec = o.def.triggers.find(x => (x.a || x).effects.some(e => e.op === 'choose')), a = rec.a || rec;
+    E.run(g, a.effects, { src: o, rec, abilityText: a.text, g });
+    t.games.forEach(x => x.dirty()); t.epoch = (t.epoch || 0) + 1;
+    check(`${tag}AI chooses ${r.want} (most of the opponent's creatures)`, o.chosenParity === r.want, o.chosenParity);
+    for (const [n, can] of r.blocks) { const b = h.bf.find(x => same(x, n)); check(`${tag}${n} (mana value ${b.def.mv}) ${can ? 'can' : "can't"} block`, !!t.canBlock(h, b, g, o) === can, t.cantBlockWhy ? t.cantBlockWhy(h, b, g, o) : null); }
     return;
   }
   if (r.how === 'gods_willing') {   // protection from the colour of the spell that aims at it (AI), on resolution

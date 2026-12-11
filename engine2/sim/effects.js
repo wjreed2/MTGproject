@@ -5414,6 +5414,12 @@ const OPS = {
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`);
       return true;
     }
+    if (rd.kind === 'parity') {   // P48c: "choose odd or even" (Twins of Discord): read by filter.js 'of that quality'
+      const k = g.pilot.chooseParity ? g.pilot.chooseParity(g, src, rd, ctx) : null;
+      keep('chosenParity', k === 'odd' || k === 'even' ? k : 'even');
+      g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenParity}`);
+      return true;
+    }
     if (rd.kind === 'card_type') {
       keep('chosenCardType', g.pilot.chooseCardType ? g.pilot.chooseCardType(g, src, rd.opts, null) : rd.opts[0]);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenCardType}`);
