@@ -415,6 +415,18 @@ class Table {
     }
     return null;
   }
+  /** P54k: why no `kind` counter can be put on permanent `obj` (lock no_counters; an Aura's noCountersEnchanted), or null. */
+  counterBanWhy(obj, kind) {
+    const ctl = obj.home || this.games.find(h => h.bf.includes(obj)); if (!ctl || !obj.def) return null;
+    for (const { l, o } of this.locksOn(ctl)) {
+      if (l.kind !== 'no_counters' || (l.ckind && l.ckind !== kind)) continue;
+      if (l.types.some(t => t === 'creature' ? ctl.isCreature(obj) : obj.def.types.has(t))) return `${o.def.name}: ${l.words}`;
+    }
+    for (const h of this.games) for (const a of h.bf) if (a.attachedTo === obj && !a.neutered && require('./read/restriction').rdr(a.def).noCountersEnchanted) return `${a.def.name}: enchanted creature can't have counters put on it`;
+    return null;
+  }
+  /** P54k: may seat `g`'s spells and abilities target `x` though it has hexproof (lock hex_ok on x's controller)? */
+  hexOk(g, x) { const xh = x.home || g; return this.locksOn(xh).some(({ l, s }) => l.kind === 'hex_ok' && (!l.mine || s === g)); }
   locked(g, kind) { const ls = this.locksOn(g); if (!ls.length) return null; const f = ls.filter(x => x.l.kind === kind); return f.length ? f : null; }
   /**
    * Split second (702.61a): the topmost spell on the stack with split second (a copy of one has it too, 707.10), or null.

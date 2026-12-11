@@ -1623,6 +1623,7 @@ class Game {
     const kinds = new Set(Object.keys(bundle).filter(k => bundle[k] > 0).concat(extras.map(x => x.kind)));
     for (const kind of kinds) {
       // A lore counter put on a Saga by an effect (Satsuki, proliferate) reaches its next chapter.
+      { const w = this.table && this.table.counterBanWhy(obj, kind); if (w) { this.note(`    no ${kind} counter on ${obj.def.name} (${w})`); continue; } }   // P54k: Solemnity, Blightbeetle, Melira, Blossombind
       if (kind === 'lore' && !opts.entering && obj.def.triggers.some(r => r.a.trigger.event === 'saga_chapter')) { for (let i = 0; i < Math.min(bundle[kind], 7) && obj.zone === 'battlefield'; i++) this._lore(obj); continue; }
       const mods = this.counterMods({ obj }, kind, by, opts).concat(extras.filter(x => x.kind === kind).map(x => ({ obj: x.obj, mod: { op: 'extra', k: x.n } })));
       const n = this.applyCounterMods({ obj }, kind, bundle[kind] || 0, mods);
@@ -5143,7 +5144,7 @@ class Game {
       if (f.zone && f.zone !== 'battlefield') continue;
       const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
       const ok = pool.some(o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
-        if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
       if (!ok) return false;
     }
     return true;

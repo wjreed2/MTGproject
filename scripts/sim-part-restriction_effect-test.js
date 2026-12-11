@@ -83,6 +83,8 @@ function runRow(r) {
   if (r.how === 'enter') return enterRow(r, tag);
   if (r.how === 'legend') return legendRow(r, tag);
   if (r.how === 'nowin') return nowinRow(r, tag);
+  if (r.how === 'ctr') return ctrRow(r, tag);
+  if (r.how === 'hex') return hexRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -740,6 +742,49 @@ function nowinRow(r, tag) {
     const real = t.turnId; t.turnId = () => 'later';
     try { check(`${tag}"this turn": every seat can win on a later turn`, t.games.every(x => !t.cantWin(x))); } finally { t.turnId = real; }
   } else { g.move(o, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1; check(`${tag}false: with ${r.card} gone, every seat can win`, t.games.every(x => !t.cantWin(x))); }
+}
+// P54k: counter bans (lock no_counters, Blossombind's Aura; Table#counterBanWhy, Game#putCounters): r.card on seat 0 (an Aura:
+// on seat 0's... r.host seat's r.victim), r.victim on every seat of four, one r.ckind counter put on each by its controller;
+// r.barred: the seats where none lands. Then the card leaves and the counter lands (false).
+function ctrRow(r, tag) {
+  const t = scene([r.card, r.victim], 4), [g] = t.games;
+  const vs = t.games.map(x => put(x, r.victim));
+  if (r.aura) { const au = inHand(g, r.card); g.move(au, 'battlefield', { attachTo: vs[r.aura] }); g.flush(); } else put(g, r.card);
+  for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  const barred = [];
+  vs.forEach((v, i) => { const why = t.counterBanWhy(v, r.ckind); (v.home || t.games[i]).addCounter(v, r.ckind, 1); const n = (v.counters || {})[r.ckind] || 0; if (!n) barred.push(i); if (!n) check(`${tag}seat ${i}: the reason is the card's own words`, !!why && why.includes(r.card), why); });
+  check(`${tag}no ${r.ckind} counter on seats ${r.barred.join(',') || 'none'} of four`, JSON.stringify(barred) === JSON.stringify(r.barred), barred);
+  const src = [].concat(...t.games.map(x => x.bf)).find(o => same(o, r.card)); (src.home || g).move(src, 'graveyard'); for (const x of t.games) x.flush(); t.epoch = (t.epoch || 0) + 1;
+  if (r.barred.length) { const v = vs[r.barred[0]], before = (v.counters || {})[r.ckind] || 0; (v.home || g).addCounter(v, r.ckind, 1); check(`${tag}false: with ${r.card} gone, the counter is put`, ((v.counters || {})[r.ckind] || 0) === before + 1); }
+}
+// P54k: "... can be the targets of spells and abilities [you control] as though they didn't have hexproof" (lock hex_ok,
+// Table#hexOk): r.card on seat 0 (or none), the hexproof creature on seat 1; which seats can target it (the AI's Murder
+// castable with no other creature on the table; the person's legal.targetable), r.can: seat indexes. r.ward: Nowhere to Run's
+// "Ward abilities of those creatures don't trigger" (Kappa Cannoneer: Murder resolves with no ward payment).
+function hexRow(r, tag) {
+  const t = scene([r.card || 'Sol Ring', r.victim, 'Murder'].filter(Boolean), 4), [g, h] = t.games;
+  if (r.card) put(g, r.card);
+  const v = put(h, r.victim); for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  if (r.ward) {
+    lands(g, 3, 'Swamp'); const m = inHand(g, 'Murder'), info = g.castable(m, 'hand'); check(`${tag}Murder castable at ${r.victim}`, !!info);
+    if (info) { g.cast(m, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+    check(`${tag}${r.ward === 'off' ? "ward doesn't trigger: it dies" : 'ward unpaid: it lives'}`, r.ward === 'off' ? v.zone !== 'battlefield' : v.zone === 'battlefield', v.zone);
+    return;
+  }
+  // each seat in its own scene: the AI casts Murder (its pick: effects.js legalTarget) and the hexproof creature dies or not;
+  // the person's legal.targetable says the same
+  const can = [];
+  for (const i of [0, 2, 3]) {
+    const t2 = scene([r.card || 'Sol Ring', r.victim, 'Murder'], 4), x = t2.games[i], h2 = t2.games[1];
+    if (r.card) put(t2.games[0], r.card);
+    const v2 = put(h2, r.victim); for (const y of t2.games) y.dirty(); t2.epoch = (t2.epoch || 0) + 1; t2.active = x; x.phase = 'main1';
+    const person = L.targetable(x, v2);
+    lands(x, 3, 'Swamp'); const m = inHand(x, 'Murder'), info = x.castable(m, 'hand');
+    if (info) { x.cast(m, info); t2.settle && t2.settle(); if (t2.resolveStack) t2.resolveStack(); }
+    const ai = v2.zone !== 'battlefield';
+    check(`${tag}seat ${i}: the AI's Murder ${ai ? 'destroys' : "can't target"} ${r.victim}, the person's seat agrees`, ai === person, { ai, person }); if (ai) can.push(i);
+  }
+  check(`${tag}seats ${r.can.join(',') || 'none'} can target ${r.victim}`, JSON.stringify(can) === JSON.stringify(r.can), can);
 }
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -96,6 +96,20 @@ const LOCKS = [
   // tokens too. Every player's (all). Game#move asks Table#enterBanWhy; the card stays where it was.
   [/(?:^|\n|\. )(creature|permanent|nonland permanent) cards in (graveyards|libraries|graveyards and libraries) can'?t enter the battlefield\./i, m => ({ kind: 'no_enter', all: true, types: [lc(m[1]).replace(/ permanent$/, '')], from: lc(m[2]).match(/graveyard|librar/g).map(z => z === 'librar' ? 'library' : z), words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/(?:^|\n|\. )(lands) can'?t enter the battlefield\./i, m => ({ kind: 'no_enter', all: true, types: [lc(m[1]).replace(/s$/, '')], from: null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // P54k (702.11b): "Creatures your opponents control [with hexproof] can be the targets of spells and abilities [you control] as
+  // though they didn't have hexproof." (Nowhere to Run: anyone's spells; Glaring Spotlight: yours only, mine). Binds the
+  // opponents' creatures; effects.js legalTarget asks Table#hexOk. "Your opponents and ..." (Kaya, Detection Tower: players too)
+  // is not this (player hexproof has no caster): unread.
+  [/(?:^|\n|\. )creatures your opponents control (?:with hexproof )?can be the targets of spells and abilities( you control)? as though they didn'?t have hexproof\./i, m => ({ kind: 'hex_ok', mine: !!m[1], words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // P54k: "Ward abilities of those creatures don't trigger." after Nowhere to Run's sentence (those = creatures your opponents
+  // control): ward.js trigger asks Table#locked(no_ward).
+  // (the printed rules are read sentence by sentence: "those creatures" is the sentence before's; only Nowhere to Run has it)
+  [/(?:^|\n|\. )ward abilities of those creatures don'?t trigger\./i, () => ({ kind: 'no_ward' })],
+  // P54k (122): "Counters can't be put on artifacts, creatures, enchantments, or lands." (Solemnity: every player's),
+  // "Creatures your opponents control can't have +1/+1 counters put on them." (Blightbeetle: the opponents'), "Creatures you
+  // control can't have -1/-1 counters put on them." (Melira: its controller's). Game#putCounters asks Table#counterBanWhy.
+  [/(?:^|\n|\. )counters can'?t be put on ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:(?:,|,? or) (?:artifacts|creatures|enchantments|lands|planeswalkers))*)\./i, m => ({ kind: 'no_counters', all: true, types: permTypes(m[1]), ckind: null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  [/(?:^|\n|\. )creatures (your opponents control|you control) can'?t have (?:([+-]1\/[+-]1) )?counters put on them\./i, m => ({ kind: 'no_counters', you: /^you control/i.test(m[1]) || undefined, types: ['creature'], ckind: m[2] || null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -605,7 +619,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
-    if (r.noCountersSelf && /can'?t have counters put on/.test(t)) return true;
+    if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
     if (r.noTransform && /can'?t transform/.test(t)) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
@@ -761,6 +775,8 @@ function printed(def) {
     landsUntapped: /(?:^|\n|\. )lands you control enter untapped/i.test(text),
     // Questing Beast: "Combat damage that would be dealt by creatures you control can't be prevented." (table.js preventsCombat)
     // Tatterkite: "This creature can't have counters put on it." (Game#putCounters)
+    // P54k: Blossombind, "Enchanted creature [can't become untapped and] can't have counters put on it." (Table#counterBanWhy)
+    noCountersEnchanted: /(?:^|\n|\. )enchanted creature (?:[a-z' ]+ and )?can'?t have counters put on it\./i.test(text),
     noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
     // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
     crewByToughness: /crews vehicles using its toughness rather than its power/i.test(text),

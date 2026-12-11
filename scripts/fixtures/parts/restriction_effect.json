@@ -2152,6 +2152,143 @@
    "life": 20,
    "note": "false: fateful hour not met",
    "bound": []
+  },
+  {
+   "v": "no_counters",
+   "card": "Solemnity",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "note": "players: every seat",
+   "barred": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_counters",
+   "card": "Solemnity",
+   "how": "ctr",
+   "victim": "Sol Ring",
+   "ckind": "charge",
+   "note": "an artifact",
+   "barred": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_counters",
+   "card": "Blightbeetle",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "note": "your opponents",
+   "barred": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_counters_false",
+   "card": "Blightbeetle",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "-1/-1",
+   "note": "false: another kind",
+   "barred": []
+  },
+  {
+   "v": "no_counters",
+   "card": "Melira, Sylvok Outcast",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "-1/-1",
+   "note": "you",
+   "barred": [
+    0
+   ]
+  },
+  {
+   "v": "no_counters_false",
+   "card": "Melira, Sylvok Outcast",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "note": "false: another kind",
+   "barred": []
+  },
+  {
+   "v": "no_counters",
+   "card": "Blossombind",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "aura": 2,
+   "note": "the enchanted creature only",
+   "barred": [
+    2
+   ]
+  },
+  {
+   "v": "hex_ok",
+   "card": "Nowhere to Run",
+   "how": "hex",
+   "victim": "Slippery Bogle",
+   "note": "anyone's spells",
+   "can": [
+    0,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "hex_ok",
+   "card": "Glaring Spotlight",
+   "how": "hex",
+   "victim": "Slippery Bogle",
+   "note": "spells you control",
+   "can": [
+    0
+   ]
+  },
+  {
+   "v": "hex_ok",
+   "card": "Glaring Spotlight",
+   "how": "hex",
+   "victim": "Gladecover Scout",
+   "note": "spells you control",
+   "can": [
+    0
+   ]
+  },
+  {
+   "v": "hex_ok_false",
+   "card": null,
+   "how": "hex",
+   "victim": "Slippery Bogle",
+   "note": "false: no card",
+   "can": []
+  },
+  {
+   "v": "no_ward",
+   "card": "Nowhere to Run",
+   "how": "hex",
+   "victim": "Kappa Cannoneer",
+   "ward": "off"
+  },
+  {
+   "v": "no_ward_false",
+   "card": "Glaring Spotlight",
+   "how": "hex",
+   "victim": "Kappa Cannoneer",
+   "ward": "on",
+   "note": "false: Spotlight leaves ward"
   }
  ]
 }
