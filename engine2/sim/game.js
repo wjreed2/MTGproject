@@ -48,6 +48,8 @@ const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./r
 const TLF = require('./read/trigger_landfall');
 const TBT = require('./read/trigger_becomes_target');
 const TDR = require('./read/trigger_draw');
+const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost triggers, read once (rec.a.trigger.rdLife)
+const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
 const TATK = require('./read/trigger_attack');   // P28: attack / unblocked triggers, read once (rec.a.trigger.rdAtk)
 const RML = require('./read/mill'), RSCT = require('./read/scry');   // P46: mill / scry / surveil trigger heads
 const TLV = require('./read/trigger_leave');   // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers, read once (rec.a.trigger.rdLeave)   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
@@ -1015,6 +1017,7 @@ class Game {
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.leftKey = this.turnKey;                                               // P53 revolt: a permanent left the battlefield under your control this turn
+      if (!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land'))) { if (this.table) this.table.leftNonland = this.table.turnId(); else this.leftNonland = this.turnKey; }   // P53c void: a nonland permanent left the battlefield this turn (anyone's)
       if (obj.neutered && !obj.neutered.aura) obj.neutered = null;               // a new object: what Curious Colossus did is gone
       // "…until this creature leaves the battlefield" (Deep-Cavern Bat): what it held goes back to its owner's hand.
       if (obj.heldUntilLeaves) { const held = obj.heldUntilLeaves; obj.heldUntilLeaves = null; for (const h of held) if (h.card.zone === 'exile') { h.home.move(h.card, 'hand'); this.note(`    ${h.card.def.name} returns to ${h.home.name}'s hand`); } }
@@ -1858,7 +1861,7 @@ class Game {
     this.turnDamage += n;
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
-    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp }); }
+    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost, nth: opp.game.lifeNth('loss') }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp, nth: 1 }); }
     if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).linkGain(info.src, n, info.step);
     this.checkOpp(opp);
     return n;
@@ -1945,7 +1948,7 @@ class Game {
     const r = this.lifeAfter('gain', n);
     if (r.on === 'loss') { if (r.n > 0) this.note(`    ${this.name} loses ${r.n} life instead`); this.loseLife(r.n, { replaced: true }); return 0; }
     n = r.n;
-    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); }
+    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n, nth: this.lifeNth('gain') }); }
     return n;
   }
   /**
@@ -1956,7 +1959,7 @@ class Game {
     if (!(n > 0)) return 0;
     const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
     if (!(k > 0)) return 0;
-    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay) });
+    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss') });
     if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
     return k;
   }
@@ -2163,7 +2166,7 @@ class Game {
     this.note(`    ${o.def.name}: a shield counter is removed instead${why === 'damage' ? ' (the damage is prevented)' : ' (not destroyed)'}`);
     return true;
   }
-  untappedNow(list) {
+  untappedNow(list, extra) {
     // A stun counter (122.1d): "If a permanent with a stun counter on it would become untapped, instead remove a stun counter
     // from it." Every untap calls this right after untapping, so the permanent stays tapped and nothing triggers.
     list = [].concat(list).filter(o => {
@@ -2172,7 +2175,7 @@ class Game {
       return false;
     });
     if (!this.listens('becomes_untapped')) return;
-    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', { obj: o, controller: 'you' });
+    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
   turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [] }; return this._tl[kind]; }
@@ -2197,6 +2200,47 @@ class Game {
     const rec = { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: body.effects || [], text: text || 'delayed trigger' }, idx: 'delayed', granted: true, delayed: true };
     if (body.run) rec.run = (g, ctx) => body.run(ctx);
     this.queue.push({ src, rec, evt: Object.assign({}, body.evt || {}), carry: body.carry || null });
+  }
+  /**
+   * Delayed triggers "whenever … this turn / this combat" (603.7c) that the card's data files as trigger records of their own
+   * right after the ability (or, on a spell, anywhere in the spell) that makes them: armed as that ability or spell resolves,
+   * for the rest of the turn (or of this combat), about the objects it named when the words say "that creature" / "those
+   * creatures" (its targets, else what it acted on). Kept in g.untilEotWhen with { kind, turn, combat } (Subira's entries have
+   * no kind). The next-upkeep / next-end-step delayed triggers can use the same list later ({ kind, until }).
+   */
+  armLater(src, rec, ctx, phase) {
+    if (!src || !src.def || !src.def.triggers) return;
+    const trs = src.def.triggers, i0 = rec ? (trs.indexOf(rec) >= 0 ? trs.indexOf(rec) : trs.findIndex(r => r.idx === rec.idx && r.a && rec.a && r.a.text === rec.a.text)) + 1 : 0;
+    if (rec && i0 <= 0) return;
+    const T = this.table, now = T ? T.turnId() : this.turnKey, ag = (T && T.active) || this;
+    for (let i = i0; i < trs.length; i++) {
+      const r = trs[i], ev = r.a && r.a.trigger && r.a.trigger.event;
+      let kind = null, later = null, bound = false;
+      if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
+      else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
+      if (!kind) { if (rec) break; continue; }
+      // 'pre' (before the ability's effects): the unbound ones, so what the ability itself kills is seen (Massacre Girl);
+      // 'post': the bound ones, once the ability has named its creatures
+      if (phase && (phase === 'pre') === bound) continue;
+      let objs = null;
+      if (bound) {
+        objs = new Map();
+        const add = o => { if (o && o.def && !o.kind && o.zone === 'battlefield') objs.set(o, o.moves || 0); };
+        if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) add(o);
+        if (!objs.size && ctx) for (const o of [].concat(ctx.last || [])) add(o);
+        if (!objs.size && ctx && ctx.evt && ctx.evt.attackers) for (const o of ctx.evt.attackers) add(o);
+        if (!objs.size) continue;
+      }
+      (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs });
+      this.note(`    until end of ${later}: ${String(r.a.text || '').slice(0, 90)}`);
+    }
+  }
+  /** The armed delayed triggers of a kind still alive (this turn; this combat). */
+  laterTrigs(kind) {
+    if (!this.untilEotWhen || !this.untilEotWhen.length) return [];
+    const T = this.table, now = T ? T.turnId() : this.turnKey, ag = (T && T.active) || this;
+    this.untilEotWhen = this.untilEotWhen.filter(d => d.turn === now);
+    return this.untilEotWhen.filter(d => d.kind === kind && (d.combat == null || (d.combat === (ag.combatsBegun || 0) && !!ag.combat)));
   }
   /** Mark an end-step / upkeep / after-combat function as a delayed trigger of `src` (runAt queues it instead of calling it). */
   delayed(fn, src, text) { fn.delayedBy = { g: this, src, text }; return fn; }
@@ -2289,7 +2333,14 @@ class Game {
     if (event === 'deal_combat_damage' && evt.obj && evt.opp && this.untilEotWhen && this.untilEotWhen.length) {
       const now = this.table ? this.table.turnId() : this.turnKey;
       this.untilEotWhen = this.untilEotWhen.filter(d => d.turn === now);
-      for (const d of this.untilEotWhen) if (d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
+      for (const d of this.untilEotWhen) if (!d.kind && d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
+    }
+    // Delayed "whenever a creature dies this turn" triggers an ability or spell made (Game#armLater; read/trigger_leave.js rd.later)
+    if (LEAVE_EVTS.has(event === 'put_into_graveyard' ? 'to_graveyard' : event) && evt.obj) for (const d of this.laterTrigs('leave')) {
+      const rd = TLV.read(d.rec, d.src.def), ev = event === 'put_into_graveyard' ? 'to_graveyard' : event;
+      if (!rd || rd.unread || !TLV.fits(this, rd, evt, d.src, F, ev)) continue;
+      if (d.bound && !d.bound.has(evt.obj)) continue;
+      this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();
     let sources = c.trig;
@@ -2386,6 +2437,26 @@ class Game {
           if (!TDR.fits(this, rdD, evt, src)) continue;
           if (tr.once_each_turn && !rdD.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
+        // P31c: a tap trigger decides from its reading only (read/trigger_tap.js): what became tapped or untapped (or was tapped
+        // for mana), whose, by whom, when; a pair head of the source itself ("enters or becomes tapped") hears that event too.
+        const rdP = TTAP.EVENTS.has(tr.event) && !rec.keyword ? TTAP.read(rec, src.def) : null;
+        if (rdP) {
+          if (rdP.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'tap trigger not read: ' + rdP.unread); continue; }
+          if (!rdP.hear.includes(event) || !evt.obj) continue;
+          if (!onBf && !((event === 'ltb') && evt.obj === src)) continue;
+          if (!TTAP.fits(this, rdP, evt, src, F, event)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31c: a life trigger decides from its reading only (read/trigger_life.js): whose life, gained or lost or paid, the first
+        // time this turn, whose turn; once per life event with its amount (119.9, 119.10).
+        const rdF0 = TLIFE.EVENTS.has(tr.event) && !rec.keyword ? TLIFE.read(rec, src.def) : null, rdF = rdF0 && !rdF0.keyword ? rdF0 : null;
+        if (rdF) {
+          if (rdF.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'life trigger not read: ' + rdF.unread); continue; }
+          if (!rdF.hear.includes(event)) continue;
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TLIFE.fits(this, rdF, evt, src, F, event)) continue;
+          if (tr.once_each_turn && !rdF.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
         // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only
         // (read/trigger_leave.js): what left, whose it was as it left (603.10a), from where to where, who sacrificed it, the batch.
         const event0 = event;
@@ -2395,6 +2466,7 @@ class Game {
           if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
           if (rdV.unread) { this.skip(src.def.frontName || src.def.name, 'leaving trigger not read: ' + rdV.unread); continue; }
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
+          if (rdV.later) continue;                                        // "whenever a creature dies this turn": only as armed (Game#armLater)
           if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard')) continue;   // off the battlefield: only its own leaving
           if (!TLV.fits(this, rdV, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -2444,7 +2516,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; }
@@ -2629,10 +2701,10 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
+    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
@@ -2671,7 +2743,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -2679,11 +2751,13 @@ class Game {
     ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
     if (this.opts.trace && !src.def.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : aliasOf(rec) || rec.a.trigger.event})`);
     if (aliasOf(rec) === 'leaves_gy' || rec.a.trigger.event === 'leaves_graveyard') this._gyLeft = false;
+    if (!rec.delayed && !rec.granted) this.armLater(src, rec, ctx, 'pre');
     if (doOnceEachTurn(rec)) {
       if (src.used['t' + rec.idx] === this.turnKey) { this.note(`    ${src.def.name}: already done this turn`); return; }
       if (rec.run ? rec.run(this, ctx) : effects.run(this, rec.a.effects, ctx)) src.used['t' + rec.idx] = this.turnKey;
     }
     else if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
+    if (!rec.delayed && !rec.granted) this.armLater(src, rec, ctx, 'post');   // "… this turn" triggers the ability makes (603.7c)
     this.sba();
   }
   /**
@@ -2955,6 +3029,17 @@ class Game {
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
+    // Excess damage (120.4a): what is beyond lethal damage for a creature (1 from a deathtouch source; the damage already
+    // marked counts, this batch's earlier records too), beyond its loyalty for a planeswalker, beyond its defense for a battle;
+    // for a permanent that is more than one of them, beyond the greatest. Worked out before the damage is marked.
+    if (to && to.zone === 'battlefield') {
+      const h = to.home || this, ch = h.chars(to), before = (T.dmgOpen || []).filter(x => x.to === to).reduce((n, x) => n + x.amount, 0);
+      const needs = [];
+      if (h.isCreature(to)) { const left = Math.max(0, ch.toughness - (to.damage || 0) - before); needs.push(to.deathtouched || !left ? 0 : this.srcKw(src).has('deathtouch') ? 1 : left); }
+      if (to.def.isPlaneswalker && to.counters && to.counters.loyalty != null) needs.push(Math.max(0, to.counters.loyalty - before));
+      if (to.def.types && to.def.types.has('battle') && to.counters && to.counters.defense != null) needs.push(Math.max(0, to.counters.defense - before));
+      if (needs.length) r.excess = Math.max(0, amount - Math.max(...needs));
+    }
     // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
     if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
@@ -2991,6 +3076,7 @@ class Game {
         const ev = rec.a.trigger && rec.a.trigger.event;
         if (!isDmg(ev) || rec.keyword || aliasOf(rec) || !this.active(src, rec)) continue;   // an alias (Risona: combat_damage_to_you) is heard by _emit
         if (rec.gy ? src.zone !== 'graveyard' : src.zone !== 'battlefield') continue;
+        { const sp0 = DE.spec(rec, src.def); if (sp0 && sp0.later) continue; }   // "… this turn": only as armed (Game#armLater)
         for (const evt of DE.instances(this, src, rec, b)) {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
@@ -3001,6 +3087,11 @@ class Game {
           }
         }
       }
+    }
+    // Delayed "whenever … deals combat damage … this turn / this combat" triggers an ability or spell made (Game#armLater)
+    for (const d of this.laterTrigs('dmg')) for (const evt of DE.instances(this, d.src, d.rec, b)) {
+      if (d.bound && !(evt.obj && d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0))) continue;
+      evt.event = d.rec.a.trigger.event; this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     // Tamiyo's +1 (effects.js isDrawWatch): a delayed trigger of ours watching up to two creatures, until our next turn.
     if (this.dmgWatch && this.dmgWatch.length) {
@@ -3583,6 +3674,8 @@ class Game {
     if (nonland) { pc.rad -= nonland; this.loseLife(nonland); this.emit('rad_lost', { amount: nonland }); }
   }
   // Life this player lost this turn (whoever's turn it is), for "if you didn't lose life this turn".
+  /** P31c: which life-gain / life-loss event of this player's this turn this is (1 = the first; read/trigger_life.js "for the first time"). */
+  lifeNth(kind) { const k = this.table ? this.table.turnId() : this.turnKey, m = this.lifeEvts && this.lifeEvts.k === k ? this.lifeEvts : (this.lifeEvts = { k, gain: 0, loss: 0 }); return ++m[kind]; }
   markLoss(n) { const k = this.table ? this.table.turnId() : this.turnKey; if (this.lossKey !== k) { this.lossKey = k; this.lossTurn = 0; } this.lossTurn += n; }
   lostThisTurn() { return this.lossKey === (this.table ? this.table.turnId() : this.turnKey) ? this.lossTurn : 0; }
   // A land on the battlefield, counting nontoken creatures under Ashaya's "are Forest lands" static.
@@ -4743,6 +4836,7 @@ class Game {
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
+    if (info.mode === 'warp' && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
@@ -5127,11 +5221,13 @@ class Game {
       const times = storm ? Math.max(1, this.table ? this.table.games.reduce((n, h) => n + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) : this.you.spellsThisTurn) : 1;
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
+      if (!fizzled) this.armLater(obj, null, ctx, 'pre');
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) {
         if (obj.gift && obj.giftTo) GIFT.give(this, obj);           // 702.174j: the gift first, then the spell's other abilities
         for (const rec of d.statics) effects.run(this, over ? overloaded(rec.a.effects) : rec.a.effects, i && !(rec.a.effects || []).some(e => e.op === 'counter_spell') ? { src: obj, x: info.x, spell: true } : ctx);
       }
+      if (!fizzled && !this.over) this.armLater(obj, null, ctx, 'post');   // "whenever … this turn" triggers the spell makes (603.7c; Surge to Victory)
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
@@ -5839,7 +5935,7 @@ class Game {
     for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
     this.endNextTurnMods();
     this.dirty();
-    this.untappedNow(was);
+    this.untappedNow(was, { untapStep: true });   // P31c: "becomes untapped during your untap step"
   }
   /**
    * Permanents of this player's phase out, and the Auras and Equipment attached to them with them (indirectly, 702.26g):
@@ -5968,6 +6064,7 @@ class Game {
     this.note(`unlock ${locked.name} (${front.name})`);
     this.pay(o.plan); this.turnMana += locked.cost.generic + locked.cost.pips.length;
     obj.frontDef = front; obj.def = front.bothDef; obj.unlocked = true; this.dirty();
+    this.emit('room_unlocked', { obj, controller: 'you' });   // P53c: "whenever you fully unlock a Room" (eerie; 709.5: its last door)
     // "When you unlock this door": the newly opened half's own enters-triggers.
     for (const rec of obj.def.triggers) {
       const tr = rec.a.trigger;
@@ -6730,7 +6827,7 @@ class Game {
           this.bend('fire');
         }
       }
-      this.emit('you_attack', { amount: attackers.length });
+      this.emit('you_attack', { amount: attackers.length, attackers: attackers.slice() });   // (attackers: "those creatures", Game#armLater)
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
       // Each player attacked this combat ("whenever enchanted player is attacked").
       if (this.table && this.attackPlan) { const seen = new Set(); for (const o of this.combat.declared) { const p = this.attackPlan.get(o); if (p && !p.dead && !seen.has(p)) { seen.add(p); this.emit('player_attacked', { opp: p, controller: 'you' }); } } }
@@ -6955,9 +7052,8 @@ function beholdCost(ac) {
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
 function striveCost(d) {
   if (d._strive !== undefined) return d._strive;
-  const ac = (d.additional || []).find(x => /^strive\b/i.test(String(x.text || '').trim()));
-  const m = ac && /costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i.exec(ac.text);
-  return (d._strive = m ? parseCost(m[1]) : null);
+  const c = require('./read/ability_word').striveOf(d);   // P53c: the strive cost, read once (additional, the static line, or the keyword's parameter)
+  return (d._strive = c ? parseCost(c) : null);
 }
 /**
  * Cards whose keyword now works (K2) but another sentence was seen doing nothing or the wrong thing when every mode was
@@ -7184,7 +7280,9 @@ function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && 
 function atkCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TATK.EVENTS.has(tr.event) && !rec.keyword && tr.rdAtk && tr.rdAtk.v && tr.rdAtk.v.condRead); }   // P28
 function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
 const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice', 'to_command']);
-function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed; }
+function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed && !rd.later; }
+function lifeCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLIFE.EVENTS.has(tr.event) && !rec.keyword && tr.rdLife && tr.rdLife.condRead); }
+function tapCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TTAP.EVENTS.has(tr.event) && !rec.keyword && tr.rdTap && tr.rdTap.condRead); }
 function drawCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'draw' && !rec.keyword && tr.rdDraw && tr.rdDraw.condRead); }
 function tgtCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'becomes_target' && !rec.keyword && tr.rdTgt && tr.rdTgt.condRead); }
 function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'landfall' && !rec.keyword && tr.rdLand && tr.rdLand.condRead); }
@@ -7193,6 +7291,7 @@ function castNth(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.ev
 function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'etb' && !rec.keyword && tr.rdEtb && tr.rdEtb.condRead); }
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
+  if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) return (rec._restated = true);   // P53c eerie: the condition is the head (heard as room_unlocked)
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && DE.condRead(rec, sp)) return (rec._restated = true); } }
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'block' || ev === 'becomes_blocked') && BE.condRead(rec)) return (rec._restated = true); }
@@ -7217,12 +7316,13 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'searches_library', 'explores', 'exploits']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
   let a = null;
-  if (/postcombat main phase/.test(t)) a = 'postcombat_main';
+  if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) a = 'room_unlocked';   // P53c eerie (Game#unlock)
+  else if (/postcombat main phase/.test(t)) a = 'postcombat_main';
   else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
   else if (/^(whenever|when) you proliferate$/.test(t.trim())) a = 'proliferated';
   else if (/^whenever you (water|earth|fire|air)bend\b/.test(t.trim())) a = 'bend';

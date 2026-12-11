@@ -32,7 +32,7 @@ function instances(g, src, rec, batch) {
   if (!sp) return [];
   const T = g.table;
   if (sp.yourTurn && T && T.active !== g) return [];
-  const recs = batch.filter(r => r.amount > 0 && (sp.combat == null || !!r.combat === sp.combat) && (!sp.firstTime || r.first));
+  const recs = batch.filter(r => r.amount > 0 && (sp.combat == null || !!r.combat === sp.combat) && (!sp.firstTime || r.first) && (!sp.excess || r.excess > 0));
   const side = r => ({ obj: r.to || null, pl: r.to ? null : r.pl, ctl: r.to ? (r.to.home || r.by) : null });
   const srcSide = r => ({ obj: r.src || null, pl: null, ctl: r.srcCtl });
   const okFrom = r => !sp.from || sp.from.test(g, src, srcSide(r));
@@ -50,7 +50,7 @@ function instances(g, src, rec, batch) {
   }
   const out = [];
   for (const rs of groups.values()) {
-    const amount = rs.reduce((n, r) => n + r.amount, 0);
+    const amount = rs.reduce((n, r) => n + (sp.excess ? r.excess : r.amount), 0);   // (excess: "that much" is the excess)
     if (sp.min != null && amount < sp.min) continue;
     if (sp.exact != null && amount !== sp.exact) continue;
     const r0 = rs[0];

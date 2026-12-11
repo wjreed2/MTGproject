@@ -853,6 +853,7 @@ function metricValue(g, name, src, ctx) {
     case 'life': case 'life_total': case 'your_life': return g.you.life;
     default: break;
   }
+  if (name === 'opponent_poison_counters') return g.livingOpps().reduce((k, o) => Math.max(k, o.poison || 0), 0);   // P53b corrupted: "an opponent has N or more" (was read as counters on the source: always 0)
   let m = /^devotion_(?:to_)?([a-z]+)$/.exec(name);
   if (m && DEVOTION[m[1]]) { const c = DEVOTION[m[1]]; return bf.reduce((s, o) => s + o.def.cost.pips.filter(p => p.includes(c)).length, 0); }
   m = /^(.+)_counters?(?:_on_(?:this|self|it))?$/.exec(name);
@@ -921,6 +922,13 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
+      const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
+      const os = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
+      if (os.length !== 1) return undefined;
+      const o = os[0], v = rd.stat === 'power' ? (o.home || g).chars(o).power : o.def.mv;
+      return v <= new Set(sp.spentAs.filter(c => 'WUBRG'.includes(c))).size;
+    }
     case 'die_result': { const r = ctx && ctx.dieResult; return r == null ? undefined : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
@@ -990,6 +998,7 @@ function evalRd(g, rd, ctx, src) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
         case 'died': return diedAll(g) >= rd.n;               // any player's creatures
         case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
+        case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': return (g.lifeGainTurn || 0) >= rd.n;
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
@@ -1095,6 +1104,7 @@ function evalRd(g, rd, ctx, src) {
     case 'initiative': return g.table ? g.table.initiative === g : !!g.initiative;
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'poison': { const o = itOf(g, ctx, src), h = (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
     case 'has_kw': { const o = itOf(g, ctx, src); if (!o) return undefined; return o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); }
     case 'state': {

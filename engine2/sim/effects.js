@@ -6066,7 +6066,7 @@ function removal(g, e, ctx, act) {
         .filter(o => o !== it && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj));
     const cands = cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
-    const max = e.target && e.target.n_targets ? e.target.n_targets : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);
+    const max = e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src }));
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
@@ -6081,7 +6081,7 @@ function removal(g, e, ctx, act) {
     // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
     // choice to a person shows them all; the AI pilot picks among the opponents' as before).
     const legal = theirsOnly ? null : () => cands.concat(g.bf.filter(o => !g.hasKw(o, 'shroud') && F.matches(g, anyone, o, ctx.src)));
-    return g.pilot.chooseEnemyTargets(g, cands, xT || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1, e.op, legal, false, !!(xr && (xr.upTo || xr.may || xr.anyNumber)));   // "any number of target …": as many as the chooser likes
+    return g.pilot.chooseEnemyTargets(g, cands, xT || (ctx.src && ctx.src.striveTargets && !(e.target && e.target.n_targets) ? ctx.src.striveTargets : 0) || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1, e.op, legal, false, !!(xr && (xr.upTo || xr.may || xr.anyNumber)));   // "any number of target …": as many as the chooser likes
   });
   let did = false;
   for (const o of picks) {

@@ -113,6 +113,12 @@
   { "card": "Ohran Frostfang", "v": "lifelink still triggers", "me": ["Vampire Nighthawk"], "atk": [["Vampire Nighthawk", "op"]], "want": 1, "expect": { "life:me": 2 } },
   { "card": "Hypnotic Specter", "v": "double strike: two \"deals damage to an opponent\" triggers", "me": ["Fireshrieker"], "attach": [["Fireshrieker", "Hypnotic Specter"]], "atk": [["Hypnotic Specter", "op"]], "want": 2 },
   {"card": "Spawning Kraken", "v": "a Kraken, Leviathan, Octopus, or Serpent you control deals combat damage to a player (a subtype list)", "atk": [["Spawning Kraken", "op"]], "want": 1},
-  {"card": "Spawning Kraken", "v": "subtype list: a creature of none of those types is not one", "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0}
+  {"card": "Spawning Kraken", "v": "subtype list: a creature of none of those types is not one", "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0},
+  {"card": "Love on the Battlefield", "which": "either of those creatures", "v": "delayed this combat: either of the two attackers deals combat damage to a player (armed by the attack trigger)", "me": ["Hill Giant", "Raging Goblin"], "atk": [["Hill Giant", "op"], ["Raging Goblin", "op"]], "want": 2},
+  {"card": "Love on the Battlefield", "which": "either of those creatures", "v": "delayed this combat: not armed (three attackers, the attack trigger does not fire)", "me": ["Hill Giant", "Raging Goblin", "Llanowar Elves"], "atk": [["Hill Giant", "op"], ["Raging Goblin", "op"], ["Llanowar Elves", "op"]], "want": 0},
+    {"card": "Fall of Cair Andros", "v": "excess noncombat damage: Shock on a 1/1 is 1 excess, and that much is the excess", "op": ["Llanowar Elves"], "cast": "Shock", "aim": ["Llanowar Elves"], "want": 1, "amounts": [1]},
+    {"card": "Fall of Cair Andros", "v": "excess: Shock on a 2/2 is exactly lethal, no excess", "op": ["Grizzly Bears"], "cast": "Shock", "aim": ["Grizzly Bears"], "want": 0},
+    {"card": "Magmatic Galleon", "v": "excess counts the damage already marked: its own 5 on a 6/6, then Shock is 1 excess", "op": ["Colossal Dreadmaw"], "cast": "Shock", "aim": ["Colossal Dreadmaw"], "want": 1, "amounts": [1]},
+    {"card": "Magmatic Galleon", "v": "excess: not to your own creature", "me": ["Llanowar Elves"], "cast": "Shock", "aim": ["Llanowar Elves"], "want": 0}
 ]
 }
