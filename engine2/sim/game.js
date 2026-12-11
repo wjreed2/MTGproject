@@ -946,8 +946,9 @@ class Game {
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
+    if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -1110,7 +1111,7 @@ class Game {
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
-    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = obj.dmgTo = obj.blkWith = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
       this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
@@ -1196,6 +1197,7 @@ class Game {
       break;
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
+    this.turnLog('perm').push({ def: obj.def, obj });   // P33b: every permanent that entered under this player's control this turn
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
@@ -1721,7 +1723,7 @@ class Game {
     for (const m of o.mods) if (gone(m) && m.undo) m.undo();
     o.mods = o.mods.filter(m => !gone(m));
   }
-  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
+  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); { const T = this.table || this; if (mod && T._curWhile && !mod.while) Object.defineProperty(mod, 'while', { value: T._curWhile, enumerable: false }); }   // P33b: a duration's "while" (effects.js DUR_OPS) if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
   unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isCreature ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }
@@ -2258,7 +2260,7 @@ class Game {
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
-  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [] }; return this._tl[kind]; }
+  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [] }; return this._tl[kind]; }
   /** Does any trigger at the table wait for this event? (Cheap gate for events most games never use.) */
   listens(ev) {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
@@ -2874,6 +2876,8 @@ class Game {
     this.sba();
   }
   /** A trigger is about to go on the stack: check "only once each turn" and its "if" clause. Returns its context, or null. */
+  /** D1b (DET2): the trigger's own "if" condition the engine asks as it triggers and resolves (603.4), or null when a head reader read it. */
+  trigCond(rec) { return TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition; }
   _triggerCtx(q) {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
@@ -3241,6 +3245,8 @@ class Game {
     }
     // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
     if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
+    // P13b: "a creature that dealt damage to you this turn" (Spear of Heliod): any damage to a player, this turn
+    if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
   /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */
@@ -3319,6 +3325,9 @@ class Game {
   dispatchBlocks(info) {
     if (!info || !info.pairs.length) return;
     if (info.ag.combat) info.ag.combat.blockPairs = info.pairs;
+    // P13b: who blocked whom this turn, on each creature ("blocked or was blocked by …", filter.js)
+    { const k = this.table ? this.table.turnId() : this.turnKey; const add = (a, b) => { if (!a.blkWith || a.blkWith.key !== k) a.blkWith = { key: k, set: new Set() }; a.blkWith.set.add(b); };
+      for (const p of info.pairs) if (p.att && p.b) { add(p.att, p.b); add(p.b, p.att); } }
     for (const h of this.table ? this.table.games : [this]) if (!h.eliminated && !h.over) h._blockTriggers(info);
   }
   _blockTriggers(info) {
@@ -4367,7 +4376,8 @@ class Game {
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni') && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
-    if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
+    if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');
+    if (mode === 'exile' && obj.playMore && base) { base = cloneCost(base); base.generic += obj.playMore; }   // "A spell cast this way costs {2} more to cast" (Elite Spellbinder)                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
     if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);   // 903.8: per commander
@@ -6162,7 +6172,7 @@ class Game {
       const d = o.def;
       if (cardHeld(o)) return true;
       if (RS.rdr(d).untapSelf && !o.faceDown && !o.neutered) return true;
-      if (o.untapLock && o.untapLock.src && o.untapLock.src.zone === 'battlefield') return true;   // v7 cant_untap "for as long as you control …"
+      if (o.untapLock && o.untapLock.src && (o.untapLock.while ? o.untapLock.while() : o.untapLock.src.zone === 'battlefield')) return true;   // v7 cant_untap "for as long as you control …"
       // Claustrophobia is usually another player's Aura: look on every battlefield.
       for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === o && !a.neutered && RS.rdr(a.def).untapEnchanted) return true;
       return glob.some(w => kindOk(w, o));
@@ -6305,6 +6315,8 @@ class Game {
   controlEnds() {
     let changed = false;
     for (const n of this.bf.slice()) if (n.stolen && n.stolen.while && !n.stolen.while()) { this._giveBack(n); changed = true; }
+    // P33b: an effect that lasts "for as long as you control ~ / ~ remains tapped" (effects.js DUR_OPS) ends when that stops
+    for (const o of this.bf) if (o.mods && o.mods.some(m => m.while && !m.while())) { this.expireMods(o, m => m.while && !m.while()); this.dirty(); changed = true; }
     for (const a of this.bf.slice()) {
       if (!a.def.rdSteal || a.zone !== 'battlefield' || !a.attachedTo || a.attachedTo.zone !== 'battlefield' || a.attachedTo.kind) continue;
       const host = a.attachedTo, hh = host.home || this;
