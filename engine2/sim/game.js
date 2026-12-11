@@ -4460,7 +4460,7 @@ class Game {
           const ctx = { src: obj };
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
           // with a condition replaces (rd.instead) or adds to what came before; a false one is passed over.
-          if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); if (r === false && units.length) continue; ok = false; break; } }
+          if (e.condition && !(e.rd && e.rd.condRead)) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); if (r === false && units.length) continue; ok = false; break; } }
           let n = RM.kindOf(e, rec.a.text) === 'each_among' ? 1 : F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));     // "for each colour among …": the colours are the count
           if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }

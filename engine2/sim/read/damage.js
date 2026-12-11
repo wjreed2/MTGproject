@@ -160,7 +160,7 @@ function walkAbility(effs, text, a, def, where) {
  while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); e._cl = cl[k++]; } }
   // "If that creature would die this turn, exile it instead" right after it (Lava Coil): the damage marks what it hits; the
   // exile clause does nothing on its own (rdBy)
-  const DIE_EXILE = /^if (?:that|the) creature(?: or planeswalker)? would die this turn,?(?: exile it instead\.?)?$|^if a creature dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // P33f: Anger of the Gods, Pillar of Flame
+  const DIE_EXILE = /^if (?:that|the) creature(?: or planeswalker)? would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
   const holders = [];
   const top = Array.isArray(effs) ? effs : effs ? [effs] : [];
   (function walk(xs) { xs = Array.isArray(xs) ? xs : xs ? [xs] : []; for (let i = 0; i < xs.length; i++) { const x = xs[i]; if (!x || typeof x !== 'object') continue; holders.push([x, xs, i]); walk(x.sub); walk(x.then); walk(x.else); if (x.modes && x.modes.options) for (const op of x.modes.options) walk(op); } })(top);

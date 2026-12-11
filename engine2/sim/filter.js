@@ -529,7 +529,7 @@ function controlClause(g, clause, src) {
     if (t === 'your commander') { if (!cmp(controlsCommander(g) ? 1 : 0, { op, n })) return false; continue; }   // P33b (T'Chaka)
     let ctr = false;
     if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
-    if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
+    if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
     const alts = t.split(/\s+or\s+(?:an? )?|,\s*(?:or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
     const tests = [];
@@ -1161,6 +1161,12 @@ function evalRd(g, rd, ctx, src) {
       const gyOk = !rd.yours || o.leftGyOf === g;
       return gyOk && (o.enterFrom === 'graveyard' || (!!o.wasCast && o.castFrom === 'graveyard' && (o.home || g) === g));
     }
+    case 'from_gy_group': {   // T5 (Celes): the creatures you control that entered with it (one etbGroup), this one aside
+      const o = evo; if (!o) return false;
+      const grp = o.etbGroup, all = grp == null ? [o] : g.bf.filter(x => x.etbGroup === grp && x !== src && g.isCreature(x));
+      if (!all.includes(o) && o.zone === 'battlefield') all.push(o);
+      return all.some(x => (!rd.yours || x.leftGyOf === g) && (x.enterFrom === 'graveyard' || (!!x.wasCast && x.castFrom === 'graveyard')));
+    }
     case 'was_cast': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = !!o.wasCast; return rd.neg ? !r : r; }
     case 'spent_lt_mv': { const o = evo; if (!o || o.manaSpent == null) return undefined; return o.manaSpent < (o.def.mv || 0); }
     case 'self_in_gy': {
@@ -1236,7 +1242,9 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
     case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
-    case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : r; }
+    case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : rd.neg ? !r : r; }
+    case 'and': { let all = true; for (const p of rd.parts) { const v = evalRd(g, p, ctx, src); if (v == null) return undefined; if (!v) all = false; } return all; }   // T5 (read/branch.js: a Siege mode + its own "if")
+    case 'spent_gt_power': { const o = evo; if (!o || o.manaSpent == null || !src) return undefined; return o.manaSpent > (src.home || g).chars(src).power; }   // T5 (Liberator)
     case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
     // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
     case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](h.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(pp => rd.colors.some(c => pp.includes(c))).length, 0), rd.n); }
@@ -1336,6 +1344,13 @@ function evalRd(g, rd, ctx, src) {
       if (!o || !o.def) return undefined;
       return require('./read/discard').fits(o, rd.kind);
     }
+    case 'sac_pt': {   // T5 (Witch's Oven): the creature sacrificed to pay the cost, its power / toughness as it last existed
+      const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
+      if (!o || !o.def) return undefined;
+      const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness;
+      return v == null ? undefined : CMP[rd.cmp](v, rd.n);
+    }
+    case 'self_ctr': return src ? ((src.counters || {})[rd.kind] || 0) >= rd.n : undefined;   // T5 (Malcolm)
     case 'discarded': {
       if (!(ctx && ctx.discarded)) return undefined;
       return ctx.discarded.some(o => !rd.type || (rd.neg ? !o.def.types.has(rd.type) : o.def.types.has(rd.type)));
@@ -1371,6 +1386,21 @@ function evalRd(g, rd, ctx, src) {
       if (rd.more === 'you') return stat(h) > stat(g);
       if (rd.more === 'each') return (h.table ? h.table.games : [h]).filter(x => x !== h && !x.dead).every(x => stat(h) > stat(x));
       return CMP[rd.cmp](stat(h), rd.n);
+    }
+    case 'last_chosen': {   // T5 (Gathering Stone): the card just looked at or revealed is of the chosen creature type (changeling: any)
+      const o = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed[0]) || null, t = src && src.chosenType;
+      if (!o || !o.def || !t) return undefined;
+      return (o.def.subLc || []).includes(t) || !!(o.def.keywords && o.def.keywords.has('changeling'));
+    }
+    case 'you_defending': {   // T5 (Kazuul): an attack trigger's attacking creature attacks you (or a planeswalker / battle of yours)
+      const ev = (ctx && ctx.evt) || {}, o = ev.obj; if (!o || ev.controller !== 'opp') return false;   // your own attack: you are not defending
+      const ag = ev.opp && ev.opp.game, p = ag && ag.attackPlan && ag.attackPlan.get(o), D = ev.victim || (p && p.game) || null;
+      return D ? D === g : undefined;
+    }
+    case 'that_opp_hand': {   // T5 (Fevered Visions): the trigger's player is an opponent of yours (each player's end step) with N+ cards in hand
+      const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : null;
+      if (!h || h === g) return false;   // your own end step: you are not your opponent
+      return h.you.hand.length >= rd.n;
     }
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
     case 'bf_count': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what)).length, 0); return CMP[rd.cmp](n, rd.n); }
@@ -1817,7 +1847,7 @@ function condition(g, cond, ctx) {
     }
     // Selvala: "if its power is greater than each other creature's power".
     if (!!W(154)) {
-      const it = ctx && ctx.evt && ctx.evt.obj; if (!it) return null;
+      const it = ctx && ctx.evt && ctx.evt.obj; if (!it) return false;   // (T5: asked only by its enters trigger, which always has the creature; no creature, no draw)
       const home = it.home || g, p = home.chars(it).power;
       const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o !== it && (o.home || g).isCreature(o));
       return all.every(o => (o.home || g).chars(o).power < p);
@@ -1915,7 +1945,7 @@ function condition(g, cond, ctx) {
   { const two = W(182);
     if (two && ctx && ctx.resolveCount != null) { const N = { first: 1, second: 2, third: 3 }; return ctx.resolveCount === N[two[1]] || ctx.resolveCount === N[two[2]]; } }
   let nth = W(183);
-  if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
+  if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 }[nth[1] || nth[2]];
   if (!!W(184)) return !!src && !src.tapped;
   const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
   // "If it's a creature or planeswalker card" about the card just revealed.

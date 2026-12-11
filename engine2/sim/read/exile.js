@@ -116,8 +116,9 @@ function classify(e, rd, w, at, def, a) {
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
   const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
   const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
-  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cond) ? 'leaves' : null;
-  if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cond)) rd.condRead = true;     // the data filed the duration as a condition
+  const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
+  if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);

@@ -97,7 +97,7 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
-const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? ((?:\{[^}]+\})+)/i;
+const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
 const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
@@ -4681,6 +4681,7 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra combat: ' + String(rd.unread).slice(0, 80)); }
     if (ctx.announcing) return false;
     const ag = (ctx && ctx.removedFrom) || (g.table && g.table.active) || g;   // Illusionist's Gambit: the attacking player's turn
+    if (rd.onlyIn && rd.yours && g.table && ag !== g) return false;   // (T5: "if it's YOUR combat phase": not another player's)
     if (rd.onlyIn === 'main' && !/^main/.test(ag.phase)) return false;
     if (rd.onlyIn === 'combat' && ag.phase !== 'combat') return false;
     if (rd.onlyIn === 'first_combat' && !(ag.phase === 'combat' && ag.combat && ag.combat.index === 0)) return false;
@@ -9068,6 +9069,25 @@ function runList0(g, list, ctx) {
         if (!who) { ctx.prevDid = false; continue; }
         e = Object.assign({}, e, { condition: null });
       } }
+    // T5: "<effect> unless they sacrifice a creature of their choice" (Mogis, God of Slaughter; read/branch.js k 'other_sac'): the
+    // player the trigger is about (its event's opponent) may sacrifice that many of that kind instead (Table#sacInstead: the AI
+    // when it can spare one or the effect would put it out, the person when they say so); sacrificed: the effect does not happen
+    { const os = e.condition && e.condition.text && RB.read(e.condition);
+      if (os && os.k === 'other_sac') {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        // "unless target opponent sacrifices … or pays N life" (Indulgent Tormentor): the opponent is picked as for any target opponent
+        const tgt = os.who === 'target opponent' ? (g.targetOpp() || null) : null;
+        const opp = tgt || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
+        if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
+        const amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
+        if (g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }
+        if (os.life != null) {
+          const og = opp.game, L = os.life;
+          const pay = og && !og.eliminated && og.you.life > L && (og.isHuman ? !!(og.pilot.chooseMay && og.pilot.chooseMay(og, { src: ctx.src }, `you may pay ${L} life so ${g.name} doesn't get this`)) : og.you.life > 10 + L);
+          if (pay) { og.loseLife(L, { pay: true }); g.note(`    ${og.name} pays ${L} life`); ctx.prevDid = false; continue; }
+        }
+        e = Object.assign({}, e, { condition: null });
+      } }
     // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).
     // "When this creature dies, you may pay {X}. If you do, return another target Zombie creature card with mana value X from
     // your graveyard to the battlefield" (Relentless Dead): the target was chosen as it went on the stack; X is its mana value,
@@ -9397,6 +9417,13 @@ function runList0(g, list, ctx) {
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
       const d0 = !!h && !h.eliminated && !ctx.announcing && !!OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' } }), { src: ctx.src, phantom: false });
+      ctx.prevDid = d0; any = any || d0; continue;
+    }
+    // T5 Curse of Verbosity: "you draw a card. Each opponent attacking that player does the same." — the attacker draws.
+    if (e.op === 'draw' && e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim())) {
+      const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
+      const d0 = !!h && !h.eliminated && !ctx.announcing;
+      if (d0) { h.draw(1); h.flush(); g.note(`    ${h.name} draws a card`); }
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // Paradox Haze: "that player gets an additional upkeep step after this step".

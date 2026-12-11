@@ -396,6 +396,9 @@ function read(e, a, def, where, cl, bw, effs) {
       else { rd.unread = 'each player who ' + rd.whoDid + ': what they did'; return rd; }
     }
   }
+  // T5: a curse's rider "Each opponent attacking that player does the same." (Curse of Verbosity): the attacking opponent draws
+  // as you did (effects.js runList: rd.sameForAttackers); the sentence is its own condition
+  if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim())) { rd.sameForAttackers = true; rd.condRead = true; }
   return rd;
 }
 

@@ -142,7 +142,7 @@ function useGaps(def) {
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
   // ctx.milled), never on a probe table; and a leveler's "LEVEL N+" / "LEVEL N-M" band is the level up keyword's (711), not a condition
-  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was']);   // (P33h sac_was: the permanent sacrificed to pay the cost)
+  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was', 'sac_pt', 'last_chosen']);   // (T5 sac_pt: its power / toughness, Witch's Oven)   // (P33h sac_was: the permanent sacrificed to pay the cost)
   // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
   // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
   const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
@@ -158,7 +158,7 @@ function useGaps(def) {
   // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
   // F.condition, and null there is the same 'condition: unless …' skip.
   const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
-  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
   const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
   // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
   const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];
@@ -166,9 +166,13 @@ function useGaps(def) {
   const unlessAsked = (e, c) => { if (!/^\s*unless\b/i.test(c.text)) return true;
     if (e.op === 'counter_spell' || kwCost(c.text) || e.rdCond || (e.rd && e.rd.condRead)) return false;
     const tx = (e.text || '') + ' ' + c.text; if (UNLESS_OWN.some(r => r.test(tx)) || UM.test(String(c.text).trim())) return false;
-    let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } return !f; };
+    let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } if (f) return false;
+    let r = null; try { r = RB.read(c); } catch (_) { r = null; } return !(r && r.k === 'other_sac'); };   // (T5: "unless they sacrifice a … of their choice": effects.js runList asks that player)
   // (a spell's cost_reduction / cost_increase is Game#costOf's, read by its own part: not run by effects.js run)
   const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
+  // T5 (Hearthhull, the Worldseed): a station striation's counter condition ("2 or more charge counters") on the data's ability;
+  // k7d.js parse strips it from the records it gates (rec.stationN: Game#active), and def.abilities still holds it
+  const stationCond = c => !!(def.stationTiers && def.stationTiers.length) && require('../engine2/sim/read/keyword').stationCondN(c) != null;
   for (const a of def.abilities) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
     if (require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // T4: a keyword's own data copy (never run: Restoration Seminar's 'Paradigm' static)
@@ -182,7 +186,7 @@ function useGaps(def) {
     const walk = effs => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition, wl = wayLater(c, prev); prev = e;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
@@ -232,6 +236,9 @@ function useGaps(def) {
     }
   }
   for (const t of thrown) out.push({ part: 'words:condition', reason: 'throws: ' + t });   // D15
+  // T5 (Chandra, Awakened Inferno's -X): a loyalty ability whose cost is X is never offered (Game#loyaltyOptions records
+  // 'loyalty ability with an X cost' and passes it over), a gap --catalog never plays
+  for (const rec of def.loyaltyAbilities || []) if (rec && rec.a && !Number.isFinite(rec.loyalty)) { out.push({ part: 'words:activated', reason: 'loyalty ability with an X cost: ' + String(rec.a.text || '').slice(0, 60) }); break; }
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
