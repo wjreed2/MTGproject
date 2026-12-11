@@ -198,6 +198,7 @@ const TESTS = [
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_ninjutsu.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_rebound.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_double.json",
+  "sim-part-p55-test.js scripts/fixtures/parts/extra_trigger.json",
   "sim-part-venture-test.js scripts/fixtures/parts/venture.json",
   "sim-part-venture-test.js scripts/fixtures/parts/phase_out.json",
   "sim-part-targets-test.js",
@@ -236,6 +237,7 @@ const TESTS = [
   "sim-part-trigger_searches_library-test.js",   // P31e
   "sim-part-trigger_p31f-test.js",   // P31f: token_created, exiled, activates_ability, shuffles, turn_ends
   "sim-part-trigger_state_trigger-test.js",   // P31g: state_trigger (603.8 states, end of combat, day/night, Eerie)
+  "sim-part-trigger_delayed-test.js",   // P31h: delayed "your next upkeep" / "the next end step" (read/trigger_phase.js rd.delayed, Game#armStep)
   "sim-part-trigger_commits_crime-test.js",   // P31e
   "sim-part-trigger_main_phase-test.js",   // P31e
   "sim-part-trigger_leave-test.js",

@@ -1309,6 +1309,36 @@ function thatSeat(g, e, ctx, rd) {
   if (ctx.evt) return ctx.evt.controller === 'opp' ? null : g;
   return g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null;
 }
+/** P25c (read/gain_control.js give): "that creature's / that source's controller" — the trigger event's object's controller
+ *  (a creature that dealt combat damage to you) or the damage source's controller (damage-events.js sourceCtl), as a Game. */
+function givePlayerOfEvt(g, ctx, rd) {
+  if (!ctx.evt) return null;
+  if (rd.to === 'evt_src_ctl') { const h = ctx.evt.sourceCtl; return h && !h.eliminated ? h : null; }
+  const s = controllerSeat(g, ctx);
+  return s === g ? g : s && !s.dead ? s.game : null;
+}
+const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right']);
+/** P25c: the player a rule picks (read/gain_control.js give, rd.to): the most / lowest life, who controls the most of a kind
+ *  (rd.count), the player to your right (the living seat before yours in turn order: play passes to the left, 101.4).
+ *  A tie: rd.tie 'choose' (the controller chooses among the tied: pilot.chooseTiedPlayer, human twin), else nobody. */
+function givePlayerByRule(g, rd, o) {
+  const T = g.table; if (!T) return null;
+  const live = T.games.filter(h => !h.eliminated);
+  if (rd.to === 'right') {
+    const i = T.games.indexOf(g), n = T.games.length;
+    for (let k = 1; k < n; k++) { const h = T.games[(i - k + n) % n]; if (!h.eliminated) return h; }
+    return null;
+  }
+  const val = h => rd.to === 'most_count'
+    ? h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.count.type ? h.isCreature(x) : F.hasSub(h, x, rd.count.sub))).length
+    : rd.to === 'least_life' ? -h.you.life : h.you.life;
+  const best = Math.max(...live.map(val)), tied = live.filter(h => val(h) === best);
+  if (tied.length === 1) return tied[0];
+  if (rd.tie !== 'choose') { g.note(`    ${o ? o.def.name : 'it'}: players are tied, nobody gains control`); return null; }
+  const seats = tied.map(h => seatOfGame(g, h)).filter(Boolean);
+  const pick = g.pilot.chooseTiedPlayer ? g.pilot.chooseTiedPlayer(g, seats, o) : seats[0];
+  return !pick ? null : pick === g ? g : pick.game;
+}
 /** The permanent "its controller" / "its owner" is about: what the effect removed or targeted, the event's object, else the source. */
 function aboutObj(ctx) { if (ctx.removed) return ctx.removed; if (ctx.picked) for (const xs of ctx.picked.values()) if (xs && xs[0] && xs[0].def) return xs[0]; return (ctx.evt && ctx.evt.obj) || ctx.src || null; }
 function controllerSeat(g, ctx) {
@@ -2666,6 +2696,8 @@ const OPS = {
         let to = null;
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
+        else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
+        else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
         else { const p = rd.to === 'target_opp' ? g.thatOpp || g.targetOpp() : g.targetOpp(); to = p && !p.dead ? p.game : null; }
         if (!to || to.eliminated || to === from) return false;
         const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
@@ -3882,7 +3914,7 @@ const OPS = {
         lib.shuffle(L);
         // "then shuffle and put that card on top" (701.24b): the found cards are not shuffled; in the order the searcher chose
         const order = keep.length > 1 && rd.anyOrder && who.pilot.chooseOrder ? who.pilot.chooseOrder(who, keep, 'library_top') || keep : keep;
-        L.unshift(...order);
+        if (rd.depth) L.splice(Math.min(rd.depth - 1, L.length), 0, ...order); else L.unshift(...order);   // "third from the top" (Long-Term Plans)
         if (keep.length) ctx.last.push(...keep);
         lib.dirty();
       } else if (to === 'top') { const L = lib.you.library; for (const o of picks.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); } ctx.last.push(...picks); }
@@ -4220,6 +4252,36 @@ const OPS = {
       if (!w || !host || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
+    }
+    if (rd.form === 'equip_to' && rd.gen) {
+      // P25c: target wearers (Equipment / Aura of rd.wKinds, yours or anyone's; one, up to one or any number) onto a target
+      // creature or a named one (the card itself, "that creature", "it"). Each target is checked again on resolution
+      // (608.2b); a wearer that can't go there stays where it is (701.3b). The wearer's controller does not change.
+      const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && legalTarget(g, o, ctx));
+      const named = () => {
+        if (rd.host === 'self') return ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null;
+        const last = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj) ? ctx.evt.obj : null;
+        const me = ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g).isCreature(ctx.src) ? ctx.src : null;
+        return rd.host === 'that' ? evo || last : last || evo || me;
+      };
+      const hPool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!rd.hq || o.attacking) && legalTarget(g, o, ctx));
+      const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
+      if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
+      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
+      if (ctx.announcing) return false;
+      const host = rd.host === 'target' ? (hs || []).find(o => hc().includes(o)) : named();
+      if (!host) { if (rd.host !== 'target') g.note('    attach: the creature is gone, nothing is attached'); return false; }
+      const legal = wc();
+      const wear = ((ctx.picked && ctx.picked.get(wk)) || ws || []).filter(o => o && legal.includes(o) && o !== host && fits(o, host));
+      if (!wear.length) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${wear.map(o => o.def.name).join(', ')} to ${host.def.name}`)) return false;
+      let any = false; for (const w of wear) any = put(w, host) || any;
+      return any;
     }
     if (rd.form === 'equip_to') {
       // two targets (Brass Squire): an Equipment you control, and the creature it goes onto; both chosen as it goes on the stack
@@ -9462,4 +9524,4 @@ for (const op of Object.keys(OPS)) {
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
 }
-module.exports = { itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

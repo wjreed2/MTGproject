@@ -44,6 +44,7 @@ const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
+const XT = require('./read/extra_trigger');   // P55d: src_trigger_extra (srcFits)
 const TFACE = require('./read/trigger_face');   // P47: transforms / turned-face-up triggers, read once (rec.a.trigger.rdFace)
 const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
 const TLF = require('./read/trigger_landfall');
@@ -674,7 +675,7 @@ class Game {
           else if (k.kind === 'lantern') r.lantern = true;
           else if (k.kind === 'treasure_double') r.treasureDouble = true;
           else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
-          else if (k.kind === 'attack_trigger_extra') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1;
+          else if (k.kind === 'attack_trigger_extra') { if (k.whose === 'you') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1; else r.attackTrigExtraAny = (r.attackTrigExtraAny || 0) + 1; }   // P55d: Wulfgar 'a creature you control attacking' / Isshin 'a creature attacking'
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
           else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
           else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));      // (read/grant_ability.js: a land type filed as an ability grant)
@@ -2322,6 +2323,9 @@ class Game {
     for (let i = i0; i < trs.length; i++) {
       const r = trs[i], ev = r.a && r.a.trigger && r.a.trigger.event;
       let kind = null, later = null, bound = false;
+      // P31h: "at the beginning of your next upkeep / the next end step" (603.7): made as the ability resolves, after its effects
+      const rdN = STEP[ev] && !r.keyword ? STEP[ev].read(r, src.def) : null;
+      if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
       else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
       if (!kind) { if (rec) break; continue; }
@@ -2340,6 +2344,22 @@ class Game {
       (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs });
       this.note(`    until end of ${later}: ${String(r.a.text || '').slice(0, 90)}`);
     }
+  }
+  /**
+   * P31h: a delayed step trigger (603.7a) "at the beginning of your next upkeep" (this player's own next upkeep) / "of the next
+   * end step" (whoever's comes first), made now by its source's spell or ability (read/trigger_phase.js rd.delayed). It goes on
+   * the stack then with what the making ability knew (ctx.last: Firecat Blitz's tokens). An effect that is itself a delayed
+   * one (its reading's form 'later': "exile them at the beginning of the next end step") is made by running it now.
+   */
+  armStep(src, r, rd, ctx) {
+    const effs = r.a.effects || [];
+    if (effs.length && effs.every(e => e && e.rd && e.rd.form === 'later')) { effects.run(this, effs, Object.assign({}, ctx, { rec: r, abilityText: r.a.text })); return; }
+    const carry = effects.carryOf ? effects.carryOf(ctx) : null, text = r.a.text, g = this;
+    const f = () => { if (!g.eliminated && !g.over) g.queueDelayed(src, text, { effects: effs, carry }); };   // runAt calls it; queueDelayed puts the trigger on the stack
+    if (r.a.trigger.event === 'end_step') (rd.delayed.whose === 'you' ? this : ((this.table && this.table.active) || this)).endStep.push(f);
+    else if (rd.delayed.whose === 'you') (this.atUpkeep = this.atUpkeep || []).push(f);
+    else (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    this.note(`    delayed trigger: ${String(text || '').slice(0, 90)}`);
   }
   /** The armed delayed triggers of a kind still alive (this turn; this combat). */
   laterTrigs(kind) {
@@ -2510,6 +2530,7 @@ class Game {
         if (rdS) {
           if (event !== tr.event) continue;
           if (rdS.unread) { this.skip(src.def.frontName || src.def.name, 'step trigger not read: ' + rdS.unread); continue; }
+          if (rdS.delayed) continue;   // P31h: "at the beginning of your next upkeep": armed by the ability that makes it (armLater)
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!STEP[tr.event].fits(this, rdS, evt, src)) continue;
           if (tr.once_each_turn && !rdS.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -2814,13 +2835,14 @@ class Game {
         if (rec.gy && src.zone !== 'graveyard') continue;
         this.queue.push({ src, rec, evt });
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // P31e: 'a +1/+1 counter is put': once per counter
-        if ((event === 'attack' || event === 'you_attack') && onBf && evt.controller !== 'opp') for (let i = this.rules().attackTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
+        if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
-        if (onBf && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
-          if (x.another && x.src === src) continue;
-          if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
+        if ((onBf || src.zone === 'stack') && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {   // (P55d: a spell's own triggers, Echoes of Eternity; XT.srcFits)
+          if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+          if (!onBf || (x.another && x.src === src)) continue;
+          if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
         }
         // Panharmonicon and friends: a permanent entering makes the trigger happen again.
         if ((event === 'etb' || event === 'landfall') && evt.obj && onBf) {
@@ -3316,8 +3338,9 @@ class Game {
           this.queue.push({ src, rec, evt });
           // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
+            if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
-            if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
+            if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }
         }
       }
@@ -3371,8 +3394,9 @@ class Game {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
+            if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
-            if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
+            if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }
         }
       }

@@ -1088,7 +1088,7 @@ for (const want of ['dragons', 'khans']) {
   const { g, put } = pod([['Windcrag Siege'], []], { pilot: { chooseNamedMode: () => 'mardu' } });
   const me = g[0], ws = put(me, 'Windcrag Siege'); me.dirty();
   const toks0 = me.bf.filter(o => o.isToken).length; me.emit('upkeep'); me.flush();
-  check('Windcrag Siege (Mardu): attack triggers doubled, no upkeep Goblin', ws.chosenMode === 'mardu' && (me.rules().attackTrigExtra || 0) === 1 && me.bf.filter(o => o.isToken).length === toks0 && !skipsOf(me, 'Windcrag Siege').length, { extra: me.rules().attackTrigExtra, toks: me.bf.filter(o => o.isToken).length - toks0 });
+  check('Windcrag Siege (Mardu): attack triggers doubled, no upkeep Goblin', ws.chosenMode === 'mardu' && (me.rules().attackTrigExtra || 0) + (me.rules().attackTrigExtraAny || 0) === 1 && me.bf.filter(o => o.isToken).length === toks0 && !skipsOf(me, 'Windcrag Siege').length, { extra: me.rules().attackTrigExtra, toks: me.bf.filter(o => o.isToken).length - toks0 });
 }
 {
   // Windbrisk Heights: hideaway as it enters — one of the top four exiled face down, three to the bottom.

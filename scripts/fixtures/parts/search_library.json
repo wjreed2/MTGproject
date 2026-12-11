@@ -1039,7 +1039,7 @@
   {
    "card": "Kodama's Reach",
    "variation": "several: up to two (one found)",
-   "text": "up to two basic land cards \u2026",
+   "text": "up to two basic land cards …",
    "steps": [
     {
      "search": {
@@ -3065,7 +3065,7 @@
   {
    "card": "Radagast the Brown",
    "variation": "pick among: a creature that shares no creature type with yours",
-   "text": "look at the top X cards \u2026 You may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. Put the rest on the bottom in a random order.",
+   "text": "look at the top X cards … You may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. Put the rest on the bottom in a random order.",
    "steps": [
     {
      "put": "me:Llanowar Elves"
@@ -3138,7 +3138,7 @@
   {
    "card": "Firemind's Foresight",
    "variation": "find: by mana value, then the same search again for 2 and 1",
-   "text": "Search for an instant card with mana value 3 \u2026 Then repeat this process for instant cards with mana values 2 and 1. Then shuffle.",
+   "text": "Search for an instant card with mana value 3 … Then repeat this process for instant cards with mana values 2 and 1. Then shuffle.",
    "steps": [
     {
      "markShuffle": true
@@ -4381,7 +4381,7 @@
   {
    "card": "Thirsting Roots",
    "variation": "a modal spell whose bullets are on one line: the next bullet is not read as part of the search",
-   "text": "Choose one \u2014 \u2022 Search your library for a basic land card, reveal it, put it into your hand, then shuffle. \u2022 Proliferate.",
+   "text": "Choose one — • Search your library for a basic land card, reveal it, put it into your hand, then shuffle. • Proliferate.",
    "steps": [
     {
      "search": {
@@ -5212,7 +5212,7 @@
   {
    "card": "Pick the Brain",
    "variation": "delirium: same name as the card exiled from the hand; that player",
-   "text": "Target opponent reveals their hand. You choose a nonland card from it and exile that card. Delirium \u2014 ... search that player's graveyard, hand, and library for any number of cards with the same name as the exiled card, exile those cards, then that player shuffles.",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it and exile that card. Delirium — ... search that player's graveyard, hand, and library for any number of cards with the same name as the exiled card, exile those cards, then that player shuffles.",
    "steps": [
     {
      "graveyard": [
@@ -5260,7 +5260,7 @@
   {
    "card": "Pick the Brain",
    "variation": "no delirium: only the card from the hand",
-   "text": "Delirium \u2014 If there are four or more card types among cards in your graveyard, search ...",
+   "text": "Delirium — If there are four or more card types among cards in your graveyard, search ...",
    "steps": [
     {
      "handCards": {
@@ -5924,6 +5924,359 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Cabaretti Courtyard",
+   "variation": "after the search: 'then shuffle and you gain 1 life' (the data's text-less gain_life is that step); battlefield tapped",
+   "text": "When you do, search your library for a basic land card of one of three types, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "put": "me:Cabaretti Courtyard"
+    },
+    {
+     "where": {
+      "me:Cabaretti Courtyard": "graveyard",
+      "me:Forest": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Brokers Hideout",
+   "variation": "after the search: 'then shuffle and you gain 1 life' (the data's text-less gain_life is that step); battlefield tapped",
+   "text": "When you do, search your library for a basic land card of one of three types, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Island"
+      ]
+     }
+    },
+    {
+     "put": "me:Brokers Hideout"
+    },
+    {
+     "where": {
+      "me:Brokers Hideout": "graveyard",
+      "me:Island": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Island": true
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Riveteers Overlook",
+   "variation": "after the search: 'then shuffle and you gain 1 life' (the data's text-less gain_life is that step); battlefield tapped",
+   "text": "When you do, search your library for a basic land card of one of three types, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "put": "me:Riveteers Overlook"
+    },
+    {
+     "where": {
+      "me:Riveteers Overlook": "graveyard",
+      "me:Swamp": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Swamp": true
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Quiet Speculation",
+   "variation": "who: target player's library, into that player's graveyard; 'then the player shuffles' (that player only)",
+   "text": "Search target player's library for up to three cards with flashback and put them into that player's graveyard. Then the player shuffles.",
+   "seats": 3,
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Deep Analysis",
+       "Think Twice"
+      ]
+     }
+    },
+    {
+     "cast": "me:Quiet Speculation",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Deep Analysis": "graveyard",
+      "op:Think Twice": "graveyard",
+      "op:Faithless Looting": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Deep Analysis",
+     "Think Twice",
+     "Faithless Looting"
+    ]
+   }
+  },
+  {
+   "card": "Rootwater Thief",
+   "variation": "who: that player's library (the damaged player), exiled; 'then the player shuffles' (that player only)",
+   "text": "If you do, search that player's library for a card and exile it, then the player shuffles.",
+   "seats": 3,
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Rootwater Thief"
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "accept": true
+      }
+     }
+    },
+    {
+     "fire": "me:Rootwater Thief",
+     "k": 0,
+     "opp": "op2"
+    },
+    {
+     "where": {
+      "op2:Serra Angel": "exile",
+      "op:Serra Angel": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "op2": true,
+      "op": false,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Long-Term Plans",
+   "variation": "to: third from the top after the shuffle",
+   "text": "Search your library for a card, then shuffle and put that card third from the top.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Long-Term Plans"
+    },
+    {
+     "libNth": {
+      "me": [
+       3,
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Brutalizer Exarch",
+   "variation": "modal: the search mode's sentence ends at its mode (the other mode's 'put target ...' is not read into it); on top after the shuffle",
+   "text": "Search your library for a creature card, reveal it, then shuffle and put that card on top.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "put": "me:Brutalizer Exarch",
+     "quietNo": true
+    },
+    {
+     "pilot": {
+      "me": {}
+     }
+    },
+    {
+     "fire": "me:Brutalizer Exarch",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
   }
  ]
 }
