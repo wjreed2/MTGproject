@@ -751,11 +751,11 @@ const DUR_RE = [
   [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land|equipment)|~|[a-z][a-z' ,-]*?) remains on the battlefield$/, 'src_bf'],
 ];
 const durOf = cond => { const t = norm(cond && cond.text); for (const [re, k] of DUR_RE) if (re.test(t)) return k; return null; };
-const DUR_OPS = new Set(['pump', 'grant_keyword', 'restriction']);
+const DUR_OPS = new Set(['pump', 'grant_keyword', 'restriction', 'grant_ability']);   // grant_ability: a granted activated ability only (effects.js case 'activated', Game#grantedAbilities)
 /** Mark each duration condition on a DUR_OPS effect: e.rdDur (the kind), e.rdCond (the op owns its condition). */
 function durations(def) {
   const walk = effs => { for (const e of effs || []) { if (!e || typeof e !== 'object') continue;
-    if (e.condition && DUR_OPS.has(e.op) && e.duration === 'while_condition') { const k = durOf(e.condition); if (k) { try { Object.defineProperty(e, 'rdDur', { value: k, enumerable: false, configurable: true, writable: true }); Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
+    if (e.condition && DUR_OPS.has(e.op) && e.duration === 'while_condition' && (e.op !== 'grant_ability' || (e.granted && e.granted.kind === 'activated'))) { const k = durOf(e.condition); if (k) { try { Object.defineProperty(e, 'rdDur', { value: k, enumerable: false, configurable: true, writable: true }); Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(Array.isArray(o) ? o : [o]);
     for (const k of ['sub', 'subs', 'then', 'else']) if (Array.isArray(e[k])) walk(e[k]); } };
   for (const a of (def && def.abilities) || []) if (a) walk(a.effects);

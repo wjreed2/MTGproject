@@ -429,7 +429,8 @@ console.log('P33b durations: "for as long as you control this creature / Saga" a
   ml.tapped = false; check('Mana Leech untaps: Forest no longer held', !op._untapLocks()(fo));
   // Quicksmith Rebel (grant_ability) is not one of DUR_OPS: its duration stays unread (TAILS: grant_ability's hosts are creatures only)
   { const qe = []; for (const a of put(me, 'Quicksmith Rebel', 'hand').def.abilities) for (const e of a.effects || []) if (e.condition && /for as long as/i.test(e.condition.text)) qe.push(e);
-    check('Quicksmith Rebel: its duration stays unread (no rdDur, the condition reads null)', qe.length && qe.every(e => !e.rdDur && F.condition(me, e.condition, { src: me.bf[0] }) === null)); }
+    // P24 (11 Dec): a granted activated ability carries the duration too (Game#grantedAbilities; grant_ability table rows)
+    check('Quicksmith Rebel: its duration is read (rdDur control_src)', qe.length && qe.every(e => e.rdDur === 'control_src')); }
   // 611.2b: the duration ended before the effect began: the effect does nothing
   const ki = put(me, 'Kill Switch'), so2 = put(op, 'Sol Ring'); const r3 = me.activatable(ki, ki.def.activated[0]);
   if (r3) { me.activate(ki, ki.def.activated[0], r3); ki.tapped = false; settle(t); }
