@@ -3809,7 +3809,7 @@ class Game {
     const pays = [];
     // "Pay {E}{E}{E}" written as removing counters (Conversion Apparatus): energy, kept on the player.
     if (rd.counter) {
-      if (rd.counter.x || rd.counter.any) return null;                     // "Remove X storage counters: Add X mana": not a plain source
+      if (rd.counter.x || rd.counter.any || rd.counter.from) return null;  // "Remove X storage counters: Add X mana": not a plain source
       const rc = this.counterPay(obj, rd.counter);
       if (!rc) return false;
       pays.push(rc.energy ? () => { this.you.pcounters.energy -= rc.energy; } : () => { obj.counters[rc.kind] -= rc.n; this.dirty(); });
@@ -3994,7 +3994,7 @@ class Game {
     const c = this._refresh();
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
-    const sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '');
+    const sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('');
     if (c.sources && c.sourcesSig === sig) return c.sources;
     c.sourcesSig = sig;
     const out = c.sources = [];
@@ -4157,6 +4157,14 @@ class Game {
       entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat([o])) }));
       out.push(entry);
     }
+    // (P11b) "Exile this card from your hand: Add {R}" (Simian Spirit Guide, read/activated.js rd.handExile): a mana ability that
+    // works from the hand; used last (oneShot), the card exiled as its mana is used (handCard: never sacrificed or tapped).
+    for (const obj of this.you.hand) for (const rec of obj.def.handMana || []) {
+      if (this.table && this.table.cantActivateWhy(this, obj)) continue;
+      const u = (rec.a.effects || []).length === 1 && rec.a.effects[0].op === 'add_mana' ? this.manaUnits(obj, rec.a.effects[0], F.quantity(this, rec.a.effects[0].n, { src: obj }, 1), rec.a.text) : null;
+      if (!u || !u.length) { this.skip(obj.def.name, 'mana ability from the hand: its mana is not read'); continue; }
+      out.push({ id: obj.id, obj, units: u, input: 0, inputPips: [], life: 0, oneShot: true, handCard: true, noTap: true, extra: () => { if (obj.zone === 'hand') { this.note(`    exiles ${obj.def.name} from hand for mana`); this.move(obj, 'exile'); } } });
+    }
     // A land that makes one colour of a choice, with its extra mana of that type: by default the colour the other sources make least.
     for (let i = 0; i < out.length; i++) {
       const s = out[i];
@@ -4272,7 +4280,7 @@ class Game {
         const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; hurt.push({ e: o.hurts, src: s.obj }); }
-      } if (s.extra) s.extra(); if (s.oneShot) this.sacrifice(s.obj); else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
+      } if (s.extra) s.extra(); if (s.oneShot && !s.handCard) this.sacrifice(s.obj); else if (s.handCard) { /* exiled from hand by its extra */ } else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
     if (life) this.loseLife(life, { pay: true });
     // "This land deals 1 damage to you" (painlands, Ancient Tomb, the Talismans): damage, dealt as the mana ability resolves (605.3)
     for (const h of hurt) effects.run(this, h.e, { src: h.src, abilityText: '' });
@@ -5613,6 +5621,17 @@ class Game {
   /** A remove-counter cost (rd.counter) against this permanent: { kind, n } to remove, { energy } , or null when it can't be paid. */
   counterPay(obj, rc, x) {
     if (!rc) return null;
+    if (rc.from) {
+      // (P11b) "Remove a counter from a creature you control", "…two +1/+1 counters from among artifacts you control": the
+      // permanents of yours that have such counters (rd.counter.from); "a" / "another" takes them all from one, "among" from any.
+      const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+      const per = o => Object.entries(o.counters || {}).filter(([k, n]) => n > 0 && ok(k)).reduce((s, [, n]) => s + n, 0);
+      const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!rc.from.another || o !== obj) && RA.fits(this, F, rc.from.f, o) && per(o) > 0);
+      const most = rc.from.among ? cands.reduce((s, o) => s + per(o), 0) : Math.max(0, ...cands.map(per));
+      const n = rc.x ? (x > 0 ? x : most) : rc.n;
+      if (!(n >= 1) || n > most) return null;
+      return { from: rc.from, n, kind: rc.kind, kinds: rc.kinds || null, cands: rc.from.among ? cands : cands.filter(o => per(o) >= n) };
+    }
     if (rc.energy) { const pc = this.you.pcounters || {}; return (pc.energy || 0) >= rc.energy ? { energy: rc.energy } : null; }
     const cs = obj.counters || {};
     if (rc.x || rc.any || rc.all) { const have = cs[rc.kind] || 0, n = rc.all ? have : Math.max(0, x || 0); return n <= have ? { kind: rc.kind, n } : null; }
@@ -5677,6 +5696,8 @@ class Game {
         // untapped Elves you control" (Lathril). Tapping for a cost other than {T} ignores summoning sickness (302.6); the
         // source itself counts unless the cost says "another"/"other" or taps it with {T} as well.
         const all = this.bf.filter(o => !o.tapped && !o.phasedOut && o.zone === 'battlefield' && (o !== obj || (!p.another && !c.tap)) && RA.fits(this, F, p.f, o));
+        // (P11b) "Tap X untapped artifacts you control": X chosen below (the AI: those that are no mana source; the person: up to all)
+        if (p.x) { const spare = this.isHuman ? all : all.filter(o => o !== obj && !o.def.manaAbilities.length && !o.def.tokenMana); X({ tapX: { all, cands: spare, dflt: spare.length } }); break; }
         let cands = all;
         if (rd.station && !this.isHuman) {
           // The AI stations (K7d): not past its highest striation; before combat only with creatures that would not attack
@@ -5694,6 +5715,9 @@ class Game {
         if (p.n === 1 && !Array.isArray(tapCands.cands)) tapCands.cands = all;
         break;
       }
+      // (P11b) "Tap enchanted creature" (Veteran's Voice, Earthlore): the permanent this Aura enchants, untapped (tapping for a cost other
+      // than {T} ignores summoning sickness, 302.6)
+      case 'tap_host': { const h = obj.attachedTo; if (!h || h.zone !== 'battlefield' || h.tapped || h.phasedOut) return null; X({ tapHost: h }); break; }
       case 'untap_others': {
         // "Untap a tapped creature you control" / "Untap two tapped creatures you control" (Halo Fountain): that many of your
         // tapped permanents of that kind (not this one) are untapped as the cost is paid (601.2h, 602.2b). Fewer, and it can't be activated.
@@ -5771,6 +5795,22 @@ class Game {
       case 'mill': if (this.you.library.length < p.n) return null; X({ mill: p.n }); break;
       case 'energy': if (((this.you.pcounters || {}).energy || 0) < p.n) return null; X({ energy: p.n }); break;
       case 'life': if (this.you.life < p.n || this.lifeFrozen() || (!this.isHuman && this.you.life <= p.n)) return null; X({ life: p.n }); break;
+      // (P11b) "Pay half your life, rounded up": the amount as it is paid (119.4: always payable; 119.8: not while life can't change)
+      case 'life_half': {
+        const n = Math.ceil(Math.max(0, this.you.life) / 2);
+        if ((n > 0 && this.lifeFrozen()) || (this.table && this.table.costBanWhy(this, 'life', isManaAbility(a))) || (!this.isHuman && this.you.life - n < 10)) return null;
+        X({ lifeHalf: true }); break;
+      }
+      // (P11b) grandeur: "Discard another card named <this>" (a card in hand with this permanent's name)
+      case 'discard_named': { const only = o => o !== obj && o.def.name === obj.def.name; if (!this.you.hand.some(only)) return null; X({ discardN: 1, discardOnly: only }); break; }
+      // (P11b) "Put a card from your hand on top of your library": any card in hand
+      case 'hand_top': if (this.you.hand.length < p.n || (!this.isHuman && this.pilot.wantsDiscard && !this.pilot.wantsDiscard(this, p.n))) return null; X({ handTop: p.n }); break;
+      // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal): a permanent of yours of that kind, exiled as the cost is paid
+      case 'exile_own': {
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!p.another || o !== obj) && RA.fits(this, F, p.f, o));
+        if (cands.length < p.n || (!this.isHuman && !cands.some(o => o !== obj && !o.isCommander))) return null;
+        X({ exileOwn: { n: p.n, cands } }); break;
+      }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -5810,7 +5850,7 @@ class Game {
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
     if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
-    if (extra && (extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop)) {
+    if (extra && (extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       if (!this.targetsAvailable(a.effects, obj)) return null;
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
@@ -5827,7 +5867,8 @@ class Game {
     let rc = null;
     if (c.remove_counter) {
       const spec = rd.counter;
-      if (spec && (spec.x || spec.any)) {
+      if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
+      else if (spec && (spec.x || spec.any)) {
         const have = ((obj.counters || {})[spec.kind] || 0);
         let n = have;
         if (this.pilot.chooseCostX) n = this.pilot.chooseCostX(this, obj, a, have, { kind: 'counters', counter: spec.kind, min: spec.x ? 1 : 0 });
@@ -5876,6 +5917,15 @@ class Game {
       if (x < (gyX && !this.pilot.chooseGyX ? 0 : 1)) return null; cost.generic += x * cost.x;
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
+    // (P11b) "Tap X untapped …": with an {X} in the mana cost too (Necron Overlord) the same X, no more than there are to tap
+    { const tx = extra && extra.tapX;
+      if (tx) {
+        if (cost.x) { const less = Math.max(0, x - tx.cands.length); if (less) { cost.generic -= less * cost.x; x -= less; } if (x < 1) return null; }
+        else if (!gyX) x = tx.dflt;
+        if (x > tx.all.length) return null;
+        if (!this.isHuman && x < 1) return null;           // (the AI: an ability for X = 0 is not worth it)
+        if (x > 0) { tapOther = [].concat(tapOther || [], tx.cands.slice(0, x)); tapCands = { n: x, cands: tx.all }; }
+      } }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj });
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
@@ -5924,6 +5974,7 @@ class Game {
     // (the creatures tapped to pay, and their power as they were tapped: Station's "charge counters equal to its power")
     const costTapped = info.tapOther ? [].concat(info.tapOther).map(o => ({ obj: o, power: this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0 })) : null;
     if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); this.tappedNow([].concat(info.tapOther)); }
+    if (info.extra && info.extra.tapHost && info.extra.tapHost.zone === 'battlefield' && !info.extra.tapHost.tapped) { const h = info.extra.tapHost; h.tapped = true; this.note(`    taps ${h.def.name} (enchanted) to pay`); this.dirty(); this.tappedNow([h]); }
     if (info.extra && info.extra.untapOthers) {
       const un = info.extra.untapOthers.filter(o => o.zone === 'battlefield' && o.tapped);
       for (const o of un) o.tapped = false;
@@ -5951,6 +6002,16 @@ class Game {
     else if (c.discard) this.discardAll(this.pilot.chooseDiscard(this, c.discard));
     if (info.rc) {
       if (info.rc.energy) { this.you.pcounters.energy -= info.rc.energy; this.note(`    pays ${info.rc.energy} energy`); }
+      else if (info.rc.from) {
+        // (P11b) the counters the controller picks among its permanents (pilot.chooseCostCounters; the person is asked)
+        const rc = info.rc, ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+        let plan = (this.pilot.chooseCostCounters ? this.pilot.chooseCostCounters(this, rc, obj) : null) || [];
+        plan = plan.filter(([o, k, m]) => rc.cands.includes(o) && o.zone === 'battlefield' && ok(k) && m > 0 && ((o.counters || {})[k] || 0) >= m);
+        const got = plan.reduce((s, p) => s + p[2], 0);
+        if (got !== rc.n || (!rc.from.among && new Set(plan.map(p => p[0])).size > 1)) plan = RA.counterPlan(rc);   // (a pick that does not pay it: the default)
+        for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}`); }
+        if (plan.length) this.dirty();
+      }
       else if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
     }
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
@@ -5983,6 +6044,20 @@ class Game {
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
+    if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
+    // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
+    if (ex && ex.exileOwn) {
+      const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
+      const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, n, obj, 'exile') : null) || []).filter(o => live.includes(o)).slice(0, n);
+      for (const o of live) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); }
+    }
+    if (ex && ex.handTop) {
+      const hand = this.you.hand.filter(o => o !== obj), n = ex.handTop;
+      const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, hand, n, obj, 'top') : null) || []).filter(o => hand.includes(o)).slice(0, n);
+      for (const o of hand) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      for (const o of picks) { this.note(`    puts a card from hand on top of the library`); this.move(o, 'library'); }
+    }
     if (ex && ex.exileMat && ex.exileMat.zone === 'battlefield') { this.note(`    exile ${ex.exileMat.def.name}`); this.move(ex.exileMat, 'exile'); }
     if (ex && ex.exileSelf) { this.move(obj, 'exile'); }
     if (rd.waterbend) this.bend('water');
@@ -6463,9 +6538,11 @@ class Game {
   activateFromHand(obj, rec, info) {
     const rdh = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey;
     if (rdh.t.once) obj.used['once' + rec.idx] = true;
-    this.note(`discard ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
+    this.note(`${rdh.handExile ? 'exile' : 'discard'} ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (rec.cycInst && rec.cycInst.cost.life) this.loseLife(rec.cycInst.cost.life, { pay: true });   // P50
+    // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
+    if (rdh.handExile) { this.move(obj, 'exile'); this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     this.move(obj, 'graveyard');
     { const tk = this.table ? this.table.turnId() : this.turnKey; if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
       const cyc = !!rdh.cycling;   // P31d: cycling (702.29) is the discard that "cycle" triggers hear; channel and the like are plain discards

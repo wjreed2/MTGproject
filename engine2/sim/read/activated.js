@@ -114,6 +114,18 @@ function costPart(p, selfName) {
   if ((m = new RegExp('^exile the top ' + '(?:' + N + ' )?cards? of your library$').exec(s))) { const n = m[1] ? num(m[1]) : 1; if (!n || n === 'x') return null; return { k: 'exile_top', n }; }
   if ((m = new RegExp('^mill ' + N + ' cards?$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'mill', n }; }
   if ((m = /^pay ((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };
+  // (P11b) "Pay six {E}" / "Pay eight {E}" (Aetherworks Marvel, Aethersquall Ancient): energy, written with a number
+  if ((m = new RegExp('^pay ' + N + ' \\{e\\}$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'energy', n }; }
+  // (P11b) "Pay half your life, rounded up" (Murderous Betrayal, Lurking Evil): half the life total as the cost is paid (119.4)
+  if (/^pay half your life,? rounded up$/.test(s)) return { k: 'life_half' };
+  // (P11b) grandeur, "Discard another card named <this>" (Korlash, Baru, Oriss): a card in hand with this permanent's name
+  if (/^(?:discard )?another card named this permanent$/.test(s)) return { k: 'discard_named' };
+  // (P11b) "Put a card from your hand on top of your library" (Penance, Leashling, Hidden Retreat)
+  if (/^put a card from your hand on top of your library$/.test(s)) return { k: 'hand_top', n: 1 };
+  // (P11b) "Exile this card from your hand" (Glamorous Outlaw; Simian Spirit Guide's mana): the ability works from the hand
+  if (/^exile this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_exile' };
+  // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal, City of Shadows), "…another nontoken artifact creature you control"
+  if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
@@ -122,6 +134,10 @@ function costPart(p, selfName) {
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // (P11b) "Tap X untapped artifacts you control" (Secluded Starforge, Necron Overlord, Merchant's Dockhand): X chosen as it is activated
+  if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
+  // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
+  if ((m = /^tap enchanted (creature|land|permanent|artifact)$/.exec(s))) return { k: 'tap_host', type: m[1] };
   if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(s)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
     const n = num(m[1]); const f = filterWords(m[3]);
     if (!n || n === 'x' || !f || f.kw || f.token && f.nontoken) return null;
@@ -215,9 +231,22 @@ function counterCost(spec, selfName) {
   if (from) {
     const w = from[1];
     const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
-    if (!(w === 'it' || w === '~' || /^this [a-z]+$/.test(w) || (nm && (w === nm || w === first)))) return { unread: 'remove counters from ' + w };
+    const short = nm.split(/,| of | the /)[0].trim();
+    if (!(w === 'it' || w === '~' || w === 'this' || /^this [a-z]+$/.test(w) || (nm && (w === nm || w === first || w === short)))) {
+      // (P11b) "from a creature you control", "from among creatures you control", "from another permanent you control": the
+      // counters are removed from other permanents of yours (rd.counter.from { f, another, among }); the rest of the words as below.
+      const o = /^(?:(an?|another) |among (other )?)(.+?) you control$/.exec(w);
+      const f = o && filterWords(o[3].replace(/,\s*and\s+/g, ', ').replace(/^other /, ''));
+      if (!o || !f || f.kw) return { unread: 'remove counters from ' + w };
+      const head = s.slice(0, from.index);
+      const r = counterCost(head, selfName);
+      if (r.unread || r.energy || r.all) return { unread: 'remove counters from ' + w };
+      // "a +1/+1 counter or a charge counter" read below as kinds
+      return Object.assign(r, { from: { f, another: o[1] === 'another' || !!o[2] || /^other /.test(o[3]), among: !o[1] } });
+    }
     s = s.slice(0, from.index);
   }
+  { const two = /^an? (\+1\/\+1|-1\/-1|[a-z]+) counter or an? (\+1\/\+1|-1\/-1|[a-z]+) counter$/.exec(s); if (two) return { n: 1, kind: 'any', kinds: [two[1], two[2]] }; }
   if ((m = /^any number of (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { any: true, kind: m[1], n: 0 };
   if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
   if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
@@ -291,7 +320,8 @@ function readWith(a, line, selfName) {
   // that puts this card onto the battlefield from the command zone), else the battlefield.
   { const head = String(line || a.text || "").split(':')[0].toLowerCase(), o = other.toLowerCase();
     rd.zone = 'battlefield';
-    if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
+    if (rd.parts.some(p => p.k === 'hand_exile')) { rd.zone = 'hand'; rd.handExile = true; }
+    else if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
     else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
     else if (/\b(return|put) this card from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
       // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
@@ -303,7 +333,7 @@ function readWith(a, line, selfName) {
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
-    if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none'); }
+    if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile'); }
   if (c.remove_counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
@@ -332,6 +362,9 @@ function readWith(a, line, selfName) {
   rd.sacN = rd.parts.some(p => p.k === 'sac_n');
   // Timing the engine has no step for (there is no end-of-combat step and no combat-damage boundary in Table): unread.
   if (rd.t.step === 'end_combat' || rd.t.beforeDamage || rd.t.beforeEndCombat) bad.push('activate only ' + (rd.t.step === 'end_combat' ? 'during the end of combat step' : rd.t.beforeDamage ? 'before the combat damage step' : 'before the end of combat step'));
+  // (P11b) "Tap X untapped …" on a mana ability (Hazel of the Rootbloom) is not a plain mana source; an X that must match a target's
+  // mana value (Resonance Technician: "…spell you control with mana value X") is not chosen to fit it: both unread.
+  if (rd.parts.some(p => p.k === 'tap_others' && p.x) && (a.kind === 'mana' || /\bwith mana value x\b/i.test(text))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
   if (bad.length) rd.unread = bad.join('; ');
   return rd;
 }
@@ -361,7 +394,7 @@ function parse(def) {
   }
 }
 /** An inventory row ({ text, line, cost, limit, c }) read the same way. */
-function readRow(row) { return readWith({ text: row.text, cost: row.cost, activation_limit: row.limit }, row.line || row.text, row.c); }
+function readRow(row) { return readWith({ kind: row.kind, text: row.text, cost: row.cost, activation_limit: row.limit }, row.line || row.text, row.c); }
 
 /** filterWords' filter against a permanent (g = its controller's Game, F = filter.js). */
 function fits(g, F, f, o) {
@@ -415,10 +448,27 @@ function cardWordsOk(words, o) {
     : COLOUR_LETTER[w] ? (o.def.colors || []).includes(COLOUR_LETTER[w]) : o.def.types.has(w) || o.def.subLc.includes(w) || (w === 'historic' && (o.def.isLegendary || o.def.types.has('artifact') || o.def.subLc.includes('saga'))));
 }
 
+/**
+ * (P11b) The default way to pay a remove-counter cost from other permanents (Game#counterPay's rc with rc.from): [[obj, kind, n]…].
+ * Counters that hurt their permanent first (-1/-1, stun, time …), then ordinary kinds, +1/+1 next, loyalty last (and never a
+ * planeswalker's last); "a counter from a creature" (not "among") takes them all from one permanent.
+ */
+const COST_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
+function counterPlan(rc) {
+  const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+  const rank = (o, k, c) => COST_BAD.has(k) ? 0 : k === 'loyalty' ? (c <= 1 ? 9 : 5) : k === '+1/+1' ? 3 : 1;
+  const units = o => Object.entries(o.counters || {}).filter(([k, c]) => c > 0 && ok(k)).sort((a, b) => rank(o, a[0], a[1]) - rank(o, b[0], b[1]) || b[1] - a[1]);
+  const take = (list, n) => { const out = []; for (const [o, k, c] of list) { if (n <= 0) break; const m = Math.min(c, n); out.push([o, k, m]); n -= m; } return n > 0 ? null : out; };
+  const score = plan => plan.reduce((s, [o, k, m]) => s + m * rank(o, k, (o.counters || {})[k] || 0), 0);
+  if (rc.from.among) return take(rc.cands.flatMap(o => units(o).map(([k, c]) => [o, k, c])).sort((a, b) => rank(a[0], a[1], a[2]) - rank(b[0], b[1], b[2])), rc.n) || [];
+  const plans = rc.cands.map(o => take(units(o).map(([k, c]) => [o, k, c]), rc.n)).filter(Boolean).sort((a, b) => score(a) - score(b));
+  return plans[0] || [];
+}
+
 /** A cost filter in words for the person ("Elves", "artifact or creature"). */
 function fwords(f, n) {
   const pl = w => n === 1 ? w : (Object.keys(PLURAL).find(k => PLURAL[k] === w) || (w.endsWith('y') ? w.slice(0, -1) + 'ies' : w + 's'));
   const nouns = f.subs.concat(f.types).map(pl);
   return [f.nontoken ? 'nontoken' : '', f.legendary ? 'legendary' : '', f.colours.join(' or ')].concat(nouns.length ? [nouns.join(f.anyOf ? ' or ' : ' ')] : [pl('permanent')]).filter(Boolean).join(' ');
 }
-module.exports = { fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, equipFree, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, filterWords, fits, printedLine };
+module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, equipFree, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, filterWords, fits, printedLine };
