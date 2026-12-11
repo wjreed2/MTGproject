@@ -222,6 +222,19 @@ console.log('reading check');
   check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
 }
 {
+  console.log('P52: protection / landwalk wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const pOdd = { name: 'Test Dihada', keywords: new Map([['protection', 'from permanents with corruption counters on them']]), text: 'Protection from permanents with corruption counters on them', abilities: [] };
+  const pPlain = { name: 'Test Knight', keywords: new Map([['protection', 'from white']]), text: 'First strike, protection from white', abilities: [] };
+  check('an unknown protection quality is words:keyword:protection; "protection from white" is not', L.partsOf(pOdd).has('words:keyword:protection') && !L.partsOf(pPlain).has('words:keyword:protection') && L.partsOf(pPlain).has('keyword:protection'), [[...L.partsOf(pOdd)], [...L.partsOf(pPlain)]]);
+  check('so only the plain one is verified', L.cleanState(pOdd, new Set(['keyword:protection']), new Set(), true) === 'ran' && L.cleanState(pPlain, new Set(['keyword:protection', 'keyword:first strike']), new Set(), true) === 'verified');
+  const wOdd = { name: 'Test Walker', keywords: new Map([['landwalk', null]]), text: 'Planeswalk', abilities: [] };
+  const wPlain = { name: 'Test Wraith', keywords: new Map([['landwalk', 'Swamp'], ['swampwalk', null]]), text: 'Swampwalk', abilities: [] };
+  check('a landwalk the reader does not know is words:keyword:landwalk; swampwalk is not', L.partsOf(wOdd).has('words:keyword:landwalk') && !L.partsOf(wPlain).has('words:keyword:landwalk'), [[...L.partsOf(wOdd)], [...L.partsOf(wPlain)]]);
+  const rOdd = { name: 'Test Nim', keywords: new Map([['regenerate', null]]), text: '{B}: Regenerate this creature.', abilities: [], activated: [{ a: { kind: 'activated', text: '{B}: Regenerate this creature.', effects: [{ op: 'grant_ability', text: '{B}: Regenerate this creature.' }] } }] };
+  check('a regeneration ability with no regenerate effect read is words:keyword:regenerate', L.partsOf(rOdd).has('words:keyword:regenerate'), [...L.partsOf(rOdd)]);
+}
+{
   console.log('P53: an ability word whose lines read/ability_word.js leaves unread gives words:keyword:<word>; saga chapters and the catch-all event have head readers');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Mongoose', keywords: new Map([['threshold', null]]), text: 'Threshold \u2014 This creature gets +2/+2 as long as the moon is full.', abilities: [] };
@@ -389,6 +402,18 @@ async function poolTests() {
   const timed = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size, { a: 900000, b: 15000, 'owner:1:x': 30000, c: 15000, zz: 5 });
   check('…with the last run\'s times: decks never timed first, then the longest', timed.join(',') === 'owner:1:y,d,a,owner:1:x,b,c', timed);
   check('…every deck still there, once, whatever the times say', L.longestFirst(['b', 'a', 'c'], () => 0, { a: -1, b: 'x', c: null }).join(',') === 'b,a,c');
+}
+// The decks the lock leaves out (LOCK_SKIP: too slow to check) must not be anyone's sparring opponent either (Will, 11 Dec).
+// The card pass seats the first SPARRING_SEATS house decks by name; each skipped deck must sort well after them
+// (a margin of 5, so a few unreadable decks ahead of it cannot move it into the seats).
+{
+  const fs = require('fs'), path = require('path');
+  const HD = path.join(__dirname, '..', 'engine2', 'fixtures', 'decks');
+  const key = d => String(d.name || (d.commander && (d.commander.name || d.commander)) || '');
+  const names = fs.readdirSync(HD).filter(f => f.endsWith('.json')).map(f => ({ slug: f.replace(/\.json$/, ''), k: key(JSON.parse(fs.readFileSync(path.join(HD, f), 'utf8'))) }));
+  names.sort((a, b) => a.k.localeCompare(b.k));
+  const seats = require('../lib/playtest/card-pass').SPARRING_SEATS;
+  for (const s of L.LOCK_SKIP) { const i = names.findIndex(n => n.slug === s); check(`left out of the lock, never a sparring opponent: ${s}`, i >= seats + 5, { rank: i, seats }); }
 }
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
