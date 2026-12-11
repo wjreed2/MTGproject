@@ -129,12 +129,15 @@ function useGaps(def) {
   const F = require('../engine2/sim/filter');
   let g; try { g = useGame(); } catch (_) { return out; }
   const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
-  const nul0 = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (_) { return false; } };
+  // D15 (DET5, D4d audit: Hellhole Rats): a condition the engine's reader THROWS on is a gap in play too (the card pass and
+  // --catalog passed over it): words:condition 'throws: …'
+  const thrown = new Set();
+  const nul0 = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (e) { thrown.add((cond && cond.text) + ' (' + (e && e.message) + ')'); return false; } };
   // D1c (DET3, D4b: Sceptre of Eternal Glory): the same question on a table with permanents on it (popGame): a condition that
   // reads false on an empty board can be null in play, whatever branch.js isRead says (it matched the words, the engine cannot answer)
   const pnul = (cond, ctx) => { let p; try { p = popGame(); } catch (_) { return false; }
     const po = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
-    try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (_) { return false; } };
+    try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (e) { thrown.add((cond && cond.text) + ' (' + (e && e.message) + ')'); return false; } };
   const nul = (cond, ctx) => nul0(cond, ctx) || pnul(cond, ctx);
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
@@ -188,6 +191,7 @@ function useGaps(def) {
       if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); break; }
     }
   }
+  for (const t of thrown) out.push({ part: 'words:condition', reason: 'throws: ' + t });   // D15
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
@@ -378,6 +382,16 @@ function nullOn(fn) {
   }
   return false;
 }
+/** D15: the message of an exception fn(game) throws on the empty or the populated table (gaps it records are swallowed), else null. */
+function throwsOn(fn) {
+  for (const mk of [useGame, popGame]) {
+    let g; try { g = mk(); } catch (_) { continue; }
+    const gs = g.table ? g.table.games : [g], saved = gs.map(x => x.skip);
+    for (const x of gs) x.skip = function () {};
+    try { fn(g); } catch (e) { return String((e && e.message) || e).slice(0, 120); } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
+  }
+  return null;
+}
 // D9 (DET3, D4b audit: Nissa, Ascended Animist; Aura Mutation; The Master of Lake-town; Mana Cannons; Sea Gate Colossus):
 // every amount an effect asks filter.quantity at use (its n: variable / count, a cost reduction's count, an X/X token's
 // "where X is …") is asked here, as D1 asks conditions: null (or a gap recorded) on the stand-in tables is null in play, the
@@ -399,12 +413,23 @@ function qtyGaps(def) {
     return F.quantity(g, q, { src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
+  // D15 (DET5, D4d audit: Hellhole Rats "that card's mana value", ctx.discarded an array read as a card): an amount whose
+  // reader THROWS with the ctx records play gives (arrays for discarded / died / removedAll) is a gap the card pass and
+  // --catalog never saw: words:<op> 'throws: …', whatever read/amount.js says of it
+  // (only the records the steps before it in the same ability write, as effects.js does: a discard -> ctx.discarded, ...)
+  const thr = (q, a, e, before) => { const k = 't|' + JSON.stringify(q) + '|' + before.join(','); if (seen.has(k)) return; seen.add(k);
+    const recs = {}; for (const op of before) for (const f of (WAY_RECS[op] || [])) if (f !== 'sacrificed') recs[f] = [];
+    const m = throwsOn(g => { const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+      return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, recs), null); });
+    if (m) out.push({ part: 'words:' + e.op, reason: 'throws: ' + e.op + ' amount ' + (q.formula || (q.of && q.of.text) || q.kind) + ' (' + m + ')' }); };
   for (const a of def.abilities) {
     if (!a || a.kind === 'replacement') continue;
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
       const q = (e.rd && e.rd.n) || e.n;
       let rda = null; if (q && typeof q === 'object' && Q_KINDS.has(q.kind)) try { rda = RAM.read(q); } catch (_) { rda = null; }
+      if (q && typeof q === 'object' && Q_KINDS.has(q.kind) && !q.unread) thr(q, a, e, ops.slice());   // D15
+      ops.push(e.op);
       if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
         // a count's filter words that name no subtype (filter.matches records "filter: …" only once an object passes the rest)
         const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
@@ -415,6 +440,7 @@ function qtyGaps(def) {
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+    const ops = [];
     walk(a.effects);
   }
   return out;
