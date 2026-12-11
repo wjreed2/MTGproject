@@ -22,7 +22,8 @@
 //                          `imprint` an imprint (the card is remembered as src.imprinted); `n`; `anyNumber`; `all` ("exile all
 //                          cards from that player's hand", T6: every one of them, not one)
 //            'library'     cards from the top of a library: `whose` 'you' | 'target' | 'that' | 'each_player' |
-//                          'each_opponent'; the amount is e.n; `untilNonland` "until you/they exile a nonland card", `look`
+//                          'each_opponent'; the amount is e.n; `untilNonland` "until you/they exile a nonland card", `untilMv`
+//                          (T6) "until that player has exiled cards with total mana value N or greater", `look`
 //                          K with `pick` 1 ("look at the top K, exile one of them": the rest to the bottom)
 //            'self_spell'  this instant or sorcery, from the stack, as it resolves ("Exile Mizzix's Mastery.")
 //            'spell'       target spell(s) on the stack (counter_spell exiles them)
@@ -212,7 +213,9 @@ function classify(e, rd, w, at, def, a) {
       : 'you';
     if (whose === 'that' && /\btarget (?:opponent|player)'?s library\b/.test(at)) whose = 'target';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
-    return set('library', { whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null });
+    // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
+    const um = /\buntil that player has exiled cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
+    return set('library', Object.assign({ whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
   }
 
   // a hand

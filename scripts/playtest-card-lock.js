@@ -540,7 +540,7 @@ const Q_OPS = new Set(['draw', 'discard', 'mill', 'create_token', 'put_counter',
 const RAM = require('../engine2/sim/read/amount');
 // the part reader's own amount fields (its handler counts these itself, before or instead of filter.quantity)
 const Q_FORMS = new Set(['hand', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount']);   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
-const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX'];
+const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv'];   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter)
 const Q_OP_FORMS = { exile: new Set(['library']) };   // exile counts with filter.quantity only from the top of a library
 function qtyGaps(def) {
   const out = [];

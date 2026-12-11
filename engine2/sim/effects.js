@@ -6348,7 +6348,7 @@ function exileBy(g, e, ctx, rd) {
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);
       }
-      const n = rd.untilNonland ? 99 : F.quantity(g, e.n, ctx, 1);
+      const n = rd.untilNonland ? 99 : rd.untilMv ? 999 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
       ctx.last = [];
       for (const h of ps) {
@@ -6363,11 +6363,14 @@ function exileBy(g, e, ctx, rd) {
           const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
           continue;
         }
+        let mvSum = 0;
         for (let i = 0; i < n; i++) {
           const c = lib[0]; if (!c) break;
+          mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
           else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }
           if (rd.untilNonland && !c.def.isLand) break;
+          if (rd.untilMv && mvSum >= rd.untilMv) break;
         }
       }
       if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => (rd.faceDown ? 'a card face down' : o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : ''))).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);

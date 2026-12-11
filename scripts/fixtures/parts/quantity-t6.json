@@ -3867,6 +3867,88 @@
      }
     }
    ]
+  },
+  {
+   "card": "Tasha's Hideous Laughter",
+   "variation": "'until that player has exiled cards with total mana value 20 or greater': one opponent's top Colossal Dreadmaw, Craw Wurm, Hill Giant, Forest, Sengir Vampire (6+6+4+0+5 = 21): five exiled; the other's Craw Wurm, Colossal Dreadmaw, Sengir Vampire, Hill Giant (21): four; WHO: your library untouched",
+   "text": "Each opponent exiles cards from the top of their library until that player has exiled cards with total mana value 20 or greater.",
+   "seats": 3,
+   "steps": [
+    {
+     "top": [
+      "op:Colossal Dreadmaw",
+      "op:Craw Wurm",
+      "op:Hill Giant",
+      "op:Forest",
+      "op:Sengir Vampire"
+     ]
+    },
+    {
+     "top": [
+      "op2:Craw Wurm",
+      "op2:Colossal Dreadmaw",
+      "op2:Sengir Vampire",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "mark": [
+      "op:library",
+      "op:exile",
+      "op2:library",
+      "op2:exile",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Tasha's Hideous Laughter"
+    },
+    {
+     "count": {
+      "op:library": "-5",
+      "op:exile": "+5",
+      "op2:library": "-4",
+      "op2:exile": "+4",
+      "me:graveyard": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tasha's Hideous Laughter",
+   "variation": "it stops once 20 is reached: Colossal Dreadmaw, Craw Wurm, Sengir Vampire, Lightning Bolt, Divination (6+6+5+1+3 = 21) then Hill Giant stays",
+   "text": "",
+   "seats": 2,
+   "steps": [
+    {
+     "top": [
+      "op:Colossal Dreadmaw",
+      "op:Craw Wurm",
+      "op:Sengir Vampire",
+      "op:Lightning Bolt",
+      "op:Divination",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "mark": [
+      "op:library"
+     ]
+    },
+    {
+     "cast": "me:Tasha's Hideous Laughter"
+    },
+    {
+     "count": {
+      "op:library": "-5"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library"
+     }
+    }
+   ]
   }
  ]
 }
