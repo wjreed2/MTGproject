@@ -22,9 +22,6 @@
      "the deck check never saw this work: You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
      "the engine can't yet do: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down."
     ],
-    "Norn's Decree": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter."
-    ],
     "Phyrexian Swarmlord": [
      "the deck check never saw this work: At the beginning of your upkeep, create a 1/1 green Phyrexian Insect creature token with infect for each poison counter your opponents have."
     ],
@@ -318,10 +315,6 @@
     "Valor's Flagship": [
      "the deck check never saw this work: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\"",
      "the engine can't yet do: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""
-    ],
-    "Weatherlight": [
-     "the deck check never saw this work: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library.",
-     "the engine can't yet do: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library."
     ]
    }
   },
@@ -885,7 +878,7 @@
     ],
     "Koma, Cosmos Serpent": [
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
-     "the engine can't yet do: Sacrifice another Serpent: Choose one —"
+     "the engine can't yet do: Its activated abilities can't be activated this turn."
     ],
     "Release to the Wind": [
      "the deck check never saw this work: For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
@@ -1030,7 +1023,6 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls deal combat damage to one or more of your opponents, you and the controller of those creatures each draw a card.",
      "the engine can't yet do: Then goad all suspected creatures.",
      "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
     ],
@@ -1092,8 +1084,7 @@
      "the engine can't yet do: When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control."
     ],
     "Ghostly Keybearer": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control."
+     "the deck check never saw this work: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control."
     ],
     "Glassworks // Shattered Yard": [
      "the deck check never saw this work: At the beginning of your end step, this Room deals 1 damage to each opponent."
@@ -1158,7 +1149,8 @@
      "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn.",
      "the deck check never saw this work: If it's the second time, each opponent discards a card.",
      "the deck check never saw this work: If it's the third time, put a creature card from a graveyard onto the battlefield under your control.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn."
+     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn.",
+     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, surveil 2 if this is the first time this ability has resolved this turn. If it's the second time, each opponent discards a card. If it's the third time, put a creature card from a graveyard onto the battlefield under your control."
     ],
     "Walk-In Closet // Forgotten Cellar": [
      "the deck check never saw this work: When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead."
@@ -1300,6 +1292,7 @@
      "the engine can't yet do: 0: Roll a six-sided die.",
      "the engine can't yet do: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
      "the engine can't yet do: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
+     "the engine can't yet do: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
      "the engine can't yet do: They gain haste until end of turn."
     ],
     "Contraband Livestock": [
@@ -1333,6 +1326,7 @@
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
     ],
     "Lightfoot Rogue": [
+     "the deck check never saw this work: 1—9 | This creature gains deathtouch until end of turn.",
      "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
      "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
@@ -1413,7 +1407,6 @@
      "the deck check never saw this work: 20 | X is three.",
      "the deck check never saw this work: {4}, {T}: Roll a d20.",
      "the engine can't yet do: 10—19 | X is two.",
-     "the engine can't yet do: 1—9 | X is one.",
      "the engine can't yet do: 20 | X is three."
     ],
     "Wyll, Blade of Frontiers": [
@@ -1534,8 +1527,7 @@
      "the engine can't yet do: Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Hex Magic": [
      "the deck check never saw this work: Exile all the cards from your hand, then draw that many cards.",
@@ -1572,7 +1564,8 @@
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
     ],
     "Theater of Horrors": [
-     "the engine can't yet do: During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment."
+     "the engine can't yet do: During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment.",
+     "the engine can't yet do: {3}{R}: This enchantment deals 1 damage to target opponent or planeswalker."
     ],
     "Wild-Magic Sorcerer": [
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."
@@ -1614,7 +1607,8 @@
      "the engine can't yet do: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control."
     ],
     "Historian's Boon": [
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
+     "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
@@ -1805,8 +1799,7 @@
      "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
     ],
     "Barad-dûr": [
-     "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X.",
-     "the engine can't yet do: Activate only if a creature died this turn."
+     "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X."
     ],
     "Call of the Ring": [
      "the deck check never saw this work: Whenever you choose a creature as your Ring-bearer, you may pay 2 life.",
@@ -1859,8 +1852,7 @@
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield.",
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
      "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the engine can't yet do: Whenever a commander an opponent controls dies, the Ring tempts you."
+     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you."
     ],
     "Sauron, the Necromancer": [
      "the deck check never saw this work: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer.",
@@ -2019,7 +2011,8 @@
      "the deck check never saw this work: {U}, {T}: Move one or more counters from Goldberry onto another target permanent you control."
     ],
     "Historian's Boon": [
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
+     "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
     "In the Darkness Bind Them": [
      "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn.",
@@ -2036,7 +2029,8 @@
      "the deck check never saw this work: III — Gain control of target permanent an opponent controls."
     ],
     "Narci, Fable Singer": [
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value.",
+     "the engine can't yet do: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
     ],
     "O'aka, Traveling Merchant": [
      "the deck check never saw this work: {T}, Remove a counter from a nonland permanent you control: Draw a card.",
@@ -2114,7 +2108,8 @@
     ],
     "Tom Bombadil": [
      "the deck check never saw this work: As long as there are four or more lore counters among Sagas you control, Tom Bombadil has hexproof and indestructible.",
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card.",
+     "the engine can't yet do: Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card."
     ],
     "War of the Last Alliance": [
      "the deck check never saw this work: The Ring tempts you."
@@ -2258,7 +2253,6 @@
     ],
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
-     "the engine can't yet do: Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game. Exile Finale of Revelation.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
     ],
     "Simian Spirit Guide": [
@@ -2373,9 +2367,7 @@
      "the deck check never saw this work: Whenever this creature becomes untapped, you may pay {2}."
     ],
     "Kaito, Cunning Infiltrator": [
-     "the deck check never saw this work: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito.",
      "the deck check never saw this work: −9: You get an emblem with \"Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.\"",
-     "the engine can't yet do: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito.",
      "the engine can't yet do: −9: You get an emblem with \"Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.\""
     ],
     "Ominous Seas": [
@@ -2441,7 +2433,10 @@
      "the engine can't yet do: Whenever this creature deals combat damage to a player or planeswalker, copy the next loyalty ability you activate this turn when you activate it."
     ],
     "Leori, Sparktouched Hunter": [
+     "the deck check never saw this work: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
      "the deck check never saw this work: Whenever Leori deals combat damage to a player, choose a planeswalker type.",
+     "the deck check never saw this work: You may choose new targets for the copies.",
+     "the engine can't yet do: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
      "the engine can't yet do: Whenever Leori deals combat damage to a player, choose a planeswalker type."
     ],
     "Mila, Crafty Companion": [
@@ -2683,7 +2678,10 @@
      "the engine can't yet do: If you're the monarch, instead each opponent loses 6 life unless they discard two cards."
     ],
     "Court of Cunning": [
-     "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
+     "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards.",
+     "the deck check never saw this work: If you're the monarch, each of those players mills ten cards instead.",
+     "the engine can't yet do: If you're the monarch, each of those players mills ten cards instead.",
+     "the engine can't yet do: When this enchantment enters, you become the monarch. At the beginning of your upkeep, any number of target players each mill two cards. If you're the monarch, each of those players mills ten cards instead."
     ],
     "Court of Ire": [
      "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
@@ -2746,7 +2744,10 @@
    "hash": "cee83656eded8df1ba70a8852aa4e76eb19cc7e6",
    "problems": {
     "Court of Cunning": [
-     "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
+     "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards.",
+     "the deck check never saw this work: If you're the monarch, each of those players mills ten cards instead.",
+     "the engine can't yet do: If you're the monarch, each of those players mills ten cards instead.",
+     "the engine can't yet do: When this enchantment enters, you become the monarch. At the beginning of your upkeep, any number of target players each mill two cards. If you're the monarch, each of those players mills ten cards instead."
     ],
     "Duskmantle Guildmage": [
      "the deck check never saw this work: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life.",
@@ -2757,8 +2758,7 @@
     ],
     "Mind Funeral": [
      "the deck check never saw this work: That player puts all cards revealed this way into their graveyard.",
-     "the engine can't yet do: Target opponent reveals cards from the top of their library until four land cards are revealed.",
-     "the engine can't yet do: That player puts all cards revealed this way into their graveyard."
+     "the engine can't yet do: Target opponent reveals cards from the top of their library until four land cards are revealed."
     ],
     "Mind Grind": [
      "the deck check never saw this work: Each opponent reveals cards from the top of their library until they reveal X land cards, then puts all cards revealed this way into their graveyard.",
@@ -2818,6 +2818,7 @@
      "the deck check never saw this work: Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target."
     ],
     "Geth, Lord of the Vault": [
+     "the deck check never saw this work: Then that player mills X cards.",
      "the deck check never saw this work: {X}{B}: Put target artifact or creature card with mana value X from an opponent's graveyard onto the battlefield under your control tapped."
     ],
     "Grave Scrabbler": [
@@ -3405,7 +3406,8 @@
     ],
     "Kaust, Eyes of the Glade": [
      "the deck check never saw this work: Whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card.",
-     "the deck check never saw this work: {T}: Turn target face-down attacking creature you control face up."
+     "the deck check never saw this work: {T}: Turn target face-down attacking creature you control face up.",
+     "the engine can't yet do: Whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card."
     ],
     "Master of Pearls": [
      "the deck check never saw this work: When this creature is turned face up, creatures you control get +2/+2 until end of turn."
@@ -3526,14 +3528,6 @@
     ],
     "Swift Reconfiguration": [
      "the engine can't yet do: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
-    ],
-    "Thopter Spy Network": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card.",
-     "the engine can't yet do: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card."
-    ],
-    "Weatherlight": [
-     "the deck check never saw this work: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library.",
-     "the engine can't yet do: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library."
     ]
    }
   },
@@ -3581,8 +3575,7 @@
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Harper Recruiter": [
      "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand.",
@@ -3613,14 +3606,14 @@
     "Seasoned Dungeoneer": [
      "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
      "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
+     "the engine can't yet do: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
      "the engine can't yet do: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn."
     ],
     "Solemn Doomguide": [
      "the engine can't yet do: Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}."
     ],
     "Solemn Recruit": [
-     "the deck check never saw this work: Revolt — At the beginning of your end step, if a permanent left the battlefield under your control this turn, put a +1/+1 counter on this creature.",
-     "the engine can't yet do: Revolt — At the beginning of your end step, if a permanent left the battlefield under your control this turn, put a +1/+1 counter on this creature."
+     "the deck check never saw this work: Revolt — At the beginning of your end step, if a permanent left the battlefield under your control this turn, put a +1/+1 counter on this creature."
     ],
     "Thwart the Grave": [
      "the engine can't yet do: This spell costs {1} less to cast for each creature in your party."
@@ -3686,7 +3679,8 @@
     "Immortal Obligation": [
      "the deck check never saw this work: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
      "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it.",
-     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control."
+     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
+     "the engine can't yet do: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
     ],
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
@@ -3712,7 +3706,6 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls deal combat damage to one or more of your opponents, you and the controller of those creatures each draw a card.",
      "the engine can't yet do: Then goad all suspected creatures.",
      "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
     ],
@@ -3885,10 +3878,6 @@
      "the deck check never saw this work: At the beginning of your upkeep, if you control no Thopters other than this creature, return this creature to its owner's hand and create five 1/1 colorless Thopter artifact creature tokens with flying.",
      "the engine can't yet do: At the beginning of your upkeep, if you control no Thopters other than this creature, return this creature to its owner's hand and create five 1/1 colorless Thopter artifact creature tokens with flying."
     ],
-    "Thopter Spy Network": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card.",
-     "the engine can't yet do: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card."
-    ],
     "Varchild, Betrayer of Kjeldor": [
      "the deck check never saw this work: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.",
      "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors.",
@@ -3937,9 +3926,7 @@
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
     ],
     "Midnight Pathlighter": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, venture into the dungeon.",
-     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures.",
-     "the engine can't yet do: Whenever one or more creatures you control deal combat damage to a player, venture into the dungeon."
+     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures."
     ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
@@ -4204,6 +4191,7 @@
      "the deck check never saw this work: Exile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent."
     ],
     "Locke, Treasure Hunter": [
+     "the deck check never saw this work: If a land card was milled this way, create a Treasure token.",
      "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card.",
      "the engine can't yet do: Until end of turn, you may cast a spell from among those cards."
     ],
@@ -4343,7 +4331,8 @@
      "the engine can't yet do: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
     "Old Stickfingers": [
-     "the deck check never saw this work: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order."
+     "the deck check never saw this work: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order.",
+     "the engine can't yet do: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order."
     ],
     "Polluted Cistern // Dim Oubliette": [
      "the deck check never saw this work: When you unlock this door, mill three cards, then return a creature card from your graveyard to the battlefield.",
@@ -4362,8 +4351,11 @@
      "the engine can't yet do: When Rendmaw enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black Bird creature token with flying."
     ],
     "Ursine Monstrosity": [
+     "the deck check never saw this work: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
      "the deck check never saw this work: This creature attacks that player this combat if able.",
-     "the engine can't yet do: This creature attacks that player this combat if able."
+     "the engine can't yet do: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
+     "the engine can't yet do: This creature attacks that player this combat if able.",
+     "the engine can't yet do: Trample At the beginning of combat on your turn, mill a card and choose an opponent at random. This creature attacks that player this combat if able. Until end of turn, this creature gains indestructible and gets +1/+1 for each card type among cards in your graveyard."
     ],
     "Whip of Erebos": [
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
@@ -4382,10 +4374,6 @@
     ],
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
-    ],
-    "Dune Chanter": [
-     "the deck check never saw this work: {T}: Mill two cards.",
-     "the engine can't yet do: You gain 1 life for each land card milled this way."
     ],
     "Genesis Hydra": [
      "the deck check never saw this work: Then shuffle the rest into your library.",
@@ -4445,15 +4433,12 @@
      "the deck check never saw this work: If you win, Lash Out deals 3 damage to that creature's controller."
     ],
     "Murmurs from Beyond": [
-     "the deck check never saw this work: Put that card into your graveyard and the rest into your hand.",
-     "the engine can't yet do: Reveal the top three cards of your library. An opponent chooses one of them. Put that card into your graveyard and the rest into your hand."
+     "the deck check never saw this work: An opponent chooses one of them.",
+     "the engine can't yet do: An opponent chooses one of them."
     ],
     "Pollen Lullaby": [
      "the deck check never saw this work: If you win, creatures that player controls don't untap during the player's next untap step.",
      "the deck check never saw this work: Prevent all combat damage that would be dealt this turn. Clash with an opponent. If you win, creatures that player controls don't untap during the player's next untap step."
-    ],
-    "Prison Term": [
-     "the engine can't yet do: Enchanted creature can't attack or block, and its activated abilities can't be activated."
     ],
     "Reins of Power": [
      "the deck check never saw this work: Untap all creatures you control and all creatures target opponent controls.",
@@ -4706,7 +4691,8 @@
      "the engine can't yet do: Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token."
     ],
     "Kediss, Emberclaw Familiar": [
-     "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent."
+     "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent.",
+     "the engine can't yet do: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent."
     ],
     "Laelia, the Blade Reforged": [
      "the deck check never saw this work: Whenever Laelia attacks, exile the top card of your library.",
@@ -4751,10 +4737,6 @@
     ],
     "Dauthi Voidwalker": [
      "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
-    ],
-    "Deadlock Trap": [
-     "the deck check never saw this work: {T}, Pay {E}: Tap target creature or planeswalker.",
-     "the engine can't yet do: {T}, Pay {E}: Tap target creature or planeswalker."
     ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
@@ -4834,13 +4816,11 @@
     ],
     "Prize Pig": [
      "the deck check never saw this work: Then if there are three or more ribbon counters on this creature, remove those counters and untap it.",
-     "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature."
+     "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature.",
+     "the engine can't yet do: Then if there are three or more ribbon counters on this creature, remove those counters and untap it."
     ],
     "Sam, Loyal Attendant": [
      "the engine can't yet do: Partner with Frodo, Adventurous Hobbit (When this creature enters, target player may put Frodo into their hand from their library, then shuffle.) At the beginning of combat on your turn, create a Food token. Activated abilities of Foods you control cost {1} less to activate."
-    ],
-    "Samwise Gamgee": [
-     "the deck check never saw this work: Sacrifice three Foods: Return target historic card from your graveyard to your hand."
     ],
     "Sentinel of Lost Lore": [
      "the deck check never saw this work: • Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.",
@@ -4849,9 +4829,6 @@
     ],
     "Syr Ginger, the Meal Ender": [
      "the deck check never saw this work: Syr Ginger has trample, hexproof, and haste as long as an opponent controls a planeswalker."
-    ],
-    "The Gaffer": [
-     "the deck check never saw this work: At the beginning of each end step, if you gained 3 or more life this turn, draw a card."
     ],
     "The Ring Goes South": [
      "the deck check never saw this work: Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order.",
@@ -4883,9 +4860,7 @@
      "the engine can't yet do: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land."
     ],
     "Duel for Dominance": [
-     "the deck check never saw this work: Coven — Choose target creature you control and target creature you don't control.",
      "the deck check never saw this work: Then the chosen creatures fight each other.",
-     "the engine can't yet do: If you control three or more creatures with different powers, put a +1/+1 counter on the chosen creature you control.",
      "the engine can't yet do: Then the chosen creatures fight each other."
     ],
     "Endless Swarm": [
@@ -4973,8 +4948,7 @@
      "the engine can't yet do: You may choose new targets for it."
     ],
     "Ink-Eyes, Servant of Oni": [
-     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control.",
-     "the engine can't yet do: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
+     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
     ],
     "Kaito, Bane of Nightmares": [
      "the deck check never saw this work: +1: You get an emblem with \"Ninjas you control get +1/+1.\"",
@@ -4994,8 +4968,7 @@
      "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order."
     ],
     "Sea Gate Restoration": [
-     "the deck check never saw this work: Draw cards equal to the number of cards in your hand plus one.",
-     "the engine can't yet do: Draw cards equal to the number of cards in your hand plus one. You have no maximum hand size for the rest of the game. As this land enters, you may pay 3 life. If you don't, it enters tapped. {T}: Add {U}."
+     "the deck check never saw this work: Draw cards equal to the number of cards in your hand plus one."
     ],
     "Skullsnatcher": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."

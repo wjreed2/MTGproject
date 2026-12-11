@@ -67,7 +67,10 @@ function interpretText(text) {
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
-  eat(/\bdealing combat damage to a player\b/g, null);   // Wand of Orcus: the subject of a deal_combat_damage trigger restating its event
+  eat(/\bdealing combat damage to a player\b/g, null);
+  // P30 Witch-king of Angmar: "a creature of their choice that dealt combat damage to you this turn" (you: the source's controller;
+  // Game#noteDealt keeps the players each source hit in combat this turn)
+  eat(/\b(?:of their choice )?that dealt combat damage to you this turn\b/g, (g, o, src) => { const k = g.table ? g.table.turnId() : g.turnKey, me = src && (src.home || g); return !!(o.cdmgTo && o.cdmgTo.key === k && me && o.cdmgTo.to.has(me)); });   // Wand of Orcus: the subject of a deal_combat_damage trigger restating its event
   eat(/\b(?:from )?among the cards milled this way\b/g, null);
   eat(/\bput into a graveyard this way\b/g, null);
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
@@ -433,6 +436,7 @@ function controlClause(g, clause, src) {
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     if ((m = / with different names$/.exec(t))) { distinct = true; t = t.slice(0, m.index); }
+    else if ((m = / with different powers$/.exec(t))) { distinct = 'power'; t = t.slice(0, m.index); }   // P53 coven: creatures whose powers differ
     if ((m = / with power (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] }; t = t.slice(0, m.index); }
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
@@ -462,7 +466,7 @@ function controlClause(g, clause, src) {
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o).power, pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
-    const count = distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
+    const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
   }
   return true;
@@ -695,6 +699,10 @@ function quantity0(g, n, ctx, dflt) {
   // P18: "For each opponent who can't, you draw a card" (Refurbished Familiar, Aclazotz): the opponents the discard before it found
   // with no card (ctx.couldntDiscardWho)
   if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
+  // P46: "1 life for each land card milled this way" (Dune Chanter): what the mill before it really took (ctx.milled)
+  { const mw = ctx && ctx.milled && /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim());
+    const RDI = mw && require('./read/discard'), fk = mw && mw[2] ? RDI.cardKind(mw[2]) : null;
+    if (mw && (!mw[2] || fk)) { const per = mw[1] ? (WORD_NUM[mw[1]] || +mw[1]) : 1; return Number.isFinite(per) ? per * ctx.milled.filter(o => !fk || RDI.fits(o, fk)).length : null; } }
   // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
   // (Occult Epiphany): what the discard before it really discarded (ctx.discarded)
   { const dw = ctx && ctx.discarded && (/^for each card type among (?:([a-z ,-]+?) )?cards discarded this way$/.exec(f.trim()) || /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? discarded this way$/.exec(f.trim()));
@@ -981,6 +989,7 @@ function evalRd(g, rd, ctx, src) {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
         case 'died': return diedAll(g) >= rd.n;               // any player's creatures
+        case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'gained': return (g.lifeGainTurn || 0) >= rd.n;
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
@@ -1020,6 +1029,11 @@ function evalRd(g, rd, ctx, src) {
       if (!ctx) return undefined;
       if (!ctx.coin) flipCoins(g, ctx, src);      // one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
       return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
+    }
+    case 'milled': {      // P46: the cards the mill just before took (effects.js millOp ctx.milled)
+      if (!(ctx && ctx.milled)) return undefined;
+      const RDI = require('./read/discard'), fk = RDI.cardKind(rd.kind);
+      return !!fk && ctx.milled.some(o => RDI.fits(o, fk));
     }
     case 'discarded': {
       if (!(ctx && ctx.discarded)) return undefined;

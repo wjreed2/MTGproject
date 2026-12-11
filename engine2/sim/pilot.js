@@ -1130,7 +1130,11 @@ function makePilot(options) {
         // A permanent that cashes itself in for tokens (Crowded Crypt: a 2/2 for each corpse counter): when it makes at least two
         // (none at all with no counters: F.quantity reads the count as the ability would resolve).
         const tokenSac = selfSac && effs.length && effs.every(e => e.op === 'create_token') && effs.reduce((n, e) => n + (F.quantity(g, e.n, { src: obj }, 1) || 0), 0) >= 2;
-        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac) continue;
+        // P49: a Clue or Food token (111.10b/f) is made to be cashed in: a Clue with the mana spare after the main play (second main
+        // phase), a Food when the life is wanted (20 or less). A Treasure is mana (Game#sources), not an ability here.
+        const cashTok = obj.isToken && c.sacrifice && c.sacrifice.or_self && g.phase === 'main2'
+          && (F.hasSub(g, obj, 'clue') || (F.hasSub(g, obj, 'food') && g.you.life <= 20));
+        if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok) continue;
         // Not when drawing or milling yourself would run the library out.
         if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
@@ -1830,6 +1834,19 @@ function makePilot(options) {
         if (sum < g.crewOf(v)) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
         if (gain > lost) g.crew(v, crew);
+      }
+    },
+    /** End of the first main phase: saddle a Mount that will attack when it has a "while saddled" ability, tapping only
+     *  creatures that could not attack anyway (summoning sick, defender, …). */
+    saddle(g) {
+      if (!g.saddle) return;
+      for (const m of g.bf.filter(o => g.saddleOf(o) && !o.tapped && canAttack(g, o) && !g.isSaddled(o))) {
+        const wants = m.def.triggers.some(r => /\bwhile saddled\b|\bif it'?s saddled\b/i.test(String(r.a.text || ''))) || (m.def.statics || []).some(r => /\bsaddled\b/i.test(String((r.a && r.a.text) || '')));
+        if (!wants) continue;
+        const idle = g.bf.filter(o => o !== m && g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.crewPower(b) - g.crewPower(a));
+        const riders = []; let sum = 0;
+        for (const o of idle) { if (sum >= g.saddleOf(m)) break; const p = g.crewPower(o); if (!p) continue; riders.push(o); sum += p; }
+        if (sum >= g.saddleOf(m)) g.saddle(m, riders);
       }
     },
     chooseUntap(g, cands, n) {
@@ -2766,6 +2783,7 @@ function makePilot(options) {
      * smallest hand; "any number" or "up to": only itself. */
     chooseTargetPlayers(g, legal, min, max, ctx, e) {
       const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
+      if (e && e.op === 'mill') return opps.slice(0, max);   // P46: "any number of target players each mill …": the opponents
       const out = self.slice(0, Math.min(1, max));
       for (const p of opps) if (out.length < min) out.push(p);
       return out.slice(0, max);

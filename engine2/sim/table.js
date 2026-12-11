@@ -436,12 +436,40 @@ class Table {
    * Grand Abolisher's "…or activate abilities of artifacts, creatures, or enchantments" during its controller's turn. Mana
    * abilities are activated abilities too (605.1a).
    */
-  cantActivateWhy(g, obj) {
+  cantActivateWhy(g, obj, a) {
+    { const w = this.actBanWhy(g, obj, a); if (w) return w; }
     const ls = this.locksOn(g); if (!ls.length || !obj || !obj.def) return null;
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
       if (l.kind === 'no_activate' && l.types.some(is)) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'silence' && l.acts && this.active === s && s !== g && l.acts.some(is)) return `${o.def.name}: you can't activate abilities of ${l.acts.map(t => t + 's').join(', ')} during ${s.name}'s turn`;
+    }
+    return null;
+  }
+  /**
+   * P54b: "its activated abilities can't be activated" on this permanent (an Aura on it: Arrest, Pacifism-likes; a resolved
+   * effect: detain, Deadlock Trap, Dovin Baan): the pseudo-keywords no_activate / no_activate_nonmana (read/restriction.js
+   * actBanKw). `a` the ability (none: a mana ability, Game#sources). The reason names the card that says so.
+   */
+  actBanWhy(g, obj, a) {
+    if (!obj || !obj.def || obj.zone !== 'battlefield') return null;
+    const h = obj.home || g, kw = h.chars(obj).keywords;
+    const all = kw.has('no_activate'), nm = kw.has('no_activate_nonmana');
+    if (!all && !(nm && a && !require('./cards').isManaAbility(a))) return null;
+    const want = all ? 'no_activate' : 'no_activate_nonmana';
+    let src = (obj.mods || []).find(m => m.kw === want && m.src);
+    src = src ? src.src : null;
+    if (!src) for (const s of this.games) for (const o of s.bf) if (o.attachedTo === obj && RS.actBanOf(o.def) === want) src = o.def.name;
+    return `${src || 'an effect'}: ${obj.def.name}'s activated abilities can't be activated${all ? '' : " unless they're mana abilities"}`;
+  }
+  /**
+   * P54b: a rule that makes a cost unpayable (118.12a-like; 101.2 "can't" wins): `what` 'life' | 'sac' (sacrificing a creature),
+   * `mana` true for a mana ability. The plain reason with the card's words, or null.
+   */
+  costBanWhy(g, what, mana) {
+    for (const { l, o } of this.locksOn(g)) {
+      if (l.kind !== 'no_pay' || (mana && l.nonmana) || !(what === 'life' ? l.life : l.sac)) continue;
+      return `${o.def.name}: players can't ${what === 'life' ? 'pay life' : 'sacrifice creatures'} to cast spells or activate abilities${l.nonmana ? " that aren't mana abilities" : ''}`;
     }
     return null;
   }

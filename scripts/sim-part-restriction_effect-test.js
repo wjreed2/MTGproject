@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+'use strict';
+// Part test P54b: effect-level restrictions (read/restriction.js read(): e.rd). restriction:cant_activate ("its activated
+// abilities can't be activated" on an Aura's host, a target, detain: pseudo-keywords no_activate / no_activate_nonmana, read
+// by Table#actBanWhy) and the cost ban "Players can't pay life [or sacrifice creatures] to cast spells or activate abilities"
+// (lock no_pay, Table#costBanWhy). Each row: the AI (activatable / castable) and the person's seat (legal.js whyNotAbility /
+// whyNotCast, refused with the card's own words); "this turn" / "until your next turn" ending at the right time; 101.2;
+// players / your opponents / you at a four-player table.
+// Table: scripts/fixtures/parts/restriction_effect.json; cards: scripts/fixtures/parts/restriction_effect-cards.json (no DB).
+
+const sim = require('../engine2/sim');
+const { Table } = require('../engine2/sim/table');
+const L = require('../engine2/live/legal');
+const fx = require('./fixtures/parts/restriction_effect-cards.json').cards;
+const table = require('./fixtures/parts/restriction_effect.json');
+
+let passed = 0, failed = 0;
+function check(label, cond, detail) {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
+}
+const row = name => { const c = fx.find(x => x.name === name || x.name.split(' // ')[0] === name); if (!c) throw new Error('no fixture row: ' + name); return c; };
+const BASICS = ['Forest', 'Plains', 'Island', 'Swamp', 'Mountain'];
+const deckOf = names => ({ name: 'T', commander: 'Grizzly Bears', cards: [...new Set(['Grizzly Bears', ...names, ...BASICS])].map(n => Object.assign({}, row(n), { qty: BASICS.includes(n) ? 8 : 4 })) });
+const same = (o, n) => o.def.name === n || o.def.name.split(' // ')[0] === n;
+
+function scene(names, seats) {
+  const t = new Table([0, 1, 2, 3].slice(0, seats || 2).map(i => ({ deck: sim.loadDeck(deckOf(names)), name: 's' + i, pilot: sim.makePilot({ interaction: 'fire' }) })), { rng: sim.mulberry32(7), trace: true });
+  for (const x of t.games) { x.turn = 5; x.turnSeq = 5; x.turnKey = 'y5'; x.phase = 'main1'; x.you.drawnThisTurn = 1; }
+  t.active = t.games[0];
+  return t;
+}
+const put = (G, name) => {
+  const ob = ['library', 'hand', 'graveyard'].map(z => G.you[z].find(x => same(x, name))).find(Boolean);
+  if (!ob) throw new Error('not in deck: ' + name);
+  G.move(ob, 'battlefield'); G.flush(); ob.sick = false; ob.tapped = false; G.dirty(); return ob;
+};
+const inHand = (G, name) => { const o = ['library', 'hand'].map(z => G.you[z].find(x => same(x, name))).find(Boolean); if (o.zone !== 'hand') { G.move(o, 'hand'); G.flush(); } return o; };
+const lands = (G, n, land) => { for (let i = 0; i < n; i++) { const o = G.you.library.find(x => x.def.name === land); G.move(o, 'battlefield'); G.flush(); o.tapped = false; o.sick = false; } };
+const recOf = (o, r) => r.mana ? o.def.manaAbilities[0] : (o.def.activated || [])[r.ab || 0];
+// The ability can (not) be activated: the AI's activatable, and the person's whyNotAbility (mana abilities: Game#sources).
+function canAct(tag, G, o, r, ok) {
+  if (r.mana) {
+    const has = G.sources().some(s => s.obj === o);
+    check(`${tag}mana ability ${ok ? 'can' : "can't"} be activated`, has === ok);
+    return;
+  }
+  const rec = recOf(o, r), info = G.activatable(o, rec), why = L.whyNotAbility(G, o, rec);
+  check(`${tag}AI: ${ok ? 'can' : "can't"} activate ${o.def.name}`, !!info === ok, why);
+  check(`${tag}person: ${ok ? 'not refused' : 'refused with the card\'s words' + (r.why ? ' "' + r.why + '"' : '')}`, ok ? !why || !/can't activate/.test(why) : !!why && (!r.why || why.includes(r.why)), why);
+}
+
+function runRow(r) {
+  const tag = `[${r.v}] ${r.card}${r.note ? ' (' + r.note + ')' : ''}: `;
+  if (r.how === 'who') {
+    const t = scene([r.card], 4), [g] = t.games; put(g, r.card);
+    const bound = t.games.map((x, i) => t.locked(x, r.kind) ? i : -1).filter(i => i >= 0);
+    check(`${tag}binds seats ${r.bound.join(',')} of four`, JSON.stringify(bound) === JSON.stringify(r.bound), bound);
+    return;
+  }
+  const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
+  if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
+    const v = put(h, r.victim);
+    if (r.how === 'haste') v.sick = true;
+    if (r.how !== 'aura_none') {
+      const au = inHand(g, r.card);
+      g.move(au, 'battlefield', { attachTo: v }); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+      check(`${tag}${r.card} enchants ${r.victim}`, au.zone === 'battlefield' && au.attachedTo === v, au.attachedTo && au.attachedTo.def.name);
+    }
+    if (r.how === 'haste') {
+      t.active = h; h.phase = 'main1';
+      const why = h.cantAttackWhy(v);
+      check(`${tag}a haste creature under the Aura can't attack (can't beats can, 101.2)`, !!why || h.chars(v).keywords.has('cant_attack'), why);
+      return;
+    }
+    canAct(tag, h, v, r, r.ok);
+    return;
+  }
+  if (r.how === 'trap' || r.how === 'dovin' || r.how === 'spell') {
+    const v = put(h, r.victim);
+    if (r.how === 'trap') { const o = put(g, r.card); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 2 }); const rec = o.def.activated[0], info = g.activatable(o, rec); check(`${tag}activatable`, !!info); g.activate(o, rec, info); }
+    else if (r.how === 'dovin') { const o = put(g, r.card); o.counters = Object.assign(o.counters || {}, { loyalty: 5 }); const rec = g.loyaltyOptions(o).find(x => x.loyalty === 1); check(`${tag}+1 can be activated`, !!rec); g.activateLoyalty(o, rec); }
+    else { lands(g, 6, 'Island'); lands(g, 2, 'Plains'); const o = inHand(g, r.card); const info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); }
+    t.settle && t.settle(); if (t.resolveStack) t.resolveStack();
+    canAct(tag, h, v, Object.assign({}, r, { ab: 0 }), false);
+    if (r.noAttack) check(`${tag}detained: can't attack or block`, h.chars(v).keywords.has('cant_attack') && h.chars(v).keywords.has('cant_block'));
+    // durations: "this turn" ends at cleanup; "until your next turn" survives the opponent's turn and ends as the caster's begins
+    v.tapped = false;
+    if (r.ends === 'eot') { t.cleanup(); canAct(tag + 'next turn: ', h, v, Object.assign({}, r, { ab: 0 }), true); }
+    else {
+      t.cleanup(); h.endNextTurnMods();
+      canAct(tag + "during the opponent's turn: ", h, v, Object.assign({}, r, { ab: 0 }), false);
+      g.endNextTurnMods();
+      canAct(tag + "the caster's next turn: ", h, v, Object.assign({}, r, { ab: 0 }), true);
+    }
+    return;
+  }
+  if (r.how === 'cost' || r.how === 'cost_none') {
+    if (r.how === 'cost') put(h, r.card);
+    const v = put(g, r.victim); lands(g, 4, 'Swamp');
+    if (r.victim === 'Carrion Feeder' || r.victim === 'Viscera Seer') put(g, 'Prodigal Sorcerer');
+    canAct(tag, g, v, r, r.ok);
+    return;
+  }
+  if (r.how === 'castsac') {
+    put(h, r.card); put(g, 'Prodigal Sorcerer'); lands(g, 4, 'Swamp');
+    const o = inHand(g, r.victim), info = g.castable(o, 'hand'), why = L.whyNotCast(g, o, 'hand');
+    check(`${tag}AI: can't cast ${r.victim} (its sacrifice can't be paid)`, !info);
+    check(`${tag}person: refused with "${r.why}"`, !!why && why.includes(r.why), why);
+  }
+}
+
+for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

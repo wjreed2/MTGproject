@@ -118,6 +118,8 @@ function readHead(text, def, ev, keyword) {
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!/\battacks?\b|\battacked\b/.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!/\battack/.test(head)) head = ps[0]; }
   head = head.replace(/\.$/, '').replace(/\band\/or\b/g, 'or').trim();
   if ((m = /^(.*) for the first time each turn$/.exec(head))) { rd.first = true; head = m[1]; }
+  // "whenever this creature attacks while saddled" (702.171c, Game#isSaddled): the Mount was saddled this turn
+  if ((m = /^(.*\battacks) while saddled$/.exec(head))) { rd.saddled = true; head = m[1]; }
   if ((m = /^(.*\battacks?) or (enters?|blocks?|dies|becomes the target of a spell)$/.exec(head))) {
     rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
@@ -189,6 +191,7 @@ function read(rec, def) {
     const c = lc(tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
     const h = lc(String(rec.a.text || '').replace(/\s*\([^)]*\)/g, '')).split(/,\s/)[0];
     const hw = new Set(h.split(/[\s,—]+/));
+    if (v.saddled && /^while saddled$/.test(c)) v.condRead = true;   // the data's copy of "while saddled": read here
     if (c && !/^(?:if|as long as|unless|only|during|while)\b/.test(c) && (h.includes(c) || c.split(/\s+/).every(w => hw.has(w) || /^(?:a|an|the|it|this|creature)$/.test(w)))) v.condRead = true;
   }
   Object.defineProperty(tr, RDKEY, { value: { k, v }, enumerable: false, configurable: true, writable: true });
@@ -243,6 +246,7 @@ function fits(g, rd, evt, src, F, event) {
   const once = key => { src.used = src.used || {}; const v = ag.seat + ':' + (ag.combatsBegun || 0); if (src.used[key] === v) return false; src.used[key] = v; return true; };
   if (event === 'attack' || event === 'unblocked') {
     const o = evt.obj; if (!o) return false;
+    if (rd.saddled && !(ag.isSaddled && ag.isSaddled(o))) return false;
     const D = mine ? (evt.opp && evt.opp.game) || defOf(ag, o) : (evt.victim || defOf(ag, o));
     if (rd.self || rd.orAttached) {
       const isSelf = o === src && mine;

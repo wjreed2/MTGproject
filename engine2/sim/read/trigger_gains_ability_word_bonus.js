@@ -1,0 +1,30 @@
+'use strict';
+// P53 trigger:gains_ability_word_bonus. The card data files under this one event every trigger head it had no event for
+// (vocab.js: "ability-word style" triggers): you commit a crime, you expend 4, the Ring tempts you, you roll a die, players
+// finish voting, you discover, you forage, you give a gift, you complete a dungeon, an exhaust ability, a Vehicle becomes
+// crewed, an echo cost is paid, Attractions' "Visit", Eerie's "you fully unlock a Room". The engine never emits the event
+// itself (coverage.js NEVER_EMITTED); a head is heard only through the event it really is (rd.hear, Game aliasOf).
+//
+//   rd = { hear: 'die_roll' }                "whenever you roll a die" (one trigger per die rolled, 706.2)
+//   rd = { unread: '<head>', needs: '<part>' }  every other head: the trigger never fires (Game#audit records the gap) and the
+//                                             lock gives the card words:trigger:gains_ability_word_bonus
+const lc = s => String(s || '').toLowerCase();
+const NEEDS = [
+  [/\bcommits? a crime\b/, 'crime event'], [/\bexpend \d+\b/, 'expend (mana spent this turn)'], [/\bthe ring tempts you\b/, 'the Ring tempts you (with a condition, or from a graveyard)'],
+  [/\broll\b/, 'die results (a value, one or more dice, the Nth die)'], [/\bvoting\b/, 'voting'], [/\bdiscover\b/, 'discover event'], [/\bforage\b/, 'forage event'],
+  [/\bgive a gift\b/, 'gift event'], [/\bcomplete a dungeon\b/, 'dungeon (graveyard trigger)'], [/\bexhaust ability\b/, 'exhaust event'], [/\bbecomes crewed\b/, 'crew event'],
+  [/\becho cost is paid\b/, 'echo paid event'], [/^visit\b/, 'Attractions'], [/\bunlock a room\b/, 'Rooms'], [/\bsecond main phase\b/, 'main phase step trigger'],
+];
+function read(rec) {
+  const a = rec && (rec.a || rec), tr = (a && a.trigger) || {};
+  const t = String(a.text || '').trim();
+  if (tr.rdAwb && tr.rdAwb._k === t) return tr.rdAwb;
+  let rd;
+  const h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
+  if (/^whenever you roll a die,/.test(h)) rd = { hear: 'die_roll' };
+  else { const n = NEEDS.find(([re]) => re.test(h) || re.test(lc(t))); rd = { unread: t.slice(0, 100), needs: n ? n[1] : 'its own event' }; }
+  try { Object.defineProperty(rd, '_k', { value: t, enumerable: false }); tr.rdAwb = rd; } catch (_) { /* frozen */ }
+  return rd;
+}
+function parse(def) { for (const r of (def && def.triggers) || []) if (r.a.trigger && r.a.trigger.event === 'gains_ability_word_bonus') read(r); return def; }
+module.exports = { read, parse };
