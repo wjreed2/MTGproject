@@ -41,6 +41,33 @@ const extra = {
   // P53c: a Room's other door unlocked (Game#unlock: fully unlocked, eerie), tokens a seat controls
   unlock(c, st) { const g = c.G(st.seat || 'me'); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const os = g.unlockOptions(); c.t.active = g; if (!os.length) throw new Error('no door to unlock'); g.unlock(os[0]); g.you.pool.length = 0; c.settle(); c.t.active = c.G('me'); },
   untapNow(c, st) { const { g, o } = c.bfRef(st.card); o.tapped = false; (o.home || g).untappedNow([o]); c.settle(); },   // P53c inspired (P31c trigger_tap)
+  // P53d channel: activate the k-th ability the card has in the hand (Game#handActivatable / activateFromHand); st.pool exact mana
+  handAct(c, st) {
+    const { g, name } = c.split(st.card); const o = g.you.hand.find(x => x.def.name === name || x.def.name.split(' // ')[0] === name);
+    if (!o) throw new Error('not in hand: ' + st.card);
+    c.aimPilot(g, st); c.t.active = g; g.you.pool.length = 0;
+    if (st.pool) g.you.pool.push(...st.pool); else for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG');
+    const rec = o.def.handAbilities[st.k || 0], info = g.handActivatable(o, rec);
+    g.lastHandAct = !!info;
+    if (info) g.activateFromHand(o, rec, info);
+    g.you.pool.length = 0;
+  },
+  handActed(c, st) { const got = !!c.G(st.seat || 'me').lastHandAct; return { ok: got === st.handActed, det: got }; },
+  // P53d imprint: the card is linked to its source (607.2a): exiledWith, Game imprinted or linkedExile
+  linked(c, st) {
+    const out = []; let ok = true;
+    for (const [k, src] of Object.entries(st.linked)) {
+      const s = c.refOf(src); const name = k.split(':').slice(1).join(':');
+      const ex = c.t.games.flatMap(h => h.you.exile).filter(o => o.def.name === name);
+      const hit = ex.find(o => o.exiledWith === s || (s && s.imprinted === o) || (s && (s.linkedExile || []).some(x => x.o === o)));
+      if (!hit) { ok = false; out.push(k + ' not linked to ' + src + ' (' + ex.length + ' in exile)'); }
+    }
+    return { ok, det: out.join('; ') };
+  },
+  // P53d: the start of combat on a seat's turn (lieutenant, formidable) and its second main phase (survival, 505.1a)
+  begin(c, st) { const g = c.G(st.seat || 'me'); c.aimPilot(g, st); c.t.active = g; g.emit('begin_combat'); c.settle(); },
+  main2(c, st) { const g = c.G(st.seat || 'me'); c.aimPilot(g, st); c.t.active = g; g.emit('postcombat_main', { mainNth: 2 }); c.settle(); },
+  anyCounter(c, st) { const o = c.refOf(st.anyCounter); const n = o ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : 0; return { ok: n === 1, det: o && o.counters }; },
   ntok(c, st) { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken).length; return { ok: n === st.ntok, det: n }; },
   eot(c, st) { const g = c.G(st.seat || 'me'); c.t.active = g; g.emit('end_step', { controller: 'you' }); c.settle(); },
   pt(c, st) {
@@ -97,6 +124,15 @@ console.log('reader: the words under each ability word');
     [def('A', 'Corrupted — Unless an opponent has three or more poison counters, this spell costs {2} more.', ['corrupted']), 'corrupted', true],
     [def('A', 'Enrage — Whenever this creature is dealt damage, draw a card.', ['enrage']), 'enrage', false],   // no trigger record: unread
     [def('A', 'Constellation — Whenever an enchantment you control enters, draw a card.', ['constellation'], { triggers: [{ a: { text: 'Constellation — Whenever an enchantment you control enters, draw a card.', trigger: { event: 'dies' } } }] }), 'constellation', false],   // filed under another event
+    // P53d
+    [def('A', 'Channel \u2014 {1}{G}, Discard this card: Draw a card.', ['channel']), 'channel', false],   // no ability from the hand: unread
+    [def('A', 'Imprint \u2014 As this Vehicle enters, exile a creature card from a graveyard.', ['imprint']), 'imprint', false],   // a replacement: unread
+    [def('A', 'Formidable \u2014 {G}: Draw. Activate only if creatures you control have total power 8 or greater.', ['formidable']), 'formidable', true],
+    [def('A', 'Formidable \u2014 If those creatures have total power 8 or greater, draw.', ['formidable']), 'formidable', false],
+    [def('A', 'Lieutenant \u2014 As long as you control your commander, this creature gets +2/+2.', ['lieutenant']), 'lieutenant', true],
+    [def('A', 'Undergrowth \u2014 When this creature enters, you gain 1 life for each creature card in your graveyard.', ['undergrowth']), 'undergrowth', true],
+    [def('A', 'Undergrowth \u2014 When this creature enters, you gain 1 life for each land card in your graveyard.', ['undergrowth']), 'undergrowth', false],
+    [def('A', 'Rally \u2014 Whenever this creature or another Ally you control enters, draw a card.', ['rally']), 'rally', false],   // no trigger record: unread
   ];
   for (const [d, w, want] of cases) { const u = AW.unreadLines(d, w); check(`${w}: "${d.text.slice(0, 80)}" ${want ? 'read' : 'unread'}`, !u === want, u); }
   // revolt and coven: read by the condition reader, not by the WORDS catch-all

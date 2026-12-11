@@ -13,13 +13,18 @@
 const RB = require('./branch');
 const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', 'metalcraft', 'morbid', 'ferocious', 'spell mastery', 'revolt', 'hellbent', 'coven', 'constellation', 'magecraft', 'enrage', 'corrupted', 'battalion', 'alliance',
   // P53c
-  'converge', 'strive', 'adamant', 'descend', 'eerie', 'void', 'inspired'];
+  'converge', 'strive', 'adamant', 'descend', 'eerie', 'void', 'inspired',
+  // P53d (channel and imprint: the data lists them as keywords; each is an ability word naming an activated ability from the
+  // hand / a trigger or activated ability, read by its own reader)
+  'channel', 'imprint', 'formidable', 'rally', 'lieutenant', 'undergrowth', 'survival'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
 // this creature is dealt damage" (trigger_damage), battalion "whenever this and at least two other creatures attack"
 // (trigger_attack). The line's trigger record must exist, be filed under that event and be read by that reader.
-const TRIG = { inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
+// P53d rally "whenever this creature or another Ally you control enters" (trigger_etb); survival "at the beginning of your
+// second main phase, if this creature is tapped" (trigger_main_phase).
+const TRIG = { rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -39,6 +44,15 @@ const CONVERGE = /\b(?:for each|the number of) colou?rs? of mana spent to cast (
 const STRIVE = /costs? (?:\{[^}]+\})+ more to cast for each target beyond the first/i;
 const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter']);
 const AWB = require('./trigger_gains_ability_word_bonus');
+const RA = require('./activated');
+const UNDERGROWTH = /\b(?:the number of|for each) creature cards? in your graveyard\b/i;
+// The record of one printed line (its first 40 letters, ability word and punctuation aside) in the def's lists.
+const keyOf = s => lc(s).replace(/^[a-z' ]+ \u2014 /, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+function recOf(def, line, kinds) {
+  const k = keyOf(line); if (!k) return null;
+  for (const kind of kinds) for (const r of def[kind] || []) if (r && r.a && keyOf(r.a.text) === k) return { kind, r };
+  return null;
+}
 const DOMAIN = /\bbasic land types? among lands you control\b/i;
 
 /** Is this one line under `word` read? null (read) or the words not read. */
@@ -96,6 +110,37 @@ function lineUnread(def, word, line) {
     if (!tgt) return 'strive: no targeted effect';
     if (!STRIVE_OPS.has(tgt.op)) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }
+  // P53d channel (207.2c): "Channel — {cost}, Discard this card: …" is an activated ability that works from the hand (cards.js
+  // def.handAbilities; read/activated.js rd.zone 'hand', its "This ability costs {1} less …" rd.cut; Game#handActivatable)
+  if (word === 'channel') {
+    const r = recOf(def, line, ['handAbilities']);
+    if (!r) return 'channel: no ability from the hand for: ' + body.slice(0, 80);
+    const rd = RA.read(r.r.a, def);
+    if (rd.unread) return 'channel: ' + String(rd.unread).slice(0, 80);
+    if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) return 'channel: the cost cut is not read: ' + (rd.cut.each || rd.cut.cond);
+  }
+  // P53d imprint (207.2c): the line is a trigger ("When this artifact enters, you may exile …") read by its event's reader, or an
+  // activated ability ("Imprint — {T}: Exile target artifact card from a graveyard") read by read/activated.js. What the other
+  // lines do with "the exiled card" is their own effects' parts (linked abilities, 607).
+  if (word === 'imprint') {
+    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities']);
+    if (!r) return 'imprint: no ability for: ' + body.slice(0, 80);
+    if (r.kind === 'triggers') {
+      const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null;
+      try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'imprint filed as ' + ev + ': ' + body.slice(0, 80); }
+      if (rd && rd.unread) return 'imprint head: ' + String(rd.unread).slice(0, 80);
+    } else { const rd = RA.read(r.r.a, def); if (rd.unread) return 'imprint: ' + String(rd.unread).slice(0, 80); }
+  }
+  // P53d formidable / lieutenant: conditions only ("if creatures you control have total power 8 or greater", "if / as long as you
+  // control your commander"), read above; the activated or trigger line must itself be read.
+  if (word === 'formidable' || word === 'lieutenant') {
+    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities', 'statics']);
+    if (r && (r.kind === 'activated' || r.kind === 'manaAbilities')) { const rd = RA.read(r.r.a, def); if (rd.unread) return word + ': ' + String(rd.unread).slice(0, 80); }
+    if (r && r.kind === 'triggers') { const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null; try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return word + ' filed as ' + ev + ': ' + body.slice(0, 80); } if (rd && rd.unread) return word + ' head: ' + String(rd.unread).slice(0, 80); }
+  }
+  // P53d undergrowth: the amount "the number of creature cards in your graveyard" / "for each creature card in your graveyard"
+  // (filter.js quantity); a line that counts nothing else is not the word's
+  if (word === 'undergrowth' && !UNDERGROWTH.test(body)) return 'undergrowth: ' + body.slice(0, 80);
   // domain: the count of basic land types is filter.js quantity's; any other "for each" / "number of" in the line is its part's
   if (word === 'domain' && !DOMAIN.test(body) && !/^domain — /i.test(line)) return 'domain: ' + body.slice(0, 80);
   return null;

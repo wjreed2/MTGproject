@@ -181,9 +181,6 @@
      "the deck check never saw this work: At the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game.",
      "the engine can't yet do: At the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game."
     ],
-    "Angelic Field Marshal": [
-     "the engine can't yet do: Lieutenant — As long as you control your commander, this creature gets +2/+2 and creatures you control have vigilance."
-    ],
     "Battle Angels of Tyr": [
      "the deck check never saw this work: Then you create a Treasure token if that player controls more lands than each other player.",
      "the deck check never saw this work: Then you gain 3 life if that player has more life than each other player.",
@@ -2433,7 +2430,6 @@
      "the engine can't yet do: −X: Exile each permanent with mana value X or less that's one or more colors."
     ],
     "Ugin's Labyrinth": [
-     "the deck check never saw this work: Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.",
      "the deck check never saw this work: {T}: Return the exiled card to its owner's hand."
     ],
     "Ulamog, the Defiler": [
@@ -3056,10 +3052,6 @@
     "Wakestone Gargoyle": [
      "the deck check never saw this work: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender.",
      "the engine can't yet do: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender."
-    ],
-    "Walking Bulwark": [
-     "the deck check never saw this work: {2}: Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness rather than its power.",
-     "the engine can't yet do: {2}: Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness rather than its power."
     ],
     "Wall of Roots": [
      "the engine can't yet do: Defender Put a -0/-1 counter on this creature: Add {G}. Activate only once each turn."
@@ -4582,10 +4574,6 @@
     ],
     "Banquet Guests": [
      "the engine can't yet do: This creature enters with twice X +1/+1 counters on it."
-    ],
-    "Bill the Pony": [
-     "the deck check never saw this work: Sacrifice a Food: Until end of turn, target creature you control assigns combat damage equal to its toughness rather than its power.",
-     "the engine can't yet do: Sacrifice a Food: Until end of turn, target creature you control assigns combat damage equal to its toughness rather than its power."
     ],
     "Campsite Cuisine": [
      "the deck check never saw this work: When you do, up to X target attacking creatures each get +3/+3 and gain trample and indestructible until end of turn.",
