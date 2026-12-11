@@ -262,7 +262,7 @@ function staticOf(a, e, def) {
 }
 
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
-const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i];
+const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
 
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
