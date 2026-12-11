@@ -97,7 +97,7 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
-const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? ((?:\{[^}]+\})+)/i;
+const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
 const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
@@ -9010,6 +9010,18 @@ function runList0(g, list, ctx) {
         const what = ms[1].toLowerCase();
         const who = g.livingOpps().find(p => g.table.oppMaySacrifice(g, p, what, ctx.src));
         if (!who) { ctx.prevDid = false; continue; }
+        e = Object.assign({}, e, { condition: null });
+      } }
+    // T5: "<effect> unless they sacrifice a creature of their choice" (Mogis, God of Slaughter; read/branch.js k 'other_sac'): the
+    // player the trigger is about (its event's opponent) may sacrifice that many of that kind instead (Table#sacInstead: the AI
+    // when it can spare one or the effect would put it out, the person when they say so); sacrificed: the effect does not happen
+    { const os = e.condition && e.condition.text && RB.read(e.condition);
+      if (os && os.k === 'other_sac') {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const opp = ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null;
+        if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
+        const amt = F.quantity(g, e.n, ctx, 0) || 0;
+        if (g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }
         e = Object.assign({}, e, { condition: null });
       } }
     // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).

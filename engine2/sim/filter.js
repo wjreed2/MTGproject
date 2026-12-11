@@ -1369,6 +1369,11 @@ function evalRd(g, rd, ctx, src) {
       if (!o || !o.def || !t) return undefined;
       return (o.def.subLc || []).includes(t) || !!(o.def.keywords && o.def.keywords.has('changeling'));
     }
+    case 'you_defending': {   // T5 (Kazuul): an attack trigger's attacking creature attacks you (or a planeswalker / battle of yours)
+      const ev = (ctx && ctx.evt) || {}, o = ev.obj; if (!o || ev.controller !== 'opp') return false;   // your own attack: you are not defending
+      const ag = ev.opp && ev.opp.game, p = ag && ag.attackPlan && ag.attackPlan.get(o), D = ev.victim || (p && p.game) || null;
+      return D ? D === g : undefined;
+    }
     case 'that_opp_hand': {   // T5 (Fevered Visions): the trigger's player is an opponent of yours (each player's end step) with N+ cards in hand
       const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : null;
       if (!h || h === g) return false;   // your own end step: you are not your opponent

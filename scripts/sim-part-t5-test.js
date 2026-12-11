@@ -149,6 +149,9 @@ const extra = new Proxy({}, { get: (_, k) => {
   // T5: run "endstep:<seat>"  that player's end step as Game#yourTurn has it: one 'end_step' event (Table forwards it to the
   // other seats, END_EVENTS), then the delayed ones ("end:<seat>" above emits to the others a second time)
   if (kind === 'endstep') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g._phase('end'); g.emit('end_step'); g.flush(); g.runAt(g.endStep); x.settle(); g.phase = 'main1'; x.t.active = was; };
+  if (kind === 'gapis') { const w = String(k).split(':').slice(2).join(':').toLowerCase(); return () => { const gs = require('./playtest-card-lock').useGaps(defOf(a)).map(y => y.reason); return { ok: gs.some(r => r.toLowerCase().includes(w)), det: gs }; }; }   // T5: the reverse of gapnot
+  // T5: run "anyaim:<seat>:<owner seat>:<Card>"  the seat's AI aims "any target" damage at that permanent (it never does by itself)
+  if (kind === 'anyaim') return x => { const { o } = x.bfRef(b + ':' + c); x.G(a).pilot.chooseAnyTarget = () => ({ obj: o }); };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

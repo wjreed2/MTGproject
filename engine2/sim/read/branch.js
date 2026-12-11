@@ -418,6 +418,11 @@ const READ_TAIL = [
   [/^if (that|defending) player has (\w+) or (fewer|less) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: '<=', n: num(m[2]) })],
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
+  // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
+  // player the trigger is about may sacrifice instead (effects.js runList asks them: Table#sacInstead); never a true / false
+  [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
+  // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
+  [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
@@ -812,6 +817,7 @@ const FLOW = [
   [/^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i, true],   // 35 (game.js)
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
   [/^unless you tap an untapped (permanent|creature|land|artifact) you control$/i, true],   // 37 (effects.js: Command Bridge)
+  [/^unless you waterbend \{\d+\}$/i, true],   // 38 (effects.js runList: Game#payWaterbend; T5, Waterbending Lesson)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
 function flow(cond, i) {

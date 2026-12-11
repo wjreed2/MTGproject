@@ -158,7 +158,7 @@ function useGaps(def) {
   // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
   // F.condition, and null there is the same 'condition: unless …' skip.
   const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
-  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
   const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
   // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
   const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];
@@ -166,7 +166,8 @@ function useGaps(def) {
   const unlessAsked = (e, c) => { if (!/^\s*unless\b/i.test(c.text)) return true;
     if (e.op === 'counter_spell' || kwCost(c.text) || e.rdCond || (e.rd && e.rd.condRead)) return false;
     const tx = (e.text || '') + ' ' + c.text; if (UNLESS_OWN.some(r => r.test(tx)) || UM.test(String(c.text).trim())) return false;
-    let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } return !f; };
+    let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } if (f) return false;
+    let r = null; try { r = RB.read(c); } catch (_) { r = null; } return !(r && r.k === 'other_sac'); };   // (T5: "unless they sacrifice a … of their choice": effects.js runList asks that player)
   // (a spell's cost_reduction / cost_increase is Game#costOf's, read by its own part: not run by effects.js run)
   const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
   for (const a of def.abilities) {
@@ -227,6 +228,9 @@ function useGaps(def) {
     }
   }
   for (const t of thrown) out.push({ part: 'words:condition', reason: 'throws: ' + t });   // D15
+  // T5 (Chandra, Awakened Inferno's -X): a loyalty ability whose cost is X is never offered (Game#loyaltyOptions records
+  // 'loyalty ability with an X cost' and passes it over), a gap --catalog never plays
+  for (const rec of def.loyaltyAbilities || []) if (rec && rec.a && !Number.isFinite(rec.loyalty)) { out.push({ part: 'words:activated', reason: 'loyalty ability with an X cost: ' + String(rec.a.text || '').slice(0, 60) }); break; }
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
