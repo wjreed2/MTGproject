@@ -1189,6 +1189,8 @@ function evalRd(g, rd, ctx, src) {
     case 'cast_from': {
       if (rd.own) return !(src && src.castFromHand);
       const o = ctx && ctx.src; if (!o) return undefined;
+      // (T2: "and you've cast another spell named <name> this game": this player's casts of that name this game, this one aside)
+      if (rd.named) { const n = ((g.you.castNames || {})[rd.named] || 0) - (String(o.def && o.def.name).toLowerCase() === rd.named ? 1 : 0); if (o.castFrom !== 'hand' || n < 1) return false; return true; }
       if (rd.zone === 'hand') return rd.neg ? !!o.castFrom && o.castFrom !== 'hand' : o.castFrom === 'hand';
       return o.castFrom === rd.zone;
     }

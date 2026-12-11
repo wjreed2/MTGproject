@@ -5615,6 +5615,7 @@ class Game {
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
+    { const cn = this.you.castNames = this.you.castNames || {}, k = String(d.name).toLowerCase(); cn[k] = (cn[k] || 0) + 1; }   // T2: spells cast this game by name (never reset; "you've cast another spell named … this game")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom });
     { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
@@ -5968,7 +5969,12 @@ class Game {
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
-      if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) { this.move(obj, 'library'); this.shuffle(this.you.library); }
+      if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) {   // (T2: read/tuck.js pos: shuffled in, or Nth from the top: Approach of the Second Sun)
+        const tp = ctx.selfTuck.pos, nth = ctx.selfTuck.nth;
+        if (tp === 'nth' && nth > 0) { this.move(obj, 'library', { fromTop: nth - 1 }); this.note(`    ${d.name} goes into ${this.name}'s library ${nth === 2 ? 'second' : nth === 3 ? 'third' : nth + 'th'} from the top`); }
+        else if (tp === 'top' || tp === 'bottom') this.move(obj, 'library', tp === 'bottom' ? { bottom: true } : {});
+        else { this.move(obj, 'library'); this.shuffle(this.you.library); }
+      }
       // (K2: an escaped instant or sorcery goes to its owner's graveyard like any other, 702.138a: escape has no exile clause)
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
       // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."

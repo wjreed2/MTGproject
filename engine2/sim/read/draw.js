@@ -280,7 +280,14 @@ function read(e, a, def, where, cl, bw, effs) {
   if (cl && !pre.trim() && own) { const m = /^(.*?)\bdraws?\b/.exec(own); if (m && m[1]) pre = m[1]; }
   // cycling's draw (702.29a): the ability is only the keyword and its cost
   const cycling = /^[a-z]*cycling\b/.test(lc(at)) && !cl;
-  const w = cycling ? null : whoOf(pre);
+  let w = cycling ? null : whoOf(pre);
+  // T2: "that player puts the cards in their hand on the bottom of their library in any order, then draws that many cards"
+  // (Teferi's Puzzle Box): the draw's subject is the sentence's, elided after "then"; the data gives it a target player the
+  // words never name (115.1: an ability that never says "target" targets nobody)
+  if (!w && !pre.trim() && /^draws\b/.test(words.trim()) && /^target_/.test(dataWho) && !/\btarget\b/.test(lc(at))) {
+    const m = /(?:^|[.,] )(that player|each player|each opponent|its controller|its owner) [a-z]+s\b[^.]*?,? then draws\b/.exec(lc(at));
+    if (m) w = whoOf(m[1]);
+  }
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other']) if (w && w[k] != null) rd[k] = w[k];
