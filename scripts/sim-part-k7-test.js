@@ -27,7 +27,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'canattack') return x => { const { g, o } = x.bfRef(a + ':' + b); const why = o && g.cantAttackWhy ? g.cantAttackWhy(o) : 'gone'; const ok = !why; return { ok: c === 'yes' ? ok : !ok, det: why }; };
   if (kind === 'combat') return x => {
     const g = x.G(a), was = x.t.active; x.t.active = g;
-    g.pilot.chooseAttackers = gg => gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
+    g.pilot.chooseAttackers = gg => { const out = gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped); if (gg.isHuman) gg.attackPlan = new Map(out.map(o => [o, gg.opps[0]])); return out; };
+    if (g.isHuman) g.pilot.ninjutsu = () => {};   // (the person's ninjutsu window: driver ninjutsuStep, not in this stub)
     for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const { o } = x.bfRef(b + ':' + c); if (o) m.set(atts[0], [o]); } return m; };
     g.combatPhase(); x.settle(); x.t.active = was;
   };
@@ -44,6 +45,11 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'gyact') return (x, st) => { const g = x.G(a), o = x.find(a + ':' + b).o, rec = o.def.gyAbilities[0]; const was = x.t.active; x.t.active = g;
     x.aimPilot(g, st); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.graveyardActivatable(o, rec); if (!info) throw new Error('not activatable');
     g.activateFromGraveyard(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was; };
+  // "encoded:<seat>:<Card>:<Creature>:yes|no" the card is exiled encoded on that creature (cipher, Game#encodedOn)
+  if (kind === 'encoded') return x => { const { g, o } = x.bfRef(a + ':' + c); const f = x.find(a + ':' + b); const on = !!o && !!f && g.encodedOn(o).includes(f.o) && f.z === 'exile'; return { ok: d === 'yes' ? on : !on, det: { zone: f && f.z, on } }; };
+  // "tokens:<seat>:<Name>:<n>"; "hand:<seat>:<n>"; "lib:<seat>:<n>"
+  if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
+  if (kind === 'hand') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

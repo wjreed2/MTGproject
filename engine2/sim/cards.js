@@ -605,7 +605,9 @@ function spliceCipherCasualty(def, entry) {
   }
   if (def.keywords.has('cipher') || /(?:^|\n)cipher\b/i.test(own)) {
     strip('cipher');
-    if (def.types.has('instant') || def.types.has('sorcery')) def.cipher = true; else unread('cipher on a card that is not an instant or sorcery');
+    // K7: the keyword is read/keyword.js's (rdKw.cipher); a card whose data has no cipher keyword keeps the old reading
+    const rk = def.keywords.has('cipher') ? require('./read/keyword').kw(def, 'cipher') : null;
+    if (rk || (!def.keywords.has('cipher') && (def.types.has('instant') || def.types.has('sorcery')))) def.cipher = true; else unread('cipher not read: ' + ((def.rdKw && def.rdKw.cipher && def.rdKw.cipher.unread) || 'cipher on a card that is not an instant or sorcery'));
   }
   if (def.keywords.has('casualty') || /(?:^|\n)casualty\b/i.test(own)) {
     strip('casualty');

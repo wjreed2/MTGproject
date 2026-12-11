@@ -325,6 +325,9 @@ console.log('reading check');
   const sc = [{ kind: 'activated', cost: { mana: '{2}{G}', other: 'Exile this card from your graveyard' }, text: 'Scavenge {2}{G}', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'variable', formula: "this card's power" }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 } }] }];
   check('"Scavenge {2}{G}" with its graveyard ability in the data is keyword:scavenge only', !ps('scavenge', '{2}{G}', 'Scavenge {2}{G}', sc).has('words:keyword:scavenge'));
   check('…without it (Boneyard Mycodrax) words:keyword:scavenge', ps('scavenge', '{2}{G}', 'Scavenge {2}{G}').has('words:keyword:scavenge'));
+  check('"Afflict 2" is keyword:afflict only; "{TK}{TK} — Afflict 2" is words:keyword:afflict', !ps('afflict', '2', 'Afflict 2').has('words:keyword:afflict') && ps('afflict', '2', '{TK}{TK} \u2014 Afflict 2').has('words:keyword:afflict'));
+  { const sp = (types) => L.partsOf({ name: 'Test K7 cipher', keywords: new Map([['cipher', null]]), types: new Set(types), text: 'Target opponent loses 3 life.\nCipher', abilities: [] });
+    check('"Cipher" on a sorcery is keyword:cipher only; on a creature words:keyword:cipher', !sp(['sorcery']).has('words:keyword:cipher') && sp(['creature']).has('words:keyword:cipher')); }
 }
 {
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');

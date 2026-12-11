@@ -29,9 +29,9 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
   'exalted', 'shroud', 'storm', 'exert',
   // K7: skulk (702.118; plain)
-  'skulk', 'unleash', 'graft', 'scavenge'];
+  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
-const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft']);
+const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft', 'afflict']);
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {
@@ -954,6 +954,13 @@ SPECIAL.scavenge = (def, lines) => {
   // graveyard (it put no counters): unread
   if (typeof def.basePower !== 'number') return { unread: r.line + " (this card's power is not a printed number)" };
   return Object.assign(r, { idx });
+};
+// K7: cipher (702.99a): a plain "Cipher" line on an instant or sorcery (cards.js spliceCipherCasualty sets def.cipher from it;
+// Game#_resolveSpell encodes, Game#encodedCopy casts the copy). On anything else: unread.
+SPECIAL.cipher = (def, lines) => {
+  const r = plain('cipher')(def, lines);
+  if (r.unread) return r;
+  return def.types && (def.types.has('instant') || def.types.has('sorcery')) ? r : { unread: 'cipher on a card that is not an instant or sorcery' };
 };
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
