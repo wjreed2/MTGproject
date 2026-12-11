@@ -850,8 +850,10 @@ module.exports.manifestDreadEffects = manifestDreadEffects;
 //   devoid, changeling: plain ({ n })                 crew: { param: N, once: true|undefined } ("Activate only once each turn.")
 //   echo: { cost: '{2}{R}' } (mana only; "Echo—Discard a card." is unread)
 //   cumulative upkeep: { cost: '{1}' } | { life: N } ("Cumulative upkeep—Pay N life."); any other payment is unread
-SPECIAL.devoid = plain('devoid');
-SPECIAL.changeling = plain('changeling');
+// a synthetic card (sim-kernel tests, an engine-made face) whose printed text never names the keyword: the data's keyword (P47 (7))
+const unnamed = (lines, re) => !lines.some(l => re.test(l));
+SPECIAL.devoid = (def, lines) => (unnamed(lines, /\bdevoid\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('devoid')(def, lines));
+SPECIAL.changeling = (def, lines) => (unnamed(lines, /\bchangeling\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('changeling')(def, lines));
 SPECIAL.crew = (def, lines) => {
   let param = null, n = 0, once = false, bad = null;
   for (const l of lines) {
@@ -863,7 +865,7 @@ SPECIAL.crew = (def, lines) => {
   if (bad) return { unread: bad };
   if (n) return { param, restriction: null, cost: null, n: 1, once: once || undefined };
   const p = String(def.keywords.get('crew') || '').trim();
-  if ((def.kwStub || !lines.length) && /^\d+$/.test(p)) return { param: +p, restriction: null, cost: null, n: 1 };
+  if ((def.kwStub || unnamed(lines, /\bcrew\b/i)) && /^\d+$/.test(p)) return { param: +p, restriction: null, cost: null, n: 1 };
   return { unread: lines.find(l => /\bcrew\b/i.test(l)) || '(no printed line)' };
 };
 SPECIAL.echo = (def, lines) => {
@@ -872,7 +874,7 @@ SPECIAL.echo = (def, lines) => {
     if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
   }
   const p = String(def.keywords.get('echo') || '').trim();
-  if ((def.kwStub || !lines.length) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
+  if ((def.kwStub || unnamed(lines, /^echo\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => /^echo\b/i.test(l)) || '(no printed line)' };
 };
 SPECIAL['cumulative upkeep'] = (def, lines) => {
@@ -884,7 +886,7 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     if (m) return { param: null, restriction: null, cost: null, life: +m[1], n: 1 };
   }
   const p = String(def.keywords.get('cumulative upkeep') || '').trim();
-  if ((def.kwStub || !lines.length) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
+  if ((def.kwStub || unnamed(lines, /^cumulative upkeep\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => /^cumulative upkeep\b/i.test(l)) || '(no printed line)' };
 };
 DONE.push('devoid', 'changeling', 'crew', 'echo', 'cumulative upkeep');
