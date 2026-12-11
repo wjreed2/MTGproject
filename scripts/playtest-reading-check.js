@@ -170,10 +170,18 @@ function whoChooses(e, a, leaves) {
   const at = String(a.text || '').toLowerCase();
   if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at)) {
     const m = WHO_THAT.exec(own);
+    // RF3: a trigger about the player a creature dealt combat damage to: the target is chosen among that player's objects
+    // (read/filter.js thatHits gives the filter a test, effects.js announce / runList bind g.thatBound to the event's
+    // player). Not damage (its 'any target' aim is read/damage.js's, not the filter), not activated abilities or spells.
+    if (m && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && e.op !== 'damage' && require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e)) return null;
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
     const w = whoClauses(e.text || a.text).map(c => WHO_CHOOSER.exec(c)).find(Boolean);   // no words of its own: the ability's clause with that verb
+    // RF3: exile's reader names the chooser: "target player exiles a card from their graveyard / hand" (rd.chooser 'owner':
+    // that player picks, effects.js) and "target opponent exiles a creature they control" (form 'edict': that player picks)
+    if (w && e.op === 'exile' && w[2] === 'exiles') { const rx = (() => { try { return require('../engine2/sim/read/exile').read(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
+      if (rx && ((rx.chooser === 'owner' && (rx.form === 'graveyard' || rx.form === 'hand')) || rx.form === 'edict')) return null; }
     if (w) return `"${w[1]} ${w[2]} …": that player chooses, the data has no chooser (${e.op}, who ${(e.target && e.target.who) || 'none'})`;
   }
   return null;

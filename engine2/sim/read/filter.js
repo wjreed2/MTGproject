@@ -50,7 +50,27 @@ function combatOf(f, e, a) {
   const v = combatWord(f, e, a);
   if (v && !Object.prototype.hasOwnProperty.call(f, 'rdCombat')) Object.defineProperty(f, 'rdCombat', { value: v, enumerable: false, writable: true });
 }
+// RF3 (who, 115.1 / 601.2c): "target creature that player controls" / "… they control" names ONE player's objects (the
+// trigger's player, the player chosen or targeted); the data's filter says only 'opp' (every opponent's at a table). The
+// filter gets a test (f.pred, filter.js matches) that keeps the objects of the player the ability is about when one is bound
+// (g.thatBound: effects.js announce / runList); with none bound it passes every object, as before.
+const WHO_THAT = /\btarget (?:(?!opponent|player|sacrifices?|the|half)[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|card|spell)s? (?:that player|they) controls?\b/;
+const thatPred = (g, o) => !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game);
+/** The effects of this list whose target is bound to one player's objects (the reading check asks this too). */
+function thatHits(effs, a) {
+  const at = lc(a && a.text).replace(/\([^)]*\)/g, ' ');
+  if (/\bfor each (?:opponent|player)\b/.test(at)) return [];
+  const tg = (effs || []).filter(e => e && e.target && e.target.object && e.target.n_targets && e.target.object.zone !== 'graveyard');
+  return tg.filter(e => { const own = lc(e.text); return (own ? WHO_THAT.test(own) : tg.length === 1 && (at.match(new RegExp(WHO_THAT.source, 'g')) || []).length === 1) && !/\b(?:that player|they) controls?\b/.test(lc(e.target.object.text)); });
+}
+function thatBound(effs, a) {
+  for (const e of thatHits(effs, a)) {
+    const f = e.target.object;
+    if (!f.pred) { try { Object.defineProperty(f, 'pred', { value: thatPred, enumerable: true, configurable: true, writable: true }); Object.defineProperty(f, 'rdThat', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+  }
+}
 function walk(effs, a) {
+  thatBound(effs, a);
   for (const e of effs || []) {
     if (!e || typeof e !== 'object') continue;
     combatOf(e.target && e.target.object, e, a); combatOf(e.n && e.n.of, e, a);
@@ -103,4 +123,4 @@ function mark(def) {
   }
 }
 
-module.exports = { read, qualifierUnread, unreadQualifier, parse, mark, isSub, combatWord };
+module.exports = { read, qualifierUnread, unreadQualifier, parse, mark, isSub, combatWord, thatHits };

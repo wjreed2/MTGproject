@@ -579,8 +579,11 @@ function announce(g, list, ctx) {
   if (!g.table) return;
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
   if (ctx.tfAt == null && ctx.src) ctx.tfAt = ctx.src.tfCount || 0;          // 701.28f: how often its source had transformed as it went on the stack
-  const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc; pinDefending(g, ctx);
+  const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc, thatWas = g.thatBound; pinDefending(g, ctx);
   ctx.announcing = true; g.announcingSrc = ctx.src || null;   // whose targets are being chosen (the person's prompt names it)
+  // RF3 (who): "target creature that player controls" in a trigger about one player (Mistblade Shinobi, Trygon Predator,
+  // Sigil of Sleep) is chosen among THAT player's objects (filter.js reads g.thatBound), as runList does on resolution
+  g.thatBound = thatOppOf(g, ctx);
   // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
   if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
   try {
@@ -686,7 +689,7 @@ function announce(g, list, ctx) {
       }
     };
     walk(list, 0);
-  } finally { ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; }
+  } finally { ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
@@ -6296,6 +6299,8 @@ function exileBy(g, e, ctx, rd) {
       }
       for (const h of hs) {
         const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null));
+        // RF3: "target player exiles a card from their graveyard": that player chooses (read/exile.js chooser 'owner')
+        if (rd.chooser === 'owner' && !rd.whole) { const k = Math.min(count, cands.length); takeFrom(h, (h.pilot.chooseExileFromGraveyard(h, cands, k) || []).filter(c => cands.includes(c)).slice(0, k)); continue; }
         takeFrom(h, rd.whole ? cands : choose(cands, count));
       }
       return did > 0;
@@ -8626,7 +8631,8 @@ function thoseOp(g, e, ctx) {
   if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
   return c;
 }
-function runList(g, list, ctx) {
+function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
+function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
@@ -9192,6 +9198,7 @@ function runList(g, list, ctx) {
         ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
+    g.thatBound = g.thatOpp;   // RF3: the one player "that player controls" means (filter.js), restored as runList ends
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;

@@ -10,7 +10,7 @@
 // Table: scripts/fixtures/parts/reflexive.json (or argv[2]); card rows + IR: scripts/fixtures/parts/reflexive-cards.json.
 // A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
 //   aim: "seat:Card" | "player:seat", do: [step], expect }
-//   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]] }  { gainLife: { seat: n } }  { activate: "seat:Card", k }
+//   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]] }  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
 //   expect: zone { "seat:Card": zone }, life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
 //   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
@@ -43,7 +43,7 @@ for (const r of table.rows) {
     const seen = {};
     for (const st of r.do || []) {
       if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim });
-      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim });
+      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);

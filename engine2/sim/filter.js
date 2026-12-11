@@ -198,7 +198,11 @@ function interpretText(text) {
   for (const w of ['enchantment', 'planeswalker', 'instant', 'sorcery']) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !o.def.types.has(w));
   { const xm = /\bwith (power|toughness) x or less,? where x is the number of ([a-z]+?)s? you control\b/.exec(rest);
     if (xm) { preds.push((g, o) => g.chars(o)[xm[1]] <= g.bf.filter(x => x.def.subLc.includes(xm[2]) || x.def.types.has(xm[2])).length); rest = rest.replace(xm[0], ' '); } }
-  eat(/\b(an opponent controls|you don'?t control|that player controls|your opponents control|they control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
+  // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
+  // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
+  // else any other player's (no player bound: a static, an AI estimate)
+  eat(/\b(that player controls|they control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned) && !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game));
+  eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);
   eat(/\blegendary\b/g, (g, o) => o.def.isLegendary);
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);

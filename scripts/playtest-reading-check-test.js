@@ -183,6 +183,18 @@ console.log('D8: who chooses, and whose (who_chooses)');
   const GS = '{2}, {T}: Target player exiles a card from their graveyard. If it\'s a creature card, you gain 2 life.';
   const gs = [ab(GS, [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player', n_targets: 1, object: { zone: 'graveyard' } } }, { op: 'branch', condition: { text: "If it's a creature card" }, sub: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }], 'activated')];
   check('"target player exiles a card from their graveyard" is who_chooses (Graveyard Shovel)', codes(gs, GS).split(',').includes('who_chooses'), codes(gs, GS));
+  // RF3: exile's reader names the chooser (read/exile.js chooser 'owner'; effects.js asks that player): accepted by rule
+  const RP = '{T}: Target player exiles a card from their graveyard.';
+  const rp = [ab(RP, [{ op: 'exile', target: { who: 'target_player' }, zone_from: 'graveyard', n: { kind: 'fixed', value: 1 }, text: 'Target player exiles a card from their graveyard.' }], 'activated')];
+  check('RF3: "target player exiles a card from their graveyard" as the data files it (no object, its own words): that player chooses, not who_chooses (Relic of Progenitus)', !codes(rp, RP).split(',').includes('who_chooses'), codes(rp, RP));
+  const SW = 'When this creature enters, return target card from your graveyard to your hand, then choose an opponent. That player returns a card from their graveyard to their hand.';
+  check('…but "that player returns a card" (return_from_gy, no chooser read) still is (Skullwinder)', codes([ab(SW, [{ op: 'return_from_gy', target: { who: 'target_opponent', object: { zone: 'graveyard' } }, text: 'That player returns a card from their graveyard to their hand' }], 'triggered', { trigger: { event: 'etb' } })], SW).split(',').includes('who_chooses'));
+  const MS = "Whenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.";
+  const ms = ev => [ab(MS, [{ op: 'bounce', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, zone_to: 'hand' }], 'triggered', { trigger: { event: ev } })];
+  check('RF3: a combat-damage trigger\'s "target creature that player controls" (bound to the damaged player, read/filter.js thatHits) is not who_chooses (Mistblade Shinobi)', !codes(ms('deal_combat_damage'), MS).split(',').includes('who_chooses'), codes(ms('deal_combat_damage'), MS));
+  check('…another event (no damaged player bound) still is', codes(ms('begin_combat'), MS).split(',').includes('who_chooses'));
+  const SK = 'Whenever this creature deals combat damage to a player, you may have this creature deal 1 damage to target creature that player controls.';
+  check('…damage (its any-target aim is not the filter) still is (Spark Mage)', codes([ab(SK, [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 } }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], SK).split(',').includes('who_chooses'));
   const EX = 'Each player puts a creature card from their graveyard onto the battlefield.';
   check('…not "each player puts a …" (each seat chooses its own)', !codes([ab(EX, [{ op: 'reanimate', target: { who: 'each_player', object: { types: ['creature'], zone: 'graveyard' } }, text: EX }], 'sorcery')], EX).split(',').includes('who_chooses'));
   const LD = 'Target player exiles all cards from their graveyard.';

@@ -21,6 +21,7 @@ const path = require("path");
 const TESTS = [
   "engine-smoke-test.js",
   "sim-part-reflexive-test.js",
+  "sim-part-reflexive-test.js scripts/fixtures/parts/who-chooses.json",
   "sim-part-grant_keyword-test.js",
   "sim-part-amount-test.js",
   "sim-part-amount-p35b-test.js",
