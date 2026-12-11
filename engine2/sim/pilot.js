@@ -1088,7 +1088,7 @@ function makePilot(options) {
   function abilityOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
-    const anyGrants = g.rules().grantActivated.length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);
+    const anyGrants = g.grants('grantActivated').length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);   // (P24b: another player's grant too)
     for (const obj of g.bf.slice()) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;

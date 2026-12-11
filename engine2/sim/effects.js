@@ -294,6 +294,7 @@ function legalTarget(g, x, ctx) {
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
   if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
+  if (xh.hasKw(x, 'shroud')) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
   return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
 }
 /**
@@ -9420,7 +9421,7 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
 { const exile0 = OPS.exile;
   OPS.exile = function (g, e, ctx) {
     const xr = e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};    // P10: read/exile.js (marks, link)
-    const marks = !ctx.announcing && ctx.src && (PUMP.linksExile(ctx.src.def) || !!xr.marks);
+    const marks = !ctx.announcing && ctx.src && (PUMP.linksExile(ctx.src.def) || !!xr.marks || !!(ctx.src.def.inherits && ctx.src.def.inherits.zone === 'exile'));   // (P24b: "has all activated abilities of … cards exiled with it")
     const seats = marks ? (g.table ? g.table.games : [g]) : [], before = marks ? new Set(seats.flatMap(h => h.you.exile)) : null;   // an opponent's card goes to its owner's exile
     // Faceless Devourer: the card its enters ability exiles is the one its leaves ability returns (607.2a).
     // Skyclave Apparition: the card its enters ability exiled is the one whose owner its leaves ability gives the Illusion.

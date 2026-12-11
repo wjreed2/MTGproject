@@ -1398,7 +1398,6 @@
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
     "Welcome to . . .": [
-     "the deck check never saw this work: Exile this Saga, then return it to the battlefield transformed under your control.",
      "the deck check never saw this work: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.",
      "the deck check never saw this work: II — Create a 3/3 green Dinosaur creature token with trample.",
      "the deck check never saw this work: III — Destroy all Walls.",
@@ -1509,7 +1508,6 @@
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: When you do, put X +1/+1 counters on that creature.",
      "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
     ],
     "Kami of Transience": [
@@ -1683,9 +1681,6 @@
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.",
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
-    ],
-    "Marvin, Murderous Mimic": [
-     "the engine can't yet do: Marvin has all activated abilities of creatures you control that don't have the same name as this creature."
     ],
     "Mount Doom": [
      "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.",
@@ -2358,9 +2353,6 @@
     ],
     "Coat of Arms": [
      "the engine can't yet do: Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it."
-    ],
-    "Conspicuous Snoop": [
-     "the engine can't yet do: As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."
     ],
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
@@ -4130,9 +4122,6 @@
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
-    ],
-    "Esper Sentinel": [
-     "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
     "Forge Anew": [
      "the engine can't yet do: During your turn, you may activate equip abilities any time you could cast an instant."

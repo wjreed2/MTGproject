@@ -61,18 +61,22 @@ console.log('card lock');
   { const ma = (text, cost, mana, n) => ({ kind: 'mana', text, cost, effects: [{ op: 'add_mana', mana, n: n == null ? undefined : { kind: 'fixed', value: n } }] });
     const src = abs => ({ name: 'M', isPermanent: true, types: new Set(['artifact']), keywords: new Map(), abilities: abs });
     const mg = d => L.useGaps(d).filter(u => u.part === 'words:add_mana').length;
-    check('D10: "{5}, {T}: Add five mana in any combination of colors" is words:add_mana', mg(src([ma('{T}: Add {C}.', { tap: true }, 'C'), ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])) === 1 && L.partsOf(src([ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])).has('words:add_mana'));
+    // (P9c) a net-zero filter is now offered by Game#sources as an alternative (`filter`): not a gap; one that makes less than it costs is
+    check('D10: "{5}, {T}: Add five mana in any combination of colors" is offered now (P9c), not words:add_mana', mg(src([ma('{T}: Add {C}.', { tap: true }, 'C'), ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])) === 0);
+    check('D10: "{2}: Add one mana of any color" (makes less than it costs) is still words:add_mana', L.partsOf(src([ma('{2}: Add one mana of any color.', { mana: '{2}' }, 'any', 1)])).has('words:add_mana'));
     check('D10: a Signet ({1}, {T}: Add {U}{R}) nets one and is not', mg(src([ma('{1}, {T}: Add {U}{R}.', { mana: '{1}', tap: true }, '{U}{R}')])) === 0);
     check('D10: "Sacrifice this artifact: Add {B}" beside "{T}: Add {B}" is words:add_mana', mg(src([ma('{T}: Add {B}.', { tap: true }, '{B}'), ma('Sacrifice this artifact: Add {B}.', { tap: false, sacrifice: { or_self: true } }, '{B}')])) === 1);
     check('D10: …a lone sacrifice ability (Lotus Petal) is not', mg(src([ma('{T}, Sacrifice this artifact: Add one mana of any color.', { tap: true, sacrifice: { or_self: true } }, 'any', 1)])) === 0 && mg(src([ma('Sacrifice this artifact: Add {B}.', { sacrifice: { or_self: true } }, '{B}')])) === 0);
     // D10b (DET4): a rider Game#sources passes over (The Great Henge) and a {T} ability another {T} one always beats (Interplanar Beacon)
     const rider = (op, extra) => src([Object.assign(ma('{T}: Add {G}{G}. You gain 2 life.', { tap: true }, '{G}{G}'), { effects: [{ op: 'add_mana', mana: '{G}{G}' }, Object.assign({ op }, extra || {})] })]);
-    check('D10b: "{T}: Add {G}{G}. You gain 2 life." is words:add_mana (The Great Henge)', L.useGaps(rider('gain_life', { n: { kind: 'fixed', value: 2 }, target: { who: 'you' } })).some(u => u.part === 'words:add_mana' && /passes over \(gain_life\)/.test(u.reason)), L.useGaps(rider('gain_life')));
+    // (P9c) Game#sources runs a rider read/add_mana.js reads (rm.riders): The Great Henge's life is played now; one it does not read is still a gap
+    check('D10b: "{T}: Add {G}{G}. You gain 2 life." is played now (P9c), not words:add_mana (The Great Henge)', !L.useGaps(rider('gain_life', { n: { kind: 'fixed', value: 2 }, target: { who: 'you' } })).length, L.useGaps(rider('gain_life')));
+    check('D10b: …a rider it does not read ("Roll a d20.") is words:add_mana', L.useGaps(rider('roll_die', { n: { kind: 'fixed', value: 1 } })).some(u => u.part === 'words:add_mana' && /passes over \(roll_die\)/.test(u.reason)));
     check('D10b: …a painland\'s damage rider is not', !L.useGaps(rider('damage', { n: { kind: 'fixed', value: 1 }, target: { who: 'you' } })).length);
-    check('D10b: "{1}, {T}: Add two mana of different colors" beside "{T}: Add {C}" is never picked (Interplanar Beacon)', L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{1}, {T}: Add two mana of different colors.', { mana: '{1}', tap: true }, 'two mana of different colors')])).some(u => /never picks/.test(u.reason)));
-    check('D10b: "{T}, Pay 1 life: Add {G}" beside "{T}: Add {C}" is never picked (Hashep Oasis)', L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{T}, Pay 1 life: Add {G}.', { tap: true, life: 1 }, '{G}')])).some(u => /never picks/.test(u.reason)));
+    check('D10b: "{1}, {T}: Add two mana of different colors" beside "{T}: Add {C}" is offered as an alternative now (P9c: Interplanar Beacon)', !L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{1}, {T}: Add two mana of different colors.', { mana: '{1}', tap: true }, 'two mana of different colors')])).some(u => /never picks/.test(u.reason)));
+    check('D10b: "{T}, Pay 1 life: Add {G}" beside "{T}: Add {C}" is offered as an alternative now (P9c: Hashep Oasis)', !L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{T}, Pay 1 life: Add {G}.', { tap: true, life: 1 }, '{G}')])).some(u => /never picks/.test(u.reason)));
     check('D10b: …two plain one-mana {T} abilities (merged into one choice) are not', !L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{T}: Add {G}.', { tap: true }, '{G}')])).length);
-    check('D10b: …beside a {T} ability that nets more ("{1}, {T}: Add {U}{R}{G}"), the plain "{T}: Add {C}" is the one never picked', L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{1}, {T}: Add {U}{R}{G}.', { mana: '{1}', tap: true }, '{U}{R}{G}')])).some(u => /never picks .*: \{T\}: Add \{C\}/.test(u.reason))); }
+    check('D10b: …beside a {T} ability that nets more ("{1}, {T}: Add {U}{R}{G}"), the plain "{T}: Add {C}" is an alternative now (P9c)', !L.useGaps(src([ma('{T}: Add {C}.', { tap: true }, '{C}'), ma('{1}, {T}: Add {U}{R}{G}.', { mana: '{1}', tap: true }, '{U}{R}{G}')])).some(u => /never picks/.test(u.reason))); }
   // D14 (DET4): a trigger whose "if this card is in your graveyard" cards.js did not mark rec.gy (Master of Death) -> words:trigger:<event>
   { const md = gy => { const a = { kind: 'triggered', text: 'At the beginning of your upkeep, if this card is in your graveyard, you may pay 1 life. If you do, return it to your hand.', trigger: { event: 'upkeep', controller_scope: 'you', condition: { text: 'if this card is in your graveyard' } }, effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', target: { who: 'you' } }] }; return { name: 'Md', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [a], triggers: [{ a, idx: 0, gy: gy || undefined }], statics: [] }; };
     check('D14: "if this card is in your graveyard" on an unmarked trigger is words:trigger:upkeep (Master of Death)', L.useGaps(md()).some(u => u.part === 'words:trigger:upkeep' && /graveyard trigger never fires/.test(u.reason)), L.useGaps(md()));
@@ -264,6 +268,18 @@ console.log('reading check');
   check('an unread printed keyword adds the part words:keyword:<name>', L.partsOf(odd).has('words:keyword:flying') && L.partsOf(odd).has('keyword:flying'), [...L.partsOf(odd)]);
   check('a plainly printed keyword does not', !L.partsOf(plain).has('words:keyword:flying') && L.partsOf(plain).has('keyword:flying'), [...L.partsOf(plain)]);
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
+}
+{
+  console.log('P55e: exalted / shroud / storm / exert wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities) => L.partsOf({ name: 'Test P55e', keywords: new Map([[k, null]]), text, abilities: abilities || [] });
+  check('a plain "Exalted" line is keyword:exalted only', !ps('exalted', 'Exalted').has('words:keyword:exalted') && ps('exalted', 'Exalted').has('keyword:exalted'));
+  check('"{TK}{TK} — Exalted, exalted" is words:keyword:exalted', ps('exalted', '{TK}{TK} \u2014 Exalted, exalted').has('words:keyword:exalted'));
+  check('"Trample; haste; shroud" is keyword:shroud only', !ps('shroud', 'Trample; haste; shroud').has('words:keyword:shroud'));
+  check('a plain "Storm" line is keyword:storm only', !ps('storm', 'Storm (When you cast this spell, copy it for each spell cast before it this turn.)').has('words:keyword:storm'));
+  check('"Whenever you exert a creature, ..." is words:keyword:exert', ps('exert', 'You may exert this creature as it attacks.\nWhenever you exert a creature, draw a card.').has('words:keyword:exert'));
+  check('"{T}, Exert this creature: ..." with its ability in the data is keyword:exert only', !ps('exert', '{T}, Exert this creature: Draw a card.', [{ kind: 'activated', cost: { tap: true, other: 'Exert this creature' }, text: '{T}, Exert this creature: Draw a card.', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }]).has('words:keyword:exert'));
+  check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');

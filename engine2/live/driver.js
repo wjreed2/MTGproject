@@ -328,7 +328,7 @@ function makeDriver(c, port, hs) {
           // by name only: an untapped source of that name (the first one found may be tapped already)
           const byName = r && typeof r === 'object' && !r.key && !r.id && r.name ? g.sources().map(x => x.obj).find(x => x.zone === 'battlefield' && nameMatches(x, r.name)) : null;
           const o = byName || D.findOwn(g, r, ['battlefield']);
-          const why = o ? L.tapForMana(g, o, ev.color) : `You don't control ${(r && r.name) || 'that'}`;
+          const why = o ? L.tapForMana(g, o, ev.color, ev.ability) : `You don't control ${(r && r.name) || 'that'}`;
           if (why) D.refuse(why, ev);
         }
         T.run();
@@ -1712,11 +1712,11 @@ function normStops(x) {
 const KW_SHOWN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'menace', 'reach', 'indestructible', 'hexproof', 'haste', 'infect', 'wither', 'unblockable', 'shadow', 'fear', 'intimidate', 'defender']);
 /** Does this attacker have "you may exert it as it attacks" (and may it now)? { does: what "when you do" does } or null. */
 function exertOption(g, o) {
-  const t = String(o.def.text || '');
-  if (!/\byou may exert (?:this creature|it|[^.]{1,40}?) as it attacks\b/i.test(t)) return null;
-  if (/if this creature hasn'?t been exerted this turn/i.test(t) && o.exertedKey === g.turnKey) return null;
-  const m = /when you do, ([^.]+(?:\.[^.(]*)?)/i.exec(t);
-  return { does: m ? m[1].replace(/\.\s*$/, '').trim().slice(0, 160) : '' };
+  // P55e: "you may exert … as it attacks" read once by read/keyword.js (rdKw.exert: attack, once, does)
+  const r = require('../sim/read/keyword').kw(o.def, 'exert');
+  if (!r || !r.attack) return null;
+  if (r.once && o.exertedKey === g.turnKey) return null;
+  return { does: String(r.does || '').slice(0, 160) };
 }
 function summ(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, k]) => (k > 1 ? `${k}× ${n}` : n)).join(', '); }
 
