@@ -790,7 +790,7 @@ class Table {
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
     // nonbasic / snow / legendary landwalk (702.14c): a land of that kind (Trailblazer's Boots, Barbarian Guides, Livonya Silone)
     // P52: each landwalk read by read/keyword.js (walksOf: the named ones, and the data's umbrella 'landwalk' from the card's own items)
-    if (RKW.walkBlocked(dg, attacker.def, a)) return false;
+    if (RKW.walkBlocked(dg, attacker.def, a, this.walkOk(dg))) return false;
     const bc = colourNow(blocker), isArt = dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has('artifact');
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;                          // 702.36b
     if (a.has('intimidate') && !isArt && !bc.some(x => colourNow(attacker).includes(x))) return false;   // 702.13b
@@ -798,6 +798,8 @@ class Table {
     if (a.has('shadow') !== b.has('shadow')) return false;
     return true;
   }
+  /** P54j: the landwalks dg's blockers may ignore (lock walk_ok: Undertow, Staff of the Ages): a test on a walk's name, or null. */
+  walkOk(dg) { const ls = this.locked(dg, 'walk_ok'); if (!ls) return null; const ws = new Set(ls.flatMap(x => x.l.walks || [])); return name => ws.has('*') || ws.has(name); }
   /** Why `blocker` (dg's) can't block `attacker` (ag's), for the person: ' (the plain reason)' or ''. */
   /** P54i: the "<creatures> can't block creatures you control" lock of ag's that stops `b` (dg's) blocking ag's attackers, or null. */
   noBlockYours(dg, b, ag) {
@@ -808,7 +810,7 @@ class Table {
     const A = ag.chars(a).keywords, B = dg.chars(b).keywords;
     if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
-    { const w = RKW.walkBlocked(dg, a.def, A); if (w) return ` (${w})`; }
+    { const w = RKW.walkBlocked(dg, a.def, A, this.walkOk(dg)); if (w) return ` (${w})`; }
     if (b.tapped) return ' (tapped)';
     { const x = this.noBlockYours(dg, b, ag); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
@@ -1024,6 +1026,11 @@ class Table {
     const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, wc: 0, dt: false, dead: false, dealt: 0 };
     const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: this.blockShare(dg, b, att, Math.max(0, dg.combatPower(b)), apply), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
+    // P54j (510.1c): "you may have this creature assign its combat damage as though it weren't blocked" (keyword flag
+    // as_unblocked): its controller chooses once per combat (block.asUnb); then all of its damage goes to the player or
+    // planeswalker it attacks and none to its blockers, which still deal theirs. A prediction never asks the person.
+    const asUnb = ak.has('as_unblocked') && (block.asUnb != null ? block.asUnb : (apply ? (block.asUnb = !!(ag.pilot && ag.pilot.chooseAsUnblocked ? ag.pilot.chooseAsUnblocked(ag, att, block) : true)) : true));
+    if (asUnb && apply) ag.note(`    ${att.def.name} assigns its combat damage as though it weren't blocked`);
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
     // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is
     // removed (as the result is applied, below).
@@ -1045,7 +1052,7 @@ class Table {
       const toX = new Map();
       if (aHits) {
         let power = a.p;
-        const live = bs.filter(x => !x.dead);
+        const live = asUnb ? [] : bs.filter(x => !x.dead);
         live.forEach((x, i) => {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
@@ -1053,7 +1060,7 @@ class Table {
           if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
           if (give > 0) { power -= give; if (!x.safe) { const n = ag.modDamage(PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }), att, { combat: true, perm: true, obj: x.b, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
-        if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
+        if ((ak.has('trample') || asUnb) && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
       }
       // all of this step's damage is dealt at once, then its results apply
       for (const [x, n] of toX) { if (asCounters(ak)) { x.wc += n; x.t -= n; x.p = Math.max(0, x.p - n); } else x.dmg += n; }
