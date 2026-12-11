@@ -1470,6 +1470,7 @@ class Game {
     else if (!dBatch.nth) dBatch.nth = ++this.dTurn.batches;
     dBatch.objs.push(obj);
     const cycled = !!(opts && opts.cycled);
+    this.turnLog('discarded').push({ def: obj.def });   // P35e: 'cards you've discarded this turn'
     this.emit('discard', { obj, by: by || null, random: !!(opts && opts.random), cycled, cycNth: cycled ? ++this.dTurn.cycles : 0, dBatch });
     if (this.table) this.table.markDiscard(this); else this.discardKey = this.turnKey;
     if (mad && obj.zone === 'exile') {
@@ -2296,7 +2297,7 @@ class Game {
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
-  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [] }; return this._tl[kind]; }
+  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [] }; return this._tl[kind]; }
   /** Does any trigger at the table wait for this event? (Cheap gate for events most games never use.) */
   listens(ev) {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
@@ -6196,8 +6197,8 @@ class Game {
       // discard") and the ability reads it (ctx.discarded: Pyromancy's mana value, Stormscale Anarch's colours).
       const hand = this.you.hand;
       if (hand.length) { const o = hand[Math.floor(this.rng() * hand.length)]; this.note(`    ${obj.def.name}: discards ${o.def.name} at random`); this.discard(o); costDiscarded = o; }
-    } else if (ex0 && ex0.discardN) this.discardAll(this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined));
-    else if (c.discard) this.discardAll(this.pilot.chooseDiscard(this, c.discard));
+    } else if (ex0 && ex0.discardN) { const ds = this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined); this.discardAll(ds); costDiscarded = [].concat(ds || []); }   // P35e: "the discarded card's mana value" (ctx.discarded)
+    else if (c.discard) { const ds = this.pilot.chooseDiscard(this, c.discard); this.discardAll(ds); costDiscarded = [].concat(ds || []); }
     if (info.rc) {
       if (info.rc.energy) { this.you.pcounters.energy -= info.rc.energy; this.note(`    pays ${info.rc.energy} energy`); }
       else if (info.rc.from) {
@@ -6318,7 +6319,7 @@ class Game {
     this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
   }

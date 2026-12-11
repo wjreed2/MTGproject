@@ -1309,7 +1309,8 @@
      "the engine can't yet do: 1 | Trapped!"
     ],
     "Vexing Puzzlebox": [
-     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle."
+     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
+     "the engine can't yet do: {T}: Add one mana of any color."
     ],
     "Wand of Wonder": [
      "the deck check never saw this work: 10—19 | X is two.",
@@ -1588,9 +1589,6 @@
     "March from the Black Gate": [
      "the deck check never saw this work: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1.",
      "the engine can't yet do: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1."
-    ],
-    "Moria Scavenger": [
-     "the deck check never saw this work: If the discarded card was a creature card, amass Orcs 1."
     ],
     "Mount Doom": [
      "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.",
@@ -2769,10 +2767,6 @@
      "the engine can't yet do: As this enchantment enters, choose two players.",
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
-    "Bosh, Iron Golem": [
-     "the deck check never saw this work: {3}{R}, Sacrifice an artifact: Bosh deals damage equal to the sacrificed artifact's mana value to any target.",
-     "the engine can't yet do: {3}{R}, Sacrifice an artifact: Bosh deals damage equal to the sacrificed artifact's mana value to any target."
-    ],
     "Daretti, Scrap Savant": [
      "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"",
      "the engine can't yet do: Daretti, Scrap Savant can be your commander."
@@ -2897,8 +2891,7 @@
      "the engine can't yet do: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
     ],
     "Felothar the Steadfast": [
-     "the deck check never saw this work: {3}, {T}, Sacrifice another creature: Draw cards equal to the sacrificed creature's toughness, then discard cards equal to its power.",
-     "the engine can't yet do: {3}, {T}, Sacrifice another creature: Draw cards equal to the sacrificed creature's toughness, then discard cards equal to its power."
+     "the deck check never saw this work: {3}, {T}, Sacrifice another creature: Draw cards equal to the sacrificed creature's toughness, then discard cards equal to its power."
     ],
     "Jaws of Defeat": [
      "the deck check never saw this work: Whenever a creature you control enters, target opponent loses life equal to the difference between that creature's power and its toughness."
@@ -3464,10 +3457,6 @@
   "precon-saheeli-artifacts": {
    "hash": "a7ecbc40b063927983ef6e3e5b94018ba6c8970d",
    "problems": {
-    "Bosh, Iron Golem": [
-     "the deck check never saw this work: {3}{R}, Sacrifice an artifact: Bosh deals damage equal to the sacrificed artifact's mana value to any target.",
-     "the engine can't yet do: {3}{R}, Sacrifice an artifact: Bosh deals damage equal to the sacrificed artifact's mana value to any target."
-    ],
     "Brudiclad, Telchor Engineer": [
      "the deck check never saw this work: Then you may choose a token you control.",
      "the engine can't yet do: If you do, each other token you control becomes a copy of that token."

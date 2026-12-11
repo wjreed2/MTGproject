@@ -628,6 +628,21 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && (r.upTo || r.energy)) return r.value;
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
+  // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
+  if (r.what === 'count' && r.count === 'step' && r.kindF) {
+    const L = !ctx ? null : r.step === 'revealed' ? ctx.revealed : r.step === 'exiled' ? ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay : null;
+    if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
+    const f = r.kindF; if (r.step === 'tapped') return L.filter(o => f.types[0] === 'permanent' || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
+    const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
+  }
+  // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
+  if (r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed')) {
+    const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
+    if (!o) return null;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'power') return o.lastPower != null ? o.lastPower : o.def.basePower || 0;
+    return o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0;
+  }
   if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
@@ -655,6 +670,7 @@ function turnTally(g, r, ctx) {
   const per = h => {
     if (r.tally === 'lost') return h.lostThisTurn();
     if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;
+    if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
