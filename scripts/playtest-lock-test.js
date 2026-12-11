@@ -324,6 +324,9 @@ console.log('reading check');
   check('"Flying, soulbond" is keyword:soulbond only', !ps('soulbond', 'Flying, soulbond (You may pair ...)').has('words:keyword:soulbond'));
   check('a sentence naming soulbond with no printed keyword line is words:keyword:soulbond', ps('soulbond', 'Creatures you control have soulbond.').has('words:keyword:soulbond'));
   check('a plain "Ascend" line is keyword:ascend only; a sentence about it is words:keyword:ascend', !ps('ascend', 'Ascend (If you control ten or more permanents, ...)').has('words:keyword:ascend') && ps('ascend', 'Each permanent you control has ascend.').has('words:keyword:ascend'));
+  { const ex = text => L.partsOf({ name: 'Test K5', keywords: new Map(), text, abilities: [{ kind: 'triggered', trigger: { event: 'exploits', subject: { or_self: true }, controller_scope: 'you' }, text, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }] });
+    check('"When this creature exploits a creature, ..." is trigger:exploits only', ex('When this creature exploits a creature, draw a card.').has('trigger:exploits') && !ex('When this creature exploits a creature, draw a card.').has('words:trigger:exploits'));
+    check('a head read/trigger_exploits.js does not read is words:trigger:exploits', ex('Whenever an opponent exploits a creature, draw a card.').has('words:trigger:exploits')); }
   check('a plain "Bargain" line is keyword:bargain only; a sentence about it is words:keyword:bargain', !ps('bargain', 'Bargain (You may sacrifice ...)\nThis spell costs {2} less to cast if it\'s bargained.').has('words:keyword:bargain') && ps('bargain', 'Spells you cast have bargain.').has('words:keyword:bargain'));
 }
 {

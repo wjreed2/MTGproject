@@ -80,6 +80,7 @@ const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost trig
 const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
 const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
 const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
+const TEXPL = require('./read/trigger_exploits');   // K5 (rec.a.trigger.rdExploits)
 const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
 const TCRIME = require('./read/trigger_commits_crime');
@@ -2666,6 +2667,14 @@ class Game {
           if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
           if (!TMON.fits(this, rdMo, evt, src)) continue;
         }
+        // K5: "when this creature exploits a creature" / "whenever a creature you control exploits a nontoken creature"
+        // (read/trigger_exploits.js): the exploiter and the creature it exploited, from the event
+        const rdEx = TEXPL.EVENTS.has(tr.event) && !rec.keyword ? TEXPL.read(rec, src.def) : null;
+        if (rdEx) {
+          if (event !== 'exploits') continue;
+          if (rdEx.unread) { this.skip(src.def.frontName || src.def.name, 'exploits trigger not read: ' + rdEx.unread); continue; }
+          if (!TEXPL.fits(this, rdEx, evt, src)) continue;
+        }
         // P31e: "when this card becomes plotted" (read/trigger_plotted.js): the card itself, in exile
         const rdPl = TPLOT.EVENTS.has(tr.event) && !rec.keyword ? TPLOT.read(rec) : null;
         if (rdPl) {
@@ -2791,7 +2800,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc || rdX;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc || rdX || rdEx;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; if (alias === 'leaves_gy') { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; } }   // P31e: once per batch
@@ -2838,9 +2847,6 @@ class Game {
         }
         // Nicanzil: "whenever a creature you control explores a land card / a nonland card" — the card it revealed (none: neither).
         if (event === 'explores') { const m = /\bexplores an? (non)?land card\b/i.exec(rec.a.text || ''); if (m && (!evt.card || !!m[1] === !!evt.land)) continue; }
-        // Skull Skaab, Henry Wu: "exploits a nontoken creature" / "a non-Human creature" — the creature it sacrificed.
-        if (event === 'exploits') { const m = /\bexploits an? (nontoken|non-?([a-z]+)) creature\b/i.exec(rec.a.text || '');
-          if (m && (!evt.other || (m[2] && m[2].toLowerCase() !== 'token' ? F.hasSub(this, evt.other, m[2].toLowerCase()) : evt.other.isToken))) continue; }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -8033,7 +8039,8 @@ function restatedCond(rec) {
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores' && /^explores an? (?:non)?land card$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
   // "this creature or another permanent enters from a graveyard" (River Kelpie): where it came from is not in the event's

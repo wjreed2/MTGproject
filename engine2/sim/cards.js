@@ -1019,7 +1019,7 @@ function keywordTriggers(def) {
   if (kw.has('vanishing')) {
     const r = RK.kw(def, 'vanishing');
     if (r) {
-      for (const z of ['replacements', 'statics']) def[z] = def[z].filter(x => x.keyword || !/^vanishing\b/i.test(String(x.a.text || '').trim()));   // the data's copy of the keyword line ('Vanishing 1' as a replacement): the keyword runs instead
+      for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(x => x.keyword || !/^vanishing\b/i.test(String(x.a.text || '').trim()));   // the data's copy of the keyword line ('Vanishing 1' as a replacement): the keyword runs instead
       if (r.param) def.entersWith = Object.assign({}, def.entersWith || {}, { time: ((def.entersWith || {}).time || 0) + r.param * r.n });
       const has = (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0;
       for (let i = 0; i < r.n; i++) {
