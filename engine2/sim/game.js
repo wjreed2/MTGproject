@@ -1217,6 +1217,8 @@ class Game {
     this.exercise(obj.def);
     // A creature spell cast by suspend gains haste until you lose control of it (702.62a)
     if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
+    // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon; Game#castFromOptions)
+    if (obj.castHasteKey) { if (obj.castHasteKey === this.turnKey) { this.addMod(obj, { kw: 'haste', until: 'eot' }); this.note(`    ${obj.def.name} gains haste until end of turn (cast from the top of the library)`); } obj.castHasteKey = null; }
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
@@ -1970,6 +1972,7 @@ class Game {
       if (k.zone !== 'exile_with' || xw !== k.src || k.src.zone !== 'battlefield') continue;
       if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') continue;   // a stand-in whose card left exile
       if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.anyMana) o.anyMana = true;
       // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
@@ -6724,7 +6727,7 @@ class Game {
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && this.you.life <= o.def.mv + 8) continue;
-        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.

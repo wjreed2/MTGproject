@@ -3865,7 +3865,9 @@ const OPS = {
     // "Reveal cards from the top … until you reveal a creature card. Put that card into your hand and the rest on the bottom in
     // a random order" (Ajani, Valiant Protector): the cards up to the first that fits are revealed; that one goes, the rest go under
     if (rd.form === 'until') {
-      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, {}));
+      const uenv = {};
+      if (rd.find && rd.find.shareSac) { uenv.sacTypes = sacTypesOf(g, ctx); if (!uenv.sacTypes) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); return false; } }
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, uenv));
       const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
       if (seen.length) g.revealed(seen, 'library');
       g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
@@ -3931,6 +3933,7 @@ const OPS = {
         if (!ctx.chosenName) { g.skip(cardName(ctx), 'search: no card name chosen'); continue; }
         env.chosenName = ctx.chosenName;
       }
+      if (rd.find && rd.find.shareSac) { env.sacTypes = sacTypesOf(g, ctx); if (!env.sacTypes) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); continue; } }
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
@@ -6681,6 +6684,14 @@ function pickLooked(g, e, rd, ctx) {
  * What follows ("put one of them into your hand", "the rest on the bottom in any order", "if it's a land card") reads
  * ctx.revealed / ctx.revealHit / ctx.revealHits / ctx.last, as search_library's picks (pickLooked) and the branch reader do.
  */
+/** The creature types of the creature sacrificed for this (its cost or a step before): '*' for a changeling (702.73a); null when none is on record. */
+function sacTypesOf(g, ctx) {
+  const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
+  if (!o || !o.def) return null;
+  const ts = new Set(F.subsOf(o.home || g, o) || o.def.subLc || []);
+  if (o.def.changeling) ts.add('*');
+  return ts;
+}
 function peek(g, e, ctx) {
   const rd = e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || { form: 'unread', unread: '(no reading)' };
   if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), e.op + ' not read: ' + String(rd.unread).slice(0, 80)); return false; }

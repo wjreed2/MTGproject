@@ -5416,6 +5416,232 @@
      }
     }
    ]
+  },
+  {
+   "card": "Theater of Horrors",
+   "variation": "T8 exiled with it: during your turn, if an opponent lost life this turn (asked each time)",
+   "seats": 3,
+   "text": "During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment.",
+   "steps": [
+    {
+     "put": "me:Theater of Horrors"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Theater of Horrors"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "loseLife": {
+      "op": 1
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Theater of Horrors",
+   "variation": "T8 exiled with it: your own loss of life is not an opponent's; the second opponent's is",
+   "seats": 3,
+   "text": "you lose 2 life: not playable; op2 loses 1: playable",
+   "steps": [
+    {
+     "put": "me:Theater of Horrors"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Theater of Horrors"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "loseLife": {
+      "me": 2
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "loseLife": {
+      "op2": 1
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Theater of Horrors",
+   "variation": "T8 exiled with it: a land may be played once an opponent lost life",
+   "seats": 3,
+   "text": "Command Tower exiled with it: played after the opponent lost life",
+   "steps": [
+    {
+     "put": "me:Theater of Horrors"
+    },
+    {
+     "exileWith": {
+      "me:Command Tower": "me:Theater of Horrors"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "loseLife": {
+      "op": 3
+     }
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "count": {
+      "me:Command Tower": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thundermane Dragon",
+   "variation": "T8 top of library: creature spells with power 4 or greater; cast this way it gains haste until end of turn",
+   "text": "You may cast creature spells with power 4 or greater from the top of your library. If you cast a creature spell this way, it gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "me:Thundermane Dragon"
+    },
+    {
+     "top": "me:Shivan Dragon"
+    },
+    {
+     "options": {
+      "me:Shivan Dragon": true
+     }
+    },
+    {
+     "play": "me:Shivan Dragon",
+     "pool": 7
+    },
+    {
+     "count": {
+      "me:Shivan Dragon": 1
+     }
+    },
+    {
+     "hasKw": {
+      "me:Shivan Dragon": {
+       "haste": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thundermane Dragon",
+   "variation": "T8 top of library: power 1 and a noncreature card may not be cast",
+   "text": "Llanowar Elves (power 1) on top: not offered; Sol Ring on top: not offered",
+   "steps": [
+    {
+     "put": "me:Thundermane Dragon"
+    },
+    {
+     "top": "me:Llanowar Elves"
+    },
+    {
+     "options": {
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "top": "me:Sol Ring"
+    },
+    {
+     "options": {
+      "me:Sol Ring": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thundermane Dragon",
+   "variation": "T8 top of library: the same creature cast from the hand gets no haste",
+   "text": "Serra Angel (power 4) on top is offered; Shivan Dragon cast from hand has no haste",
+   "steps": [
+    {
+     "put": "me:Thundermane Dragon"
+    },
+    {
+     "top": "me:Serra Angel"
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "cast": "me:Shivan Dragon",
+     "pool": 7
+    },
+    {
+     "count": {
+      "me:Shivan Dragon": 1
+     }
+    },
+    {
+     "hasKw": {
+      "me:Shivan Dragon": {
+       "haste": false
+      }
+     }
+    }
+   ]
   }
  ]
 }
