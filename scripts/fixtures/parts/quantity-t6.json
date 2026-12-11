@@ -2915,6 +2915,782 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Reckless Endeavor",
+   "variation": "'that result' / 'the other result': rolls 3 and 9; 3 damage kills the opponent's Hill Giant (and your Savannah Lions), 9 would kill only one more: 3 damage, 9 Treasures; WHO: every seat's creatures take it",
+   "text": "Roll two d12 and choose one result. Reckless Endeavor deals damage equal to that result to each creature. Then create a number of Treasure tokens equal to the other result.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "dice",
+     "dice": [
+      3,
+      9
+     ],
+     "sides": 12
+    },
+    {
+     "cast": "me:Reckless Endeavor"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Savannah Lions": "graveyard",
+      "op2:Colossal Dreadmaw": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw took 3": "dmg"
+     },
+     "dmg": {
+      "op2:Colossal Dreadmaw": 3
+     }
+    },
+    {
+     "expect": {
+      "9 Treasures": "treasures"
+     },
+     "n": 9
+    }
+   ]
+  },
+  {
+   "card": "Reckless Endeavor",
+   "variation": "rolls 2 and 7, the opponents' Colossal Dreadmaw and Craw Wurm: 7 damage kills both, 2 Treasures",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "run": "dice",
+     "dice": [
+      2,
+      7
+     ],
+     "sides": 12
+    },
+    {
+     "cast": "me:Reckless Endeavor"
+    },
+    {
+     "where": {
+      "op:Colossal Dreadmaw": "graveyard",
+      "op2:Craw Wurm": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "2 Treasures": "treasures"
+     },
+     "n": 2
+    }
+   ]
+  },
+  {
+   "card": "Reckless Endeavor",
+   "variation": "no creature at all, rolls 4 and 11: the Treasures are the higher, 11",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "run": "dice",
+     "dice": [
+      4,
+      11
+     ],
+     "sides": 12
+    },
+    {
+     "cast": "me:Reckless Endeavor"
+    },
+    {
+     "expect": {
+      "11 Treasures": "treasures"
+     },
+     "n": 11
+    }
+   ]
+  },
+  {
+   "card": "Reckless Endeavor",
+   "variation": "a person chooses: rolls 3 and 9, they answer no (9 damage, 3 Treasures): Colossal Dreadmaw dies",
+   "text": "",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "endeavor": false
+   },
+   "steps": [
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "dice",
+     "dice": [
+      3,
+      9
+     ],
+     "sides": 12
+    },
+    {
+     "cast": "me:Reckless Endeavor"
+    },
+    {
+     "asked": {
+      "endeavor": true
+     }
+    },
+    {
+     "where": {
+      "op2:Colossal Dreadmaw": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "3 Treasures": "treasures"
+     },
+     "n": 3
+    }
+   ]
+  },
+  {
+   "card": "Pit of Offerings",
+   "variation": "'one mana of any of the exiled cards' colors': it exiles an opponent's Lightning Bolt and Llanowar Elves and the other's Divination: taps for {C}, R, G or U; WHO: cards from every graveyard",
+   "text": "When this land enters, exile up to three target cards from graveyards. {T}: Add {C}. {T}: Add one mana of any of the exiled cards' colors.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Lightning Bolt",
+      "op:Llanowar Elves",
+      "op2:Divination"
+     ]
+    },
+    {
+     "put": "me:Pit of Offerings"
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "exile",
+      "op:Llanowar Elves": "exile",
+      "op2:Divination": "exile"
+     }
+    },
+    {
+     "expect": {
+      "taps for CGRU": "produces"
+     },
+     "card": "me:Pit of Offerings",
+     "want": "CGRU"
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Pit of Offerings",
+   "variation": "only a colourless card exiled (Sol Ring): {C} only",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Sol Ring"
+     ]
+    },
+    {
+     "put": "me:Pit of Offerings"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "exile"
+     }
+    },
+    {
+     "expect": {
+      "taps for C": "produces"
+     },
+     "card": "me:Pit of Offerings",
+     "want": "C"
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Pit of Offerings",
+   "variation": "no card in any graveyard: {C} only",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Pit of Offerings"
+    },
+    {
+     "expect": {
+      "taps for C": "produces"
+     },
+     "card": "me:Pit of Offerings",
+     "want": "C"
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Quartzwood Crasher",
+   "variation": "'the amount of damage those creatures dealt to that player': Quartzwood Crasher (6, trample) and Craw Wurm (6, no trample) hit one opponent: one 6/6 (the Wurm's damage not counted); WHO: the player hit",
+   "text": "Trample. Whenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player.",
+   "steps": [
+    {
+     "put": "me:Quartzwood Crasher"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Quartzwood Crasher": "op",
+      "me:Craw Wurm": "op"
+     }
+    },
+    {
+     "expect": {
+      "Dinosaur Beast tokens 6/6": "tokPT"
+     },
+     "tok": "Dinosaur Beast",
+     "want": "6/6"
+    },
+    {
+     "count": {
+      "op:life": "-12",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Quartzwood Crasher",
+   "variation": "Quartzwood Crasher and Colossal Dreadmaw (both trample) at one opponent: one 12/12",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Quartzwood Crasher"
+    },
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Quartzwood Crasher": "op",
+      "me:Colossal Dreadmaw": "op"
+     }
+    },
+    {
+     "expect": {
+      "Dinosaur Beast tokens 12/12": "tokPT"
+     },
+     "tok": "Dinosaur Beast",
+     "want": "12/12"
+    },
+    {
+     "count": {
+      "op:life": "-12",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Quartzwood Crasher",
+   "variation": "each at a different opponent: one 6/6 for each player",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Quartzwood Crasher"
+    },
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Quartzwood Crasher": "op",
+      "me:Colossal Dreadmaw": "op2"
+     }
+    },
+    {
+     "expect": {
+      "Dinosaur Beast tokens 6/6,6/6": "tokPT"
+     },
+     "tok": "Dinosaur Beast",
+     "want": "6/6,6/6"
+    },
+    {
+     "count": {
+      "op:life": "-6",
+      "op2:life": "-6"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Quartzwood Crasher",
+   "variation": "only Craw Wurm (no trample) connects: no token",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Quartzwood Crasher"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Craw Wurm": "op"
+     }
+    },
+    {
+     "expect": {
+      "Dinosaur Beast tokens none": "tokPT"
+     },
+     "tok": "Dinosaur Beast",
+     "want": ""
+    },
+    {
+     "count": {
+      "op:life": "-6",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Goldberry, River-Daughter",
+   "variation": "'a counter of each kind not on Goldberry': Hill Giant with two +1/+1 and a flying counter: one of each moves onto Goldberry; WHO: your own permanent, the opponent's Hill Giant keeps its counters",
+   "text": "{T}: Move a counter of each kind not on Goldberry from another target permanent you control onto Goldberry. {U}, {T}: Move one or more counters from Goldberry onto another target permanent you control. If you do, draw a card.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Goldberry, River-Daughter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "addCounters": {
+      "me:Hill Giant": {
+       "+1/+1": 2,
+       "flying": 1
+      },
+      "op:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "activate": "me:Goldberry, River-Daughter",
+     "k": 0,
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "counters": {
+      "me:Goldberry, River-Daughter": {
+       "+1/+1": 1,
+       "flying": 1
+      },
+      "me:Hill Giant": {
+       "+1/+1": 1
+      },
+      "op:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goldberry, River-Daughter",
+   "variation": "Goldberry already has a +1/+1 counter: only the flying counter moves",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Goldberry, River-Daughter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "addCounters": {
+      "me:Goldberry, River-Daughter": {
+       "+1/+1": 1
+      },
+      "me:Hill Giant": {
+       "+1/+1": 2,
+       "flying": 1
+      }
+     }
+    },
+    {
+     "activate": "me:Goldberry, River-Daughter",
+     "k": 0,
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "counters": {
+      "me:Goldberry, River-Daughter": {
+       "+1/+1": 1,
+       "flying": 1
+      },
+      "me:Hill Giant": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goldberry, River-Daughter",
+   "variation": "'one or more counters': {U}, {T} with two +1/+1 on Goldberry: at least one moves onto Hill Giant, and you draw a card",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Goldberry, River-Daughter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "addCounters": {
+      "me:Goldberry, River-Daughter": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Goldberry, River-Daughter",
+     "k": 1,
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "Hill Giant got at least one": "gotSome"
+     },
+     "card": "me:Hill Giant",
+     "kind": "+1/+1"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lethal Scheme",
+   "variation": "'each creature that convoked this spell connives': {B}{B} paid, Grizzly Bears and Savannah Lions convoke {2}: each draws and discards (2 cards to your graveyard besides the spell), the opponent's Hill Giant destroyed; WHO: only your convoking creatures connive",
+   "text": "Convoke. Destroy target creature or planeswalker. Each creature that convoked this spell connives.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "run": "mainTwo"
+    },
+    {
+     "cast": "me:Lethal Scheme",
+     "pool": [],
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "two creatures convoked": "convoked"
+     },
+     "n": 2
+    },
+    {
+     "count": {
+      "me:graveyard": "+3",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lethal Scheme",
+   "variation": "paid in full with mana: no creature convoked, no one connives",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Lethal Scheme",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "none convoked": "convoked"
+     },
+     "n": 0
+    },
+    {
+     "count": {
+      "me:graveyard": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lethal Scheme",
+   "variation": "{B}{B} and a Swamp's {B} paid, one creature (Grizzly Bears) convokes: one draws and discards",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "run": "mainTwo"
+    },
+    {
+     "cast": "me:Lethal Scheme",
+     "pool": [],
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "one convoked": "convoked"
+     },
+     "n": 1
+    },
+    {
+     "count": {
+      "me:graveyard": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kambal, Profiteering Mayor",
+   "variation": "'for each of them': an opponent's Raise the Alarm makes two Soldiers: you create two tapped Soldier copies (then the drain once: each opponent loses 1, you gain 1); WHO: the opponent's tokens copied, under your control",
+   "text": "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it. This ability triggers only once each turn. Whenever one or more tokens you control enter, each opponent loses 1 life and you gain 1 life.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Kambal, Profiteering Mayor"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "op:Raise the Alarm"
+    },
+    {
+     "expect": {
+      "yours: 2 Soldiers, both tapped": "tokCount"
+     },
+     "tok": "Soldier",
+     "n": 2,
+     "tapped": 2
+    },
+    {
+     "expect": {
+      "the opponent: still its 2 Soldiers": "tokCount"
+     },
+     "seat": "op",
+     "tok": "Soldier",
+     "n": 2
+    },
+    {
+     "count": {
+      "me:life": "+1",
+      "op:life": "-1",
+      "op2:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kambal, Profiteering Mayor",
+   "variation": "only once each turn: a second Raise the Alarm the same turn is not copied",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Kambal, Profiteering Mayor"
+    },
+    {
+     "cast": "op:Raise the Alarm"
+    },
+    {
+     "cast": "op2:Raise the Alarm"
+    },
+    {
+     "expect": {
+      "yours: still 2 Soldiers": "tokCount"
+     },
+     "tok": "Soldier",
+     "n": 2,
+     "tapped": 2
+    }
+   ]
+  },
+  {
+   "card": "Kambal, Profiteering Mayor",
+   "variation": "your own Raise the Alarm: not copied (yours, not an opponent's); the drain once",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Kambal, Profiteering Mayor"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Raise the Alarm"
+    },
+    {
+     "expect": {
+      "yours: your 2 Soldiers, untapped": "tokCount"
+     },
+     "tok": "Soldier",
+     "n": 2,
+     "tapped": 0
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
   }
  ]
 }

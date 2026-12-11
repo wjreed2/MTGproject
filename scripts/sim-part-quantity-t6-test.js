@@ -28,6 +28,19 @@ const extra = {
   // each seat named draws that many cards (Game#draw: drawnThisTurn; the table set-up leaves each seat 1 drawn: a turn with
   // no draw before these); then the Treasures a seat has
   drawN: (c, st) => { for (const h of c.t.games) h.you.drawnThisTurn = 0; for (const [s, n] of Object.entries(st.drawN)) c.G(s).draw(n); c.settle(); },
+  // the seat's next die rolls come up these numbers (its rng gives each in turn, for st.sides-sided dice)
+  dice: (c, st) => { const g = c.G(st.seat || 'me'), q = st.dice.slice(), r0 = g.rng; g.rng = () => (q.length ? (q.shift() - 0.5) / st.sides : r0.call(g)); },
+  // the colours a land could tap for (Game#landProduces), sorted
+  produces: (c, st) => { const { g, o } = c.bfRef(st.card); const v = o ? (o.home || g).landProduces(o).sort().join('') : 'gone'; return { ok: v === st.want, det: v }; },
+  // the P/T of each token named st.tok the seat has
+  tokPT: (c, st) => { const g = c.G(st.seat || 'me'); const v = g.bf.filter(o => o.isToken && o.def.name === st.tok).map(o => g.chars(o).power + '/' + g.chars(o).toughness).join(','); return { ok: v === st.want, det: v }; },
+  gotSome: (c, st) => { const { o } = c.bfRef(st.card); const n = o && o.counters ? o.counters[st.kind] || 0 : 0; return { ok: n >= 1, det: n }; },
+  // the creatures that convoked the spell last cast (Game#cast obj.convokedWith), counted as it is in the graveyard
+  convoked: (c, st) => { const g = c.G('me'), sp = g.you.graveyard[g.you.graveyard.length - 1], n = c.t.games.flatMap(h => h.bf).filter(o => o.tapped && (o.home || g) === g && g.isCreature(o)).length; return { ok: n === st.n, det: [n, sp && sp.def.name] }; },
+  // how many tokens named st.tok the seat has (st.tapped: and how many of them are tapped)
+  tokCount: (c, st) => { const L = c.G(st.seat || 'me').bf.filter(o => o.isToken && o.def.name === st.tok), v = L.length + (st.tapped != null ? '/' + L.filter(o => o.tapped).length : ''); const w = st.n + (st.tapped != null ? '/' + st.tapped : ''); return { ok: v === w, det: v }; },
+  // the seat in its second main phase (the AI convokes with creatures that no longer attack this turn, Game#castable)
+  mainTwo: (c, st) => { c.G(st.seat || 'me').phase = 'main2'; },
   treasures: (c, st) => { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken && o.def.name === 'Treasure').length; return { ok: n === st.n, det: n }; },
   bless: (c, st) => { c.G(st.seat).you.blessing = true; },
   gain: (c, st) => { c.G(st.seat).gainLife(st.n); },

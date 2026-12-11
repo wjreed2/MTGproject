@@ -701,6 +701,19 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the total mana value of the spells you cast this turn (Game#cast castLog), "other": not this spell itself
   if (r.what === 'castMv') return (g.you.castLog || []).filter(c => !(r.other && src && c.obj === src)).reduce((k, c) => k + (c.mv || 0), 0);
+  // T6: "Roll two dN and choose one result … that result … the other result" (Reckless Endeavor): rolled once as it resolves
+  // (effects.js rollDiceN: roll triggers, advantage), its controller choosing which is "that result" (pilot.chooseEndeavor)
+  if (r.what === 'endeavor') {
+    if (!ctx || ctx.announcing) return null;
+    let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
+    if (!base.endeavor) {
+      const [a, b] = require('./effects').rollDiceN(g, 2, r.sides, ctx);
+      const first = g.pilot.chooseEndeavor ? g.pilot.chooseEndeavor(g, ctx, a, b) !== false : a >= b;
+      base.endeavor = first ? [a, b] : [b, a];
+      g.note(`    rolled ${a} and ${b}: chose ${base.endeavor[0]}, the other is ${base.endeavor[1]}`);
+    }
+    return base.endeavor[r.which === 'other' ? 1 : 0];
+  }
   // T6: '2ˣ': X as paid
   if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
   // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)

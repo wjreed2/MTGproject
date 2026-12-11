@@ -14,6 +14,8 @@
 //                           rd.type 'creature' for Rhys the Redeemed's creature tokens)
 //        'per_opp'          "For each opponent, exile up to one target nonland permanent that player controls" (Grasp of
 //                           Fate): the sub once per opponent, its target among that player's permanents
+//        'batch_tokens'     T6: "for each of them, create a token that's a copy of it" (Kambal): each token of the batch
+//        'connive_all'      T6: "Each creature that convoked this spell connives" (Lethal Scheme): the connive does them all, once
 //        'once'             "Put a +1/+1 counter on each attacking creature you control" (Drana) filed as a repeat: once, on
 //                           every one of them (the sub's filter, all)
 //        'tempted'          "For each opponent who searches a library this way" (tempting offer: ctx.tempted)
@@ -109,6 +111,15 @@ function readWords(s, e, a, kind, def) {
     if (m && sub0.op === 'gain_control' && sub.slice(1).every(x => x && /^(?:untap|grant_keyword|pump)$/.test(x.op))) return { form: 'lead', subText: m[1] }; }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
+  // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
+  // (Kambal, Profiteering Mayor): the sub once for each token of the event's batch an opponent controls (Game#move tkBatch),
+  // that token being "it" (the copy part's 'evt')
+  if (kind === 'triggered' && /^for each of them, create a (?:tapped )?token that'?s a copy of it$/.test(s) && sub.length === 1 && sub0.op === 'copy_permanent'
+    && a && a.trigger && a.trigger.event === 'token_created' && /^whenever one or more tokens your opponents control enter\b/.test(lc(a.text))) return { form: 'batch_tokens', whose: 'opps' };
+  // T6: "Each creature that convoked this spell connives" (Lethal Scheme) filed as a repeat over those creatures: the connive
+  // (read/draw.js form 'connive', conniver 'convoked': effects.js connives every creature in obj.convokedWith) does them all, once
+  // (the draw may be read after this one: effects.js checks its reading, connive by 'convoked', as it runs)
+  if (/^each creature that convoked this spell connives$/.test(s) && sub.length === 2 && sub0.op === 'draw' && sub[1].op === 'discard') return { form: 'connive_all' };
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if ((m = /^for each colou?r, put a \+1\/\+1 counter on an? (\w+) you control of that colou?r$/.exec(s))) return { form: 'colour_counter', sub: m[1] };

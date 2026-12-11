@@ -119,8 +119,12 @@ function family(s) {
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if (s === 'x') return { what: 'x', from: 'paid' };
   if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
+  if (/^any of the exiled cards' colou?rs$/.test(s)) return { what: 'fixed', value: 1 };   // T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings: the colour is read/add_mana.js 'imprinted')
   if ((m = /^up to (\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/.exec(s))) return { what: 'fixed', value: num(m[1]), upTo: true };   // the most; the effect's own reader decides the choice
   if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
+  // T6: "where X is the amount of damage those creatures dealt to that player" (Quartzwood Crasher: "whenever one or more creatures
+  // you control with trample deal combat damage to a player"): the event's own amount (damage-events.js: those creatures' sum, per player)
+  if (/^the amount of damage those creatures dealt to that player$/.test(s)) return { what: 'carry' };
   // T6: what an earlier step or the event took, as it last existed (608.2h): 'the power of the creature that died' (Death's
   // Presence: the dies event's creature), 'the power of the creature exiled this way' (Astarion's Thirst: the exile before it),
   // 'that enchantment's / artifact's mana value' (Aura Mutation, Artifact Mutation: the permanent the destroy before it took)
@@ -260,6 +264,7 @@ const OWN = [
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => r.what === 'castMv',   // T6
+  r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
   r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap'),   // T6
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
@@ -312,6 +317,13 @@ function parse(def) {
   // +1/+1 counters on this creature equal to the difference" (Conformer Shuriken): the target's power minus this creature's
   if (/\btap target creature [^.]*\. if that creature has greater power than this creature, put a number of \+1\/\+1 counters on this creature equal to the difference\b/.test(t))
     each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'put_counter' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'powerGap', words: e.n.formula, lock: r.lock }; });
+  // T6: "Roll two d12 and choose one result. ~ deals damage equal to that result to each creature. Then create a number of
+  // Treasure tokens equal to the other result." (Reckless Endeavor): two d12 rolled as the damage is worked out, its controller
+  // chooses which is the damage (pilot.chooseEndeavor), the Treasures are the other (filter.js ctx.endeavor)
+  if (/^roll two d12 and choose one result\. [^.]* deals damage equal to that result to each creature\. then create a number of treasure tokens equal to the other result\.?$/.test(t))
+    each(def, (e, r, k) => { if (k !== 'n' || !r || r.what !== 'special') return; const f = lc(e.n.formula).trim();
+      if (e.op === 'damage' && /^that result(?: \(chosen d12 roll\))?$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: 12, words: e.n.formula, lock: r.lock };
+      if (e.op === 'create_token' && /^the other result(?: \(unchosen d12 roll\))?$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: 12, words: e.n.formula, lock: r.lock }; });
   // T6: "Whenever a creature … is dealt excess [noncombat] damage, <it> deals damage equal to the excess …" (Toralf): the
   // trigger's own amount (read/trigger_damage.js excess form: damage-events.js gives the event the excess as its amount)
   if (/^whenever [^.]* is dealt excess (?:noncombat |combat )?damage, [^.]*\bdeals damage equal to the excess\b/.test(t))

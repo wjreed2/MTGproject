@@ -1113,9 +1113,12 @@ function moveFrom(g, e, ctx) {
   ctx.moved = null;
   if (!from || from.zone !== 'battlefield') return false;
   // the second target, chosen on the stack: still there and legal, or nothing moves
-  const toPicks = nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
+  // (T6: "… onto Goldberry" / "onto this creature": no second target; the counters go onto the source, and "of each kind not on
+  // Goldberry" is judged against it)
+  const ontoSelf = !!(nx && nx.rd && nx.rd.form === 'move_to' && nx.rd.onto === 'self');
+  const toPicks = !ontoSelf && nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
   if (toPicks && !toPicks.some(o => o.zone === 'battlefield' && legalTarget(g, o, ctx))) return false;
-  const to = toPicks && toPicks[0];
+  const to = ontoSelf ? ctx.src : toPicks && toPicks[0];
   const have = Object.entries(from.counters || {}).filter(([k, v]) => v > 0 && (!mv.kind || k === mv.kind));
   if (!have.length) return false;
   let plan;
@@ -4874,6 +4877,18 @@ const OPS = {
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
     if (rd.form === 'lead') return run(g, leadSubs(e), ctx);                      // P25b: the first sub reads "for each opponent" itself
+    if (rd.form === 'batch_tokens') {                                             // T6: each token of the batch an opponent controls (Kambal)
+      if (ctx.announcing) return false;
+      const ev = ctx.evt || {}, objs = ((ev.tkBatch && ev.tkBatch.objs) || (ev.obj ? [ev.obj] : [])).filter(o => o && o.isToken && (o.home || g) !== g);
+      let did = false;
+      for (const o of objs) { const c = Object.create(ctx); c.evt = Object.assign({}, ev, { obj: o }); did = run(g, e.sub, c) || did; }
+      return did;
+    }
+    if (rd.form === 'connive_all') {                                              // T6: the connive does every convoking creature (Lethal Scheme)
+      const d = e.sub[0], dr = d && (d.rd || (RD_DRAW && RD_DRAW.read && RD_DRAW.read(d, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def)));
+      if (!dr || dr.form !== 'connive' || dr.conniver !== 'convoked') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat: ' + (e.text || 'each creature that convoked this spell connives')); }
+      return run(g, e.sub, ctx);
+    }
     // the data gave the sub no words: it is the repeat's sentence ("put a +1/+1 counter on each …"), read by its own reader
     if (rd.form === 'once') {
       const list = e._once || Object.defineProperty(e, '_once', { value: (e.sub || []).map(x => { const c = Object.assign({}, x, { text: x.text || e.text }, x.target && x.target.object ? { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { all: true }) }) } : {}); COV.alias(c, x); return c; }), enumerable: false })._once;
@@ -9906,4 +9921,4 @@ for (const op of Object.keys(OPS)) {
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
 }
-module.exports = { carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
