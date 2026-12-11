@@ -588,7 +588,7 @@ function announce(g, list, ctx) {
   // Sigil of Sleep) is chosen among THAT player's objects (filter.js reads g.thatBound), as runList does on resolution
   g.thatBound = thatOppOf(g, ctx);
   // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
-  if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
+  if (ctx.x != null && (ctx.x !== 0 || ctx.xChosen)) g._runX = ctx.x;   // (T15: an X of 0 chosen for a cost is still X)
   else { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: "mana value X or less, where X is this creature's power" (read/reanimate.js rd.xAmt)
   try {
     // Modes are chosen, and every target in the chosen modes and in "then…" clauses is picked, as the spell is cast.
@@ -8925,7 +8925,7 @@ function xAmtOf(g, list, ctx) {
 function run(g, list, ctx) {
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
-  g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
+  g._runX = ctx.x != null && (ctx.x !== 0 || ctx.xChosen) ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
   if (ctx.x == null) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: an X that is an amount, counted again on resolution
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);

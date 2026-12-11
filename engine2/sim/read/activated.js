@@ -86,6 +86,11 @@ function costPart(p, selfName) {
   let m;
   if (!s) return { k: 'none' };
   if (s === 'craft') return { k: 'none' };
+  // T15: an X paid in energy, life or cards ("Pay X {E}": Chthonian Nightmare, HELIOS One; "Pay X life" beside {X}: Krumar
+  // Initiate; "Discard X cards": Gix): X chosen as the cost is paid (602.2b), the effect reads it (ctx.x)
+  if (/^pay x \{e\}$/.test(s)) return { k: 'energy_x' };
+  if (/^pay x life$/.test(s)) return { k: 'life_x' };
+  if (/^discard x cards$/.test(s)) return { k: 'discard_x' };
   // T10: the keyword actions as a cost (engine2/sim/kwaction.js): "Forage" (701.61a), "Collect evidence N" (701.59a)
   if (s === 'forage') return { k: 'kwact', act: 'forage' };
   if ((m = /^collect evidence (\d+)$/.exec(s))) return { k: 'kwact', act: 'evidence', n: +m[1] };                           // k7d.js's craft record (rec.craft pays it)

@@ -6435,6 +6435,21 @@ class Game {
         if (!ok.length) return null;
         X({ blight: { n: p.n, cands } }); break;
       }
+      // T15: "Pay X {E}" — X no more than the energy you have; the AI takes the largest X that leaves a legal target ("with mana
+      // value X"); the person is asked as it is paid (activate)
+      case 'energy_x': {
+        const E = Math.max(0, (this.you.pcounters || {}).energy || 0);
+        let dflt = E;
+        if (/\bmana value x\b/i.test(a.text || '')) { const was = this._runX; dflt = null; try { for (let k = E; k >= 0; k--) { this._runX = k; if (this.targetsAvailable(a.effects || [], obj, { words: a.text || '' })) { dflt = k; break; } } } finally { this._runX = was; } }
+        if (dflt == null || (!this.isHuman && dflt < 1)) return null;
+        X({ energyX: { max: E, dflt } }); break;
+      }
+      case 'life_x': X({ lifeX: true }); break;                                                 // with {X} in the mana cost: the same X (below)
+      case 'discard_x': {
+        const hand = this.you.hand.filter(o => o !== obj);
+        if (!hand.length) return null;
+        X({ discardX: { max: hand.length, dflt: hand.length } }); break;
+      }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -6559,6 +6574,7 @@ class Game {
       x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
+      if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       if (x < (gyX && !this.pilot.chooseGyX ? 0 : 1)) return null; cost.generic += x * cost.x;
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
@@ -6719,6 +6735,25 @@ class Game {
       sacGroupsPay(this, ex.sacNs || [ex.sacN], obj);
     }
     let sacd = null;
+    // T15: an X paid in energy or cards, chosen now (602.2b); "Pay X life" with the mana's X
+    if (info.extra && info.extra.energyX) {
+      const ex = info.extra.energyX, have = Math.max(0, (this.you.pcounters || {}).energy || 0);
+      let n = this.pilot.chooseEnergyX ? +this.pilot.chooseEnergyX(this, obj, Math.min(ex.max, have), ex.dflt) : ex.dflt;
+      n = Math.max(0, Math.min(have, Number.isFinite(n) ? n : ex.dflt));
+      this.you.pcounters.energy = have - n; info.x = n; info.xChosen = true;
+      this.note(`    pays ${n} energy (X=${n})`);
+    }
+    if (info.extra && info.extra.discardX) {
+      const ex = info.extra.discardX, hand = this.you.hand.filter(o => o !== obj);
+      let n = this.pilot.chooseDiscardX ? +this.pilot.chooseDiscardX(this, obj, Math.min(ex.max, hand.length), ex.dflt) : ex.dflt;
+      n = Math.max(0, Math.min(hand.length, Number.isFinite(n) ? n : ex.dflt));
+      const picks = n ? ((this.pilot.chooseDiscard(this, n, null, { only: o => hand.includes(o) }) || []).filter(o => hand.includes(o))) : [];
+      for (const o of hand) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      for (const o of picks.slice(0, n)) this.discard(o);
+      info.x = n; info.xChosen = true;
+      this.note(`    discards ${n} card${n === 1 ? '' : 's'} (X=${n})`);
+    }
+    if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {
       const ex = info.extra, n = this.pilot.chooseSacX ? this.pilot.chooseSacX(this, obj, ex) : ex.sacXDflt;
       info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt));
@@ -6768,7 +6803,7 @@ class Game {
       return;
     }
     this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
-    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)

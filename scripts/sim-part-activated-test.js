@@ -494,6 +494,64 @@ for (const [name, lands, kind, prep, done] of [
   if (info) { g.activateFromHand(o, rec, info); settle(t); const hg = g.bf.find(x => x.def.name === 'Hill Giant'); check('  activated: Tetzimoc stays in hand; a prey counter on the target', o.zone === 'hand' && (hg.counters || {}).prey === 1, hg.counters); }
 }
 
+console.log('T15: an X paid in energy ("Pay X {E}"), life ("Pay X life" with {X}) or cards ("Discard X cards"): chosen as the cost is paid, the effect reads it');
+{
+  // Chthonian Nightmare: "Pay X {E}, Sacrifice a creature, Return this enchantment to its owner's hand: Return target creature card with mana value X"
+  for (const human of [false, true]) {
+    const { t, g, put } = pod(['Chthonian Nightmare', 'Llanowar Elves', 'Hill Giant', 'Ornithopter', 'Memnite'], human ? { human: { energy_x: 0 } } : {});
+    const o = put('Chthonian Nightmare'); put('Hill Giant');
+    for (const n of ['Llanowar Elves', 'Ornithopter']) put(n, 'graveyard');
+    g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 3 });
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    if (!human) check('Chthonian Nightmare: "Pay X {E}" read', !rd.unread && rd.parts.some(p => p.k === 'energy_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`  ${human ? 'the person' : 'the AI'} with 3 energy: offered`, !!info, why(g, o, rec));
+    if (!info) continue;
+    g.activate(o, rec, info); settle(t);
+    const back = human ? 'Ornithopter' : 'Llanowar Elves', want = human ? 3 : 2;
+    check(`  X=${human ? 0 : 1}: ${back} returned (mana value X), not the other; Hill Giant sacrificed; ${want} energy left, Nightmare in hand`, g.bf.some(x => x.def.name === back) && g.bf.length === 1 && g.you.pcounters.energy === want && o.zone === 'hand', { bf: g.bf.map(x => x.def.name), e: g.you.pcounters.energy, zone: o.zone, asked: g.asked, log: (t.log || []).slice(-8).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) });
+    if (human) check('  the person was asked X', (g.asked || []).includes('energy_x'), g.asked);
+  }
+  // HELIOS One: "{3}, {T}, Pay X {E}, Sacrifice this land: Destroy target nonland permanent with mana value X"
+  {
+    const { t, g, put, lands } = pod(['HELIOS One'], { opp: ['Hill Giant', 'Ornithopter'] });
+    lands(3); const o = put('HELIOS One');
+    const op = t.games[1]; for (const n of ['Hill Giant', 'Ornithopter']) { const c = op.you.library.find(x => x.def.name === n); op.move(c, 'battlefield'); } op.flush();
+    g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 4 });
+    const rec = o.def.activated.find(r => /Pay X/.test(r.a.text)), rd = RA.read(rec.a, o.def);
+    check('HELIOS One: "Pay X {E}" read', !rd.unread && rd.parts.some(p => p.k === 'energy_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check('  the AI with 4 energy and an opposing Hill Giant (mana value 4): offered', !!info, why(g, o, rec));
+    if (info) { g.activate(o, rec, info); settle(t); check('  X=4: the opponent\'s Hill Giant destroyed, Ornithopter (0) stays, no energy left, HELIOS sacrificed', !op.bf.some(x => x.def.name === 'Hill Giant') && op.bf.some(x => x.def.name === 'Ornithopter') && g.you.pcounters.energy === 0 && o.zone === 'graveyard', { op: op.bf.map(x => x.def.name), e: g.you.pcounters.energy, stack: t.stack.length, log: (t.log || []).slice(-30).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) }); }
+  }
+  // Krumar Initiate: "{X}{B}, {T}, Pay X life: This creature endures X."
+  {
+    const { t, g, put, lands } = pod(['Krumar Initiate']);
+    lands(1, 'Swamp'); lands(3); const o = put('Krumar Initiate');
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    check('Krumar Initiate: "Pay X life" read', !rd.unread && rd.parts.some(p => p.k === 'life_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check('  the AI with four lands: offered with X = 3', !!info && info.x === 3, info && info.x);
+    if (info) { const l0 = g.you.life; g.activate(o, rec, info); settle(t); const got = ((o.counters || {})['+1/+1'] || 0) + g.bf.filter(x => x.isToken).reduce((n, x) => n + g.chars(x).power, 0); check('  paid 3 life, endured 3', g.you.life === l0 - 3 && got === 3, { life: g.you.life, l0, got }); }
+    g.you.life = 12; for (const x of g.bf) x.tapped = false; o.tapped = false; g.dirty();
+    check('  at 12 life the AI does not pay (it keeps 10)', !(quiet(g, () => g.activatable(o, rec)) || {}).x || quiet(g, () => g.activatable(o, rec)).x <= 2);
+  }
+  // Gix, Yawgmoth Praetor: "{4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library."
+  for (const human of [false, true]) {
+    const { t, g, put, lands } = pod(['Gix, Yawgmoth Praetor', 'Opt', 'Memnite'], human ? { human: { discard_x: 1 } } : {});
+    lands(3, 'Swamp'); lands(4); const o = put('Gix, Yawgmoth Praetor'); put('Opt', 'hand'); put('Memnite', 'hand');
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    if (!human) check('Gix, Yawgmoth Praetor: "Discard X cards" read', !rd.unread && rd.parts.some(p => p.k === 'discard_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`  ${human ? 'the person' : 'the AI'} with two cards in hand: offered`, !!info, why(g, o, rec));
+    if (!info) continue;
+    const op = t.games[1], lib0 = op.you.library.length, h0 = g.you.hand.length;
+    g.activate(o, rec, info); settle(t);
+    const n = human ? 1 : h0;
+    check(`  X=${n}: ${n} discarded, the top ${n} of the opponent's library exiled (and played from exile)`, g.you.graveyard.filter(x => ['Opt', 'Memnite'].includes(x.def.name)).length >= n && op.you.library.length === lib0 - n && (t.log || []).some(l => new RegExp('exile .*\\(P2\\)').test(l.text)), { gy: g.you.graveyard.map(x => x.def.name), lib: lib0 - op.you.library.length, asked: g.asked, log: (t.log || []).slice(-8).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) });
+  }
+}
+
 console.log('cost reductions on abilities');
 {
   const { g, put, lands } = pod(['Dragonfire Blade', 'Grizzly Bears']);

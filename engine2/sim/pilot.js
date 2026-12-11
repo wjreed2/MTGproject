@@ -3007,6 +3007,9 @@ function makePilot(options) {
     chooseDamageAmount(g, ctx, w) { const o = (w && w.targets || [])[0]; if (!o) return 0; const h = o.home || g; const need = h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1); return (o.home || g) !== g && g.you.life - need > 5 ? need : 0; },
     // T15: "Remove any number of <kind> counters" as a cost (storage lands): all of them
     chooseCountersRemoved(g, obj, kind, have) { return have; },
+    // T15: an X paid in energy / cards: the planned X (Game#activatable)
+    chooseEnergyX(g, obj, max, dflt) { return dflt; },
+    chooseDiscardX(g, obj, max, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
     chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
     chooseEnergyPay(g, have, ctx, w) {
