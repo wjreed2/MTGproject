@@ -97,7 +97,7 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
-const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? ((?:\{[^}]+\})+)/i;
+const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
 const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
@@ -2197,7 +2197,34 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') return false;
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
-    if (ctx.announcing && rd.form !== 'permanent' && !(rd.form === 'graveyard' && rd.targeted)) return false;
+    // T2: a spell on the stack into its owner's library (Subtlety, Commit): aimed as this is put on the stack (bounce's 'spell'
+    // forms); on resolution, if it is still there, it leaves the stack (not countered): a copy ceases to exist (707.10a)
+    const isSpellPick = () => (ctx.announcing ? !!(ctx.aim && ctx.aim.kind === 'spell') : !!(ctx.picked && (ctx.picked.get(e) || [])[0] && ctx.picked.get(e)[0].kind === 'spell'));
+    if (rd.form === 'spell' || (rd.form === 'spell_or_permanent' && (ctx.announcing && !ctx.aim && g.table ? true : isSpellPick()))) {
+      const T = g.table;
+      if (!T) return false;
+      const fits = it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it) && (!rd.spellTypes || rd.spellTypes.some(t => t === 'noncreature' ? !it.obj.def.types.has('creature') : it.obj.def.types.has(t))) && !(rd.nonland && it.obj.def.types.has('land'));
+      if (ctx.announcing) {
+        if (ctx.aim && ctx.aim.kind === 'spell') { if (fits(ctx.aim)) ctx.picked.set(e, [ctx.aim]); return false; }
+        const cands = T.stack.filter(it => fits(it) && (rd.form === 'spell' || it.g !== g));
+        const it = cands.length && !(rd.upTo && cands.every(x => x.g === g)) ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
+        if (it) ctx.picked.set(e, [it]);
+        if (it || rd.form === 'spell') return false;
+      } else {
+        const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || null;
+        if (!item || item.kind !== 'spell' || T.stack.indexOf(item) < 0) return false;
+        T.stack.splice(T.stack.indexOf(item), 1);
+        const sp = item.obj, owner = item.g;
+        if (item.copy) { owner.note(`    the copy of ${sp.def.name} leaves the stack and ceases to exist`); return true; }
+        if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+        let pos = rd.pos;
+        if (pos === 'choice') pos = (owner.pilot.tuckOnTop ? owner.pilot.tuckOnTop(owner, sp, owner) : true) ? 'top' : 'bottom';
+        owner.move(sp, 'library', pos === 'bottom' ? { bottom: true } : pos === 'nth' ? { fromTop: rd.nth - 1 } : {});
+        owner.note(`    ${sp.def.name} goes into ${owner.name}'s library (${pos === 'nth' ? rd.nth + ' from the top' : pos})`);
+        return true;
+      }
+    }
+    if (ctx.announcing && rd.form !== 'permanent' && rd.form !== 'spell_or_permanent' && !(rd.form === 'graveyard' && rd.targeted)) return false;
     if (rd.may && !ctx.announcing && rd.form !== 'permanent' && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'put it into a library')) return false;
     // the cards put into one library at the same time, top or bottom: the player who puts them there orders them (401.4); one
     // in a random order is shuffled first
@@ -2210,10 +2237,17 @@ const OPS = {
       else for (const o of list) h.move(o, 'library', { bottom: true });
     };
     // "…and the rest on the bottom of your library in a random order / in any order": the cards looked at that are left
+    if (rd.form === 'rest' && rd.theirs) {   // (T2: "put that card on the bottom of that player's library", Jace's +2: the card looked at, wherever)
+      const c = (ctx.revealed || []).find(o => o.zone === 'library'), h = c && (g.table ? g.table.games : [g]).find(x => x.you.library.includes(c));
+      if (!h) return false;
+      const L = h.you.library; L.splice(L.indexOf(c), 1); if (rd.pos === 'top') L.unshift(c); else L.push(c); h.dirty();
+      g.note(`    ${g.name} puts the card on the ${rd.pos} of ${h.name}'s library`); ctx.revealed = null; return true;
+    }
     if (rd.form === 'rest') {
       if (!ctx.revealed) return false;
       const rest = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o));
       const L = g.you.library;
+      if (rd.pos === 'shuffle') { g.shuffle(L); g.note(`    ${g.name} shuffles the rest into their library`); ctx.revealed = null; return true; }   // (T2: Genesis Hydra: the rest are still in the library)
       // the choices are made while the cards are still in the library (the person's prompt names cards of their own library)
       let list = rest.slice(), keep = [];
       // "put one of them on the bottom" (Expressive Iteration): N of them; the others stay looked at for the next clause
@@ -2229,13 +2263,16 @@ const OPS = {
     if (rd.form === 'hand') {
       const tp = rd.who === 'target' ? chosenPlayer(g, e, ctx) : null;   // the targeted player's hand: that player chooses (Chimney Imp)
       if (rd.who === 'target' && (!tp || (tp.opp && tp.opp.dead))) return false;
-      const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : rd.who === 'target' ? [tp.self ? g : tp.opp] : [g];
+      // (T2 'that': the step's player, Teferi's Puzzle Box: the event's player, else the active player)
+      const ts = rd.who === 'that' ? thatSeat(g, e, ctx, rd) : null;   // (T2: the event's / step's player, Teferi's Puzzle Box)
+      if (rd.who === 'that' && !ts) return skip(g, ctx, 'tuck: no player for "that player"');
+      const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : rd.who === 'target' ? [tp.self ? g : tp.opp] : rd.who === 'that' ? [ts] : [g];
       ctx.amountBy = new Map(); let any = false;
       for (const seat of seats) {
         const h = seat === g ? g : seatGame(g, seat); if (!h || h.eliminated) continue;
         const max = h.you.hand.length;
         const n = rd.n === 'all' ? max : rd.n === 'x' ? Math.min(max, Math.max(0, ctx.x || 0)) : rd.n === 'any' ? null : Math.min(rd.n, max);
-        const picks = rd.n === 'all' ? h.you.hand.slice() : rd.n === 'any' ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, max, { purpose: 'library' }) : []) : h.pilot.chooseDiscard(h, n, null, { purpose: 'library' });
+        const picks = rd.chooser === 'you' && h !== g && typeof n === 'number' ? (g.pilot.chooseCards(g, h.you.hand.slice(), n, null, `Choose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to put into their library`) || []).filter(o => h.you.hand.includes(o)).slice(0, n) : rd.n === 'all' ? h.you.hand.slice() : rd.n === 'any' ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, max, { purpose: 'library' }) : []) : h.pilot.chooseDiscard(h, n, null, { purpose: 'library' });
         if (rd.gy) for (const o of h.you.graveyard.slice()) h.move(o, 'library');   // "… their hand and graveyard into their library"
         if (rd.pos === 'shuffle') { for (const o of picks) h.move(o, 'library'); h.shuffle(h.you.library); }
         else place(h, picks, rd.pos, rd.order || 'any');
@@ -2246,11 +2283,13 @@ const OPS = {
       return any;
     }
     // "Shuffle Blue Sun's Zenith into its owner's library": the spell itself, as it finishes resolving (cast, ctx.selfTuck)
-    if (rd.form === 'self_spell') { if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfTuck = true; return true; } return false; }
+    if (rd.form === 'self_spell') { if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfTuck = { pos: rd.pos, nth: rd.nth }; return true; } return false; }
     // "When Vigor is put into a graveyard from anywhere, shuffle it into its owner's library": the card, if it is still there
     if (rd.form === 'self_gy') {
-      const o = ctx.src, h = o && (g.table ? g.table.games : [g]).find(x => x.you.graveyard.includes(o));
+      const z = rd.zone || 'graveyard';   // (T2: 'exile': God-Eternal Rhonas put into exile, then into the library)
+      const o = ctx.src, h = o && (g.table ? g.table.games : [g]).find(x => x.you[z].includes(o));
       if (!h) return false;
+      if (rd.pos === 'nth' && rd.nth > 0) { h.move(o, 'library', { fromTop: rd.nth - 1 }); h.note(`    ${o.def.name} goes into ${h.name}'s library ${rd.nth === 2 ? 'second' : rd.nth === 3 ? 'third' : rd.nth + 'th'} from the top`); return true; }
       if (rd.pos === 'top' || rd.pos === 'bottom') { h.move(o, 'library', rd.pos === 'bottom' ? { bottom: true } : {}); h.note(`    ${o.def.name} goes on the ${rd.pos} of ${h.name}'s library`); return true; }   // (Champion of Stray Souls)
       h.move(o, 'library'); h.shuffle(h.you.library); h.note(`    ${o.def.name} is shuffled into ${h.name}'s library`);
       return true;
@@ -2293,7 +2332,7 @@ const OPS = {
       ctx.amount = picks.length;
       return picks.length > 0;
     }
-    if (rd.form !== 'permanent') return false;
+    if (rd.form !== 'permanent' && rd.form !== 'spell_or_permanent') return false;
     // A permanent into its OWNER's library (400.3): on top, on the bottom, Nth from the top, shuffled in, or the owner's choice
     // of the top or the bottom (Hinder, Run Behind); several going to one library at once are ordered by their owner (401.4).
     // The owner is remembered for "then reveals the top card of their library" (runList).
@@ -4648,6 +4687,7 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra combat: ' + String(rd.unread).slice(0, 80)); }
     if (ctx.announcing) return false;
     const ag = (ctx && ctx.removedFrom) || (g.table && g.table.active) || g;   // Illusionist's Gambit: the attacking player's turn
+    if (rd.onlyIn && rd.yours && g.table && ag !== g) return false;   // (T5: "if it's YOUR combat phase": not another player's)
     if (rd.onlyIn === 'main' && !/^main/.test(ag.phase)) return false;
     if (rd.onlyIn === 'combat' && ag.phase !== 'combat') return false;
     if (rd.onlyIn === 'first_combat' && !(ag.phase === 'combat' && ag.combat && ag.combat.index === 0)) return false;
@@ -5698,7 +5738,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     // A target "creature" with no controller named is any creature on the table (115.1): the person is offered their own too;
     // the AI aims a hindrance at an opponent's.
     const own = !theirs && f.controller !== 'opp' && g.isHuman ? g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src)) : [];
-    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, 'tap');
+    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, RS.of(e, { text: ctx.abilityText }).form === 'block_req' ? 'block_req' : 'tap');   // T4: the person's prompt names a block requirement (provoke) as one
     return isTargeted(e) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
   }
   return ownTargets(g, e, ctx, { creatures: !anyPermanent });
@@ -6322,7 +6362,7 @@ function exileBy(g, e, ctx, rd) {
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);
       }
-      const n = rd.untilNonland ? 99 : F.quantity(g, e.n, ctx, 1);
+      const n = rd.untilNonland ? 99 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
       ctx.last = [];
       for (const h of ps) {
@@ -6659,7 +6699,11 @@ function pickLooked(g, e, rd, ctx) {
   } else if (rd.form === 'among') {
     const yourTypes = rd.find && rd.find.newType ? new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => F.subsOf(g, o))) : null;
     const ct = rd.chosenType ? String((ctx.src && ctx.src.chosenType) || g.chosenType || '').toLowerCase() : null;   // P45: "of the chosen type"
-    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: null, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))));
+    // (T2: "with mana value X or less from among them", Genesis Hydra: the mana value read like a search's (env.mv above); it
+    // was always null here, so no card ever fitted and the pick did nothing, silently)
+    let lmv = null;
+    if (rd.find && rd.find.mv) { const m = rd.find.mv; if (m.ref) return skip(g, ctx, 'pick: mana value of "' + m.ref + '" not read for cards looked at'); lmv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n; }
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))));
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
@@ -7272,6 +7316,13 @@ function putBack0(g, o, owner, rd, ctx, extra) {
 }
 /** "…with N <kind> counters on it": the put_counter op after it puts them on as it enters (614.1c), one counter event. */
 function withCountersOf(g, ctx, rd) {
+  // "If a creature / Hero enters this way, it enters with two additional +1/+1 counters on it" (Recommission, Heroic Return): the
+  // branch after it holds one put_counter; only the ones of that kind get them (fits), and the branch's condition sees them (ctx.enteredWay)
+  const br = ctx.next, bc = br && br.op === 'branch' && br.condition && br.condition.rd;
+  if (bc && bc.k === 'way' && bc.v === 'entered' && (br.sub || []).length === 1 && br.sub[0].op === 'put_counter') {
+    const pc = br.sub[0], prd = RD_PC.read(pc, null, ctx.src && ctx.src.def), kind = (prd && prd.kind) || pc.counter_kind || '+1/+1', n = F.quantity(g, pc.n, ctx, 1) || 1;
+    return { e: pc, kind, n, map: { [kind]: n }, fits: o => RDI.fits(o, bc.kind), way: true };
+  }
   const nx = ctx.next, nrd = nx && nx.op === 'put_counter' ? RD_PC.read(nx, null, ctx.src && ctx.src.def) : null;
   // the return's own words say "with N <kind> counters on it" (rd.withCounters): the put_counter op after it is that, whatever
   // that op's own (text-less) reading made of it
@@ -7393,12 +7444,12 @@ function gyReturn(g, e, ctx) {
       const ret = () => {
         for (const o of back) if (o.zone === 'exile') {
           const owner = holderOf(g, o, 'exile') || o.home || g;
-          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, withK ? { putCounters: withK.map } : undefined);
+          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, withK && (!withK.fits || withK.fits(it)) ? { putCounters: withK.map } : undefined);
         }
         if (g.table) g.table.crossDirty = true;
       };
       if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep'
-      if (withK && withK.e && !rd.delay) ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
+      if (withK && withK.e && !rd.delay) { ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = back; ctx.exiled = null;
       ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
       return true;
@@ -7442,11 +7493,11 @@ function gyReturn(g, e, ctx) {
         if (nx) ctx.skipNext = true;
       }
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
-      const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'owner' }), ctx, withK ? { putCounters: withK.map } : undefined);
+      const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'owner' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
       if (flip && !p && o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
       if (p && flip && nx) COV.paid(nx, g);
       if (!p) return false;
-      if (withK && withK.e) ctx.enteredWith = { e: withK.e, objs: [p], kind: withK.kind };
+      if (withK && withK.e) { ctx.enteredWith = { e: withK.e, objs: [p], kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = [p];
       g.note(`    return ${flip ? o.frontDef.name + ' transformed (' + o.def.name + ')' : o.def.name} → ${where}${rd.tapped ? ' tapped' : ''}${rd.attacking ? ' and attacking' : ''}`);
       return true;
@@ -7469,12 +7520,12 @@ function gyReturn(g, e, ctx) {
         // with no controller named, a card put onto the battlefield from another player's graveyard is under the control of the
         // player who put it there (110.2) — the card data says "under its owner's control" where the card does
         if (owner !== g && rd.to === 'battlefield' && !rd.control && rd.noWords) { skip(g, ctx, "another player's card from their graveyard: under whose control is not in the card data"); continue; }
-        const p = putBack(g, it, owner, Object.assign({}, rd, { control: rd.control || (owner === g ? 'owner' : 'you') }), ctx, withK ? { putCounters: withK.map } : undefined);
+        const p = putBack(g, it, owner, Object.assign({}, rd, { control: rd.control || (owner === g ? 'owner' : 'you') }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
         if (!p) continue;
         ctx.last.push(p);
         g.note(`    return ${owner !== g ? owner.name + "'s " : ''}${it.def.name} → ${where}${rd.to === 'battlefield' && owner !== g && rd.control !== 'owner' ? ' under ' + g.name + "'s control" : ''}`);
       }
-      if (withK && withK.e && ctx.last.length) ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind };
+      if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       // "…, then return this card to the battlefield transformed under your control" (Journey to Eternity, rd.thenSelfTransformed)
       if (rd.thenSelfTransformed && ctx.src && ctx.src.zone === 'graveyard' && (ctx.src.frontDef || ctx.src.def).backDef) {
         const card = ctx.src, h = holderOf(g, card) || g;
@@ -7558,10 +7609,10 @@ function gyReturn(g, e, ctx) {
   for (const o of picks) {
     const owner = holderOf(g, o);
     if (!owner) continue;
-    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'you' }), ctx, withK ? { putCounters: withK.map } : undefined);
+    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'you' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
     if (p) ctx.last.push(p);
   }
-  if (withK && withK.e && ctx.last.length) ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind };
+  if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
   // "Put a +1/+1 counter on each of those creatures" (rd.thenCounters): on the ones returned, after they entered; that op is this
   else if (rd.thenCounters && ctx.next && ctx.next.op === 'put_counter' && ctx.last.length) {
     const on = ctx.last.filter(o => o.zone === 'battlefield');
@@ -9063,6 +9114,25 @@ function runList0(g, list, ctx) {
         if (!who) { ctx.prevDid = false; continue; }
         e = Object.assign({}, e, { condition: null });
       } }
+    // T5: "<effect> unless they sacrifice a creature of their choice" (Mogis, God of Slaughter; read/branch.js k 'other_sac'): the
+    // player the trigger is about (its event's opponent) may sacrifice that many of that kind instead (Table#sacInstead: the AI
+    // when it can spare one or the effect would put it out, the person when they say so); sacrificed: the effect does not happen
+    { const os = e.condition && e.condition.text && RB.read(e.condition);
+      if (os && os.k === 'other_sac') {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        // "unless target opponent sacrifices … or pays N life" (Indulgent Tormentor): the opponent is picked as for any target opponent
+        const tgt = os.who === 'target opponent' ? (g.targetOpp() || null) : null;
+        const opp = tgt || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
+        if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
+        const amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
+        if (g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }
+        if (os.life != null) {
+          const og = opp.game, L = os.life;
+          const pay = og && !og.eliminated && og.you.life > L && (og.isHuman ? !!(og.pilot.chooseMay && og.pilot.chooseMay(og, { src: ctx.src }, `you may pay ${L} life so ${g.name} doesn't get this`)) : og.you.life > 10 + L);
+          if (pay) { og.loseLife(L, { pay: true }); g.note(`    ${og.name} pays ${L} life`); ctx.prevDid = false; continue; }
+        }
+        e = Object.assign({}, e, { condition: null });
+      } }
     // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).
     // "When this creature dies, you may pay {X}. If you do, return another target Zombie creature card with mana value X from
     // your graveyard to the battlefield" (Relentless Dead): the target was chosen as it went on the stack; X is its mana value,
@@ -9392,6 +9462,13 @@ function runList0(g, list, ctx) {
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
       const d0 = !!h && !h.eliminated && !ctx.announcing && !!OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' } }), { src: ctx.src, phantom: false });
+      ctx.prevDid = d0; any = any || d0; continue;
+    }
+    // T5 Curse of Verbosity: "you draw a card. Each opponent attacking that player does the same." — the attacker draws.
+    if (e.op === 'draw' && e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim())) {
+      const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
+      const d0 = !!h && !h.eliminated && !ctx.announcing;
+      if (d0) { h.draw(1); h.flush(); g.note(`    ${h.name} draws a card`); }
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // Paradox Haze: "that player gets an additional upkeep step after this step".

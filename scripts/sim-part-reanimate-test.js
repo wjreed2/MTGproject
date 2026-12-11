@@ -315,5 +315,24 @@ for (const r of table.rows) {
   console.log(`${r.card} [${r.variation}] — ${r.text}`);
   try { runRow(r); } catch (err) { check(`${r.card}: runs`, false, err.stack.split('\n').slice(0, 4).join(' | ')); }
 }
+// Heroic Return's "This spell costs {2} less to cast if a creature is attacking you" (read/branch.js 'attacked_you'): the cost
+// it asks with an opponent's creature attacking you, then attacking someone else, then none
+if (!process.env.ROW || process.env.ROW === 'Heroic Return') {
+  console.log('Heroic Return [cost: "if a creature is attacking you"]');
+  const seats = [['Heroic Return'], ['Hill Giant'], ['Savannah Lions']].map((ns, i) => ({ deck: sim.loadDeck(deckOf(ns)), name: SEATS[i], pilot: sim.makePilot({ interaction: 'fire' }) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  const [me, op, op2] = t.games;
+  const hr = me.you.library.find(o => o.def.name === 'Heroic Return'); me.move(hr, 'hand');
+  const hg = op.you.library.find(o => o.def.name === 'Hill Giant'); op.move(hg, 'battlefield');
+  const mv = () => { me.dirty(); const c = me.spellCost(hr); return c && c.generic; };
+  const base = mv();
+  hg.attacking = true; op.attackPlan = new Map([[hg, op.opps.find(p => p.game === me)]]);
+  const at = mv();
+  op.attackPlan = new Map([[hg, op.opps.find(p => p.game === op2)]]);
+  const other = mv();
+  check('{5}{W} with nothing attacking; {2} less with a creature attacking you; full again when it attacks another player', base === 5 && at === 3 && other === 5, [base, at, other]);
+  check('nothing flagged', !(me.skips && me.skips.get('Heroic Return')), me.skips && [...(me.skips.get('Heroic Return') || [])]);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

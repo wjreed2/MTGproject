@@ -3094,6 +3094,126 @@
      }
     }
    ]
+  },
+  {
+   "card": "Recommission",
+   "variation": "\"If a creature enters this way, it enters with an additional +1/+1 counter\": a creature gets it",
+   "text": "Return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield. If a creature enters this way, it enters with an additional +1/+1 counter on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "cast": "me:Recommission"
+    },
+    {
+     "where": {
+      "me:Savannah Lions": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Savannah Lions": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Recommission",
+   "variation": "…an artifact that is not a creature: no counter",
+   "text": "Return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield. If a creature enters this way, it enters with an additional +1/+1 counter on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "cast": "me:Recommission"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Mind Stone": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Heroic Return",
+   "variation": "\"If a Hero enters this way, it enters with two additional +1/+1 counters\": a Hero gets them",
+   "text": "This spell costs {2} less to cast if a creature is attacking you. / Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Agents of S.H.I.E.L.D."
+     ]
+    },
+    {
+     "cast": "me:Heroic Return"
+    },
+    {
+     "where": {
+      "me:Agents of S.H.I.E.L.D.": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Agents of S.H.I.E.L.D.": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Heroic Return",
+   "variation": "…a creature that is not a Hero: no counters",
+   "text": "This spell costs {2} less to cast if a creature is attacking you. / Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Heroic Return"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

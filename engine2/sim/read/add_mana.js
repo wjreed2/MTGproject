@@ -110,6 +110,10 @@ function read(e, words) {
   if (e && e.n == null) { const x = /\b(two|three|four|five|six|seven|eight|nine|ten) mana (?:of|in) any\b/.exec(s); if (x) rd.n = NUM[x[1]]; }
   // "At the beginning of your next main phase, add …" (Mana Drain): a delayed trigger made as the spell resolves.
   rd.delay = /^at the beginning of your next (?:precombat )?main phase\b/.test(lc(e && e.condition && e.condition.text).trim()) ? 'next_main' : null;
+  if (rd.delay) rd.condRead = true;
+  // T5: the data filed the ability's spend restriction as the add's condition ("Spend this mana only to cast a creature spell.",
+  // Mudflat Village): it is the ability's (ability() reads it from the ability's words; Game#sources does not ask it)
+  if (e && e.condition && isSpendOnly(e.condition.text) && /^(?:spend this mana only|this mana can'?t be spent)\b[^.]*\.?$/i.test(String(e.condition.text).trim())) rd.condRead = true;   // (T5: the condition IS the delay; effects.js runList's next_main path runs it and never asks it)
   rd.instead = /\binstead\b/.test(w) && !/\bit produces\b/.test(w);              // "…add three mana of that type instead"
   if (/this mana lasts until end of combat/.test(w)) rd.lasts = 'combat';
   else if (/until end of turn, you don'?t lose this mana/.test(w)) rd.lasts = 'turn';

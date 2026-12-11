@@ -449,7 +449,7 @@ function extraLandN(text) { const m = /play (an?|one|two|three|\d+|up to (?:two|
 // "you may have target creature block it this turn if able" (Grappling Hook, Giant Ambush Beetle), "Up to one other target
 // creature blocks it this turn if able" after a spell's first target (Monstrous Step). rd.blockReq: whom it must block:
 // 'self' (the source), 'evt' (the trigger's object), 'prev' (what the effect before it targeted). Table#blockReqs reads the mod.
-const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature |(?:up to one (?:other )?|another )?target (?:[a-z]+ )?creature (?:defending player controls |an opponent controls )?)?blocks? (this creature|~|it|that creature|that [a-z]+|[a-z][a-z ,'-]*?) (?:this turn|this combat) if able\.?$/;
+const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature (?:defending player controls )?|(?:up to one (?:other )?|another )?target (?:[a-z]+ )?creature (?:defending player controls |an opponent controls )?)?blocks? (this creature|~|it|that creature|that [a-z]+|[a-z][a-z ,'-]*?) (?:this turn|this combat) if able\.?$/;
 // P54i: "Target creature blocks target creature this turn if able" (Hunt Down, Rimehorn Aurochs): two targets in one effect,
 // the first must block the second (rd.blockReq 'tgt2'; OPS.restriction picks a blocker and an attacker).
 const BLOCK_REQ2 = /^target creature blocks target creature this turn if able\.?$/;
@@ -725,6 +725,7 @@ function timingOf(text) {
 const ACT_TIMING = /^(activate|equip|craft|reconfigure|unearth|scavenge|station|boast|exhaust|channel|eternalize|embalm|transmute|outlast|fortify)\b[^.]* only\b/;
 function printed(def) {
   const text = String(def.text || ''), face = String(def.faceText || def.text || ''), noQuotes = text.replace(/["“][^"”]*["”]/g, '');
+  const noRem = text.replace(/\([^)]*\)/g, '');
   const name = String(def.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
   const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?) don'?t untap during their controllers'? untap steps?/i.exec(text);
@@ -801,7 +802,7 @@ function printed(def) {
     // The Aetherspark: "As long as … is attached to a creature, … can't be attacked" (Game#attackable).
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so"): Game#audit
     // records them unless every one is read (blockReqRead, set by parse).
-    blockReq: (m => (m ? m[0].trim() : null))(/\bmust be blocked\b|\bblocks? (?:it|this creature|[^.,]{1,40}) (?:this turn |this combat |each combat )?if able\b|\bable to block [^.]{1,60} do so\b/i.test(text) ? /[^.\n]*(?:must be blocked|if able|do so)[^.\n]*/i.exec(text) : null),
+    blockReq: (m => (m ? m[0].trim() : null))(/\bmust be blocked\b|\bblocks? (?:it|this creature|[^.,]{1,40}) (?:this turn |this combat |each combat )?if able\b|\bable to block [^.]{1,60} do so\b/i.test(noRem) ? /[^.\n]*(?:must be blocked|if able|do so)[^.\n]*/i.exec(noRem) : null),   // T4: reminder text is not a rule (provoke's is its keyword's: cards.js keywordTriggers)
     noAttackAttached: /as long as [^.]+ is attached to a creature, [^.]+ can'?t be attacked/i.test(text),
     entersTapped: et.length ? et.map(x => entersTappedForm(x, def.text)) : null,
   };

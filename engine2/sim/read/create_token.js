@@ -267,6 +267,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/^populate\b/.test(t) || /^populate copy$/.test(name) || (!t && /^(?:then )?populate\.?$/.test(aw))) { rd.form = 'populate'; return rd; }
   // ── tempting offer / Curse of Opulence (who makes them is decided in runList) ──
   if ((e.target && e.target.who) === 'each_opponent' && /^each opponent may create\b/.test(t)) rd.offer = true;
+  // T5: the offer's sentence is its own condition (Tempt with Vengeance): runList asks each opponent, never the condition
+  if (rd.offer && e.condition && /^each opponent may create\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   if (/^each opponent attacking that player does the same\b/.test(aw)) rd.sameForAttackers = true;
   // ── tapped / tapped and attacking ──
   const sentence = own || pw;

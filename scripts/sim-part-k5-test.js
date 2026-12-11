@@ -89,6 +89,12 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'nocond') return () => { const p = require('./playtest-card-lock').partsOf(defOf(a)); return { ok: !p.has('words:condition') && !p.has('words:branch'), det: [...p].filter(x => /words/.test(x)).join(', ') }; };
   if (kind === 'handmax') return x => { const n = x.G(a).you.hand.length; return { ok: n >= 1 && n <= +b, det: n }; };   // expect "handmax:<seat>:<n>" (1..n)
   if (kind === 'handn') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };   // expect "handn:<seat>:<n>"
+  // run "watch" every seat traces (Game#note) from now; expect "fired:<seat>:<Card>:<n>" its triggers that went off since
+  if (kind === 'watch') return x => { for (const g of x.t.games) { g.opts.trace = true; g.log.length = 0; } };
+  if (kind === 'fired') return x => { const g = x.G(a), n = g.log.filter(l => l.text.includes('\u21b3 ' + b + ' triggers')).length; return { ok: n === +c, det: n }; };
+  // run "goad:<seat>:<Card>:<by seat>" the creature is goaded by that player (701.15)
+  if (kind === 'goad') return x => { const { o } = x.bfRef(a + ':' + b); o.goad = { by: x.G(c), forever: true }; };
+  if (kind === 'monarch') return x => { for (const g of x.t.games) g.you.monarch = false; x.G(a).you.monarch = true; };   // run "monarch:<seat>"
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
   return undefined;
 } });

@@ -168,6 +168,11 @@ function readModal(e, text, def) {
   if (!e || !e.modes || !Array.isArray(e.modes.options)) return null;
   if (e.rd && e.rd.form) return e.rd.modes;
   const rd = readAll(e, String(text || ''), def);
+  // T5: the data filed the "If …, you may choose both instead." sentence as the modal's own condition too (Will of the Jeskai,
+  // Will of the Temur): it is rd.more (read with the head), not a gate on the whole spell
+  if (rd.more && e.condition && MORE_BRANCH.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // T5: and the head's "choose one that hasn't been chosen [this turn]" (Galadriel, Light of Valinor): rd.unchosen
+  if (rd.unchosen && e.condition && /^choose one that hasn'?t been chosen(?: this turn)?\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   try { e.rd = Object.assign(e.rd || {}, rd); } catch (_) { /* frozen: read again next time */ }
   return rd.modes;
 }

@@ -48,7 +48,13 @@ function read(e, a, def, where) {
   if (rd.unread) return rd;
   const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
   // "… loses 3 life unless they discard a card" (each player chooses: Game#oppDiscardsInstead)
-  if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) rd.unlessDiscard = numOf(m[1]);
+  if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) {
+    rd.unlessDiscard = numOf(m[1]);
+    // T5: the effect's own condition says how many when the ability has two of them ("… unless they discard a card. If you're
+    // the monarch, instead … loses 6 life unless they discard two cards", Court of Ambition): that one, and it is this reading
+    const cm = /^unless (?:they|that player|he or she) discards? (a|an|one|two|three|\d+) cards?\.?$/.exec(String((e && e.condition && e.condition.text) || '').trim().toLowerCase());
+    if (cm) { rd.unlessDiscard = numOf(cm[1]); rd.condRead = true; }
+  }
   // "… unless they sacrifice that many permanents / a creature of their choice" (Archfiend of Spite, Tomb Blade): Table#sacInstead
   else if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (that many|a|an|one|two|three|\d+) (permanents?|creatures?|artifacts?|lands?)(?: of their choice)?\b/.exec(w))) rd.unlessSac = { n: m[1] === 'that many' ? 'same' : numOf(m[1]), what: m[2].replace(/s$/, '') };
   else if (/\bunless (?:they|that player|he or she|its controller|you) (?:sacrifices?|exiles?|returns?|puts?|reveals?|has|have)\b/.test(w)) rd.unread = 'unless: ' + w.slice(w.indexOf('unless'), w.indexOf('unless') + 60);
