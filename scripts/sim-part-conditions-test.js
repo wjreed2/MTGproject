@@ -876,5 +876,59 @@ console.log('P33f (DET4 D1d): "<permanents> enter tapped" is a rule on OTHER per
     for (const n of ['Archelos, Lagoon Mystic', 'Uphill Battle']) check(n + ': still a gap for the lock (unread, not verified)', [...L.partsOf(ar.def.name === n ? ar.def : ub.def)].some(x => /^words:/.test(x)), [...L.partsOf(ar.def.name === n ? ar.def : ub.def)]); }
   { const { g } = pod([ET]); for (const n of ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor']) { const d = P(g[0], n, 'hand').def; check(n + ': D1d no longer flags its scope (words:filter)', !L.partsOf(d).has('words:filter'), L.useGaps(d)); } }
 }
+console.log('P33f (DET4 D1c-b): "this way" conditions read from what the step before recorded, of the kind named');
+{ const W = ['Come Back Wrong', 'Raven Eagle', 'Deathgorge Scavenger', 'Play with Fire', 'Marauding Raptor', 'Anger of the Gods', 'Pillar of Flame', 'Warren Weirding', 'Lightning Bolt', 'Darksteel Myr', 'Ranging Raptors', 'Goblin Guide', 'Elvish Mystic', 'Grizzly Bears', 'Raging Goblin'];
+  const skipsOf = h => [...(h.skips || new Map())].flatMap(([n, st]) => [...st].map(r => n + ': ' + r));
+  const cast = (h, name, target) => { const o = P(h, name, 'hand'); if (target !== undefined) { h.pilot.chooseAnyTarget = () => target; aim(h, target && target.obj); } for (let i = 0; i < 12; i++) h.you.pool.push('WUBRG'); const info = h.castable(o, 'hand'); check(name + ' castable', !!info); if (info) h.cast(o, info); h.you.pool.length = 0; settle(h.table); return o; };
+  // Come Back Wrong: a creature CARD put into a graveyard this way comes back under the caster's control (a token is not a card; an indestructible creature is not destroyed)
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const gb = P(a, 'Grizzly Bears'); cast(me, 'Come Back Wrong', { obj: gb });
+    check("Come Back Wrong on seat 1's Grizzly Bears: back on the battlefield under seat 0", me.bf.some(o => o.def.name === 'Grizzly Bears'), [gb.zone, me.bf.map(o => o.def.name)]);
+    check('Come Back Wrong: not in seat 1\'s graveyard or battlefield', !a.bf.some(o => o.def.name === 'Grizzly Bears') && !a.you.graveyard.some(o => o.def.name === 'Grizzly Bears'));
+    check('Come Back Wrong: no gap', !skipsOf(me).some(x => /this way/.test(x)), skipsOf(me)); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const dm = P(a, 'Darksteel Myr'); cast(me, 'Come Back Wrong', { obj: dm });
+    check('Come Back Wrong on an indestructible Darksteel Myr: it stays with seat 1, nothing returns', a.bf.includes(dm) && !me.bf.some(o => o.def.name === 'Darksteel Myr')); }
+  // Play with Fire: "If a player is dealt damage this way, scry 1"
+  { const { t, g } = pod([W, W, W]); const [me, a, b] = g; const l0 = a.you.life, l2 = b.you.life; let scried = 0; const s0 = me.scry; me.scry = function () { scried++; return s0.apply(this, arguments); };
+    cast(me, 'Play with Fire', { opp: me.opps.find(p => p.game === a) });
+    check('Play with Fire at seat 1: seat 1 loses 2, seat 2 does not', a.you.life === l0 - 2 && b.you.life === l2, [a.you.life, b.you.life]);
+    const c = condOf(me.you.graveyard.find(o => o.def.name === 'Play with Fire'), /player is dealt damage/);
+    side('Play with Fire, a player was dealt damage', me, c, { src: null, dealtTo: [a], prevDid: true }, true);
+    side('Play with Fire, only a creature was dealt damage', me, c, { src: null, dealtTo: [P(a, 'Grizzly Bears')], prevDid: true }, false); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; const gb = P(a, 'Grizzly Bears'); const ctx = {}; const r = require('../engine2/sim/effects');
+    const pf = P(me, 'Play with Fire', 'hand'); const effs = pf.def.abilities.find(x => x.effects).effects; me.pilot.chooseAnyTarget = () => ({ obj: gb }); aim(me, gb);
+    let sc = 0; const s0 = me.pilot.chooseScry; me.pilot.chooseScry = function () { sc++; return s0 ? s0.apply(this, arguments) : []; };
+    const ctxP = { src: pf, last: [] }; r.run(me, effs, ctxP);
+    check('Play with Fire at a creature: no player dealt damage, no scry', !(ctxP.dealtTo || []).some(x => !x.def) && sc === 0, [sc, (ctxP.dealtTo || []).map(x => x.def ? x.def.name : 'player')]);
+    me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] }); const ctxQ = { src: pf, last: [] }; r.run(me, effs, ctxQ);
+    check('Play with Fire at a player: the record names that player (dealtTo)', (ctxQ.dealtTo || []).some(x => !x.def), (ctxQ.dealtTo || []).length); }
+  // Marauding Raptor: a Dinosaur dealt damage this way -> +2/+0
+  { const { t, g } = pod([W, W, W]); const [me] = g; const mr = P(me, 'Marauding Raptor'); const p0 = me.chars(mr).power;
+    P(me, 'Elvish Mystic'); settle(t); check('Marauding Raptor, a non-Dinosaur enters: power unchanged', me.chars(mr).power === p0, me.chars(mr).power);
+    P(me, 'Ranging Raptors'); settle(t); check('Marauding Raptor, a Dinosaur enters (dealt 2): +2/+0', me.chars(mr).power === p0 + 2, me.chars(mr).power); }
+  // Raven Eagle / Deathgorge Scavenger: the card exiled this way, of the kind named
+  { const { g } = pod([W, W, W]); const [me, a] = g; const de = P(me, 'Deathgorge Scavenger', 'hand');
+    const cc = condOf(de, /^If a creature card/), cn = condOf(de, /noncreature card/), gb = P(a, 'Grizzly Bears', 'graveyard'), lb = P(a, 'Lightning Bolt', 'graveyard');
+    side('Deathgorge Scavenger, exiled Grizzly Bears: creature card', me, cc, { src: de, exiled: [gb], prevDid: true }, true);
+    side('Deathgorge Scavenger, exiled Lightning Bolt: creature card', me, cc, { src: de, exiled: [lb], prevDid: true }, false);
+    side('Deathgorge Scavenger, exiled Lightning Bolt: noncreature card', me, cn, { src: de, exiled: [lb], prevDid: true }, true);
+    side('Deathgorge Scavenger, nothing exiled (up to one, none chosen)', me, cc, { src: de, prevDid: false }, false);
+    const re = P(me, 'Raven Eagle', 'hand'), rc = condOf(re, /creature card is exiled/);
+    side('Raven Eagle, a Bears TOKEN exiled is not a card', me, rc, { src: re, exiled: [Object.assign(Object.create(Object.getPrototypeOf(gb)), gb, { isToken: true })], prevDid: true }, false);
+    side('Raven Eagle, exiled Grizzly Bears', me, rc, { src: re, exiled: [gb], prevDid: true }, true); }
+  // Warren Weirding: "If a Goblin is sacrificed this way"
+  { const { g } = pod([W, W, W]); const [me, a] = g; const ww = P(me, 'Warren Weirding', 'hand'), c = condOf(ww, /Goblin is sacrificed/);
+    side('Warren Weirding, seat 1 sacrificed Raging Goblin', me, c, { src: ww, sacrificedAll: [P(a, 'Raging Goblin')], prevDid: true }, true);
+    side('Warren Weirding, seat 1 sacrificed Grizzly Bears', me, c, { src: ww, sacrificedAll: [P(a, 'Grizzly Bears')], prevDid: true }, false); }
+  // Anger of the Gods / Pillar of Flame: a creature dealt damage this way that would die is exiled instead (read by the damage)
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; const gb = P(a, 'Grizzly Bears'), gg = P(a, 'Goblin Guide');
+    cast(me, 'Anger of the Gods');
+    check('Anger of the Gods: seat 1\'s Grizzly Bears and Goblin Guide exiled, not in the graveyard', gb.zone === 'exile' && gg.zone === 'exile' && !a.you.graveyard.some(o => /Grizzly Bears|Goblin Guide/.test(o.def.name)), [gb.zone, gg.zone]);
+    check('Anger of the Gods: no gap', !skipsOf(me).length, skipsOf(me)); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; const gb = P(a, 'Grizzly Bears');
+    cast(me, 'Pillar of Flame', { obj: gb });
+    check('Pillar of Flame on Grizzly Bears: exiled', gb.zone === 'exile', gb.zone); check('Pillar of Flame: no gap', !skipsOf(me).length, skipsOf(me)); }
+  { const L = require('./playtest-card-lock'); const { g } = pod([W]);
+    for (const n of ['Come Back Wrong', 'Raven Eagle', 'Deathgorge Scavenger', 'Play with Fire', 'Marauding Raptor', 'Anger of the Gods', 'Pillar of Flame', 'Warren Weirding']) { const d = P(g[0], n, 'hand').def; check(n + ': D1c-b no longer flags it (words:condition)', !L.partsOf(d).has('words:condition'), L.useGaps(d)); } }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

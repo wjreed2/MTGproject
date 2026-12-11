@@ -1064,6 +1064,15 @@ function evalRd(g, rd, ctx, src) {
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'otherwise': return !(ctx && ctx.prevDid);
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
+    case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
+      if (!ctx) return undefined;
+      const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died
+        : rd.v === 'exiled' ? (ctx.exiled || ctx.removedAll ? (ctx.exiled || []).concat((ctx.removedAll || []).filter(o => o.zone === 'exile' && !(ctx.exiled || []).includes(o))) : null)
+        : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo : null;
+      if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
+      const RDI = require('./read/discard');
+      return rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)));
+    }
     case 'paid': {
       switch (rd.what) {
         case 'freerunning': case 'harmonize': case 'impending': return !!(src && src.castMode === rd.what);
