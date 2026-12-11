@@ -282,6 +282,7 @@ function mentorTargets(g, src) {
   if (pw == null) return [];
   return g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && o.attacking && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < pw && legalTarget(g, o));
 }
+function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
@@ -1307,6 +1308,36 @@ function thatSeat(g, e, ctx, rd) {
   if (ctx.evt && ctx.evt.opp) return ctx.evt.opp.dead ? null : ctx.evt.opp;
   if (ctx.evt) return ctx.evt.controller === 'opp' ? null : g;
   return g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null;
+}
+/** P25c (read/gain_control.js give): "that creature's / that source's controller" — the trigger event's object's controller
+ *  (a creature that dealt combat damage to you) or the damage source's controller (damage-events.js sourceCtl), as a Game. */
+function givePlayerOfEvt(g, ctx, rd) {
+  if (!ctx.evt) return null;
+  if (rd.to === 'evt_src_ctl') { const h = ctx.evt.sourceCtl; return h && !h.eliminated ? h : null; }
+  const s = controllerSeat(g, ctx);
+  return s === g ? g : s && !s.dead ? s.game : null;
+}
+const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right']);
+/** P25c: the player a rule picks (read/gain_control.js give, rd.to): the most / lowest life, who controls the most of a kind
+ *  (rd.count), the player to your right (the living seat before yours in turn order: play passes to the left, 101.4).
+ *  A tie: rd.tie 'choose' (the controller chooses among the tied: pilot.chooseTiedPlayer, human twin), else nobody. */
+function givePlayerByRule(g, rd, o) {
+  const T = g.table; if (!T) return null;
+  const live = T.games.filter(h => !h.eliminated);
+  if (rd.to === 'right') {
+    const i = T.games.indexOf(g), n = T.games.length;
+    for (let k = 1; k < n; k++) { const h = T.games[(i - k + n) % n]; if (!h.eliminated) return h; }
+    return null;
+  }
+  const val = h => rd.to === 'most_count'
+    ? h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.count.type ? h.isCreature(x) : F.hasSub(h, x, rd.count.sub))).length
+    : rd.to === 'least_life' ? -h.you.life : h.you.life;
+  const best = Math.max(...live.map(val)), tied = live.filter(h => val(h) === best);
+  if (tied.length === 1) return tied[0];
+  if (rd.tie !== 'choose') { g.note(`    ${o ? o.def.name : 'it'}: players are tied, nobody gains control`); return null; }
+  const seats = tied.map(h => seatOfGame(g, h)).filter(Boolean);
+  const pick = g.pilot.chooseTiedPlayer ? g.pilot.chooseTiedPlayer(g, seats, o) : seats[0];
+  return !pick ? null : pick === g ? g : pick.game;
 }
 /** The permanent "its controller" / "its owner" is about: what the effect removed or targeted, the event's object, else the source. */
 function aboutObj(ctx) { if (ctx.removed) return ctx.removed; if (ctx.picked) for (const xs of ctx.picked.values()) if (xs && xs[0] && xs[0].def) return xs[0]; return (ctx.evt && ctx.evt.obj) || ctx.src || null; }
@@ -2665,6 +2696,8 @@ const OPS = {
         let to = null;
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
+        else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
+        else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
         else { const p = rd.to === 'target_opp' ? g.thatOpp || g.targetOpp() : g.targetOpp(); to = p && !p.dead ? p.game : null; }
         if (!to || to.eliminated || to === from) return false;
         const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
@@ -3881,7 +3914,7 @@ const OPS = {
         lib.shuffle(L);
         // "then shuffle and put that card on top" (701.24b): the found cards are not shuffled; in the order the searcher chose
         const order = keep.length > 1 && rd.anyOrder && who.pilot.chooseOrder ? who.pilot.chooseOrder(who, keep, 'library_top') || keep : keep;
-        L.unshift(...order);
+        if (rd.depth) L.splice(Math.min(rd.depth - 1, L.length), 0, ...order); else L.unshift(...order);   // "third from the top" (Long-Term Plans)
         if (keep.length) ctx.last.push(...keep);
         lib.dirty();
       } else if (to === 'top') { const L = lib.you.library; for (const o of picks.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); } ctx.last.push(...picks); }
@@ -4219,6 +4252,36 @@ const OPS = {
       if (!w || !host || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
+    }
+    if (rd.form === 'equip_to' && rd.gen) {
+      // P25c: target wearers (Equipment / Aura of rd.wKinds, yours or anyone's; one, up to one or any number) onto a target
+      // creature or a named one (the card itself, "that creature", "it"). Each target is checked again on resolution
+      // (608.2b); a wearer that can't go there stays where it is (701.3b). The wearer's controller does not change.
+      const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && legalTarget(g, o, ctx));
+      const named = () => {
+        if (rd.host === 'self') return ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null;
+        const last = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj) ? ctx.evt.obj : null;
+        const me = ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g).isCreature(ctx.src) ? ctx.src : null;
+        return rd.host === 'that' ? evo || last : last || evo || me;
+      };
+      const hPool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!rd.hq || o.attacking) && legalTarget(g, o, ctx));
+      const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
+      if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
+      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
+      if (ctx.announcing) return false;
+      const host = rd.host === 'target' ? (hs || []).find(o => hc().includes(o)) : named();
+      if (!host) { if (rd.host !== 'target') g.note('    attach: the creature is gone, nothing is attached'); return false; }
+      const legal = wc();
+      const wear = ((ctx.picked && ctx.picked.get(wk)) || ws || []).filter(o => o && legal.includes(o) && o !== host && fits(o, host));
+      if (!wear.length) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${wear.map(o => o.def.name).join(', ')} to ${host.def.name}`)) return false;
+      let any = false; for (const w of wear) any = put(w, host) || any;
+      return any;
     }
     if (rd.form === 'equip_to') {
       // two targets (Brass Squire): an Equipment you control, and the creature it goes onto; both chosen as it goes on the stack
@@ -4761,6 +4824,9 @@ const OPS = {
   restriction(g, e, ctx) {
     // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
+    // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
+    if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
+    if (rd.form === 'by' && rd.by === 'damage') return false;   // another part plays these words (read/damage.js noPrevent)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
     // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).
     if (rd.form === 'shape' && rd.shape) {
@@ -5336,6 +5402,13 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
+    { const rd = RC_READ(e, ctx);
+      if (rd && rd.scope === 'turn') {   // (read/cost.js: the next spell / spells of a kind, this turn)
+        if (ctx.announcing) return false;
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, n: rd.n, from: cardName(ctx) });
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.kind ? rd.kind + ' ' : ''}spell${rd.next ? '' : 's'} cast this turn: {${rd.n}} less`);
+        return true;
+      } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
     if (!m || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
     return OPS.play_from_zone(g, { op: 'play_from_zone', zone_from: 'hand', target: { who: 'you', object: { mv_cmp: { op: '<=', n: +m[1] } } }, text: e.text }, ctx);
@@ -8229,7 +8302,7 @@ function dealOne(g, src, p, n, rd, ctx) {
   if (!o || !h || !damageable(g, o)) return 0;
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
-  if (h.isCreature(o)) { if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
+  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
   return g.damagePermanent(o, k, src, info);
 }
 

@@ -990,6 +990,12 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
+      const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g];
+      const val = h => rd.by === 'life' ? h.you.life : h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.by.type ? h.isCreature(x) : hasSub(h, x, rd.by.sub))).length;
+      const vs = live.map(val), top = Math.max(...vs);
+      return vs.filter(v => v === top).length === 1;
+    }
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;

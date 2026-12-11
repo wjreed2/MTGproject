@@ -2936,6 +2936,378 @@
    ],
    "tag": "p25b4",
    "seats": 3
+  },
+  {
+   "card": "Wild Dogs",
+   "variation": "rule: the player with the most life gains control (three seats: op, not op2)",
+   "text": "At the beginning of your upkeep, if a player has more life than each other player, the player with the most life gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Wild Dogs"
+    },
+    {
+     "life": {
+      "me": 20,
+      "op": 30,
+      "op2": 25
+     }
+    },
+    {
+     "fire": "me:Wild Dogs"
+    },
+    {
+     "expect": {
+      "ctl:me:Wild Dogs:op": "ctl:me:Wild Dogs:op"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Wild Dogs",
+   "variation": "rule: two players tied for the most life: nobody gains control",
+   "text": "At the beginning of your upkeep, if a player has more life than each other player, the player with the most life gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Wild Dogs"
+    },
+    {
+     "life": {
+      "me": 20,
+      "op": 30,
+      "op2": 30
+     }
+    },
+    {
+     "fire": "me:Wild Dogs"
+    },
+    {
+     "expect": {
+      "ctl:me:Wild Dogs:me": "ctl:me:Wild Dogs:me"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Ghazbán Ogre",
+   "variation": "rule: the player with the most life gains control (op2)",
+   "text": "At the beginning of your upkeep, if a player has more life than each other player, the player with the most life gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Ghazbán Ogre"
+    },
+    {
+     "life": {
+      "me": 20,
+      "op": 21,
+      "op2": 40
+     }
+    },
+    {
+     "fire": "me:Ghazbán Ogre"
+    },
+    {
+     "expect": {
+      "ctl:me:Ghazbán Ogre:op2": "ctl:me:Ghazbán Ogre:op2"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Ghazbán Ogre",
+   "variation": "rule: you have the most life: it stays",
+   "text": "At the beginning of your upkeep, if a player has more life than each other player, the player with the most life gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Ghazbán Ogre"
+    },
+    {
+     "life": {
+      "me": 40,
+      "op": 21,
+      "op2": 20
+     }
+    },
+    {
+     "fire": "me:Ghazbán Ogre"
+    },
+    {
+     "expect": {
+      "ctl:me:Ghazbán Ogre:me": "ctl:me:Ghazbán Ogre:me"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Loxodon Peacekeeper",
+   "variation": "rule: the player with the lowest life total (op; op2 not)",
+   "text": "At the beginning of your upkeep, the player with the lowest life total gains control of this creature. If two or more players are tied for lowest life total, you choose one of them, and that player gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Loxodon Peacekeeper"
+    },
+    {
+     "life": {
+      "me": 20,
+      "op": 10,
+      "op2": 15
+     }
+    },
+    {
+     "fire": "me:Loxodon Peacekeeper"
+    },
+    {
+     "expect": {
+      "ctl:me:Loxodon Peacekeeper:op": "ctl:me:Loxodon Peacekeeper:op"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Loxodon Peacekeeper",
+   "variation": "rule: tied lowest, you among them: the AI keeps it",
+   "text": "At the beginning of your upkeep, the player with the lowest life total gains control of this creature. If two or more players are tied for lowest life total, you choose one of them, and that player gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Loxodon Peacekeeper"
+    },
+    {
+     "life": {
+      "me": 10,
+      "op": 10,
+      "op2": 15
+     }
+    },
+    {
+     "fire": "me:Loxodon Peacekeeper"
+    },
+    {
+     "expect": {
+      "ctl:me:Loxodon Peacekeeper:me": "ctl:me:Loxodon Peacekeeper:me"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Loxodon Peacekeeper",
+   "variation": "rule: tied lowest (op, op2), the person's seat chooses op2",
+   "text": "At the beginning of your upkeep, the player with the lowest life total gains control of this creature. If two or more players are tied for lowest life total, you choose one of them, and that player gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Loxodon Peacekeeper"
+    },
+    {
+     "life": {
+      "me": 20,
+      "op": 10,
+      "op2": 10
+     }
+    },
+    {
+     "fire": "me:Loxodon Peacekeeper"
+    },
+    {
+     "expect": {
+      "ctl:me:Loxodon Peacekeeper:op2": "ctl:me:Loxodon Peacekeeper:op2"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "targets": "player:2"
+   }
+  },
+  {
+   "card": "Wild Mammoth",
+   "variation": "rule: the player who controls the most creatures (op2, two; op one)",
+   "text": "At the beginning of your upkeep, if a player controls more creatures than each other player, the player who controls the most creatures gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Wild Mammoth"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "op2:Prodigal Sorcerer"
+    },
+    {
+     "fire": "me:Wild Mammoth"
+    },
+    {
+     "expect": {
+      "ctl:me:Wild Mammoth:op2": "ctl:me:Wild Mammoth:op2"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Wild Mammoth",
+   "variation": "rule: tied for the most creatures: nobody",
+   "text": "At the beginning of your upkeep, if a player controls more creatures than each other player, the player who controls the most creatures gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Wild Mammoth"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Wild Mammoth"
+    },
+    {
+     "expect": {
+      "ctl:me:Wild Mammoth:me": "ctl:me:Wild Mammoth:me"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Thoughtbound Primoc",
+   "variation": "rule: the player who controls the most Wizards (op: two; op2 three non-Wizards)",
+   "text": "At the beginning of your upkeep, if a player controls more Wizards than each other player, the player who controls the most Wizards gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Thoughtbound Primoc"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "op:Snapcaster Mage"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "fire": "me:Thoughtbound Primoc"
+    },
+    {
+     "expect": {
+      "ctl:me:Thoughtbound Primoc:op": "ctl:me:Thoughtbound Primoc:op"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Bucknard's Everfull Purse",
+   "variation": "rule: the player to your right (the seat before yours in turn order: op2, not op)",
+   "text": "{1}, {T}: Roll a d4 and create a number of Treasure tokens equal to the result. The player to your right gains control of this artifact.",
+   "steps": [
+    {
+     "put": "me:Bucknard's Everfull Purse"
+    },
+    {
+     "activate": "me:Bucknard's Everfull Purse"
+    },
+    {
+     "expect": {
+      "ctl:me:Bucknard's Everfull Purse:op2": "ctl:me:Bucknard's Everfull Purse:op2"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Contested War Zone",
+   "variation": "event: that creature's controller (op2's creature dealt the damage; op not)",
+   "text": "Whenever a creature deals combat damage to you, that creature's controller gains control of this land.",
+   "steps": [
+    {
+     "put": "me:Contested War Zone"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "fire": "me:Contested War Zone",
+     "evtObj": "op2:Hill Giant",
+     "controller": "opp",
+     "opp": "op2"
+    },
+    {
+     "expect": {
+      "ctl:me:Contested War Zone:op2": "ctl:me:Contested War Zone:op2"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Crag Saurian",
+   "variation": "event: that source's controller (op's Prodigal Sorcerer pings it; op2 not)",
+   "text": "Whenever a source deals damage to this creature, that source's controller gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Crag Saurian"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "run": "dmg:op:Prodigal Sorcerer:me:Crag Saurian:1"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "ctl:me:Crag Saurian:op": "ctl:me:Crag Saurian:op"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
+  },
+  {
+   "card": "Crag Saurian",
+   "variation": "event: your own source damages it: it stays",
+   "text": "Whenever a source deals damage to this creature, that source's controller gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Crag Saurian"
+    },
+    {
+     "put": "me:Prodigal Sorcerer"
+    },
+    {
+     "run": "dmg:me:Prodigal Sorcerer:me:Crag Saurian:1"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "ctl:me:Crag Saurian:me": "ctl:me:Crag Saurian:me"
+     }
+    }
+   ],
+   "tag": "p25c1",
+   "seats": 3
   }
  ]
 }

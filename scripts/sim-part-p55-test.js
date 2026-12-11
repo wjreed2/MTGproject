@@ -15,7 +15,9 @@
 //   "tokens:<seat>:<Name>:<n>"          that many tokens named <Name> on the seat's battlefield
 //   run "upkeep:<seat>"                 P55b: that player's "at the beginning of your next upkeep" delayed triggers (rebound)
 const { runTable } = require('./sim-part-p26-run');
-const table = require(require('path').resolve(process.argv[2] || './fixtures/parts/keyword_explore.json'));
+// the table path is found from the current directory, the repo root or scripts/ (so it runs from either directory)
+const tablePath = (() => { const P = require('path'), fs = require('fs'), a = process.argv[2] || 'fixtures/parts/keyword_explore.json'; const tries = [P.resolve(a), P.resolve(__dirname, '..', a), P.resolve(__dirname, a), P.resolve(__dirname, a.replace(/^(\.\/)?scripts\//, ''))]; return tries.find(f => fs.existsSync(f)) || tries[0]; })();
+const table = require(tablePath);
 const sim = require('../engine2/sim');
 const fx = (table.cards && !/p55-cards\.json$/.test(table.cards) ? require(require('path').resolve(__dirname, table.cards)).cards : []).concat(require('./fixtures/parts/p55-cards.json').cards, require('./fixtures/parts/p26-cards.json').cards);   // P55c: a table's own card rows first
 const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); return sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique.find(d => d.name === name); };
@@ -57,6 +59,13 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'upkeep') return (x, st) => { const g = x.G(a), was = x.t.active; x.t.active = g; g.phase = 'upkeep'; x.aimPilot(g, st || {}); g.runAt(g.atUpkeep || []); x.settle(); g.phase = 'main1'; x.t.active = was; };
   // P55c: "pt:<seat>:<Card>:<power>:<toughness>" its power and toughness now (Game#chars, negative values as "-2")
   if (kind === 'pt') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'not on the battlefield' }; const ch = g.chars(o); return { ok: ch.power === +c && ch.toughness === +d, det: ch.power + '/' + ch.toughness }; };
+  // P55d (extra_trigger): run "mode:<seat>:<Card>:<mode>" a Siege's chosen mode; run "chosen:<seat>:<Card>:<Type>" its chosen
+  // creature type; "wpart:<Card>:<part>:has|not" the lock gives the card words:<part>; "xt:<Card>:<kind>" what Game#rules files
+  // for the card's extra_trigger static (rules.js classifyStatic over read/extra_trigger.js)
+  if (kind === 'mode') return x => { const { o } = x.bfRef(a + ':' + b); o.chosenMode = c.toLowerCase(); for (const h of x.t.games) h.dirty && h.dirty(); };
+  if (kind === 'chosen') return x => { const { o } = x.bfRef(a + ':' + b); o.chosenType = c; for (const h of x.t.games) h.dirty && h.dirty(); };
+  if (kind === 'wpart') return () => { const L = require('./playtest-card-lock'); const p = L.partsOf(defOf(a)); return { ok: c === 'not' ? !p.has('words:' + b) : p.has('words:' + b), det: [...p].join(', ') }; };
+  if (kind === 'xt') return () => { const d = defOf(a), RU = require('../engine2/sim/rules'); const ks = d.statics.flatMap(rec => (rec.a.effects || []).filter(e => e.op === 'extra_trigger').map(e => RU.classifyStatic(rec, e))); return { ok: ks.length > 0 && ks.every(k => k && k.kind === b), det: JSON.stringify(ks) }; };
   if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
