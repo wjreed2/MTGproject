@@ -691,6 +691,8 @@ function makeHumanPilot(D) {
     chooseBlight(g, cands, n) {
       return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: ai.chooseBlight ? ai.chooseBlight(g, cands, n) : [cands[0]] });
     },
+    // T15: "loses N life unless they discard a card" (Painful Quandary, Court of Ambition): the person whose life it is chooses
+    chooseDiscardInstead(g, cards, life, dflt) { return D.yesno({ what: 'unless_discard', text: `Discard ${cards === 1 ? 'a card' : cards + ' cards'} so you don't lose ${life} life?`, dflt: !!dflt, yesWord: 'Discard', noWord: `Lose ${life} life` }); },
     chooseUnless(g, ctx, w) {
       const name = ctx && ctx.src ? ctx.src.def.name : 'It';
       if (w.discard) {

@@ -3007,6 +3007,8 @@ function makePilot(options) {
     chooseDamageAmount(g, ctx, w) { const o = (w && w.targets || [])[0]; if (!o) return 0; const h = o.home || g; const need = h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1); return (o.home || g) !== g && g.you.life - need > 5 ? need : 0; },
     // T15: "Remove any number of <kind> counters" as a cost (storage lands): all of them
     chooseCountersRemoved(g, obj, kind, have) { return have; },
+    // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
+    chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
     chooseEnergyPay(g, have, ctx, w) {
       // a sweeper limited by the energy paid (Wrath of the Skies): the amount that takes most of the opponents' and least of its own
       if (w && w.mvWipe) { const F = require('./filter'); const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => F.matches(h, Object.assign({}, w.mvWipe, { all: false, controller: null }), o, null)));

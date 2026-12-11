@@ -166,7 +166,9 @@ function otherPart(w) {
 /** Read one modal effect (once). `text`: the ability's text; `def`: the card (keywords, text). Returns the modes. */
 function readModal(e, text, def) {
   if (!e || !e.modes || !Array.isArray(e.modes.options)) return null;
-  if (e.rd && e.rd.form) return e.rd.modes;
+  // (T15: a reading made before read/discard.js claimed the modal as one effect (rdOnly: Painful Quandary) is read again)
+  if (e.rd && e.rd.form && !(e.rd.form === 'unread' && (e.rdUnless || e.rdOnly != null))) return e.rd.modes;
+  if (e.rd && e.rd.form === 'unread') for (const k of ['form', 'modes', 'unread', 'part', 'parked']) delete e.rd[k];
   const rd = readAll(e, String(text || ''), def);
   // T5: the data filed the "If …, you may choose both instead." sentence as the modal's own condition too (Will of the Jeskai,
   // Will of the Temur): it is rd.more (read with the head), not a gate on the whole spell
