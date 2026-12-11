@@ -301,6 +301,56 @@ const EQUIP_ALT = t => String(t).replace(/^equip costs you pay cost (\{\d+\}) le
 const EQUIP_TARGET = /^equip abilities you activate that target (.+?) cost \{(\d+)\} less to activate\.?$/i;
 const ABILITY_KIND = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i;
 const KARI_ZEV = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i;
+// ── costs that follow what a spell targets ──────────────────────────────────────────────────────────────────────────
+// "Spells your opponents cast that target this creature cost {2} more / an additional 3 life to cast" (Charix, Terror of the
+// Peaks, Esior, Kopala), "Spells you cast that target a creature cost {2} less" (Killian), "Aura spells you cast that target
+// enchanted creature cost {3} less" (Strong Back), "This spell costs {2} less to cast if it targets a legendary creature"
+// (Price of Fame): rd.scope 'target' / rd.targetIf { aim }. Game#spellCost: a cut holds while such a permanent is there and
+// the spell must then target one; a tax is not charged and the spell may not target one, unless its controller pays it
+// (the same choice as targetIf's full cost, 601.2f: pilot.wantsOptional 'full_cost', the person asked in driver castIntent).
+//   aim  { self } | { host: 'enchanted' } | { types, subs, legendary, commander, ctl: 'you' | null }
+const AIM_TYPES = ['creature', 'artifact', 'enchantment', 'planeswalker', 'land', 'permanent', 'battle'];
+let SUBS = null;
+const subOk = w => { SUBS = SUBS || new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); return SUBS.has(w) || SUBS.has(w.replace(/s$/, '')); };
+function aimOf(words, def) {
+  const w = lc(trim(words)).replace(/\.$/, ''), nm = lc((def && def.name) || '');
+  if (/^this (?:creature|permanent|artifact|enchantment|planeswalker)$/.test(w) || w === '~' || (nm && (w === nm || w === nm.split(',')[0]))) return { self: true };
+  if (w === 'enchanted creature') return { host: 'enchanted' };
+  const m = /^(?:a|an|one or more) (.+?)( you control)?$/.exec(w);
+  if (!m) return null;
+  const out = { types: [], subs: [], legendary: null, commander: false, ctl: m[2] ? 'you' : null };
+  for (const x of m[1].split(/\s+/)) {
+    if (x === 'legendary') out.legendary = true;
+    else if (/^commanders?$/.test(x)) out.commander = true;
+    else if (AIM_TYPES.includes(x.replace(/s$/, ''))) { if (x.replace(/s$/, '') !== 'permanent') out.types.push(x.replace(/s$/, '')); }
+    else if (subOk(x)) out.subs.push(x.replace(/s$/, ''));
+    else return null;
+  }
+  return out;
+}
+/** Does permanent `o` (seat h) answer to the aim of a static on `src` (controlled by seat s)? */
+function aimFits(aim, o, h, src, s) {
+  if (!aim || !o || o.zone !== 'battlefield') return false;
+  if (aim.self) return o === src;
+  if (aim.host === 'enchanted') return !!src && src.attachedTo === o;
+  const home = o.home || h;
+  if (aim.ctl === 'you' && home !== s) return false;
+  if (aim.commander && !o.isCommander) return false;
+  if (aim.legendary && !o.def.isLegendary) return false;
+  if (aim.types.length && !aim.types.some(t => (t === 'creature' ? home.isCreature(o) : o.def.types.has(t)))) return false;
+  if (aim.subs.length && !aim.subs.some(x => (o.def.subLc || []).includes(x) || !!o.def.changeling)) return false;
+  return true;
+}
+/** Does the spell aim at permanents at all ("target creature", "target artifact or enchantment"), not only players or spells? */
+function aimsAtPermanents(def) {
+  if (!def) return false;
+  if (Object.prototype.hasOwnProperty.call(def, '_aimsPerm')) return def._aimsPerm;
+  const t = lc(def.text || '').replace(/\([^)]*\)/g, '');
+  return hide(def, '_aimsPerm', /\btarget (?!player|opponent|spell|card|activated|triggered|ability)/.test(t) || !!def.isAura);
+}
+const TARGET_TAX = /^spells your opponents cast that target (.+?) cost (?:\{(\d+)\} more|an additional (\d+) life) to cast\.?$/i;
+const TARGET_CUT = /^(?:([a-z]+) )?spells you cast that target (.+?) cost \{(\d+)\} less to cast\.?$/i;
+
 function read(e, a, def) {
   if (!e) return { unread: '(none)' };
   const at = (a && a.text) || '', key = String(e.text || '') + '|' + at.length + '|' + ((a && a.kind) || '');
@@ -341,7 +391,10 @@ function readReduction(e, a, def) {
     // the cut holds while such a creature can be targeted, and then the spell must target one (Game#spellCost targetIf,
     // effects.js legalTarget)
     const ti = e.condition && /^if it targets an? (tapped|attacking) creature\.?$/i.exec(String(e.condition.text || '').trim());
+    const ta = !ti && e.condition && /^if it targets (an? [a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim());
+    const tAim = ta && aimOf(ta[1], def);
     if (ti) out.targetIf = ti[1].toLowerCase();
+    else if (tAim && !tAim.self && !tAim.host) out.targetIf = { aim: tAim };
     else if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
@@ -366,6 +419,9 @@ function readReduction(e, a, def) {
     if (g2 && /less than one mana/i.test(at || text)) return { scope: 'ability', by: 'group', types: ['creature'], mine: !!g2[1], n: +g2[2], floor: 1 }; }
   if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
+  { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
+    const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
+    if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
   let filter = a.applies_to || (e.target && e.target.object) || null;
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
@@ -380,6 +436,9 @@ function readReduction(e, a, def) {
   // "… cost {2} less to cast if you had another Angel enter the battlefield under your control this turn" (Starnheim Aspirant): the clause the extraction drops.
   if (!e.condition) { const h = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec((def && def.text) || ''); if (h) out.hadEnter = h[1].toLowerCase(); }
   if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond && !out.nth) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };
+  { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
+    const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
+    if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
   if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
   // "{1} less … for each creature in your party" (Sea Gate Colossus): the data's count text names the party; 700.8 (filter.js partySize)
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
@@ -389,6 +448,8 @@ function readIncrease(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
+  { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
+    if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
   if (locks.some(l => l.kind === 'spell_tax')) return { scope: 'tax', by: 'restriction' };          // Thalia, Thorn of Amethyst: Table#spellTax
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
@@ -406,4 +467,4 @@ function parse(def) {
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
 const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread);
-module.exports = { additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

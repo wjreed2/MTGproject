@@ -662,10 +662,14 @@ function makeDriver(c, port, hs) {
       // creature may be its target
       let optFull = !!base.fullCost;
       if (!optFull && obj.targetIf && obj.targetIfCut && a.mode !== 'free') {
-        const cf = cloneCost(cost); cf.generic += obj.targetIfCut.generic; cf.pips.push(...obj.targetIfCut.pips);
-        if (L.payPlan(g, cf, obj)) {
-          optFull = ev.fullCost != null ? !!ev.fullCost : D.yesno({ what: 'full_cost', card: obj, text: `${def.name}: pay its full cost (${L.costText(cf)}) so it may target any creature? Otherwise it costs ${L.costText(cost)} and must target a creature that allows the reduction.`, dflt: false });
-          if (optFull) { cost.generic = cf.generic; cost.pips = cf.pips; }
+        const cf = cloneCost(cost); cf.generic += obj.targetIfCut.generic; cf.pips.push(...obj.targetIfCut.pips); if (obj.targetIfCut.life) cf.life = (cf.life || 0) + obj.targetIfCut.life;
+        if (L.payPlan(g, cf, obj) && (!cf.life || g.you.life >= cf.life)) {
+          const fullTxt = L.costText(cf) + (obj.targetIfCut.life ? ` and ${obj.targetIfCut.life} life` : '');
+          const q = obj.targetIf && obj.targetIf.tax
+            ? `${def.name}: pay the extra cost (${fullTxt}) so it may target what that cost protects? Otherwise it costs ${L.costText(cost)} and can't target it.`
+            : `${def.name}: pay its full cost (${fullTxt}) so it may target any ${obj.targetIf && obj.targetIf.perm ? 'permanent' : 'creature'}? Otherwise it costs ${L.costText(cost)} and must target one that allows the reduction.`;
+          optFull = ev.fullCost != null ? !!ev.fullCost : D.yesno({ what: 'full_cost', card: obj, text: q, dflt: false });
+          if (optFull) { cost.generic = cf.generic; cost.pips = cf.pips; if (cf.life) cost.life = cf.life; }
         }
       }
       const tappedForCost = new Set(payImp.concat(payConv));

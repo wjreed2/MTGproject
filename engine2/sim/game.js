@@ -4794,13 +4794,15 @@ class Game {
       cut += amt;
     }
     obj.targetIfCut = null;
+    if (obj._tgtCost) { obj.targetIf = null; obj._tgtCost = false; }   // (a target cost figured last time, below)
     for (const rec of d.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction') continue;
       const rd = RC.read(e, rec.a, d);
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
       // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
-      if (rd.targetIf) { const fits = o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking); const any = this.foreignBf().some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any && !obj.payFull ? { fits } : null; if (!any) continue;
+      if (rd.targetIf) { const aim = typeof rd.targetIf === 'object' ? rd.targetIf.aim : null;   // "if it targets a legendary creature" (Price of Fame): anyone's
+        const fits = aim ? (o => RC.aimFits(aim, o, this, obj, this)) : (o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking)); const any = (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any && !obj.payFull ? { fits } : null; if (!any) continue;
         // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
         if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
@@ -4814,6 +4816,32 @@ class Game {
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
     // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
     for (const tc of this.turnCutsFor(obj)) cut += tc.n;
+    // Costs that follow what the spell targets (read/cost.js scope 'target': Terror of the Peaks, Esior, Killian, Strong Back):
+    // a cut holds while a permanent it names is there, and the spell must then target one; a tax is not charged, and the
+    // spell may not target what it names, unless the controller pays it. Both are the full-cost choice of targetIf (601.2f).
+    if (this.table && RC.aimsAtPermanents(d)) {
+      const need = [], avoid = [], full = { generic: 0, pips: [], life: 0 };
+      const everyBf = this.bf.concat(this.foreignBf());
+      for (const h of this.table.games) {
+        if (h.eliminated) continue;
+        for (const o of h.bf) for (const tr of targetCostRecs(o.def)) {
+          const rd = tr.rd;
+          if (rd.who === 'opp' ? h === this : h !== this) continue;
+          if (rd.kind && !(d.types.has(rd.kind) || (d.subLc || []).includes(rd.kind))) continue;
+          if (!h.active(o, tr.rec)) continue;
+          const fits = x => RC.aimFits(rd.aim, x, h, o, h);
+          if (!everyBf.some(fits)) continue;
+          if (rd.who === 'opp') { avoid.push(fits); full.generic += rd.n || 0; full.life += rd.life || 0; }
+          else { need.push(fits); full.generic += rd.n; if (!obj.payFull) cut += rd.n; }
+        }
+      }
+      if ((need.length || avoid.length) && !obj.payFull) {
+        const was = obj.targetIf, wasCut = obj.targetIfCut;
+        obj.targetIf = { fits: x => (!was || was.fits(x)) && need.every(f => f(x)) && !avoid.some(f => f(x)), perm: true, tax: avoid.length > 0 };
+        obj.targetIfCut = { generic: full.generic + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: full.life };
+        obj._tgtCost = true;
+      }
+    }
     // Undaunted (702.125a): {1} less for each opponent, per instance: printed, a static's, a "next spell" grant (Võx).
     { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true);
       if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
@@ -5251,9 +5279,9 @@ class Game {
     // (spellCost targetIf). The AI's: pilot.wantsOptional 'full_cost'; the person's: asked in the driver (castIntent).
     let fullCost = false;
     if (obj.targetIf && obj.targetIfCut && mode !== 'free' && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'full_cost', obj.targetIfCut, 1)) {
-      const c2 = cloneCost(cost); c2.generic += obj.targetIfCut.generic; c2.pips.push(...obj.targetIfCut.pips);
+      const c2 = cloneCost(cost); c2.generic += obj.targetIfCut.generic; c2.pips.push(...obj.targetIfCut.pips); if (obj.targetIfCut.life) c2.life = (c2.life || 0) + obj.targetIfCut.life;
       const p2 = this.planPay(c2, obj);
-      if (p2) { cost.generic = c2.generic; cost.pips = c2.pips; plan = p2; fullCost = true; }
+      if (p2 && (!c2.life || this.you.life >= c2.life)) { cost.generic = c2.generic; cost.pips = c2.pips; if (c2.life) cost.life = c2.life; plan = p2; fullCost = true; }
     }
     let lifeOr = null;
     if (orMana && mode !== 'free') {
@@ -8107,6 +8135,19 @@ function beholdCost(ac) {
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
 /** The statics of a card that are a read "spend mana as though it were mana of any color" rule: [{ rec, sp }] (read/spend_any.js). */
+/** A permanent's statics that change what spells cost by what they target (read/cost.js scope 'target'), cached on the def. */
+function targetCostRecs(d) {
+  if (!d) return [];
+  if (Object.prototype.hasOwnProperty.call(d, '_tgtCostRecs')) return d._tgtCostRecs;
+  const out = [];
+  for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+    if (!e || (e.op !== 'cost_increase' && e.op !== 'cost_reduction')) continue;
+    const rd = RC.read(e, rec.a, d);
+    if (rd && rd.scope === 'target') out.push({ rec, rd });
+  }
+  Object.defineProperty(d, '_tgtCostRecs', { value: out, enumerable: false, configurable: true });
+  return out;
+}
 function spendAnyRecs(d) {
   const out = [];
   for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
