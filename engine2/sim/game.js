@@ -1793,14 +1793,22 @@ class Game {
    * or puts it on the bottom; you win if yours has the greater mana value. Once per resolution (ctx.clash).
    */
   clash(ctx) {
+    // P45b (701.30): "clash with an opponent": you choose the opponent (not a target; the person is asked: chooseNamedOpp)
+    // unless the spell aims at one of that player's permanents; both top cards are revealed to every player, then each
+    // clashing player, you first, keeps theirs on top or puts it on the bottom (their own choice); you win when yours has the
+    // greater mana value (a tie, or nothing to reveal, loses; an opponent with an empty library reveals nothing).
     if (ctx.clash) return ctx.clash.won;
     const aimed = ctx.picked ? [...ctx.picked.values()].flat().find(o => o && o.home && o.home !== this) : null;
-    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home)) || this.targetOpp();
+    const opps = this.table && this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home))
+      || (this.table ? (opps.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, opps, ((ctx.src && ctx.src.def.name) || 'Clash') + ': clash') || opps[0] : opps[0]) : this.targetOpp());
     const h = opp && opp.game, mine = this.you.library[0] || null, theirs = h ? h.you.library[0] || null : null;
     const won = !!mine && (h ? !theirs || mine.def.mv > theirs.def.mv : this.rng() < 0.5);
     ctx.clash = { won, opp };
+    if (mine) this.revealed([mine], 'library');
+    if (theirs) h.revealed([theirs], 'library');
     this.note(`    clash${h ? ' with ' + h.name : ''}: ${mine ? mine.def.name + ' (' + mine.def.mv + ')' : 'nothing'}${h ? ' against ' + (theirs ? theirs.def.name + ' (' + theirs.def.mv + ')' : 'nothing') : ''} — ${won ? 'won' : 'lost'}`);
-    for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
+    for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { const L = p.you.library; L.splice(L.indexOf(o), 1); L.push(o); p.dirty(); }
     return won;
   }
   /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
