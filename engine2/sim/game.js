@@ -2200,6 +2200,47 @@ class Game {
     if (body.run) rec.run = (g, ctx) => body.run(ctx);
     this.queue.push({ src, rec, evt: Object.assign({}, body.evt || {}), carry: body.carry || null });
   }
+  /**
+   * Delayed triggers "whenever … this turn / this combat" (603.7c) that the card's data files as trigger records of their own
+   * right after the ability (or, on a spell, anywhere in the spell) that makes them: armed as that ability or spell resolves,
+   * for the rest of the turn (or of this combat), about the objects it named when the words say "that creature" / "those
+   * creatures" (its targets, else what it acted on). Kept in g.untilEotWhen with { kind, turn, combat } (Subira's entries have
+   * no kind). The next-upkeep / next-end-step delayed triggers can use the same list later ({ kind, until }).
+   */
+  armLater(src, rec, ctx, phase) {
+    if (!src || !src.def || !src.def.triggers) return;
+    const trs = src.def.triggers, i0 = rec ? (trs.indexOf(rec) >= 0 ? trs.indexOf(rec) : trs.findIndex(r => r.idx === rec.idx && r.a && rec.a && r.a.text === rec.a.text)) + 1 : 0;
+    if (rec && i0 <= 0) return;
+    const T = this.table, now = T ? T.turnId() : this.turnKey, ag = (T && T.active) || this;
+    for (let i = i0; i < trs.length; i++) {
+      const r = trs[i], ev = r.a && r.a.trigger && r.a.trigger.event;
+      let kind = null, later = null, bound = false;
+      if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
+      else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
+      if (!kind) { if (rec) break; continue; }
+      // 'pre' (before the ability's effects): the unbound ones, so what the ability itself kills is seen (Massacre Girl);
+      // 'post': the bound ones, once the ability has named its creatures
+      if (phase && (phase === 'pre') === bound) continue;
+      let objs = null;
+      if (bound) {
+        objs = new Map();
+        const add = o => { if (o && o.def && !o.kind && o.zone === 'battlefield') objs.set(o, o.moves || 0); };
+        if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) add(o);
+        if (!objs.size && ctx) for (const o of [].concat(ctx.last || [])) add(o);
+        if (!objs.size && ctx && ctx.evt && ctx.evt.attackers) for (const o of ctx.evt.attackers) add(o);
+        if (!objs.size) continue;
+      }
+      (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs });
+      this.note(`    until end of ${later}: ${String(r.a.text || '').slice(0, 90)}`);
+    }
+  }
+  /** The armed delayed triggers of a kind still alive (this turn; this combat). */
+  laterTrigs(kind) {
+    if (!this.untilEotWhen || !this.untilEotWhen.length) return [];
+    const T = this.table, now = T ? T.turnId() : this.turnKey, ag = (T && T.active) || this;
+    this.untilEotWhen = this.untilEotWhen.filter(d => d.turn === now);
+    return this.untilEotWhen.filter(d => d.kind === kind && (d.combat == null || (d.combat === (ag.combatsBegun || 0) && !!ag.combat)));
+  }
   /** Mark an end-step / upkeep / after-combat function as a delayed trigger of `src` (runAt queues it instead of calling it). */
   delayed(fn, src, text) { fn.delayedBy = { g: this, src, text }; return fn; }
   /** Run (or queue, for a delayed trigger) what waits for this moment. */
@@ -2291,7 +2332,14 @@ class Game {
     if (event === 'deal_combat_damage' && evt.obj && evt.opp && this.untilEotWhen && this.untilEotWhen.length) {
       const now = this.table ? this.table.turnId() : this.turnKey;
       this.untilEotWhen = this.untilEotWhen.filter(d => d.turn === now);
-      for (const d of this.untilEotWhen) if (d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
+      for (const d of this.untilEotWhen) if (!d.kind && d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
+    }
+    // Delayed "whenever a creature dies this turn" triggers an ability or spell made (Game#armLater; read/trigger_leave.js rd.later)
+    if (LEAVE_EVTS.has(event === 'put_into_graveyard' ? 'to_graveyard' : event) && evt.obj) for (const d of this.laterTrigs('leave')) {
+      const rd = TLV.read(d.rec, d.src.def), ev = event === 'put_into_graveyard' ? 'to_graveyard' : event;
+      if (!rd || rd.unread || !TLV.fits(this, rd, evt, d.src, F, ev)) continue;
+      if (d.bound && !d.bound.has(evt.obj)) continue;
+      this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();
     let sources = c.trig;
@@ -2417,6 +2465,7 @@ class Game {
           if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
           if (rdV.unread) { this.skip(src.def.frontName || src.def.name, 'leaving trigger not read: ' + rdV.unread); continue; }
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
+          if (rdV.later) continue;                                        // "whenever a creature dies this turn": only as armed (Game#armLater)
           if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard')) continue;   // off the battlefield: only its own leaving
           if (!TLV.fits(this, rdV, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -2701,11 +2750,13 @@ class Game {
     ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
     if (this.opts.trace && !src.def.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : aliasOf(rec) || rec.a.trigger.event})`);
     if (aliasOf(rec) === 'leaves_gy' || rec.a.trigger.event === 'leaves_graveyard') this._gyLeft = false;
+    if (!rec.delayed && !rec.granted) this.armLater(src, rec, ctx, 'pre');
     if (doOnceEachTurn(rec)) {
       if (src.used['t' + rec.idx] === this.turnKey) { this.note(`    ${src.def.name}: already done this turn`); return; }
       if (rec.run ? rec.run(this, ctx) : effects.run(this, rec.a.effects, ctx)) src.used['t' + rec.idx] = this.turnKey;
     }
     else if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
+    if (!rec.delayed && !rec.granted) this.armLater(src, rec, ctx, 'post');   // "… this turn" triggers the ability makes (603.7c)
     this.sba();
   }
   /**
@@ -3013,6 +3064,7 @@ class Game {
         const ev = rec.a.trigger && rec.a.trigger.event;
         if (!isDmg(ev) || rec.keyword || aliasOf(rec) || !this.active(src, rec)) continue;   // an alias (Risona: combat_damage_to_you) is heard by _emit
         if (rec.gy ? src.zone !== 'graveyard' : src.zone !== 'battlefield') continue;
+        { const sp0 = DE.spec(rec, src.def); if (sp0 && sp0.later) continue; }   // "… this turn": only as armed (Game#armLater)
         for (const evt of DE.instances(this, src, rec, b)) {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
@@ -3023,6 +3075,11 @@ class Game {
           }
         }
       }
+    }
+    // Delayed "whenever … deals combat damage … this turn / this combat" triggers an ability or spell made (Game#armLater)
+    for (const d of this.laterTrigs('dmg')) for (const evt of DE.instances(this, d.src, d.rec, b)) {
+      if (d.bound && !(evt.obj && d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0))) continue;
+      evt.event = d.rec.a.trigger.event; this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     // Tamiyo's +1 (effects.js isDrawWatch): a delayed trigger of ours watching up to two creatures, until our next turn.
     if (this.dmgWatch && this.dmgWatch.length) {
@@ -5151,11 +5208,13 @@ class Game {
       const times = storm ? Math.max(1, this.table ? this.table.games.reduce((n, h) => n + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) : this.you.spellsThisTurn) : 1;
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
+      if (!fizzled) this.armLater(obj, null, ctx, 'pre');
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) {
         if (obj.gift && obj.giftTo) GIFT.give(this, obj);           // 702.174j: the gift first, then the spell's other abilities
         for (const rec of d.statics) effects.run(this, over ? overloaded(rec.a.effects) : rec.a.effects, i && !(rec.a.effects || []).some(e => e.op === 'counter_spell') ? { src: obj, x: info.x, spell: true } : ctx);
       }
+      if (!fizzled && !this.over) this.armLater(obj, null, ctx, 'post');   // "whenever … this turn" triggers the spell makes (603.7c; Surge to Victory)
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
@@ -6754,7 +6813,7 @@ class Game {
           this.bend('fire');
         }
       }
-      this.emit('you_attack', { amount: attackers.length });
+      this.emit('you_attack', { amount: attackers.length, attackers: attackers.slice() });   // (attackers: "those creatures", Game#armLater)
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
       // Each player attacked this combat ("whenever enchanted player is attacked").
       if (this.table && this.attackPlan) { const seen = new Set(); for (const o of this.combat.declared) { const p = this.attackPlan.get(o); if (p && !p.dead && !seen.has(p)) { seen.add(p); this.emit('player_attacked', { opp: p, controller: 'you' }); } } }
@@ -7208,7 +7267,7 @@ function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && 
 function atkCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TATK.EVENTS.has(tr.event) && !rec.keyword && tr.rdAtk && tr.rdAtk.v && tr.rdAtk.v.condRead); }   // P28
 function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
 const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice', 'to_command']);
-function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed; }
+function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed && !rd.later; }
 function lifeCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLIFE.EVENTS.has(tr.event) && !rec.keyword && tr.rdLife && tr.rdLife.condRead); }
 function tapCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TTAP.EVENTS.has(tr.event) && !rec.keyword && tr.rdTap && tr.rdTap.condRead); }
 function drawCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'draw' && !rec.keyword && tr.rdDraw && tr.rdDraw.condRead); }

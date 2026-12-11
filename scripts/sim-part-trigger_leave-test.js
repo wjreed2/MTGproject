@@ -145,7 +145,7 @@ for (const r of T.rows) {
   for (const a of r.setup || []) act(ctx, a);
   seen = [];
   let err = null;
-  try { for (const a of r.acts) act(ctx, a); } catch (e) { err = e.message; }
+  try { for (const a of r.acts) act(ctx, a); if (r.settle) settle(t); } catch (e) { err = e.message; }   // settle: let the triggers resolve (a delayed trigger an enters trigger makes)
   const sk = [...t.games].flatMap(x => [...((x.skips && x.skips.get(name)) || [])]);
   const n = count(src, r.which, r.any);
   check(`${name}${r.src ? ' (with ' + r.card + ')' : ''} — ${r.v} → ${r.want}`, !err && n === r.want, { n, err, skips: sk });
