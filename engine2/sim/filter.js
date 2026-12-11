@@ -249,7 +249,10 @@ function interpretText(text) {
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
-  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
+  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
+    const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
+  // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
+  eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
   eat(/\bwith the chosen name\b|\bwith that name\b|\bnamed the chosen name\b/g, (g, o, src) => !!(src && src.chosenName) && o.def.name === src.chosenName);   // P48: read/choose.js (obj.chosenName)
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   let m;

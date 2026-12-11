@@ -204,7 +204,9 @@ function readClause(c0, quotes, e, a, def, whole) {
     // P23b: a choice. "the chosen type / color" is the source's choice as it entered (obj.chosenType / chosenColor), "that
     // type / color" the one the ability made just before (ctx), "the … of your choice" one made as this resolves (608.2d):
     // '$type' / '$color' / '$land' stand for it until layers.js (a static) or effects.js shapeOp (a resolved change) puts it in.
-    const chW = dm[2].trim().replace(/^the /, '');
+    let chW = dm[2].trim().replace(/^the /, '');
+    // P48b: "This land is the chosen type" where the choice as it entered is a basic land type (Multiversal Passage, Thran Portal, Realmwright)
+    if (/^chosen type$/.test(chW) && require('./choose').enterChoices(def).some(c => c.kind === 'basic_land_type')) chW = 'chosen basic land type';
     let chm;
     if ((chm = /^(?:chosen (?:creature )?type|that (?:creature )?type|(creature) type of your choice)$/.exec(chW))) {
       sp.subs = addition ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }; sp.chosen = /^that/.test(chW) ? 'that' : chm[1] ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
