@@ -527,6 +527,17 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     putIn(g, 'Auriok Steelshaper'); g.dirty();
     check('…with Auriok Steelshaper: equip for {0}', !!g.activatable(bt, eq()), sk(g));
   }
+  // ── "This spell costs {1} less to cast for each creature in your party" (read/cost.js party; filter.js partySize) ──────
+  console.log('a cut for each creature in your party');
+  {
+    const { g, putIn, lands } = pod(['Sea Gate Colossus', 'Cleric of the Forward Order', 'Merfolk Looter', 'Ghitu Lavarunner'], []);
+    lands(g, 'Plains', 4);
+    const sg = putIn(g, 'Sea Gate Colossus', 'hand'); g.dirty();
+    check('Sea Gate Colossus {7}, no party: not castable with four lands', !g.castable(sg, 'hand'), cost(g.castable(sg, 'hand')));
+    putIn(g, 'Cleric of the Forward Order'); putIn(g, 'Merfolk Looter'); putIn(g, 'Ghitu Lavarunner'); g.dirty();
+    const i = g.castable(sg, 'hand');
+    check('…a Cleric, a Rogue and a Wizard: {4}, castable', !!i && cost(i) === '4', [cost(i), sk(g)]);
+  }
   // ── "Equip abilities you activate that target this creature cost {3} less" (read/cost.js equip_target; Game#equipHostCost) ──
   console.log('a cut to equip abilities that target one creature: the cost follows the creature chosen');
   {
