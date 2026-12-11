@@ -363,6 +363,9 @@ function readAbility(a, def) {
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
       if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature')) { firstWords = firstWords || c; used.delete(idx); continue; }
       if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose')) { firstWords = firstWords || c; used.delete(idx); continue; }
+      // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
+      // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)
+      if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as (?:enchanted|equipped) (?:creature|permanent|artifact|land|vehicle) (?:is|has)\b(?! not)[^,]*, (?:it's|it is|it has)\b/i.test(c.trim())) r.scope = { k: 'host' };
       if (r.dur.k === 'static' && r.scope.k === 'it') { firstWords = firstWords || c; used.delete(idx); continue; }       // a static ability has no "it" from a step before
       // "Lands you control and land cards you own that aren't on the battlefield are Deserts": the cards elsewhere too
       if (offBf) { r.sp.offBfLands = true; if (r.scope.k === 'each') r.scope = Object.assign({}, r.scope, { filter: { types: ['land'], controller: 'you', all: null }, whose: 'you' }); }

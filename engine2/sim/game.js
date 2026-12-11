@@ -1,4 +1,30 @@
 'use strict';
+// FIX5: can groups [{ n, cands }] each be paid with different permanents? (a greedy plan, the scarcest group first)
+function sacGroupsPlan(groups) {
+  const used = new Set();
+  for (const gp of groups.slice().sort((a, b) => a.cands.length - b.cands.length)) {
+    const free = gp.cands.filter(o => !used.has(o));
+    if (free.length < gp.n) return false;
+    // (take the ones the fewest other groups want)
+    free.sort((a, b) => groups.filter(x => x.cands.includes(a)).length - groups.filter(x => x.cands.includes(b)).length);
+    for (const o of free.slice(0, gp.n)) used.add(o);
+  }
+  return true;
+}
+/** FIX5: pay the groups, each in turn (the pilot / the person picks each); a permanent paid for one is not offered for the next. */
+function sacGroupsPay(g, groups, obj) {
+  const taken = [];
+  for (let gi = 0; gi < groups.length; gi++) {
+    const grp = groups[gi], rest = groups.slice(gi + 1);
+    // only what leaves the later groups payable (118.3)
+    const live = grp.cands.filter(o => o.zone === 'battlefield' && !taken.includes(o) && sacGroupsPlan(rest.map(r => ({ n: r.n, cands: r.cands.filter(x => x !== o && !taken.includes(x)) }))));
+    const gone = (g.pilot.chooseSacrifice(g, live, grp.n, obj) || []).filter(o => live.includes(o)).slice(0, grp.n);
+    for (const o of live) { if (gone.length >= grp.n) break; if (!gone.includes(o)) gone.push(o); }
+    taken.push(...gone);
+  }
+  for (const o of taken) g.sacrifice(o);
+  return taken;
+}
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 const RM = require('./read/add_mana');
 const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
@@ -964,6 +990,8 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    // P54k: "Creature cards in graveyards can't enter the battlefield" (Grafdigger's Cage) and the like: it stays where it is.
+    if (to === 'battlefield' && from !== 'battlefield' && this.table && obj.def) { const w = this.table.enterBanWhy(this, obj, from); if (w) { this.note(`    ${obj.def.name} can't enter the battlefield (${w})`); return false; } }
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
@@ -1168,7 +1196,7 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = null;
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
@@ -1176,6 +1204,7 @@ class Game {
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      else if (c.kind === 'parity') { const k = this.pilot.chooseParity ? this.pilot.chooseParity(this, obj, c) : null; obj.chosenParity = k === 'odd' || k === 'even' ? k : 'even'; this.note(`    ${obj.def.name}: chooses ${obj.chosenParity}`); }   // P48c
       else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
       else if ((c.kind === 'opponent' || c.kind === 'player') && !obj.def.choosePlayer) this.skip(obj.def.name, 'player chosen as it enters: nothing keeps it (def.choosePlayer)');   // P48b: never a silent no-choice
       else if (c.kind !== 'opponent' && c.kind !== 'player' && c.kind !== 'named') this.skip(obj.def.name, 'choice as it enters not modelled: ' + c.kind);   // opponent / player: def.choosePlayer below; named: def._named
@@ -1183,7 +1212,7 @@ class Game {
     // "As this enters, choose a player / an opponent" (read/damage.js def.choosePlayer): remembered on the permanent
     if (obj.def.choosePlayer) {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
-      const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj) : opps[0];
+      const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj, RCH.enterChoices(obj.def).find(c => c.kind === 'opponent' || c.kind === 'player')) : opps[0];   // P48c: its purpose (c.prefer)
       obj.chosenPlayer = p === this ? this : p || null;
       if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
     }
@@ -1631,6 +1660,7 @@ class Game {
     const kinds = new Set(Object.keys(bundle).filter(k => bundle[k] > 0).concat(extras.map(x => x.kind)));
     for (const kind of kinds) {
       // A lore counter put on a Saga by an effect (Satsuki, proliferate) reaches its next chapter.
+      { const w = this.table && this.table.counterBanWhy(obj, kind); if (w) { this.note(`    no ${kind} counter on ${obj.def.name} (${w})`); continue; } }   // P54k: Solemnity, Blightbeetle, Melira, Blossombind
       if (kind === 'lore' && !opts.entering && obj.def.triggers.some(r => r.a.trigger.event === 'saga_chapter')) { for (let i = 0; i < Math.min(bundle[kind], 7) && obj.zone === 'battlefield'; i++) this._lore(obj); continue; }
       const mods = this.counterMods({ obj }, kind, by, opts).concat(extras.filter(x => x.kind === kind).map(x => ({ obj: x.obj, mod: { op: 'extra', k: x.n } })));
       const n = this.applyCounterMods({ obj }, kind, bundle[kind] || 0, mods);
@@ -2188,13 +2218,15 @@ class Game {
       // The other checks in one pass (one copy of the battlefield, not five).
       let seen = null;
       // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
-      const noLegendRule = this.bf.some(o => !o.neutered && RS.rdr(o.def).noLegendRule);
+      // P54k: rdr.noLegendRule = { all (every player's: Mirror Gallery), scope, sub }: what fits is exempt (704.5j).
+      const lrs = []; for (const s of (this.table ? this.table.games : [this])) if (!s.eliminated) for (const x of s.bf) { const r = !x.neutered && !x.faceDown && RS.rdr(x.def).noLegendRule; if (r && (r.all || s === this)) lrs.push(r); }
+      const lrFree = o => lrs.some(r => r.scope === 'permanents' || (r.scope === 'tokens' && o.isToken) || (r.scope === 'creatures' && this.isCreature(o)) || (r.scope === 'creature_tokens' && o.isToken && this.isCreature(o)) || (r.scope === 'sub' && F.hasSub(this, o, r.sub)));
       if (ROLES.anyMade() && ROLES.sba(this)) changed = true;
       if (BLANK.sync(this)) changed = true; if (LAY.settle(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
-        if (d.isLegendary && !noLegendRule) {
+        if (d.isLegendary && !(lrs.length && lrFree(o))) {
           if (!seen) seen = new Map();
           if (seen.has(d.name)) {
             // the legend rule (704.5j): of all the legendary permanents with that name a player controls, that player keeps
@@ -2202,7 +2234,7 @@ class Game {
             // choice among the six, not five). A live pilot chooses; otherwise the one there first stays.
             const first = seen.get(d.name);
             if (first.zone !== 'battlefield') { seen.set(d.name, o); continue; }
-            const all = this.bf.filter(x => x.zone === 'battlefield' && x.def.isLegendary && x.def.name === d.name);
+            const all = this.bf.filter(x => x.zone === 'battlefield' && x.def.isLegendary && x.def.name === d.name && !(lrs.length && lrFree(x)));
             if (first === o || all.length < 2) { seen.set(d.name, o); continue; }   // the one already kept, met again: nothing to choose
             const keep = (this.pilot.chooseLegend ? this.pilot.chooseLegend(this, all) : null) || first;
             changed = true;
@@ -5169,7 +5201,7 @@ class Game {
       if (f.zone && f.zone !== 'battlefield') continue;
       const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
       const ok = pool.some(o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
-        if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
       if (!ok) return false;
     }
     return true;
@@ -5986,9 +6018,13 @@ class Game {
       // a granted ability's cost that names the permanent giving it ("{T}, Sacrifice Blazing Torch: …", "Unattach Heartseeker")
       case 'sac_granter': case 'unattach_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
-        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !(c.tap && o === obj));
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
         if (cands.length < p.n) return null;
-        X({ sacN: { n: p.n, cands } });
+        // FIX5: several pieces ("a Swamp and a Forest", "this creature and another green creature"): each its own group, paid
+        // with different permanents (118.3): a way to pay them all must exist now
+        const groups = ((extra && extra.sacNs) || []).concat([{ n: p.n, cands }]);
+        if (!sacGroupsPlan(groups)) return null;
+        X({ sacN: groups[0], sacNs: groups });
         break;
       }
       case 'discard_hand': X({ discardHand: true }); break;      // paid with any hand, an empty one too (nothing is discarded)
@@ -6317,10 +6353,8 @@ class Game {
     if (rd.waterbend) this.bend('water');
     if (ex && ex.returnSelf && obj.zone === 'battlefield') { this.note(`    returns ${obj.def.name} to its owner's hand`); this.move(obj, 'hand'); }
     if (ex && ex.sacN) {
-      const live = ex.sacN.cands.filter(o => o.zone === 'battlefield');
-      const gone = (this.pilot.chooseSacrifice(this, live, ex.sacN.n, obj) || []).filter(o => live.includes(o)).slice(0, ex.sacN.n);
-      for (const o of live) { if (gone.length >= ex.sacN.n) break; if (!gone.includes(o)) gone.push(o); }
-      for (const o of gone) this.sacrifice(o);
+      // each group in turn (FIX5: "Sacrifice a Swamp and a Forest" asks for each); a permanent paid for one is not offered for the next
+      sacGroupsPay(this, ex.sacNs || [ex.sacN], obj);
     }
     let sacd = null;
     if (info.extra && info.extra.sacX) {
@@ -6908,10 +6942,13 @@ class Game {
     // "Return two lands you control to their owner's hand" (Multani)
     const c = rec.a.cost || {};
     let sacCands = null, retOwn = null;
-    if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
+    let sacNs = null;
+    // FIX5: "Sacrifice a Swamp and a Forest" (Jarad): read/activated.js sac_n groups, each paid with a different permanent
+    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
+    else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     const plan = this.planPay(cost);
-    return plan ? { plan, cost, exileCands, sacCands, retOwn } : null;
+    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn } : null;
   }
   activateFromGraveyard(obj, rec, info) {
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
@@ -6919,6 +6956,7 @@ class Game {
     this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the ${where}: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
+    if (info.sacNs) sacGroupsPay(this, info.sacNs, obj);
     if (info.sacCands) { const cands = info.sacCands.filter(o => o.zone === 'battlefield'); const o = (this.pilot.chooseSacrifice(this, cands, 1, obj) || []).find(x => cands.includes(x)) || cands[0]; if (o) this.sacrifice(o); }
     for (let k = 0; info.retOwn && k < info.retOwn.n; k++) {
       const cands = info.retOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this);

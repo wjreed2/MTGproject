@@ -232,8 +232,7 @@
     ],
     "Demonic Junker": [
      "the deck check never saw this work: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
-     "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls.",
-     "the engine can't yet do: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle."
+     "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
@@ -376,8 +375,7 @@
      "the engine can't yet do: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment."
     ],
     "Kellogg, Dangerous Mind": [
-     "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg.",
-     "the engine can't yet do: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
+     "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
     ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
@@ -843,10 +841,10 @@
      "the engine can't yet do: Vehicle creatures you control are the chosen creature type in addition to their other types."
     ],
     "Magda, Brazen Outlaw": [
-     "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle.",
-     "the engine can't yet do: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
+     "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
     ],
     "Magda, the Hoardmaster": [
+     "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste.",
      "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
     ],
     "Óin the Brave": [
@@ -1694,10 +1692,6 @@
   "edhrec-tergrid-discard": {
    "hash": "a7a993f28ef2e41e166c6e5a36a870b97ef9de86",
    "problems": {
-    "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
-     "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
-    ],
     "Imp's Mischief": [
      "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
@@ -2044,8 +2038,7 @@
      "the engine can't yet do: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
     ],
     "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
-     "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
+     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Emet-Selch of the Third Seat": [
      "the deck check never saw this work: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard.",
@@ -2167,10 +2160,7 @@
     ],
     "Narset of the Ancient Way": [
      "the deck check never saw this work: Spend this mana only to cast a noncreature spell.",
-     "the deck check never saw this work: When you discard a nonland card this way, Narset deals damage equal to that card's mana value to target creature or planeswalker.",
-     "the deck check never saw this work: −6: You get an emblem with \"Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.\"",
-     "the engine stopped in a further scenario: Cannot read properties of undefined (reading 'mv')",
-     "the engine stopped while trying this card: Cannot read properties of undefined (reading 'mv')"
+     "the engine can't yet do: +1: You gain 2 life. Add {U}, {R}, or {W}. Spend this mana only to cast a noncreature spell. −2: Draw a card, then you may discard a card. When you discard a nonland card this way, Narset deals damage equal to that card's mana value to target creature or planeswalker. −6: You get an emblem with \"Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.\""
     ],
     "Onakke Oathkeeper": [
      "the deck check never saw this work: {4}{W}{W}, Exile this card from your graveyard: Return target planeswalker card from your graveyard to the battlefield."
@@ -2200,7 +2190,6 @@
     ],
     "Teferi, Temporal Archmage": [
      "the deck check never saw this work: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\"",
-     "the engine can't yet do: Teferi, Temporal Archmage can be your commander.",
      "the engine can't yet do: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\""
     ],
     "Teferi, Temporal Pilgrim": [
@@ -2310,7 +2299,6 @@
     "Ulamog, the Defiler": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top half of their library, rounded up.",
      "the engine can't yet do: Ulamog enters with a number of +1/+1 counters on it equal to the greatest mana value among cards in exile.",
-     "the engine can't yet do: Ulamog has annihilator X, where X is the number of +1/+1 counters on it.",
      "the engine can't yet do: When you cast this spell, target opponent exiles the top half of their library, rounded up."
     ],
     "Ultima, Origin of Oblivion": [
@@ -2760,8 +2748,7 @@
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
     "Daretti, Scrap Savant": [
-     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"",
-     "the engine can't yet do: Daretti, Scrap Savant can be your commander."
+     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\""
     ],
     "Dormant Volcano": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
@@ -2778,10 +2765,6 @@
     "Impact Resonance": [
      "the deck check never saw this work: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn.",
      "the engine can't yet do: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn."
-    ],
-    "Liquimetal Coating": [
-     "the deck check never saw this work: {T}: Target permanent becomes an artifact in addition to its other types until end of turn.",
-     "the engine can't yet do: {T}: Target permanent becomes an artifact in addition to its other types until end of turn."
     ],
     "Loreseeker's Stone": [
      "the deck check never saw this work: This ability costs {1} more to activate for each card in your hand."
@@ -2837,9 +2820,7 @@
      "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}."
     ],
     "Grey Host Reinforcements": [
-     "the deck check never saw this work: Put a number of +1/+1 counters on this creature equal to the number of creature cards exiled this way.",
-     "the deck check never saw this work: When this creature enters, exile target player's graveyard.",
-     "the engine can't yet do: Put a number of +1/+1 counters on this creature equal to the number of creature cards exiled this way."
+     "the deck check never saw this work: When this creature enters, exile target player's graveyard."
     ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
@@ -3482,8 +3463,7 @@
      "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
     ],
     "Saheeli, the Gifted": [
-     "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it.",
-     "the engine can't yet do: Saheeli, the Gifted can be your commander."
+     "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it."
     ],
     "Steel Hellkite": [
      "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
@@ -3853,9 +3833,6 @@
      "the engine can't yet do: Then exile each permanent unless it's colorless or it's only the color its controller chose."
     ],
     "Twins of Discord": [
-     "the deck check never saw this work: Whenever you attack, choose odd or even.",
-     "the engine can't yet do: Creatures with mana value of that quality can't block this turn.",
-     "the engine can't yet do: Whenever you attack, choose odd or even.",
      "the engine can't yet do: Whenever you attack, choose odd or even. Creatures with mana value of that quality can't block this turn. Each other colorless creature you control has bloodthirst 2."
     ],
     "Ugin, the Ineffable": [
@@ -4269,8 +4246,7 @@
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
     "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
-     "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
+     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Brainstealer Dragon": [
      "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."

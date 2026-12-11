@@ -1927,7 +1927,11 @@ function makePilot(options) {
     /** "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): what that player gets helps them,
      *  so the one with the least life (the least able to turn it against us). */
     // "As this enters, choose a player" whose damage it is (Stuffy Doll): the opponent with the least life
-    chooseDamagedPlayer(g, seats) { const opps = seats.filter(s => s !== g); return opps.sort((a, b) => a.game.you.life - b.game.you.life)[0] || seats[0] || null; },
+    chooseDamagedPlayer(g, seats, obj, c) {
+      const opps = seats.filter(s => s !== g), crs = s => s.game.bf.filter(o => s.game.isCreature(o)).length;
+      // P48c: a choice that counts the chosen player's creatures (read/choose.js c.prefer: Canker Abomination's -1/-1 counters): fewest / most, then lowest life
+      if (c && c.prefer) { const sg = c.prefer === 'fewest_creatures' ? 1 : -1; return opps.slice().sort((a, b) => sg * (crs(a) - crs(b)) || a.game.you.life - b.game.you.life)[0] || seats[0] || null; }
+      return opps.sort((a, b) => a.game.you.life - b.game.you.life)[0] || seats[0] || null; },
     // P25c: target Equipment / Auras to attach ("any number of target Equipment"): the AI moves its own, unattached ones first
     chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g); const free = c.filter(o => !o.attachedTo).concat(c.filter(o => o.attachedTo)); return free.slice(0, n === Infinity ? free.length : n); },
     // P25c: players tied for a rule ("the player with the lowest life total … you choose one of them", Loxodon Peacekeeper)
@@ -2092,6 +2096,8 @@ function makePilot(options) {
       for (const o of g.you.hand) add(o, 1.5);
       for (const o of g.bf) add(o, 1);
       for (const o of g.you.command) add(o, 3);
+      // P48c: a choice that counts our creatures of the type now (Banner of Kinship, c.count 'battlefield'): the type with the most of them, if any
+      if (c && c.count === 'battlefield') { const b = new Map(); for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not && (!c.opts || c.opts.includes(s))) b.set(s, (b.get(s) || 0) + 1 + (n.get(s) || 0) / 1000); const top = [...b].sort((x, y) => y[1] - x[1])[0]; if (top) return top[0]; }
       let best = g.chosenType !== not ? g.chosenType : null, bv = best ? (n.get(best) || 0) : -1;
       for (const [s, v] of n) if (v > bv) { bv = v; best = s; }
       if (c && c.opts && !c.opts.includes(best)) best = null;
@@ -2646,6 +2652,15 @@ function makePilot(options) {
     },
     /** Join forces: the player who cast it pays everything it can; another seat pays nothing (it would feed everyone). */
     chooseJoinForces(g, src, max, caster) { return g === caster ? max : 0; },
+    /** P48c: "choose odd or even" (read/choose.js kind 'parity'). own (Ashling's Prerogative: that quality gets haste): the parity of
+     *  most of our creature cards; otherwise (Twins of Discord: can't block, Lavabrink Venturer: protection, Gollum: their spells)
+     *  the parity of most of the opponents' permanents, their creatures when the choice stops blockers. */
+    chooseParity(g, src, c) {
+      const n = { odd: 0, even: 0 }, add = o => { n[(o.def.mv || 0) % 2 ? 'odd' : 'even']++; };
+      if (c && c.own) { for (const o of g.you.library.concat(g.you.hand, g.bf)) if (o.def.isCreature) add(o); }
+      else for (const h of g.table ? g.livingOpps().map(p => p.game) : []) for (const o of h.bf) if (!o.def.isLand && (!(c && c.blockers) || h.isCreature(o))) add(o);
+      return n.odd > n.even ? 'odd' : 'even';
+    },
     chooseNumber(g, src, lo, hi) {
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;
