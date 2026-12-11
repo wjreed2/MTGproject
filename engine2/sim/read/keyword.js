@@ -890,9 +890,44 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
   return { unread: lines.find(l => /^cumulative upkeep\b/i.test(l)) || '(no printed line)' };
 };
 DONE.push('devoid', 'changeling', 'crew', 'echo', 'cumulative upkeep');
+// P51 (2): bestow (702.103), prototype (702.160), emerge (702.119), evoke (702.74): the printed line, read once.
+//   bestow: { cost: '{2}{W}{W}' }                   ("Bestow—{1}{R}, Collect evidence 6." is unread)
+//   prototype: { cost: '{1}{W}{W}', power: 3, toughness: 3 }   (cards.js formDefs builds protoDef from these)
+//   emerge: { cost: '{5}{U}{U}' }                   ("Emerge from artifact {5}{B}{B}" is unread)
+//   evoke: { cost: '{2}{U}' } | { pitch: 'G', words } ("Evoke—Exile a green card from your hand.": read/cost.js pays it)
+// The cost itself is paid by the cast code from the card's alternative cost (read/cost.js); these vouch for the line.
+const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const costKw = (name, extra) => (def, lines) => {
+  const re = new RegExp('^' + name + '\\s*((?:\\{[^}]+\\})+)\\.?$', 'i');
+  for (const l of lines) {
+    const t = l.trim(), m = re.exec(t);
+    if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
+    const x = extra && extra(t);
+    if (x) return x;
+  }
+  const p = String(def.keywords.get(name) || '').trim();
+  if ((def.kwStub || unnamed(lines, new RegExp('^' + name + '\\b', 'i'))) && /^(?:\{[^}]+\})+$/.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
+  return { unread: lines.find(l => new RegExp('^' + name + '\\b', 'i').test(l.trim())) || '(no printed line)' };
+};
+SPECIAL.bestow = costKw('bestow');
+SPECIAL.emerge = costKw('emerge');
+SPECIAL.evoke = costKw('evoke', t => {
+  const m = /^evoke\s*[—–-]\s*exile an? (white|blue|black|red|green) card from your hand\.?$/i.exec(t);
+  return m ? { param: null, restriction: null, cost: null, pitch: COLOUR_W[m[1].toLowerCase()], words: t.replace(/^evoke\s*[—–-]\s*/i, ''), n: 1 } : null;
+});
+SPECIAL.prototype = (def, lines) => {
+  for (const l of lines) {
+    const m = /^prototype\s*((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)$/i.exec(l.trim());
+    if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), power: +m[2], toughness: +m[3], n: 1 };
+  }
+  const m = /^((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)$/.exec(String(def.keywords.get('prototype') || '').trim());
+  if (m && (def.kwStub || unnamed(lines, /^prototype\b/i))) return { param: null, restriction: null, cost: m[1].toUpperCase(), power: +m[2], toughness: +m[3], n: 1 };
+  return { unread: lines.find(l => /^prototype\b/i.test(l.trim())) || '(no printed line)' };
+};
+DONE.push('bestow', 'prototype', 'emerge', 'evoke');
 /** P51: keywords whose unread payment keeps its old play (cards.js keywordTriggers): the unread wording only keeps the card
  * out of verified (the lock's words:keyword:<name>), it is not a new gap in play (P32's rule for unread cost lines). */
-module.exports.KEEP_PLAY_KW = new Set(['echo', 'cumulative upkeep']);
+module.exports.KEEP_PLAY_KW = new Set(['echo', 'cumulative upkeep', 'bestow', 'emerge', 'evoke', 'prototype']);   // the last four: their cost line is read/cost.js's (words:cost:alternative)
 /** P51: the reading of keyword `name` alone, for code that runs before the card is fully built (cards.js finishDef): it
  * does not parse (and so fix) the card's other keywords early. */
 function kw1(def, name) {

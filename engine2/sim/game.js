@@ -5269,7 +5269,9 @@ class Game {
       // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]."
       if (gifted && (d.gift || (d.formBase && d.formBase.gift))) { obj.giftTo = gifted; obj.gift = true; this.queueDelayed(obj, `${d.name} — when this permanent enters, if its gift cost was paid: the gift`, { run: () => { if (obj.giftTo === gifted) GIFT.give(this, obj); } }); }
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
-      if (info.mode === 'evoke') this.sacrifice(obj);
+      // 702.74a: "When this permanent enters, if its evoke cost was paid, its controller sacrifices it": a trigger, on the stack
+      // beside its own enters triggers (its controller orders them; a flicker in response keeps it, P51)
+      if (info.mode === 'evoke') { const mv = obj.moves || 0; this.queueDelayed(obj, `${d.name} — evoked: its controller sacrifices it`, { run: () => { if (obj.zone === 'battlefield' && (obj.moves || 0) === mv) this.sacrifice(obj); } }); }
       else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }, obj, 'Dash — return it to its owner\'s hand at the beginning of the next end step')); }
       else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }, obj, 'Blitz — sacrifice it at the beginning of the next end step')); }
       if (d.isAura) this._auraLand(obj, ctx);
