@@ -102,7 +102,14 @@ console.log('reading check: rules from the P42 audit');
   const PE = "Put target face-up exiled card into its owner's graveyard.";
   check('effect_type: destroy for words that never destroy (Pull from Eternity)', codes([ab(PE, [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { zone: 'exile' } } }])], PE) === 'effect_type');
   const CH = 'Channel — {1}{G}, Discard this card: Destroy target artifact. This ability costs {1} less to activate for each legendary creature you control.';
-  check('effect_type: an ability\'s own cost reduction filed as its effect (Boseiju)', codes([ab(CH, [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { types: ['artifact'] } } }, { op: 'cost_reduction', n: { kind: 'count', of: {} } }], 'activated')], CH).includes('effect_type'));
+  // rf1: "This ability costs {N} less ..." that read/activated.js cutOf reads is the ability's own cost (Game#abilityCost): not flagged
+  check('rf1: an ability\'s own cost reduction read as its cost (Boseiju) is not effect_type', !codes([ab(CH, [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { types: ['artifact'] } } }, { op: 'cost_reduction', n: { kind: 'count', of: {} } }], 'activated')], CH).includes('effect_type'));
+  const KJ = '{4}{B}: Each opponent loses 2 life and you gain 2 life. This ability costs {4}{B} less to activate if you\'ve drawn three or more cards this turn.';
+  check('rf1: a cut cutOf cannot read ("{4}{B} less") is still effect_type (Kami of Jealous Thirst)', codes([ab(KJ, [{ op: 'drain', n: { kind: 'fixed', value: 2 }, target: { who: 'each_opponent' } }, { op: 'cost_reduction', text: 'This ability costs {4}{B} less to activate if you\'ve drawn three or more cards this turn.' }], 'activated')], KJ).includes('effect_type'));
+  const AN = 'Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.';
+  check('rf1: "put one of them into your hand" read by read/draw.js as cards moved (to_hand) is not effect_type (Anticipate-like)', codes([ab(AN, [{ op: 'look_at', n: { kind: 'fixed', value: 2 }, text: 'Look at the top two cards of your library.' }, { op: 'draw', n: { kind: 'fixed', value: 1 }, text: 'Put one of them into your hand' }], 'spell')], AN) === '');
+  const GG = 'Whenever this creature attacks, defending player reveals the top card of their library. If it\'s a land card, that player puts it into their hand.';
+  check('rf1: "that player puts it into their hand" is still effect_type (Goblin Guide)', codes([ab(GG, [{ op: 'reveal', target: { who: 'each_opponent' }, text: 'defending player reveals the top card of their library' }, { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'that player puts it into their hand' }], 'triggered', { trigger: { event: 'attack' } })], GG).split(',').includes('effect_type'));
   const PR = 'Creatures can\'t attack you unless their controller pays {2} for each creature they control that\'s attacking you.';
   check('an attack tax ("pays {2}") filed as cost_increase is not', codes([ab(PR, [{ op: 'cost_increase', n: { kind: 'fixed', value: 2 } }])], PR) === '');
 
@@ -117,7 +124,22 @@ console.log('reading check: rules from the P42 audit');
 
   // a target the words never name
   const SH = 'Whenever an opponent draws a card, they lose 2 life.';
-  check('target_invented: "they lose 2 life" filed as target opponent (Sheoldred)', codes([ab(SH, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 } }], 'triggered', { trigger: { event: 'draw' } })], SH) === 'target_invented');
+  // rf1: the event's player ("they", "that player", "defending player") in a triggered ability is not a target, and the engine
+  // never targets it (scripts/sim-part-event_player-test.js): not flagged; the same words outside a trigger, beside "each
+  // opponent", or a chosen player still are
+  check('rf1: "they lose 2 life" in a trigger is the event\'s player, not an invented target (Sheoldred)', codes([ab(SH, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 } }], 'triggered', { trigger: { event: 'draw' } })], SH) === '');
+  const KB = 'Whenever this creature attacks, defending player sacrifices an artifact of their choice.';
+  check('rf1: "defending player sacrifices" in an attack trigger is not (Kibo)', codes([ab(KB, [{ op: 'sacrifice_forced', target: { who: 'target_player' }, text: 'defending player sacrifices an artifact of their choice' }], 'triggered', { trigger: { event: 'attack' } })], KB) === '');
+  const SS = 'Whenever this creature deals combat damage to a player, that player discards a card.';
+  check('rf1: "that player discards" in a combat damage trigger is not (Specter)', codes([ab(SS, [{ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' } }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], SS) === '');
+  const BR = 'At the beginning of your end step, you may sacrifice a creature. If you do, each opponent may sacrifice a creature. For each opponent who doesn\'t, that player loses 2 life.';
+  check('rf1: "that player" after "each opponent" is still flagged (Braids, Arisen Nightmare)', codes([ab(BR, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent' }, text: 'that player loses 2 life' }], 'triggered', { trigger: { event: 'end_step' } })], BR) === 'target_invented');
+  const AH = 'When this creature enters, an opponent gains control of it.';
+  check('rf1: "an opponent" (no event player named) is still flagged (Akroan Horse)', codes([ab(AH, [{ op: 'gain_control', target: { who: 'target_opponent' }, text: 'an opponent gains control of it' }], 'triggered', { trigger: { event: 'etb' } })], AH) === 'target_invented');
+  const VC = '{T}: A player of your choice adds {C}.';
+  check('rf1: an activated ability is still flagged (Victory Chimes)', codes([ab(VC, [{ op: 'add_mana', target: { who: 'target_player' } }], 'activated')], VC) === 'target_invented');
+  const MS = 'Whenever a creature an opponent controls dies, that player loses 1 life.';
+  check('rf1: the same words in a static ability are still flagged', codes([ab(MS, [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' } }], 'static')], MS) === 'target_invented');
   check('a player the words do target is not', codes([ab('Target opponent loses 2 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 }, text: 'Target opponent loses 2 life.' }])], 'Target opponent loses 2 life.') === '');
   check('a target inside a granted ability\'s quotes counts as named', codes([ab('Creatures you control have "{T}: Target opponent loses 1 life."', [{ op: 'grant_ability', sub: [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent', n_targets: 1 } }], text: '{T}: Target opponent loses 1 life.' }])], 'Creatures you control have "{T}: Target opponent loses 1 life."') === '');
 

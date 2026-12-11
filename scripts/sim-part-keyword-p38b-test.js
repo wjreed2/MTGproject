@@ -107,7 +107,9 @@ console.log('first strike and double strike (510.4, 702.7, 702.4): two combat da
     const { t, g, op, put } = pod([att], []);
     const a = put(g, att); let hits = 0; const e0 = g.emit.bind(g); g.emit = (ev, x) => { if (ev === 'deal_combat_damage' && x.obj === a) hits++; return e0(ev, x); };
     combat(t, g, [a], []);
-    check(`${att} unblocked: ${2 * p} damage in two steps (two "deals combat damage" events)`, op.you.life === 40 - 2 * p && hits === 2, { life: op.you.life, hits });
+    // (rf1) Angel of Destiny: "you and that player each gain that much life": the damaged player gains it back each step
+    const want = att === 'Angel of Destiny' ? 40 : 40 - 2 * p;
+    check(`${att} unblocked: ${2 * p} damage in two steps (two "deals combat damage" events)${att === 'Angel of Destiny' ? ', each regained by that player' : ''}`, op.you.life === want && hits === 2, { life: op.you.life, hits });
   }
   { const { t, g, op, put } = pod(['God-Eternal Oketra'], ['Hill Giant']);
     const a = put(g, 'God-Eternal Oketra'), b = put(op, 'Hill Giant');
@@ -129,7 +131,8 @@ console.log('first strike and double strike (510.4, 702.7, 702.4): two combat da
   { const { t, g, op, put } = pod(['Angel of Destiny'], []);
     const a = put(g, 'Angel of Destiny');
     combat(t, g, [a], [], { at: { damage: () => { g.addMod(a, { loseKw: ['double strike'], until: 'eot' }); g.dirty(); } } });
-    check('Angel of Destiny loses double strike after the first step: no second damage (702.4d)', op.you.life === 38, op.you.life); }
+    // (rf1) the first step's 2 damage is regained by that player (its trigger); no second step: 40, not 38 - 2 + 2 - 2
+    check('Angel of Destiny loses double strike after the first step: no second damage (702.4d)', op.you.life === 40 && g.you.life === 42, { op: op.you.life, me: g.you.life }); }
 }
 
 console.log('deathtouch (702.2): any damage from it is lethal, combat or not; indestructible survives it');

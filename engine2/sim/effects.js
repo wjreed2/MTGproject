@@ -852,7 +852,11 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // a draw's own reading (read/draw.js) of who draws: several target players, a connive's creature, a chosen (not targeted) player
 const drawAnnounces = e => !!(e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
 const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
-const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
+// rf1: an effect with no words of its own in an ability whose words never say "target" ("Whenever an opponent draws a card, they
+// lose 2 life": the data files "they" as target_opponent) targets nobody (115.1); it is the event's player (thatSeat), even one
+// with hexproof (702.11b)
+const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText); return !!t && !/\btarget/i.test(String(t)); };
+const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
@@ -8507,7 +8511,10 @@ function dealDamage(g, e, ctx) {
       break;
     }
     case 'you': to = [{ pick: { self: true } }]; break;
-    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; } { const p = dmgPlayerRef(g, e, rd, ctx); if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
+    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; } { const p = dmgPlayerRef(g, e, rd, ctx);
+      // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
+      if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
+      if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
     case 'it': {
       const objs = rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];
       to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));

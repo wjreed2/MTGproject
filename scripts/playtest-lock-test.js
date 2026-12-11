@@ -328,6 +328,19 @@ console.log('reading check');
     check('a granted "has afterlife 1" (Indebted Spirit) and "Rampage X" are words:keyword:<name>', pk('afterlife', 'Enchanted creature gets +1/+1 and has afterlife 1.').has('words:keyword:afterlife') && pk('rampage', 'Rampage X', 'X').has('words:keyword:rampage')); }
 }
 {
+  console.log('K6: miracle / assist / retrace / replicate / boast / umbra armor / dredge / bloodrush / battle cry / eternalize / fuse wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities, p) => L.partsOf({ name: 'Test K6', keywords: new Map([[k, p == null ? null : p]]), text, abilities: abilities || [] });
+  check('"{TK}{TK}{TK} — Battle cry" is words:keyword:battle cry', ps('battle cry', '{TK}{TK}{TK} \u2014 Battle cry').has('words:keyword:battle cry'));
+  check('a plain "Battle cry" line is keyword:battle cry only', !ps('battle cry', 'Battle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)').has('words:keyword:battle cry'));
+  check('"Dredge X" is words:keyword:dredge', ps('dredge', 'Dredge X', [], 'X').has('words:keyword:dredge'));
+  check('"Dredge 3" is keyword:dredge only', !ps('dredge', 'Dredge 3', [], '3').has('words:keyword:dredge'));
+  check('"Miracle {1}{R}" is keyword:miracle only', !ps('miracle', 'Miracle {1}{R}', [], '{1}{R}').has('words:keyword:miracle'));
+  check('a miracle cost with a rider is words:keyword:miracle', ps('miracle', 'Miracle {1}{R}. This spell costs {1} less for each Dragon.', [], '{1}{R}').has('words:keyword:miracle'));
+  check('"Boast — {1}: …" with no ability in the data is words:keyword:boast', ps('boast', 'Boast \u2014 {1}: Draw a card.').has('words:keyword:boast'));
+  check('"Bloodrush — …" with no hand ability in the data is words:keyword:bloodrush', ps('bloodrush', 'Bloodrush \u2014 {R}, Discard this card: Target attacking creature gets +3/+3 until end of turn.').has('words:keyword:bloodrush'));
+}
+{
   console.log('K5: split second / vanishing / soulbond / ascend / bargain wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, text, v) => L.partsOf({ name: 'Test K5', keywords: new Map([[k, v == null ? null : v]]), text, abilities: [] });

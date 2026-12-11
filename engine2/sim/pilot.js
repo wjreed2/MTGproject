@@ -1009,7 +1009,7 @@ function makePilot(options) {
     // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
-      const retrace = o.def.keywords.has('retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
+      const retrace = !!require('./read/keyword').kw(o.def, 'retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
       const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
@@ -1631,9 +1631,11 @@ function makePilot(options) {
     /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
     wantsDredge(g, obj) {
       const d = obj.def;
+      const dn = (require('./read/keyword').kw(d, 'dredge') || {}).param || 0;
+      if (g.you.library.length < dn + 10) return false;   // the AI keeps ten cards in its library (Game#draw checks the rule, 702.52b)
       if (obj.dredgeKey === g.turnKey || g.you.hand.some(o => o.def.name === d.name)) return false;
       if (d.isAura && !g.bf.some(o => g.isCreature(o))) return false;
-      if (spellEffects(d).some(e => e.op === 'return_from_gy') && !g.you.graveyard.some(o => o.def.isLand) && +d.keywords.get('dredge') < 2) return false;
+      if (spellEffects(d).some(e => e.op === 'return_from_gy') && !g.you.graveyard.some(o => o.def.isLand) && dn < 2) return false;
       if (d.mv > landsInPlay(g) + 1) return false;
       obj.dredgeKey = g.turnKey;
       return true;
