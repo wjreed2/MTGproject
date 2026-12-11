@@ -5844,6 +5844,86 @@
      }
     }
    ]
+  },
+  {
+   "card": "Harper Recruiter",
+   "variation": "pick up to one of each description (a Cleric, a Rogue, a Warrior and/or a Wizard card)",
+   "text": "You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Harper Recruiter"
+    },
+    {
+     "top": [
+      "me:Soul Warden",
+      "me:Prodigal Sorcerer",
+      "me:Merfolk Looter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Soul Warden",
+       "Prodigal Sorcerer",
+       "Merfolk Looter",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Harper Recruiter"
+    },
+    {
+     "where": {
+      "me:Soul Warden": "hand",
+      "me:Prodigal Sorcerer": "hand",
+      "me:Merfolk Looter": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Marina Vendrell",
+   "variation": "pick: all enchantment cards among the seven revealed; the rest on the bottom",
+   "text": "Reveal the top seven cards of your library. Put all enchantment cards from among them into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Pacifism",
+      "me:Hill Giant",
+      "me:Rancor",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "put": "me:Marina Vendrell"
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand",
+      "me:Rancor": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

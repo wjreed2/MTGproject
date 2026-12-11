@@ -6255,7 +6255,10 @@ function pickLooked(g, e, rd, ctx) {
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
-    picks = n > 0 && cands.length ? g.pilot.chooseSearch(g, cands, Math.min(n, cands.length), { to: rd.to, must, src: ctx.src, reveal: !!rd.reveal, looked: true }) : [];
+    if (rd.find && rd.find.each) {
+      // "an Angel card, a Demon card, and/or a Dragon card" (Kaalia, Harper Recruiter): up to one card for each description
+      for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, {})); if (cs.length) picks = picks.concat([...new Set(g.pilot.chooseSearch(g, cs, 1, { to: rd.to, must: 0, src: ctx.src, reveal: !!rd.reveal, looked: true }) || [])].filter(o => cs.includes(o)).slice(0, 1)); }
+    } else picks = n > 0 && cands.length ? g.pilot.chooseSearch(g, cands, Math.min(n, cands.length), { to: rd.to, must, src: ctx.src, reveal: !!rd.reveal, looked: true }) : [];
     picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
     if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
   }

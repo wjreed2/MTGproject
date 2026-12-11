@@ -302,12 +302,18 @@ function pickWords(s, rd) {
     const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: (?:that|with) [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
     if (f) {
       rd.form = 'among'; rd.may = !!pm[1]; rd.reveal = pm[2] === 'reveal ';
-      rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' ? 'all' : numOf(f[2]);
-      // "a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card" (Harper Recruiter): one of each, not read here
-      if (/\bcards?,? (?:and\/or |or |and )?an? /.test(f[3] || '')) { rd.unread = 'pick: one of each of ' + f[3].slice(0, 40); return rd; }
+      rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : numOf(f[2]);
+      // "a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card" (Harper Recruiter, Kaalia): up to one of each (find.each)
+      let each = null;
+      if (/\bcards?,? (?:and\/or |or |and )?an? /.test(f[3] || '')) {
+        const ws = ((f[2] === 'a' || f[2] === 'an' ? f[2] + ' ' : '') + f[3] + ' card').split(/,? and\/or |,? and |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/ card$/, ''));
+        const ds = ws.map(descOf);
+        if (!/\band\/or\b/.test(f[3]) || ws.length < 2 || !ds.every(x => x && !x.any)) { rd.unread = 'pick: one of each of ' + f[3].slice(0, 40); return rd; }
+        each = ds.map(x => x.alts); f[3] = ''; rd.n = ws.length; rd.upTo = true;
+      }
       const desc = descOf(f[3] || '');
       if (!desc) { rd.unread = 'pick: ' + (f[3] || '') + ' card'; return rd; }
-      rd.find = desc.any ? { any: true } : { alts: desc.alts };
+      rd.find = each ? { any: true, each } : desc.any ? { any: true } : { alts: desc.alts };
       if (f[5] && !qualOf(f[5], rd.find)) { rd.unread = 'pick qualifier: ' + f[5].trim().slice(0, 50); return rd; }
       let tail = f[7].trim();
       const zm = /^(?:and put (?:it|them|that card|those cards) )?(into your hand|onto the battlefield(?: tapped)?|into your graveyard)(.*)$/.exec(tail);
