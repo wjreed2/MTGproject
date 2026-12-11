@@ -616,7 +616,7 @@ class Game {
     // "As long as this creature is in your graveyard, each Human creature you control enters with an additional +1/+1
     // counter on it" (Dearly Departed, read/put_counter.js rd.extra.zone): from the graveyard
     for (const obj of this.you.graveyard) for (const rec of obj.def.replacements || []) for (const e of (rec.a && rec.a.effects) || []) if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone === 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec });
-    for (const obj of this.bf) {
+    for (const obj of (this.emblems && this.emblems.some(x => x.obj && x.obj.grantSrc) ? this.bf.concat(this.emblems.map(x => x.obj).filter(o => o && o.grantSrc)) : this.bf)) {   // (P24: an emblem's standing grant, "Islands you control have '{T}: Draw a card.'")
       const d = obj.def;
       if (!obj.neutered && RS.rdr(d).landsUntapped) r.landsUntapped = true;   // a static "Lands you control enter untapped" (Spelunking)
       for (const rec of d.replacements) {
@@ -760,6 +760,12 @@ class Game {
       const name = 'Emblem (' + (em.from || '') + ')', rec = Object.assign({ emblem: true, idx: 'emblem:' + ((this.emblems || []).length) }, em.trigger);
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [], triggers: [rec], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
+    }
+    // a standing grant to a group of your permanents (Game#rules reads it as a static of the emblem)
+    if (em.grant) {
+      const name = 'Emblem (' + (em.from || '') + ')', rec = { emblem: true, a: { kind: 'static', effects: [em.grant], text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
+      em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, grantSrc: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
+        def: { name, frontName: name, text: em.text, statics: [rec], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
     }
     if (statics && statics.length) {
       const name = 'Emblem (' + (em.from || '') + ')';
