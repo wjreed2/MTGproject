@@ -247,5 +247,194 @@ console.log('P44d attack conditions');
   check('Pipsqueak reads its condition', /counter/.test(JSON.stringify(require('../engine2/sim/read/restriction').condOf('he has a +1/+1 counter on him', 'attack'))));
 }
 
+// ==== P33b: the conditions behind the words:condition-only cards (scripts/playtest-card-lock.js useGaps): "Activate only if
+// <condition>" read as the condition's own words (k 'inner'), new patterns over state the game tracks, new turn memory
+// (Game#turnLog 'perm' / 'leftGy'), and durations filed as conditions (e.rdDur: pump, grant_keyword, restriction, grant_ability).
+const RA = require('../engine2/sim/read/activated');
+const actRec = o => { const a = o.def.abilities.find(a => a && a.kind === 'activated' && RA.read(a, o.def).t.conds.length); return a ? { a } : null; };
+const gapOf = (h, o) => [...((h.skips && h.skips.get(o.def.name)) || [])].filter(x => /activation condition not read|^condition:/.test(x));
+function act(label, h, o, want) {
+  const r = actRec(o); if (!r) { check(`${label}: has an "Activate only if"`, false); return; }
+  const v = h.activationCondition(o, r.a);
+  check(`${label}: "Activate only ${RA.read(r.a, o.def).t.conds[0]}" ${want}`, v === want && !gapOf(h, o).length, [v, gapOf(h, o)]);
+}
+const settle = t => { for (let i = 0; i < 6; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
+const aim = (h, o) => { const one = c => (o && c.includes(o) ? [o] : c.slice(0, 1)); h.pilot.chooseOwnTargets = (gg, c) => one(c); h.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => one(legal ? legal() : c); h.pilot.chooseCreatures = (gg, c) => one(c); };
+
+console.log('P33b activate only: the source in combat (AI seat 0 and seat 1)');
+{ const { g, put } = pod([['Glint-Horn Buccaneer', 'Ancient Hellkite', 'Forgestoker Dragon'], ['Gerrard Capashen', 'Sawback Manticore', 'Cinder Crawler']]);
+  for (const [h, n] of [[g[0], 'Glint-Horn Buccaneer'], [g[0], 'Ancient Hellkite'], [g[0], 'Forgestoker Dragon'], [g[1], 'Gerrard Capashen'], [g[1], 'Sawback Manticore'], [g[1], 'Cinder Crawler']]) {
+    const o = put(h, n); act(n + ', not attacking', h, o, false);
+    o.attacking = true; if (n === 'Cinder Crawler') { act(n + ', attacking, unblocked', h, o, false); h.combat = h.combat || {}; h.combat.blocked = new Set([o]); act(n + ', attacking and blocked', h, o, true); continue; }
+    act(n + ', attacking', h, o, true); o.attacking = false;
+    if (n === 'Sawback Manticore') { o.blocking = true; act(n + ', blocking', h, o, true); o.blocking = false; }
+  }
+}
+console.log('P33b activate only: what an opponent controls (three seats)');
+{ const { g, put } = pod([['Weathered Wayfarer', 'Tectonic Edge', 'Isolated Watchtower', 'Groundling Pouncer', 'Kitsune Bonesetter'], ['Forest', 'Plains', 'Swamp', 'Mountain', 'Island', 'Aegis Angel'], ['Ornithopter']]);
+  const me = g[0], ww = put(me, 'Weathered Wayfarer'), te = put(me, 'Tectonic Edge'), iw = put(me, 'Isolated Watchtower'), gp = put(me, 'Groundling Pouncer'), kb = put(me, 'Kitsune Bonesetter');
+  act('Weathered Wayfarer, I have 2 lands, they have none', me, ww, false);
+  act('Tectonic Edge, no opponent has four lands', me, te, false);
+  act('Groundling Pouncer, no opponent creature with flying', me, gp, false);
+  for (const n of ['Forest', 'Plains', 'Swamp', 'Mountain']) put(g[1], n);
+  act('Weathered Wayfarer, seat 1 has 4 lands to my 2', me, ww, true);
+  act('Tectonic Edge, seat 1 has four lands (seat 2 none)', me, te, true);
+  act('Isolated Watchtower, seat 1 has two more lands than me', me, iw, true);
+  act('Tectonic Edge seen from seat 2 (its opponent seat 1 has four)', g[2], te, true);
+  act('Tectonic Edge seen from seat 1 (its opponents have 2 and 0)', g[1], te, false);
+  put(g[1], 'Aegis Angel'); act('Groundling Pouncer, seat 1 has Aegis Angel (flying)', me, gp, true);
+  act('Kitsune Bonesetter, hands equal', me, kb, false);
+  for (const h of g.slice(1)) while (h.you.hand.length) h.move(h.you.hand[0], 'graveyard');
+  while (me.you.hand.length < 2 && me.you.library.length) me.move(me.you.library[0], 'hand');
+  act('Kitsune Bonesetter, more cards in hand than each opponent', me, kb, true);
+}
+console.log('P33b activate only on the person\'s seat: Game#activatable offers the ability only when the condition holds');
+{ const { g, put } = pod([['Ornithopter'], ['Tectonic Edge', 'Sol Ring', 'Bloodsoaked Champion'], ['Forest', 'Plains', 'Swamp', 'Mountain']]);
+  const hu = g[1]; hu.isHuman = true;
+  const te = put(hu, 'Tectonic Edge'); put(hu, 'Sol Ring'); const rec = hu.def ? null : te.def.activated.find(r => RA.read(r.a, te.def).t.conds.length);
+  check('person\'s seat: Tectonic Edge not offered (no opponent has four lands)', !hu.activatable(te, rec));
+  for (const n of ['Forest', 'Plains', 'Swamp', 'Mountain']) put(g[2], n);
+  check('person\'s seat: Tectonic Edge offered once seat 2 has four lands', !!hu.activatable(te, rec));
+  check('…and no gap recorded', !gapOf(hu, te).length, gapOf(hu, te));
+}
+console.log('P33b activate only: what you control (colours, colourless, toughness, commander)');
+{ const { g, put } = pod([['Leechridden Swamp', 'Mistveil Plains', 'Moonring Island', 'Skitterskin', 'Baxter Building', "T'Chaka, Venerable King", 'Aegis Angel', 'Gutterbones', 'Hired Claw', 'Sol Ring'], ['Ornithopter']]);
+  const me = g[0], ls = put(me, 'Leechridden Swamp'), mp = put(me, 'Mistveil Plains'), mi = put(me, 'Moonring Island'), sk = put(me, 'Skitterskin'), bb = put(me, 'Baxter Building'), tc = put(me, "T'Chaka, Venerable King", 'graveyard');
+  act('Leechridden Swamp, no black permanents', me, ls, false); act('Mistveil Plains, no white permanents', me, mp, false); act('Moonring Island, no blue permanents', me, mi, false);
+  put(me, 'Gutterbones'); act('Leechridden Swamp, one black permanent (Gutterbones)', me, ls, false);
+  put(me, 'Aegis Angel'); act('Mistveil Plains, one white permanent (Aegis Angel)', me, mp, false); put(me, 'Hired Claw', 'hand');
+  const tcw = put(me, "T'Chaka, Venerable King"); act('Mistveil Plains, two white permanents (with T\'Chaka)', me, mp, (tcw.def.colors || []).includes('W')); me.move(tcw, 'graveyard');
+  act('Skitterskin, no other colourless creature', me, sk, false); put(me, 'Ornithopter'); act('Skitterskin, with Ornithopter', me, sk, true);
+  const ang = me.bf.find(o => o.def.name === 'Aegis Angel'); me.move(ang, 'graveyard');
+  act('Baxter Building, no creature with toughness 4 (Skitterskin, Gutterbones, Ornithopter)', me, bb, me.bf.some(o => me.isCreature(o) && me.chars(o).toughness >= 4)); me.move(ang, 'battlefield'); me.flush();
+  act('Baxter Building, Aegis Angel is 5/5', me, bb, true);
+  act("T'Chaka (in my graveyard), my commander in the command zone", me, tc, false);
+  const cmd = me.you.command[0]; if (cmd) { me.move(cmd, 'battlefield'); me.flush(); act("T'Chaka, my commander (" + cmd.def.name + ') on the battlefield', me, tc, true); }
+}
+console.log('P33b activate only: this turn (four seats; reset next turn)');
+{ const { t, g, put } = pod([['Xerex Strobe-Knight', 'Diamond City', 'Lilypad Village', 'Zhalfirin Decoy', 'Fixer, Techno Terror', 'Cult Conscript', 'Essence Anchor', 'Detective\'s Satchel', 'Falkenrath Pit Fighter', 'Bloodsoaked Champion', 'Brackish Trudge', 'Gilt-Blade Prowler', 'Lagomos, Hand of Hatred', 'Sol Ring', 'Grizzly Bears', 'Ornithopter'], ['Diamond City', 'Grizzly Bears', 'Ornithopter'], ['Ornithopter'], ['Ornithopter']]);
+  const me = g[0];
+  const xs = put(me, 'Xerex Strobe-Knight'), dc = put(me, 'Diamond City'), lv = put(me, 'Lilypad Village'), zd = put(me, 'Zhalfirin Decoy'), fx2 = put(me, 'Fixer, Techno Terror');
+  const cc = put(me, 'Cult Conscript', 'graveyard'), ea = put(me, 'Essence Anchor'), ds = put(me, 'Detective\'s Satchel'), fp = put(me, 'Falkenrath Pit Fighter'), bc = put(me, 'Bloodsoaked Champion', 'graveyard'), bt = put(me, 'Brackish Trudge', 'graveyard'), gb = put(me, 'Gilt-Blade Prowler'), lg = put(me, 'Lagomos, Hand of Hatred');
+  // the battlefield set-up above entered this turn: start a fresh turn for the counts
+  for (const x of g) x.turnKey = 'y2'; t.round = 2; me.you.spellsThisTurn = 0;
+  act('Diamond City, nothing entered this turn', me, dc, false); act('Zhalfirin Decoy, nothing entered', me, zd, false); act('Fixer, no artifact entered', me, fx2, false);
+  put(me, 'Grizzly Bears'); act('Diamond City, one creature entered', me, dc, false); act('Zhalfirin Decoy, a creature entered', me, zd, true);
+  act('Lilypad Village, a Bear (not Bird, Frog, Otter, Rat) entered', me, lv, false);
+  put(me, 'Ornithopter'); act('Diamond City, two creatures entered under my control', me, dc, true); act('Fixer, Ornithopter (an artifact) entered', me, fx2, true);
+  const dc1 = put(g[1], 'Diamond City'); put(g[1], 'Grizzly Bears'); act('Diamond City (seat 1): one creature entered under ITS control', g[1], dc1, false);
+  act('Xerex, no spells this turn', me, xs, false); me.you.spellsThisTurn = 2; act('Xerex, two spells cast this turn', me, xs, true);
+  act('Cult Conscript, no creature died', me, cc, false); me.destroy(me.bf.find(o => o.def.name === 'Grizzly Bears')); me.flush(); act('Cult Conscript, Grizzly Bears (non-Skeleton) died under my control', me, cc, true);
+  act('Essence Anchor, nothing left my graveyard', me, ea, false); me.move(me.you.graveyard.find(o => o.def.name === 'Grizzly Bears'), 'exile'); act('Essence Anchor, a card left my graveyard', me, ea, true);
+  act('Detective\'s Satchel, nothing sacrificed', me, ds, false); me.sacrifice(me.bf.find(o => o.def.name === 'Ornithopter')); act('Detective\'s Satchel, sacrificed Ornithopter (artifact)', me, ds, true);
+  act('Falkenrath Pit Fighter, no opponent lost life', me, fp, false); act('Bloodsoaked Champion, didn\'t attack', me, bc, false); act('Brackish Trudge, gained no life', me, bt, false); act('Gilt-Blade Prowler, discarded nothing', me, gb, false); act('Lagomos, no creatures died... one did', me, lg, false);
+  g[3].you.life -= 2; if (g[3].markLoss) g[3].markLoss(2); else g[3].loseLife && g[3].loseLife(0);
+  me.attackedThisTurn = true; me.gainLife ? me.gainLife(1) : (me.lifeGainTurn = 1);
+  act('Falkenrath Pit Fighter, seat 3 lost life', me, fp, g[3].lostThisTurn() > 0); act('Bloodsoaked Champion, attacked this turn', me, bc, true); act('Brackish Trudge, gained life', me, bt, true);
+  act('Falkenrath Pit Fighter for seat 3 itself (its opponents lost none)', g[3], fp, false);
+  // the next turn: the turn facts reset
+  t.active = g[1]; for (const x of g) x.turnKey = 'y3'; t.round = 3; me.attackedThisTurn = false; me.lifeGainTurn = 0; me.you.spellsThisTurn = 0;
+  if (t.turnId) { const T0 = t.turnId(); check('a new turn id', T0 !== 'y2', T0); }
+  act('Diamond City, next turn', me, dc, false); act('Cult Conscript, next turn', me, cc, false); act('Essence Anchor, next turn', me, ea, false); act('Detective\'s Satchel, next turn', me, ds, false); act('Xerex, next turn', me, xs, false);
+}
+console.log('P33b activate only: counters, zones, life, poison, the source itself');
+{ const { g, put } = pod([["Oracle's Vault", 'Luxa River Shrine', 'Triassic Egg', 'Glory', 'Carrionette', 'Loathsome Troll', 'Greater Gargadon', 'Dreadlight Monstrosity', 'Speaker of the Heavens', 'Ayli, Eternal Pilgrim', 'The Seedcore', 'Chittering Skitterling', 'Sinew Dancer', 'Merfolk Windrobber', 'Kitsa, Otterball Elite', 'Chronatog Totem', "Skyblade's Boon"], ['Ornithopter']]);
+  const me = g[0];
+  for (const [n, k, need] of [["Oracle's Vault", 'brick', 3], ['Luxa River Shrine', 'brick', 3], ['Triassic Egg', 'hatchling', 2]]) { const o = put(me, n); o.counters = o.counters || {}; o.counters[k] = need - 1; act(`${n}, ${need - 1} ${k}`, me, o, false); o.counters[k] = need; act(`${n}, ${need} ${k}`, me, o, true); }
+  for (const n of ['Glory', 'Carrionette', 'Loathsome Troll']) { const o = put(me, n); act(`${n} on the battlefield`, me, o, false); me.move(o, 'graveyard'); act(`${n} in my graveyard`, me, o, true); }
+  { const o = put(me, 'Greater Gargadon', 'hand'); act('Greater Gargadon in hand', me, o, false); me.move(o, 'exile'); o.counters = { time: 10 }; act('Greater Gargadon suspended (exile, time counters)', me, o, true); o.counters = {}; act('Greater Gargadon in exile, no time counter', me, o, false); }
+  { const o = put(me, 'Dreadlight Monstrosity'); const ex0 = me.you.exile.slice(); for (const x of ex0) me.move(x, 'graveyard'); act('Dreadlight Monstrosity, nothing of mine in exile', me, o, false); me.move(me.you.library.find(o => o.def.name === 'Island'), 'exile'); act('Dreadlight Monstrosity, a card of mine in exile', me, o, true); }
+  for (const [n, more] of [['Speaker of the Heavens', 7], ['Ayli, Eternal Pilgrim', 10]]) { const o = put(me, n); me.you.life = 40 + more - 1; act(`${n}, life ${me.you.life}`, me, o, false); me.you.life = 40 + more; act(`${n}, life ${me.you.life}`, me, o, true); }
+  me.you.life = 40;
+  for (const n of ['The Seedcore', 'Chittering Skitterling', 'Sinew Dancer']) { const o = put(me, n); g[1].you.poison = 2; me.livingOpps()[0].poison = 2; act(`${n}, opponent at 2 poison`, me, o, false); g[1].you.poison = 3; me.livingOpps()[0].poison = 3; act(`${n}, opponent at 3 poison`, me, o, true); g[1].you.poison = 0; me.livingOpps()[0].poison = 0; }
+  { const o = put(me, 'Merfolk Windrobber'); act('Merfolk Windrobber, opponent graveyard empty', me, o, false); while (g[1].you.graveyard.length < 3 && g[1].you.library.length) g[1].move(g[1].you.library[0], 'graveyard'); act('Merfolk Windrobber, opponent has ' + g[1].you.graveyard.length + ' in graveyard', me, o, false);
+    for (let i = 0; g[1].you.graveyard.length < 8; i++) g[1].you.graveyard.push(Object.assign({}, g[1].you.graveyard[0], { id: -900 - i })); act('Merfolk Windrobber, opponent has eight in graveyard', me, o, true); }
+  { const o = put(me, 'Kitsa, Otterball Elite'); act('Kitsa at power 1', me, o, false); me.addMod(o, { p: 2, t: 0, until: 'eot' }); act('Kitsa at power 3', me, o, true); }
+  { const o = put(me, 'Chronatog Totem'); act('Chronatog Totem, an artifact (not a creature)', me, o, false); { const an = o.def.abilities.find(a => a.kind === 'activated' && /becomes/i.test(a.text || '')); const r = an && me.activatable(o, { a: an, idx: 'x' }); for (const k of ['U', 'U', 'C']) me.you.pool && me.you.pool.push(k); if (r) { me.activate(o, { a: an, idx: 'x' }, r); for (let i = 0; i < 4; i++) { me.flush(); me.table.settle(); if (me.table.run) me.table.run(); } } } act('Chronatog Totem, animated', me, o, me.isCreature(o)); }
+  { const o = put(me, "Skyblade's Boon", 'hand'); act("Skyblade's Boon in hand", me, o, false); me.move(o, 'graveyard'); act("Skyblade's Boon in my graveyard", me, o, true); }
+}
+console.log('P33b 603.4: Malcator\'s end-step trigger (if three or more artifacts entered under your control this turn)');
+{ const { t, g, put } = pod([['Malcator, Purity Overseer', 'Sol Ring', 'Ornithopter', 'Akal Pakal, First Among Equals', 'Fixer, Techno Terror'], ['Ornithopter', 'Sol Ring'], ['Ornithopter'], ['Ornithopter']]);
+  const me = g[0], ma = put(me, 'Malcator, Purity Overseer'); settle(t);
+  t.round = 50;   // a new turn (Table#turnId): Malcator's own Golem token entered last turn
+  const c = condOf(ma, /three or more artifacts/);
+  side('Malcator, nothing entered this turn', me, c, { src: ma }, false);
+  put(me, 'Sol Ring'); put(me, 'Ornithopter'); put(g[1], 'Ornithopter'); put(g[1], 'Sol Ring'); put(g[2], 'Ornithopter');
+  side('Malcator, two artifacts entered under my control (three under other seats\' control)', me, c, { src: ma }, false);
+  const fx3 = put(me, 'Fixer, Techno Terror', 'hand'); me.move(fx3, 'battlefield'); me.flush();
+  const third = me.bf.filter(o => o.def.types.has('artifact')); const orn = me.bf.find(o => o.def.name === 'Ornithopter'); me.move(orn, 'hand'); me.move(orn, 'battlefield'); me.flush();
+  check('as the trigger would fire: three artifact entries under my control this turn, true', ev(me, c, { src: ma }) === true, me.turnLog('perm').map(x => x.def.name));
+  check('the same words for seat 1 (two artifacts entered under its control): false', ev(g[1], c, { src: ma }) === false);
+  t.round = 51;   // the turn ended before it resolved (a new turn id): rechecked as it resolves, false (603.4)
+  check('rechecked as it resolves on a later turn: false, it does nothing', ev(me, c, { src: ma }) === false);
+  const ap = put(me, 'Akal Pakal, First Among Equals'), ca = condOf(ap, /artifact entered/);
+  t.round = 52;
+  check('Akal Pakal\'s words are read (WORDS 169)', RB.isRead(ca));
+  check('Akal Pakal, no artifact entered this turn: false', ev(me, ca, { src: ap }) === false);
+  me.move(orn, 'hand'); me.move(orn, 'battlefield'); me.flush();
+  check('Akal Pakal, Ornithopter (an artifact) entered: true (a card type, not a creature subtype)', ev(me, ca, { src: ap }) === true);
+  check('Fixer\'s "Activate only if an artifact entered …": the same answer', me.activationCondition(fx3, actRec(fx3).a) === true);
+  t.round = 53; check('…and both false the next turn', ev(me, ca, { src: ap }) === false && me.activationCondition(fx3, actRec(fx3).a) === false);
+}
+console.log('P33b same words, four places: "an opponent controls four or more lands" / "… more lands than you"');
+{ const { g, put } = pod([['Tectonic Edge', 'Avatar of Fury', 'Gift of Estates', 'Stoic Farmer', 'Weathered Wayfarer'], ['Forest', 'Plains', 'Swamp', 'Mountain', 'Island', 'Leechridden Swamp', 'Mistveil Plains', 'Moonring Island']]);
+  const me = g[0], te = put(me, 'Tectonic Edge'), ww = put(me, 'Weathered Wayfarer'), ge = put(me, 'Gift of Estates', 'hand'), sf = put(me, 'Stoic Farmer', 'hand'), av = put(me, 'Avatar of Fury', 'hand');
+  const W = 'an opponent controls four or more lands';
+  const places = { spell: { text: 'If ' + W }, trigger: { text: 'if ' + W }, activate: { text: 'Activate only if ' + W }, cost: { text: 'If ' + W } };
+  const M = 'an opponent controls more lands than you', more = { spell: condOf(ge, /more lands/), trigger: condOf(sf, /more lands/), activate: { text: 'Activate only if ' + M } };
+  for (const want of [false, true]) {
+    if (want) for (const n of ['Forest', 'Plains', 'Swamp', 'Mountain']) put(g[1], n);
+    const vs = [ev(me, places.spell, { src: ge }), ev(me, places.trigger, { src: sf, evt: { obj: sf } }), ev(me, places.activate, { src: te }), ev(me, places.cost, { src: av })];
+    check(`"${W}": spell, trigger, activate, cost all ${want}`, vs.every(v => v === want), vs);
+    const ms = [ev(me, more.spell, { src: ge }), ev(me, more.trigger, { src: sf, evt: { obj: sf } }), ev(me, more.activate, { src: ww })];
+    check(`"${M}" (Gift of Estates, Stoic Farmer, Weathered Wayfarer): all ${want}`, ms.every(v => v === want), ms);
+    act('Tectonic Edge (real ability)', me, te, want);
+  }
+  const ca = condsOf(av).find(c => /seven or more lands/i.test(c.text));
+  check('Avatar of Fury: its cost reduction condition is read', !!ca && RB.isRead(ca) && RB.read(ca).k === 'opp_control', ca && RB.read(ca));
+  check('Avatar of Fury: seat 1 has 4 lands: not seven', ev(me, ca, { src: av }) === false);
+  for (const n of ['Island', 'Leechridden Swamp', 'Mistveil Plains']) put(g[1], n);
+  check('Avatar of Fury: seat 1 has ' + g[1].bf.filter(o => o.def.isLand).length + ' lands (seven or more): true', ev(me, ca, { src: av }) === true && g[1].bf.filter(o => o.def.isLand).length >= 7);
+  const c0 = me.spellCost ? JSON.stringify(me.spellCost(av)) : null; check('Avatar of Fury: its cost is computed with the condition true', c0 != null, c0);
+}
+console.log('P33b durations: "for as long as you control this creature / Saga" and "for as long as this … remains tapped"');
+{ const { t, g, put } = pod([['Aegis Angel', 'Dungeon Geists', 'Endoskeleton', 'Mana Leech', 'Kill Switch', 'Quicksmith Rebel', 'Sol Ring', 'Ornithopter', 'Time of Ice'], ['Grizzly Bears', 'Llanowar Elves', 'Forest', 'Sol Ring']]);
+  const me = g[0], op = g[1], bears = put(op, 'Grizzly Bears'), orn = put(me, 'Ornithopter');
+  for (const n of ['Aegis Angel', 'Dungeon Geists', 'Endoskeleton', 'Mana Leech', 'Kill Switch', 'Time of Ice']) {
+    const o = put(me, n, 'hand'); const es = []; const walk = l => { for (const e of l || []) { if (!e) continue; if (e.condition && /for as long as/i.test(e.condition.text)) es.push(e); walk(e.sub); } };
+    for (const a of o.def.abilities) walk(a.effects);
+    check(`${n}: its duration is owned by its effect (rdDur ${es.map(e => e.rdDur).join(',')})`, es.length > 0 && es.every(e => e.rdDur && e.rdCond));
+  }
+  // Aegis Angel: indestructible for as long as you control it
+  aim(me, orn); const aa = put(me, 'Aegis Angel'); settle(t);
+  check('Aegis Angel enters: Ornithopter has indestructible', me.hasKw(orn, 'indestructible'));
+  me.destroy(aa); me.flush(); settle(t); me.sba && me.sba();
+  check('Aegis Angel leaves: Ornithopter loses indestructible', !me.hasKw(orn, 'indestructible'));
+  // Dungeon Geists: the tapped creature doesn't untap while you control Geists
+  aim(me, bears); const dg = put(me, 'Dungeon Geists'); settle(t);
+  check('Dungeon Geists: Grizzly Bears tapped', !!bears.tapped);
+  const held = op._untapLocks(); check('…and held in its controller\'s untap step while I control Geists', held(bears));
+  me.destroy(dg); me.flush(); settle(t);
+  check('Geists gone: Grizzly Bears untaps normally again', !op._untapLocks()(bears));
+  // Endoskeleton: +0/+3 for as long as it remains tapped
+  put(me, 'Sol Ring'); const en = put(me, 'Endoskeleton'), t0 = me.chars(orn).toughness; aim(me, orn);
+  const r = me.activatable(en, en.def.activated[0]); if (r) { me.activate(en, en.def.activated[0], r); settle(t); }
+  check('Endoskeleton activated: Ornithopter +0/+3 while it is tapped', me.chars(orn).toughness === t0 + 3, [t0, me.chars(orn).toughness, !!r]);
+  en.tapped = false; me.dirty(); for (const h of g) { h.controlEnds(); h.flush && h.flush(); }
+  check('Endoskeleton untapped: the +0/+3 ends', me.chars(orn).toughness === t0, me.chars(orn).toughness);
+  // Mana Leech: target land doesn't untap for as long as Mana Leech remains tapped
+  const fo = put(op, 'Forest'), ml = put(me, 'Mana Leech'); aim(me, fo);
+  const r2 = me.activatable(ml, ml.def.activated[0]); if (r2) { me.activate(ml, ml.def.activated[0], r2); settle(t); }
+  check('Mana Leech: Forest tapped and held while Mana Leech stays tapped', !!fo.tapped && op._untapLocks()(fo), [!!fo.tapped, !!r2]);
+  ml.tapped = false; check('Mana Leech untaps: Forest no longer held', !op._untapLocks()(fo));
+  // Quicksmith Rebel (grant_ability) is not one of DUR_OPS: its duration stays unread (TAILS: grant_ability's hosts are creatures only)
+  { const qe = []; for (const a of put(me, 'Quicksmith Rebel', 'hand').def.abilities) for (const e of a.effects || []) if (e.condition && /for as long as/i.test(e.condition.text)) qe.push(e);
+    check('Quicksmith Rebel: its duration stays unread (no rdDur, the condition reads null)', qe.length && qe.every(e => !e.rdDur && F.condition(me, e.condition, { src: me.bf[0] }) === null)); }
+  // 611.2b: the duration ended before the effect began: the effect does nothing
+  const ki = put(me, 'Kill Switch'), so2 = put(op, 'Sol Ring'); const r3 = me.activatable(ki, ki.def.activated[0]);
+  if (r3) { me.activate(ki, ki.def.activated[0], r3); ki.tapped = false; settle(t); }
+  check('Kill Switch untapped before its ability resolved: the other artifacts are not held (611.2b)', !op._untapLocks()(so2), [!!r3, !!so2.tapped]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -188,8 +188,8 @@
     "test": "scripts/sim-part-branch-test.js",
     "reader": "engine2/sim/read/branch.js",
     "verified": "2026-12-09",
-    "unread_wordings": 467,
-    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked rd.unread, which the card lock turns into the part words:branch on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+    "unread_wordings": 462,
+    "unread_note": "P33b (11 Dec): 462 branch conditions / 372 wordings unread (tools/p33b/left.js); the words:condition-only cards 229 -> 138 (Activate only if, durations of pump / grant_keyword / restriction, new turn memory). Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked rd.unread, which the card lock turns into the part words:branch on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "damage": {
     "test": "scripts/sim-part-damage-test.js",
@@ -326,7 +326,7 @@
     "test": "scripts/sim-part-play_from_zone-test.js",
     "reader": "engine2/sim/read/play_from_zone.js",
     "verified": "2026-12-09",
-    "unread_wordings": 365,
+    "unread_wordings": 343,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:play_from_zone on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
  "change_type": {"variations":["land becomes N/N until end of turn","land becomes N/N for good","land becomes N/N for as long as","artifact becomes N/N for as long as","type for as long as a counter","artifact becomes a creature until your next turn","artifact becomes N/N until end of turn","artifact becomes N/N for good","vehicle becomes a creature until end of turn","vehicle becomes a creature for good","in addition to its other types","replacing its other types","is every creature type","loses all creature types","loses all abilities with a type change","loses all abilities with a type change (an artifact)","colour change","colour change (tail: two things said of one group)","becomes colourless","timestamps between two setters","dependency of one type change on another (613.8)","a land that becomes a creature is summoning sick","the person chooses the target","a copy copies its own values, not the change (707.2)","is not a creature while a condition holds (devotion, 700.5)","is not a creature while a condition holds (cards in your graveyard)","tail: the chosen type"],"cards_in_table":57,"test":"scripts/sim-part-p23-test.js","fixture":"scripts/fixtures/parts/change_type.json","reader":"engine2/sim/read/change_type.js","verified":"2026-12-10","unread_wordings":209,"unread_note":"Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:change_type on that card (never verified). The unread tail is parked under TAILS in QUEUE.md (P23). 209 of 659 effects on 202 cards: a chosen type or colour (Roaming Throne, Arcane Adaptation, Painter's Servant), changes written into an activated ability or keyword action the data holds only as a cost (crew, Licids, Mistform, earthbend, Class levels), a quoted ability given with the change, a condition said with the change (threshold, \"if it isn't\"), cards that are not on the battlefield beyond the \"same is true\" form (Mycosynth Lattice, Leyline of Transformation), text and name changes (Glamerdye, Spy Kit), \"becomes an Aura\", two things said of one group (Dralnu's Crusade), and Grist and Kaito."},

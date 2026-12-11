@@ -4282,7 +4282,8 @@ const OPS = {
       case 'exiled_with': {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
-        const pool = g.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(g, ff, o, ctx.src));
+        // P15c: cards exiled with it from another player's graveyard (King Narfi's Betrayal) are cast through a stand-in here
+        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
         const grp = {};
         for (const o of pool) grant(g, o, rd, ctx, rd.oneOf ? grp : null);
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
@@ -4306,7 +4307,8 @@ const OPS = {
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
-        for (const o of mine) grant(g, o, rd, ctx);
+        const grp = rd.oneOf ? {} : null;
+        for (const o of mine) grant(g, o, rd, ctx, grp);
         g.note(`    may ${rd.verb} ${mine.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
         return true;
       }
@@ -5255,7 +5257,7 @@ function restrictOnce(g, e, ctx, rd) {
       const f = e.target && e.target.object;
       const hit = !f || (f.or_self && !f.types) ? (ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []) : restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing) return false;
-      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src }; else o.frozen = true; (o.home || g).dirty(); }
+      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
       if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : ' during the next untap step'}`);
       return hit.length > 0;
     }
@@ -5335,7 +5337,10 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // "it" / "that creature": the permanent the ability is about.
   if (sj.anaphor) {
-    const it = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
+    // (P33b: the one object the ability targeted comes before the trigger's event object: "When this creature enters, tap target
+    // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
+    const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
+    const it = [].concat(ctx.last || [], pk.length === 1 ? pk : [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
     if (it.length) return it.slice(0, 1);
   }
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
@@ -7090,6 +7095,7 @@ function grant(g, o, rd, ctx, grp) {
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
+  o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
   o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
 }
 /** Cast spells now, during resolution (608.2g), without paying their mana costs: the best first, as many as allowed. */
@@ -9008,6 +9014,15 @@ function graveyardReady(g, list, ctx, min) {
 }
 
 // P45: a pick of a kind from the looked-at cards filed as draw / bounce (read/reveal.js destinations: e.rdLook).
+// P33b: an effect whose duration the data filed as its condition (read/branch.js durations: e.rdDur): it does nothing if the
+// duration has already ended (611.2b), and what it makes lasts while the duration holds (Game#addMod / untap locks / gained
+// abilities carry the "while"; Game#controlEnds ends them).
+for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) {
+  if (!e.rdDur || ctx.announcing) return f0.call(this, g, e, ctx);
+  const w = F.whileFn(g, e.rdDur, ctx.src); if (!w()) return false;
+  const T = g.table || g, was = T._curWhile; T._curWhile = w;
+  try { return f0.call(this, g, e, ctx); } finally { T._curWhile = was; }
+}; }
 for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) { if (e.rdLook && !ctx.announcing) return pickLooked(g, e, e.rdLook, ctx); return f0.call(this, g, e, ctx); }; }
 
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.

@@ -41,6 +41,7 @@
 //   discarded    the card just discarded (ctx.discarded) is a <type> card (neg: a non<type> card); type null: any card
 //   card_type    the card this ability just handled is (neg: is not) a <type> card: type
 //   pt           its / this creature's / that creature's power or toughness: who (its | this | that), stat, cmp, n
+//   inner        "Activate only if <condition>": the condition's own words (text), read and evaluated as that condition (P33b)
 //   text         not one of the above: still read by the older text path in filter.js condition (NOT this part's fields)
 // and on every rd: instead (the condition's own words say "instead").
 // The flow words of an effect (insteadOf: its words or its lone sub's say "instead") are read here too.
@@ -196,6 +197,12 @@ const READ = [
   [/^(if|unless|as long as) a nonland permanent left the battlefield this turn or a spell was warped this turn$/, m => ({ k: 'turn', what: 'void', neg: m[1] === 'unless' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
+  // P33b: exact wordings an older catch-all (WORDS 108, "if a …") would otherwise hold: "if a Bird, Frog, Otter, or Rat entered
+  // the battlefield under your control this turn" (Lilypad Village), "if a non-Skeleton creature died under your control this
+  // turn" (Cult Conscript), "if a card left your graveyard this turn" (Essence Anchor)
+  [/^(?:activate only )?if an? ([a-z]+(?:, [a-z]+)*,? or [a-z]+) entered the battlefield under your control this turn$/, (m, t, raw) => entered(1, m[1], raw)],
+  [/^(?:activate only )?if an? non-?([a-z]+) creature died under your control this turn$/, m => ({ k: 'turn', what: 'died_yours_non', sub: m[1] })],
+  [/^(?:activate only )?if (?:a card|(\w+) or more cards) left your graveyard this turn$/, m => (m[1] && num(m[1]) == null ? null : { k: 'turn', what: 'left_gy', n: m[1] ? num(m[1]) : 1 })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],
 ];
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
@@ -294,7 +301,41 @@ const READ_TAIL = [
   [/^if another creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
   [/^if you'?ve cast another instant or sorcery spell this turn$/, () => ({ k: 'turn', what: 'inst_sorc', n: 1, other: true })],
   [/^you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
+  // P33b: the wordings of "Activate only if …" (read as the inner condition, k 'inner') and their twins elsewhere.
+  // "if you've cast three or more instant and/or sorcery spells this turn" (Urabrask), "two or more spells" (Xerex Strobe-Knight)
+  [/^if you'?ve cast (\w+) or more instant and\/or sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
+  [/^if you'?ve sacrificed an? ([a-z]+) this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],   // Detective's Satchel
+  [/^if you'?ve cast (\w+) or more spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'spells', n: num(m[1]) })],
+  // what entered under your control this turn (Game#move turnLog('perm')): "if two or more creatures entered the battlefield under
+  // your control this turn" (Diamond City), "if a Bird, Frog, Otter, or Rat entered …" (Lilypad Village), "if you had a creature
+  // enter …" (Zhalfirin Decoy), "if you had an Angel or Berserker enter …" (Cleaving Reaper), "if an artifact entered …" (Fixer)
+  [/^if (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) entered the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
+  [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
+  // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
+  // Pouncer): some opponent's permanents, counted as "you control …" is for yours
+  [/^if an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],
+  // the source named by its own name, as the activated reader lower-cases it: "if kitsa's power is 3 or greater", "if gerrard
+  // capashen is attacking": the ability's own permanent (filter.js checks the name is the source's)
+  [/^if ([a-z][a-z' ,-]*?)'s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt_named', name: m[1], stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
+  [/^if ([a-z][a-z' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
+  // "if this creature is attacking or blocking" (Sawback Manticore), "if this creature is blocked" (Cinder Crawler)
+  [/^if this creature is attacking or blocking$/, () => ({ k: 'state', who: 'self', what: 'in_combat' })],
+  [/^if this creature is blocked$/, () => ({ k: 'state', who: 'self', what: 'blocked' })],
+  // "if this card is suspended" (Greater Gargadon, 702.62b), "if you own a card in exile" (Dreadlight Monstrosity)
+  [/^if this card is suspended$/, () => ({ k: 'self_suspended' })],
+  [/^if you own a card in exile$/, () => ({ k: 'own_exile' })],
+  // "if you have more cards in hand than each opponent" (Kitsune Bonesetter)
+  [/^if you have (more|fewer) (cards in hand|life) than each opponent$/, m => ({ k: 'versus', who: 'you', stat: STAT[m[2]], less: m[1] === 'fewer', each: true })],
+  // "if ~ is on the battlefield or in your graveyard" (Skyblade's Boon): the ability's own card, where it is now
+  [/^if ([a-z][a-z' ,-]*?) is on the battlefield or in your graveyard$/, m => ({ k: 'self_zone', name: m[1], zones: ['battlefield', 'graveyard'] })],
 ];
+// "a Bird, Frog, Otter, or Rat" / "creature" / "Angel or Berserker" -> { k: 'turn', what: 'entered', n, kinds } (null: a word not read)
+function entered(n, phrase, raw) {
+  if (n == null) return null;
+  const kinds = phrase.split(/,? or |, /).map(w => w.trim()).filter(Boolean);
+  for (const w of kinds) if (!(KNOWN.has(w) || (/^[a-z]+$/.test(w) && nameWord(w, raw)) || /^[a-z]+$/.test(w) && raw === lc(raw))) return null;
+  return { k: 'turn', what: 'entered', n, kinds };
+}
 const STAT = { 'cards in hand': 'hand', creatures: 'creatures', lands: 'lands', life: 'life' };
 // The words of "it's a(n) …": colours, supertypes, card types, "non…", and subtypes (capitalised in the printed words).
 const KNOWN = new Set(['white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
@@ -586,6 +627,12 @@ function readText(text) {
     const lt = legacyNorm(text), raw = String(text == null ? '' : text);
     if (!WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw)))
       for (const [re, mk] of READ_TAIL) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
+    // P33b: "Activate only if <condition>" (602.5b): the condition's own words, read as they are read anywhere else, when no
+    // pattern above (and no WORDS / FLOW pattern but the generic "activate only" one, FLOW 31) knows the whole sentence
+    if (!rd && /^activate only (?:if|as long as) /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim], i) => i !== 31 && re.test(trim ? raw.trim() : raw))) {
+      const it = String(text).trim().replace(/^activate only /i, ''), inner = readText(it);
+      if (inner.k !== 'text' || words({ text: it }).some(Boolean)) rd = { k: 'inner', text: it };
+    }
   }
   rd = rd || { k: 'text' };
   rd.instead = /\binstead\b/.test(t);
@@ -631,6 +678,25 @@ function thoseTargets(e, prev) {
   const all = prev && !prev.target && /^creatures you control\b/i.test(String(prev.text || '').trim());
   for (const x of e.sub) if (x && !x.text && !x.target && /^(?:put_counter|grant_keyword|pump|untap|tap)$/.test(x.op)) x.target = all ? { who: 'you', object: { types: ['creature'], all: true } } : { who: 'you', object: { text: kind } };
 }
+// P33b: a duration the data filed as an effect's condition (611.2b): "for as long as you control this creature / this Saga /
+// ~", "for as long as this artifact remains tapped", "for as long as this Equipment remains on the battlefield". Not a
+// true/false: the effect of pump / grant_keyword / restriction lasts while it holds (filter.js whileFn, effects.js DUR_OPS,
+// Game#controlEnds, Game#_untapLocks). On any other op it stays unread (grant_ability: its hosts are creatures only, a TAIL).
+const DUR_RE = [
+  [/^for as long as you control (?:this (?:creature|artifact|enchantment|permanent|saga|land|equipment|vehicle)|~|[a-z][a-z' ,-]*)$/, 'control_src'],
+  [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land)|~|[a-z][a-z' ,-]*?) remains tapped$/, 'src_tapped'],
+  [/^for as long as (?:this (?:creature|artifact|enchantment|permanent|land|equipment)|~|[a-z][a-z' ,-]*?) remains on the battlefield$/, 'src_bf'],
+];
+const durOf = cond => { const t = norm(cond && cond.text); for (const [re, k] of DUR_RE) if (re.test(t)) return k; return null; };
+const DUR_OPS = new Set(['pump', 'grant_keyword', 'restriction']);
+/** Mark each duration condition on a DUR_OPS effect: e.rdDur (the kind), e.rdCond (the op owns its condition). */
+function durations(def) {
+  const walk = effs => { for (const e of effs || []) { if (!e || typeof e !== 'object') continue;
+    if (e.condition && DUR_OPS.has(e.op) && e.duration === 'while_condition') { const k = durOf(e.condition); if (k) { try { Object.defineProperty(e, 'rdDur', { value: k, enumerable: false, configurable: true, writable: true }); Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(Array.isArray(o) ? o : [o]);
+    for (const k of ['sub', 'subs', 'then', 'else']) if (Array.isArray(e[k])) walk(e[k]); } };
+  for (const a of (def && def.abilities) || []) if (a) walk(a.effects);
+}
 /** Read every condition on the card once (trigger conditions, effect conditions, nested branches and modes). */
 function parse(def) {
   const walk = effs => {
@@ -657,4 +723,4 @@ function parse(def) {
   }
 }
 
-module.exports = { read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
