@@ -381,6 +381,34 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     putIn(g, 'Thalia, Guardian of Thraben'); g.flush(); g.dirty();
     check('Thalia taxes her own controller too (noncreature spells cost {1} more)', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '3U');
   }
+  console.log('increases on one player\'s turn or from some zones: Defense Grid, Paladin Class, Aven Interrupter');
+  {
+    const { t, g, op, putIn, lands } = pod(['Divination', 'Hill Giant', 'Defense Grid'], ['Divination', 'Paladin Class']);
+    lands(g, 'Island', 8); lands(g, 'Mountain', 2); lands(op, 'Island', 8);
+    putIn(g, 'Defense Grid'); g.flush(); g.dirty(); op.dirty();
+    check('Defense Grid: on its controller\'s own turn, Divination costs {2}{U}', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '2U', cost(g.castable(named(g, 'Divination'), 'hand')));
+    check('Defense Grid: the opponent casting on another player\'s turn pays {3} more ({5}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '5U', cost(op.castable(named(op, 'Divination'), 'hand')));
+    t.active = op; g.dirty(); op.dirty();
+    check('Defense Grid: on the opponent\'s own turn, no tax for them ({2}{U})', cost(op.castable(named(op, 'Divination'), 'hand')) === '2U', cost(op.castable(named(op, 'Divination'), 'hand')));
+    check('Defense Grid: and its own controller, off turn, pays {3} more (Hill Giant {6}{R}) — every player, its controller too', cost(g.castable(putIn(g, 'Hill Giant', 'hand'), 'hand')) === '6R', cost(g.castable(named(g, 'Hill Giant'), 'hand')));
+  }
+  {
+    const { t, g, op, putIn, lands } = pod(['Divination', 'Paladin Class'], ['Divination']);
+    lands(g, 'Island', 6); lands(op, 'Island', 6);
+    putIn(g, 'Paladin Class'); g.flush(); g.dirty(); op.dirty();
+    check('Paladin Class: an opponent\'s spell during its controller\'s turn costs {1} more ({3}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '3U', cost(op.castable(named(op, 'Divination'), 'hand')));
+    check('Paladin Class: its controller\'s own spells are not taxed ({2}{U})', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '2U', cost(g.castable(named(g, 'Divination'), 'hand')));
+    t.active = op; g.dirty(); op.dirty();
+    check('Paladin Class: on the opponent\'s own turn, no tax ({2}{U})', cost(op.castable(named(op, 'Divination'), 'hand')) === '2U', cost(op.castable(named(op, 'Divination'), 'hand')));
+  }
+  {
+    const { g, op, putIn, lands } = pod(['Aven Interrupter'], ['Think Twice', 'Divination']);
+    lands(g, 'Island', 4); lands(op, 'Island', 8);
+    putIn(g, 'Aven Interrupter'); g.flush(); g.dirty(); op.dirty();
+    const tt = putIn(op, 'Think Twice', 'graveyard');
+    check('Aven Interrupter: Think Twice flashed back from a graveyard costs {2} more ({4}{U})', cost(op.castable(tt, 'flashback')) === '4U', cost(op.castable(tt, 'flashback')));
+    check('Aven Interrupter: a spell from the hand is not taxed (Divination {2}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '2U', cost(op.castable(named(op, 'Divination'), 'hand')));
+  }
 
   console.log('a cost the game names (sneak / prepared): taxes and reductions still apply');
   {
