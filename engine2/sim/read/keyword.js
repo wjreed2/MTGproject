@@ -752,13 +752,16 @@ for (const name of FACE_KW) {
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
       return { unread: l };
     }
-    if (def.kwStub && /^(?:\{[^}x]+\})+$/i.test(String(def.keywords.get(name) || ''))) return { param: null, cost: String(def.keywords.get(name)).toUpperCase(), kind: name, n: 1 };
+    // no printed line names it (a granted stub, or a card built from data only): the data's plain-mana parameter
+    if (/^(?:\{[^}x]+\})+$/i.test(String(def.keywords.get(name) || ''))) return { param: null, cost: String(def.keywords.get(name)).toUpperCase(), kind: name, n: 1 };
     return { unread: lines.find(l => l.toLowerCase().startsWith(name)) || '(no printed line)' };
   };
 }
+// a card with no printed text at all (a card built from data only: the engine's own test cards) is read from its keyword data
+const bare = def => !String((def.faceText || '') + (def.text || '')).trim();
 DONE.push('daybound', 'nightbound');
-SPECIAL.daybound = plain('daybound');
-SPECIAL.nightbound = plain('nightbound');
+SPECIAL.daybound = (def, lines) => (bare(def) ? { param: null, n: 1 } : plain('daybound')(def, lines));
+SPECIAL.nightbound = (def, lines) => (bare(def) ? { param: null, n: 1 } : plain('nightbound')(def, lines));
 DONE.push('transform');
 SPECIAL.transform = (def) => {
   const b = def.backDef;
