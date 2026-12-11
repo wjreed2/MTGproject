@@ -171,6 +171,12 @@ console.log('reading check');
   const cor = t => L.partsOf({ name: 'Test Apostle', keywords: new Map([['corrupted', null]]), text: t, abilities: [] });
   check('a read corrupted line is keyword:corrupted only', !cor('Corrupted \u2014 This creature has double strike as long as an opponent has three or more poison counters.').has('words:keyword:corrupted'));
   check('an unread corrupted line is words:keyword:corrupted', cor('Corrupted \u2014 This creature has double strike as long as they remain exiled.').has('words:keyword:corrupted'));
+  // P53c: void / descend (conditions), converge (the colours-spent amount), strive (its cost and a target op that counts it)
+  const vo = t => L.partsOf({ name: 'Test Acolyte', keywords: new Map([['void', null]]), text: t, abilities: [] });
+  check('a read void line is keyword:void only', !vo('Void \u2014 At the beginning of your end step, if a nonland permanent left the battlefield this turn or a spell was warped this turn, draw a card.').has('words:keyword:void'));
+  check('an unread descend line is words:keyword:descend', L.partsOf({ name: 'Test Wail', keywords: new Map([['descend', null]]), text: 'Descend 8 \u2014 Choose one. If there are eight or more permanent cards in your graveyard as you cast this spell, choose one or more instead.', abilities: [] }).has('words:keyword:descend'));
+  check('a converge line with another count is words:keyword:converge', L.partsOf({ name: 'Test Archaic', keywords: new Map([['converge', null]]), text: 'Converge \u2014 When this creature enters, exile target nonland permanent an opponent controls with mana value less than or equal to the number of colors of mana spent to cast this creature.', abilities: [] }).has('words:keyword:converge'));
+  check('a strive line with no target op is words:keyword:strive', L.partsOf({ name: 'Test Strive', keywords: new Map([['strive', '{1}{G}']]), text: 'Strive \u2014 This spell costs {1}{G} more to cast for each target beyond the first.', abilities: [] }).has('words:keyword:strive'));
   check('an enrage line with no trigger is words:keyword:enrage', L.partsOf({ name: 'Test Raptor', keywords: new Map([['enrage', null]]), text: 'Enrage \u2014 Whenever this creature is dealt damage, draw a card.', abilities: [] }).has('words:keyword:enrage'));
   check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
 }
