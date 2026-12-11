@@ -856,6 +856,14 @@ function keywordTriggers(def) {
       g.addMod(s, { p: n, t: n, until: 'eot' }); g.note(`    melee: ${s.def.name} gets +${n}/+${n}`);
     });
   }
+  // Prowess (702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn." A trigger on the
+  // stack, once per noncreature spell cast (not a copy, 707.10); each instance triggers (702.108b; a granted one: Game#kwTrigRecs).
+  if (kw.has('prowess')) {
+    add('cast_spell', null, 'Prowess', (g, ctx) => !!(ctx && ctx.evt && ctx.evt.obj && !ctx.evt.obj.def.isCreature && !ctx.evt.copy), (g, ctx) => {
+      const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+      g.addMod(s, { p: 1, t: 1, until: 'eot' }); g.note(`    prowess: ${s.def.name} gets +1/+1`);
+    });
+  }
   // Frenzy N (702.68a): "Whenever this creature attacks and isn't blocked, it gets +N/+0 until end of turn." Each instance
   // triggers (a granted one too: Frenzy Sliver, Game#kwTrigRecs with its N).
   if (kw.has('frenzy')) {

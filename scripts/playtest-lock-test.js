@@ -214,6 +214,19 @@ console.log('reading check');
   check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
 }
 {
+  console.log('P52: protection / landwalk wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const pOdd = { name: 'Test Dihada', keywords: new Map([['protection', 'from permanents with corruption counters on them']]), text: 'Protection from permanents with corruption counters on them', abilities: [] };
+  const pPlain = { name: 'Test Knight', keywords: new Map([['protection', 'from white']]), text: 'First strike, protection from white', abilities: [] };
+  check('an unknown protection quality is words:keyword:protection; "protection from white" is not', L.partsOf(pOdd).has('words:keyword:protection') && !L.partsOf(pPlain).has('words:keyword:protection') && L.partsOf(pPlain).has('keyword:protection'), [[...L.partsOf(pOdd)], [...L.partsOf(pPlain)]]);
+  check('so only the plain one is verified', L.cleanState(pOdd, new Set(['keyword:protection']), new Set(), true) === 'ran' && L.cleanState(pPlain, new Set(['keyword:protection', 'keyword:first strike']), new Set(), true) === 'verified');
+  const wOdd = { name: 'Test Walker', keywords: new Map([['landwalk', null]]), text: 'Planeswalk', abilities: [] };
+  const wPlain = { name: 'Test Wraith', keywords: new Map([['landwalk', 'Swamp'], ['swampwalk', null]]), text: 'Swampwalk', abilities: [] };
+  check('a landwalk the reader does not know is words:keyword:landwalk; swampwalk is not', L.partsOf(wOdd).has('words:keyword:landwalk') && !L.partsOf(wPlain).has('words:keyword:landwalk'), [[...L.partsOf(wOdd)], [...L.partsOf(wPlain)]]);
+  const rOdd = { name: 'Test Nim', keywords: new Map([['regenerate', null]]), text: '{B}: Regenerate this creature.', abilities: [], activated: [{ a: { kind: 'activated', text: '{B}: Regenerate this creature.', effects: [{ op: 'grant_ability', text: '{B}: Regenerate this creature.' }] } }] };
+  check('a regeneration ability with no regenerate effect read is words:keyword:regenerate', L.partsOf(rOdd).has('words:keyword:regenerate'), [...L.partsOf(rOdd)]);
+}
+{
   console.log('P53: an ability word whose lines read/ability_word.js leaves unread gives words:keyword:<word>; saga chapters and the catch-all event have head readers');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Mongoose', keywords: new Map([['threshold', null]]), text: 'Threshold \u2014 This creature gets +2/+2 as long as the moon is full.', abilities: [] };

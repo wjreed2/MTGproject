@@ -19,7 +19,8 @@ function mulberry32(seed) {
 function partnersWith(a, b) {
   const RK = require('./read/keyword'), ra = RK.kw(a, 'partner with'), rb = RK.kw(b, 'partner with');
   const nm = d => d.frontName || d.name;
-  return !!(ra && rb && ra.name === nm(b) && rb.name === nm(a));
+  if (ra && rb && ra.name === nm(b) && rb.name === nm(a)) return true;
+  return RK.partnersPlain(a, b);   // P52: both "Partner", or the same "Partner—[text]" (702.124c, 702.124i)
 }
 /** Build a runnable deck from a sim fixture ({ commander, cards: [{ name, qty, row, ir, commander? }] }). */
 function loadDeck(fixture) {
@@ -30,7 +31,7 @@ function loadDeck(fixture) {
     const def = buildDef(entry);
     unique.push(def);
     if (entry.commander || entry.name === fixture.commander || (fixture.commander2 && entry.name === fixture.commander2)) {
-      // Two commanders (903.3c): a "partner with" pair (702.124j) — each names the other (read/keyword.js rd.name).
+      // Two commanders (903.3c): a "partner with" pair (702.124j) — each names the other (read/keyword.js rd.name) — or two partners (P52).
       if (commander && !commander2 && partnersWith(commander, def)) { commander2 = def; continue; }
       if (!commander) { commander = def; continue; }
     }
