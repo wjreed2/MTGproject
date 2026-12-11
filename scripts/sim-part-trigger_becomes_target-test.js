@@ -53,7 +53,7 @@ console.log('reader: every becomes-target trigger of the fixture cards is read (
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (r.a.trigger.event === 'becomes_target' && !r.keyword) { const rd = TB.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Patrolling Peacemaker ("an opponent commits a crime") is unread', un.join() === 'Patrolling Peacemaker', un);
+  check('none unread (P31e: the crime heads, Patrolling Peacemaker too, are commits_crime triggers now)', un.length === 0, un);
 }
 console.log('reader: wordings');
 {

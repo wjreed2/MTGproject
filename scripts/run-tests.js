@@ -129,6 +129,7 @@ const TESTS = [
   "sim-part-keyword-p40b-test.js",
   "sim-part-keyword-p52-test.js",
   "sim-part-keyword-p38b-test.js",
+  "sim-part-keyword-p50-test.js",
   "sim-part-copy_spell-whose-test.js",
   "sim-part-free-condition-ai-test.js",
   "sim-playtest-rh-test.js",
@@ -220,6 +221,12 @@ const TESTS = [
   "sim-part-trigger_tap-test.js",
   "sim-part-trigger_life-test.js",
   "sim-part-trigger_discard-test.js",
+  "sim-part-trigger_counter_placed-test.js",   // P31e
+  "sim-part-trigger_leaves_graveyard-test.js",   // P31e
+  "sim-part-trigger_becomes_monstrous-test.js",   // P31e
+  "sim-part-trigger_plotted-test.js",   // P31e
+  "sim-part-trigger_searches_library-test.js",   // P31e
+  "sim-part-trigger_commits_crime-test.js",   // P31e
   "sim-part-trigger_main_phase-test.js",   // P31e
   "sim-part-trigger_leave-test.js",
   "sim-part-trigger_attack-test.js",

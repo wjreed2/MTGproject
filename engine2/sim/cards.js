@@ -416,7 +416,7 @@ function castOptions(def, entry) {
   for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     // offspring / squad (P40): the cost words are read/keyword.js's
-    const rk = (kw === 'offspring' || kw === 'squad') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;
+    const rk = (kw === 'offspring' || kw === 'squad' || kw === 'buyback') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;   // P50: buyback's too
     const t = rk !== undefined ? (rk && rk.cost) : kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
@@ -444,6 +444,7 @@ function castOptions(def, entry) {
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
+  require('./read/keyword').cyclingRecords(def);   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/activated').parse(def);     // P11: every activated ability's cost and timing, read once (a.rd)
   require('./gift').parse(def);               // gift (702.174)
   require('./read/add_mana').parse(def);      // which colours each "Add …" makes, read once (any colour is not the commander's identity)
@@ -509,6 +510,7 @@ function castOptions(def, entry) {
   }
   spliceCipherCasualty(def, entry);
   plotOptions(def);
+  require('./read/trigger_commits_crime').parse(def);   // P31e: crime heads filed under other events become commits_crime
   require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
   require('./read/explore').parse(def);       // P26e: who explores, how many times (e.rd; def.exploreUnread)
   require('./read/choose').parse(def);        // P48: what each choice is (e.rd; def.rdChoose: the choices made as it enters)
