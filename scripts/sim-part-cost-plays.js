@@ -500,4 +500,14 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     if (i) g.cast(hg, i);
     check('…and the cut is used up by that spell', !(g.turnCuts || []).length, g.turnCuts);
   }
+  // ── "Equip costs you pay cost {1} less." (Auriok Steelshaper: read as "Equip abilities you activate cost {1} less") ──────
+  console.log('a cut to equip costs, in other words');
+  {
+    const { g, putIn } = pod(['Auriok Steelshaper', 'Blazing Torch', 'Hill Giant'], []);
+    putIn(g, 'Hill Giant'); const bt = putIn(g, 'Blazing Torch');
+    const eq = () => bt.def.activated.find(r => /^equip/i.test(r.a.text || ''));
+    check('Blazing Torch equip {1}: not with no land', !g.activatable(bt, eq()), 'activatable');
+    putIn(g, 'Auriok Steelshaper'); g.dirty();
+    check('…with Auriok Steelshaper: equip for {0}', !!g.activatable(bt, eq()), sk(g));
+  }
 };
