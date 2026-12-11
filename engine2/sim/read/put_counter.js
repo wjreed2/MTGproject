@@ -219,8 +219,11 @@ function read(e, a, def, where, ptext, prev) {
   // ── keyword actions whose own code puts the counters ──
   for (const [k, re] of KEYWORD_ACTIONS) if (re.test(t)) { rd.form = 'keyword'; rd.keyword = k; return rd; }
   // ── "double the number of …" ──
-  { const d = /^double the number of (each kind of counter|\+1\/\+1 counters)/.exec(formula) || /^double the number of (each kind of counter|\+1\/\+1 counters)/.exec(t);
-    if (d) { rd.form = 'double'; rd.dblKinds = /each kind/.test(d[1]) ? 'each' : '+1/+1'; rd.players = who === 'you' && !obj ? 'you' : null; return rd; } }
+  // P55c: or of one named kind ("double the number of time counters on …", The Millennium Calendar; growth, Paradox Zone)
+  { const DBL = /^double the number of (each kind of counter|\+1\/\+1 counters|[a-z][a-z-]* counters)\b/i, d = DBL.exec(formula) || DBL.exec(t);
+    if (d) { rd.form = 'double'; rd.dblKinds = /each kind/i.test(d[1]) ? 'each' : d[1].toLowerCase().replace(/ counters$/, '');
+      if (!(e.target && e.target.object) && /\bcounters on (?:this [a-z]+|~|it)\b/i.test(formula + ' ' + t)) rd.tgt = { or_self: true };   // (P55c: the data gives no target: Paradox Zone)
+     rd.players = who === 'you' && !obj ? 'you' : null; return rd; } }
   // ── "move any number of +1/+1 counters …" (the remove_counter before it chose) ──
   if (/^any number of\b/.test(formula) && kind) { rd.form = 'move'; return rd; }
   // ── "put its counters on …" (122.8 / 122.9) ──

@@ -72,7 +72,7 @@ function classify(rec) {
   // keyword (Game#audit keeps the card blocking if its keyword list lacks it).
   if (/^(infect|wither)\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere', keyword: lc(a.text).trim().replace(/\.$/, '') };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)
   const formula = lc(e.n && e.n.formula);
-  if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
+  if (scope && scope.controller === 'opp' && !(e.op === 'damage' && effs.every(x => x.op === 'damage'))) return { kind: 'moot' };           // changes only what opponents do (P55c: not damage dealt TO an opponent, Fiendish Duo: below)
   // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
   if ((/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) || /^as [a-z0-9 ,'-]+ enters(?: the battlefield)?, choose a (creature type|colou?r)\.?$/.test(lc(a.text).split('\n')[0].trim())) && effs.every(x => x.op === 'restriction' || (x.op === 'choose' && CHOICES_ASSUMED.has(x.choice)) || (x.op === 'reveal' && /choose a colou?r/i.test(x.text || '')) || /chosen colou?r/i.test((x.keyword_param || '') + ' ' + (x.text || '')))) return { kind: 'moot' };
   // v7: "As this enters, choose a colour / creature type / basic land type" as op choose: the kernel assumes the deck's own.
