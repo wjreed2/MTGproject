@@ -3992,6 +3992,13 @@ const OPS = {
       case 'goad': return OPS.goad(g, e, ctx);   // goad filed as a grant
       // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
       // turn'): its effects, aimed where the grant is.
+      // combat permissions until end of turn (read/grant_ability.js combatKws): granted as keyword flags, on the same object
+      case 'kw_now': {
+        e._kwNow = e._kwNow || rd.kws.map(k => Object.assign({}, e, { op: 'grant_keyword', keyword: k, rd: undefined, granted: undefined, duration: 'eot', _kwNow: undefined }));
+        let did = false;
+        for (const x of e._kwNow) { did = !!OPS.grant_keyword(g, x, ctx) || did; if (ctx.announcing) break; }   // (one target, announced once)
+        return did;
+      }
       case 'static_now': {
         let did = false;
         for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
@@ -5924,7 +5931,7 @@ function exileBy(g, e, ctx, rd) {
         if (!cands.length) continue;
         const n = rd.anyNumber ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
-        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [cands.filter(o => (o.def.colors || []).length).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
+        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
         else if (rd.chooser === 'you' && h !== g) picks = g.pilot.chooseCards(g, cands, n, 'exile', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to exile`) || [];
         else picks = h.pilot.chooseExileFromHand ? h.pilot.chooseExileFromHand(h, cands, n, ctx.src) : cands.slice(0, n);
         for (const c of picks.slice(0, n)) {

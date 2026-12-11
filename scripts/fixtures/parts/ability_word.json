@@ -5060,6 +5060,1904 @@
      }
     }
    ]
+  },
+  {
+   "card": "Reinforced Ronin",
+   "variation": "P53d channel: discard it from hand, draw a card",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Reinforced Ronin",
+     "zone": "hand"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Reinforced Ronin",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "me:Reinforced Ronin": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reinforced Ronin",
+   "variation": "P53d channel: not enough mana, stays in hand",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Reinforced Ronin",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Reinforced Ronin",
+     "pool": [
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was NOT activated": "handActed"
+     },
+     "handActed": false
+    },
+    {
+     "where": {
+      "me:Reinforced Ronin": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sokenzan, Crucible of Defiance",
+   "variation": "P53d channel: two 1/1 Spirits with haste",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Sokenzan, Crucible of Defiance",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Sokenzan, Crucible of Defiance",
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "count": {
+      "me:Spirit Token": 2
+     }
+    },
+    {
+     "where": {
+      "me:Sokenzan, Crucible of Defiance": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sokenzan, Crucible of Defiance",
+   "variation": "P53d channel cost cut: one legendary creature, {2}{R} is enough",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "put": "me:Sokenzan, Crucible of Defiance",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Sokenzan, Crucible of Defiance",
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "count": {
+      "me:Spirit Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sokenzan, Crucible of Defiance",
+   "variation": "P53d channel cost cut: no legendary creature, {2}{R} is not enough",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Sokenzan, Crucible of Defiance",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Sokenzan, Crucible of Defiance",
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was NOT activated": "handActed"
+     },
+     "handActed": false
+    },
+    {
+     "count": {
+      "me:Spirit Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Otawara, Soaring City",
+   "variation": "P53d channel: return target creature to its owner's hand",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Otawara, Soaring City",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Otawara, Soaring City",
+     "pool": [
+      "U",
+      "C",
+      "C",
+      "C"
+     ],
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Otawara, Soaring City",
+   "variation": "P53d channel cost cut: one legendary creature",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Otawara, Soaring City",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Otawara, Soaring City",
+     "pool": [
+      "U",
+      "C",
+      "C"
+     ],
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boseiju, Who Endures",
+   "variation": "P53d channel: destroy target artifact an opponent controls",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "me:Boseiju, Who Endures",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Boseiju, Who Endures",
+     "pool": [
+      "G",
+      "C"
+     ],
+     "aim": "op:Mind Stone"
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "op:Mind Stone": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boseiju, Who Endures",
+   "variation": "P53d channel cost cut: {G} with a legendary creature",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "me:Boseiju, Who Endures",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Boseiju, Who Endures",
+     "pool": [
+      "G"
+     ],
+     "aim": "op:Mind Stone"
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "op:Mind Stone": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arashi, the Sky Asunder",
+   "variation": "P53d channel X: X damage to each creature with flying",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Storm Crow"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Arashi, the Sky Asunder",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Arashi, the Sky Asunder",
+     "pool": [
+      "G",
+      "G",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "op:Storm Crow": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Colossal Skyturtle",
+   "variation": "P53d channel (second of two): return target creature",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Colossal Skyturtle",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Colossal Skyturtle",
+     "pool": [
+      "U",
+      "C"
+     ],
+     "k": 1,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "me:Colossal Skyturtle": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Takenuma, Abandoned Mire",
+   "variation": "P53d channel: mill three, return a creature card",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Takenuma, Abandoned Mire",
+     "zone": "hand"
+    },
+    {
+     "run": "handAct",
+     "card": "me:Takenuma, Abandoned Mire",
+     "pool": [
+      "B",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the hand ability was activated": "handActed"
+     },
+     "handActed": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Takenuma, Abandoned Mire": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chrome Mox",
+   "variation": "P53d imprint ETB from hand: exile a nonartifact, nonland card, linked",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Chrome Mox"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Chrome Mox": "linked"
+     },
+     "linked": {
+      "me:Hill Giant": "me:Chrome Mox"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chrome Mox",
+   "variation": "P53d imprint ETB from hand: an artifact card cannot be exiled",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Mind Stone",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Chrome Mox"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Semblance Anvil",
+   "variation": "P53d imprint ETB from hand: exile a colourless artifact creature card",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Memnite",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Semblance Anvil"
+    },
+    {
+     "expect": {
+      "Memnite is exiled, linked to Semblance Anvil": "linked"
+     },
+     "linked": {
+      "me:Memnite": "me:Semblance Anvil"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul Foundry",
+   "variation": "P53d imprint ETB from hand: exile a creature card, linked",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Soul Foundry"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Soul Foundry": "linked"
+     },
+     "linked": {
+      "me:Hill Giant": "me:Soul Foundry"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prototype Portal",
+   "variation": "P53d imprint ETB from hand: exile an artifact card, linked",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Mind Stone",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Prototype Portal"
+    },
+    {
+     "expect": {
+      "Mind Stone is exiled, linked to Prototype Portal": "linked"
+     },
+     "linked": {
+      "me:Mind Stone": "me:Prototype Portal"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Isochron Scepter",
+   "variation": "P53d imprint ETB from hand: exile an instant with mana value 2 or less",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Lightning Bolt",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Isochron Scepter"
+    },
+    {
+     "expect": {
+      "Lightning Bolt is exiled, linked to Isochron Scepter": "linked"
+     },
+     "linked": {
+      "me:Lightning Bolt": "me:Isochron Scepter"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Duplicant",
+   "variation": "P53d imprint ETB target: exile target nontoken creature, linked",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Duplicant",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Duplicant": "linked"
+     },
+     "linked": {
+      "op:Hill Giant": "me:Duplicant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirror Golem",
+   "variation": "P53d imprint ETB target: exile target card from a graveyard",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Mirror Golem",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Mirror Golem": "linked"
+     },
+     "linked": {
+      "op:Hill Giant": "me:Mirror Golem"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Extraplanar Lens",
+   "variation": "P53d imprint ETB target: exile target land you control",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "cast": "me:Extraplanar Lens",
+     "aim": "me:Forest"
+    },
+    {
+     "expect": {
+      "Forest is exiled, linked to Extraplanar Lens": "linked"
+     },
+     "linked": {
+      "me:Forest": "me:Extraplanar Lens"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mimic Vat",
+   "variation": "P53d imprint dies: a nontoken creature dies, exile it, linked",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Mimic Vat"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Mimic Vat": "linked"
+     },
+     "linked": {
+      "op:Hill Giant": "me:Mimic Vat"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mimic Vat",
+   "variation": "P53d imprint dies: the second creature returns the first to its owner's graveyard",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Mimic Vat"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Memnite"
+    },
+    {
+     "where": {
+      "op:Memnite": "exile",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Myr Welder",
+   "variation": "P53d imprint activated: {T}: exile target artifact card from a graveyard",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Myr Welder"
+    },
+    {
+     "graveyard": "op:Mind Stone"
+    },
+    {
+     "activate": "me:Myr Welder",
+     "aim": "op:Mind Stone"
+    },
+    {
+     "expect": {
+      "Mind Stone is exiled, linked to Myr Welder": "linked"
+     },
+     "linked": {
+      "op:Mind Stone": "me:Myr Welder"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Death-Mask Duplicant",
+   "variation": "P53d imprint activated: {1}: exile target creature card from your graveyard",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Death-Mask Duplicant"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Death-Mask Duplicant",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Death-Mask Duplicant": "linked"
+     },
+     "linked": {
+      "me:Hill Giant": "me:Death-Mask Duplicant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dino DNA",
+   "variation": "P53d imprint activated: {1}, {T}: exile target creature card from a graveyard (sorcery)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Dino DNA"
+    },
+    {
+     "graveyard": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Dino DNA",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant is exiled, linked to Dino DNA": "linked"
+     },
+     "linked": {
+      "op:Hill Giant": "me:Dino DNA"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Surrak, the Hunt Caller",
+   "variation": "P53d formidable true: total power 8+, a creature gains haste",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Surrak, the Hunt Caller"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "begin",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant has ['haste'] and not []": "kw"
+     },
+     "kw": {
+      "me:Hill Giant": [
+       "haste"
+      ]
+     },
+     "nokw": {
+      "me:Hill Giant": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Surrak, the Hunt Caller",
+   "variation": "P53d formidable false: total power 5",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Surrak, the Hunt Caller"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "run": "begin",
+     "aim": "me:Memnite"
+    },
+    {
+     "expect": {
+      "Memnite has [] and not ['haste']": "kw"
+     },
+     "kw": {
+      "me:Memnite": []
+     },
+     "nokw": {
+      "me:Memnite": [
+       "haste"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragon-Scarred Bear",
+   "variation": "P53d formidable true: may regenerate",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Dragon-Scarred Bear"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "expect": {
+      "its ability can be activated": "canAct"
+     },
+     "canAct": {
+      "me:Dragon-Scarred Bear": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragon-Scarred Bear",
+   "variation": "P53d formidable false: may not",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Dragon-Scarred Bear"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "its ability cannot be activated": "canAct"
+     },
+     "canAct": {
+      "me:Dragon-Scarred Bear": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atarka Beastbreaker",
+   "variation": "P53d formidable true: +4/+4",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Atarka Beastbreaker"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "activate": "me:Atarka Beastbreaker"
+    },
+    {
+     "expect": {
+      "Atarka Beastbreaker is +4/+4": "pt"
+     },
+     "pt": {
+      "me:Atarka Beastbreaker": "+4/+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atarka Beastbreaker",
+   "variation": "P53d formidable false: cannot be activated",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Atarka Beastbreaker"
+    },
+    {
+     "expect": {
+      "its ability cannot be activated": "canAct"
+     },
+     "canAct": {
+      "me:Atarka Beastbreaker": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragon Whisperer",
+   "variation": "P53d formidable true: a 4/4 Dragon",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Dragon Whisperer"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "activate": "me:Dragon Whisperer",
+     "k": 2
+    },
+    {
+     "count": {
+      "me:Dragon Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stampeding Elk Herd",
+   "variation": "P53d formidable true: attacks, creatures gain trample",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Stampeding Elk Herd"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "combat"
+    },
+    {
+     "expect": {
+      "Hill Giant has ['trample'] and not []": "kw"
+     },
+     "kw": {
+      "me:Hill Giant": [
+       "trample"
+      ]
+     },
+     "nokw": {
+      "me:Hill Giant": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stampeding Elk Herd",
+   "variation": "P53d formidable false: no trample",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Stampeding Elk Herd"
+    },
+    {
+     "run": "combat"
+    },
+    {
+     "expect": {
+      "Stampeding Elk Herd has [] and not ['trample']": "kw"
+     },
+     "kw": {
+      "me:Stampeding Elk Herd": []
+     },
+     "nokw": {
+      "me:Stampeding Elk Herd": [
+       "trample"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tajuru Warcaller",
+   "variation": "P53d rally true: it enters, creatures get +2/+2",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "cast": "me:Tajuru Warcaller"
+    },
+    {
+     "expect": {
+      "Memnite is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Memnite": "+2/+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tajuru Warcaller",
+   "variation": "P53d rally true: another Ally enters",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Tajuru Warcaller"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "cast": "me:Kor Bladewhirl"
+    },
+    {
+     "expect": {
+      "Memnite is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Memnite": "+2/+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tajuru Warcaller",
+   "variation": "P53d rally false: a non-Ally enters; an opponent's Ally enters (only its own entry pumped it)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Tajuru Warcaller"
+    },
+    {
+     "cast": "me:Memnite"
+    },
+    {
+     "cast": "op:Kor Bladewhirl"
+    },
+    {
+     "expect": {
+      "Tajuru Warcaller is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Tajuru Warcaller": "+2/+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kalastria Healer",
+   "variation": "P53d rally true: each opponent loses 1, you gain 1 (three seats)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Kalastria Healer"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Chasm Guide"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "op2:life": "-1",
+      "me:life": "+1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Kalastria Healer",
+   "variation": "P53d rally false: a non-Ally",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Kalastria Healer"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Memnite"
+    },
+    {
+     "count": {
+      "op:life": "0",
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chasm Guide",
+   "variation": "P53d rally true: creatures gain haste",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Chasm Guide"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "cast": "me:Kor Bladewhirl"
+    },
+    {
+     "expect": {
+      "Memnite has ['haste'] and not []": "kw"
+     },
+     "kw": {
+      "me:Memnite": [
+       "haste"
+      ]
+     },
+     "nokw": {
+      "me:Memnite": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chasm Guide",
+   "variation": "P53d rally false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Chasm Guide"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "cast": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Memnite has [] and not ['haste']": "kw"
+     },
+     "kw": {
+      "me:Memnite": []
+     },
+     "nokw": {
+      "me:Memnite": [
+       "haste"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loyal Apprentice",
+   "variation": "P53d lieutenant true: a Thopter at the beginning of combat",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Loyal Apprentice"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "run": "begin"
+    },
+    {
+     "count": {
+      "me:Thopter Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loyal Apprentice",
+   "variation": "P53d lieutenant false: commander in the command zone",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Loyal Apprentice"
+    },
+    {
+     "run": "begin"
+    },
+    {
+     "count": {
+      "me:Thopter Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Siege-Gang Lieutenant",
+   "variation": "P53d lieutenant true: two Goblins",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Siege-Gang Lieutenant"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "run": "begin"
+    },
+    {
+     "count": {
+      "me:Goblin Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Siege-Gang Lieutenant",
+   "variation": "P53d lieutenant false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Siege-Gang Lieutenant"
+    },
+    {
+     "run": "begin"
+    },
+    {
+     "count": {
+      "me:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loyal Subordinate",
+   "variation": "P53d lieutenant true: each opponent loses 3 (three seats)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Loyal Subordinate"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "run": "begin"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "-3",
+      "me:life": "0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Loyal Subordinate",
+   "variation": "P53d lieutenant false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Loyal Subordinate"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "run": "begin"
+    },
+    {
+     "count": {
+      "op:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thunderfoot Baloth",
+   "variation": "P53d lieutenant static true: +2/+2, others +2/+2 and trample",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Thunderfoot Baloth"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "expect": {
+      "Thunderfoot Baloth is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Thunderfoot Baloth": "+2/+2"
+     }
+    },
+    {
+     "expect": {
+      "Memnite is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Memnite": "+2/+2"
+     }
+    },
+    {
+     "expect": {
+      "Memnite has ['trample'] and not []": "kw"
+     },
+     "kw": {
+      "me:Memnite": [
+       "trample"
+      ]
+     },
+     "nokw": {
+      "me:Memnite": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thunderfoot Baloth",
+   "variation": "P53d lieutenant static false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Thunderfoot Baloth"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "Thunderfoot Baloth is +0/+0": "pt"
+     },
+     "pt": {
+      "me:Thunderfoot Baloth": "+0/+0"
+     }
+    },
+    {
+     "expect": {
+      "Memnite is +0/+0": "pt"
+     },
+     "pt": {
+      "me:Memnite": "+0/+0"
+     }
+    },
+    {
+     "expect": {
+      "Memnite has [] and not ['trample']": "kw"
+     },
+     "kw": {
+      "me:Memnite": []
+     },
+     "nokw": {
+      "me:Memnite": [
+       "trample"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angelic Field Marshal",
+   "variation": "P53d lieutenant static true: +2/+2 and vigilance",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Angelic Field Marshal"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "expect": {
+      "Angelic Field Marshal is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Angelic Field Marshal": "+2/+2"
+     }
+    },
+    {
+     "expect": {
+      "Memnite has ['vigilance'] and not []": "kw"
+     },
+     "kw": {
+      "me:Memnite": [
+       "vigilance"
+      ]
+     },
+     "nokw": {
+      "me:Memnite": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skyhunter Strike Force",
+   "variation": "P53d lieutenant static true: other creatures have melee",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Skyhunter Strike Force"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "expect": {
+      "Memnite has ['melee'] and not []": "kw"
+     },
+     "kw": {
+      "me:Memnite": [
+       "melee"
+      ]
+     },
+     "nokw": {
+      "me:Memnite": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skyhunter Strike Force",
+   "variation": "P53d lieutenant static false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Skyhunter Strike Force"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "Memnite has [] and not ['melee']": "kw"
+     },
+     "kw": {
+      "me:Memnite": []
+     },
+     "nokw": {
+      "me:Memnite": [
+       "melee"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stormsurge Kraken",
+   "variation": "P53d lieutenant static true: +2/+2",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Stormsurge Kraken"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "expect": {
+      "Stormsurge Kraken is +2/+2": "pt"
+     },
+     "pt": {
+      "me:Stormsurge Kraken": "+2/+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stormsurge Kraken",
+   "variation": "P53d lieutenant static false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Stormsurge Kraken"
+    },
+    {
+     "expect": {
+      "Stormsurge Kraken is +0/+0": "pt"
+     },
+     "pt": {
+      "me:Stormsurge Kraken": "+0/+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angelic Field Marshal",
+   "variation": "P53d lieutenant static false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Angelic Field Marshal"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "Angelic Field Marshal is +0/+0": "pt"
+     },
+     "pt": {
+      "me:Angelic Field Marshal": "+0/+0"
+     }
+    },
+    {
+     "expect": {
+      "Memnite has [] and not ['vigilance']": "kw"
+     },
+     "kw": {
+      "me:Memnite": []
+     },
+     "nokw": {
+      "me:Memnite": [
+       "vigilance"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kraul Foragers",
+   "variation": "P53d undergrowth: three creature cards (of five), gain 3",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Mind Stone",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Kraul Foragers"
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kraul Foragers",
+   "variation": "P53d undergrowth: none, gain 0",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Kraul Foragers"
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lotleth Giant",
+   "variation": "P53d undergrowth: 3 damage to target opponent (three seats)",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Mind Stone",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Lotleth Giant",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Golgari Raiders",
+   "variation": "P53d undergrowth: enters with three +1/+1 counters",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Mind Stone",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Golgari Raiders"
+    },
+    {
+     "counters": {
+      "me:Golgari Raiders": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Golgari Raiders",
+   "variation": "P53d undergrowth: none, no counters",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Golgari Raiders"
+    },
+    {
+     "counters": {
+      "me:Golgari Raiders": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rhizome Lurcher",
+   "variation": "P53d undergrowth: enters with three +1/+1 counters",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Mind Stone",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Rhizome Lurcher"
+    },
+    {
+     "counters": {
+      "me:Rhizome Lurcher": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Izoni, Thousand-Eyed",
+   "variation": "P53d undergrowth: three Insects",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Mind Stone",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Izoni, Thousand-Eyed"
+    },
+    {
+     "count": {
+      "me:Insect Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cautious Survivor",
+   "variation": "P53d survival true: tapped at the second main phase, gain 2",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Cautious Survivor"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Cautious Survivor"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "run": "main2"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cautious Survivor",
+   "variation": "P53d survival false: untapped",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Cautious Survivor"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "run": "main2"
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cautious Survivor",
+   "variation": "P53d survival false: an opponent's second main phase",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Cautious Survivor"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Cautious Survivor"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "run": "main2",
+     "seat": "op"
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reluctant Role Model",
+   "variation": "P53d survival true: a counter on it",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Reluctant Role Model"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Reluctant Role Model"
+    },
+    {
+     "run": "main2"
+    },
+    {
+     "expect": {
+      "a counter was put on it": "anyCounter"
+     },
+     "anyCounter": "me:Reluctant Role Model"
+    }
+   ]
+  },
+  {
+   "card": "Reluctant Role Model",
+   "variation": "P53d survival false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Reluctant Role Model"
+    },
+    {
+     "run": "main2"
+    },
+    {
+     "counters": {
+      "me:Reluctant Role Model": {
+       "+1/+1": 0,
+       "flying": 0,
+       "lifelink": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savior of the Small",
+   "variation": "P53d survival true: return a creature card with mana value 3 or less",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Savior of the Small"
+    },
+    {
+     "graveyard": "me:Memnite"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Savior of the Small"
+    },
+    {
+     "run": "main2",
+     "aim": "me:Memnite"
+    },
+    {
+     "where": {
+      "me:Memnite": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savior of the Small",
+   "variation": "P53d survival false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Savior of the Small"
+    },
+    {
+     "graveyard": "me:Memnite"
+    },
+    {
+     "run": "main2"
+    },
+    {
+     "where": {
+      "me:Memnite": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Acrobatic Cheerleader",
+   "variation": "P53d survival true (filed as turn_begins): a flying counter",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Acrobatic Cheerleader"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Acrobatic Cheerleader"
+    },
+    {
+     "run": "main2"
+    },
+    {
+     "counters": {
+      "me:Acrobatic Cheerleader": {
+       "flying": 1
+      }
+     }
+    }
+   ]
   }
  ]
 }

@@ -224,6 +224,9 @@ function staticOf(a, e, def) {
   if (types.length === 1 && types[0] === 'land' && /\{t\}: add one mana of any colou?r/.test(text)) return { kind: 'lantern' };
   if ((f.sub || []).map(lc).includes('treasure') && /add two mana of any one colou?r/.test(text)) return { kind: 'treasure_double' };
   // Nothing a sorcery-speed pilot with no blockers to face can use.
+  // standing combat permissions, as keyword flags on what has them (Game#continuous): "Enchanted creature can block any
+  // number of creatures" (Entangler), "Enchanted Wall can attack as though it didn't have defender" (Animate Wall)
+  { const ks = !e.condition && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks }; }
   if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
@@ -274,6 +277,21 @@ function staticOf(a, e, def) {
   return null;
 }
 
+/** The combat-permission flags these words give, each clause read; null when any clause is something else. */
+function combatKws(text) {
+  const t = lc(text).trim().replace(/\.$/, '').replace(/^(that|this|target) creature /, '').replace(/^it /, '');
+  if (!t) return null;
+  const out = [];
+  for (const c of t.split(/,? and (?=can |assigns )/)) {
+    let m;
+    if (/^can attack (this turn )?as though it didn'?t have defender$/.test(c)) out.push('defender_ok');
+    else if (/^assigns combat damage equal to its toughness rather than its power( this turn)?$/.test(c)) out.push('by_toughness');
+    else if (/^can block any number of creatures( this turn)?$/.test(c)) out.push('block_any');
+    else if ((m = /^can block (?:up to )?(an|one|two|three) additional creatures?( this turn)?$/.exec(c))) out.push('extra_block:' + ({ an: 1, one: 1, two: 2, three: 3 })[m[1]]);
+    else return null;
+  }
+  return out;
+}
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
@@ -284,6 +302,11 @@ function formOf(a, e, def) {
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
+  // Combat permissions granted until end of turn, given as the keyword flags combat reads (Game#defenderMayAttack,
+  // Game#combatPower, Table#blockLimit): "can attack this turn as though it didn't have defender" (Walking Wall), "assigns
+  // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
+  // "… up to two additional creatures this turn" (Give No Ground, Yare).
+  { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return { form: 'kw_now', kws: ks }; }
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
