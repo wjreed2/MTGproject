@@ -13,7 +13,7 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 // Keywords the kernel implements (or that cannot matter with no opposing board).
 const KEYWORDS_MODELLED = new Set(['provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
-  'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm',
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm', 'gravestorm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
@@ -58,6 +58,7 @@ const KEYWORDS_MOOT = new Set([
   'assist',
   // deck building: nothing in play
   'partner', "doctor's companion", 'choose a background', 'friends forever',
+  'companion',   // T10 (702.139a): works only outside the game; a playtest deck has no sideboard (read/keyword.js SPECIAL.companion)
 ]);
 
 // Keywords that change the game and that the kernel does not implement (KM1 audit, night 2): in neither list above, so
@@ -902,6 +903,22 @@ function keywordTriggers(def) {
   if (kw.has('haunt')) kwOwnCopies(def, /^haunt\b/i);
   if (kw.has('paradigm')) kwOwnCopies(def, /^paradigm\b/i);   // T4: the data's own 'Paradigm (…)' static (Restoration Seminar: exile + copy_spell): Game#castParadigm runs the rule
   if (kw.has('epic')) kwOwnCopies(def, /^epic\b/i);
+  if (kw.has('gravestorm')) kwOwnCopies(def, /^gravestorm\b/i);   // T10: Game#cast runs the rule's trigger (702.69a)
+  // T10: the data's own copy of the 'Companion — <deck condition>' line (a static or a card restriction): a deck rule, never in play
+  if (kw.has('companion')) { kwOwnCopies(def, /^companion\s*[\u2014-]/i); if (def.restrictions) def.restrictions = def.restrictions.filter(r => !/^companion\s*[\u2014-]/i.test(String((r && (r.text || (r.a && r.a.text))) || '').trim())); }
+  // Learn (701.48a, T10): the data files the printed "learn" as a modal of its two choices (reveal a Lesson from outside the game /
+  // discard a card to draw a card), as a lone reveal or search, or as a draw. A Commander game has no cards outside the game, so
+  // learn is the rummage alone: every such effect becomes the one draw read/draw.js reads as form 'learn' (effects.js rummage).
+  if (kw.has('learn')) {
+    const LESSON = /\blesson card[^.]*outside the game/i;
+    const isLesson = o => [].concat(o || []).some(x => x && LESSON.test(String(x.text || '') + ' ' + String((x.target && x.target.object && x.target.object.text) || '')));
+    const learnify = e => { for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'draw', target: { who: 'you' }, text: 'learn' }); };
+    for (const z of ['statics', 'triggers', 'activated', 'replacements']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+      if (!e || !/(?:^|[.,:"\u201d]\s)learn\.?$/i.test(String(r.a.text || '').replace(/\([^)]*\)/g, '').trim())) continue;
+      if (e.op === 'modal' && e.modes && Array.isArray(e.modes.options) && e.modes.options.length === 2 && e.modes.options.some(isLesson)) learnify(e);
+      else if (['reveal', 'search_library'].includes(e.op) && (/^learn\.?$/i.test(String(e.text || '').trim()) || LESSON.test(String(e.text || '')))) learnify(e);
+    }
+  }
   // Time travel (701.55a, POOLA): the data files "Time travel." as a put_counter of time counters on some cards (Wibbly-wobbly,
   // Timey-wimey; Time Beetle) and as the keyword action on others (Rotating Fireplace): the action, read by read/proliferate.js.
   if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {

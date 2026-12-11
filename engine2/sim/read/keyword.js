@@ -1084,6 +1084,8 @@ function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
   // POOLB: the data's static spelled out from the 'Doctor's companion' line (a deck-building rule, 702.124m: run.js pairs them)
   if (def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && a && a.kind === 'static' && /^doctor's companion\b/i.test(String(a.text || '').trim()) && kw(def, "doctor's companion")) return true;
+  // T10: the data's own 'Companion — <condition>' line (a static restriction; cards.js drops it, keyword:companion)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('companion') && a && /^companion\s*[\u2014-]/i.test(String(a.text || '').trim()) && kw(def, 'companion')) return true;
   // T4: the data's own 'Provoke' trigger (Deftblade Elite: untap + restriction, both unread); cards.js keywordTriggers runs the rule's
   if (def && def.keywords && def.keywords.has && def.keywords.has('provoke') && a && a.kind === 'triggered' && /^provoke\b/i.test(String(a.text || '').trim()) && kw(def, 'provoke')) return true;
   // T4: the data's own 'Paradigm (…)' static (Restoration Seminar: exile + copy_spell 'After you first resolve …'); Game#castParadigm runs the rule
@@ -1906,6 +1908,19 @@ SPECIAL["doctor's companion"] = (def, lines) => {
   return { unread: lines.find(l => /doctor's companion/i.test(l)) || '(no printed line)' };
 };
 DONE.push("doctor's companion");
+// T10 companion (702.139a): "Companion — <condition>" works only OUTSIDE the game (a chosen companion waits in the sideboard;
+// 702.139c's {3} special action puts it into its owner's hand). Playtest decks have no sideboard, so no card is ever a chosen
+// companion: in the library, hand or command zone the keyword does nothing. rd.param = the deck condition (never checked).
+// The data's own copy of the line (a static restriction: Jegantha, Yorion; a card restriction: Kaheera) is dropped by
+// cards.js keywordTriggers (kwOwnCopies) and claimed here by ownRecord.
+SPECIAL.companion = (def, lines) => {
+  const l = lines.find(x => /^companion\s*[\u2014-]\s*\S/i.test(x));
+  if (l) return { param: l.replace(/^companion\s*[\u2014-]\s*/i, ''), restriction: null, cost: null, n: 1 };
+  if (def.kwStub || !lines.length) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(x => /\bcompanion\b/i.test(x)) || '(no printed line)' };
+};
+DONE.push('companion');
+DONE.push('gravestorm');   // T10 (702.69a, plain): Game#cast queues the trigger; the data's own 'Gravestorm (…)' cast trigger is dropped (cards.js)
 const isTheDoctor = d => !!(d && d.isLegendary && d.types && d.types.has('creature') && (d.subLc || []).length === 2 && d.subLc.includes('time lord') && d.subLc.includes('doctor'));
 /** Two commanders by partner (702.124c / 702.124h-i): both "Partner", or both the same "Partner—[text]"; or a "Doctor's
  * companion" and the Doctor (702.124m). */

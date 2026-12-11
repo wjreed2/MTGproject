@@ -22,7 +22,7 @@ const { runTable } = require('./sim-part-p26-run');
 const tablePath = (() => { const P = require('path'), fs = require('fs'), a = process.argv[2]; const tries = [P.resolve(a), P.resolve(__dirname, '..', a), P.resolve(__dirname, a), P.resolve(__dirname, a.replace(/^(\.\/)?scripts\//, ''))]; return tries.find(f => fs.existsSync(f)) || tries[0]; })();
 const table = require(tablePath);
 const sim = require('../engine2/sim');
-const fx = require('./fixtures/parts/keyword-k5-cards.json').cards;
+const fx = (() => { const base = require('./fixtures/parts/keyword-k5-cards.json').cards; if (!table.cards || /keyword-k5-cards/.test(table.cards)) return base; const more = require(require('path').resolve(__dirname, table.cards)).cards; return more.concat(base.filter(x => !more.some(c => c.name === x.name))); })();   // T10: a table's own card rows
 const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); const ds = sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique; return ds.find(d => d.name === name); };
 const extra = new Proxy({}, { get: (_, k) => {
   const [kind, a, b, c, d] = String(k).split(':');

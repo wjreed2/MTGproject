@@ -1153,6 +1153,7 @@ class Game {
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
+      if (from === 'battlefield' && to === 'graveyard') this.turnLog('gyBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), token: true });   // T10: a token reaches the graveyard before it ceases to exist (704.5d): gravestorm, "put into a graveyard from the battlefield this turn"
       if (from === 'battlefield') { const real = obj.def; if (blankLeft || backLeft) obj.def = blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); obj.def = transformedLeft || real; if (transformedLeft) obj.transformedDef = null; }
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
@@ -5705,6 +5706,10 @@ class Game {
       { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
+      // Gravestorm (702.69a, T10): "When you cast this spell, copy it for each permanent that was put into a graveyard from the
+      // battlefield this turn" (any player's, tokens too): a trigger above the spell; the number is counted as it resolves.
+      { const k = RKW.kw(d, 'gravestorm') ? RKW.kw(d, 'gravestorm').n || 1 : 0;
+        for (let i = 0; i < k; i++) this.queueDelayed(obj, `Gravestorm — copy ${d.name} for each permanent put into a graveyard from the battlefield this turn`, { run: () => { const n = this.table.games.reduce((c, h) => c + h.turnLog('gyBf').length, 0); if (n > 0) effects.copyStackSpell(this, item, n, 'gravestorm'); else this.note(`    gravestorm: no permanent was put into a graveyard from the battlefield this turn`); } }); }
       // Demonstrate (702.144a, POOLA): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy
       // it." A trigger above the spell; the controller decides (pilot.chooseMay; the person is asked) and names the opponent
       // (pilot.chooseDemonstrateOpp), who gets a copy of their own (copies are not cast; each may have new targets).
