@@ -50,6 +50,12 @@ const TLF = require('./read/trigger_landfall');
 const TBT = require('./read/trigger_becomes_target');
 const TDR = require('./read/trigger_draw');
 const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost triggers, read once (rec.a.trigger.rdLife)
+const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
+const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
+const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
+const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
+const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
+const TCRIME = require('./read/trigger_commits_crime');   // P31e (rec.a.trigger.rdCrime)
 const TMAIN = require('./read/trigger_main_phase');   // P31e: main phase triggers (main_phase / turn_begins), read once (rec.a.trigger.rdMain)
 const TDIS = require('./read/trigger_discard');   // P31d: discard / cycle triggers, read once (rec.a.trigger.rdDiscard)
 const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
@@ -1078,7 +1084,8 @@ class Game {
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
-    if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
+    // P31e: each card leaving a graveyard is heard (read/trigger_leaves_graveyard.js): the cards that leave between two settles are one batch (603.2c)
+    if (from === 'graveyard' && to !== 'graveyard') this.emit('leaves_gy', { obj, to, gyBatch: (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey) });
     if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; if (to === 'graveyard' || (to === 'command' && askedTo === 'graveyard')) this.emit('dies', { obj }); this.emit('ltb', { obj, to });   // a commander put into the command zone instead of a graveyard still died (903.9a)
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
@@ -1100,14 +1107,18 @@ class Game {
     if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
-    // "As this enters, choose a color" (Flickering Ward, Caged Sun, Heraldic Banner): remembered on the permanent.
-    if (obj.def._chooseColour === undefined) obj.def._chooseColour = /\bas [^.\n]*? enters(?: the battlefield)?, choose a colou?r\b/i.test(obj.def.text || '');
-    // "As this enters, choose a creature type" (Cavern of Souls, Herald's Horn, Urza's Incubator): chosen for this permanent.
-    if (obj.def._chooseType === undefined) obj.def._chooseType = /\bas [^.\n]*? enters(?: the battlefield)?, choose a creature type\b/i.test(obj.def.text || '');
-    // "As this enters, choose a card type" (Serra's Emissary; read/grant_keyword.js def.chooseCardType)
-    if (obj.def.chooseCardType) { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, CARD_TYPES, null) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
-    if (obj.def._chooseType) { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj) : this.chosenType; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
-    if (obj.def._chooseColour) { obj.chosenColor = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj) : (this.identity[0] || null); if (obj.chosenColor) this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor] || obj.chosenColor}`); }
+    // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
+    // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = null;
+    for (const c of RCH.enterChoices(obj.def)) {
+      if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
+      if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
+      else if (c.kind === 'creature_type') { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, c) : null; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
+      else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
+      else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
+      else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
+      else if (c.kind !== 'opponent' && c.kind !== 'player' && c.kind !== 'named') this.skip(obj.def.name, 'choice as it enters not modelled: ' + c.kind);   // opponent / player: def.choosePlayer below; named: def._named
+    }
     // "As this enters, choose a player / an opponent" (read/damage.js def.choosePlayer): remembered on the permanent
     if (obj.def.choosePlayer) {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
@@ -2516,6 +2527,57 @@ class Game {
           if (!onBf && !(src.zone === 'command' && isEminence(rec))) continue;
           if (!TMAIN.fits(this, rdMn, evt, src, event)) continue;
         }
+        // P31e: a counter trigger decides from its reading only (read/trigger_counter_placed.js): what kind, on what, put by whom,
+        // once per event or per counter, the Nth counter, the first time this turn; "whenever you proliferate".
+        const rdCt0 = TCTR.EVENTS.has(tr.event) && !rec.keyword ? TCTR.read(rec, src.def) : null, rdCt = rdCt0 && !rdCt0.foreign ? rdCt0 : null;
+        if (rdCt) {
+          if (rdCt.unread) { if (event === 'counter_placed' && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, 'counter trigger not read: ' + rdCt.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(src.zone === 'graveyard' && (rec.gy || (tr.condition && tr.condition.rd && tr.condition.rd.k === 'self_in_gy')))) continue;
+          if (!TCTR.fits(this, rdCt, evt, src, F, event)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31e: "when this creature becomes monstrous" (read/trigger_becomes_monstrous.js): the source itself only
+        const rdMo = TMON.EVENTS.has(tr.event) && !rec.keyword ? TMON.read(rec, src.def) : null;
+        if (rdMo) {
+          if (event !== 'becomes_monstrous') continue;
+          if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
+          if (!TMON.fits(this, rdMo, evt, src)) continue;
+        }
+        // P31e: "when this card becomes plotted" (read/trigger_plotted.js): the card itself, in exile
+        const rdPl = TPLOT.EVENTS.has(tr.event) && !rec.keyword ? TPLOT.read(rec) : null;
+        if (rdPl) {
+          if (event !== 'plotted') continue;
+          if (rdPl.unread) { this.skip(src.def.frontName || src.def.name, 'plotted trigger not read: ' + rdPl.unread); continue; }
+          if (!TPLOT.fits(this, rdPl, evt, src)) continue;
+        }
+        // P31e: "whenever an opponent searches their library" (read/trigger_searches_library.js)
+        const rdSl = TSRCH.EVENTS.has(tr.event) && !rec.keyword ? TSRCH.read(rec) : null;
+        if (rdSl) {
+          if (event !== 'searches_library') continue;
+          if (rdSl.unread) { if (evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, 'search trigger not read: ' + rdSl.unread); continue; }
+          if (!onBf || !TSRCH.fits(this, rdSl, evt)) continue;
+        }
+        // P31e: "whenever you / an opponent commit(s) a crime" (read/trigger_commits_crime.js)
+        const rdCr = TCRIME.EVENTS.has(tr.event) && !rec.keyword ? TCRIME.read(rec) : null;
+        if (rdCr) {
+          if (event !== 'commits_crime') continue;
+          if (rdCr.unread) { if (evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, 'crime trigger not read: ' + rdCr.unread); continue; }
+          if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TCRIME.fits(this, rdCr, evt)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31e: a leaves-the-graveyard trigger decides from its reading only (read/trigger_leaves_graveyard.js): whose graveyard,
+        // what kind of card, one or more (once per batch) or each card, during your turn, into exile.
+        const rdGl = TGYL.EVENTS.has(tr.event) && !rec.keyword ? TGYL.read(rec, src.def) : null;
+        if (rdGl) {
+          if (event !== 'leaves_gy') continue;
+          if (rdGl.unread) { if (evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, 'leaves-graveyard trigger not read: ' + rdGl.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (rec.gy && src.zone !== 'graveyard') continue;   // a graveyard ability (Erebos's Titan) works there only
+          if (!TGYL.fits(this, rdGl, evt, src)) continue;
+          if (rdGl.some) { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; }
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
         // P47: a "transforms" / "is turned face up" trigger decides from its reading only (read/trigger_face.js): this object, the
         // creature it is attached to, or any permanent that fits; whose; which face it transforms into; "enters or …" hears both.
         const rdFc0 = TFACE.EVENTS.has(tr.event) && !rec.keyword ? TFACE.read(rec, src.def) : null, rdFc = rdFc0 && !rdFc0.alias ? rdFc0 : null;
@@ -2585,10 +2647,10 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdFc;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
-        else if (alias) { if (alias !== event) continue; }
+        else if (alias) { if (alias !== event) continue; if (alias === 'leaves_gy') { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; } }   // P31e: once per batch
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
         if (!anyRd) {
         // A copy of a spell is not cast (707.10): only a cast trigger read as "cast or copy" (P29) hears it.
@@ -2672,6 +2734,7 @@ class Game {
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
         if (rec.gy && src.zone !== 'graveyard') continue;
         this.queue.push({ src, rec, evt });
+        if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // P31e: 'a +1/+1 counter is put': once per counter
         if ((event === 'attack' || event === 'you_attack') && onBf && evt.controller !== 'opp') for (let i = this.rules().attackTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
@@ -2772,7 +2835,7 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdMain && !rec.a.trigger.rdMain.unread) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
@@ -2816,7 +2879,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -2839,7 +2902,15 @@ class Game {
    */
   becameTargets(objs, spell, ctx) {
     if (!spell && ctx && ctx.trigger && ctx.abilityText && !/\btargets?\b/i.test(ctx.abilityText.replace(/^[^,]*,/, ''))) return;
-    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
+    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);
+    // P31e: a crime (701.?: targeting an opponent, anything an opponent controls, or a card in an opponent's graveyard), once
+    // per spell or ability, on the player whose spell or ability it is (read/trigger_commits_crime.js)
+    {
+      let crime = (objs || []).some(x => x && !x.kind && x.def && ((x.zone === 'battlefield' && (x.home || this) !== this) || (x.zone === 'graveyard' && (x.home || this) !== this)));
+      if (!crime && ctx && ctx.tpPick) for (const p of ctx.tpPick.values()) if (p && p.opp) crime = true;
+      if (!crime && ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const p of xs || []) if (p && ((p.player && p.player !== this) || (p.def && (p.home || this) !== this && (p.zone === 'battlefield' || p.zone === 'graveyard')))) crime = true;
+      if (crime && this.listens('commits_crime')) this.emit('commits_crime', { controller: 'you', spell: spell || null });
+    }       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
     if (!this.listens('becomes_target')) return;
     // A triggered ability whose words name no target has none (115.1): "that creature" is the event's object, picked for the
     // effect, not targeted (Willbreaker, Fractured Loyalty would otherwise set themselves off for ever).
@@ -7116,7 +7187,8 @@ function disturbFace(obj) {
 const bestowHosts = (g, obj) => g.bf.filter(o => o !== obj && o.zone === 'battlefield' && g.isCreature(o) && !g.hasKw(o, 'shroud') && !o.phasedOut);
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
-const namedModes = d => { const m = /\bas this [a-z]+ enters(?: the battlefield)?, choose ([a-z]+) or ([a-z]+)\.(?:\n|$)/i.exec(d.text || ''); if (!m) return null; const ns = [m[1].toLowerCase(), m[2].toLowerCase()]; return ns.every(n => new RegExp('•\\s*' + n + ' —', 'i').test(d.text || '')) ? ns : null; };
+const namedModes = d => require('./read/choose').namedModes(d);
+const RCH = require('./read/choose');   // P48: read/choose.js reads the words
 const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
 const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
@@ -7378,6 +7450,8 @@ function faceCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && 
 function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
 const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice', 'to_command']);
 function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed && !rd.later; }
+function glCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TGYL.EVENTS.has(tr.event) && !rec.keyword && tr.rdGyL && tr.rdGyL.condRead); }   // P31e
+function ctrCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TCTR.EVENTS.has(tr.event) && !rec.keyword && tr.rdCtr && (tr.rdCtr.condRead || tr.rdCtr.first)); }   // P31e
 function discCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TDIS.EVENTS.has(tr.event) && !rec.keyword && tr.rdDiscard && tr.rdDiscard.condRead); }   // P31d
 function lifeCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLIFE.EVENTS.has(tr.event) && !rec.keyword && tr.rdLife && tr.rdLife.condRead); }
 function tapCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TTAP.EVENTS.has(tr.event) && !rec.keyword && tr.rdTap && tr.rdTap.condRead); }

@@ -204,6 +204,7 @@ const TESTS = [
   "sim-part-card_attack-test.js",
   "sim-part-restriction_other-test.js",
   "sim-part-restriction_effect-test.js",
+  "sim-part-choose-test.js",
   "sim-part-damage-test.js scripts/fixtures/parts/damage.json",
   "sim-part-grant_keyword-2-test.js",
   "sim-part-activated-test.js",
@@ -218,6 +219,12 @@ const TESTS = [
   "sim-part-trigger_tap-test.js",
   "sim-part-trigger_life-test.js",
   "sim-part-trigger_discard-test.js",
+  "sim-part-trigger_counter_placed-test.js",   // P31e
+  "sim-part-trigger_leaves_graveyard-test.js",   // P31e
+  "sim-part-trigger_becomes_monstrous-test.js",   // P31e
+  "sim-part-trigger_plotted-test.js",   // P31e
+  "sim-part-trigger_searches_library-test.js",   // P31e
+  "sim-part-trigger_commits_crime-test.js",   // P31e
   "sim-part-trigger_main_phase-test.js",   // P31e
   "sim-part-trigger_leave-test.js",
   "sim-part-trigger_attack-test.js",

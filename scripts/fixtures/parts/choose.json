@@ -1,0 +1,1344 @@
+{
+"part": "choose",
+"rows": [
+{
+"v": "read enters creature_type",
+"how": "read",
+"enters": true,
+"card": "Cavern of Souls",
+"want": [
+{
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read enters creature_type",
+"how": "read",
+"enters": true,
+"card": "Patchwork Banner",
+"want": [
+{
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read enters creature_type",
+"how": "read",
+"enters": true,
+"card": "Vanquisher's Banner",
+"want": [
+{
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read enters color other than",
+"how": "read",
+"enters": true,
+"card": "Thriving Isle",
+"want": [
+{
+"kind": "color",
+"not": "U"
+}
+]
+},
+{
+"v": "read enters color other than",
+"how": "read",
+"enters": true,
+"card": "Thriving Heath",
+"want": [
+{
+"kind": "color",
+"not": "W"
+}
+]
+},
+{
+"v": "read enters color other than",
+"how": "read",
+"enters": true,
+"card": "Thriving Grove",
+"want": [
+{
+"kind": "color",
+"not": "G"
+}
+]
+},
+{
+"v": "read enters card_name",
+"how": "read",
+"enters": true,
+"card": "Pithing Needle",
+"want": [
+{
+"kind": "card_name"
+}
+]
+},
+{
+"v": "read enters card_name",
+"how": "read",
+"enters": true,
+"card": "Phyrexian Revoker",
+"want": [
+{
+"kind": "card_name",
+"nonland": true
+}
+]
+},
+{
+"v": "read enters card_name",
+"how": "read",
+"enters": true,
+"card": "Nevermore",
+"want": [
+{
+"kind": "card_name",
+"nonland": true
+}
+]
+},
+{
+"v": "read enters card_name",
+"how": "read",
+"enters": true,
+"card": "Sorcerous Spyglass",
+"want": [
+{
+"kind": "card_name"
+}
+]
+},
+{
+"v": "read enters number",
+"how": "read",
+"enters": true,
+"card": "Sanctum Prelate",
+"want": [
+{
+"kind": "number",
+"lo": 0
+}
+]
+},
+{
+"v": "read enters number",
+"how": "read",
+"enters": true,
+"card": "Talion, the Kindly Lord",
+"want": [
+{
+"kind": "number",
+"lo": 1,
+"hi": 10
+}
+]
+},
+{
+"v": "read enters opponent",
+"how": "read",
+"enters": true,
+"card": "Black Vise",
+"want": [
+{
+"kind": "opponent"
+}
+]
+},
+{
+"v": "read enters opponent",
+"how": "read",
+"enters": true,
+"card": "Nyxathid",
+"want": [
+{
+"kind": "opponent"
+}
+]
+},
+{
+"v": "read enters opponent",
+"how": "read",
+"enters": true,
+"card": "The Rack",
+"want": [
+{
+"kind": "opponent"
+}
+]
+},
+{
+"v": "read enters card_type",
+"how": "read",
+"enters": true,
+"card": "Serra's Emissary",
+"want": [
+{
+"kind": "card_type"
+}
+]
+},
+{
+"v": "read resolve color",
+"how": "read",
+"card": "Akroma's Blessing",
+"want": [
+{
+"form": "value",
+"kind": "color"
+}
+]
+},
+{
+"v": "read resolve color",
+"how": "read",
+"card": "Skrelv, Defector Mite",
+"want": [
+{
+"form": "value",
+"kind": "color"
+}
+]
+},
+{
+"v": "read resolve color",
+"how": "read",
+"card": "Nykthos, Shrine to Nyx",
+"want": [
+{
+"form": "value",
+"kind": "color"
+}
+]
+},
+{
+"v": "read resolve color",
+"how": "read",
+"card": "Sudden Demise",
+"want": [
+{
+"form": "value",
+"kind": "color"
+}
+]
+},
+{
+"v": "read resolve creature_type other than",
+"how": "read",
+"card": "Unnatural Selection",
+"want": [
+{
+"form": "value",
+"kind": "creature_type",
+"not": "wall"
+}
+]
+},
+{
+"v": "read resolve creature_type other than",
+"how": "read",
+"card": "Imagecrafter",
+"want": [
+{
+"form": "value",
+"kind": "creature_type",
+"not": "wall"
+}
+]
+},
+{
+"v": "read resolve creature_type other than",
+"how": "read",
+"card": "Standardize",
+"want": [
+{
+"form": "value",
+"kind": "creature_type",
+"not": "wall"
+}
+]
+},
+{
+"v": "read resolve creature_type",
+"how": "read",
+"card": "Distant Melody",
+"want": [
+{
+"form": "value",
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read resolve creature_type",
+"how": "read",
+"card": "Kindred Dominance",
+"want": [
+{
+"form": "value",
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read resolve creature_type",
+"how": "read",
+"card": "Bloodline Bidding",
+"want": [
+{
+"form": "value",
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read resolve card_name",
+"how": "read",
+"card": "Demonic Consultation",
+"want": [
+{
+"form": "value",
+"kind": "card_name"
+}
+]
+},
+{
+"v": "read resolve card_name",
+"how": "read",
+"card": "Tamiyo, Collector of Tales",
+"want": [
+{
+"form": "value",
+"kind": "card_name",
+"nonland": true
+}
+]
+},
+{
+"v": "read resolve card_name",
+"how": "read",
+"card": "Petrified Hamlet",
+"want": [
+{
+"form": "value",
+"kind": "card_name",
+"land": true
+}
+]
+},
+{
+"v": "read resolve card_type",
+"how": "read",
+"card": "Alrund, God of the Cosmos",
+"want": [
+{
+"form": "value",
+"kind": "card_type"
+}
+]
+},
+{
+"v": "read resolve opponent",
+"how": "read",
+"card": "Xanathar, Guild Kingpin",
+"want": [
+{
+"form": "player",
+"kind": "opponent"
+}
+]
+},
+{
+"v": "enters creature_type",
+"how": "enters",
+"card": "Cavern of Souls",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters creature_type",
+"how": "enters",
+"card": "Metallic Mimic",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters creature_type",
+"how": "enters",
+"card": "Herald's Horn",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters color",
+"how": "enters",
+"card": "Utopia Sprawl",
+"kind": "color",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters color",
+"how": "enters",
+"card": "Heraldic Banner",
+"kind": "color",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters color",
+"how": "enters",
+"card": "Caged Sun",
+"kind": "color",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters color",
+"how": "enters",
+"card": "Thriving Isle",
+"kind": "color",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+],
+"not": "U"
+},
+{
+"v": "enters color",
+"how": "enters",
+"card": "Thriving Heath",
+"kind": "color",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+],
+"not": "W"
+},
+{
+"v": "enters color",
+"how": "enters",
+"card": "Thriving Grove",
+"kind": "color",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+],
+"not": "G"
+},
+{
+"v": "enters card_name",
+"how": "enters",
+"card": "Pithing Needle",
+"kind": "card_name",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+],
+"theirs": [
+"Prodigal Sorcerer"
+],
+"opp": [
+"Prodigal Sorcerer"
+]
+},
+{
+"v": "enters card_name",
+"how": "enters",
+"card": "Phyrexian Revoker",
+"kind": "card_name",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+],
+"theirs": [
+"Prodigal Sorcerer"
+],
+"opp": [
+"Prodigal Sorcerer"
+]
+},
+{
+"v": "enters card_name",
+"how": "enters",
+"card": "Nevermore",
+"kind": "card_name",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+],
+"theirGy": [
+"Lightning Bolt"
+],
+"opp": [
+"Lightning Bolt"
+]
+},
+{
+"v": "enters number",
+"how": "enters",
+"card": "Sanctum Prelate",
+"kind": "number",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters number",
+"how": "enters",
+"card": "Talion, the Kindly Lord",
+"kind": "number",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters number",
+"how": "enters",
+"card": "Squall, Gunblade Duelist",
+"kind": "number",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters opponent",
+"how": "enters",
+"card": "Black Vise",
+"kind": "opponent",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters opponent",
+"how": "enters",
+"card": "Nyxathid",
+"kind": "opponent",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters opponent",
+"how": "enters",
+"card": "The Rack",
+"kind": "opponent",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters card_type",
+"how": "enters",
+"card": "Serra's Emissary",
+"kind": "card_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "enters card_type",
+"how": "enters",
+"card": "Umori, the Collector",
+"kind": "card_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Archdruid"
+]
+},
+{
+"v": "AI card name (ban)",
+"how": "ai_name",
+"card": "Pithing Needle",
+"opp": [
+"Prodigal Sorcerer",
+"Grim Lavamancer"
+],
+"theirs": [
+"Prodigal Sorcerer"
+],
+"want": "Prodigal Sorcerer"
+},
+{
+"v": "AI card name (ban)",
+"how": "ai_name",
+"card": "Phyrexian Revoker",
+"opp": [
+"Grim Lavamancer"
+],
+"theirs": [
+"Grim Lavamancer"
+],
+"me": [
+"Prodigal Sorcerer"
+],
+"mine": [
+"Prodigal Sorcerer"
+],
+"want": "Grim Lavamancer",
+"notWant": "Prodigal Sorcerer"
+},
+{
+"v": "AI card name (ban)",
+"how": "ai_name",
+"card": "Sorcerous Spyglass",
+"opp": [
+"Gilded Lotus"
+],
+"theirs": [
+"Gilded Lotus"
+],
+"want": "Gilded Lotus"
+},
+{
+"v": "AI card name nonland",
+"how": "ai_name",
+"card": "Nevermore",
+"opp": [
+"Lightning Bolt",
+"Cavern of Souls"
+],
+"theirGy": [
+"Lightning Bolt",
+"Cavern of Souls"
+],
+"want": "Lightning Bolt",
+"notWant": "Cavern of Souls"
+},
+{
+"v": "Metallic Mimic",
+"how": "mimic",
+"card": "Metallic Mimic",
+"me": [
+"Llanowar Elves",
+"Goblin Guide",
+"Changeling Outcast"
+],
+"type": "elf",
+"same": "Llanowar Elves",
+"other": "Goblin Guide",
+"changeling": "Changeling Outcast"
+},
+{
+"v": "Metallic Mimic",
+"how": "mimic",
+"card": "Metallic Mimic",
+"me": [
+"Goblin Guide",
+"Elvish Mystic",
+"Changeling Outcast"
+],
+"type": "goblin",
+"same": "Goblin Guide",
+"other": "Elvish Mystic",
+"changeling": "Changeling Outcast"
+},
+{
+"v": "banner pump",
+"how": "lord",
+"card": "Patchwork Banner",
+"kind": "creature_type",
+"choice": "elf",
+"me": [
+"Llanowar Elves",
+"Goblin Guide",
+"Changeling Outcast"
+],
+"expect": [
+[
+"Llanowar Elves",
+1
+],
+[
+"Goblin Guide",
+0
+],
+[
+"Changeling Outcast",
+1
+]
+]
+},
+{
+"v": "banner pump",
+"how": "lord",
+"card": "Vanquisher's Banner",
+"kind": "creature_type",
+"choice": "goblin",
+"me": [
+"Llanowar Elves",
+"Goblin Guide"
+],
+"expect": [
+[
+"Llanowar Elves",
+0
+],
+[
+"Goblin Guide",
+1
+]
+]
+},
+{
+"v": "banner pump",
+"how": "lord",
+"card": "Heraldic Banner",
+"kind": "color",
+"choice": "R",
+"me": [
+"Llanowar Elves",
+"Goblin Guide"
+],
+"expect": [
+[
+"Llanowar Elves",
+0
+],
+[
+"Goblin Guide",
+1
+]
+]
+},
+{
+"v": "banner pump",
+"how": "lord",
+"card": "Caged Sun",
+"kind": "color",
+"choice": "G",
+"me": [
+"Llanowar Elves",
+"Goblin Guide"
+],
+"expect": [
+[
+"Llanowar Elves",
+1
+],
+[
+"Goblin Guide",
+0
+]
+]
+},
+{
+"v": "cast trigger",
+"how": "cast_trigger",
+"card": "Vanquisher's Banner",
+"type": "elf",
+"spell": "Llanowar Elves",
+"draws": true,
+"me": [
+"Llanowar Elves"
+]
+},
+{
+"v": "cast trigger",
+"how": "cast_trigger",
+"card": "Vanquisher's Banner",
+"type": "goblin",
+"spell": "Llanowar Elves",
+"draws": false,
+"me": [
+"Llanowar Elves"
+]
+},
+{
+"v": "cavern",
+"how": "cavern",
+"card": "Cavern of Souls",
+"type": "goblin",
+"spell": "Goblin Guide",
+"ok": true,
+"me": [
+"Goblin Guide"
+]
+},
+{
+"v": "cavern",
+"how": "cavern",
+"card": "Cavern of Souls",
+"type": "elf",
+"spell": "Goblin Guide",
+"ok": false,
+"me": [
+"Goblin Guide"
+]
+},
+{
+"v": "ban",
+"how": "ban",
+"card": "Pithing Needle",
+"name": "Prodigal Sorcerer",
+"ok": false,
+"opp": [
+"Prodigal Sorcerer",
+"Grim Lavamancer"
+],
+"other": "Grim Lavamancer"
+},
+{
+"v": "ban",
+"how": "ban",
+"card": "Phyrexian Revoker",
+"name": "Prodigal Sorcerer",
+"ok": false,
+"opp": [
+"Prodigal Sorcerer",
+"Grim Lavamancer"
+],
+"other": "Grim Lavamancer"
+},
+{
+"v": "ban",
+"how": "ban",
+"card": "Sorcerous Spyglass",
+"name": "Prodigal Sorcerer",
+"ok": false,
+"opp": [
+"Prodigal Sorcerer"
+]
+},
+{
+"v": "ban mana",
+"how": "ban",
+"card": "Pithing Needle",
+"name": "Llanowar Elves",
+"mana": true,
+"ok": true,
+"opp": [
+"Llanowar Elves"
+]
+},
+{
+"v": "ban mana",
+"how": "ban",
+"card": "Phyrexian Revoker",
+"name": "Llanowar Elves",
+"mana": true,
+"ok": false,
+"opp": [
+"Llanowar Elves"
+]
+},
+{
+"v": "ban mana",
+"how": "ban",
+"card": "Sorcerous Spyglass",
+"name": "Sol Ring",
+"mana": true,
+"ok": true,
+"opp": [
+"Sol Ring"
+]
+},
+{
+"v": "nevermore",
+"how": "nevermore",
+"card": "Nevermore",
+"name": "Lightning Bolt",
+"opp": [
+"Lightning Bolt",
+"Shock"
+],
+"other": "Shock"
+},
+{
+"v": "person creature type",
+"how": "person_enters",
+"person": true,
+"card": "Cavern of Souls",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves"
+],
+"answers": {
+"creature type": "Sliver"
+},
+"offers": [
+"Elf",
+"Sliver",
+"Advisor",
+"Zombie"
+],
+"minOptions": 250,
+"want": "sliver"
+},
+{
+"v": "person creature type",
+"how": "person_enters",
+"person": true,
+"card": "Metallic Mimic",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves"
+],
+"answers": {
+"creature type": "Dragon"
+},
+"offers": [
+"Elf",
+"Dragon",
+"Wall"
+],
+"minOptions": 250,
+"want": "dragon"
+},
+{
+"v": "person creature type",
+"how": "person_enters",
+"person": true,
+"card": "Herald's Horn",
+"kind": "creature_type",
+"me": [
+"Goblin Guide"
+],
+"answers": {
+"creature type": "Goblin"
+},
+"offers": [
+"Goblin",
+"Human"
+],
+"minOptions": 250,
+"want": "goblin"
+},
+{
+"v": "person colour other than",
+"how": "person_enters",
+"person": true,
+"card": "Thriving Isle",
+"kind": "color",
+"answers": {
+"colour": "green"
+},
+"offers": [
+"white",
+"black",
+"red",
+"green"
+],
+"notOffered": [
+"blue"
+],
+"want": "G"
+},
+{
+"v": "person colour other than",
+"how": "person_enters",
+"person": true,
+"card": "Thriving Heath",
+"kind": "color",
+"answers": {
+"colour": "blue"
+},
+"offers": [
+"blue",
+"black",
+"red",
+"green"
+],
+"notOffered": [
+"white"
+],
+"want": "U"
+},
+{
+"v": "person colour",
+"how": "person_enters",
+"person": true,
+"card": "Utopia Sprawl",
+"kind": "color",
+"answers": {
+"colour": "black"
+},
+"offers": [
+"white",
+"blue",
+"black",
+"red",
+"green"
+],
+"want": "B"
+},
+{
+"v": "person card name",
+"how": "person_enters",
+"person": true,
+"card": "Pithing Needle",
+"kind": "card_name",
+"opp": [
+"Prodigal Sorcerer",
+"Grim Lavamancer"
+],
+"answers": {
+"card name": "Grim Lavamancer"
+},
+"offers": [
+"Prodigal Sorcerer",
+"Grim Lavamancer",
+"Forest"
+],
+"want": "Grim Lavamancer"
+},
+{
+"v": "person card name nonland",
+"how": "person_enters",
+"person": true,
+"card": "Nevermore",
+"kind": "card_name",
+"opp": [
+"Lightning Bolt",
+"Shock"
+],
+"answers": {
+"card name": "Shock"
+},
+"offers": [
+"Lightning Bolt",
+"Shock"
+],
+"notOffered": [
+"Forest",
+"Island"
+],
+"want": "Shock"
+},
+{
+"v": "person card name nonland",
+"how": "person_enters",
+"person": true,
+"card": "Phyrexian Revoker",
+"kind": "card_name",
+"opp": [
+"Prodigal Sorcerer"
+],
+"answers": {
+"card name": "Prodigal Sorcerer"
+},
+"offers": [
+"Prodigal Sorcerer",
+"Grizzly Bears"
+],
+"notOffered": [
+"Forest"
+],
+"want": "Prodigal Sorcerer"
+},
+{
+"v": "person number",
+"how": "person_enters",
+"person": true,
+"card": "Talion, the Kindly Lord",
+"kind": "number",
+"answers": {
+"number": 7
+},
+"want": 7
+},
+{
+"v": "person number",
+"how": "person_enters",
+"person": true,
+"card": "Sanctum Prelate",
+"kind": "number",
+"answers": {
+"number": 3
+},
+"want": 3
+},
+{
+"v": "resolve creature_type other than",
+"how": "activate",
+"card": "Unnatural Selection",
+"target": "Llanowar Elves",
+"me": [
+"Llanowar Elves"
+],
+"not": "wall"
+},
+{
+"v": "resolve creature_type other than",
+"how": "activate",
+"card": "Imagecrafter",
+"target": "Llanowar Elves",
+"me": [
+"Llanowar Elves"
+]
+},
+{
+"v": "resolve color",
+"how": "spell",
+"card": "Akroma's Blessing",
+"kind": "color",
+"land": "Plains",
+"lands": 4,
+"me": [
+"Llanowar Elves"
+],
+"opp": [
+"Goblin Guide"
+],
+"theirs": [
+"Goblin Guide"
+],
+"want": "R"
+},
+{
+"v": "resolve color",
+"how": "spell",
+"card": "Sudden Demise",
+"kind": "color",
+"land": "Mountain",
+"lands": 6,
+"opp": [
+"Goblin Guide",
+"Llanowar Elves"
+],
+"theirs": [
+"Goblin Guide",
+"Llanowar Elves"
+],
+"after": [
+[
+"Goblin Guide",
+"theirs",
+"graveyard"
+],
+[
+"Llanowar Elves",
+"theirs",
+"battlefield"
+]
+],
+"want": "R"
+},
+{
+"v": "resolve creature_type",
+"how": "spell",
+"card": "Kindred Dominance",
+"kind": "creature_type",
+"land": "Swamp",
+"lands": 7,
+"me": [
+"Llanowar Elves"
+],
+"mine": [
+"Llanowar Elves"
+],
+"opp": [
+"Goblin Guide"
+],
+"theirs": [
+"Goblin Guide"
+],
+"after": [
+[
+"Goblin Guide",
+"theirs",
+"graveyard"
+],
+[
+"Llanowar Elves",
+"mine",
+"battlefield"
+]
+],
+"want": "elf"
+},
+{
+"v": "resolve creature_type",
+"how": "spell",
+"card": "Distant Melody",
+"kind": "creature_type",
+"land": "Island",
+"lands": 4,
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"mine": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"want": "elf",
+"drew": 2
+},
+{
+"v": "resolve card_name",
+"how": "spell",
+"card": "Demonic Consultation",
+"kind": "card_name",
+"land": "Swamp",
+"lands": 1,
+"me": [
+"Sol Ring",
+"Lightning Greaves"
+]
+},
+{
+"v": "resolve number",
+"how": "spell",
+"card": "Expel the Interlopers",
+"kind": "number",
+"land": "Plains",
+"lands": 5,
+"opp": [
+"Goblin Guide"
+],
+"theirs": [
+"Goblin Guide"
+]
+},
+{
+"v": "gods willing",
+"how": "gods_willing",
+"card": "Gods Willing",
+"target": "Llanowar Elves",
+"threat": "Lightning Bolt",
+"me": [
+"Llanowar Elves"
+],
+"opp": [
+"Lightning Bolt"
+],
+"want": "red"
+},
+{
+"v": "read enters creature_type from a list",
+"how": "read",
+"enters": true,
+"card": "Eclipsed Realms",
+"want": [
+{
+"kind": "creature_type",
+"opts": [
+"elemental",
+"elf",
+"faerie",
+"giant",
+"goblin",
+"kithkin",
+"merfolk",
+"treefolk"
+]
+}
+]
+},
+{
+"v": "read enters creature_type from a list",
+"how": "read",
+"enters": true,
+"card": "Dawn-Blessed Pennant",
+"want": [
+{
+"kind": "creature_type",
+"opts": [
+"elemental",
+"elf",
+"faerie",
+"giant",
+"goblin",
+"kithkin",
+"merfolk",
+"treefolk"
+]
+}
+]
+},
+{
+"v": "enters creature_type from a list",
+"how": "enters",
+"card": "Eclipsed Realms",
+"kind": "creature_type",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"want": "elf"
+},
+{
+"v": "enters creature_type from a list",
+"how": "enters",
+"card": "Dawn-Blessed Pennant",
+"kind": "creature_type",
+"me": [
+"Goblin Guide"
+],
+"want": "goblin"
+},
+{
+"v": "person creature type from a list",
+"how": "person_enters",
+"person": true,
+"card": "Eclipsed Realms",
+"kind": "creature_type",
+"answers": {
+"creature type": "Faerie"
+},
+"offers": [
+"Elf",
+"Faerie",
+"Treefolk"
+],
+"notOffered": [
+"Human",
+"Dragon"
+],
+"want": "faerie"
+}
+]
+}

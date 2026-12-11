@@ -1,5 +1,6 @@
 'use strict';
 const RM = require('./read/add_mana');
+const RCH = require('./read/choose');   // P48
 const RMODAL = require('./read/modal');
 const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 // engine2/sim — effect executors: one function per IR effect op (docs/engine2-ir-spec.md §4),
@@ -3769,7 +3770,7 @@ const OPS = {
         if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
       }
       searchers++; ctx.searched = true;
-      who.emit('searches_library', { controller: 'you' });
+      who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
       // Aven Mindcensor (701.23f): an opponent of its controller searches only the top N
       let pool = lib.you.library.slice();
       for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));
@@ -4982,8 +4983,13 @@ const OPS = {
   },
   extra_trigger(g, e, ctx) { return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80)); },
   choose(g, e, ctx) {
+    // P48: the reader's form (read/choose.js e.rd); no words are read here.
+    const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
+    // "As this enters, choose …": made by Game#_entered (def.rdChoose) as it entered
+    if (rd.form === 'enters') return true;
     // "…the basic land type of your choice" (Moonbow Illusionist): chosen as the ability resolves; the land it will change was picked when it went on the stack.
-    if (e.choice === 'basic_land_type') {
+    if (rd.kind === 'basic_land_type') {
       if (ctx.announcing) return false;
       const aimed = ctx.picked ? [...ctx.picked.values()].flat().find(x => x && !x.kind && x.def && x.def.isLand) : null;
       const t = g.pilot.chooseBasicLandType ? g.pilot.chooseBasicLandType(g, aimed, ctx) : null;
@@ -4992,7 +4998,7 @@ const OPS = {
       return true;
     }
     // Hydroelectric Specimen: "you may change the target of target instant or sorcery spell with a single target to this creature".
-    if (/change the target of target instant or sorcery spell with a single target to this creature/i.test(e.text || '')) {
+    if (rd.form === 'to_self') {
       if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
       const me = ctx.src;
       const items = g.table.stack.filter(it => it.kind === 'spell' && !it.obj.def.isPermanent && it.ctx && it.ctx.picked && (() => {
@@ -5012,9 +5018,8 @@ const OPS = {
     }
     // Redirect Lightning, Deflecting Swat: "[you may] change the target of / choose new targets for target spell [or ability]
     // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
-    { const rm = /^(?:you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?\.?$/i.exec(String(e.text || '').trim());
-      if (rm && g.table) {
-        const T = g.table, single = !!rm[2], kind = rm[1].toLowerCase(), may = /^you may\b/i.test(String(e.text || '').trim());
+    { if (rd.form === 'retarget' && g.table) {
+        const T = g.table, single = rd.single, kind = rd.kind, may = rd.may;
         const aims = it => retargetAims(g, it);
         const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
@@ -5037,12 +5042,11 @@ const OPS = {
       } }
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
     // creatures except creatures chosen this way." The caster chooses for every player (ctx.spared); the destroy reads it.
-    { const cm = /^for each player, choose a creature with power (\d+) or less that player controls$/i.exec(String(e.text || '').trim());
-      if (cm && g.table) {
+    { if (rd.form === 'spared' && g.table) {
         if (ctx.announcing) return false;
         ctx.spared = [];
         for (const h of [g].concat(g.livingOpps().map(p => p.game))) {
-          const cands = h.bf.filter(o => h.isCreature(o) && h.chars(o).power <= +cm[1]);
+          const cands = h.bf.filter(o => h.isCreature(o) && h.chars(o).power <= rd.power);
           if (!cands.length) continue;
           const pick = g.pilot.chooseSpared ? g.pilot.chooseSpared(g, h, cands, ctx.src) : cands[0];
           if (pick) { ctx.spared.push(pick); g.note(`    ${h.name}'s ${pick.def.name} is chosen`); }
@@ -5050,19 +5054,44 @@ const OPS = {
         return true;
       } }
     // "The Ring tempts you" filed as a choice of Ring-bearer.
-    if (/\bthe ring tempts you\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && /ring-bearer|ring tempts you/i.test(e.text || '')) return !ctx.announcing && ringTempts(g);
-    // The kernel plays with the deck's own colour and creature type chosen (run.loadDeck), and aims "that player" at its usual target.
-    // "Choose a color. … hexproof from that color … creatures of that color" (Skrelv): chosen as it resolves (the person is
-    // asked: human.js chooseColor); the later clauses read ctx.chosenColor.
-    if (e.choice === 'color' && /\bthat colou?r\b/i.test(ctx.abilityText || '')) {
-      if (ctx.announcing) return false;
-      const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, ctx) : 'W';
-      ctx.chosenColor = /^[WUBRG]$/.test(c) ? c : 'W';
+    if (rd.form === 'ring') return !ctx.announcing && ringTempts(g);
+    if (rd.form === 'player') return true;           // "choose an opponent / target player": the later effects read it (chosenOppEffect, chosenPlayer)
+    if (rd.form === 'named') return true;            // the Sieges: Game#_entered (def._named)
+    if (rd.form !== 'value') return skip(g, ctx, 'choice not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 60));
+    if (ctx.announcing) return false;
+    // A choice made as the spell or ability resolves (608.2d): kept on ctx for the clauses after it, and on the source for its
+    // filters ("of the chosen type", "with the chosen name"); a permanent's choice as it entered is not overwritten.
+    const src = ctx.src, keep = (k, v) => { ctx[k] = v; if (src && !(src.zone === 'battlefield' && src[k] != null && (RCH.enterChoices(src.def).length))) src[k] = v; };
+    if (rd.kind === 'color') {
+      const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, src, Object.assign({}, ctx, { choice: rd })) : null;
+      keep('chosenColor', /^[WUBRG]$/.test(c || '') && c !== rd.not ? c : 'WUBRG'.split('').find(x => x !== rd.not));
       g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[ctx.chosenColor]}`);
       return true;
     }
-    if (R.CHOICES_ASSUMED.has(e.choice) || e.choice === 'player' || e.choice === 'opponent') return true;
-    return skip(g, ctx, 'choice not modelled (' + (e.choice || '?') + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
+    if (rd.kind === 'creature_type') {
+      if (ctx.typeChosen) return true;
+      ctx.typeChosen = true;
+      keep('chosenType', g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, src, rd) : null);
+      if (ctx.chosenType) g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenType}`);
+      return !!ctx.chosenType;
+    }
+    if (rd.kind === 'card_name') {
+      keep('chosenName', g.pilot.chooseCardName ? g.pilot.chooseCardName(g, src, rd, ctx) : null);
+      if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
+      return !!ctx.chosenName;
+    }
+    if (rd.kind === 'number') {
+      const hi = rd.hi == null ? 20 : rd.hi;
+      keep('chosenNumber', g.pilot.chooseNumber ? g.pilot.chooseNumber(g, src, rd.lo, hi, ctx) : rd.lo);
+      g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`);
+      return true;
+    }
+    if (rd.kind === 'card_type') {
+      keep('chosenCardType', g.pilot.chooseCardType ? g.pilot.chooseCardType(g, src, rd.opts, null) : rd.opts[0]);
+      g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenCardType}`);
+      return true;
+    }
+    return skip(g, ctx, 'choice not modelled (' + rd.kind + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
   },
   // Dice (706): the reader's form (read/roll_die.js e.rd): how many, which sides, the result table.
   roll_die(g, e, ctx) {
@@ -8033,8 +8062,8 @@ function runList(g, list, ctx) {
     if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
     if (wantThose && !ctx.announcing) { if (isThose(e)) e = thoseOp(g, e, ctx); else noteThose(g, e, ctx); }
     // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
-    if (!ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell) { const cn = /^choose a number between (\d+) and (\d+)\./i.exec(String(ctx.src.def.text || '').trim());
-      if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, +cn[1], +cn[2], ctx) : +cn[2]; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
+    { const cn = !ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'number' ? ctx.src.def.rdSpellChoose : null;   // P48: read/choose.js spellChoice
+      if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = ctx.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, cn.lo, cn.hi, ctx) : cn.hi; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
     // High Tide: "Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}" — a
     // table-wide mana bonus for this turn (Game#manaBonuses), not mana now.
     { const tm = e.op === 'add_mana' && e.condition && RB.flow(e.condition, 8);
@@ -8808,9 +8837,9 @@ function runList(g, list, ctx) {
     else {
       // "Choose a creature type. Destroy all creatures that aren't of the chosen type." (Kindred Judgment): a spell's
       // choice, made as it resolves (the pilot's, or the person's at a live table), kept on the spell for the filters.
-      if (!ctx.announcing && ctx.src && !ctx.typeChosen && ((e.op === 'choose' && e.choice === 'creature_type') || (/(?:^|\. )choose a creature type\b/i.test(e.text || ctx.abilityText || (ctx.spell && ctx.src.def.text) || '') && !/\bas [^.]*\benters\b/i.test(e.text || ctx.abilityText || (ctx.spell && ctx.src.def.text) || '')))) {
+      if (!ctx.announcing && ctx.src && !ctx.typeChosen && e.op !== 'choose' && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'creature_type') {   // P48: read/choose.js spellChoice
         ctx.typeChosen = true;
-        ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src) : g.chosenType;
+        ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
       const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;
