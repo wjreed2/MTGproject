@@ -120,6 +120,7 @@ function runRow(r) {
     const [seat, what] = split(key), g = G(seat);
     if (what === 'life') return g.you.life;
     if (what === 'emblems') return (g.emblems || []).length;
+    if (what === 'noMaxHand') return g.you.noMaxHand ? 1 : 0;
     if (what === 'pool') return g.you.pool.length;
     if (what === 'landPlays') return g.landPlays();
     if (['hand', 'library', 'graveyard', 'exile'].includes(what)) return g.you[what].length;
