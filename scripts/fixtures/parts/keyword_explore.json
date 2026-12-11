@@ -1,0 +1,401 @@
+{
+ "part": "keyword:explore",
+ "ops": [
+  "explore"
+ ],
+ "cards": "./fixtures/parts/p55-cards.json",
+ "rows": [
+  {
+   "card": "Get Lost",
+   "variation": "a Map token is made; its ability (111.10l: {1}, {T}, sacrifice: target creature you control explores, sorcery speed) makes the creature explore (701.44a) (an opponent's Maps, the AI seat)",
+   "text": "Destroy target creature, enchantment, or planeswalker. Its controller creates two Map tokens.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Get Lost",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant destroyed (CR 701.8)": "zone:op:Hill Giant:graveyard",
+      "its controller has two Maps": "tokens:op:Map:2",
+      "the caster has none": "tokens:me:Map:0"
+     }
+    },
+    {
+     "top": "op:Forest"
+    },
+    {
+     "run": "map:op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "the land went to its hand (701.44a)": "zone:op:Forest:hand",
+      "one Map sacrificed": "tokens:op:Map:1"
+     }
+    },
+    {
+     "counters": {
+      "op:Gray Ogre": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fanatical Offering",
+   "variation": "a Map token is made; its ability (111.10l: {1}, {T}, sacrifice: target creature you control explores, sorcery speed) makes the creature explore (701.44a) (nonland: +1/+1 counter)",
+   "text": "As an additional cost to cast this spell, sacrifice an artifact or creature. Draw two cards and create a Map token.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "cast": "me:Fanatical Offering"
+    },
+    {
+     "expect": {
+      "a Map token (111.10l)": "tokens:me:Map:1"
+     }
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "run": "map:me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "the Map was sacrificed": "tokens:me:Map:0",
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Gray Ogre": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spyglass Siren",
+   "variation": "a Map token is made; its ability (111.10l: {1}, {T}, sacrifice: target creature you control explores, sorcery speed) makes the creature explore (701.44a) (an enters trigger)",
+   "text": "When this creature enters, create a Map token.",
+   "steps": [
+    {
+     "put": "me:Spyglass Siren"
+    },
+    {
+     "expect": {
+      "a Map token (111.10l)": "tokens:me:Map:1"
+     }
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "map:me:Spyglass Siren"
+    },
+    {
+     "counters": {
+      "me:Spyglass Siren": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "the Map was sacrificed": "tokens:me:Map:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cenote Scout",
+   "variation": "the person's seat: a nonland card revealed, they choose graveyard or keep on top (701.44a) (graveyard)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Cenote Scout"
+    },
+    {
+     "counters": {
+      "me:Cenote Scout": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "the revealed card went to the graveyard": "zone:me:Gray Ogre:graveyard"
+     }
+    },
+    {
+     "asked": {
+      "explore": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "explore": true
+   }
+  },
+  {
+   "card": "Brazen Buccaneers",
+   "variation": "the person's seat: a nonland card revealed, they choose graveyard or keep on top (701.44a) (keep on top)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Brazen Buccaneers"
+    },
+    {
+     "counters": {
+      "me:Brazen Buccaneers": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "the revealed card stayed in the library": "zone:me:Gray Ogre:library"
+     }
+    },
+    {
+     "asked": {
+      "explore": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "explore": false
+   }
+  },
+  {
+   "card": "Dire Fleet Interloper",
+   "variation": "the person's seat: a nonland card revealed, they choose graveyard or keep on top (701.44a) (graveyard)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Dire Fleet Interloper"
+    },
+    {
+     "counters": {
+      "me:Dire Fleet Interloper": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "the revealed card went to the graveyard": "zone:me:Gray Ogre:graveyard"
+     }
+    },
+    {
+     "asked": {
+      "explore": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "explore": true
+   }
+  },
+  {
+   "card": "Cenote Scout",
+   "variation": "the AI seat explores: a land to its hand, a nonland +1/+1 counter (701.44a)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "op:Forest"
+    },
+    {
+     "put": "op:Cenote Scout"
+    },
+    {
+     "counters": {
+      "op:Cenote Scout": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "expect": {
+      "the land went to its hand": "zone:op:Forest:hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Siren Lookout",
+   "variation": "the AI seat explores: a land to its hand, a nonland +1/+1 counter (701.44a)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "op:Gray Ogre"
+    },
+    {
+     "put": "op:Siren Lookout"
+    },
+    {
+     "counters": {
+      "op:Siren Lookout": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seekers' Squire",
+   "variation": "the AI seat explores: a land to its hand, a nonland +1/+1 counter (701.44a)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "op:Forest"
+    },
+    {
+     "put": "op:Seekers' Squire"
+    },
+    {
+     "counters": {
+      "op:Seekers' Squire": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "expect": {
+      "the land went to its hand": "zone:op:Forest:hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Get Lost",
+   "variation": "keyword:explore read: every 'explores' line belongs to a read explore ability or a Map token",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore read": "kw:Get Lost:explore:read",
+      "no words:keyword:explore": "part:Get Lost:explore:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fanatical Offering",
+   "variation": "keyword:explore read: every 'explores' line belongs to a read explore ability or a Map token",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore read": "kw:Fanatical Offering:explore:read",
+      "no words:keyword:explore": "part:Fanatical Offering:explore:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spyglass Siren",
+   "variation": "keyword:explore read: every 'explores' line belongs to a read explore ability or a Map token",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore read": "kw:Spyglass Siren:explore:read",
+      "no words:keyword:explore": "part:Spyglass Siren:explore:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cenote Scout",
+   "variation": "keyword:explore read: every 'explores' line belongs to a read explore ability or a Map token",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore read": "kw:Cenote Scout:explore:read",
+      "no words:keyword:explore": "part:Cenote Scout:explore:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hakbal of the Surging Soul",
+   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore unread": "kw:Hakbal of the Surging Soul:explore:unread",
+      "words:keyword:explore": "part:Hakbal of the Surging Soul:explore:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Amalia Benavides Aguirre",
+   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore unread": "kw:Amalia Benavides Aguirre:explore:unread",
+      "words:keyword:explore": "part:Amalia Benavides Aguirre:explore:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Deadeye Tracker",
+   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore unread": "kw:Deadeye Tracker:explore:unread",
+      "words:keyword:explore": "part:Deadeye Tracker:explore:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Defossilize",
+   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:explore unread": "kw:Defossilize:explore:unread",
+      "words:keyword:explore": "part:Defossilize:explore:has"
+     }
+    }
+   ]
+  }
+ ]
+}

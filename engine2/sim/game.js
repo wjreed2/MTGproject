@@ -350,6 +350,7 @@ class Game {
       else { let k = 0; if (rd.amount) { k = F.quantity(this, rd.n || e.n, { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
       if (base.sw) { ch.power += pt.t; ch.toughness += pt.p; } else { ch.power += pt.p; ch.toughness += pt.t; }   // 7c before a 7d switch
     }
+    for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); }      // P54d: another player's 'loses flying' (Grounded, Archetype of Imagination)
     return ch;
   }
   /**
@@ -439,6 +440,7 @@ class Game {
     // Switching power and toughness (layer 7d, 613.4d): after every other change; two switches cancel.
     if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
+    for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
@@ -826,7 +828,7 @@ class Game {
     for (const k of this.grants('grantActivated')) {
       if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
-      out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
+      out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true, granter: k.src });   // granter: the permanent that gives it (a cost that sacrifices or unattaches it)   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
     // a granted outlast [cost] (702.107a; Enduring Sliver, Arcus Acolyte): the ability k7c builds for a printed one, one per instance
     if (obj.zone === 'battlefield' && this.hasKw(obj, 'outlast')) (this.chars(obj).kwParam || {}).outlast?.forEach((c, i) => { if (typeof c === 'string') out.push({ a: { kind: 'activated', cost: { mana: c, tap: true }, activation_limit: 'sorcery_only',
@@ -858,7 +860,16 @@ class Game {
     for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
+  /** P54d: why this player can't play lands now ("Players can't play lands": lock no_land; "Target player can't play lands this
+   * turn": Table landBans), or null. */
+  landBanWhy() {
+    const T = this.table; if (!T) return null;
+    const lk = T.locked(this, 'no_land'); if (lk) return `${lk[0].o.def.name}: ${lk[0].l.you ? 'you' : 'players'} can't play lands`;
+    const b = (T.landBans || []).find(x => x.turn === T.turnId() && x.seat === this.seat); if (b) return `${b.src}: you can't play lands this turn`;
+    return null;
+  }
   landPlays() {
+    if (this.landBanWhy()) return 0;
     // "Each player may play an additional land on each of their turns" (Ghirapur Orrery, Rites of Flourishing): anyone's.
     const each = o => !o.neutered && (o.def._eachLand !== undefined ? o.def._eachLand : (o.def._eachLand = /\beach player may play an additional land on each of their turns\b/i.test(o.def.text || '')));
     const k = this.bf.concat(this.foreignBf()).filter(each).length;
@@ -877,8 +888,11 @@ class Game {
   /** "Your maximum hand size is five" (Necrodominance): the smallest such number among this player's permanents, else seven. */
   maxHandSize() {
     let n = MAX_HAND;
-    for (const o of this.bf) { if (o.neutered) continue; const mh = RS.rdr(o.def).maxHand; if (mh != null && Number.isFinite(mh)) n = Math.min(n, mh); }
-    return n;
+    // 402.2 / 613.7: the latest 'is N' sets it (Necrodominance five, Twenty-Toed Toad twenty), then the changes apply
+    let ts = -Infinity;
+    for (const o of this.bf) { if (o.neutered) continue; const mh = RS.rdr(o.def).maxHand; if (mh != null && Number.isFinite(mh) && (o.ts || 0) >= ts) { n = mh; ts = o.ts || 0; } }
+    for (const o of this.bf) if (!o.neutered && !o.faceDown) n += RS.rdr(o.def).maxHandDelta || 0;   // P54d: Thought Eater -3, Trusted Advisor +2
+    return Math.max(0, n);
   }
   /**
    * A card or permanent that would be put into this player's graveyard: the replacement that sends it elsewhere instead
@@ -1682,7 +1696,8 @@ class Game {
   /** Total toxic value (702.164b): the printed instance plus each one granted ("gains toxic 1": Skrelv). */
   toxicTotal(o) {
     let n = 0;
-    if (o.def.keywords.has('toxic') && !o.neutered) n += parseInt(o.def.keywords.get('toxic'), 10) || parseInt((/\btoxic (\d+)/i.exec(o.def.text || '') || [])[1], 10) || 0;
+    // P55: the printed instances read once by read/keyword.js (rdKw.toxic: param N, n instances); an unread one is an audit gap
+    if (o.def.keywords.has('toxic') && !o.neutered) { const r = RKW.kw(o.def, 'toxic'); if (r) n += r.param * (r.n || 1); }
     for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
     return n;
   }
@@ -5666,6 +5681,8 @@ class Game {
       // "Sacrifice this creature" named in the words: the data also carries it as the sacrifice itself; with a second thing
       // named (Kyscu Drake: "…and a creature named Spitting Drake") this one is paid in addition to it.
       case 'sac_self': if (p.paidHere || (c.sacrifice && !rd.sacSelf)) X({ sacSelfToo: true }); break;
+      // a granted ability's cost that names the permanent giving it ("{T}, Sacrifice Blazing Torch: …", "Unattach Heartseeker")
+      case 'sac_granter': case 'unattach_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
         const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !(c.tap && o === obj));
         if (cands.length < p.n) return null;
@@ -5945,6 +5962,8 @@ class Game {
       this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'} (X=${info.x})`);
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
+    if (ex && ex.sacGranter && ex.sacGranter.zone === 'battlefield') (ex.sacGranter.home || this).sacrifice(ex.sacGranter);
+    if (ex && ex.unattachGranter) { ex.unattachGranter.attachedTo = null; this.note(`    ${ex.unattachGranter.def.name} is unattached`); this.dirty(); }
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
     if (ex0 && ex0.craftSpec) {
       // Craft: the materials (the person picks: human.js chooseCraft), then this permanent, exiled as the cost (702.167a);
@@ -6116,7 +6135,11 @@ class Game {
    */
   untapStep() {
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap(this);
-    const held = this._untapLocks();
+    const held0 = this._untapLocks();
+    // P54d: "You may choose not to untap this <permanent> during your untap step" (read/restriction.js printed mayNotUntap): the controller chooses
+    const kept = new Set(this.bf.filter(o => o.tapped && !o.frozen && !held0(o) && !o.neutered && !o.faceDown && RS.rdr(o.def).mayNotUntap && this.pilot && this.pilot.chooseKeepTapped && this.pilot.chooseKeepTapped(this, o)));
+    for (const o of kept) this.note(`    ${o.def.name} stays tapped (its controller chose not to untap it)`);
+    const held = o => held0(o) || kept.has(o);
     const was = this.bf.filter(o => o.tapped && !o.frozen && !held(o));
     for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
     this.endNextTurnMods();

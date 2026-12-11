@@ -4002,6 +4002,22 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
     check('Chaos Warp: a reveal op for the owner\'s top card, naming it, said to everyone', rv.length === 1 && rv[0].seat === 1 && rv[0].from === 'library' && !!rv[0].cards[0].name && !rv[0].private && /reveals /.test(rv[0].text),
       { rv: rv.map(op => op.text), refused: refusals(A), hg: at(T, 1, 'Hill Giant') });
   }
+  // P55 keyword:ninjutsu at the person's seat (702.49a): after blockers they are offered the ninja; the unblocked Raging Goblin
+  // goes back to hand and the ninja is on the battlefield, tapped and attacking, and deals its combat damage.
+  for (const c of require('./fixtures/parts/p55-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+  for (const [ninja, pw] of [['Ninja of the Deep Hours', 2], ['Prosperous Thief', 3], ['Mistblade Shinobi', 1]]) {
+    let asked = null;
+    const { T, A } = scenario(deckOf([ninja, 'Raging Goblin'], 'Island'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Island', 'Island', 'Island', 'Raging Goblin'], hand: [ninja] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.att) { A.att = true; return { type: 'attack' }; } return null; },
+        ask(p) {
+          if (p.kind === 'attackers') return { attacks: [{ card: p.attackers.find(a => a.name === 'Raging Goblin').key, target: p.defenders.find(d => d.kind === 'player').key }] };
+          if (p.kind === 'ninjutsu') { asked = p; return { ninja: p.ninjas[0].key, returning: p.unblocked[0].key }; }
+          return null; } }, { maxTurns: 1 });
+    const n = T.games[0].bf.find(o => o.def.name === ninja);
+    check(`Ninjutsu (the person's) ${ninja}: offered after blockers; Raging Goblin back to hand, the ninja on the battlefield, ${pw} damage dealt`, !!asked && at(T, 0, 'Raging Goblin') === 'hand' && !!n && T.games[1].you.life === 40 - pw,
+      { asked: !!asked, goblin: at(T, 0, 'Raging Goblin'), ninja: at(T, 0, ninja), life: T.games[1].you.life, refused: refusals(A) });
+  }
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   if (batches) reportBatches(await batches);
   console.log(`\n${passed} passed, ${failed} failed`);

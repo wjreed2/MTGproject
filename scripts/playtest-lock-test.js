@@ -22,6 +22,14 @@ console.log('card lock');
     restrictions: [{ kind: 'enters_tapped', text: 'This creature enters tapped.' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
   check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:cost:additional,words:modal,words:static', ps);
+  // D1: a gap the engine records only in play (filter.condition null on an activation condition or an effect's condition) is a part
+  { const act = (text, cond) => ({ name: 'A', types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'activated', text, cost: { mana: '{1}' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.', condition: cond }] }] });
+    const ug = d => L.useGaps(d).map(u => u.part + ' ' + u.reason).join(' | ');
+    check('D1: an activation condition nothing reads is words:condition', ug(act('{1}: Draw a card. Activate only if this creature is attacking.')) === 'words:condition activation condition not read: Activate only if this creature is attacking', ug(act('{1}: Draw a card. Activate only if this creature is attacking.')));
+    check('D1: …and keeps the card from verified', L.partsOf(act('{1}: Draw a card. Activate only if this creature is attacking.')).has('words:condition'));
+    check('D1: a read activation condition is no gap', ug(act('{1}: Draw a card. Activate only if you have no cards in hand.')) === '');
+    check('D1: an effect condition nothing reads is words:condition', ug(act('{1}: Draw a card.', { text: 'When target creature other than this creature dies this turn' })) === 'words:condition condition: When target creature other than this creature dies this turn');
+    check('D1: a read effect condition is no gap', ug(act('{1}: Draw a card.', { text: 'If you control an artifact' })) === '' && !L.partsOf(act('{1}: Draw a card.', { text: 'If you control an artifact' })).has('words:condition')); }
   // P29: a cast trigger whose head the reader leaves unread gives the card words:trigger:cast_spell; a read one does not
   { const cs = (text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: 'cast_spell' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read cast trigger: trigger:cast_spell only', cs('Whenever you cast a noncreature spell, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you cast a noncreature spell, draw a card.'));
@@ -200,6 +208,18 @@ console.log('reading check');
     check(`${odd.text.split('\n').pop()} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);
     check(`${plain.text.split('\n').pop()} is plain keyword:${k}`, !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [...L.partsOf(plain)]);
   }
+}
+{
+  console.log('P55: an explore wording read/explore.js leaves unread gives words:keyword:explore; a Map maker and a trigger head do not');
+  const L = require('./playtest-card-lock');
+  const ex = (t, abilities) => L.partsOf({ name: 'Test Scout', keywords: new Map([['explore', null]]), text: t, abilities: abilities || [] });
+  check('an explores line no ability reads is words:keyword:explore', ex('At the beginning of combat on your turn, each Merfolk creature you control explores.').has('words:keyword:explore'));
+  check('a Map token maker is keyword:explore only', !ex('When this creature enters, create a Map token. (It\'s an artifact with "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.")').has('words:keyword:explore'));
+  const tx = t => L.partsOf({ name: 'Test Mite', keywords: new Map([['toxic', '2']]), text: t, abilities: [] });
+  check('a printed "Trample, toxic 2" is keyword:toxic only; "Toxic X" is words:keyword:toxic', !tx('Trample, toxic 2').has('words:keyword:toxic') && tx('Toxic X, where X is your devotion to black').has('words:keyword:toxic'));
+  const nj = t => L.partsOf({ name: 'Test Ninja', keywords: new Map([['ninjutsu', null]]), text: t, abilities: [] });
+  check('"Ninjutsu {1}{U}" is keyword:ninjutsu only; a ninjutsu line with a non-mana cost is words:keyword:ninjutsu', !nj('Ninjutsu {1}{U} (reminder)').has('words:keyword:ninjutsu') && nj('Ninjutsu\u2014Sacrifice a creature.').has('words:keyword:ninjutsu'));
+  check('"whenever a creature you control explores" is the trigger\'s, not the keyword\'s', !ex('Whenever a creature you control explores, put a +1/+1 counter on this creature.').has('words:keyword:explore'));
 }
 {
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
@@ -399,6 +419,18 @@ async function poolTests() {
   const timed = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size, { a: 900000, b: 15000, 'owner:1:x': 30000, c: 15000, zz: 5 });
   check('…with the last run\'s times: decks never timed first, then the longest', timed.join(',') === 'owner:1:y,d,a,owner:1:x,b,c', timed);
   check('…every deck still there, once, whatever the times say', L.longestFirst(['b', 'a', 'c'], () => 0, { a: -1, b: 'x', c: null }).join(',') === 'b,a,c');
+}
+// The decks the lock leaves out (LOCK_SKIP: too slow to check) must not be anyone's sparring opponent either (Will, 11 Dec).
+// The card pass seats the first SPARRING_SEATS house decks by name; each skipped deck must sort well after them
+// (a margin of 5, so a few unreadable decks ahead of it cannot move it into the seats).
+{
+  const fs = require('fs'), path = require('path');
+  const HD = path.join(__dirname, '..', 'engine2', 'fixtures', 'decks');
+  const key = d => String(d.name || (d.commander && (d.commander.name || d.commander)) || '');
+  const names = fs.readdirSync(HD).filter(f => f.endsWith('.json')).map(f => ({ slug: f.replace(/\.json$/, ''), k: key(JSON.parse(fs.readFileSync(path.join(HD, f), 'utf8'))) }));
+  names.sort((a, b) => a.k.localeCompare(b.k));
+  const seats = require('../lib/playtest/card-pass').SPARRING_SEATS;
+  for (const s of L.LOCK_SKIP) { const i = names.findIndex(n => n.slug === s); check(`left out of the lock, never a sparring opponent: ${s}`, i >= seats + 5, { rank: i, seats }); }
 }
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
