@@ -1356,6 +1356,7 @@ function apnap(g, seats) {
 /** "That player": the opponent the ability chose, the target player picked for it, the cursed player, else the event's player. */
 function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'chosen' && g.table) return chooseOppNow(g, e, ctx);
+  if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
   if (pick) return pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp : null;
   const ep = ctx.src && ctx.src.enchantsPlayer;
@@ -4971,6 +4972,14 @@ const OPS = {
     if (rd.form === 'shape' && rd.shape) {
       if (rd.shape.part) return !ctx.announcing && !!(ctx.shapeDid && ctx.shapeDid.size);
       return shapeOp(g, e, ctx, Object.assign({ form: 'shape' }, rd.shape));
+    }
+    // "You have no maximum hand size for the rest of the game / until your next turn" (Wisdom of Ages, Enter the Infinite;
+    // 402.2): Game#noMaxHand reads g.noMaxGame / g.noMaxUntil (the turnSeq it lasts through, as lifeLock).
+    if (rd.form === 'nomax') {
+      if (ctx.announcing) return false;
+      if (rd.until === 'game') { g.noMaxGame = true; g.note('    you have no maximum hand size for the rest of the game'); }
+      else { g.noMaxUntil = Math.max(g.noMaxUntil == null ? -1 : g.noMaxUntil, g.turnSeq || 0); g.note('    you have no maximum hand size until your next turn'); }
+      return true;
     }
     // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
     if (rd.form === 'emblem_nomax') {
