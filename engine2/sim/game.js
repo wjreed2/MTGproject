@@ -81,7 +81,8 @@ const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost trig
 const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
 const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
 const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
-const TEXPL = require('./read/trigger_exploits');   // K5 (rec.a.trigger.rdExploits)
+const TEXPL = require('./read/trigger_exploits');
+const TEXPR = require('./read/trigger_explores');   // POOLB (rec.a.trigger.rdExplores)   // K5 (rec.a.trigger.rdExploits)
 const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
 const TCRIME = require('./read/trigger_commits_crime');
@@ -2771,6 +2772,14 @@ class Game {
           if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
           if (!TMON.fits(this, rdMo, evt, src)) continue;
         }
+        // POOLB: "whenever a creature you control explores [a land / nonland card]" (read/trigger_explores.js): the explorer and
+        // the card it revealed, from the event
+        const rdXp = TEXPR.EVENTS.has(tr.event) && !rec.keyword ? TEXPR.read(rec, src.def) : null;
+        if (rdXp) {
+          if (event !== 'explores') continue;
+          if (rdXp.unread) { this.skip(src.def.frontName || src.def.name, 'explores trigger not read: ' + rdXp.unread); continue; }
+          if (!TEXPR.fits(this, rdXp, evt, src)) continue;
+        }
         // K5: "when this creature exploits a creature" / "whenever a creature you control exploits a nontoken creature"
         // (read/trigger_exploits.js): the exploiter and the creature it exploited, from the event
         const rdEx = TEXPL.EVENTS.has(tr.event) && !rec.keyword ? TEXPL.read(rec, src.def) : null;
@@ -2950,8 +2959,6 @@ class Game {
           const m = /^(?:whenever|when)\b[^,]*?(\+1\/\+1|-1\/-1|\b[a-z]+) counters?\b/i.exec(String(rec.a.text || '').replace(/^[^—]*— /, ''));
           if (m && !/^(one|more|a|an|any|the|of|those|that|these|or)$/i.test(m[1]) && m[1].toLowerCase() !== String(evt.kind).toLowerCase()) continue;
         }
-        // Nicanzil: "whenever a creature you control explores a land card / a nonland card" — the card it revealed (none: neither).
-        if (event === 'explores') { const m = /\bexplores an? (non)?land card\b/i.exec(rec.a.text || ''); if (m && (!evt.card || !!m[1] === !!evt.land)) continue; }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -8310,7 +8317,7 @@ function restatedCond(rec) {
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores' && /^explores an? (?:non)?land card$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores') { const rd = TEXPR.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // POOLB: read/trigger_explores.js
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
