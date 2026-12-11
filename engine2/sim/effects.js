@@ -4010,11 +4010,11 @@ const OPS = {
         // "Until end of turn, whenever target creature deals damage" (Spiritualize): the creature, a target of this spell
         if (rd.bound === 'target') { const tg = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1) || []).slice(0, 1) : []; }); if (ctx.announcing) return false; ctx.boundTo = tg; }
         if (ctx.announcing) return false;
-        if (rd.bound !== 'target' && side(e, ctx, 'you') !== 'you') break;   // (bound to a target: the target is the creature watched)
+        if (rd.bound !== 'target' && !rd.scope && side(e, ctx, 'you') !== 'you') break;   // (a scoped head, "whenever a player …": the caster's trigger, whoever the data names)   // (bound to a target: the target is the creature watched)
         // bound to one creature: the target of this effect, or the creature an earlier part chose ("that creature")
         let bound = null;
         if (rd.bound) { bound = (rd.bound === 'target' ? ctx.boundTo || [] : ctx.aimed && ctx.aimed.length ? ctx.aimed : ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!bound.length) return skip(g, ctx, 'turn trigger: no creature to watch'); }
-        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, bound, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: rd.head } } }, null);
+        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, bound, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: rd.scope || 'you' }, effects: e.sub, text: rd.head } } }, null);
         return true;
       }
       case 'player_trigger': {
@@ -5263,7 +5263,7 @@ function restrictOnce(g, e, ctx, rd) {
       const f = e.target && e.target.object;
       const hit = !f || (f.or_self && !f.types) ? (ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []) : restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing) return false;
-      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src }; else o.frozen = true; (o.home || g).dirty(); }
+      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
       if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : ' during the next untap step'}`);
       return hit.length > 0;
     }
@@ -5343,7 +5343,10 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // "it" / "that creature": the permanent the ability is about.
   if (sj.anaphor) {
-    const it = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
+    // (P33b: the one object the ability targeted comes before the trigger's event object: "When this creature enters, tap target
+    // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
+    const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
+    const it = [].concat(ctx.last || [], pk.length === 1 ? pk : [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
     if (it.length) return it.slice(0, 1);
   }
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
@@ -9038,6 +9041,15 @@ function graveyardReady(g, list, ctx, min) {
 }
 
 // P45: a pick of a kind from the looked-at cards filed as draw / bounce (read/reveal.js destinations: e.rdLook).
+// P33b: an effect whose duration the data filed as its condition (read/branch.js durations: e.rdDur): it does nothing if the
+// duration has already ended (611.2b), and what it makes lasts while the duration holds (Game#addMod / untap locks / gained
+// abilities carry the "while"; Game#controlEnds ends them).
+for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) {
+  if (!e.rdDur || ctx.announcing) return f0.call(this, g, e, ctx);
+  const w = F.whileFn(g, e.rdDur, ctx.src); if (!w()) return false;
+  const T = g.table || g, was = T._curWhile; T._curWhile = w;
+  try { return f0.call(this, g, e, ctx); } finally { T._curWhile = was; }
+}; }
 for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) { if (e.rdLook && !ctx.announcing) return pickLooked(g, e, e.rdLook, ctx); return f0.call(this, g, e, ctx); }; }
 
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.

@@ -426,6 +426,7 @@ function subWord(g, w) {
 // "six or more lands", "a creature with power 4 or greater", "an Urza's Mine and an Urza's Tower",
 // "a Swamp or a Mountain" → true/false, or null when a word in it is not understood.
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'token']);
+const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function controlClause(g, clause, src) {
   const parts = clause.split(/\s+and\s+(?=an? |\d|one |two |three |four |five |six |seven |eight |nine |ten |at least |no )/);
   for (const part of parts) {
@@ -441,7 +442,8 @@ function controlClause(g, clause, src) {
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     if ((m = / with different names$/.exec(t))) { distinct = true; t = t.slice(0, m.index); }
     else if ((m = / with different powers$/.exec(t))) { distinct = 'power'; t = t.slice(0, m.index); }   // P53 coven: creatures whose powers differ
-    if ((m = / with power (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] }; t = t.slice(0, m.index); }
+    if ((m = / with (power|toughness) (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2], stat: m[1] }; t = t.slice(0, m.index); }
+    if (t === 'your commander') { if (!cmp(controlsCommander(g) ? 1 : 0, { op, n })) return false; continue; }   // P33b (T'Chaka)
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
     const alts = t.split(/\s+or\s+(?:an? )?|,\s*(?:or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
@@ -455,6 +457,8 @@ function controlClause(g, clause, src) {
         if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
         else if (w === 'legendary') preds.push(o => o.def.isLegendary);
         else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
+        else if (COLOUR_OF[w]) preds.push(o => (o.def.colors || []).includes(COLOUR_OF[w]));   // P33b: "two or more black permanents" (Leechridden Swamp)
+        else if (w === 'colorless') preds.push(o => !(o.def.colors || []).length);             // P33b: "another colorless creature" (Skitterskin)
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
@@ -468,7 +472,7 @@ function controlClause(g, clause, src) {
       else tests.push(o => preds.every(p => p(o)));
     }
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
-    if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o).power, pw));
+    if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
     const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
@@ -926,6 +930,7 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
       const os = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -1023,6 +1028,13 @@ function evalRd(g, rd, ctx, src) {
         case 'land_played': return (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g);
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
+        case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
+        case 'left_gy': return g.turnLog('leftGy').length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
+        case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
+        case 'entered': {   // P33b: permanents that entered under your control this turn (Game#move turnLog('perm'))
+          const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
+          return g.turnLog('perm').filter(x => fits(x.def)).length >= rd.n;
+        }
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
         case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
@@ -1093,6 +1105,17 @@ function evalRd(g, rd, ctx, src) {
       const n = rd.kind ? (cs[rd.kind] || 0) : Object.values(cs).reduce((k, v) => k + (v > 0 ? v : 0), 0);
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }
+    // ---- P33b
+    case 'opp_control': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return false; const rs = opps.map(h => controlClause(h, rd.clause, null)); return rs.some(r => r === true) ? true : rs.some(r => r == null) ? undefined : false; }
+    case 'pt_named': case 'state_named': {
+      // the source by its own name (the whole name, or the part before the comma)
+      const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' // ')[0] === rd.name)) return undefined;
+      if (rd.k === 'pt_named') return src.zone === 'battlefield' ? CMP[rd.cmp]((src.home || g).chars(src)[rd.stat], rd.n) : false;
+      return evalRd(g, { k: 'state', who: 'self', what: rd.what }, ctx, src);
+    }
+    case 'self_suspended': return !!src && (src.home || g).suspendedNow(src);
+    case 'own_exile': return g.you.exile.length > 0;
+    case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name)) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
     case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
     case 'x_library': return ctx && ctx.x != null ? ctx.x >= g.you.library.length : undefined;   // Thassa's Oracle (devotion as X)
@@ -1121,6 +1144,9 @@ function evalRd(g, rd, ctx, src) {
         case 'attacking': return !!o.attacking;
         case 'blocking': return !!o.blocking;
         case 'suspected': return !!o.suspected;
+        case 'untapped': return !o.tapped;
+        case 'in_combat': return !!(o.attacking || o.blocking);   // P33b: "attacking or blocking"
+        case 'blocked': return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o);
         case 'equipped': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isEquipment));
         case 'enchanted': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isAura));
       }
@@ -1155,6 +1181,15 @@ function isWord(g, o, w) {
   if (w === 'creature') return onBf ? h.isCreature(o) : (!!d.isCreature || d.types.has('creature'));
   if (d.types && d.types.has(w)) return true;
   return onBf ? hasSub(h, o, w) : (d.subLc || []).includes(w);
+}
+/** P33b: a duration's "while" (611.2b): true while it lasts; the source as it is now (a new object after a zone change, 400.7). */
+function whileFn(g, kind, src) {
+  if (!src) return () => false;
+  const at = src.bfEntries || 0, on = () => src.zone === 'battlefield' && (src.bfEntries || 0) === at;
+  if (kind === 'control_src') return () => on() && (src.home || g) === g;
+  if (kind === 'src_tapped') return () => on() && !!src.tapped;
+  if (kind === 'src_bf') return on;
+  return () => false;
 }
 function condition(g, cond, ctx) {
   if (!cond) return true;
@@ -1520,6 +1555,9 @@ function condition(g, cond, ctx) {
     const et = W(169);
     if (et && g.turnLog) {
       const kind = /died/.test(et[4]) ? 'died' : 'entered', sub = et[3] && !/^(creature|permanent)$/.test(et[3]) ? et[3] : null;
+      // P33b: "if an artifact / a planeswalker entered …" (Akal Pakal, Oath of Chandra) is a card type, not a creature's subtype:
+      // every permanent that entered (Game#move turnLog('perm'))
+      if (kind === 'entered' && sub && /^(artifact|enchantment|land|planeswalker|battle)$/.test(sub)) return g.turnLog('perm').some(x => x.def.types.has(sub) && (!et[2] || !(x.obj && x.obj.isToken)) && !(et[1] === 'another ' && src && x.obj === src));
       const hits = g.turnLog(kind).filter(x => (!et[2] || !x.token) && (!sub || x.def.subLc.includes(sub) || x.sub === sub) && !(et[1] === 'another ' && src && x.obj === src));
       return hits.length > 0;
     }
@@ -1611,4 +1649,4 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
-module.exports = { countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+module.exports = { whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
