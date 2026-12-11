@@ -454,6 +454,8 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // "…equal to the number of cards in that player's hand" (Vicious Shadows): the hand of the player it is dealt to
   else if (/^(?:equal to )?the number of cards in (that player's|their|your) hand$/.test(nf)) { rd.amount = 'hand'; rd.handOf = RegExp.$1 === 'your' ? 'you' : 'pl'; }
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
+  // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power
+  else if (/^(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   else rd.amount = null;
 
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
