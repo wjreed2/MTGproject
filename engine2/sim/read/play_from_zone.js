@@ -43,6 +43,8 @@
 //   max      how many may be cast (1 for "a spell"; Infinity for "any number")
 //   nc       noncreature spells only; `pwCap` mana value at most the source's power; `mvMax` a fixed cap
 //   oppChooses "an opponent chooses a nonland card exiled this way" (that card is taken away first)
+//   types    only cards of these card types may be cast (`oneOf`: only one of them)
+//   ifDid    the permission followed "If you do" (the exile before it found the card)
 //   lifeCost "pay life equal to its mana value rather than paying its mana cost"
 //   unread   the words when they are not understood
 
@@ -100,6 +102,14 @@ function classify(e, rd, w, at, def, a) {
     w = sent[0].replace(/,? and you may spend mana as though[^.]*$/, '').trim(); rd.words = w; rd.anyMana = true;
   }
   if (e.rdBy) { rd.form = 'by'; rd.by = e.rdBy; return; }       // another reader's effect does this clause (read/draw.js, read/exile.js)
+  // P15c: riders read here, then the permission itself: "If you cast a spell this way, mana of any type can be spent to cast
+  // it" / "… you may spend mana as though it were mana of any color to cast it" (Bloodsoaked Insight, Elder Brain): anyMana;
+  // a leading "If you do, " (Moonstone: the exile before it found the card, so ctx.last is in exile or the pool is empty);
+  // "play lands and cast spells from among the exiled cards" is "play those cards" (Elder Brain)
+  { const rider = /\.\s*if you cast a spell this way, (?:mana of any type can be spent|you may spend mana as though it were mana of any (?:colou?r|type)) to cast (?:it|that spell)$/;
+    if (rider.test(w)) { w = w.replace(rider, ''); rd.words = w; rd.anyMana = true; } }
+  if (/^if you do, (?:until [^,]+, )?you may (?:play|cast) (?:that card|it|those cards|them)\b/.test(w)) { w = w.replace(/^if you do, /, ''); rd.words = w; rd.ifDid = true; }
+  w = w.replace(/^(you may )play lands and cast spells from among (?:the exiled cards|them|those (?:exiled )?cards)\b/, '$1play those cards');
   // the second half of a blink: "[then] return it to the battlefield [tapped] under its owner's control [at the beginning of
   // the next end step]" (the reanimate op does it, from the cards the exile before it took)
   if (from === 'exile' && to === 'battlefield' && /^(?:then )?return (?:it|that card|them|those cards|the exiled cards?|each card exiled this way)\b[^.]*\bto the battlefield\b/.test(w)) { rd.form = 'return'; rd.ifExiled = !/^then\b/.test(w); return; }
@@ -173,7 +183,7 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   // ── the cards exiled with the source ──
-  if (from === 'exile' && /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)/.test(w) && !rd.free) {
+  if (from === 'exile' && /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)/.test(w) && !rd.free) {
     rd.form = 'exiled_with'; rd.dur = /until end of turn/.test(w) || e.duration === 'eot' ? 'turn' : 'exiled'; rd.oneOf = /\ba (?:creature )?spell\b/.test(w);
     return;
   }
@@ -235,6 +245,11 @@ function classify(e, rd, w, at, def, a) {
       if (!rd.dur || !/\byou may (?:play|cast) that card\b/.test(tail + ' ' + at)) { rd.form = 'unread'; rd.unread = 'choose one of the exiled cards: ' + w; }
       return;
     }
+    // P15c: "Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards" (Chandra,
+    // Hope's Beacon): one card of those types (a play group: casting one ends the rest), for its cost, as its type allows
+    { const one = /^(?:(until [^,]+|this turn), )?you may cast an? ([a-z]+(?: or [a-z]+)?) spell from among (?:them|those (?:exiled )?cards|the exiled cards)( this turn)?$/.exec(w);
+      const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+      if (one && one[2].split(' or ').every(x => TY.includes(x))) { rd.form = 'permit'; rd.verb = 'cast'; rd.oneOf = true; rd.types = one[2].split(' or '); rd.dur = durOf(w, '', e) || 'turn'; return; } }
     // "Until end of turn, you may cast spells from among them / those exiled cards" (Apex of Power, Stolen Strategy)
     if (/^(?:until end of turn, )?you may cast spells from among (?:them|those (?:exiled )?cards|the exiled cards)\b/.test(w) && !/\b(?:if|only|during)\b/.test(w.replace(/,? and you may spend mana as though it were mana of any colou?r to cast (?:those|these|them) spells\.?$/, ''))) {
       rd.form = 'permit'; rd.verb = 'cast'; rd.dur = durOf(w, at, e) || 'turn'; rd.anyMana = rd.anyMana || ANY_MANA.test(w); return;
@@ -309,9 +324,12 @@ function staticOf(w, at, dt) {
   }
   // "You may play lands and cast spells from among cards exiled with this creature" (Nightveil Specter), "you may play cards
   // exiled with Valgavoth" (during your turn), "and you may spend mana as though it were mana of any color to cast those spells"
-  if ((m = /^(during your turn, )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
-    && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(at)) {
-    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[2]), words: null, anyMana: ANY_MANA.test(at) };
+  // P15c: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Valgavoth): `life`
+  const LIFE_RIDER = /\s*if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/;
+  const life = LIFE_RIDER.test(at), at2 = at.replace(LIFE_RIDER, '');
+  if ((m = /^(during your turn, )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
+    && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(at2)) {
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[2]), words: null, anyMana: ANY_MANA.test(at2), life };
   }
   return null;
 }
