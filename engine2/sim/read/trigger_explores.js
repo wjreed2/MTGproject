@@ -33,7 +33,7 @@ function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a &
 /** Does the 'explores' event `evt` (on seat G, the explorer's controller) trigger `src`'s ability read as `rd`? */
 function fits(G, rd, evt, src) {
   if (!evt || evt.controller !== 'you' || !evt.obj) return false;
-  if (rd.self ? evt.obj !== src : !G.bf.includes(evt.obj) && evt.obj !== src) return false;
+  if (rd.self && evt.obj !== src) return false;   // "a creature you control": it explored even if it has since left (701.44, last known information)
   if (rd.land != null && (!evt.card || !!evt.land !== rd.land)) return false;   // the revealed card (none: neither)
   return true;
 }
