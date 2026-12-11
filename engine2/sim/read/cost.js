@@ -397,6 +397,14 @@ function readReduction(e, a, def) {
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').
   if (/^you may cast spells from your hand without paying their mana costs\.?$/i.test(trim(at || text))) return { scope: 'omni' };
+  // "You may cast Dragon spells without paying their mana costs" (Dracogenesis), "You may pay {0} rather than pay the mana cost
+  // for Zombie creature spells you cast" (Rooftop Storm): Omniscience for spells of a kind, from any zone they may be cast from
+  { const q = /^you may (?:cast ([a-z ]+?) spells without paying their mana costs|pay \{0\} rather than pay the mana cost for ([a-z ]+?) spells you cast)\.?$/i.exec(trim(at || text));
+    const ws = q ? lc(q[1] || q[2]).split(/\s+/) : null;
+    if (ws && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return { scope: 'omni', kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } }; }
+  // the card's own alternative cost restated as a cost_reduction ("If you control a commander, you may cast this spell without
+  // paying its mana cost": Obscuring Haze): read/cost.js alternative reads the line (Game#castable's free_condition)
+  if (/\bwithout paying (?:its|this spell'?s) mana cost\b/i.test(text) && ((def && def.alternative) || []).some(al => { const r = alternative(al, def); return r && !r.unread && lc(al.text).replace(/\.$/, '').includes(lc(text).trim().replace(/\.$/, '')); })) return { scope: 'by', by: 'cost' };
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand\.?$/i.test(trim(at))) return { scope: 'by', by: 'monolith' };
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)

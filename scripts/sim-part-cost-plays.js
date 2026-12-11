@@ -646,6 +646,35 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     check('…with Blossoming Tortoise ({1} less, no floor): {0}, activatable with nothing', !!g.activatable(mv, rec()), sk(g));
     void lands;
   }
+  // ── "You may cast Dragon spells without paying their mana costs" (read/cost.js scope 'omni' with kinds) ──────────────────
+  console.log('Omniscience for spells of one kind only');
+  {   // Dracogenesis: Dragon spells for nothing, other spells full price
+    const { g, putIn } = pod(['Dracogenesis', 'Shivan Dragon', 'Hill Giant'], []);
+    putIn(g, 'Dracogenesis'); g.dirty();
+    const sd = putIn(g, 'Shivan Dragon', 'hand'), hg = putIn(g, 'Hill Giant', 'hand');
+    const i = g.castable(sd, 'hand');
+    check('Dracogenesis: Shivan Dragon castable for nothing with no land', !!i && cost(i) === '0', [i && cost(i)]);
+    check('…Hill Giant (no Dragon) not castable with no land', !g.castable(hg, 'hand'));
+    if (i) g.cast(sd, i); g.flush(); if (g.table) g.table.settle();
+    check('…and the Shivan Dragon resolves onto the battlefield', sd.zone === 'battlefield', sd.zone);
+  }
+  {   // Rooftop Storm: {0} for Zombie creature spells
+    const { g, op, putIn } = pod(['Rooftop Storm', 'Diregraf Colossus', 'Hill Giant'], ['Rooftop Storm']);
+    const dc = putIn(g, 'Diregraf Colossus', 'hand'), hg = putIn(g, 'Hill Giant', 'hand');
+    putIn(op, 'Rooftop Storm'); op.dirty(); g.dirty();
+    check("Rooftop Storm: an opponent's does nothing for Diregraf Colossus", !g.castable(dc, 'hand'));
+    putIn(g, 'Rooftop Storm'); g.dirty();
+    const i = g.castable(dc, 'hand');
+    check('…its controller\'s: Diregraf Colossus (Zombie) for {0}', !!i && cost(i) === '0', [i && cost(i)]);
+    check('…Hill Giant (no Zombie) still not castable', !g.castable(hg, 'hand'));
+  }
+  {   // Obscuring Haze: its own "if you control a commander" free cast (the cost_reduction line restates def.alternative)
+    const { g, putIn } = pod(['Obscuring Haze', 'Hill Giant'], []);
+    const oh = putIn(g, 'Obscuring Haze', 'hand');
+    check('Obscuring Haze: no commander, no land: not castable', !g.castable(oh, 'hand') && !g.castable(oh, 'free_condition'));
+    const hg = putIn(g, 'Hill Giant'); hg.isCommander = true; g.dirty();
+    check('…with its controller\'s commander out: castable for nothing (its free_condition alternative)', !!g.castable(oh, 'free_condition') && !g.castable(oh, 'hand'), sk(g));
+  }
   // ── "Whenever this creature attacks, the next spell you cast this turn costs {1} less" (read/cost.js scope 'turn') ────
   console.log('a cut for the rest of the turn, made by a trigger: the next spell, used up as it is cast');
   {
