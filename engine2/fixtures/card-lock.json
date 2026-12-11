@@ -341,7 +341,8 @@
     "Hakbal of the Surging Soul": [
      "the deck check never saw this work: At the beginning of combat on your turn, each Merfolk creature you control explores.",
      "the deck check never saw this work: At the beginning of combat on your turn, each Merfolk creature you control explores. Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card.",
-     "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores."
+     "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores.",
+     "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores. Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card."
     ],
     "Kumena, Tyrant of Orazca": [
      "the deck check never saw this work: Tap five untapped Merfolk you control: Put a +1/+1 counter on each Merfolk you control."
@@ -374,7 +375,8 @@
      "the deck check never saw this work: When this creature enters, counter up to one target activated or triggered ability."
     ],
     "Topography Tracker": [
-     "the engine can't yet do: If a creature you control would explore, instead it explores, then it explores again."
+     "the engine can't yet do: If a creature you control would explore, instead it explores, then it explores again.",
+     "the engine can't yet do: When this creature enters, create a Map token. If a creature you control would explore, instead it explores, then it explores again."
     ],
     "Zegana, Utopian Speaker": [
      "the deck check never saw this work: When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card.",
@@ -1642,123 +1644,6 @@
     ]
    }
   },
-  "edhrec-satya-energy": {
-   "hash": "b9baab8b51439553b3b2ad232f58d06ae53c362d",
-   "problems": {
-    "Aether Refinery": [
-     "the deck check never saw this work: If you do, create an X/X black Aetherborn creature token, where X is the amount of {E} paid this way.",
-     "the deck check never saw this work: {T}: You get {E}, then you may pay one or more {E}.",
-     "the engine can't yet do: If you do, create an X/X black Aetherborn creature token, where X is the amount of {E} paid this way.",
-     "the engine can't yet do: {T}: You get {E}, then you may pay one or more {E}."
-    ],
-    "Aether Revolt": [
-     "the deck check never saw this work: Whenever you get one or more {E}, this enchantment deals that much damage to any target.",
-     "the engine can't yet do: Whenever you get one or more {E}, this enchantment deals that much damage to any target."
-    ],
-    "Aether Spike": [
-     "the deck check never saw this work: Counter that spell unless its controller pays {1} for each {E} paid this way.",
-     "the deck check never saw this work: You get {E}{E} (two energy counters), then you may pay any amount of {E}.",
-     "the engine can't yet do: Counter that spell unless its controller pays {1} for each {E} paid this way.",
-     "the engine can't yet do: You get {E}{E} (two energy counters), then you may pay any amount of {E}."
-    ],
-    "Aethersquall Ancient": [
-     "the deck check never saw this work: Pay eight {E}: Return all other creatures to their owners' hands.",
-     "the engine can't yet do: Pay eight {E}: Return all other creatures to their owners' hands."
-    ],
-    "Aetherworks Marvel": [
-     "the deck check never saw this work: {T}, Pay six {E}: Look at the top six cards of your library.",
-     "the engine can't yet do: {T}, Pay six {E}: Look at the top six cards of your library."
-    ],
-    "Aurora Shifter": [
-     "the deck check never saw this work: At the beginning of combat on your turn, you may pay {E}{E}.",
-     "the deck check never saw this work: When you do, this creature becomes a copy of another target creature you control, except it has this ability and \"Whenever this creature deals combat damage to a player, you get that many {E}.\"",
-     "the engine can't yet do: When you do, this creature becomes a copy of another target creature you control, except it has this ability and \"Whenever this creature deals combat damage to a player, you get that many {E}.\""
-    ],
-    "Blaster Hulk": [
-     "the deck check never saw this work: When you do, this creature deals 8 damage divided as you choose among up to eight targets.",
-     "the deck check never saw this work: Whenever this creature attacks, you get {E}{E}, then you may pay eight {E}.",
-     "the engine can't yet do: This spell costs {1} less to cast for each {E} (energy counter) you've paid or lost this turn.",
-     "the engine can't yet do: Whenever this creature attacks, you get {E}{E}, then you may pay eight {E}."
-    ],
-    "Brotherhood Scribe": [
-     "the deck check never saw this work: Whenever you get one or more {E} during your turn, creatures you control get +1/+1 until end of turn."
-    ],
-    "Cayth, Famed Mechanist": [
-     "the engine can't yet do: Fabricate 1 (When this creature enters, put a +1/+1 counter on it or create a 1/1 colorless Servo artifact creature token.) Other nontoken creatures you control have fabricate 1. {2}, {T}: Choose one — • Populate. • Proliferate.",
-     "the engine can't yet do: Other nontoken creatures you control have fabricate 1."
-    ],
-    "Combustible Gearhulk": [
-     "the deck check never saw this work: When this creature enters, target opponent may have you draw three cards.",
-     "the engine can't yet do: If the player doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards."
-    ],
-    "Era of Innovation": [
-     "the deck check never saw this work: Pay six {E}, Sacrifice this enchantment: Draw three cards.",
-     "the engine can't yet do: Pay six {E}, Sacrifice this enchantment: Draw three cards."
-    ],
-    "Guide of Souls": [
-     "the deck check never saw this work: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).",
-     "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
-    ],
-    "HELIOS One": [
-     "the deck check never saw this work: {3}, {T}, Pay X {E}, Sacrifice this land: Destroy target nonland permanent with mana value X.",
-     "the engine can't yet do: {3}, {T}, Pay X {E}, Sacrifice this land: Destroy target nonland permanent with mana value X."
-    ],
-    "Izzet Generatorium": [
-     "the deck check never saw this work: {T}: Draw a card.",
-     "the engine can't yet do: Activate only if you've paid or lost four or more {E} this turn."
-    ],
-    "Jolted Awake": [
-     "the deck check never saw this work: If you do, return it from your graveyard to the battlefield.",
-     "the deck check never saw this work: Then you may pay an amount of {E} equal to that card's mana value.",
-     "the engine can't yet do: Then you may pay an amount of {E} equal to that card's mana value."
-    ],
-    "Liberty Prime, Recharged": [
-     "the deck check never saw this work: Whenever Liberty Prime attacks or blocks, sacrifice it unless you pay {E}{E} (two energy counters)."
-    ],
-    "Localized Destruction": [
-     "the deck check never saw this work: If you do, each creature you control with power equal to the amount of {E} paid this way gains indestructible until end of turn."
-    ],
-    "Overclocked Electromancer": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a creature, if that creature was dealt excess damage this turn, you get X {E}, where X is that excess damage.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a creature, if that creature was dealt excess damage this turn, you get X {E}, where X is that excess damage."
-    ],
-    "Razorfield Ripper": [
-     "the deck check never saw this work: Reconfigure—Pay {2} or {E}{E}{E}.",
-     "the deck check never saw this work: Whenever this creature or equipped creature attacks, you get {E} (an energy counter), then it gets +X/+X until end of turn, where X is the amount of {E} you have.",
-     "the engine can't yet do: Reconfigure—Pay {2} or {E}{E}{E}.",
-     "the engine can't yet do: Whenever this creature or equipped creature attacks, you get {E} (an energy counter), then it gets +X/+X until end of turn, where X is the amount of {E} you have."
-    ],
-    "Reconnaissance": [
-     "the deck check never saw this work: {0}: Remove target attacking creature you control from combat and untap it."
-    ],
-    "Salvation Colossus": [
-     "the deck check never saw this work: Unearth—Pay eight {E}.",
-     "the engine can't yet do: Unearth—Pay eight {E}."
-    ],
-    "Satya, Aetherflux Genius": [
-     "the deck check never saw this work: At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value.",
-     "the deck check never saw this work: Whenever Satya attacks, create a tapped and attacking token that's a copy of up to one other target nontoken creature you control.",
-     "the engine can't yet do: At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
-    ],
-    "Scurry of Gremlins": [
-     "the deck check never saw this work: Pay {E}{E}{E}{E}: Creatures you control get +1/+0 and gain haste until end of turn.",
-     "the engine can't yet do: Pay {E}{E}{E}{E}: Creatures you control get +1/+0 and gain haste until end of turn."
-    ],
-    "Sphinx of the Revelation": [
-     "the deck check never saw this work: {W}{U}{U}, {T}, Pay X {E}: Draw X cards.",
-     "the engine can't yet do: Whenever you gain life, you get that many {E} (energy counters)."
-    ],
-    "Unstable Amulet": [
-     "the deck check never saw this work: You may play it until you exile another card with this artifact.",
-     "the engine can't yet do: You may play it until you exile another card with this artifact."
-    ],
-    "Volatile Stormdrake": [
-     "the deck check never saw this work: If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.",
-     "the engine can't yet do: Flying, hexproof from activated and triggered abilities",
-     "the engine can't yet do: If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value."
-    ]
-   }
-  },
   "edhrec-sauron-ring": {
    "hash": "c17ba6f20aa0dba0dcd7b597d2e414b594251e02",
    "problems": {
@@ -2687,10 +2572,6 @@
     ]
    }
   },
-  "omnath-landfall": {
-   "hash": "dcf75225a2ed86cb39f00e045b3d637acbae8eff",
-   "problems": {}
-  },
   "phenax-mill": {
    "hash": "cee83656eded8df1ba70a8852aa4e76eb19cc7e6",
    "problems": {
@@ -2901,8 +2782,7 @@
      "the deck check never saw this work: Tempting offer — Search your library for a land card and put it onto the battlefield."
     ],
     "Twenty-Toed Toad": [
-     "the deck check never saw this work: Whenever this creature attacks, you win the game if there are twenty or more counters on it or you have twenty or more cards in hand.",
-     "the engine can't yet do: Your maximum hand size is twenty."
+     "the deck check never saw this work: Whenever this creature attacks, you win the game if there are twenty or more counters on it or you have twenty or more cards in hand."
     ]
    }
   },
@@ -3860,7 +3740,6 @@
     ],
     "Immovable Rod": [
      "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
-     "the engine can't yet do: You may choose not to untap this artifact during your untap step.",
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
     ],
     "Midnight Pathlighter": [
@@ -4474,9 +4353,6 @@
     "Codsworth, Handy Helper": [
      "the deck check never saw this work: {T}: Attach target Aura or Equipment you control to target creature you control.",
      "the engine can't yet do: {T}: Attach target Aura or Equipment you control to target creature you control."
-    ],
-    "Colossus Hammer": [
-     "the engine can't yet do: Equipped creature gets +10/+10 and loses flying."
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
