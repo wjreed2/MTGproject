@@ -2564,6 +2564,8 @@ function makePilot(options) {
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
     /** K5 tribute (702.104a): the opponent to name: the one with the most life (the likeliest to pay). */
+    /** Demonstrate (POOLA): the opponent who also copies the spell: the one furthest behind (least life, then fewest permanents). */
+    chooseDemonstrateOpp(g, obj, opps) { return opps.slice().sort((a, b) => a.game.you.life - b.game.you.life || a.game.bf.length - b.game.bf.length)[0] || null; },
     chooseTributeOpp(g, obj, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
     /** K5 tribute (702.104a), asked of the opponent named: put N +1/+1 counters on `obj` (its controller's game `og`)? The AI
      *  pays up to 3 counters whenever the "if tribute wasn't paid" trigger does its owner any good (effects.estimate > 0),

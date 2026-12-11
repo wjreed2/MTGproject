@@ -43,7 +43,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
-DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
+DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken', 'demonstrate', 'champion'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
 DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
@@ -718,6 +718,16 @@ SPECIAL.ingest = strictKw('ingest');
 // POOLA awaken (702.113a): cards.js reads "Awaken N—{cost}" into def.awakenDef / def.awakenN (the spell also puts N +1/+1
 // counters on target land you control, which becomes a 0/0 Elemental creature with haste, still a land); read when set.
 SPECIAL.awaken = (def, lines) => def.awakenDef && def.awakenN > 0 ? { param: def.awakenN, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /^awaken\b/i.test(l)) || '(no printed line)' };
+// POOLA champion (702.72a): "Champion a Goblin", "Champion a Goblin or Shaman", "Champion a creature", "Champion an Elf":
+// param = { types: ['creature'] } or { subs: ['goblin', 'shaman'] } (cards.js keywordTriggers 'Champion' reads it).
+SPECIAL.champion = (def, lines) => {
+  const ls = lines.filter(l => /^champion\b/i.test(l));
+  if (ls.length !== 1) return { unread: ls[0] || lines.find(l => /\bchampion\b/i.test(l)) || '(no printed line)' };
+  const m = /^champion (?:an? )?([a-z]+)(?: or (?:an? )?([a-z]+))?\.?$/i.exec(ls[0].trim());
+  if (!m) return { unread: ls[0] };
+  const ws = [m[1], m[2]].filter(Boolean).map(w => w.toLowerCase());
+  return { param: ws.length === 1 && ws[0] === 'creature' ? { types: ['creature'] } : ws.includes('creature') ? null : { subs: ws }, restriction: null, cost: null, n: 1 };
+};
 // POOLA impending (702.176a): cards.js readAltKeywords reads "Impending N—{cost}" into def.impending (Game#castable mode
 // 'impending', Game#_resolveSpell time counters, the IMPENDING end-step trigger, Game#isCreature); read when that is set.
 SPECIAL.impending = (def, lines) => def.impending ? { param: def.impending.n, restriction: null, cost: def.impending.cost, n: 1 } : { unread: lines.find(l => /^impending\b/i.test(l)) || '(no printed line)' };

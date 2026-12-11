@@ -2538,6 +2538,8 @@ class Game {
     }
   }
   emit(event, payload) {
+    // Champion (702.72a, POOLA; cards.js): the linked leaves trigger of a champion that exiled a card (src.championed)
+    if (event === 'ltb' && payload && payload.obj && payload.obj.championed && !payload.fwd) { const o = payload.obj; this.queue.push({ src: o, rec: CHAMPION_BACK_REC, evt: { obj: o, c: o.championed } }); o.championed = null; }
     if ((event === 'etb' || event === 'landfall') && payload && !payload.fwd) { const T = this.table || this; if (T.etbHold) { T.etbHold.list.push([this, event, payload]); return; } }
     if (event === 'damage_batch') return this.dispatchDamage(payload.batch);     // the card pass's damage event (damage-events.js synth)
     if (event === 'block_declared') {   // the card pass's declaration of blockers (block-events.js synth): the creatures in combat as declared
@@ -5674,6 +5676,16 @@ class Game {
       { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
+      // Demonstrate (702.144a, POOLA): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy
+      // it." A trigger above the spell; the controller decides (pilot.chooseMay; the person is asked) and names the opponent
+      // (pilot.chooseDemonstrateOpp), who gets a copy of their own (copies are not cast; each may have new targets).
+      if (!info.copy && RKW.kw(d, 'demonstrate')) this.queueDelayed(obj, `Demonstrate — you may copy ${d.name}; an opponent also copies it`, { run: () => {
+        if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `demonstrate: copy ${d.name} (an opponent you choose also copies it)`)) { this.note(`    demonstrate: ${this.name} does not copy ${d.name}`); return; }
+        effects.copyStackSpell(this, item, 1, 'demonstrate');
+        const opps = (this.opps || []).filter(p => !p.dead && p.game && !p.game.eliminated);
+        const p = opps.length ? (this.pilot.chooseDemonstrateOpp ? this.pilot.chooseDemonstrateOpp(this, obj, opps) : opps[0]) || opps[0] : null;
+        if (p) { this.note(`    demonstrate: ${p.game.name} also copies ${d.name}`); effects.copyStackSpell(p.game, item, 1, 'demonstrate'); }
+      } });
       // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
       if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
@@ -8200,6 +8212,8 @@ const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controlle
   } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+const CHAMPION_BACK_REC = { a: { kind: 'triggered', trigger: { event: 'ltb', controller_scope: 'you' }, effects: [], text: 'Champion — the exiled card returns' }, idx: 'champion', keyword: true,
+  run: (g, ctx) => { const c = ctx.evt.c; if (!c || c.card.zone !== 'exile' || c.card.moves !== c.at) return; const h = c.card.home || g; h.note(`    champion: ${c.card.def.name} returns to the battlefield`); h.move(c.card, 'battlefield'); } };
 const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Persist / undying' }, idx: 'comeback', keyword: true,
   run: (g, ctx) => { const { ck, h, card, gyLeft } = ctx.evt; const kw = ck === '-1/-1' ? 'persist' : 'undying';
     if (!card || card.zone !== 'graveyard' || (card.gyLeft || 0) !== gyLeft || h.eliminated) { g.note(`    ${card ? card.def.name : kw}: it is no longer in the graveyard (${kw} does nothing)`); return; }

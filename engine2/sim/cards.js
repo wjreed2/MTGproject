@@ -27,7 +27,7 @@ const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed
   'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
-  'increment', 'amplify', 'ripple',   // POOLA (ripple: Game#ripple at cast): cards.js keywordTriggers (increment), Game#_entered (amplify)
+  'increment', 'amplify', 'ripple', 'demonstrate', 'champion',   // POOLA (ripple: Game#ripple at cast; demonstrate: Game#cast trigger): cards.js keywordTriggers (increment), Game#_entered (amplify)
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -968,6 +968,26 @@ function keywordTriggers(def) {
       if (!more(g, ctx)) return;
       g.addCounter(ctx.src, '+1/+1', 1); g.note(`    increment: a +1/+1 counter on ${ctx.src.def.name}`);
     });
+  }
+  // Champion (702.72a, POOLA): "When this enters, sacrifice it unless you exile another <quality> you control. When this
+  // leaves the battlefield, that card returns to the battlefield under its owner's control." Two linked triggers; the exiled
+  // card is src.championed (keyed to this object: obj.moves, 400.7). The AI exiles its least valuable fit (a nontoken first);
+  // the person chooses or exiles nothing (pilot.chooseChampion).
+  if (kw.has('champion')) {
+    const rc = require('./read/keyword').kw1(def, 'champion'), q = rc && !rc.unread ? rc.param : null;
+    if (q) {
+      const F = require('./filter');
+      const fits = (g, s, o) => o !== s && o.zone === 'battlefield' && !o.phasedOut && (q.types ? g.isCreature(o) : q.subs.some(t => F.hasSub(g, o, t)));
+      add('etb', { types: [], controller: 'you' }, 'Champion', (g, ctx) => !!(ctx && ctx.src && ctx.evt && ctx.evt.obj === ctx.src), (g, ctx) => {
+        const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+        const cands = g.bf.filter(o => fits(g, s, o));
+        const pick = !cands.length ? null : g.pilot.chooseChampion ? g.pilot.chooseChampion(g, s, cands) : cands.slice().sort((a, b) => (a.isToken ? 1 : 0) - (b.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0))[0];
+        if (!pick) { g.note(`    champion: nothing exiled; ${s.def.name} is sacrificed`); g.sacrifice(s); return; }
+        g.note(`    champion: ${s.def.name} exiles ${pick.def.name}`); g.move(pick, 'exile');
+        if (pick.zone === 'exile') s.championed = { card: pick, moves: s.moves, at: pick.moves };
+      });
+      // the leaves trigger: Game#emit queues CHAMPION_BACK_REC when an object with src.championed leaves
+    }
   }
   // Frenzy N (702.68a): "Whenever this creature attacks and isn't blocked, it gets +N/+0 until end of turn." Each instance
   // triggers (a granted one too: Frenzy Sliver, Game#kwTrigRecs with its N).

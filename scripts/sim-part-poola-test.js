@@ -113,6 +113,9 @@ const extra = new Proxy({}, { get: (_, k) => {
     if (kind === 'castmode') ok = !!g.castable(f.o, c); else { const cc = require('../engine2/live/legal').castCandidates(g); ok = cc.some(m => (m.obj || m.o || m.card) === f.o && (m.mode === c || c === '*')); if (!ok) return { ok: d !== 'yes', det: cc.filter(m => (m.obj || m.o || m.card) === f.o).map(m => m.mode) }; }
     g.you.pool.length = 0; x.t.active = was; return { ok: d === 'yes' ? ok : !ok, det: ok }; };
   if (kind === 'notcreature') return x => { const { g, o } = x.bfRef(a + ':' + b); return { ok: !!o && !(o.home || g).isCreature(o), det: o ? 'creature' : 'gone' }; };   // expect "notcreature:<seat>:<Card>"
+  // POOLA demonstrate: expect "tokall2:<seat>:<Name>:<n>" the seat's token copies named so; "tokmin:<seat>:<Name>:<n>" at least n tokens
+  if (kind === 'tokall2') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
+  if (kind === 'tokmin') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n >= +c, det: n }; };
   // POOLA ripple: expect "libbottom:<seat>:<Card>" the card is among the bottom 4 of the library; "libtop:<seat>:<Card>" it is on top
   if (kind === 'libbottom') return x => { const L = x.G(a).you.library, i = L.findIndex(o => o.def.name === b); return { ok: i >= 0 && i >= L.length - 4, det: i + '/' + L.length }; };
   if (kind === 'libtop') return x => { const L = x.G(a).you.library; return { ok: !!L[0] && L[0].def.name === b, det: L[0] && L[0].def.name }; };

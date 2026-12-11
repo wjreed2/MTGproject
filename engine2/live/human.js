@@ -926,6 +926,9 @@ function makeHumanPilot(D) {
       return (r && r[0]) || null;
     },
     /** K5 tribute (702.104a): the person names the opponent who decides. */
+    /** Champion (702.72a): which <quality> permanent to exile, or none (then it is sacrificed). POOLA. */
+    chooseChampion(g, src, cands) { const r = D.choose({ what: 'champion', text: `${src.def.name}: champion — exile another one you control, or none and sacrifice ${src.def.name}`, cands, min: 0, max: 1, dflt: [cands.slice().sort((a, b) => (a.isToken ? 1 : 0) - (b.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0))[0]] }); return (r && r[0]) || null; },
+    chooseDemonstrateOpp(g, obj, opps) { const r = D.choose({ what: 'demonstrate_opponent', text: `${obj.def.name} (demonstrate): choose an opponent to also copy it`, cands: opps.map(p => p.game.name), min: 1, max: 1, dflt: [(ai.chooseDemonstrateOpp(g, obj, opps) || opps[0]).game.name], source: obj, suggest: false }); const nm = r && r[0]; return opps.find(p => p.game.name === nm) || ai.chooseDemonstrateOpp(g, obj, opps); },
     chooseTributeOpp(g, obj, opps) { const r = D.choose({ what: 'tribute_opponent', text: `${obj.def.name} (tribute): choose an opponent; they may put +1/+1 counters on it`, cands: opps.map(p => p.game.name), min: 1, max: 1, dflt: [(ai.chooseTributeOpp(g, obj, opps) || opps[0]).game.name], source: obj, suggest: false }); const nm = r && r[0]; return opps.find(p => p.game.name === nm) || ai.chooseTributeOpp(g, obj, opps); },
     /** K5 tribute (702.104a): the person, named, chooses whether to pay tribute. */
     chooseTribute(g, obj, n, og) { return D.yesno({ what: 'tribute', card: obj, text: `${obj.def.name} (tribute ${n}): put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it? (if you don't, its "tribute wasn't paid" ability happens)`, dflt: ai.chooseTribute(g, obj, n, og), yesWord: 'Pay tribute', noWord: 'Decline' }); },
