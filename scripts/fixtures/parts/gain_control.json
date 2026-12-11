@@ -1297,6 +1297,17 @@
       "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
       "ctl:op:Llanowar Elves:op": "ctl:op:Llanowar Elves:op"
      }
+    },
+    {
+     "untap": "me:Vedalken Shackles"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
     }
    ],
    "tag": "p25b",
@@ -1786,7 +1797,8 @@
     {
      "expect": {
       "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
-      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2"
+      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
      }
     }
    ],
