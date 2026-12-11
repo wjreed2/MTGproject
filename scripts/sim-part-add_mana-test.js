@@ -342,6 +342,34 @@ SCRIPTS.merryEquipped = (r, label) => {
   eq.attachedTo = S.card; g.dirty();
   check(`${label}: Merry equipped with Bonesplitter has first strike`, g.hasKw(S.card, 'first strike'));
 };
+// T8: spend restrictions on abilities that need the ability itself: "activate an equip ability" (Freya Crescent), "costs that
+// contain {X}" (Elementalist's Palette, Rosheen Meanderer): Game spendOnly gets { abilityOf, rec }
+const actOk = (g, o, k) => { const rec = o.def.activated[k || 0]; return !!(rec && g.activatable(o, rec)); };
+SCRIPTS.equipOnly = (r, label) => {
+  const S = scene({ card: 'Freya Crescent', me: ['Bonesplitter', 'Mind Stone', 'Hill Giant'], hand: ['Bonesplitter', 'Lightning Bolt'] });
+  const { g } = S;
+  const bs = g.bf.find(o => o.def.name === 'Bonesplitter'), ms = g.bf.find(o => o.def.name === 'Mind Stone');
+  const ek = bs.def.activated.findIndex(rec => /^equip\b/i.test(rec.a.text || ''));
+  check(`${label}: Bonesplitter's equip {1} is paid with Freya's {R}`, ek >= 0 && actOk(g, bs, ek));
+  const mk = ms.def.activated.findIndex(rec => /draw/i.test(rec.a.text || ''));
+  check(`${label}: Mind Stone's {1} draw ability is not (not an equip ability)`, mk >= 0 && !actOk(g, ms, mk));
+  check(`${label}: an Equipment spell (Bonesplitter from hand) is paid with it`, can(g, S.hand[0]));
+  check(`${label}: Lightning Bolt is not`, !can(g, S.hand[1]));
+};
+SCRIPTS.xOnly = (r, label) => {
+  for (const name of ["Elementalist's Palette", 'Rosheen Meanderer']) {
+    const S = scene({ card: name, me: ['Helix Pinnacle', 'Hedron Archive'], hand: ['Blaze', 'Hill Giant'] });
+    const { g } = S;
+    if (name === "Elementalist's Palette") { S.card.counters = { charge: 4 }; g.dirty(); }
+    const hp = g.bf.find(o => o.def.name === 'Helix Pinnacle'), ha = g.bf.find(o => o.def.name === 'Hedron Archive');
+    const hk = ha.def.activated.findIndex(rec => /draw/i.test(rec.a.text || ''));
+    check(`${label} (${name}): an {X} ability (Helix Pinnacle's) can be paid from its mana`, actOk(g, hp, 0));
+    check(`${label} (${name}): Hedron Archive's {2} ability (no {X}) can't`, hk >= 0 && !actOk(g, ha, hk));
+    const S2 = scene({ card: name, me: ['Mountain'], hand: ['Blaze', 'Hill Giant'] });
+    if (name === "Elementalist's Palette") { S2.card.counters = { charge: 4 }; S2.g.dirty(); }
+    check(`${label} (${name}): with a Mountain for {R}, an {X} spell (Blaze) is paid; Hill Giant ({3}{R}) is not`, can(S2.g, S2.hand[0]) && !can(S2.g, S2.hand[1]));
+  }
+};
 // ── P9c: conditions, riders, and a permanent's other mana abilities (Game#sources rm.branches / rm.riders / alts) ───────
 const handOf = (S, n) => S.hand.find(o => o.def.name === n);
 const lifeOf = t => t.games.map(x => x.you.life);

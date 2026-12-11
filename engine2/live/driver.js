@@ -830,7 +830,7 @@ function makeDriver(c, port, hs) {
           if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
             const costFor = h => (base ? g.equipHostCost(base, rd, h) : info.cost);
-            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), null, tapFilter));
+            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), { abilityOf: obj, rec }, tapFilter));
             if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
             const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;
             const dflt = ex.equipHost && hosts.includes(ex.equipHost) ? ex.equipHost : hosts[0];
@@ -856,7 +856,7 @@ function makeDriver(c, port, hs) {
             info.extra = Object.assign({}, info.extra, { untapOthers: picks.length === n ? picks : dflt });
           }
           if ((info.cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, info.cost, c.tap ? s => s.obj !== obj : null); if (!c2) return null; info.cost = c2; }
-          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj }, c.tap ? s => s.obj !== obj : null);
+          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj, rec }, c.tap ? s => s.obj !== obj : null);
           if (!plan) { D.refuse(`${obj.def.name}: its ability needs ${L.costText(info.cost)}`, ev); return null; }
           info.plan = plan;
           run = () => { D.pre = { targets: ev.targets || null, modes: ev.modes || null }; try { g.activate(obj, rec, info); } finally { D.pre = null; } };

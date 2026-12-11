@@ -402,10 +402,14 @@ function topQualified(t, at) {
   if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
   const m = /^(once each turn, )?you may (play (historic )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
   if (!m) return null;
-  if (/\bif you cast [^.]* this way\b/.test(at)) return { unread: 'rider' };   // the rider on what was cast this way: not read
+  // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
+  const HASTE_RIDER = /\s*if you cast a creature spell this way, it gains haste until end of turn\.?/;
+  const hasteEot = HASTE_RIDER.test(at);
+  if (/\bif you cast [^.]* this way\b/.test(at.replace(HASTE_RIDER, ' '))) return { unread: 'rider' };   // any other rider on what was cast this way: not read
   const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
   if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
   const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null };
+  if (hasteEot) st.hasteEot = true;
   if (m[1]) st.once = true;
   if (m[3]) st.landWords = ['historic'];
   const q = m[5].trim();
@@ -450,9 +454,13 @@ function staticOf(w, at, dt) {
   // P15c: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Valgavoth): `life`
   const LIFE_RIDER = /\s*if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/;
   const life = LIFE_RIDER.test(at), at2 = at.replace(LIFE_RIDER, '');
-  if ((m = /^(during your turn, )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
+  // T8: "During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled
+  // with this enchantment" (Theater of Horrors): a condition read by read/branch.js, asked each time (Game#exilePlayable: when)
+  if ((m = /^(during your turn, )?(?:if ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(at2)) {
-    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[2]), words: null, anyMana: ANY_MANA.test(at2), life };
+    let when = null;
+    if (m[2]) { const RB = require('./branch'), c = RB.read({ text: 'if ' + m[2] }); if (!c || c.k === 'text' || c.unread) return null; when = { text: 'if ' + m[2] }; }
+    return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[3]), words: null, anyMana: ANY_MANA.test(at2), life }, when ? { when } : {});
   }
   return null;
 }

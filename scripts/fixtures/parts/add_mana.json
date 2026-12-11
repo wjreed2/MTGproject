@@ -930,7 +930,7 @@
   },
   {
    "card": "Urza's Tower",
-   "variation": "a condition on the mana (\"\u2026 instead\"): with Mine and Power Plant, {C}{C}{C} instead",
+   "variation": "a condition on the mana (\"… instead\"): with Mine and Power Plant, {C}{C}{C} instead",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -943,7 +943,7 @@
   },
   {
    "card": "Urza's Tower",
-   "variation": "a condition on the mana (\"\u2026 instead\"): without the set, {C}",
+   "variation": "a condition on the mana (\"… instead\"): without the set, {C}",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -955,7 +955,7 @@
   },
   {
    "card": "Urza's Mine",
-   "variation": "a condition on the mana (\"\u2026 instead\"): with Power Plant and Tower, {C}{C} instead",
+   "variation": "a condition on the mana (\"… instead\"): with Power Plant and Tower, {C}{C} instead",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -968,7 +968,7 @@
   },
   {
    "card": "Urza's Power Plant",
-   "variation": "a condition on the mana (\"\u2026 instead\"): with Mine and Tower, {C}{C} instead",
+   "variation": "a condition on the mana (\"… instead\"): with Mine and Tower, {C}{C} instead",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -981,7 +981,7 @@
   },
   {
    "card": "Leafkin Druid",
-   "variation": "a condition on the mana (\"\u2026 instead\"): four creatures: {G}{G} instead",
+   "variation": "a condition on the mana (\"… instead\"): four creatures: {G}{G} instead",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -995,7 +995,7 @@
   },
   {
    "card": "Leafkin Druid",
-   "variation": "a condition on the mana (\"\u2026 instead\"): two creatures: {G}",
+   "variation": "a condition on the mana (\"… instead\"): two creatures: {G}",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -1007,7 +1007,7 @@
   },
   {
    "card": "Ilysian Caryatid",
-   "variation": "a condition on the mana (\"\u2026 instead\"): a creature with power 4 or greater: two mana of any one colour instead",
+   "variation": "a condition on the mana (\"… instead\"): a creature with power 4 or greater: two mana of any one colour instead",
    "reads": "any",
    "kind": "units",
    "me": [
@@ -1019,7 +1019,7 @@
   },
   {
    "card": "Ilysian Caryatid",
-   "variation": "a condition on the mana (\"\u2026 instead\"): no such creature: one mana of any colour",
+   "variation": "a condition on the mana (\"… instead\"): no such creature: one mana of any colour",
    "reads": "fixed",
    "kind": "units",
    "expect": {
@@ -1029,7 +1029,7 @@
   {
    "script": "riverOfTears",
    "card": "River of Tears",
-   "variation": "a condition on the mana (\"\u2026 instead\"): River of Tears, played a land this turn: {B} instead"
+   "variation": "a condition on the mana (\"… instead\"): River of Tears, played a land this turn: {B} instead"
   },
   {
    "script": "rider",
@@ -1476,6 +1476,14 @@
    },
    "spell": "Llanowar Elves",
    "life": 1
+  },
+  {
+   "script": "equipOnly",
+   "variation": "T8 spending restriction: only to cast an Equipment spell or activate an equip ability (Freya Crescent)"
+  },
+  {
+   "script": "xOnly",
+   "variation": "T8 spending restriction: only on costs that contain {X}, spells and abilities (Elementalist's Palette, Rosheen Meanderer)"
   }
  ]
 }
