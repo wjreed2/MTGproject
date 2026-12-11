@@ -8206,6 +8206,16 @@ function dmgAims(g, e, rd, ctx, srcs) {
 function dmgPlayerRef(g, e, rd, ctx) {
   const ev = ctx.evt || {}, src = ctx.src;
   switch (rd.player) {
+    // P55e (506.2, 508.1b): "the player or planeswalker it's attacking": what the attacking creature (the event's, else the
+    // source) was declared to attack; never the attacking player itself
+    case 'attacked': {
+      const att = ev.obj && ev.obj.attacking ? ev.obj : src, h = att && (att.home || g);
+      const w = h && h.walkerPlan && h.walkerPlan.get(att);
+      if (w && w.zone === 'battlefield') return { obj: w };
+      const p = h && h.attackPlan && h.attackPlan.get(att), pg = (p && p.game) || (att && att.defending && att.defending.game);
+      if (pg && pg !== h) return pickOf(g, pg);
+      const t = thatOppOf(g, ctx); return t && !t.dead ? { opp: t } : null;   // the event's attacked player (a trigger fired with it)
+    }
     case 'evt': case 'defending': case 'attacked': {
       const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
       if (ev.player && ev.player.you) return pickOf(g, ev.player);

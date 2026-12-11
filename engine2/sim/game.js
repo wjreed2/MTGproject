@@ -7281,7 +7281,11 @@ class Game {
       attackers = attackers.slice().sort((a, b) => this.chars(b).power - this.chars(a).power).slice(0, 1);
       this.note(`    (only one creature may attack: ${this.table.locked(this, 'one_attacker')[0].o.def.name})`);
     }
-    if (this.table) attackers = this.fixAttackTargets(this.forceGoaded(attackers));
+    if (this.table) attackers = this.forceGoaded(attackers);
+    // P55e (508.1b): each attacker's player is chosen as it is declared, not when damage is dealt: an attacker the pilot left
+    // without one gets it now, so attack triggers ("whenever a creature attacks you", "the player it's attacking") see it
+    if (this.table && attackers.length) { this.attackPlan = this.attackPlan || new Map(); for (const o of attackers) if (!this.attackPlan.get(o)) { const d = this.defenderFor(o, Math.max(0, this.combatPower(o))); const p = d && (d.game ? d : this.livingOpps().find(q => q.game === d)); if (p) this.attackPlan.set(o, p); } }
+    if (this.table) attackers = this.fixAttackTargets(attackers);
     if (this.table) attackers = this.table.capAttackers(this, attackers);     // P54g: "no more than N creatures can attack [you]"
     attackers = this.pruneAttackers(attackers);                                // P44d: "can't attack alone" … (508.1c)
     if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);
