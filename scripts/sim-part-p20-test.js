@@ -12,6 +12,7 @@
 //   attacking  { "seat:Card": bool }    is it still attacking?
 //   counters   { "seat:Card": { kind: n } }
 //   libAt      { "seat:Card": k }       its place in its owner's library: 0 = top, 1 = second, -1 = bottom, -2 = second from the bottom
+//   nearBottom { "seat": n, "cards": [names] }  (T2) each named card still in that library is among its bottom n
 //   untapStep  "seat"                   that seat's untap step (Game#untapStep: other seats' "during each other player's untap step" too)
 //   amount     n                        (on a fire step) the event's amount (you_attack: how many attacked)
 //   order      ["Card", ...]            (on a cast / activate / fire step) the order the pilot gives cards put into a library, top first
@@ -198,6 +199,8 @@ function runRow(r) {
     } else if (st.attacking) { for (const [k, want] of Object.entries(st.attacking)) { const { o } = bfRef(k); check(`${tag}${k} is ${want ? '' : 'not '}attacking`, !!o && !!o.attacking === want, o ? !!o.attacking : 'not on the battlefield'); }
     } else if (st.countersOf) { for (const [k, want] of Object.entries(st.countersOf)) { const { o } = bfRef(k); for (const [kind, n] of Object.entries(want)) check(`${tag}${k} has ${n} ${kind} counter(s)`, !!o && ((o.counters || {})[kind] || 0) === n, o ? o.counters : 'not on the battlefield'); }
     } else if (st.libAt) { for (const [k, want] of Object.entries(st.libAt)) { const { g, name, k: kk } = split(k); const L = g.you.library; const hits = L.map((c, i) => [c, i]).filter(([c]) => nameIs(c, name)); const i = hits[kk] ? hits[kk][1] : -999; const got = i < 0 ? 'not in library' : want < 0 ? i - L.length : i; check(`${tag}${k} is ${want === 0 ? 'on top of' : want === -1 ? 'on the bottom of' : want > 0 ? (want + 1) + ' from the top of' : (-want) + ' from the bottom of'} its owner's library`, got === want, got); }
+    } else if (st.nearBottom) {   // T2: { "seat": n, cards: [names] }: each named card still in that seat's library is among its bottom n
+      for (const [seat, n] of Object.entries(st.nearBottom)) { if (seat === 'cards') continue; const L = G(seat).you.library; for (const nm of st.nearBottom.cards) { const i = L.findIndex(c => nameIs(c, nm)); if (i < 0) continue; check(`${tag}${seat}:${nm} is among the bottom ${n} of the library`, i >= L.length - n, i - L.length); } }
     } else if (st.untapStep) { const g = G(st.untapStep); t.active = g; g.untapStep(); settle();
     } else if (st.commanderInstead) { for (const [seat, v] of Object.entries(st.commanderInstead)) G(seat).commanderInstead = () => v;
     } else if ('stackCount' in st) { check(`${tag}${st.stackCount} on the stack`, t.stack.length === st.stackCount, t.stack.map(x => x.label));

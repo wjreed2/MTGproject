@@ -40,6 +40,8 @@ const PD = require('./prevent_damage');
 const { num } = require('./clauses');
 
 const lc = s => String(s || '').toLowerCase();
+let SUBS = null;
+const SUBS_OK = w => { SUBS = SUBS || new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); return SUBS.has(w); };
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'card_type']);
 // A replacement scope the kernel can honour without knowing the source: "you" and nothing else.
@@ -95,7 +97,8 @@ function classify(rec) {
       if (rd.unread) return null;
       const ex = rd.except || {};
       return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
-        vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn };
+        vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
+        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent };   // T2
     }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
@@ -199,6 +202,33 @@ function one(rec, def) {
     // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
     // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
     || (e.op === 'grant_keyword' && !e.target && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text)))) return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T2: wordings another reader already plays; the data's replacement record is that reader's copy
+  // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
+  if (/^as ~ enters, choose (?:a|an) [a-z ]+$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
+  // a life replacement read by read/gain_life.js (e.rd.mod: none / twice / plus / lose; Game#lifeMods applies it: Sulfuric
+  // Vortex "that player gains no life instead", Phial of Galadriel "while you have 5 or less life … twice that much")
+  if (effs.length && effs.every(x => x && ['gain_life', 'lose_life'].includes(x.op))) {
+    const RL = require('./gain_life');
+    if (effs.every(x => { const r = x.rd && x.rd.form ? x.rd : RL.read(x, a, def, 'replacement'); return r && !r.unread && r.form === 'replace' && r.mod; })) return { form: 'by', by: 'life', cls: { kind: 'read_elsewhere' } };
+  }
+  // dice: read/roll_die.js (def.diceAdvantage / planarAdvantage / diceReroll / diceAdjust; effects.js rolls read them)
+  if (effs.length && effs.every(x => x && x.op === 'roll_die')) {
+    const RR = require('./roll_die');
+    if (effs.every(x => { const r = RR.read(x, a, def); return r && !r.unread && ['advantage', 'planar_advantage', 'reroll', 'adjust'].includes(r.form); })) return { form: 'by', by: 'dice', cls: { kind: 'read_elsewhere' } };
+  }
+  // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess, Dissident Mage): the permission's own
+  // exile-after (read/play_from_zone.js st.exileAfter; Game#cast exiles it)
+  if (/^if a spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.exileAfter))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
+  // "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's Will, Gaea's Will):
+  // a spell's, made as it resolves, for the rest of the turn (Game#cast gyTurnKey; Game#gyReplace)
+  if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(t) && def && def.isPermanent === false) return { form: 'gy_turn', cls: { kind: 'read_elsewhere' } };
+  // "If a nontoken creature would enter and it wasn't cast, exile it instead" (Containment Priest): a permanent's (Game#move)
+  if ((m = /^if a (nontoken )?creature would enter(?: the battlefield)? and it wasn'?t cast, exile it instead$/.exec(t)) && def && def.isPermanent !== false) return { form: 'enter_exile', enterExile: { nontoken: !!m[1] }, cls: { kind: 'read_elsewhere' } };
+  // "Gates you control enter untapped" (Gond Gate): lands of that subtype (Game#rules landsUntappedSubs)
+  if ((m = /^([a-z]+?)s you control enter untapped$/.exec(t)) && m[1] !== 'land' && SUBS_OK(m[1])) return { form: 'lands_untapped', cls: { kind: 'lands_untapped', subs: [m[1]] } };
   const cls = classify(rec);
   if (cls) {
     const rd = { form: cls.kind, cls };
@@ -231,6 +261,10 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'regen_auto') out.regenAuto = true;
+    else if (rd.form === 'gy_turn' || rd.form === 'enter_exile') {   // T2
+      if (rd.form === 'gy_turn') out.gyTurn = true; else out.enterExile = rd.enterExile;
+      for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
     if (rd.enterCost) out.enterCost = rd.enterCost;
     if (rd.day) out.day = true;
@@ -238,7 +272,7 @@ function parse(def) {
   // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns; a card-level restriction of kind
   // 'other' on Leyline Axe, Leyline of Sanctity: read/restriction.js otherCard reads that entry as this part's, form 'by')
   if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
-  def.rdReps = out.gy.length || out.draw.length || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

@@ -116,8 +116,9 @@ function classify(e, rd, w, at, def, a) {
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
   const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
   const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
-  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cond) ? 'leaves' : null;
-  if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cond)) rd.condRead = true;     // the data filed the duration as a condition
+  const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
+  if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
@@ -210,7 +211,9 @@ function classify(e, rd, w, at, def, a) {
       : 'you';
     if (whose === 'that' && /\btarget (?:opponent|player)'?s library\b/.test(at)) whose = 'target';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
-    return set('library', { whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null });
+    // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
+    const all = /^(?:then )?(?:you may )?exile all cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
+    return set('library', { all, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null });
   }
 
   // a hand

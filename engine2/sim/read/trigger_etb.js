@@ -223,6 +223,7 @@ function condRestated(rd, cond) {
   if (/^during (?:the declare attackers step|combat|your turn|an opponent'?s turn)$/.test(c)) return !!rd.during;
   if (/^(?:when(?:ever)? this [a-z]+ )?enters from (?:a|your) graveyard$/.test(c)) return !!rd.from;
   if (/^(?:or )?the creature it haunts dies$/.test(c)) return rd.pair === 'haunt';
+  if (/^when you unlock this door$/.test(c)) return !!rd.door;   // (T5: the head's own words, Spiked Corridor: Game#unlock / a door cast as it enters)
   return false;
 }
 

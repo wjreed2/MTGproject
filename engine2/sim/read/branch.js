@@ -95,10 +95,11 @@ const READ = [
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // ---- facts of how the spell was cast
-  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it)
+  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
   [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
   [/^if (?:it|they|he|she|this (?:spell|creature)) (?:was|were) cast using web-slinging$/, () => ({ k: 'paid', what: 'web-slinging' })],   // POOLA (Spiders-Man, Heroic Horde)
+  [/^([a-z]+) (?:was |is )?chosen$/, m => ({ k: 'named_mode', mode: m[1] })],   // POOLA: a Siege's "Sultai chosen" (the data's condition on its mode's record)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
@@ -107,6 +108,7 @@ const READ = [
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if this spell was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
+  [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
@@ -125,6 +127,12 @@ const READ = [
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   // "if its power is 3 or greater" (Tribute to the World Tree), "if that creature's toughness is 2 or less", "if it has power 4 or greater"
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
+  // T5: "if Cloud has power 7 or greater" (Cloud, Ex-SOLDIER): this creature, by its name (capitalised in the printed words)
+  [/^if (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?) has power (\w+) or (greater|less)$/, (m, t, raw) => (num(m[2]) == null || (m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: 'power', cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  // T5: "If the sacrificed creature's toughness was 4 or greater" (Witch's Oven): the creature sacrificed to pay the cost, as it last existed
+  [/^if the sacrificed creature'?s (power|toughness) was (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'sac_pt', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  // T5: "If there are four or more chorus counters on Malcolm" (Malcolm, Alluring Scoundrel): this permanent's own counters
+  [/^if there are (\w+) or more ([a-z+\/0-9-]+) counters on (this (?:creature|permanent|artifact|enchantment)|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)$/, (m, t, raw) => (num(m[1]) == null || (!/^this /.test(m[3]) && (/^(it|that|each|target|another|a|an)\b/.test(m[3]) || !nameWord(m[3].split(' ')[0], raw))) ? null : { k: 'self_ctr', kind: m[2], n: num(m[1]) })],
   [/^if (it|that creature) has (power|toughness) (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // ---- counts: graveyard, hand, what you control
   // ("card types among" and "mana values among" before the plain count, which would read them as kinds of card)
@@ -173,7 +181,16 @@ const READ = [
   [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
   // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
   [/^(if|as long as|unless) you gained life this turn$/, m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
-  [/^if you gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
+  [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
+  // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one
+  [/^if you'?ve drawn more than (\w+) cards? this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) + 1 })],
+  // T5: "unless you control three or more artifacts" (Tezzeret, Artifice Master's "draw two instead": the plain draw's other arm)
+  [/^unless you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
+  // T5: a Siege's mode record with an intervening "if" of its own ("Mardu was chosen; if a creature died under your control this
+  // turn", Barrensteppe Siege): both, each read as it is read alone
+  [/^([a-z]+) (?:was |is )?chosen; (.+)$/, m => { const b = readText(m[2]); return b.k === 'text' ? null : { k: 'and', parts: [{ k: 'named_mode', mode: m[1] }, b] }; }],
+  // T5: "if the amount of mana spent to cast that spell is greater than <this creature>'s power" (Liberator, Urza's Battlethopter)
+  [/^if the amount of mana spent to cast (?:that|the) spell is greater than (?:this creature|[a-z][a-z' ,-]*?)'s power$/, () => ({ k: 'spent_gt_power' })],
   [/^if an opponent lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   [/^if an opponent lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_lost', n: num(m[1]) })],
   [/^if a player lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'player_lost', n: num(m[1]) })],
@@ -240,7 +257,7 @@ const READ = [
   // P33h payments by another player: "that player may pay {4}. If the player does, untap the creature" (Paralyze, Dance of the
   // Dead, Unifying Theory): the paying seat is asked and pays (effects.js runList, ctx.otherPaid); "that player may pay {2}. If
   // the player doesn't" (Smothering Tithe, Wandering Archaic): the opponent's tax (effects.js oppTax TAX_MAY) decided it already
-  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase() })],
+  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;
@@ -401,6 +418,20 @@ const READ_TAIL = [
   // "if defending player is poisoned" (Septic Rats), "if defending player controls no Walls" (Siege Dragon)
   [/^if (that|defending) player has (\w+) or (fewer|less) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: '<=', n: num(m[2]) })],
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
+  // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
+  // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
+  // player the trigger is about may sacrifice instead (effects.js runList asks them: Table#sacInstead); never a true / false
+  [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
+  // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
+  // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
+  [/^unless (target opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice or pays (\w+) life$/, m => (num(m[4]) == null ? null : { k: 'other_sac', who: m[1], n: num(m[2]), what: m[3], life: num(m[4]) })],
+  // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
+  [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],
+  // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
+  [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
+  // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
+  [/^if the player is your opponent and has (\w+) or more cards in hand$/, m => (num(m[1]) == null ? null : { k: 'that_opp_hand', n: num(m[1]) })],
+  [/^if (that|defending) player has more (cards in hand|life) than each other player$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: 'each' })],   // (not "than you": on a spell (Pulse of the Dross) "that player" is its target, which that_pl does not read)
   [/^if (that|defending) player controls (an?|no) ([a-z]+)$/, (m, t, raw) => { const w = m[2] === 'no' ? m[3].replace(/s$/, '') : m[3]; return KNOWN.has(w) || nameWord(w, raw) || nameWord(w + 's', raw) ? { k: 'that_pl', who: m[1], has: w, neg: m[2] === 'no' } : null; }],
   [/^if (that|defending) player (is the monarch|is poisoned)$/, m => ({ k: 'that_pl', who: m[1], is: /monarch/.test(m[2]) ? 'monarch' : 'poisoned' })],
   // every player / the battlefield: "if each player has 10 or less life" (Cryptolith Fragment), "if there is no monarch"
@@ -451,8 +482,8 @@ const READ_TAIL = [
   [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
   [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
   [/^if you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
-  [/^if (this creature|that creature|[a-z][a-z'-]*) (entered|didn'?t enter the battlefield) this turn$/, (m, t, raw) => {
-    const plain = /^(this|that) creature$/.test(m[1]);
+  [/^if (this (?:creature|land|artifact|permanent)|that creature|[a-z][a-z'-]*) (entered|didn'?t enter the battlefield) this turn$/, (m, t, raw) => {
+    const plain = /^(this|that) creature$|^this (?:land|artifact|permanent)$/.test(m[1]);   // (T5: "this land", Mirrex)
     if (!plain && (/^(it|that|this|a|an)$/.test(m[1]) || !nameWord(m[1], raw))) return null;   // a name: capitalised in the printed words
     return { k: 'turn', what: 'self_entered', who: m[1] === 'that creature' ? 'it' : 'self', neg: /didn/.test(m[2]) };
   }],
@@ -474,6 +505,9 @@ const READ_TAIL = [
   // how the object came: "if it entered from your graveyard or you cast it from your graveyard" (Prized Amalgam, Grist), "if
   // that creature entered from a graveyard or you cast it from a graveyard" (Breathless Knight), "if it wasn't cast" (Preston,
   // the Vanisher), "if he was cast" (Anti-Venom: the creature itself)
+  // T5: "Whenever one or more other creatures you control enter, if one or more of them entered from a graveyard or was cast from
+  // a graveyard" (Celes, Rune Knight): any creature of the group that entered together (Game: etbGroup), other than this one
+  [/^if one or more of them entered from (your|a) graveyard or (?:was|were) cast from (?:your|a) graveyard$/, m => ({ k: 'from_gy_group', yours: m[1] === 'your' })],
   [/^if (it|that creature) entered from (your|a) graveyard or you cast it from (?:your|a) graveyard$/, m => ({ k: 'from_gy', yours: m[2] === 'your' })],
   [/^if (it|he|she|they) (was|wasn'?t) cast$/, m => ({ k: 'was_cast', who: m[1] === 'it' ? 'it' : 'self', neg: m[2] !== 'was' })],
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
@@ -581,7 +615,7 @@ const WORDS = [
   /^a card with two or more card types$/,   // 43
   /^if that card'?s mana value is (less than or equal to|less than|greater than or equal to|greater than|equal to) the number of (\w+) counters you have$/,   // 44
   /^(\d+)\s*[—–-]\s*(\d+)$/,   // 45
-  /^(\d+)$/,   // 46
+  /^(\d+)(?:\s*\|\s*[a-z][a-z' ,!-]*)?$/,   // 46   (T5: a d20 row with a name of its own, "1 | Trapped!", Treasure Chest)
   /—|–|-/,   // 47
   /^if (it'?s|it is|that (?:creature|card|enchantment|permanent|artifact|token|spell) is|the token is|equipped creature is|enchanted creature is) an? ([a-z]+)$/,   // 48
   /^(?:if|when) (?:you|an? [a-z]+ card was|a [a-z]+ was) ?(?:sacrificed|exiled|discard(?:ed)?|put|cast|milled|destroyed)? ?(?:an?|one or more)? ?(non)?([a-z]+)?(?: card| spell| cards)? .*this way$/,   // 49
@@ -718,7 +752,7 @@ const WORDS = [
   /^(?:activate only )?if a player has one or fewer cards in hand$/,   // 180
   /^(?:activate only )?if red sources you controlled dealt (\w+) or more noncombat damage this turn$/,   // 181
   /\b(first|second|third) or (first|second|third) time this ability has resolved this turn\b/,   // 182
-  /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/,   // 183
+  /\b(first|second|third|fourth|fifth) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third|fourth|fifth) time$/,   // 183   (T5: fourth, Sephiroth)
   /enters untapped/,   // 184
   /^if (?:it'?s|that card is) an? ([a-z]+(?:(?:,| or|, or) [a-z]+)+) card$/,   // 185
   /if it'?s an? ([a-z]+)(?: (creature|permanent))? card/,   // 186
@@ -757,7 +791,7 @@ const FLOW = [
   [/^for as long as it has an? ([a-z]+) counter on it$/i, true],   // 5 (effects.js)
   [/\bhas trample\b/i, false],   // 6 (effects.js)
   [/\b(if|when) (you|they) do\b/i, false],   // 7 (effects.js)
-  [/^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana$/i, true],   // 8 (effects.js)
+  [/^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana(?:, (?:that player|you) adds? an additional \{[wubrgc]\})?$/i, true],   // 8 (effects.js)   (T5: the data's condition can hold the whole sentence: Bubbling Muck)
   [/^you may pay any amount of \{([wubrgc])\}\. when you do$/i, true],   // 9 (effects.js)
   [/^otherwise$/i, true],   // 10 (effects.js)
   [/^at the beginning of each combat this turn$/i, true],   // 11 (effects.js)
@@ -787,6 +821,7 @@ const FLOW = [
   [/^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i, true],   // 35 (game.js)
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
   [/^unless you tap an untapped (permanent|creature|land|artifact) you control$/i, true],   // 37 (effects.js: Command Bridge)
+  [/^unless you waterbend \{\d+\}$/i, true],   // 38 (effects.js runList: Game#payWaterbend; T5, Waterbending Lesson)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
 function flow(cond, i) {
@@ -958,6 +993,16 @@ function parse(def) {
         if (km) {
           e.condition.text = String(e.condition.text).trim().slice(0, km[1].length); delete e.condition.rd;
           if (e.sub[0].op === 'reveal') e.sub[0].text = 'you may reveal it'; else e.sub.unshift({ op: 'reveal', target: { who: 'you' }, text: 'you may reveal it' });
+        }
+      }
+      // T5: "creatures you control gain first strike until end of turn if a creature you control has first strike. The same is
+      // true for flying, …" (Odric, Lunarch Marshal): each later grant of keyword X filed with "The same is true for X" is that
+      // condition for X, when an earlier effect of the same list has the ctl_kw condition (the same words mean another thing on
+      // cards whose first condition is not that one: Animus of Predation)
+      if (e.op === 'grant_keyword' && e.condition && i > 0) {
+        const sm = /^the same is true for ([a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim()), kw = lc(e.keyword || '').trim();
+        if (sm && lc(sm[1]) === kw && effs.slice(0, i).some(x => x && x.op === 'grant_keyword' && x.condition && read(x.condition).k === 'ctl_kw') && readText('if a creature you control has ' + kw).k === 'ctl_kw') {
+          e.condition = Object.assign({}, e.condition, { text: 'if a creature you control has ' + kw }); delete e.condition.rd;
         }
       }
       if (e.condition) {

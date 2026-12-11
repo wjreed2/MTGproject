@@ -25,7 +25,7 @@
 
 const { lc, num, assign, listOf } = require('./clauses');
 const VERB = /\blibrar(?:y|ies)\b|\bon the bottom\b|\bon top\b/;
-const NTH = { second: 2, third: 3, fourth: 4, fifth: 5 };
+const NTH = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 };
 
 function read(e, a, def, cl) {
   if (!e || e.op !== 'tuck') return null;
@@ -47,7 +47,7 @@ function read(e, a, def, cl) {
 const own0 = e => lc(e && e.text).replace(/\.$/, '');
 
 function posOf(w, e) {
-  const m = /\b(second|third|fourth|fifth) from the top\b/.exec(w);
+  const m = /\b(second|third|fourth|fifth|sixth|seventh) from the top\b/.exec(w);
   if (m && /\bor (?:on )?the bottom\b|\bor on the bottom\b/.test(w)) return { pos: 'choice_nth', nth: NTH[m[1]] };
   if (m) return { pos: 'nth', nth: NTH[m[1]] };
   if (/\b(?:their|your|its owner'?s|the) choice of the top or bottom\b|\bon the top or bottom\b|\btop or bottom of\b/.test(w)) return { pos: 'choice' };
@@ -76,7 +76,10 @@ function classify(e, rd, w0, at, a, def) {
   rd.order = /\bin a random order\b/.test(w) ? 'random' : /\bin any order\b/.test(w) ? 'any' : null;
   { const p = posOf(w, e); if (p) Object.assign(rd, p); }
   // a replacement ("If ~ would be put into a graveyard from anywhere, … shuffle it into its owner's library instead")
-  if (a && a.kind === 'replacement') return unread('replacement: ' + w);
+  // (T2: except the data's spelled-out "Hideaway N (When this land enters, look at …, exile one face down, then put the rest on
+  // the bottom in a random order.)" filed as a replacement, Windbrisk Heights: it runs as the permanent enters (Game#_entered,
+  // K8b), so its rest is the cards looked at)
+  if (a && a.kind === 'replacement' && !/^hideaway \d+ \(/.test(at)) return unread('replacement: ' + w);
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
   rd.words = w;
@@ -88,6 +91,15 @@ function classify(e, rd, w0, at, a, def) {
   // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them" (Expressive
   // Iteration): N of the cards looked at that are left (`n`)
   { const m = /^put (one|two|three) of them on (?:the )?(bottom|top) of your library$/.exec(w); if (m && /\b(?:look at|reveal) the top\b/.test(at)) return set('rest', { n: num(m[1]), pos: m[2], order: null }); }
+  // T2: "At the beginning of each player's draw step, that player puts the cards in their hand on the bottom of their library
+  // in any order" (Teferi's Puzzle Box): the hand of the step's player (the active player), who orders them (401.4)
+  if (/^that player puts the cards in their hand on (?:the )?(?:bottom|top) of their library in any order$/.test(w) && a && a.kind === 'triggered' && STEP_EVENTS.test((a.trigger && a.trigger.event) || '')) return set('hand', { n: 'all', who: 'that' });
+  // T2: "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
+  // the Mind Sculptor): the card looked at, in the library it was looked at in (ctx.revealed; rd.theirs)
+  { const m = /^(?:you may )?put that card on (?:the )?(bottom|top) of that player'?s library$/.exec(w); if (m && /\blook at the top card of target (?:player|opponent)'?s library\b/.test(at)) return set('rest', { pos: m[1], theirs: true, n: 1, order: null }); }
+  // T2: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library" (Aetherspouts):
+  // all of them (the filter is the data's), each owner choosing for each of theirs
+  if (f.all && /^for each [a-z ]+?, its owner puts it on their choice of the top or bottom of their library$/.test(w)) w = 'its owner puts each on their choice of the top or bottom of their library';
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bpiles?\b|\bnot cast\b|\bweren'?t cast\b|\bthat (?:player|opponent) puts\b|\beach opponent\b|\bexcept\b|\bshares?\b|\bmilled\b/.test(w)) return unread(w);
   // "Shuffle this creature and target creature with a stun counter on it into their owners' libraries" (Floodpits Drowner):
   // the data splits one clause in two; the second piece ("and target creature … into their owners' libraries") takes the
@@ -97,11 +109,22 @@ function classify(e, rd, w0, at, a, def) {
   // "Each player shuffles their hand and graveyard into their library" (Time Reversal, Timetwister): the hand here, the
   // graveyard as its own piece below (`gy`); the data's second piece "and graveyard into their library" is part of this one
   if (/^and graveyard into (?:their|your) librar(?:y|ies)$/.test(own0(e))) return set('by', { by: 'hand_gy' });
+  // T2: "Shuffle your graveyard and hand into your library" (Trenzalore Clocktower): the data files it as two pieces, the
+  // graveyard (with the words) and the hand (no words of its own): the first is the whole clause, the second is done by it
+  if (/^shuffle your graveyard and hand into your library,?(?: then draw [a-z]+ cards?)?$/.test(w)) {
+    if (!own0(e) && e.zone_from === 'hand') return set('by', { by: 'hand_gy' });
+    return set('hand', { n: 'all', who: 'you', gy: true });
+  }
   if (!rd.pos) return unread(w);
+  // T2: this spell by its own name ("Shuffle Beacon of Immortality into its owner's library", "put Approach of the Second Sun
+  // into its owner's library seventh from the top"): the spell itself as it finishes resolving (Game#cast reads rd.pos / nth)
+  { const m = /^(?:put|shuffle) (.+?) into its owner'?s library(?: (?:second|third|fourth|fifth|sixth|seventh) from the top)?$/.exec(w); if (m && isSpellDef(def) && selfName(m[1], def)) return set('self_spell'); }
 
   // the rest of the cards looked at / revealed
   if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
       || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)) {
+    // T2: "Then shuffle the rest into your library" (Genesis Hydra): the cards left are still in the library: it is shuffled
+    if (rd.pos === 'shuffle' && /^shuffle the rest into your library$/.test(w)) return set('rest', { order: null });
     if (rd.pos !== 'bottom' && rd.pos !== 'top') return unread(w);
     if (/\bfrom your hand\b|\bgraveyard\b|\bexiled?\b/.test(w)) return unread(w);
     return set('rest', { order: rd.order || (/\band the other\b|\bthe other on\b/.test(w) ? null : null) });
@@ -123,13 +146,21 @@ function classify(e, rd, w0, at, a, def) {
     if (n == null) return unread(w);
     // "target opponent / target player puts a card from their hand on top of their library" (Chimney Imp): that player's hand,
     // and that player chooses the card (effects.js tuck)
-    const tgt = !each && /^target_(?:opponent|player)$/.test(who || '') && /^(?:then )?target (?:opponent|player) puts\b/.test(w);
-    return set('hand', { n, who: each ? 'each' : tgt ? 'target' : 'you' });
+    const tgt = !each && /^target_(?:opponent|player)$/.test(who || '') && (/^(?:then )?target (?:opponent|player) puts\b/.test(w)
+      // T2: "Exile all cards from target player's library, then that player shuffles their hand into their library" (Jace, the
+      // Mind Sculptor's -12): "that player" is the ability's target player, never you
+      || (/^(?:then )?that player (?:shuffles|puts)\b/.test(w) && /\btarget (?:player|opponent)\b/.test(at)));
+    // (T2: "Target opponent reveals their hand. You choose a card from it. That player shuffles that card into their library",
+    // Perish the Thought: you choose the card, from that player's hand)
+    return set('hand', { n, who: each ? 'each' : tgt ? 'target' : 'you', chooser: tgt && /\byou choose\b/.test(lc(f.text)) ? 'you' : undefined });
   }
   // from a graveyard
   if (e.zone_from === 'graveyard' || /\bgraveyards?\b/.test(w)) {
     if (/\bhand\b/.test(w)) return unread(w);
     if (f.or_self && !f.types) return set('self_gy');
+    // T2: "When this artifact is put into a graveyard from the battlefield, its owner shuffles it into their library" (Lembas):
+    // "it" in a trigger on this object's own leaving is this card
+    if (!(e.target && e.target.object) && selfTrigger(a) && /^its owner shuffles it into their library$/.test(w)) return set('self_gy');
     const each = who === 'each_player' || /\beach player\b/.test(w);
     const pl = who === 'target_player' || /\btarget player\b/.test(w) ? 'player' : each ? 'each' : 'you';
     if (/\bfrom a graveyard\b|\bfrom an opponent'?s graveyard\b|\bfrom any graveyard\b/.test(w) && !rd.targeted) return unread(w);
@@ -140,11 +171,23 @@ function classify(e, rd, w0, at, a, def) {
     return set('graveyard', { n, who: rd.targeted && pl === 'you' && !/\byour graveyard\b/.test(w) ? 'any' : pl, fromAny: rd.targeted && /\bfrom a graveyard\b/.test(w) });
   }
   // what was exiled
+  // T2: "When God-Eternal Rhonas dies or is put into exile from the battlefield, you may put it into its owner's library third
+  // from the top": the exiled half's "it" is this card, in exile (the dies half is form 'permanent')
+  // (the dies half too: "it" in a trigger on this object dying / being exiled is the card in its new zone, which removal()
+  // never finds on the battlefield: the God-Eternals did nothing, silently)
+  { const ev = a && a.trigger && a.trigger.event;
+    if ((ev === 'dies' || ev === 'exiled') && f.or_self && !f.types && !f.sub && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) it into its owner'?s library\b/.test(w)) return set('self_gy', { zone: ev === 'dies' ? 'graveyard' : 'exile' }); }
   if (e.zone_from === 'exile' || /\bexiled\b/.test(w)) {
     if (/^(?:put|shuffle) (?:the exiled cards?|all cards exiled with (?:this|~)[a-z ]*?)(?: (?:on the bottom of|into) (?:your|its owner'?s|their owners?'?) librar(?:y|ies))?(?: in a random order)?$/.test(w)
       || /^(?:put|shuffle) (?:the exiled cards?|all cards exiled with [a-z ~]+?) (?:on the bottom|into)/.test(w)) return set('exiled');
     return unread(w);
   }
+  // T2: a spell on the stack. "Choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice
+  // of the top or bottom of their library" (Subtlety); "Put target spell or nonland permanent into its owner's library second
+  // from the top" (Commit): aimed as it is put on the stack (bounce's 'spell' forms); `spellTypes` the card types it may be
+  { const m = /^(?:choose )?(up to one )?target ((?:[a-z]+ )?spell(?: or [a-z]+ spell)*)\.? its owner puts it on their choice of the top or bottom of their library$/.exec(w);
+    if (m) { const ts = m[2].split(' or ').map(x => x.replace(/ ?spell$/, '')).filter(Boolean); if (ts.every(t => SPELL_TYPES.includes(t))) return set('spell', { spellTypes: ts.length ? ts : null, upTo: !!m[1] || rd.upTo, pos: 'choice', chooser: 'owner' }); } }
+  if (/^put target spell or nonland permanent into its owner'?s library (?:second|third) from the top$/.test(w) && rd.pos === 'nth') return set('spell_or_permanent', { spellTypes: null, nonland: true });
   // a permanent
   if (/\bspell\b/.test(w) || (f.types || []).includes('spell')) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?(?:put|shuffle) (?:that creature|that land|that artifact|that permanent)\b/.test(w) ? 'that'
@@ -156,6 +199,18 @@ function classify(e, rd, w0, at, a, def) {
     return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });
   return unread(w);
 }
+
+const SPELL_TYPES = ['creature', 'planeswalker', 'instant', 'sorcery', 'artifact', 'enchantment', 'battle', 'noncreature'];
+const STEP_EVENTS = /^(?:upkeep|draw_step|begin_combat|end_step|precombat_main|postcombat_main|end_combat)$/;
+const isSpellDef = def => !!(def && def.types && typeof def.types.has === 'function' && (def.types.has('instant') || def.types.has('sorcery')));
+/** Is this the card's own name (or "this spell" / "~")? Split and double-faced cards: either face's name. */
+function selfName(n, def) {
+  if (/^(?:~|this spell|this card)$/.test(n)) return true;
+  const names = [def && def.name, def && def.frontName].filter(Boolean).flatMap(x => String(x).split(' // ')).map(x => lc(x));
+  return names.includes(n);
+}
+/** A trigger on this object's own zone change (subject or_self: dies, leaves, is put into a graveyard / exile). */
+const selfTrigger = a => !!(a && a.kind === 'triggered' && a.trigger && a.trigger.subject && a.trigger.subject.or_self);
 
 function walkAbility(a, def) {
   const map = assign(a, 'tuck', VERB);

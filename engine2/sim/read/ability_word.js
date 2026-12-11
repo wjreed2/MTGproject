@@ -26,6 +26,10 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   'seek out', 'seek', 'jump',
   // K8
   'infusion', 'vivid', 'repartee', 'celebration', 'opus', 'kinship', 'flurry', 'cohort', 'addendum', 'pack tactics', 'fateful hour', 'valiant', 'renew',
+  // POOLB: grandeur (an activated ability with the cost 'Discard another card named ~', read/activated.js discard_named), fathomless
+  // descent (the amount 'the number of permanent cards in your graveyard'), paradox ('whenever you cast a spell from anywhere other
+  // than your hand', trigger_cast_spell; or that count as an amount), eminence, chroma (filter.js quantity: mana symbols of a colour)
+  'grandeur', 'fathomless descent', 'paradox', 'eminence', 'chroma',
   // POOLA: parley (reveal + 'for each nonland card revealed this way' + each player draws), radiance ('target X and each other X
   // that shares a color with it'): no condition of their own; the lines' effects are read by their own readers
   'parley', 'radiance',
@@ -43,7 +47,7 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
 // second main phase, if this creature is tapped" (trigger_main_phase).
 // K8: repartee / opus / flurry 'whenever you cast …' (trigger_cast_spell), valiant 'whenever this creature becomes the target …'
 // (trigger_becomes_target), pack tactics 'whenever this creature attacks, if …' (trigger_attack), kinship 'at the beginning of your upkeep' (trigger_upkeep)
-const TRIG = { 'seek out': ['draw'], repartee: ['cast_spell'], opus: ['cast_spell'], flurry: ['cast_spell'], valiant: ['becomes_target'], 'pack tactics': ['attack'], kinship: ['upkeep'], rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
+const TRIG = { paradox: ['cast_spell'], 'seek out': ['draw'], repartee: ['cast_spell'], opus: ['cast_spell'], flurry: ['cast_spell'], valiant: ['becomes_target'], 'pack tactics': ['attack'], kinship: ['upkeep'], rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -199,6 +203,33 @@ function lineUnread(def, word, line) {
     if (r && r.kind === 'triggers') { const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null; try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'strange new worlds filed as ' + ev + ': ' + body.slice(0, 80); } if (rd && rd.unread) return 'strange new worlds head: ' + String(rd.unread).slice(0, 80); }
     if (r && (r.kind === 'activated' || r.kind === 'manaAbilities')) { const rd = RA.read(r.r.a, def); if (rd.unread) return 'strange new worlds: ' + String(rd.unread).slice(0, 80); if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) return 'strange new worlds: the cost cut is not read: ' + (rd.cut.each || rd.cut.cond); }
   }
+  // POOLB grandeur: the line is an activated ability whose cost is read as discard_named (Game#activatable discardOnly)
+  if (word === 'grandeur') {
+    const r = recOf(def, line, ['activated']);
+    if (!r) return 'grandeur: no activated ability for: ' + body.slice(0, 80);
+    const rd = RA.read(r.r.a, def);
+    if (rd.unread) return 'grandeur: ' + String(rd.unread).slice(0, 80);
+    if (!(rd.parts || []).some(p => p.k === 'discard_named')) return 'grandeur: the discard cost is not read: ' + body.slice(0, 80);
+  }
+  // POOLB eminence: a trigger or static whose condition names 'in the command zone or on the battlefield' (Game#_refresh and the
+  // trigger loops run it from the command zone while the card is its owner's commander: isEminence)
+  if (word === 'eminence') {
+    const r = recOf(def, line, ['triggers', 'statics']);
+    if (!r) return 'eminence: no trigger or static for: ' + body.slice(0, 80);
+    const tc = (r.r.a.trigger && r.r.a.trigger.condition && r.r.a.trigger.condition.text) || '', ec = (r.r.a.effects || []).map(e => (e && e.condition && e.condition.text) || '').join(' ');
+    if (!/in the command zone/i.test(tc + ' ' + ec)) return 'eminence: the command-zone condition is not on the record: ' + body.slice(0, 80);
+    if (r.kind === 'triggers') { const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null; try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'eminence filed as ' + ev + ': ' + body.slice(0, 80); } if (rd && rd.unread) return 'eminence head: ' + String(rd.unread).slice(0, 80); }
+  }
+  // POOLB chroma: only the two counts filter.js quantity reads (mana symbols of a colour in the mana costs of permanents you
+  // control / of cards in your graveyard); 'in its mana cost' (per object), 'the revealed cards', 'the sacrificed creature' are unread
+  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
+  if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
+  // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
+  // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it
+  if (word === 'fathomless descent') {
+    const r = recOf(def, line, ['statics']);
+    if (r) for (const e of r.r.a.effects || []) if (e && e.op === 'pump') { const rd = require('./pump').of(e, r.r.a.text); if (rd.amount && !rd.xs && (!e.n || e.n.kind === 'x')) return 'fathomless descent: a static -X/-X the layers do not count: ' + body.slice(0, 80); }
+  }
   // domain: the count of basic land types is filter.js quantity's; any other "for each" / "number of" in the line is its part's
   if (word === 'domain' && !DOMAIN.test(body) && !/^domain — /i.test(line)) return 'domain: ' + body.slice(0, 80);
   return null;
@@ -237,4 +268,46 @@ function unreadOf(def) {
   for (const k of def.keywords.keys()) { const w = lc(k); if (!WORDS.includes(w)) continue; const u = unreadLines(def, w); if (u) out.push([w, u]); }
   return out;
 }
-module.exports = { WORDS, unreadLines, unreadOf, linesUnder, striveOf };
+// T4 label words (207.2c ability words and 207.2d flavor words that are not in WORDS): "Exterminate! — When this creature enters,
+// …", "Eminence — Whenever you cast …", "Smear Campaign — {1}, {T}: …". The word has no rules meaning; the line under it is an
+// ordinary ability the card data holds as its own record, whose parts the lock counts like any other. A word is a label only
+// when EVERY printed line that names it starts "<word> — " (a keyword with rules of its own is printed on its own line or with
+// a cost or number: "Banding", "Provoke", "Job select"), and it is not a keyword the engine runs (read/keyword.js DONE,
+// cards.js KEYWORDS_MODELLED / KEYWORDS_SPELLED / KEYWORDS_UNREAD) nor one of WORDS above (read by unreadLines).
+// LABEL_RULES: words in that form that DO have rules (Cases: "Solved —" works only once the Case is solved, 719.3c; not modelled).
+const LABEL_RULES = new Set(['solved', 'to solve', 'visit', 'companion']);   // companion (702.139): a deck-building condition and the companion's own play from outside the game
+const kwSets = () => { const C = require('../cards'), K = require('./keyword'); return [new Set(K.DONE), C.KEYWORDS_MODELLED, C.KEYWORDS_SPELLED, C.KEYWORDS_UNREAD]; };
+const REC_KINDS = ['triggers', 'activated', 'statics', 'manaAbilities', 'replacements', 'handAbilities', 'gyAbilities', 'loyaltyAbilities'];
+const normKey = s => lc(s).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+/** Is keyword k of this card a label word? false (not one: its own part), or { unread: null | '<words>' }. Cached on def.rdLabel. */
+function labelOf(def, k) {
+  if (!def) return false;
+  const w = lc(k);
+  const cache = def.rdLabel || (Object.defineProperty(def, 'rdLabel', { value: {}, enumerable: false, writable: true }), def.rdLabel);
+  if (w in cache) return cache[w];
+  const no = () => (cache[w] = false);
+  if (!w || WORDS.includes(w) || LABEL_RULES.has(w) || kwSets().some(s => s.has(w))) return no();
+  const head = new RegExp('^' + esc(w) + ' \u2014 ', 'i');
+  const named = new RegExp('(?:^|[^a-z])' + esc(w) + '(?![a-z])', 'i');
+  const all = linesOf(def);
+  const ls = all.filter(l => named.test(l));
+  if (!ls.length || !ls.every(l => head.test(l))) return no();
+  let unread = null;
+  for (const line of ls) {
+    const body = line.replace(head, '');
+    // 701.38 voting: no engine path counts votes ("each player votes for …", "the most votes"): a silent wrong card otherwise
+    if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { unread = w + ': voting is not modelled: ' + body.slice(0, 80); break; }
+    const u = lineUnread(def, w, line);   // every condition in the line read by read/branch.js
+    if (u) { unread = w + ': ' + u; break; }
+    const key = normKey(body);
+    let hit = false;
+    for (const d of [def, def.backDef].filter(Boolean)) {
+      for (const kind of REC_KINDS) for (const r of d[kind] || []) if (r && r.a && normKey(String(r.a.text || '').replace(head, '')) === key) hit = true;
+      for (const a of d.abilities || []) if (a && normKey(String(a.text || '').replace(head, '')) === key) hit = true;
+      for (const r of d.restrictions || []) if (r && normKey(String(r.text || '').replace(head, '')) === key) hit = true;   // a card-level rule ("Wraith can't be blocked"): read/restriction.js
+    }
+    if (!hit) { unread = w + ': no ability record for: ' + body.slice(0, 80); break; }
+  }
+  return (cache[w] = { unread });
+}
+module.exports = { WORDS, unreadLines, unreadOf, linesUnder, striveOf, labelOf, LABEL_RULES };

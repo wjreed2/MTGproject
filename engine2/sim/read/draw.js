@@ -280,7 +280,14 @@ function read(e, a, def, where, cl, bw, effs) {
   if (cl && !pre.trim() && own) { const m = /^(.*?)\bdraws?\b/.exec(own); if (m && m[1]) pre = m[1]; }
   // cycling's draw (702.29a): the ability is only the keyword and its cost
   const cycling = /^[a-z]*cycling\b/.test(lc(at)) && !cl;
-  const w = cycling ? null : whoOf(pre);
+  let w = cycling ? null : whoOf(pre);
+  // T2: "that player puts the cards in their hand on the bottom of their library in any order, then draws that many cards"
+  // (Teferi's Puzzle Box): the draw's subject is the sentence's, elided after "then"; the data gives it a target player the
+  // words never name (115.1: an ability that never says "target" targets nobody)
+  if (!w && !pre.trim() && /^draws\b/.test(words.trim()) && /^target_/.test(dataWho) && !/\btarget\b/.test(lc(at))) {
+    const m = /(?:^|[.,] )(that player|each player|each opponent|its controller|its owner) [a-z]+s\b[^.]*?,? then draws\b/.exec(lc(at));
+    if (m) w = whoOf(m[1]);
+  }
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other']) if (w && w[k] != null) rd[k] = w[k];
@@ -389,6 +396,9 @@ function read(e, a, def, where, cl, bw, effs) {
       else { rd.unread = 'each player who ' + rd.whoDid + ': what they did'; return rd; }
     }
   }
+  // T5: a curse's rider "Each opponent attacking that player does the same." (Curse of Verbosity): the attacking opponent draws
+  // as you did (effects.js runList: rd.sameForAttackers); the sentence is its own condition
+  if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim())) { rd.sameForAttackers = true; rd.condRead = true; }
   return rd;
 }
 
@@ -429,4 +439,16 @@ function markSiblings(e, effs, kw) {
   }
 }
 
-module.exports = { parse, read, clauses, body, whoOf };
+
+// "that attacking player [may discard a card. If the player does, they draw a card]" (Curse of Chaos): the player whose
+// creatures attack, not the enchanted player (effects.js thatSeat, rd.thatIs 'attacker')
+function markAttacker(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) {
+    const a = r && (r.a || r);
+    if (!a || !/\bthat attacking player\b/i.test(String(a.text || ''))) continue;
+    const walk = es => { for (const e of [].concat(es || [])) { if (!e || typeof e !== 'object') continue; if (e.op === 'draw' && e.rd && ['that_player', 'that'].includes(e.rd.who)) e.rd.thatIs = 'attacker'; walk(e.sub); walk(e.then); walk(e.else); } };
+    walk(a.effects);
+  }
+}
+const parse0 = parse;
+module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf };
