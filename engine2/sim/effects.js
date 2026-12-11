@@ -4495,6 +4495,17 @@ const OPS = {
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
+    if (rd.form === 'made_to_yours') {
+      // T11: "attach it to a creature you control": chosen as it resolves, not targeted
+      if (ctx.announcing) return false;
+      const w = (ctx.last || []).find(wearable);
+      if (!w || w.zone !== 'battlefield') return false;
+      const cands = g.bf.filter(o => o !== w && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && fits(w, o));
+      if (!cands.length) return false;
+      if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to a creature you control`)) return false;
+      const host = (g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx) || []).find(o => cands.includes(o)) || cands[0];
+      return put(w, host);
+    }
     if (rd.form === 'eq_to_host') {
       // "you may attach an Equipment you control to it": the creature the ability just made or named; the Equipment is this
       // player's choice as it resolves (the one doing the most where it is now: an unattached one first)
