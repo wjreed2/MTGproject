@@ -249,7 +249,11 @@ function parse(def) {
   try { each(def, null); } finally { ROUND_TEXT = null; }
   // P35f: a replacement's "for each card revealed / exiled this way" ("As this creature enters, you may reveal …. It enters with
   // a counter for each card revealed this way", Arsenal Thresher): the reveal is another replacement with no shared record: unread
-  for (const rr of def.replacements || []) { const a = rr && (rr.a || rr); if (a && a.effects) walk(a.effects, 'resolve', (e, r) => { if (r && r.what === 'count' && r.count === 'step' && (r.step === 'revealed' || r.step === 'exiled') && !r.unread) r.unread = r.words || 'cards revealed / exiled this way'; }); }
+  // and so is a cost reduction's (the exile is a cost paid before any record: March of Otherworldly Light) and a mana
+  // ability's (Metalworker: no resolution record)
+  const stepUnread = (e, r) => { if (r && r.what === 'count' && r.count === 'step' && (r.step === 'revealed' || r.step === 'exiled') && !r.unread) r.unread = r.words || 'cards revealed / exiled this way'; };
+  for (const rr of def.replacements || []) { const a = rr && (rr.a || rr); if (a && a.effects) walk(a.effects, 'resolve', stepUnread); }
+  each(def, (e, r) => { if (e.op === 'cost_reduction' || e.op === 'add_mana') stepUnread(e, r); });
 }
 
 // Parts whose handler takes its number from filter.js quantity and whose reader leaves the amount's words to this one: an
