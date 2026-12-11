@@ -222,7 +222,7 @@ class Game {
     let m = null;
     for (const k of this.grants('grantTriggers')) {
       if (!k.watch || k.src.neutered) continue;
-      const hs = k.attached ? (k.src.attachedTo && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+      const hs = k.attached ? (k.src.attachedTo && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
       for (const h of hs) if (!this.lostSince(h, k.src.ts)) { m = m || new Map(); if (!m.has(h)) m.set(h, []); m.get(h).push(k.rec); }
     }
     return m;
@@ -825,7 +825,7 @@ class Game {
     out = own;
     for (const s of T.games) {
       if (s === this || s.eliminated) continue;
-      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k); }
+      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
     }
     return (this._xg[kind] = out);
   }
@@ -839,7 +839,7 @@ class Game {
   grantedAbilities(obj) {
     const out = [];
     for (const k of this.grants('grantActivated')) {
-      if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
+      if (k.attached ? k.src.attachedTo !== obj : !F.matches(k.g || this, k.filter, obj, k.src)) continue;
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
       out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true, granter: k.src });   // granter: the permanent that gives it (a cost that sacrifices or unattaches it)   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
@@ -2291,7 +2291,7 @@ class Game {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
     for (const h of this.table ? this.table.games : [this]) {
       if (h.eliminated) continue;
-      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile, this.table ? this.table.stack.filter(it => it.obj && it.obj.def && (it.obj.home || it.g) === h).map(it => it.obj) : [], this.casting && this.casting.obj && this === h ? [this.casting.obj] : [])) for (const d of [x.frontDef || x.def, (x.frontDef || x.def).backDef]) if (d) for (const r of d.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); }   // a back face too (disturb: Brinebound Gift)
+      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile, this.table ? this.table.stack.filter(it => it.obj && it.obj.def && (it.obj.home || it.g) === h).map(it => it.obj) : [], this.casting && this.casting.obj && this === h ? [this.casting.obj] : [])) for (const d of [x.frontDef || x.def, (x.frontDef || x.def).backDef]) if (d) { for (const r of d.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); for (const r of d.statics) for (const e of (r.a && r.a.effects) || []) if (e.op === 'grant_ability' && e.rd && e.rd.st && e.rd.st.event) h._evs.add(e.rd.st.event); } }   // (P24b: a standing granted trigger's event too) a back face too (disturb: Brinebound Gift)
       if (h._evs.has(ev)) return true;
     }
     return false;
@@ -2846,7 +2846,7 @@ class Game {
       for (const k of gts) {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
-        const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+        const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
         for (const h of holders) if (!this.lostSince(h, k.src.ts)) this.queue.push({ src: h, rec: k.rec, evt });
       }
     }
@@ -2873,7 +2873,7 @@ class Game {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
-        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
+        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(k.g || this, k.filter, evt.obj, k.src);
         if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
       // What a Role (any player's) attached to it says in quotation marks: Sorcerer's and Young Hero's "Whenever this
@@ -4095,7 +4095,7 @@ class Game {
       // A land set to a basic land type until end of turn (Moonbow Illusionist, 305.7): only that type's mana ability.
       { const lt = obj.mods && obj.mods.find(m => m.landType); if (lt && d.isLand) { const u = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[lt.landType]; if (u && !obj.tapped) out.push({ id: obj.id, obj, units: [u] }); continue; } }
       const gm = this.grants('grantMana');
-      const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
+      const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(k.g || this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a)
       const manaRecs = d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities;
