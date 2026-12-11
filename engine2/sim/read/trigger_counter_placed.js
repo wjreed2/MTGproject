@@ -52,7 +52,7 @@ function readSubj(s, def, rd) {
 }
 // heads of other events the data files under counter_placed: not this part's; Game keeps its older path for them (rd.foreign),
 // and the lock keeps the card unverified (unread)
-const FOREIGN = /^(?:you win a coin flip|you roll\b|the ring tempts you|you put one or more counters on a permanent or player|.+ (?:has|have) (?:no|\w+ or (?:more|fewer)) [^ ]+ counters on (?:it|him|her|them)$|there are \S+ or more [^ ]+ counters on .+|you control no permanents with [^ ]+ counters on them)/;   // the last three: state triggers (603.8)
+const FOREIGN = /^(?:you get\b|.*\bremoved?\b|.*\bremove\b|this creature evolves|.*\bsticker\b|you win a coin flip|you roll\b|the ring tempts you|you put one or more counters on a permanent or player|.+ (?:has|have) (?:no|\w+ or (?:more|fewer)) [^ ]+ counters on (?:it|him|her|them)$|there are \S+ or more [^ ]+ counters on .+|you control no permanents with [^ ]+ counters on them)/;   // the last three: state triggers (603.8)
 function readHead(h, def) {
   if (!h) return { unread: '(no head)' };
   if (FOREIGN.test(h)) return { unread: h, foreign: true };
