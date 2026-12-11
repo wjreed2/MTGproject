@@ -170,7 +170,7 @@ function moreModesOf(br) { return RMODAL.moreBranch(br); }
  */
 function legalModes(g, e, ctx) {
   if (!g.targetsAvailable || !e.modes || !e.modes.options || !ctx || !ctx.src) return null;
-  if (ctx.src.entwined || (ctx.src.spreePicks && e.rd && e.rd.cost === 'spree')) return null;
+  if (ctx.src.entwined || (ctx.src.spreePicks && e.rd && (e.rd.cost === 'spree' || e.rd.cost === 'tiered'))) return null;
   RMODAL.readModal(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src.def);
   const used = chosenBefore(g, e, ctx);
   const legal = e.modes.options.map((_, i) => i).filter(i => !used.has(i) && (RMODAL.legal(e, i) === true || g.targetsAvailable(e.modes.options[i], ctx.src, { notSelf: RMODAL.another(e, i), words: e.modes.options[i].filter(x => x && x.target && x.target.n_targets).length === 1 ? RMODAL.wordsOf(e, i) : '' })));     // words: the mode's sentence, for its one targeted effect when the data kept no text on it
@@ -231,7 +231,7 @@ function pickModes(g, e, ctx) {
   const rd = e.rd || {};
   const fixed = entwinedModes(e, ctx);
   if (fixed) return fixed;
-  if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks.slice().sort((x, y) => x - y);
+  if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks.slice().sort((x, y) => x - y);
   const legal0 = legalModes(g, e, ctx);
   const all = e.modes.options.map((_, i) => i);
   const legal = legal0 || all;
