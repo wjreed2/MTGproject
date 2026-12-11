@@ -1217,9 +1217,584 @@
     }
    ]
   },
-{"card": "Hammer of Nazahn", "variation": "target, wearer the trigger's Equipment: \"attach that Equipment to target creature you control\" (Hammer itself)", "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.", "steps": [{"put": "me:Hill Giant"}, {"put": "me:Hammer of Nazahn"}, {"fire": "me:Hammer of Nazahn", "aim": "me:Hill Giant"}, {"expect": {"on:me:Hammer of Nazahn:me:Hill Giant": "on:me:Hammer of Nazahn:me:Hill Giant"}}]},
-{"card": "Hammer of Nazahn", "variation": "target, wearer the trigger's Equipment: another Equipment (Umezawa's Jitte) enters", "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.", "steps": [{"put": "me:Hill Giant"}, {"put": "me:Umezawa's Jitte"}, {"put": "me:Hammer of Nazahn"}, {"fire": "me:Hammer of Nazahn", "evtObj": "me:Umezawa's Jitte", "aim": "me:Hill Giant"}, {"expect": {"on:me:Umezawa's Jitte:me:Hill Giant": "on:me:Umezawa's Jitte:me:Hill Giant", "free:me:Hammer of Nazahn": "free:me:Hammer of Nazahn"}}]},
-{"card": "Maddening Hex", "variation": "player_random: the curse moves to another opponent (op to op2)", "seats": 3, "text": "Then attach this Aura to another one of your opponents chosen at random.", "steps": [{"put": "me:Maddening Hex"}, {"run": "curse:me:Maddening Hex:op"}, {"fire": "me:Maddening Hex", "opp": "op", "controller": "opponent"}, {"expect": {"cursed:me:Maddening Hex:op2": "cursed:me:Maddening Hex:op2"}}]},
-{"card": "Brass Squire", "variation": "equip_to: target Equipment you control onto target creature you control (two targets)", "text": "{T}: Attach target Equipment you control to target creature you control.", "steps": [{"put": "me:Brass Squire"}, {"put": "me:Bonesplitter"}, {"put": "me:Hill Giant"}, {"put": "me:Serra Angel"}, {"activate": "me:Brass Squire", "k": 0, "aims": ["me:Bonesplitter", "me:Serra Angel"]}, {"expect": {"on:me:Bonesplitter:me:Serra Angel": "on:me:Bonesplitter:me:Serra Angel"}}]},
-{"card": "Brass Squire", "variation": "equip_to: moved from the creature it is on", "text": "{T}: Attach target Equipment you control to target creature you control.", "steps": [{"put": "me:Brass Squire"}, {"put": "me:Hill Giant"}, {"put": "me:Serra Angel"}, {"put": "me:Bonesplitter", "attach": "me:Serra Angel"}, {"expect": {"on:me:Bonesplitter:me:Serra Angel": "on:me:Bonesplitter:me:Serra Angel"}}, {"activate": "me:Brass Squire", "k": 0, "aims": ["me:Bonesplitter", "me:Hill Giant"]}, {"expect": {"on:me:Bonesplitter:me:Hill Giant": "on:me:Bonesplitter:me:Hill Giant"}}]}
-]}
+  {
+   "card": "Hammer of Nazahn",
+   "variation": "target, wearer the trigger's Equipment: \"attach that Equipment to target creature you control\" (Hammer itself)",
+   "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Hammer of Nazahn"
+    },
+    {
+     "fire": "me:Hammer of Nazahn",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Hammer of Nazahn:me:Hill Giant": "on:me:Hammer of Nazahn:me:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hammer of Nazahn",
+   "variation": "target, wearer the trigger's Equipment: another Equipment (Umezawa's Jitte) enters",
+   "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Umezawa's Jitte"
+    },
+    {
+     "put": "me:Hammer of Nazahn"
+    },
+    {
+     "fire": "me:Hammer of Nazahn",
+     "evtObj": "me:Umezawa's Jitte",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "on:me:Umezawa's Jitte:me:Hill Giant": "on:me:Umezawa's Jitte:me:Hill Giant",
+      "free:me:Hammer of Nazahn": "free:me:Hammer of Nazahn"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Maddening Hex",
+   "variation": "player_random: the curse moves to another opponent (op to op2)",
+   "seats": 3,
+   "text": "Then attach this Aura to another one of your opponents chosen at random.",
+   "steps": [
+    {
+     "put": "me:Maddening Hex"
+    },
+    {
+     "run": "curse:me:Maddening Hex:op"
+    },
+    {
+     "fire": "me:Maddening Hex",
+     "opp": "op",
+     "controller": "opponent"
+    },
+    {
+     "expect": {
+      "cursed:me:Maddening Hex:op2": "cursed:me:Maddening Hex:op2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brass Squire",
+   "variation": "equip_to: target Equipment you control onto target creature you control (two targets)",
+   "text": "{T}: Attach target Equipment you control to target creature you control.",
+   "steps": [
+    {
+     "put": "me:Brass Squire"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "activate": "me:Brass Squire",
+     "k": 0,
+     "aims": [
+      "me:Bonesplitter",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Serra Angel": "on:me:Bonesplitter:me:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brass Squire",
+   "variation": "equip_to: moved from the creature it is on",
+   "text": "{T}: Attach target Equipment you control to target creature you control.",
+   "steps": [
+    {
+     "put": "me:Brass Squire"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Bonesplitter",
+     "attach": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Serra Angel": "on:me:Bonesplitter:me:Serra Angel"
+     }
+    },
+    {
+     "activate": "me:Brass Squire",
+     "k": 0,
+     "aims": [
+      "me:Bonesplitter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Hill Giant": "on:me:Bonesplitter:me:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Codsworth, Handy Helper",
+   "variation": "target wearer to target host: an Aura you control moved to another creature you control",
+   "text": "{T}: Attach target Aura or Equipment you control to target creature you control. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Codsworth, Handy Helper"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Serra Angel"
+    },
+    {
+     "activate": "me:Codsworth, Handy Helper",
+     "k": 0,
+     "aims": [
+      "me:Rancor",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Rancor:me:Hill Giant": "on:me:Rancor:me:Hill Giant"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Codsworth, Handy Helper",
+   "variation": "target wearer to target host: an Equipment you control onto a creature you control",
+   "text": "{T}: Attach target Aura or Equipment you control to target creature you control. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Codsworth, Handy Helper"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "activate": "me:Codsworth, Handy Helper",
+     "k": 0,
+     "aims": [
+      "me:Bonesplitter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Hill Giant": "on:me:Bonesplitter:me:Hill Giant"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Magnetic Theft",
+   "variation": "target wearer to target host: an opponent's Equipment onto your creature; op still controls it (three seats, op2's untouched)",
+   "text": "Attach target Equipment to target creature. (Control of the Equipment doesn't change.)",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Bonesplitter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Short Sword"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Magnetic Theft",
+     "aims": [
+      "op:Bonesplitter",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "on:op:Bonesplitter:me:Serra Angel": "on:op:Bonesplitter:me:Serra Angel",
+      "free:op2:Short Sword": "free:op2:Short Sword"
+     }
+    }
+   ],
+   "tag": "p25c2",
+   "seats": 3
+  },
+  {
+   "card": "Magnetic Theft",
+   "variation": "the host gone before it resolves (protection / hexproof stops it as a target): nothing moves",
+   "text": "Attach target Equipment to target creature. (Control of the Equipment doesn't change.)",
+   "steps": [
+    {
+     "put": "op:Troll Ascetic"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "cast": "me:Magnetic Theft",
+     "aims": [
+      "me:Bonesplitter",
+      "op:Troll Ascetic"
+     ]
+    },
+    {
+     "expect": {
+      "free:me:Bonesplitter": "free:me:Bonesplitter"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Aura Finesse",
+   "variation": "target wearer to target host: your Aura onto any creature (an opponent's)",
+   "text": "Attach target Aura you control to target creature. Draw a card.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Aura Finesse",
+     "aims": [
+      "me:Rancor",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Rancor:op:Serra Angel": "on:me:Rancor:op:Serra Angel"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Raubahn, Bull of Ala Mhigo",
+   "variation": "target wearer to target attacking creature",
+   "text": "Whenever Raubahn attacks, attach up to one target Equipment you control to target attacking creature.",
+   "steps": [
+    {
+     "put": "me:Raubahn, Bull of Ala Mhigo"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "attack": [
+      "me:Raubahn, Bull of Ala Mhigo",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Raubahn, Bull of Ala Mhigo",
+     "aims": [
+      "me:Bonesplitter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Hill Giant": "on:me:Bonesplitter:me:Hill Giant"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Kazuul's Toll Collector",
+   "variation": "target wearer to the card itself",
+   "text": "{0}: Attach target Equipment you control to this creature. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Kazuul's Toll Collector"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Bonesplitter",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Kazuul's Toll Collector",
+     "k": 0,
+     "aims": [
+      "me:Bonesplitter"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Kazuul's Toll Collector": "on:me:Bonesplitter:me:Kazuul's Toll Collector"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Sokka, Swordmaster",
+   "variation": "target wearer to the card itself (named)",
+   "text": "At the beginning of combat on your turn, attach up to one target Equipment you control to Sokka.",
+   "steps": [
+    {
+     "put": "me:Sokka, Swordmaster"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "fire": "me:Sokka, Swordmaster",
+     "aims": [
+      "me:Bonesplitter"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Sokka, Swordmaster": "on:me:Bonesplitter:me:Sokka, Swordmaster"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Amy Rose",
+   "variation": "target wearer (anyone's) to the card itself ('her')",
+   "text": "Whenever Amy Rose attacks, attach up to one target Equipment to her.",
+   "steps": [
+    {
+     "put": "me:Amy Rose"
+    },
+    {
+     "put": "me:Short Sword"
+    },
+    {
+     "attack": [
+      "me:Amy Rose"
+     ]
+    },
+    {
+     "fire": "me:Amy Rose",
+     "aims": [
+      "me:Short Sword"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Short Sword:me:Amy Rose": "on:me:Short Sword:me:Amy Rose"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Kemba, Kha Enduring",
+   "variation": "target wearer to 'that creature' (the trigger's)",
+   "text": "Whenever Kemba or another Cat you control enters, attach up to one target Equipment you control to that creature.",
+   "steps": [
+    {
+     "put": "me:Kemba, Kha Enduring"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "fire": "me:Kemba, Kha Enduring",
+     "aims": [
+      "me:Bonesplitter"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Kemba, Kha Enduring": "on:me:Bonesplitter:me:Kemba, Kha Enduring"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Sokka and Suki",
+   "variation": "target wearer to 'that creature' (another creature entering: the event's)",
+   "text": "Whenever Sokka and Suki or another Ally you control enters, attach up to one target Equipment you control to that creature.",
+   "steps": [
+    {
+     "put": "me:Sokka and Suki"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "fire": "me:Sokka and Suki",
+     "evtObj": "me:Hill Giant",
+     "aims": [
+      "me:Bonesplitter"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Hill Giant": "on:me:Bonesplitter:me:Hill Giant"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Armory Automaton",
+   "variation": "any number of target wearers to it (two of yours; op's stays)",
+   "text": "Whenever this creature enters or attacks, you may attach any number of target Equipment to it. (Control of the Equipment doesn't change.)",
+   "steps": [
+    {
+     "put": "me:Armory Automaton"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "put": "me:Short Sword"
+    },
+    {
+     "put": "op:Bonesplitter"
+    },
+    {
+     "fire": "me:Armory Automaton",
+     "aims": [
+      "me:Bonesplitter",
+      "me:Short Sword"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Armory Automaton": "on:me:Bonesplitter:me:Armory Automaton",
+      "on:me:Short Sword:me:Armory Automaton": "on:me:Short Sword:me:Armory Automaton",
+      "free:op:Bonesplitter": "free:op:Bonesplitter"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Super-Soldier Serum",
+   "variation": "any number of target wearers to it (the enchanted creature, the trigger's)",
+   "text": "Whenever enchanted creature attacks or blocks, attach any number of target Equipment you control to it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Super-Soldier Serum",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "put": "me:Short Sword"
+    },
+    {
+     "attack": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Super-Soldier Serum",
+     "evtObj": "me:Hill Giant",
+     "aims": [
+      "me:Bonesplitter",
+      "me:Short Sword"
+     ]
+    },
+    {
+     "expect": {
+      "on:me:Bonesplitter:me:Hill Giant": "on:me:Bonesplitter:me:Hill Giant",
+      "on:me:Short Sword:me:Hill Giant": "on:me:Short Sword:me:Hill Giant"
+     }
+    }
+   ],
+   "tag": "p25c2"
+  },
+  {
+   "card": "Armory Automaton",
+   "variation": "the person's seat chooses the Equipment (one of two)",
+   "text": "Whenever this creature enters or attacks, you may attach any number of target Equipment to it. (Control of the Equipment doesn't change.)",
+   "steps": [
+    {
+     "put": "me:Armory Automaton"
+    },
+    {
+     "put": "me:Bonesplitter"
+    },
+    {
+     "put": "me:Short Sword"
+    },
+    {
+     "fire": "me:Armory Automaton"
+    },
+    {
+     "expect": {
+      "on:me:Short Sword:me:Armory Automaton": "on:me:Short Sword:me:Armory Automaton",
+      "free:me:Bonesplitter": "free:me:Bonesplitter"
+     }
+    }
+   ],
+   "tag": "p25c2",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Short Sword"
+    ],
+    "may_attach": true
+   }
+  }
+ ]
+}
