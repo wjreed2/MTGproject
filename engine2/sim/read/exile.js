@@ -77,7 +77,9 @@ function cardFacts(def) {
   if (def._exileFacts) return def._exileFacts;
   const dt = lc(def.text);
   const f = {
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)\b/.test(dt),
+    // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
+    // exiled card's card types": Myr Welder, Mirror Golem)
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)\b/.test(dt) || !!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
   };

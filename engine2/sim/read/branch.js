@@ -385,7 +385,7 @@ const WORDS = [
   /^during your turn, as long as [a-z' ,-]+ has one or more ([a-z]+) counters on (him|her|it|them)$/,   // 65
   /^during each other player'?s untap step$/,   // 66
   /^as long as (this creature|it) is paired with another creature$/,   // 67
-  /^if creatures you control have total power (\d+) or greater$/,   // 68
+  /^(?:activate only )?if creatures you control have total power (\d+) or greater\.?$/,   // 68 (P53d formidable: "Activate only if …")
   /^as long as (it'?s|this creature is) (blocking or blocked by|paired with)\b/,   // 69
   /^without dying$/,   // 70
   /^is put into a graveyard from the battlefield$/,   // 71

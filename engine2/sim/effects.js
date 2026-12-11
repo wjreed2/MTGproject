@@ -4048,7 +4048,7 @@ const OPS = {
       // Helix): the creature has the ability (obj.gainedActs; Game#grantedAbilities) until the grant ends. Its controller
       // activates it; its cost and timing are read like a printed ability's (read/activated.js).
       case 'activated': {
-        const hosts = grantHosts(g, e, ctx, rd);
+        const hosts = rd.hostIs === 'each' ? eachHost(g, e, ctx) : grantHosts(g, e, ctx, rd);
         if (ctx.announcing) return false;
         if (!hosts.length) return false;
         const until = grantUntil(g, rd);
@@ -5953,7 +5953,7 @@ function exileBy(g, e, ctx, rd) {
         if (!cands.length) continue;
         const n = rd.anyNumber ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
-        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [cands.filter(o => (o.def.colors || []).length).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
+        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
         else if (rd.chooser === 'you' && h !== g) picks = g.pilot.chooseCards(g, cands, n, 'exile', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to exile`) || [];
         else picks = h.pilot.chooseExileFromHand ? h.pilot.chooseExileFromHand(h, cands, n, ctx.src) : cands.slice(0, n);
         for (const c of picks.slice(0, n)) {
@@ -9073,6 +9073,13 @@ COV.wrapOps(OPS);
  * beside it picked. "It gains …" after an effect that picked it: that one. A target of its own is chosen as the spell or
  * ability goes on the stack (any player's permanent is legal, 115.1) and rechecked as it resolves.
  */
+/** The permanents a group grant names as it resolves ("creatures you control", "all creatures", "Angels you control"). */
+function eachHost(g, e, ctx) {
+  if (ctx.announcing) return [];
+  const tf = (e.target && e.target.object) || {}, T = g.table;
+  const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
+  return all.filter(o => o.zone === 'battlefield' && (tf.controller !== 'you' || (o.home || g) === g) && (tf.controller !== 'opponent' || (o.home || g) !== g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null }), o, ctx.src));
+}
 function grantHosts(g, e, ctx, rd) {
   const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
   let hosts = null;

@@ -181,9 +181,6 @@
      "the deck check never saw this work: At the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game.",
      "the engine can't yet do: At the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game."
     ],
-    "Angelic Field Marshal": [
-     "the engine can't yet do: Lieutenant — As long as you control your commander, this creature gets +2/+2 and creatures you control have vigilance."
-    ],
     "Battle Angels of Tyr": [
      "the deck check never saw this work: Then you create a Treasure token if that player controls more lands than each other player.",
      "the deck check never saw this work: Then you gain 3 life if that player has more life than each other player.",
@@ -2433,7 +2430,6 @@
      "the engine can't yet do: −X: Exile each permanent with mana value X or less that's one or more colors."
     ],
     "Ugin's Labyrinth": [
-     "the deck check never saw this work: Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.",
      "the deck check never saw this work: {T}: Return the exiled card to its owner's hand."
     ],
     "Ulamog, the Defiler": [
