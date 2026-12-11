@@ -6584,6 +6584,594 @@
      "Uthros Research Craft"
     ]
    }
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type, a card of that type from among the revealed cards (one card fills one type)",
+   "text": "reveal the top ten; the person takes Sol Ring (artifact), Llanowar Elves (creature), Murder (instant), Cultivate (sorcery), Island (land), Rhystic Study (enchantment), Liliana (planeswalker); Lightning Bolt (a second instant), Shivan Dragon (a second creature), Solemn Simulacrum (artifact creature, both types taken) go to the bottom",
+   "human": "me",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Murder",
+      "me:Lightning Bolt",
+      "me:Cultivate",
+      "me:Island",
+      "me:Rhystic Study",
+      "me:Liliana of the Veil",
+      "me:Shivan Dragon",
+      "me:Solemn Simulacrum"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Llanowar Elves",
+       "Murder",
+       "Cultivate",
+       "Island",
+       "Rhystic Study",
+       "Liliana of the Veil",
+       "Lightning Bolt",
+       "Shivan Dragon",
+       "Solemn Simulacrum"
+      ]
+     }
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Murder": "hand",
+      "me:Cultivate": "hand",
+      "me:Island": "hand",
+      "me:Rhystic Study": "hand",
+      "me:Liliana of the Veil": "hand",
+      "me:Lightning Bolt": "library",
+      "me:Shivan Dragon": "library",
+      "me:Solemn Simulacrum": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type: an artifact creature may fill the artifact type while another creature fills creature",
+   "text": "Solemn Simulacrum taken first (as the artifact), then Llanowar Elves as the creature; Sol Ring has no type left and stays",
+   "human": "me",
+   "steps": [
+    {
+     "top": [
+      "me:Solemn Simulacrum",
+      "me:Llanowar Elves",
+      "me:Sol Ring",
+      "me:Island",
+      "me:Forest",
+      "me:Murder",
+      "me:Lightning Bolt",
+      "me:Shivan Dragon",
+      "me:Cultivate",
+      "me:Rhystic Study"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Solemn Simulacrum",
+       "Llanowar Elves",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "where": {
+      "me:Solemn Simulacrum": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Sol Ring": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type: the person may take none (the rest to the bottom)",
+   "text": "the person declines every type: nothing is put into the hand",
+   "human": "me",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Murder",
+      "me:Island"
+     ]
+    },
+    {
+     "search": {
+      "me": "none"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "library",
+      "me:Murder": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type on the AI seat: one card per type revealed",
+   "text": "top ten: Sol Ring, Llanowar Elves, Murder, then lands only: the AI takes four cards (artifact, creature, instant, land)",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Murder"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "count": {
+      "me:hand": "+4"
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Murder": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consult the Star Charts",
+   "variation": "T8 pick: kicked, put two of those cards into your hand instead (the plain pick replaced)",
+   "text": "three lands: look at the top three; kicked: Murder and Sol Ring to hand, Shivan Dragon to the bottom",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "top": [
+      "me:Murder",
+      "me:Sol Ring",
+      "me:Shivan Dragon"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Murder",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Consult the Star Charts",
+     "kick": true
+    },
+    {
+     "where": {
+      "me:Murder": "hand",
+      "me:Sol Ring": "hand",
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consult the Star Charts",
+   "variation": "T8 pick: not kicked, one of those cards only",
+   "text": "not kicked: Murder to hand; Sol Ring and Shivan Dragon to the bottom",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "top": [
+      "me:Murder",
+      "me:Sol Ring",
+      "me:Shivan Dragon"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Murder",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Consult the Star Charts",
+     "kick": false
+    },
+    {
+     "where": {
+      "me:Murder": "hand",
+      "me:Sol Ring": "library",
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consult the Star Charts",
+   "variation": "T8 pick: kicked on the AI seat, two cards",
+   "text": "kicked on the AI seat with three lands: two of the top three to hand",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "top": [
+      "me:Murder",
+      "me:Sol Ring",
+      "me:Shivan Dragon"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Consult the Star Charts",
+     "kick": true
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aang's Journey",
+   "variation": "T8 find: kicked, instead a basic land card and a Shrine card (one of each), revealed, into the hand",
+   "text": "kicked: Forest and Honden of Seeing Winds to hand; 2 life",
+   "human": "me",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Honden of Seeing Winds"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Aang's Journey",
+     "kick": true
+    },
+    {
+     "where": {
+      "me:Honden of Seeing Winds": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Honden of Seeing Winds"
+    ]
+   }
+  },
+  {
+   "card": "Aang's Journey",
+   "variation": "T8 find: not kicked, a basic land card only",
+   "text": "not kicked: the Shrine stays in the library",
+   "human": "me",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Honden of Seeing Winds",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Aang's Journey",
+     "kick": false
+    },
+    {
+     "where": {
+      "me:Honden of Seeing Winds": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Honden of Seeing Winds"
+    ]
+   }
+  },
+  {
+   "card": "Aang's Journey",
+   "variation": "T8 find: kicked on the AI seat: both cards",
+   "text": "kicked on the AI seat: a basic land and the Shrine to hand",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Aang's Journey",
+     "kick": true
+    },
+    {
+     "where": {
+      "me:Honden of Seeing Winds": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Honden of Seeing Winds"
+    ]
+   }
+  },
+  {
+   "card": "Pyre of Heroes",
+   "variation": "T8 find: shares a creature type with the sacrificed creature and mana value 1 plus its mana value",
+   "text": "sacrifice Llanowar Elves (Elf Druid, 1): Elvish Visionary (Elf, 2) found; Elvish Archdruid (Elf, 3) and Lotus Cobra (Snake, 2) are not",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Pyre of Heroes"
+    },
+    {
+     "search": {
+      "me": [
+       "Lotus Cobra",
+       "Elvish Archdruid",
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "activate": "me:Pyre of Heroes"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Elvish Visionary": "battlefield",
+      "me:Lotus Cobra": "library",
+      "me:Elvish Archdruid": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pyre of Heroes",
+   "variation": "T8 find: shares a creature type: a changeling in the library shares one with any creature (702.73a)",
+   "text": "sacrifice Memnite (Construct, 0): Universal Automaton (changeling, 1) found; Fyndhorn Elves (Elf, 1) is not",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Pyre of Heroes"
+    },
+    {
+     "search": {
+      "me": [
+       "Fyndhorn Elves",
+       "Universal Automaton"
+      ]
+     }
+    },
+    {
+     "activate": "me:Pyre of Heroes"
+    },
+    {
+     "where": {
+      "me:Memnite": "graveyard",
+      "me:Universal Automaton": "battlefield",
+      "me:Fyndhorn Elves": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pyre of Heroes",
+   "variation": "T8 find: shares a creature type: a sacrificed changeling shares one with any creature card",
+   "text": "sacrifice Changeling Outcast (changeling, 1): Lotus Cobra (Snake, 2) found; on the AI seat",
+   "steps": [
+    {
+     "put": "me:Changeling Outcast"
+    },
+    {
+     "put": "me:Pyre of Heroes"
+    },
+    {
+     "activate": "me:Pyre of Heroes"
+    },
+    {
+     "where": {
+      "me:Changeling Outcast": "graveyard",
+      "me:Lotus Cobra": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Lotus Cobra"
+    ]
+   }
+  },
+  {
+   "card": "Descendants' Fury",
+   "variation": "T8 until: a creature card that shares a creature type with the sacrificed creature",
+   "text": "Llanowar Elves deals combat damage, is sacrificed: Lotus Cobra (Snake) revealed and put on the bottom, Elvish Visionary onto the battlefield; Elvish Archdruid (an Elf after it) is not put onto the battlefield (Elvish Visionary draws it)",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Descendants' Fury"
+    },
+    {
+     "top": [
+      "me:Lotus Cobra",
+      "me:Elvish Visionary",
+      "me:Elvish Archdruid"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Llanowar Elves"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Elvish Visionary": "battlefield",
+      "me:Lotus Cobra": "library",
+      "me:Elvish Archdruid": "hand"
+     }
+    },
+    {
+     "libBottom": {
+      "me": [
+       "Lotus Cobra"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Descendants' Fury",
+   "variation": "T8 until: a sacrificed changeling shares a type with the first creature card",
+   "text": "Changeling Outcast sacrificed: Lotus Cobra is the first creature card and enters",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Changeling Outcast"
+    },
+    {
+     "put": "me:Descendants' Fury"
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Lotus Cobra"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Changeling Outcast"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "where": {
+      "me:Changeling Outcast": "graveyard",
+      "me:Lotus Cobra": "battlefield",
+      "me:Sol Ring": "library"
+     }
+    }
+   ]
   }
  ]
 }

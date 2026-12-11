@@ -490,7 +490,36 @@ for (const who of ['AI', 'person']) {
   g.move(b, 'hand'); resolveAll(t);
   check('Kirol: a card leaves your graveyard: it becomes prepared (its copy_spell reminder, read)', k.prepared === true && !(defOf(KIR).rdKw.prepared || {}).unread);
 }
-for (const name of ['Skycoach Waypoint', 'Leech Collector // Bloodletting']) {
+{ // T8: the data files "this creature becomes prepared" as a transform_flip (read/keyword.js SPECIAL.prepared e.rdPrep)
+  const GR = 'Grave Researcher // Reanimate', SS = 'Scheming Silvertongue // Sign in Blood', SG = 'Stensian Sanguinist // Exsanguinate';
+  const fire = (t, g, o, k) => { g.queue.push({ src: o, rec: o.def.triggers[k], evt: { obj: o, controller: 'you' } }); resolveAll(t); };
+  for (const [n, want] of [[3, true], [2, false]]) {
+    const { t, g, put } = pod([GR, 'Hill Giant', 'Memnite', 'Serra Angel'], [], []);
+    const o = put(g, GR); for (const c of ['Hill Giant', 'Memnite', 'Serra Angel'].slice(0, n)) put(g, c, 'graveyard');
+    for (const c of ['Hill Giant', 'Memnite', 'Serra Angel'].slice(n)) put(g, c, 'exile');
+    fire(t, g, o, 0);
+    check(`Grave Researcher: upkeep, ${n} creature cards in your graveyard: ${want ? 'becomes prepared' : 'not prepared'}`, !!o.prepared === want && !(defOf(GR).rdKw.prepared || {}).unread, { p: o.prepared, rd: defOf(GR).rdKw.prepared });
+  }
+  for (const [gain, want] of [[2, true], [1, false]]) {
+    const { t, g, put } = pod([SS], [], []);
+    const o = put(g, SS); g.gainLife(gain); fire(t, g, o, 0);
+    check(`Scheming Silvertongue: second main phase, gained ${gain} life: ${want ? 'becomes prepared' : 'not prepared (603.4)'}`, !!o.prepared === want, o.prepared);
+  }
+  { const { t, g, put } = pod([SG], [], []);
+    const o = put(g, SG); const k = o.def.triggers.findIndex(r => r.a.trigger.event === 'deal_combat_damage');
+    check('Stensian Sanguinist: its "becomes prepared" read (two printed lines run together in the data are one)', k >= 0 && !(defOf(SG).rdKw.prepared || {}).unread, defOf(SG).rdKw.prepared);
+    fire(t, g, o, k);
+    check('  the damage trigger resolves: Stensian Sanguinist becomes prepared', o.prepared === true, o.prepared); }
+}
+{ // T8: Leech Collector's transform_flip "becomes prepared" is read now (it was parked): played
+  const LC = 'Leech Collector // Bloodletting';
+  const { t, g, put } = pod([LC], [], []);
+  const o = put(g, LC); resolveAll(t);
+  check('Leech Collector: read (no longer parked)', !(defOf(LC).rdKw.prepared || {}).unread, defOf(LC).rdKw.prepared);
+  g.gainLife(1); resolveAll(t);
+  check('  you gain life for the first time this turn: it becomes prepared', o.prepared === true, o.prepared);
+}
+for (const name of ['Skycoach Waypoint']) {
   const v = defOf(name).rdKw.prepared; check(`${name}: a "becomes prepared" wording not read is unread (parked)`, !!(v && v.unread), v);
 }
 

@@ -1232,6 +1232,8 @@ class Game {
     this.exercise(obj.def);
     // A creature spell cast by suspend gains haste until you lose control of it (702.62a)
     if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
+    // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon; Game#castFromOptions)
+    if (obj.castHasteKey) { if (obj.castHasteKey === this.turnKey) { this.addMod(obj, { kw: 'haste', until: 'eot' }); this.note(`    ${obj.def.name} gains haste until end of turn (cast from the top of the library)`); } obj.castHasteKey = null; }
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
@@ -1995,6 +1997,7 @@ class Game {
       if (k.zone !== 'exile_with' || xw !== k.src || k.src.zone !== 'battlefield') continue;
       if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') continue;   // a stand-in whose card left exile
       if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.anyMana) o.anyMana = true;
       // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
@@ -2265,7 +2268,8 @@ class Game {
     for (const src of c.trig) {
       if (src.zone !== 'battlefield' || src.phasedOut) continue;
       for (const rec of src.def.triggers) {
-        if (!rec.a.trigger || rec.a.trigger.event !== 'state_trigger' || !this.active(src, rec)) continue;
+        if (!rec.a.trigger || !this.active(src, rec)) continue;
+        if (rec.a.trigger.event !== 'state_trigger' && !(TCTR.EVENTS.has(rec.a.trigger.event) && !rec.keyword && TCTR.read(rec, src.def).form === 'state')) continue;   // T8: Dark Depths, Darksteel Reactor
         const st = ST.read(rec, src.def);
         if (!st) continue;
         if (this.queue.some(q => q.src === src && q.rec === rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec))) continue;
@@ -4192,6 +4196,14 @@ class Game {
       if (p.k === 'mill') { if (this.you.library.length < 15) return false; pays.push(() => { for (const c of this.you.library.slice(0, p.n)) this.move(c, 'graveyard'); }); continue; }
       if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; }); continue; }
       if (p.k === 'kwact') { const KA = require('./kwaction'); if (!KA.can(this, p)) return false; pays.push(() => { KA.perform(this, p, obj); }); continue; }   // T10: '{T}, Forage: Add …' (Thornvault Forager)
+      // T8: "Put a -0/-1 counter on this creature: Add {G}" (Wall of Roots): the counter is the cost (no {T}: usable while
+      // tapped or summoning sick, 302.6); the AI does not pay one its creature would die of (a person may: it is legal)
+      if (p.k === 'counter_self' && /^[+-]\d+\/[+-]\d+$/.test(p.kind)) {
+        const dt = +p.kind.split('/')[1];
+        if (dt < 0 && !this.isHuman && this.isCreature(obj) && this.chars(obj).toughness - (obj.damage || 0) + dt <= 0) return false;
+        pays.push(() => { this.addCounter(obj, p.kind, 1); this.dirty(); });
+        continue;
+      }
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -6618,7 +6630,7 @@ class Game {
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
     { const sa = this.spendAnyFor('activate', obj.def, obj); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
-    const srcs = c.tap ? this.sourcesFor({ abilityOf: obj }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj });
+    const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     let plan = planPayment(cost, this.you.pool, srcs);
@@ -6863,7 +6875,7 @@ class Game {
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && this.you.life <= o.def.mv + 8) continue;
-        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.
@@ -8166,7 +8178,13 @@ function spendOnly(sp, src) {
     return ty.every(Boolean) && (!sb.length || sb.some(Boolean));
   };
   return (g, o) => {
-    if (o && o.abilityOf) { const a = o.abilityOf; return sp.ability.some(n => n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null)); }
+    if (o && o.abilityOf) {
+      const a = o.abilityOf, r = o.rec;
+      // T8: "activate an equip ability" (Freya Crescent), "costs that contain {X}" (Elementalist's Palette): the ability itself
+      // decides, so a payment that does not name it ({ abilityOf } alone) is not one of them
+      return sp.ability.some(n => n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
+        : n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null));
+    }
     if (!o || !o.def) return false;
     return sp.cast.some(n => fits(g, o.def, Object.assign({}, n, { __o: o }), null));
   };
