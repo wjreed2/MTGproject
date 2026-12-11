@@ -2,6 +2,7 @@
 // P32 plays (run by scripts/sim-part-cost-test.js): costs of spells at a two-seat table, real cards from
 // scripts/fixtures/parts/cost.json. Seat 0 (g) is the one under test; `op` the other seat.
 module.exports = function plays({ pod, check, logOf, costStr, L }) {
+  const parseC = require('../engine2/sim/mana').parseCost;
   const sk = g => [...(g.skips || new Map())].map(([k, v]) => k + ': ' + [...v].join(' | ')).join(' ; ');
   const cost = i => (i ? costStr(i.cost) : 'null');
   const named = (h, n) => h.you.hand.concat(h.bf, h.you.graveyard, h.you.exile).find(o => o.def.name === n || String(o.def.name).split(' // ')[0] === n);
@@ -470,6 +471,22 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
     check('Luminous Rebuke, only its own creature tapped: full cost, and it destroys the opponent\'s creature', !!i && cost(i) === '4W' && sa.zone === 'graveyard' && mine.zone === 'battlefield', [cost(i), sa.zone, mine.zone]);
   }
+  {   // the cut is a choice (601.2f): with the mana for the full cost, the AI pays it to destroy the bigger untapped creature
+    const { g, op, putIn, lands } = pod(['Luminous Rebuke'], ['Serra Angel', 'Hill Giant']);
+    lands(g, 'Plains', 5);
+    const sa = putIn(op, 'Serra Angel'), hg = putIn(op, 'Hill Giant'); hg.tapped = true; op.dirty();
+    const lr = putIn(g, 'Luminous Rebuke', 'hand'); g.dirty();
+    const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
+    check('Luminous Rebuke, a tapped Hill Giant and an untapped Serra Angel, five lands: the AI pays {4}{W} and destroys the Angel', !!i && i.fullCost && cost(i) === '4W' && sa.zone === 'graveyard' && hg.zone === 'battlefield', [i && i.fullCost, cost(i), sa.zone, hg.zone, sk(g)]);
+  }
+  {   // …and with only the mana for the cut, it takes the cut and the tapped creature
+    const { g, op, putIn, lands } = pod(['Luminous Rebuke'], ['Serra Angel', 'Hill Giant']);
+    lands(g, 'Plains', 4);
+    const sa = putIn(op, 'Serra Angel'), hg = putIn(op, 'Hill Giant'); hg.tapped = true; op.dirty();
+    const lr = putIn(g, 'Luminous Rebuke', 'hand'); g.dirty();
+    const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
+    check('…four lands: {1}{W}, the tapped Hill Giant', !!i && !i.fullCost && cost(i) === '1W' && hg.zone === 'graveyard' && sa.zone === 'battlefield', [i && i.fullCost, cost(i), sa.zone, hg.zone]);
+  }
   // ── "Activated abilities of creatures you control cost {2} less … not less than one mana" (Game#groupAbilityCut) ───────
   console.log('a cut to the activated abilities of a group of creatures, never below one mana');
   {
@@ -509,6 +526,35 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     check('Blazing Torch equip {1}: not with no land', !g.activatable(bt, eq()), 'activatable');
     putIn(g, 'Auriok Steelshaper'); g.dirty();
     check('…with Auriok Steelshaper: equip for {0}', !!g.activatable(bt, eq()), sk(g));
+  }
+  // ── "Equip abilities you activate that target this creature cost {3} less" (read/cost.js equip_target; Game#equipHostCost) ──
+  console.log('a cut to equip abilities that target one creature: the cost follows the creature chosen');
+  {
+    const { g, putIn, lands } = pod(['Fervent Champion', 'Loxodon Warhammer', 'Hill Giant'], []);
+    const hg = putIn(g, 'Hill Giant'), lw = putIn(g, 'Loxodon Warhammer');
+    const eq = () => lw.def.activated.find(r => /^equip/i.test(r.a.text || ''));
+    check('Loxodon Warhammer equip {3}: not with no land and only Hill Giant', !g.activatable(lw, eq()), 'activatable');
+    const fc = putIn(g, 'Fervent Champion'); g.dirty();
+    const i = g.activatable(lw, eq());
+    check('…with Fervent Champion ({3} less to equip it): equip for {0}, aimed at the Champion', !!i && i.cost.generic === 0 && i.extra && i.extra.equipHost === fc, [i && i.cost, i && i.extra && i.extra.equipHost && i.extra.equipHost.def.name, sk(g)]);
+    if (i) { g.activate(lw, eq(), i); g.flush(); if (g.table) g.table.settle(); }
+    check('…and the Warhammer is attached to Fervent Champion, not Hill Giant', lw.attachedTo === fc, lw.attachedTo && lw.attachedTo.def.name);
+    lands(g, 'Plains', 3); g.dirty();
+    const j = g.activatable(lw, eq());
+    check('…moving it to Hill Giant still costs the full {3} (the cut names the Champion only)', !!j && g.equipHostCost(j.extra.equipBase, null, hg).generic === 3 && j.extra.equipHosts.includes(hg), j && j.extra && [j.extra.equipHosts.map(o => o.def.name)]);
+  }
+  {   // "…that target enchanted creature" (Strong Back) and "…that target Cloud" (by its name)
+    const { g, putIn } = pod(['Cloud, Planet\'s Champion', 'Loxodon Warhammer', 'Hill Giant'], []);
+    putIn(g, 'Hill Giant'); const cl = putIn(g, 'Cloud, Planet\'s Champion'), lw = putIn(g, 'Loxodon Warhammer'); g.dirty();
+    const eq = lw.def.activated.find(r => /^equip/i.test(r.a.text || ''));
+    check('Cloud ({2} less to equip it): the Warhammer\'s {3} is {1} for Cloud — not with no land', !g.activatable(lw, eq) && g.equipHostCost(parseC('{3}'), null, cl).generic === 1, sk(g));
+  }
+  {
+    const { g, putIn } = pod(['Strong Back', 'Loxodon Warhammer', 'Hill Giant'], []);
+    const hg = putIn(g, 'Hill Giant'), sb = putIn(g, 'Strong Back'), lw = putIn(g, 'Loxodon Warhammer'); sb.attachedTo = hg; g.dirty();
+    const eq = lw.def.activated.find(r => /^equip/i.test(r.a.text || ''));
+    const i = g.activatable(lw, eq);
+    check('Strong Back on Hill Giant ({3} less to equip the enchanted creature): equip for {0}, aimed at Hill Giant', !!i && i.cost.generic === 0 && i.extra.equipHost === hg, [i && i.cost, sk(g)]);
   }
   // ── "The second spell you cast each turn costs {1} less" (read/cost.js nth; you.spellsThisTurn) ──────────────────────
   console.log('a cut for the second spell of the turn only');

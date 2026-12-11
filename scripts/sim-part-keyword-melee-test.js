@@ -136,7 +136,7 @@ console.log('bushido granted (P41)');
 {
   const rd = sim.loadDeck({ name: 'r', commander: 'Ornithopter', cards: [Object.assign({}, row('Ornithopter'), { qty: 1 }), Object.assign({}, row('Fumiko the Lowblood'), { qty: 1 })] }).unique.find(x => x.name === 'Fumiko the Lowblood');
   const rds = ['statics', 'triggers'].flatMap(k => (rd[k] || []).flatMap(rec => rec.a.effects.filter(e => e.op === 'grant_keyword').map(e => RD_GK.read(e, rec.a, rd)))).filter(x => x.kw === 'bushido');
-  check('Fumiko ("bushido X, where X is the number of attacking creatures"): its number is not read, never guessed', rds.length > 0 && rds.every(x => x.unread), rds);
+  check('Fumiko ("bushido X, where X is the number of attacking creatures"): X read as the attackers, counted as it triggers (P1b; sim-part-grant_keyword-3-test.js)', rds.length > 0 && rds.every(x => !x.unread && x.nX === 'attacking'), rds);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

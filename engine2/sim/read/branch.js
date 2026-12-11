@@ -222,6 +222,22 @@ const READ = [
   [/^if a creature you control has (flying|fear|first strike|double strike|trample|vigilance|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|skulk|shroud)$/, m => ({ k: 'ctl_kw', kw: m[1] })],
   // P33g: "If a Rat is attacking" (Charging Hooligan): an attacking creature of that subtype, any player's (WORDS 108 holds it)
   [/^if an? ([a-z]+) is attacking$/, (m, t, raw) => (nameWord(m[1], raw) ? { k: 'sub_attacking', sub: m[1] } : null)],
+  // P33h 'this way' records (WORDS 49 held these words, F.condition answered null): "If a permanent's ability is countered this
+  // way, destroy that permanent" (Green Slime, Teferi's Response; effects.js counterItem ctx.counteredAb: the countered
+  // ability's source, a permanent on the battlefield; read/destroy.js form 'countered' destroys it)
+  [/^if a permanent'?s ability is countered this way$/, () => ({ k: 'way', v: 'countered_ab' })],
+  // "If a creature you controlled was destroyed this way" (Demonic Junker), "If a permanent you controlled or a token was
+  // destroyed this way" (Break the Spell): who controlled it as it was destroyed (destroy's ctx.diedCtl, 603.10a)
+  [/^if an? (creature|permanent|artifact|enchantment|land) you controlled( or a token)? was destroyed this way$/, m => ({ k: 'way', v: 'died', kind: require('./discard').cardKind(m[1]), yours: true, orToken: !!m[2] })],
+  // P33h payments by another player: "that player may pay {4}. If the player does, untap the creature" (Paralyze, Dance of the
+  // Dead, Unifying Theory): the paying seat is asked and pays (effects.js runList, ctx.otherPaid); "that player may pay {2}. If
+  // the player doesn't" (Smothering Tithe, Wandering Archaic): the opponent's tax (effects.js oppTax TAX_MAY) decided it already
+  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase() })],
+  [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
+  // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
+  // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;
+  // a spell's additional cost: the spell's sacrificedFor), as it last existed on the battlefield (its card's types)
+  [/^if the sacrificed (creature|permanent) was (?:an? )?([a-z]+)$/, m => { const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
 ];
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
 // reads today keeps its reading. (1) New patterns over state the game already tracks.

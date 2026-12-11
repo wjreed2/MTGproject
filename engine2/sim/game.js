@@ -3565,6 +3565,7 @@ class Game {
       const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
       if (ws && !ws.some(fit)) continue;
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
+      if (rd.youOwn && obj && obj.home && obj.home !== this) continue;   // P1b: "cards you own" (Teferi, Mage of Zhalfir): not a card of another's cast from exile
       if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
       return true;
     }
@@ -3608,13 +3609,19 @@ class Game {
       || this.bf.some(o => (o.mods || []).some(m => KW_TRIG.has(m.kw)));
     return c.kwTrig;
   }
+  /** P1b: the X of a granted "<keyword> X, where X is …" (read/grant_keyword.js rd.nX), counted now. */
+  kwX(o, x) {
+    if (x === 'counters') return (o.counters && o.counters['+1/+1']) || 0;
+    if (x === 'attacking') { const a = this.table ? this.table.active : this; return ((a && a.combat && a.combat.attackers) || []).filter(c => c.attacking && c.zone === 'battlefield').length; }
+    return null;
+  }
   kwParams(o, k) {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
     if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
     // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
-    for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : null);
+    for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : v && v.x ? this.kwX(o, v.x) : null);
     while (out.length < n) out.push(null);
     for (const v of out) if (v == null) this.skip(o.def.name, k + ': the number of a granted or unread instance is not read');
     return out.filter(v => v != null);
@@ -4585,18 +4592,22 @@ class Game {
       if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
     }
+    obj.targetIfCut = null;
     for (const rec of d.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction') continue;
       const rd = RC.read(e, rec.a, d);
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
       // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
-      if (rd.targetIf) { const fits = o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking); const any = this.foreignBf().some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any ? { fits } : null; if (!any) continue; }   // (set each time its cost is figured: a later cast without one clears it)
+      if (rd.targetIf) { const fits = o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking); const any = this.foreignBf().some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any && !obj.payFull ? { fits } : null; if (!any) continue;
+        // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
+        if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
       let amt = F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
+      if (rd.targetIf && obj.targetIf) obj.targetIfCut = { generic: amt * (rd.per || 1), pips: [] };
       cut += amt * (rd.per || 1);
     }
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
@@ -4974,7 +4985,7 @@ class Game {
       const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && (this.isHuman || (!mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'))));
       improvised = idle.slice(0, cost.generic); convoke = convoke.concat(improvised); cost.generic -= improvised.length;
     }
-    if ((kwOn('convoke') || this.spellKw(obj, 'convoke')) && !payKw.convoke) payKw.convoke = true;
+    if ((kwOn('convoke') || this.spellKw(obj, 'convoke') || this.spellGrantsNow(obj, 'convoke', obj.zone, true)) && !payKw.convoke) payKw.convoke = true;   // P1b: a "next spell" convoke grant too
     if (payKw.convoke) {
       // (the AI keeps its attackers and mana creatures; the person's seat may tap any untapped creature: castIntent asks which)
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && !improvised.includes(o) && (this.isHuman || ((this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o))));
@@ -5002,13 +5013,21 @@ class Game {
     if (!plan && buyback) { subCost(cost, buyback); buyback = null; plan = this.planPay(cost, obj); }
     while (!plan && splice.length) { subCost(cost, splice.pop().def.splice.cost.mana); plan = this.planPay(cost, obj); }
     if (!plan) return null;
+    // "costs {N} less if it targets a tapped creature": the cut is a choice; paid in full, any creature may be targeted
+    // (spellCost targetIf). The AI's: pilot.wantsOptional 'full_cost'; the person's: asked in the driver (castIntent).
+    let fullCost = false;
+    if (obj.targetIf && obj.targetIfCut && mode !== 'free' && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'full_cost', obj.targetIfCut, 1)) {
+      const c2 = cloneCost(cost); c2.generic += obj.targetIfCut.generic; c2.pips.push(...obj.targetIfCut.pips);
+      const p2 = this.planPay(c2, obj);
+      if (p2) { cost.generic = c2.generic; cost.pips = c2.pips; plan = p2; fullCost = true; }
+    }
     let lifeOr = null;
     if (orMana && mode !== 'free') {
       const cost2 = Object.assign({}, cost, { generic: cost.generic + orMana.mc.generic, pips: cost.pips.concat(orMana.mc.pips) });
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -5178,6 +5197,7 @@ class Game {
   }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    if (info.fullCost) obj.targetIf = null;   // paid in full: any target (spellCost targetIf)
     this.noteFlashCast(obj);
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     const realName = obj.def.name;
@@ -5430,7 +5450,7 @@ class Game {
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
     { const used = this.turnCutsFor(obj).filter(t => t.next); if (used.length) this.turnCuts = this.turnCuts.filter(t => !used.includes(t)); }   // a "next spell" cut is used up
-    this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
+    this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom); this.spellGrantsNow(obj, 'convoke', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
@@ -5771,6 +5791,7 @@ class Game {
       if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
+    if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);   // P15e: Yawgmoth's Will
     // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
     for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
@@ -6117,6 +6138,19 @@ class Game {
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
       } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     }
+    // "Equip abilities you activate that target this creature cost {2} less" (read/cost.js equip_target): the cost follows the
+    // creature chosen as the target, as with Dragonfire Blade above (Game#equipHostCost). The AI's host: the cheapest to equip
+    // (ties: the pilot's order); the person picks at a live table (driver activateIntent, with equipBase).
+    if (rd.equip && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {
+      const base = (extra && extra.equipBase) || cloneCost(cost);
+      const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
+      const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
+      if (!hosts.length) return null;
+      const mv = h => { const k = this.equipHostCost(base, rd, h); return k.generic + k.pips.length; };
+      const best = hosts.slice().sort((p, q) => mv(p) - mv(q))[0];
+      X({ equipBase: base, equipHosts: hosts, equipHost: best });
+      cost.generic = this.equipHostCost(base, rd, best).generic;
+    }
     { const gc = this.groupAbilityCut(obj); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
@@ -6400,6 +6434,12 @@ class Game {
         const info = this.castable(o, 'hand');
         if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
       }
+    }
+    // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): every spell there
+    if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) {
+      if (o.def.isLand || out.some(x => x.obj === o)) continue;
+      const info = this.castable(o, 'hand');
+      if (info) out.push({ obj: o, info, mark: null });
     }
     // P15e: "you may cast it from your graveyard as an Adventure until the end of your next turn" (Mosswood Dreadknight)
     for (const o of this.you.graveyard) {
@@ -6764,6 +6804,24 @@ class Game {
     this.turnCuts = this.turnCuts.filter(t => t.turn === now);
     const ty = d.types || new Set(), fits = k => !k || (k === 'noncreature' ? !ty.has('creature') : k === 'instant or sorcery' ? ty.has('instant') || ty.has('sorcery') : ty.has(k));
     return this.turnCuts.filter(t => fits(t.kind));
+  }
+  /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
+  equipTargetCuts() {
+    const out = [];
+    for (const o of this.bf) if (!o.neutered) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'cost_reduction') continue;
+      const rd = RC.read(e, rec.a, o.def);
+      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n });
+    }
+    return out;
+  }
+  /** An equip ability's cost when `h` is its target: base, less Dragonfire Blade's colours and the cuts that name h. */
+  equipHostCost(base, rd, h) {
+    const k = cloneCost(base);
+    const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
+      + this.equipTargetCuts().filter(c => (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
+    k.generic = Math.max(0, k.generic - n);
+    return k;
   }
   abilityCut(kind) {
     let n = 0;

@@ -789,6 +789,7 @@ function counterItem(g, T, it, rd, ctx) {
     it.g.note(`    ${it.label || (it.src && it.src.def.name)}'s ability is countered`);
     const s = it.src;
     ctx.counteredFrom = s && s.zone === 'battlefield' && (s.def.isCreature || s.def.types.has('artifact') || s.def.isPlaneswalker) ? s : null;
+    if (s && s.def && s.zone === 'battlefield') (ctx.counteredAb = ctx.counteredAb || []).push(s);   // P33h: "if a permanent's ability is countered this way"
     return true;
   }
   if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
@@ -1957,6 +1958,14 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'countered') {   // P33h (read/destroy.js): the permanent whose ability the counter before countered
+      if (ctx.announcing) return false;
+      const o = (ctx.counteredAb || [])[0];
+      if (!o || o.zone !== 'battlefield') return false;
+      const h = o.home || g, r = h.destroy(o);
+      if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); }
+      return !!r;
+    }
     if (rd.form === 'except_chosen') {
       if (ctx.announcing || !ctx.spared) return false;
       let n = 0;
@@ -2532,6 +2541,7 @@ const OPS = {
     if (rd.form === 'by') return false;                                   // ward (ward.js)
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'counter: ' + String(rd.unread).slice(0, 90)); return false; }
     if (!T) return false;
+    if (!ctx.announcing && !ctx.counteredAb) ctx.counteredAb = [];   // P33h: this counter's record (counterItem), empty when it countered a spell or nothing
     const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && csFits(rd, it, g, ctx);
     // "Counter all spells and all abilities your opponents control" (Glen Elendra's Answer): not targeted.
     if (rd.form === 'all') {
@@ -4529,6 +4539,13 @@ const OPS = {
         if (!pool.length) return false;
         for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
+        return true;
+      }
+      case 'gy_turn_all': {
+        // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
+        if (ctx.announcing) return false;
+        g.gyAllTurn = g.table ? g.table.turnId() : g.turnKey;
+        g.note(`    may play lands and cast spells from the graveyard this turn`);
         return true;
       }
       case 'gy_self_adventure': {
@@ -7437,8 +7454,9 @@ const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next tu
 function grant(g, o, rd, ctx, grp) {
   const T = g.table, mine = !T || T.active === g;
   const seq = g.turnSeq || 0;
-  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'next_turn' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
+  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
   playTurn(g, o);
+  if (rd.dur === 'until_next_turn') o.playTurn = null;              // P15e: through the other players' turns, until your next turn
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
@@ -7521,6 +7539,12 @@ function castNow(g, e, ctx, rd, ff) {
       const o = ctx.evt && ctx.evt.obj;
       if (!o || o.zone !== 'graveyard' || o.def.isLand || !g.you.graveyard.includes(o)) return false;
       return castPaidNow(g, o, rd, ctx);
+    }
+    case 'top': {
+      // P15e: the top card of your library, looked at (Galvanoth): of those types only, free
+      const o = g.you.library[0];
+      if (!o || o.def.isLand || (rd.types && !rd.types.some(t => o.def.types.has(t)))) return false;
+      return castFreeNow(g, [o], 1) > 0;
     }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
@@ -8757,6 +8781,24 @@ function runList(g, list, ctx) {
     // "You may pay {3}. If you do, …": pay it or go without what follows.
     if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
+    // P33h: "that player may pay {4}. If the player does, untap the creature" (Paralyze, Unifying Theory, Dance of the Dead;
+    // read/branch.js other_pays): the player the trigger is about decides and pays from their own mana, not this controller.
+    { const op = e.condition && RB.read(e.condition);
+      if (op && op.k === 'other_pays') {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const ev = ctx.evt || {}, h = (ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g, tk = String(e.condition.text);
+        let yes;
+        if (ctx.otherOnce && ctx.otherOnce.has(tk)) yes = ctx.otherOnce.get(tk);   // one payment for the sentence (two effects, one condition)
+        else {
+          const cost = parseCost(op.mana), plan = h && !h.eliminated ? h.planPay(cost) : null;
+          yes = !!plan && (h.pilot.chooseMayPay ? !!h.pilot.chooseMayPay(h, ctx, { mana: op.mana, life: 0 }) : true);   // the AI pays for what it gets when it can
+          if (yes) { h.pay(h.livePlan ? h.livePlan(cost, plan) : plan); g.note(`    ${h.name} pays ${op.mana}`); }
+          else g.note(`    ${h ? h.name : 'that player'} does not pay ${op.mana}`);
+          (ctx.otherOnce = ctx.otherOnce || new Map()).set(tk, yes);
+        }
+        ctx.otherPaid = yes;
+        if (!yes) { ctx.prevDid = false; continue; }
+      } }
     // A tax an opponent may pay to stop this: let them decide.
     const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : !(e.rd && e.rd.condRead) && oppTax(g, e, ctx);     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
     if (tax) {
@@ -8766,7 +8808,13 @@ function runList(g, list, ctx) {
       const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || null;
       if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
-      if (g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g })) { ctx.prevDid = false; continue; }
+      // P33h: one payment for the sentence: "that player may pay {3}. If they don't, this Aura deals 2 damage to that player and
+      // you tap that creature" (Mind Whip) is filed as two effects with the same condition; the player is asked once
+      const tk = e.op !== 'counter_spell' && e.condition && e.condition.text ? String(e.condition.text) : null;
+      if (tk && ctx.taxOnce && ctx.taxOnce.has(tk)) { if (ctx.taxOnce.get(tk)) { ctx.prevDid = false; continue; } }
+      else { const paid = g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g });
+        if (tk) (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, !!paid);
+        if (paid) { ctx.prevDid = false; continue; } }
     }
     // "You may sacrifice this land. If you do, …": the sacrifice is the price.
     if (e.condition && !!RB.flow(e.condition, 13)) {
