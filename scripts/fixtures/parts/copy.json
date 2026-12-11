@@ -1185,6 +1185,202 @@
     }
    ],
    "unreadOk": true
+  },
+  {
+   "card": "Chameleon, Master of Disguise",
+   "variation": "T2 except: its name (his name is ...)",
+   "text": "You may have Chameleon enter as a copy of a creature you control, except his name is Chameleon, Master of Disguise.",
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Chameleon, Master of Disguise",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "me:Chameleon, Master of Disguise": 1
+     }
+    },
+    {
+     "expect": {
+      "kw:me:Chameleon, Master of Disguise:flying": "kw:me:Chameleon, Master of Disguise:flying",
+      "pt:me:Chameleon, Master of Disguise:4/4": "pt:me:Chameleon, Master of Disguise:4/4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sakashima the Impostor",
+   "variation": "T2 except: its name, legendary in addition, a quoted ability",
+   "text": "except its name is Sakashima the Impostor, it's legendary in addition to its other types, and it has \"{2}{U}{U}: Return Sakashima the Impostor to its owner's hand at the beginning of the next end step.\"",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Sakashima the Impostor",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Sakashima the Impostor": 1,
+      "op:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "legendary:me:Sakashima the Impostor": "legendary:me:Sakashima the Impostor",
+      "kw:me:Sakashima the Impostor:flying": "kw:me:Sakashima the Impostor:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Machine God's Effigy",
+   "variation": "T2 except: it's an artifact (not a creature) with a quoted mana ability",
+   "text": "You may have this artifact enter as a copy of any creature on the battlefield, except it's an artifact and it has \"{T}: Add {U}.\" (It's not a creature.)",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Machine God's Effigy",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "type:me:Serra Angel:artifact": "type:me:Serra Angel:artifact",
+      "notType:me:Serra Angel:creature": "notType:me:Serra Angel:creature"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Deceptive Frostkite",
+   "variation": "T2 what it may copy: a creature you control with power 4 or greater",
+   "text": "You may have this creature enter as a copy of a creature you control with power 4 or greater, except it's a Dragon in addition to its other types and it has flying.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Deceptive Frostkite"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 2,
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "expect": {
+      "sub:me:Serra Angel#2:Dragon": "sub:me:Serra Angel#2:Dragon"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mockingbird",
+   "variation": "T2 what it may copy: mana value up to the mana spent to cast it (X=3: 4 spent)",
+   "text": "You may have this creature enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast this creature, except it's a Bird in addition to its other types and it has flying.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Mockingbird",
+     "pool": [
+      "U",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "me:Serra Angel": 0
+     }
+    },
+    {
+     "expect": {
+      "sub:me:Hill Giant:Bird": "sub:me:Hill Giant:Bird",
+      "kw:me:Hill Giant:flying": "kw:me:Hill Giant:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Altered Ego",
+   "variation": "T2 except: it enters with X additional +1/+1 counters",
+   "text": "You may have this creature enter as a copy of any creature on the battlefield, except it enters with X additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Altered Ego",
+     "aim": "op:Serra Angel",
+     "pool": [
+      "G",
+      "U",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "ctr:me:Serra Angel:+1/+1:2": "ctr:me:Serra Angel:+1/+1:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Auton Soldier",
+   "variation": "T2 except: isn't legendary, is an artifact in addition, and has myriad (elided subjects)",
+   "text": "You may have this creature enter as a copy of any creature on the battlefield, except it isn't legendary, is an artifact in addition to its other types, and has myriad.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Auton Soldier",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "type:me:Serra Angel:artifact": "type:me:Serra Angel:artifact",
+      "type:me:Serra Angel:creature": "type:me:Serra Angel:creature",
+      "kw:me:Serra Angel:myriad": "kw:me:Serra Angel:myriad"
+     }
+    }
+   ]
   }
  ]
 }
