@@ -13,13 +13,13 @@
 const RB = require('./branch');
 const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', 'metalcraft', 'morbid', 'ferocious', 'spell mastery', 'revolt', 'hellbent', 'coven', 'constellation', 'magecraft', 'enrage', 'corrupted', 'battalion', 'alliance',
   // P53c
-  'converge', 'strive', 'adamant', 'descend', 'eerie', 'void'];
+  'converge', 'strive', 'adamant', 'descend', 'eerie', 'void', 'inspired'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
 // this creature is dealt damage" (trigger_damage), battalion "whenever this and at least two other creatures attack"
 // (trigger_attack). The line's trigger record must exist, be filed under that event and be read by that reader.
-const TRIG = { eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
+const TRIG = { inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
