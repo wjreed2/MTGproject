@@ -3281,6 +3281,361 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Aerial Extortionist",
+   "variation": "its owner may cast it for as long as it remains exiled (WHO: the owner, not the exiler)",
+   "seats": 3,
+   "text": "Whenever this creature enters or deals combat damage to a player, exile up to one target nonland permanent. For as long as that card remains exiled, its owner may cast it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Aerial Extortionist"
+    },
+    {
+     "fire": "me:Aerial Extortionist",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false,
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "options": {
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "play": "op:Hill Giant",
+     "pool": 4
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Release to the Wind",
+   "variation": "its owner may cast it without paying its mana cost, as its type allows",
+   "text": "Exile target nonland permanent. For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Release to the Wind",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "phase": "combat"
+    },
+    {
+     "options": {
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "phase": "main1"
+    },
+    {
+     "costIs": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "pool": 0
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Release to the Wind",
+   "variation": "the person: the owner's own card offered",
+   "human": "op",
+   "text": "Exile target nonland permanent. For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Release to the Wind",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "op:Hill Giant": true
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Soul Partition",
+   "variation": "its owner may play it; {2} more only for an opponent",
+   "text": "Exile target nonland permanent. For as long as that card remains exiled, its owner may play it. A spell cast by an opponent this way costs {2} more to cast.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Soul Partition",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "costIs": {
+      "op:Hill Giant": 6
+     }
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Soul Partition",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "costIs": {
+      "me:Serra Angel": 5
+     }
+    },
+    {
+     "play": "me:Serra Angel",
+     "pool": 5
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Elite Spellbinder",
+   "variation": "from an opponent's hand: its owner may play it, {2} more",
+   "seats": 3,
+   "text": "When this creature enters, look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Elite Spellbinder"
+    },
+    {
+     "fire": "me:Elite Spellbinder",
+     "aim": "player:op",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false,
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "costIs": {
+      "op:Hill Giant": 6
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "pool": 6
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "The Darkness Crystal",
+   "variation": "exiled with it (an opponent's card): target, tapped, under your control, with counters",
+   "seats": 3,
+   "text": "{4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "put": "me:The Darkness Crystal"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:The Darkness Crystal"
+     }
+    },
+    {
+     "activate": "me:The Darkness Crystal",
+     "aim": "op:Hill Giant",
+     "pool": 6
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "permIs": {
+      "me:Hill Giant": {
+       "tapped": true,
+       "counters": {
+        "+1/+1": 2
+       }
+      }
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Omenpath Journey",
+   "variation": "exiled with it: one at random, tapped",
+   "text": "At the beginning of your end step, choose a card at random exiled with this enchantment and put it onto the battlefield tapped.",
+   "steps": [
+    {
+     "put": "me:Omenpath Journey"
+    },
+    {
+     "exileWith": {
+      "me:Command Tower": "me:Omenpath Journey"
+     }
+    },
+    {
+     "fire": "me:Omenpath Journey",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sisters of Stone Death",
+   "variation": "exiled with it: one creature card, chosen",
+   "seats": 3,
+   "text": "{2}{B}: Put a creature card exiled with Sisters of Stone Death onto the battlefield under your control.",
+   "steps": [
+    {
+     "put": "me:Sisters of Stone Death"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Sisters of Stone Death"
+     }
+    },
+    {
+     "activate": "me:Sisters of Stone Death",
+     "k": 2,
+     "pool": 3
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }
