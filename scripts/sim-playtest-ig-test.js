@@ -168,6 +168,21 @@ console.log('Apathy');
   check('…declines: no discard, it stays tapped', hg.tapped && op.you.hand.length === h1, [hg.tapped, op.you.hand.length - h1]);
   delete op.pilot.wantsDiscard;
 }
+// ───────────── Curse of Chaos: "that attacking player may discard a card. If the player does, they draw a card" (38, 12 Dec) ─────────────
+console.log('Curse of Chaos');
+{
+  const { t, g, put } = pod([['Curse of Chaos'], ['Craw Wurm', 'Memnite', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  const cu = put(me, 'Curse of Chaos'); cu.enchantsPlayer = op2; me.dirty();
+  const wurm = put(op, 'Craw Wurm'); put(op, 'Memnite', 'hand');
+  op.pilot.wantsDiscard = () => true; op2.pilot.wantsDiscard = () => true;
+  const h0 = op.you.hand.length, l0 = op.you.library.length, g0 = op.you.graveyard.length, h2 = op2.you.hand.length, l2 = op2.you.library.length;
+  attackWith(t, op, [[wurm, op2]]);
+  check('Curse of Chaos: the attacking player (not the enchanted one) discards a card and draws one', op.you.graveyard.length === g0 + 1 && op.you.library.length === l0 - 1 && op.you.hand.length === h0, [op.you.graveyard.length - g0, l0 - op.you.library.length, op.you.hand.length - h0]);
+  check('…the enchanted (attacked) player neither discards nor draws', op2.you.hand.length === h2 && op2.you.library.length === l2, [op2.you.hand.length - h2, l2 - op2.you.library.length]);
+  check('nothing flagged', !skipsOf(me, 'Curse of Chaos').length, skipsOf(me, 'Curse of Chaos'));
+  delete op.pilot.wantsDiscard; delete op2.pilot.wantsDiscard;
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
