@@ -76,7 +76,17 @@ function abilityOf(gr, sub, text, kind) {
   if (mana) cost.mana = mana;
   if (gr.cost_tap) cost.tap = true;
   if (/^sacrifice (this|it)\b[^,]*$/i.test(other)) cost.sacrifice = { or_self: true };
-  else if (other) cost.other = other;
+  else if (other) {
+    // as a printed ability's data has them: "Sacrifice a creature" (cost.sacrifice), "Pay 1 life" (cost.life)
+    const rest = [];
+    for (const p of other.split(/,\s*/)) {
+      const sm = /^sacrifice (a|an|another) (creature|artifact|land|enchantment|permanent)$/i.exec(p.trim()), lm = /^pay (\d+) life$/i.exec(p.trim());
+      if (sm && !cost.sacrifice) cost.sacrifice = Object.assign({ types: sm[2].toLowerCase() === 'permanent' ? [] : [sm[2].toLowerCase()], controller: 'you' }, /^another$/i.test(sm[1]) ? { other: true } : {});
+      else if (lm && cost.life == null) cost.life = +lm[1];
+      else rest.push(p);
+    }
+    if (rest.length) cost.other = rest.join(', ');
+  }
   return { kind: kind || 'activated', cost, effects: sub, text: q };
 }
 
