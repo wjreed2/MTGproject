@@ -274,8 +274,12 @@ function formOf(a, e, def) {
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
-  { const src = [text, at].find(t => /\byou get an emblem with "/i.test(t || '')) || '';
-    const em = /\byou get an emblem with "([^"]+)"/i.exec(src);
+  { const src = [text, at].find(t => /\b(?:you get|target opponent gets|each opponent gets) an emblem with "/i.test(t || '')) || '';
+    const em = /\b(?:you get|target opponent gets|each opponent gets) an emblem with "([^"]+)"/i.exec(src);
+    // (Ob Nixilis Reignited, Garruk, Apex Predator: "Target opponent gets an emblem with …": that player's emblem; only a
+    // triggered one is read for another player)
+    const toOpp = /\b(target|each) opponent gets an emblem\b/i.test(src);
+    if (em && toOpp && !(gr && gr.kind === 'triggered' && gr.event && sub.length)) return null;
     if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
