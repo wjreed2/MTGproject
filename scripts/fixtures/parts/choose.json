@@ -1339,6 +1339,492 @@
 "Dragon"
 ],
 "want": "faerie"
+},
+{
+"v": "read enters card_type list",
+"how": "read",
+"enters": true,
+"card": "Cloud Key",
+"want": [
+{
+"kind": "card_type",
+"opts": [
+"artifact",
+"creature",
+"enchantment",
+"instant",
+"sorcery"
+],
+"own": true
+}
+]
+},
+{
+"v": "read enters card_type list",
+"how": "read",
+"enters": true,
+"card": "Archon of Valor's Reach",
+"want": [
+{
+"kind": "card_type",
+"opts": [
+"artifact",
+"enchantment",
+"instant",
+"sorcery",
+"planeswalker"
+]
+}
+]
+},
+{
+"v": "read enters card_type other than",
+"how": "read",
+"enters": true,
+"card": "Stenn, Paranoid Partisan",
+"want": [
+{
+"kind": "card_type",
+"opts": [
+"artifact",
+"battle",
+"enchantment",
+"instant",
+"kindred",
+"planeswalker",
+"sorcery"
+],
+"own": true
+}
+]
+},
+{
+"v": "read enters card_type other than",
+"how": "read",
+"enters": true,
+"card": "Arachne, Psionic Weaver",
+"want": [
+{
+"kind": "card_type",
+"opts": [
+"artifact",
+"battle",
+"enchantment",
+"instant",
+"kindred",
+"land",
+"planeswalker",
+"sorcery"
+]
+}
+]
+},
+{
+"v": "read enters, a sentence after the choice",
+"how": "read",
+"enters": true,
+"card": "Banner of Kinship",
+"want": [
+{
+"kind": "creature_type"
+}
+]
+},
+{
+"v": "read enters basic land type",
+"how": "read",
+"enters": true,
+"card": "Thran Portal",
+"want": [
+{
+"kind": "basic_land_type",
+"whose": "yours"
+}
+]
+},
+{
+"v": "read enters basic land type",
+"how": "read",
+"enters": true,
+"card": "Multiversal Passage",
+"want": [
+{
+"kind": "basic_land_type",
+"whose": "yours"
+}
+]
+},
+{
+"v": "read enters basic land type",
+"how": "read",
+"enters": true,
+"card": "Realmwright",
+"want": [
+{
+"kind": "basic_land_type",
+"whose": "yours"
+}
+]
+},
+{
+"v": "read enters basic land type (Aura)",
+"how": "read",
+"enters": true,
+"card": "Phantasmal Terrain",
+"want": [
+{
+"kind": "basic_land_type",
+"whose": "enchanted"
+}
+]
+},
+{
+"v": "read enters basic land type (Aura)",
+"how": "read",
+"enters": true,
+"card": "Convincing Mirage",
+"want": [
+{
+"kind": "basic_land_type",
+"whose": "enchanted"
+}
+]
+},
+{
+"v": "enters basic land type",
+"how": "land_type",
+"card": "Thran Portal",
+"me": [
+"Llanowar Elves",
+"Counterspell"
+],
+"mine": [
+"Forest",
+"Forest"
+],
+"identity": "GU",
+"want": "island"
+},
+{
+"v": "enters basic land type",
+"how": "land_type",
+"card": "Multiversal Passage",
+"me": [
+"Llanowar Elves",
+"Counterspell"
+],
+"mine": [
+"Forest",
+"Forest"
+],
+"identity": "GU",
+"want": "island",
+"only": true
+},
+{
+"v": "enters basic land type",
+"how": "land_type",
+"card": "Realmwright",
+"me": [
+"Llanowar Elves",
+"Counterspell"
+],
+"mine": [
+"Forest",
+"Forest"
+],
+"identity": "GU",
+"other": "Mountain",
+"want": "island"
+},
+{
+"v": "enters basic land type (Aura)",
+"how": "land_type",
+"card": "Phantasmal Terrain",
+"enchant": "Island",
+"theirs": [
+"Island",
+"Swamp"
+],
+"want": "plains",
+"only": true
+},
+{
+"v": "enters basic land type (Aura)",
+"how": "land_type",
+"card": "Convincing Mirage",
+"enchant": "Island",
+"theirs": [
+"Island",
+"Swamp"
+],
+"want": "plains",
+"only": true
+},
+{
+"v": "person basic land type",
+"how": "person_enters",
+"person": true,
+"card": "Thran Portal",
+"kind": "basic_land_type",
+"answers": {
+"basic land type": "Swamp"
+},
+"offers": [
+"Plains",
+"Island",
+"Swamp",
+"Mountain",
+"Forest"
+],
+"want": "swamp"
+},
+{
+"v": "person card type list",
+"how": "person_enters",
+"person": true,
+"card": "Cloud Key",
+"kind": "card_type",
+"answers": {
+"card type": "instant"
+},
+"offers": [
+"artifact",
+"creature",
+"enchantment",
+"instant",
+"sorcery"
+],
+"notOffered": [
+"land",
+"planeswalker"
+],
+"want": "instant"
+},
+{
+"v": "person card type other than",
+"how": "person_enters",
+"person": true,
+"card": "Stenn, Paranoid Partisan",
+"kind": "card_type",
+"answers": {
+"card type": "sorcery"
+},
+"offers": [
+"artifact",
+"enchantment",
+"instant",
+"sorcery",
+"planeswalker"
+],
+"notOffered": [
+"creature",
+"land"
+],
+"want": "sorcery"
+},
+{
+"v": "enters card_type",
+"how": "enters",
+"card": "Cloud Key",
+"kind": "card_type",
+"me": [
+"Sol Ring",
+"Arcane Signet"
+]
+},
+{
+"v": "enters card_type",
+"how": "enters",
+"card": "Archon of Valor's Reach",
+"kind": "card_type",
+"opp": [
+"Counterspell"
+]
+},
+{
+"v": "enters card_type",
+"how": "enters",
+"card": "Stenn, Paranoid Partisan",
+"kind": "card_type",
+"me": [
+"Divination"
+]
+},
+{
+"v": "cost of the chosen card type",
+"how": "cost_type",
+"card": "Cloud Key",
+"me": [
+"Sol Ring",
+"Arcane Signet",
+"Llanowar Elves",
+"Divination"
+],
+"want": "artifact",
+"costs": [
+[
+"Arcane Signet",
+1
+],
+[
+"Sol Ring",
+0
+],
+[
+"Llanowar Elves",
+0
+],
+[
+"Divination",
+2
+]
+]
+},
+{
+"v": "cost of the chosen card type",
+"how": "cost_type",
+"card": "Stenn, Paranoid Partisan",
+"me": [
+"Divination",
+"Counterspell",
+"Lightning Bolt"
+],
+"want": "instant",
+"costs": [
+[
+"Counterspell",
+0
+],
+[
+"Lightning Bolt",
+0
+],
+[
+"Divination",
+2
+]
+]
+},
+{
+"v": "cast ban of the chosen card type",
+"how": "cast_ban_type",
+"card": "Archon of Valor's Reach",
+"type": "instant",
+"me": [
+"Lightning Bolt"
+],
+"opp": [
+"Lightning Bolt",
+"Sol Ring"
+],
+"spells": [
+[
+"Lightning Bolt",
+false,
+"theirs"
+],
+[
+"Sol Ring",
+true,
+"theirs"
+],
+[
+"Lightning Bolt",
+false,
+"mine"
+]
+],
+"land": "Mountain"
+},
+{
+"v": "enters opponent, counted (who, 3 seats)",
+"how": "chosen_player_count",
+"person": true,
+"card": "Canker Abomination",
+"opp": [
+"Goblin Guide"
+],
+"theirs": [
+"Goblin Guide"
+],
+"opp2": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"theirs2": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"answers": {
+"choose a player": "player:2"
+},
+"wantSeat": 2,
+"counter": "-1/-1",
+"want": 2,
+"note": "person picks seat 2"
+},
+{
+"v": "enters opponent, counted (who, 3 seats)",
+"how": "chosen_player_count",
+"person": true,
+"card": "Canker Abomination",
+"opp": [
+"Goblin Guide"
+],
+"theirs": [
+"Goblin Guide"
+],
+"opp2": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"theirs2": [
+"Llanowar Elves",
+"Elvish Mystic"
+],
+"answers": {
+"choose a player": "player:1"
+},
+"wantSeat": 1,
+"counter": "-1/-1",
+"want": 1,
+"note": "person picks seat 1"
+},
+{
+"v": "enters, a sentence after the choice",
+"how": "banner_kinship",
+"person": true,
+"card": "Banner of Kinship",
+"me": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"mine": [
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"answers": {
+"creature type": "Elf"
+},
+"type": "elf",
+"want": 2,
+"expect": [
+[
+"Llanowar Elves",
+2
+],
+[
+"Elvish Mystic",
+2
+],
+[
+"Goblin Guide",
+0
+]
+]
 }
 ]
 }

@@ -1546,8 +1546,9 @@ function makeDriver(c, port, hs) {
      * (themselves for what helps — draw, gain life — an opponent for what hurts). Returns { self } | { opp }.
      */
     chooseTargetPlayer(g, ctx, e, hint) {
-      const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
-      const shroud = g.playerShroud();                 // "You have shroud" (702.18): not even yourself
+      const ex = (hint && hint.exclude) || [];         // "Each mode must target a different player": earlier modes' players
+      const opps = g.targetableOpps().filter(p => !ex.some(x => x && x.opp === p));                 // an opponent with hexproof can't be targeted (702.11b)
+      const shroud = g.playerShroud() || ex.some(x => x && x.self);                 // "You have shroud" (702.18): not even yourself
       if (shroud && !opps.length) return null;
       const good = !shroud && (hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life');
       const dflt = good || !opps.length ? 'player:' + g.seat : 'player:' + (opps.find(p => p === g.focusOpp()) || opps[0]).game.seat;

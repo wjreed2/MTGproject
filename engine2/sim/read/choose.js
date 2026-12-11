@@ -54,6 +54,10 @@ function phrase(p) {
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
   if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
+  // "choose artifact, creature, enchantment, instant, or sorcery" (Cloud Key, Archon of Valor's Reach): a card type from a list
+  if ((m = /^([a-z]+(?:, [a-z]+)+,? or [a-z]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); if (ws.every(w => CARD_TYPES.includes(w))) return { kind: 'card_type', opts: ws }; }
+  // "a card type other than creature or land" (Stenn), "a card type other than creature" (Arachne)
+  if ((m = /^a card type other than ([a-z]+)(?: or ([a-z]+))?$/.exec(p)) && CARD_TYPES.includes(m[1]) && (!m[2] || CARD_TYPES.includes(m[2]))) return { kind: 'card_type', opts: CARD_TYPES.filter(x => x !== m[1] && x !== m[2]) };
   // "choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk" (Eclipsed Realms): a creature type from a list
   if ((m = /^([a-z-]+(?:, [a-z-]+)+,? or [a-z-]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); const T = require('../data/creature-types.json'); if (ws.every(w => T.includes(w))) return { kind: 'creature_type', opts: ws }; }
   return null;
@@ -76,12 +80,14 @@ function enterChoices(def) {
   const out = [];
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
-    const w = m ? m[1] : null;
+    const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
     let r = w ? phrase(w) : null;
     if (!r && w && /^a colou?r and a creature type$/.test(w)) { out.push({ kind: 'color' }, { kind: 'creature_type' }); continue; }
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
     if (!r && w && def.chooseCardType && /^a card type\b/.test(w)) r = { kind: 'card_type', opts: CARD_TYPES.slice() };
-    if (r && r.kind === 'basic_land_type') r = null;   // the land type chosen as it enters: no part reads it yet (a tail)
+    // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
+    if (r && r.kind === 'basic_land_type') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
+    if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;

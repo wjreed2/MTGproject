@@ -83,7 +83,7 @@ function durationOf(c, whole, a, def, e) {
   if (/\buntil your next turn\b/.test(c) || /^until your next turn\b/.test(whole)) return { k: 'next_turn' };
   let m;
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
-  if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)\b/.test(c + ' ' + whole)) return { k: 'while_src' };
+  if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
   if (/\bfor as long as\b/.test(c)) return null;
   if (/\b(this turn|until)\b/.test(c)) return null;
   const perm = def && (def.isPermanent || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
@@ -204,7 +204,9 @@ function readClause(c0, quotes, e, a, def, whole) {
     // P23b: a choice. "the chosen type / color" is the source's choice as it entered (obj.chosenType / chosenColor), "that
     // type / color" the one the ability made just before (ctx), "the … of your choice" one made as this resolves (608.2d):
     // '$type' / '$color' / '$land' stand for it until layers.js (a static) or effects.js shapeOp (a resolved change) puts it in.
-    const chW = dm[2].trim().replace(/^the /, '');
+    let chW = dm[2].trim().replace(/^the /, '');
+    // P48b: "This land is the chosen type" where the choice as it entered is a basic land type (Multiversal Passage, Thran Portal, Realmwright)
+    if (/^chosen type$/.test(chW) && require('./choose').enterChoices(def).some(c => c.kind === 'basic_land_type')) chW = 'chosen basic land type';
     let chm;
     if ((chm = /^(?:chosen (?:creature )?type|that (?:creature )?type|(creature) type of your choice)$/.exec(chW))) {
       sp.subs = addition ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }; sp.chosen = /^that/.test(chW) ? 'that' : chm[1] ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
