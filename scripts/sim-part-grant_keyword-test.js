@@ -154,6 +154,11 @@ const SCEN = {
     check('red damage to it is prevented', protectedFrom(me, b, op.bf.find(o => o.def.name === 'Hill Giant')) === true); cleanup(t); check('gone after cleanup', canTarget(op, put, 'Lightning Bolt', b) === true); },
   gods_willing() { const { t, g: [me, op], put } = pod([['Gods Willing', 'Grizzly Bears'], ['Doom Blade']]); lands(me, put, 'Plains', 1); const b = put(me, 'Grizzly Bears'); me.pilot.chooseColor = () => 'B';
     cast(t, me, put, 'Gods Willing', b); check('protection from the chosen colour (black): Doom Blade cannot target it', canTarget(op, put, 'Doom Blade', b) === false); },
+  gods_willing_answer() { const { t, g: [me, op], put } = pod([['Gods Willing', 'Grizzly Bears'], ['Doom Blade']]); const b = put(me, 'Grizzly Bears');
+    const db = put(op, 'Doom Blade', 'hand'), gw = put(me, 'Gods Willing', 'hand'); me.identity = ['W', 'R'];
+    t.stack.push({ kind: 'spell', g: op, obj: db, ctx: { picked: new Map([[{ target: true }, [b]]]) } });
+    try { check('the AI names the colour of the spell it answers (Doom Blade at Bears: black), not one of its own', me.pilot.chooseColor(me, gw, { forProtection: [b] }) === 'B', me.pilot.chooseColor(me, gw, { forProtection: [b] })); }
+    finally { t.stack.pop(); } },
   skrelv() { const { t, g: [me, op], put } = pod([['Skrelv, Defector Mite', 'Grizzly Bears'], ['Shock', 'Doom Blade']]); lands(me, put, 'Plains', 2); const b = put(me, 'Grizzly Bears'), s = put(me, 'Skrelv, Defector Mite'); me.pilot.chooseColor = () => 'R';
     const rec = s.def.activated.findIndex(r => /toxic/i.test(r.a.text || '')); activate(t, me, s, rec, b);
     check('Bears has toxic 1', kw(b, 'toxic') && me.toxicTotal(b) === 1, me.toxicTotal && me.toxicTotal(b)); check('hexproof from red: Shock cannot target it', canTarget(op, put, 'Shock', b) === false); check('Doom Blade can', canTarget(op, put, 'Doom Blade', b) === true); },

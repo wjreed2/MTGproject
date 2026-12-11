@@ -2148,6 +2148,20 @@ function makePilot(options) {
       const am = ctx && ctx.ability && (ctx.ability.effects || []).find(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'choose');
       if (am) { let best = null, bn = -1; for (const c of 'WUBRG') { const k = F.quantity(g, am.n, Object.assign({}, ctx, { chosenColor: c }), 1) || 0; if (k > bn || (k === bn && g.identity.includes(c) && !g.identity.includes(best))) { best = c; bn = k; } } if (best) return best; }
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      // protection chosen for these permanents (Gods Willing): the colour of an opponent's spell or ability on the stack that
+      // targets one of them, the latest first; else (below) the opponents' permanents
+      if (ctx && ctx.forProtection && g.table) {
+        const prot = new Set(ctx.forProtection);
+        for (const it of g.table.stack.slice().reverse()) {
+          if (it.g === g || !it.ctx || !it.ctx.picked) continue;
+          if (![...it.ctx.picked.values()].some(xs => (xs || []).some(x => prot.has(x)))) continue;
+          const so = it.obj || it.src, cs = (so && so.def && so.def.colors) || [];
+          if (cs.length) return cs[0];
+        }
+        for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c]++;
+        let b = null; for (const c of 'WUBRG') if (n[c] > 0 && (!b || n[c] > n[b])) b = c;
+        if (b) return b;
+      }
       // the opponents' colour: protection / hexproof from it, or unblockable by their creatures of it (Skrelv)
       if (/protection from the chosen colou?r|hexproof from that colou?r|can'?t be blocked by creatures of that colou?r/i.test(obj.def.text || '')) {
         for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c]++;
