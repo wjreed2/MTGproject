@@ -3180,6 +3180,217 @@
      }
     }
    ]
+  },
+  {
+   "card": "Rain of Daggers",
+   "variation": "who: all of a kind target opponent controls (3 seats)",
+   "text": "Destroy all creatures target opponent controls. You lose 2 life for each creature destroyed this way.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Rain of Daggers",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op2:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mogg Infestation",
+   "variation": "who: all of a kind target player controls (3 seats)",
+   "text": "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Mogg Infestation",
+     "aim": "player:op2"
+    },
+    {
+     "where": {
+      "op2:Hill Giant": "graveyard",
+      "op2:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:Goblin Token": 0,
+      "me:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Merfolk Assassin",
+   "variation": "qualifier: with islandwalk (landwalk)",
+   "text": "{T}: Destroy target creature with islandwalk.",
+   "steps": [
+    {
+     "put": "me:Merfolk Assassin"
+    },
+    {
+     "put": "op:Segovian Leviathan"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Merfolk Assassin",
+     "aim": "op:Segovian Leviathan"
+    },
+    {
+     "where": {
+      "op:Segovian Leviathan": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Banewhip Punisher",
+   "variation": "qualifier: that has a -1/-1 counter on it",
+   "text": "{B}, Sacrifice this creature: Destroy target creature that has a -1/-1 counter on it.",
+   "steps": [
+    {
+     "put": "me:Banewhip Punisher",
+     "quiet": true
+    },
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Banewhip Punisher",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "me:Banewhip Punisher": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spreading Plague",
+   "variation": "qualifier: all other creatures that share a color with it (the entering one)",
+   "text": "Whenever a creature enters, destroy all other creatures that share a color with it. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Black Knight"
+    },
+    {
+     "put": "me:Spreading Plague"
+    },
+    {
+     "regen": "op:Serra Angel"
+    },
+    {
+     "put": "me:Wall of Swords"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "me:Black Knight": "battlefield",
+      "me:Wall of Swords": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Witchbane Orb",
+   "variation": "qualifier: Curses attached to you",
+   "text": "When this artifact enters, destroy all Curses attached to you.",
+   "steps": [
+    {
+     "put": "op:Curse of Opulence"
+    },
+    {
+     "put": "me:Curse of the Pierced Heart"
+    },
+    {
+     "enchant": {
+      "op:Curse of Opulence": "me",
+      "me:Curse of the Pierced Heart": "op"
+     }
+    },
+    {
+     "put": "me:Witchbane Orb"
+    },
+    {
+     "where": {
+      "op:Curse of Opulence": "graveyard",
+      "me:Curse of the Pierced Heart": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

@@ -6287,7 +6287,10 @@ function removal(g, e, ctx, act) {
     const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : anyone;
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
       || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
-    const victims0 = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src) && !(spared && spared(o)));
+    // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents
+    if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, 'destroy: no player chosen for "' + xr.words + '"'); return false; }
+    const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
+    const victims0 = (tpH ? (tpH === g ? g.bf.slice() : g.foreignBf().filter(o => (o.home || g) === tpH)) : (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : [])).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src, e.op === 'destroy' && ctx.trigger && ctx.evt ? ctx.evt.obj : undefined) && !(spared && spared(o)));   // (P13c: the event's object for 'share a color with it')
     const victims = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
     if (victims.length) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
@@ -6413,6 +6416,7 @@ function peek(g, e, ctx) {
   const rd = e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || { form: 'unread', unread: '(no reading)' };
   if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), e.op + ' not read: ' + String(rd.unread).slice(0, 80)); return false; }
   if (rd.form === 'static' || rd.form === 'by') return false;        // information only / done by its own part
+  if (rd.form === 'clash') { if (!ctx.announcing) g.clash(ctx); return !ctx.announcing; }   // P45b: Game#clash (701.30)
   if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
@@ -6436,7 +6440,7 @@ function peek(g, e, ctx) {
     case 'hand_random': {
       const h = seats[0]; if (!h || !h.you.hand.length) return false;
       const c = h.you.hand[Math.floor(h.rng() * h.you.hand.length)];
-      h.revealed([c], 'hand'); ctx.last = [c]; ctx.revealed = [c];
+      show(h, [c], 'hand'); ctx.last = [c]; ctx.revealed = [c];   // P45b: looked at (Urza's Bauble) or revealed
       return true;
     }
     case 'from_hand': {
@@ -6467,9 +6471,12 @@ function peek(g, e, ctx) {
           const order = g.pilot.chooseOrder ? g.pilot.chooseOrder(g, cs, 'library_top') || cs : cs;
           const L = h.you.library; L.splice(0, cs.length, ...[...new Set(order)].filter(o => cs.includes(o)).concat(cs.filter(o => !order.includes(o))));
         }
-        if (rd.mayShuffle && h === g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'shuffle your library')) g.shuffle(g.you.library);
+        if (rd.mayShuffle === true && h === g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'shuffle your library')) g.shuffle(g.you.library);
+        // P45b: "You may have that player shuffle" (Portent): you decide, that player's library is shuffled
+        if (rd.mayShuffle === 'that' && h !== g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library')) h.shuffle(h.you.library);
       }
       ctx.revealed = rd.back ? null : all; ctx.last = all.slice(); ctx.revealNone = !all.length;
+      if (rd.then && seats[0] === g) { pickLooked(g, e, rd.then, ctx); return true; }   // P45b: the pick in the same effect (Organ Hoarder)
       if (rd.whose !== 'you') ctx.revealOwner = seats[0] || null;
       if (rd.toHand && seats[0] === g && all[0]) { g.move(all[0], 'hand'); ctx.last = [all[0]]; ctx.revealed = null; ctx.revealMoved = true; }
       if (all.length) g.note(`    ${rd.pub ? 'reveals' : 'looks at'} ${all.length} card${all.length === 1 ? '' : 's'}`);
@@ -6479,23 +6486,65 @@ function peek(g, e, ctx) {
       // "until you reveal a creature card": the cards up to and including the first (or the Nth) that fits; with none, the
       // whole library is revealed (701.20a) and nothing is found
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal cards from the top of your library')) return false;
+      if (rd.whose && rd.whose !== 'you') return peekUntilOther(g, e, rd, ctx, seats);   // P45b: another player's library (Polymorph)
       if (rd.shuffleFirst) g.shuffle(g.you.library);
       const want = rd.want === 'x' ? F.quantity(g, e.n, ctx, null) : rd.want === 'words' ? F.quantity(g, { kind: 'variable', formula: rd.wantWords }, ctx, null) : rd.want;
       if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'reveal until: how many cards');
       const lib = g.you.library, hits = [];
       let i = -1;
       const shareOf = rd.share === 'evt' && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj)) : null;   // "that shares a creature type with it" (Heirloom Blade)
-      const fit = o => RRV.fits(rd.find, o.def) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t))));
+      const nm = rd.nameChosen ? ctx.chosenName || (ctx.src && ctx.src.chosenName) || null : null;   // P45b: "a card with the chosen name"
+      if (rd.nameChosen && !nm) return skip(g, ctx, 'reveal until: no card name chosen');
+      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t))));
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
       g.revealed(ctx.revealed, 'library');
       if (rd.hitTo && ctx.revealHit) { g.move(ctx.revealHit, rd.hitTo); ctx.revealed = ctx.revealed.filter(o => o !== ctx.revealHit); ctx.last = [ctx.revealHit]; }
+      if (rd.restTo === 'exile') { const rest = ctx.revealed.filter(o => o.zone === 'library'); for (const o of rest) g.move(o, 'exile'); ctx.revealed = []; ctx.exiled = rest; }   // P45b: "exile all other cards revealed this way"
       g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' that fit' : ' (none fits)'}`);
       return ctx.revealed.length > 0;
     }
   }
   return skip(g, ctx, e.op + ': form ' + rd.form);
+}
+
+/**
+ * P45b: "Its controller reveals cards from the top of their library until they reveal a creature card. The player puts that
+ * card onto the battlefield, then shuffles all other cards revealed this way into their library" (Polymorph, Transmogrify,
+ * Proteus Staff): read/reveal.js read whose library (rd.whose: 'owner' = the controller of what the effect before removed,
+ * ctx.thatController), the card found (rd.hitTo, onto that player's battlefield under their control) and the rest (rd.rest
+ * 'shuffle' / 'bottom_any': that player orders them / 'bottom_random'). With no such card the whole library is revealed and
+ * nothing is put (701.20a).
+ */
+function peekUntilOther(g, e, rd, ctx, seats) {
+  const hs = rd.whose === 'owner' ? [ctx.thatController || ctx.thatOwner].filter(h => h && h.you && !h.eliminated) : seats;
+  if (!hs.length) return skip(g, ctx, 'reveal until: whose library');
+  let any = false;
+  for (const h of hs) {
+    const lib = h.you.library;
+    let i = 0;
+    // "that shares a card type with that permanent" (Wild Magic Surge): the permanent removed before, as it last existed
+    const rt = rd.shareType === 'removed' && ctx.removed ? [...((ctx.removed.lki && ctx.removed.lki.types) || ctx.removed.def.types || [])].map(x => String(x).toLowerCase()) : null;
+    if (rd.shareType && !rt) return skip(g, ctx, 'reveal until: no permanent to share a card type with');
+    const fit = d => RRV.fits(rd.find, d) && (!rt || [...(d.types || [])].some(x => rt.includes(String(x).toLowerCase())));
+    while (i < lib.length && !fit(lib[i].def)) i++;
+    const shown = lib.slice(0, Math.min(i + 1, lib.length)), hit = i < lib.length ? lib[i] : null;
+    h.revealed(shown, 'library');
+    g.note(`    ${h.name} reveals ${shown.length} card${shown.length === 1 ? '' : 's'}${hit ? ', ' + hit.def.name + ' fits' : ' (none fits)'}`);
+    ctx.revealed = shown; ctx.revealHits = hit ? [hit] : []; ctx.revealHit = hit; ctx.revealOwner = h; ctx.revealNone = !shown.length;
+    if (hit && rd.hitTo === 'battlefield') { h.move(hit, 'battlefield'); ctx.last = [hit]; }
+    const rest = shown.filter(o => o !== hit && o.zone === 'library' && lib.includes(o));
+    if (rd.rest === 'shuffle') h.shuffle(lib);
+    else if (rd.rest === 'bottom_any' || rd.rest === 'bottom_random') {
+      for (const o of rest) lib.splice(lib.indexOf(o), 1);
+      const order = rd.rest === 'bottom_random' ? h.shuffle(rest.slice()) : (rest.length > 1 && h.pilot.chooseOrder ? h.pilot.chooseOrder(h, rest, 'library_bottom') || rest : rest);
+      lib.push(...[...new Set(order)].filter(o => rest.includes(o)), ...rest.filter(o => !order.includes(o)));
+    }
+    h.dirty(); if (h !== g && h.flush) h.flush();
+    any = any || shown.length > 0;
+  }
+  return any;
 }
 
 /**
@@ -8504,11 +8553,7 @@ function runList(g, list, ctx) {
       if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell } }); }
       ctx.prevDid = true; any = true; continue;
     }
-    // Clash: the "clash with an opponent" / "each clashing player …" ops are the clash itself (Game#clash), run once.
-    if (e.op !== 'branch' && /^(?:clash with an opponent\.?|each clashing player\b[^.]*\.?)$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.def.keywords.has('clash')) {
-      if (!ctx.announcing) g.clash(ctx);
-      ctx.prevDid = true; continue;
-    }
+    // Clash: read by read/reveal.js (form 'clash', its other sentences claimed: rdBy); OPS.reveal runs Game#clash once.
     if (e.op === 'branch' && /\bat the beginning of your next main phase, you may add\b/i.test(e.text || '') && !ctx.announcing) { if (F.condition(g, e.condition, ctx)) skip(g, ctx, 'mana added at the beginning of your next main phase'); ctx.prevDid = false; continue; }   // Scattering Stroke: no delayed mana
     // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
     // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.

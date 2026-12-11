@@ -1793,14 +1793,22 @@ class Game {
    * or puts it on the bottom; you win if yours has the greater mana value. Once per resolution (ctx.clash).
    */
   clash(ctx) {
+    // P45b (701.30): "clash with an opponent": you choose the opponent (not a target; the person is asked: chooseNamedOpp)
+    // unless the spell aims at one of that player's permanents; both top cards are revealed to every player, then each
+    // clashing player, you first, keeps theirs on top or puts it on the bottom (their own choice); you win when yours has the
+    // greater mana value (a tie, or nothing to reveal, loses; an opponent with an empty library reveals nothing).
     if (ctx.clash) return ctx.clash.won;
     const aimed = ctx.picked ? [...ctx.picked.values()].flat().find(o => o && o.home && o.home !== this) : null;
-    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home)) || this.targetOpp();
+    const opps = this.table && this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home))
+      || (this.table ? (opps.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, opps, ((ctx.src && ctx.src.def.name) || 'Clash') + ': clash') || opps[0] : opps[0]) : this.targetOpp());
     const h = opp && opp.game, mine = this.you.library[0] || null, theirs = h ? h.you.library[0] || null : null;
     const won = !!mine && (h ? !theirs || mine.def.mv > theirs.def.mv : this.rng() < 0.5);
     ctx.clash = { won, opp };
+    if (mine) this.revealed([mine], 'library');
+    if (theirs) h.revealed([theirs], 'library');
     this.note(`    clash${h ? ' with ' + h.name : ''}: ${mine ? mine.def.name + ' (' + mine.def.mv + ')' : 'nothing'}${h ? ' against ' + (theirs ? theirs.def.name + ' (' + theirs.def.mv + ')' : 'nothing') : ''} — ${won ? 'won' : 'lost'}`);
-    for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
+    for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { const L = p.you.library; L.splice(L.indexOf(o), 1); L.push(o); p.dirty(); }
     return won;
   }
   /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
@@ -5978,6 +5986,7 @@ class Game {
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
       } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     }
+    { const gc = this.groupAbilityCut(obj); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
       x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
@@ -6596,6 +6605,20 @@ class Game {
   // ── abilities used from other zones ───────────────────────────────────────
   /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
   /** "Ninjutsu / equip abilities you activate cost {1} less": the total cut for that kind of ability. */
+  /** "Activated abilities of creatures [you control] cost {N} less" (read/cost.js by 'group'): the cut for this object's ability, any seat's. */
+  groupAbilityCut(obj) {
+    if (!this.isCreature(obj)) return 0;
+    let n = 0;
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered) continue;
+      for (const r of o.def.statics) for (const e of r.a.effects || []) {
+        if (e.op !== 'cost_reduction') continue;
+        const rd = RC.read(e, r.a, o.def);
+        if (rd.by === 'group' && (!rd.mine || h === this)) n += rd.n;
+      }
+    }
+    return n;
+  }
   abilityCut(kind) {
     let n = 0;
     for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind) n += k.n;
