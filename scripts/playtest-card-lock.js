@@ -392,4 +392,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst };
+module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst, LOCK_SKIP };

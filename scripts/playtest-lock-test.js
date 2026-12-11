@@ -407,6 +407,18 @@ async function poolTests() {
   check('…with the last run\'s times: decks never timed first, then the longest', timed.join(',') === 'owner:1:y,d,a,owner:1:x,b,c', timed);
   check('…every deck still there, once, whatever the times say', L.longestFirst(['b', 'a', 'c'], () => 0, { a: -1, b: 'x', c: null }).join(',') === 'b,a,c');
 }
+// The decks the lock leaves out (LOCK_SKIP: too slow to check) must not be anyone's sparring opponent either (Will, 11 Dec).
+// The card pass seats the first SPARRING_SEATS house decks by name; each skipped deck must sort well after them
+// (a margin of 5, so a few unreadable decks ahead of it cannot move it into the seats).
+{
+  const fs = require('fs'), path = require('path');
+  const HD = path.join(__dirname, '..', 'engine2', 'fixtures', 'decks');
+  const key = d => String(d.name || (d.commander && (d.commander.name || d.commander)) || '');
+  const names = fs.readdirSync(HD).filter(f => f.endsWith('.json')).map(f => ({ slug: f.replace(/\.json$/, ''), k: key(JSON.parse(fs.readFileSync(path.join(HD, f), 'utf8'))) }));
+  names.sort((a, b) => a.k.localeCompare(b.k));
+  const seats = require('../lib/playtest/card-pass').SPARRING_SEATS;
+  for (const s of L.LOCK_SKIP) { const i = names.findIndex(n => n.slug === s); check(`left out of the lock, never a sparring opponent: ${s}`, i >= seats + 5, { rank: i, seats }); }
+}
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
