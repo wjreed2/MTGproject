@@ -2126,8 +2126,7 @@
      "the engine can't yet do: Spells you cast cost {1} less to cast for each card type they share with cards exiled with this creature."
     ],
     "Cult of the Waxing Moon": [
-     "the deck check never saw this work: Whenever a permanent you control transforms into a non-Human creature, create a 2/2 green Wolf creature token.",
-     "the engine can't yet do: Whenever a permanent you control transforms into a non-Human creature, create a 2/2 green Wolf creature token."
+     "the deck check never saw this work: Whenever a permanent you control transforms into a non-Human creature, create a 2/2 green Wolf creature token."
     ],
     "Duskwatch Recruiter": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
@@ -3452,9 +3451,6 @@
     ],
     "Veiled Ascension": [
      "the deck check never saw this work: When this enchantment enters, put a flying counter on each face-down creature you control."
-    ],
-    "Whisperwood Elemental": [
-     "the deck check never saw this work: At the beginning of your end step, manifest the top card of your library. Sacrifice this creature: Until end of turn, face-up nontoken creatures you control gain \"When this creature dies, manifest the top card of your library.\""
     ]
    }
   },
