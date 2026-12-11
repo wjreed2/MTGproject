@@ -829,7 +829,7 @@ function makePilot(options) {
       .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)));
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
-    if (rules.landsFromTop && top && top.def.isLand) lands = [top];
+    if (top && g.topLand() === top) lands = [top];
     else if (g.gyLands().length) lands = g.gyLands();
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
