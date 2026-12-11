@@ -1039,7 +1039,8 @@ class Table {
       let back = 0, backC = 0, dt = false;
       const aShield = a.sh > 0 && hitters.some(x => x.p > 0 && !preventsCombat(this, dg, x.b, ag, att));
       if (aShield) { a.sh--; a.shUsed++; }
-      for (const x of hitters) { if (x.p <= 0 || aShield || preventsCombat(this, dg, x.b, ag, att)) continue; const n = PV.apply(dg, x.p, x.b, { obj: att }, { combat: true, peek: !apply }); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
+      // P55c: damage replacements (701.10g doubling, Game#modDamage) apply to combat damage between creatures too
+      for (const x of hitters) { if (x.p <= 0 || aShield || preventsCombat(this, dg, x.b, ag, att)) continue; const n = dg.modDamage(PV.apply(dg, x.p, x.b, { obj: att }, { combat: true, peek: !apply }), x.b, { combat: true, perm: true, obj: att, peek: !apply }); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
       const toX = new Map();
       if (aHits) {
         let power = a.p;
@@ -1049,7 +1050,7 @@ class Table {
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
           if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
-          if (give > 0) { power -= give; if (!x.safe) { const n = PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
+          if (give > 0) { power -= give; if (!x.safe) { const n = ag.modDamage(PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }), att, { combat: true, perm: true, obj: x.b, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
         if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
       }

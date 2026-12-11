@@ -566,6 +566,7 @@ function partySize(g) {
   go(0, new Set(), 0);
   return best;
 }
+const COLOUR_OF_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
 
@@ -576,7 +577,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players')) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players' && rda.count !== 'party')) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
@@ -605,6 +606,9 @@ function ownAmount(g, r, ctx) {
     return h ? h.you.life : null;
   }
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
+  if (r.what === 'count' && r.count === 'party') return partySize(g);   // P35b: 700.8
+  // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
+  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && r.upTo) return r.value;
   if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
@@ -873,6 +877,18 @@ function quantity0(g, n, ctx, dflt) {
       const w = /(enchantment|artifact|creature|land)/.exec(ft)[1], other = /other/.test(ft);
       return g.bf.concat(g.foreignBf()).filter(o => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) && !(other && o === src)).length;
     }
+    // P23b: "the number of Swamps / Zombies / green creatures / creatures with shadow on the battlefield": every player's
+    // permanents (a type, subtype, supertype or colour word; one keyword after "with")
+    { const pb = /^(?:for each |the number of )([a-z' -]+?) on the battlefield(?: with ([a-z]+))?$/.exec(ft);
+      if (pb && !/\b(?:and|or|you|your|opponents?|control|other|another)\b/.test(pb[1])) {
+        const ws = pb[1].split(' '), cols = []; while (ws.length > 1 && COLOUR_OF_W[ws[0]]) cols.push(COLOUR_OF_W[ws.shift()]);
+        const TBL = require('./table'); let n = 0, ok = true;
+        for (const h of g.table ? g.table.games : [g]) {
+          const objs = phraseObjs(h, ws.join(' '), src); if (!objs) { ok = false; break; }
+          n += objs.filter(o => (!/creatures?$/.test(ws[ws.length - 1]) || h.isCreature(o)) && cols.every(c => TBL.colourNow(o).includes(c)) && (!pb[2] || h.hasKw(o, pb[2]))).length;
+        }
+        if (ok) return n;
+      } }
   }
   const m = /^\s*(\d+)\s*$/.exec(f) || /^\s*(a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s*$/.exec(f);
   if (m) return WORD_NUM[m[1]] != null ? WORD_NUM[m[1]] : +m[1];

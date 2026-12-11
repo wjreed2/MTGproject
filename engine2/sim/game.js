@@ -216,6 +216,16 @@ class Game {
     return { rows, exercised: [...this.exercised].map(([name, oracle_id]) => ({ name, oracle_id: oracle_id || ids.get(name) || null })) };
   }
   /** Is this ability switched on? (Class enchantments gate abilities behind their level.) */
+  /** P24: holder → granted trigger records whose head is about other objects (read/grant_ability.js watch), or null. */
+  watchGrantRecs() {
+    let m = null;
+    for (const k of this.grants('grantTriggers')) {
+      if (!k.watch || k.src.neutered) continue;
+      const hs = k.attached ? (k.src.attachedTo && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+      for (const h of hs) if (!this.lostSince(h, k.src.ts)) { m = m || new Map(); if (!m.has(h)) m.set(h, []); m.get(h).push(k.rec); }
+    }
+    return m;
+  }
   active(obj, rec) {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
     if (rec.stationN && !K7D.charged(obj, rec.stationN)) return false;          // station symbol {N+} (721.2a)
@@ -735,7 +745,7 @@ class Game {
     // 616.1: the player dealt the damage (or the permanent's controller) chooses the order of the replacements: the "+N"
     // first or the doubling first (the AI takes the lesser; the person is asked)
     const opts = [n * mult + add, (n + add) * mult];
-    const who = to && to.pilot ? to : null;
+    const who = to && to.pilot && !o.peek ? to : null;   // (a combat prediction, Table#duel peek: no question)
     const pick = who && who.pilot.chooseDamageOrder ? who.pilot.chooseDamageOrder(who, opts, { n, add, mult, src: srcObj }) : null;
     return opts.includes(pick) ? pick : Math.min(...opts);
   }
@@ -1313,6 +1323,7 @@ class Game {
     const forms = RS.rdr(obj.def).entersTapped;   // read/restriction.js entersTappedForm, one per sentence
     if (!forms) return false;
     if (obj.def.isLand && this.rules().landsUntapped) return false;
+    if (LAY.lostAsEnters(this, obj)) return false;   // P23b, 614.12: it enters with no abilities (Blood Moon on Bojuka Bog)
     for (const f of forms) {
       switch (f.kind) {
         // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
@@ -2432,6 +2443,8 @@ class Game {
     // permanents with a granted keyword trigger and no trigger of their own (Pontiff of Blight's extort, Tyranid Prime's evolve)
     const kwT = this.kwTrigAny() ? new Map() : null;
     if (kwT) { for (const o of this.bf) { const r = this.kwTrigRecs(o); if (r) kwT.set(o, r); } const more = [...kwT.keys()].filter(o => !o.def.triggers.length); if (more.length) sources = sources.concat(more); }
+    // granted triggers about other objects ('Enchanted creature has "Whenever another creature dies, …"'): the holder's own
+    const wT = this.watchGrantRecs(); if (wT) { const more = [...wT.keys()].filter(o => sources.indexOf(o) < 0); if (more.length) sources = sources.concat(more); }
     const gyEvt = event === 'creature_card_gy' || event === 'creature_leaves_gy';
     if (gyEvt && !sources.length) return;
     // The thing itself, once it has left (its own "when this dies") — never another player's: that one is theirs to trigger.
@@ -2446,7 +2459,8 @@ class Game {
       if (!src) continue;
       if (src === extra && back.includes(src)) continue;
       const onBf = src.zone === 'battlefield' || (i >= sources.length && i < all.length);
-      const kr = kwT && src.zone === 'battlefield' ? kwT.get(src) : null;
+      const kr0 = kwT && src.zone === 'battlefield' ? kwT.get(src) : null, wr = wT && src.zone === 'battlefield' ? wT.get(src) : null;
+      const kr = wr ? (kr0 || []).concat(wr) : kr0;
       for (const rec of kr ? src.def.triggers.concat(kr) : src.def.triggers) {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
@@ -2844,7 +2858,7 @@ class Game {
     if (evt.obj && evt.controller === 'you' && evt.obj.home === this) {
       const gts = this.grants('grantTriggers');
       for (const k of gts) {
-        if (k.holder || k.event !== event || k.src.neutered) continue;
+        if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);

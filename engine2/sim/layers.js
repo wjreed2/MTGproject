@@ -88,7 +88,7 @@ function collect(h, o, base, srcs, cands0) {
   const stage = list => {
     if (!list.length) return base;
     const sorted = list.slice().sort((a, b) => a.ts - b.ts);
-    const k = sorted.map(x => (x.fx ? 'f' + idOf(x.fx) : 'e' + idOf(x.ent) + '.' + idOf(x.src)) + '@' + x.ts).join(',');
+    const k = sorted.map(x => (x.fx ? 'f' + idOf(x.fx) : 'e' + idOf(x.ent) + '.' + idOf(x.src)) + '@' + x.ts + (x.sp.chosen || x.sp.chosenL ? '$' + ((x.src && (x.src.chosenType || x.src.chosenLandType)) || '') : '')).join(',');
     let m = o._layStage; if (!m || m.base !== base || m.by.size > 24) { m = { base, by: new Map() }; Object.defineProperty(o, '_layStage', { value: m, enumerable: false, writable: true, configurable: true }); }
     let d = m.by.get(k); if (!d) { d = defFor(base, compute(base, sorted)); m.by.set(k, d); }
     return d;
@@ -111,6 +111,22 @@ function prune(st) {
 }
 const addSub = (st, s) => { if (!st.subs.includes(s)) st.subs.push(s); };
 
+// P23b: "the chosen type / color" of a static ability is its source's choice as it entered (Game#_entered: obj.chosenType,
+// chosenColor, chosenLandType); none chosen: nothing ('$type' and the like never reach a type line).
+const CH = { $type: 'chosenType', $land: 'chosenLandType' };
+function chosenSubs(sb, src) {
+  const list = sb.set || sb.add; if (!list.some(x => CH[x])) return sb;
+  const out = list.map(x => (CH[x] ? lc(src && src[CH[x]]) : x)).filter(Boolean);
+  if (sb.set && !out.length) return { add: [], kind: sb.kind };
+  return sb.set ? Object.assign({}, sb, { set: out }) : Object.assign({}, sb, { add: out });
+}
+function chosenCols(c, src) {
+  const list = c.set || c.add; if (!list.includes('$color')) return c;
+  const out = list.map(x => (x === '$color' ? (src && /^[WUBRG]$/.test(src.chosenColor || '') ? src.chosenColor : null) : x)).filter(Boolean);
+  if (c.set && !out.length) return { add: [] };
+  return c.set ? { set: out } : { add: out };
+}
+
 /** Apply the effects to the real definition's characteristics, layer by layer. */
 function compute(base, effs) {
   const st = { types: new Set(base.types), supers: new Set(base.supertypes), subs: [...new Set((base.subtypes || []).map(lc))], every: !!base.changeling, colors: (base.colors || []).slice(), lost: null, landSet: false, mana: null, named: null, pt: null };
@@ -124,8 +140,9 @@ function compute(base, effs) {
     if (sp.loseTypes) { for (const t of sp.loseTypes) st.types.delete(t); prune(st); }
     if (sp.loseCreatureTypes) { st.subs = st.subs.filter(s => KIND(s) !== 'creature'); st.every = false; }
     if (sp.loseLandTypes) st.subs = st.subs.filter(s => KIND(s) !== 'land');
-    for (const sb of [sp.subs, sp.subs2]) {
+    for (let sb of [sp.subs, sp.subs2]) {
       if (!sb) continue;
+      sb = chosenSubs(sb, ef.src);
       if (sb.set) { st.subs = st.subs.filter(s => KIND(s) !== sb.kind); if (sb.kind === 'creature') st.every = false; for (const s of sb.set) addSub(st, s); if (sb.kind === 'land' && sp.landSet) st.landSet = Math.max(st.landSet || 0, ef.ts) || true; }
       else for (const s of sb.add) addSub(st, s);
     }
@@ -135,7 +152,7 @@ function compute(base, effs) {
   }
   prune(st);
   // 613.1e
-  for (const ef of effs) { const c = ef.sp.colors; if (!c) continue; if (c.set) st.colors = c.set.slice(); else for (const x of c.add) if (!st.colors.includes(x)) st.colors.push(x); }
+  for (const ef of effs) { let c = ef.sp.colors; if (!c) continue; c = chosenCols(c, ef.src); if (c.set) st.colors = c.set.slice(); else for (const x of c.add) if (!st.colors.includes(x)) st.colors.push(x); }
   // 613.1f
   for (const ef of effs) if (ef.sp.loseAbilities) { st.lost = Math.max(st.lost || 0, ef.ts) || 1; if (ef.sp.mana) st.mana = ef.sp.mana; }
   if (st.landSet && st.types.has('land')) st.lost = Math.max(st.lost || 0, st.landSet === true ? 1 : st.landSet) || 1;
@@ -204,7 +221,7 @@ function lift(h, o) {
   return true;
 }
 
-const same = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) { const x = a[i], y = b[i]; if (x.ts !== y.ts || x.sp !== y.sp || (x.fx || null) !== (y.fx || null) || (x.ent || null) !== (y.ent || null) || (x.src || null) !== (y.src || null)) return false; } return true; };
+const same = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) { const x = a[i], y = b[i]; if (x.sp.chosen || x.sp.chosenC || x.sp.chosenL || x.ts !== y.ts || x.sp !== y.sp || (x.fx || null) !== (y.fx || null) || (x.ent || null) !== (y.ent || null) || (x.src || null) !== (y.src || null)) return false; } return true; };
 /** Bring one permanent in step with the effects on it. True when what it is changed. */
 function refresh(h, o, srcs, cands) {
   if (o.zone !== 'battlefield' || o.faceDown || (o.blank && !o.blank.lay)) return o.shape ? lift(h, o) : false;
@@ -319,4 +336,19 @@ function basePT(h, o) {
   return { p: val(s.pt.p, s.pt.pSrc), t: val(s.pt.t, s.pt.tSrc) };
 }
 
-module.exports = { own, fresh, settle, endTurn, add, sync, refresh, lift, leave, endNextTurn, basePT, compute, defFor, collect, busy };
+/**
+ * 614.12: the replacement effects that apply to a permanent entering are those of the permanent as it will be, under the
+ * continuous effects that already exist. A nonbasic land entering under Blood Moon is a Mountain with no other abilities:
+ * its own "enters tapped" does not apply (Bojuka Bog, 10 Dec audit). True when the static effects at the table take every
+ * ability of `o` (controlled by `h`) as it enters.
+ */
+function lostAsEnters(h, o) {
+  if (!busy(h)) return false;
+  const cands = candidates(h); if (!cands.length) return false;
+  const base = o.shape ? o.shape.def0 : o.def, T = h.table || h, was = T._laying;
+  T._laying = true;                         // no table-wide re-layering from inside (it would mark the table fresh too early)
+  try { const effs = collect(h, o, base, null, cands).filter(x => !x.fx); return effs.length ? !!compute(base, effs).lost : false; }
+  finally { T._laying = was; }
+}
+
+module.exports = { lostAsEnters, own, fresh, settle, endTurn, add, sync, refresh, lift, leave, endNextTurn, basePT, compute, defFor, collect, busy };
