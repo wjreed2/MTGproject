@@ -2649,7 +2649,7 @@ const OPS = {
         // this permanent (or the creature the trigger names) goes to another player, for good
         // (Zedruu: a target permanent you control, chosen with the target opponent)
         if (rd.of === 'target') {
-          const mine = g.bf.filter(o => o.zone === 'battlefield' && nounOk(o) && legalTo(o));
+          const mine = (rd.any ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => o.zone === 'battlefield' && nounOk(o) && legalTo(o));   // (P25b rd.any: anyone's, Wrong Turn)
           const pk = chosen(g, e, ctx, () => { const c = mine.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
           if (ctx.announcing) return false;
           const o = pk[0], p = g.thatOpp || g.targetOpp(), to = p && !p.dead ? p.game : null;
@@ -2708,13 +2708,27 @@ const OPS = {
         };
         let A, B;
         if (rd.two) {
-          const cands = all.filter(o => (o.home || g).isCreature(o) && (!rd.other || o !== src) && legalTo(o));
+          // P25b: of the kind named (rd.noun2), nonlegendary, not yours, sharing a card / permanent type (checked again on resolution)
+          const kind2 = o => { const h = o.home || g; const n2 = rd.noun2 || 'creature'; return n2 === 'permanent' ? true : n2 === 'creature' ? h.isCreature(o) : o.def.types.has(n2); };
+          const ok2 = o => kind2(o) && (!rd.nonleg || !(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!rd.notYours || (o.home || g) !== g);
+          const TYPES = rd.share === 'permanent' ? ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'] : ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'];
+          const share = (x, y) => !rd.share || TYPES.some(t => (t === 'creature' ? (x.home || g).isCreature(x) : x.def.types.has(t)) && (t === 'creature' ? (y.home || g).isCreature(y) : y.def.types.has(t)));
+          const cands = all.filter(o => ok2(o) && (!rd.other || o !== src) && legalTo(o));
           const picks = chosen(g, e, ctx, () => {
+            if (rd.notYours || rd.share) {
+              // the best pair under two different controllers (yours first, unless it may not be yours)
+              const val = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0) + (o.def.mv || 0);
+              const mine = rd.notYours ? [] : cands.filter(o => (o.home || g) === g).sort((a, b) => val(a) - val(b));
+              const theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => val(b) - val(a));
+              for (const a of (mine.length ? mine : theirs)) for (const b of theirs) if (a !== b && (a.home || g) !== (b.home || g) && share(a, b)) return [a, b];
+              return [];
+            }
             const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => g.chars(a).power - g.chars(b).power), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
             return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
           });
           if (ctx.announcing) return false;
           [A, B] = picks;
+          if (A && B && (!ok2(A) || !ok2(B) || !share(A, B))) { g.note('    the exchange does not happen (the targets no longer fit)'); return false; }
         } else {
           const bs = all.filter(o => o !== src && fitsSide(o, rd.b) && legalTo(o));
           if (rd.self) {
@@ -2751,9 +2765,9 @@ const OPS = {
         // "gain control of it / that creature": the object an earlier part of the ability acted on, or the trigger's
         // object — never a new choice (Willbreaker)
         if (ctx.announcing) return false;
-        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src ? ctx.evt.obj : null;
+        const evo = rd.of === 'enchanted' ? (src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' && !src.attachedTo.kind ? src.attachedTo : null) : ctx.evt && ctx.evt.obj && ctx.evt.obj !== src ? ctx.evt.obj : null;
         const last = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
-        const objs = rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
+        const objs = rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
         if (rd.may && g.pilot.chooseMay && objs.length && !g.pilot.chooseMay(g, ctx, 'Gain control of ' + objs[0].def.name)) return false;
         ctx.last = [];
         for (const o of objs) if (o.zone === 'battlefield' && (o.home || g) !== g) { const n = take(g, o); if (n) ctx.last.push(n); }

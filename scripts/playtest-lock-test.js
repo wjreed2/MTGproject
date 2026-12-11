@@ -58,8 +58,10 @@ console.log('card lock');
     check('D2(c): one that sacrifices a creature (Game#sacOutlets) is not', !WO.cardGaps(goose({ types: ['creature'] })).length && !WO.cardGaps(goose({ sub: ['Elf'] })).length);
     const SW = "Creatures with flying can't attack you or planeswalkers you control.";
     const sw = (perm, text) => ({ name: 'S', isPermanent: perm, types: new Set(['enchantment']), keywords: new Map(), abilities: [{ kind: 'static', text: text || SW, effects: [{ op: 'restriction', restriction_kind: 'cant_attack', target: { who: 'any', object: { types: ['creature'], all: true, text: "with flying; can't attack you or planeswalkers you control" } }, duration: 'while_condition' }] }] });
-    check('D2(a): a static "can\'t attack you" no rule applies is words:restriction', L.partsOf(sw(true)).has('words:restriction'), WO.cardGaps(sw(true)));
-    check('D2(a): …not on a spell (its words run as it resolves)', !WO.cardGaps(sw(false)).length);
+    const RAGER = "Creatures named Lightning Rager can't attack you or planeswalkers you control.";   // P54h: a subject the no_attack_you lock can't read
+    check('D2(a): a static "can\'t attack you" no rule applies is words:restriction', L.partsOf(sw(true, RAGER)).has('words:restriction'), WO.cardGaps(sw(true, RAGER)));
+    check('D2(a): …not once the lock reads it (P54h no_attack_you: Sandwurm Convergence)', !WO.cardGaps(sw(true)).length);
+    check('D2(a): …not on a spell (its words run as it resolves)', !WO.cardGaps(sw(false, RAGER)).length);
     { const RMN = require('../engine2/sim/read/add_mana');
       const o = RMN.spend('Spend this mana only to cast outlaw spells or activate abilities of outlaw sources');
       check('D2(b): "outlaw" in a spend restriction is its five subtypes (Discreet Retreat)', !o.unread && o.cast[0].subs.join(',') === 'assassin,mercenary,pirate,rogue,warlock', o);

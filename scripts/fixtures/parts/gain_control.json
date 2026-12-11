@@ -2621,6 +2621,321 @@
     }
    ],
    "tag": "p25b3"
+  },
+  {
+   "card": "Gilded Drake",
+   "variation": "exchange: this creature and up to one target creature an opponent controls",
+   "text": "When this creature enters, exchange control of this creature and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice this creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Gilded Drake"
+    },
+    {
+     "fire": "me:Gilded Drake",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "ctl:me:Gilded Drake:op": "ctl:me:Gilded Drake:op"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Gilded Drake",
+   "variation": "exchange: none chosen, so the Drake is sacrificed",
+   "text": "When this creature enters, exchange control of this creature and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice this creature.",
+   "steps": [
+    {
+     "put": "me:Gilded Drake"
+    },
+    {
+     "fire": "me:Gilded Drake"
+    },
+    {
+     "where": {
+      "me:Gilded Drake": "graveyard"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Shifting Loyalties",
+   "variation": "two targets that share a card type (artifacts: yours and theirs)",
+   "text": "Exchange control of two target permanents that share a card type.",
+   "steps": [
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Shifting Loyalties",
+     "aims": [
+      "me:Ornithopter",
+      "op:Sol Ring"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Ornithopter:op": "ctl:me:Ornithopter:op",
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Shifting Loyalties",
+   "variation": "two targets that share no card type: nothing changes",
+   "text": "Exchange control of two target permanents that share a card type.",
+   "steps": [
+    {
+     "put": "me:Glorious Anthem"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Shifting Loyalties",
+     "aims": [
+      "me:Glorious Anthem",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Glorious Anthem:me": "ctl:me:Glorious Anthem:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Role Reversal",
+   "variation": "two targets that share a permanent type (creatures)",
+   "text": "Exchange control of two target permanents that share a permanent type.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Role Reversal",
+     "aims": [
+      "me:Llanowar Elves",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Llanowar Elves:op": "ctl:me:Llanowar Elves:op",
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Visions of Duplicity",
+   "variation": "two target creatures you don't control: two opponents swap (three seats; yours stays)",
+   "text": "Exchange control of two target creatures you don't control.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Visions of Duplicity",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op2": "ctl:op:Hill Giant:op2",
+      "ctl:op2:Serra Angel:op": "ctl:op2:Serra Angel:op",
+      "ctl:me:Llanowar Elves:me": "ctl:me:Llanowar Elves:me"
+     }
+    }
+   ],
+   "tag": "p25b4",
+   "seats": 3
+  },
+  {
+   "card": "Djinn of Infinite Deceits",
+   "variation": "two target nonlegendary creatures",
+   "text": "{T}: Exchange control of two target nonlegendary creatures.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Djinn of Infinite Deceits"
+    },
+    {
+     "activate": "me:Djinn of Infinite Deceits",
+     "aims": [
+      "me:Llanowar Elves",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:me:Llanowar Elves:op": "ctl:me:Llanowar Elves:op",
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Reins of Power",
+   "variation": "swap_all: you and that opponent (the target) each take the other's creatures until end of turn; a third player's stay (three seats)",
+   "text": "Untap all creatures you control and all creatures target opponent controls. You and that opponent each gain control of all creatures the other controls until end of turn. Those creatures gain haste until end of turn.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Reins of Power",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "ctl:me:Llanowar Elves:op": "ctl:me:Llanowar Elves:op",
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:me:Llanowar Elves:me": "ctl:me:Llanowar Elves:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b4",
+   "seats": 3
+  },
+  {
+   "card": "Frenzied Fugue",
+   "variation": "it: gain control of enchanted permanent until end of turn, untap it",
+   "text": "When this Aura enters and at the beginning of your upkeep, gain control of enchanted permanent until end of turn. Untap that permanent. It gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Serra Angel",
+     "tapped": true
+    },
+    {
+     "put": "me:Frenzied Fugue",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Frenzied Fugue"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "tapped:op:Serra Angel:0": "tapped:op:Serra Angel:0",
+      "sick:op:Serra Angel:0": "sick:op:Serra Angel:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b4"
+  },
+  {
+   "card": "Wrong Turn",
+   "variation": "give: target opponent gains control of target creature (another opponent's, three seats)",
+   "text": "Target opponent gains control of target creature.",
+   "steps": [
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Wrong Turn",
+     "aims": [
+      "op2:Serra Angel"
+     ],
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "ctl:op2:Serra Angel:op": "ctl:op2:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b4",
+   "seats": 3
+  },
+  {
+   "card": "Karrthus, Tyrant of Jund",
+   "variation": "all: gain control of all Dragons (a subtype), each opponent's (three seats)",
+   "text": "When Karrthus enters, gain control of all Dragons, then untap all Dragons.",
+   "steps": [
+    {
+     "put": "op:Shivan Dragon",
+     "tapped": true
+    },
+    {
+     "put": "op2:Shivan Dragon"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Karrthus, Tyrant of Jund"
+    },
+    {
+     "fire": "me:Karrthus, Tyrant of Jund"
+    },
+    {
+     "expect": {
+      "ctl:op:Shivan Dragon:me": "ctl:op:Shivan Dragon:me",
+      "ctl:op2:Shivan Dragon:me": "ctl:op2:Shivan Dragon:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "tapped:op:Shivan Dragon:0": "tapped:op:Shivan Dragon:0"
+     }
+    }
+   ],
+   "tag": "p25b4",
+   "seats": 3
   }
  ]
 }

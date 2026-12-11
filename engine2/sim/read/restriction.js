@@ -65,6 +65,12 @@ const LOCKS = [
   // every player). Table#attackCapWhy (the person) / Table#capAttackers (the AI).
   [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can attack (you )?each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: !!m[2], all: !m[2] })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
+  // P54h: "<creatures> can't attack you [or planeswalkers you control]." (Blazing Archon, Sandwurm Convergence, Reverence, Form of
+  // the Dragon, Teferi's Moat, Elephant Grass's black line, Combat Calligrapher, Eriette; Queen Mother Ramonda "as long as you're
+  // the monarch"): binds the other players' creatures that fit `spec` (attackerSpec), against the card's controller (pw: and
+  // the planeswalkers they control). Game#lockAttackWhy (mayAttackAt / cantAttackWhy, the driver's refusal). A subject the
+  // spec cannot read gives no lock (locksIn drops null), so the card stays unread (words_only.js D2).
+  [/(?:^|\n|\. )(as long as you'?re the monarch, )?([a-z0-9 ,']+?) can'?t attack you( or planeswalkers you control)?( or block creatures you control)?\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[2]); return spec ? { kind: 'no_attack_you', spec, pw: !!m[3], monarch: !!m[1] || undefined, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -108,10 +114,24 @@ const LOCKS = [
   [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
 ];
+/** P54h: the creatures a "can't attack you" lock binds, in words: a spec (fitsSpec), or null (unread). */
+function attackerSpec(w) {
+  w = lc(w).trim(); let m;
+  if (w === 'creatures') return { any: [{ anyCreature: true }] };
+  if ((m = /^creatures without (flying|reach|horsemanship|defender|haste)$/.exec(w))) return { any: [{ noKw: m[1] }] };
+  if ((m = /^creatures of the chosen colou?r without (flying)$/.exec(w))) return { any: [{ all: [{ chosenColour: true }, { noKw: m[1] }] }] };
+  if (/^each creature that'?s enchanted by an aura you control$/.test(w)) return { any: [{ enchMine: true }] };
+  if (/^[a-z-]+$/.test(w) && w !== 'it' && w !== 'they' && subOf(w) && !/^creatures?$/.test(w)) return { any: [{ sub: subOf(w) }] };
+  if (!/^creatures\b|^(white|blue|black|red|green|legendary|artifact|enchantment|non-[a-z]+) creatures\b/.test(w)) return null;
+  return specOf(w);
+}
 function permTypes(w) { return (lc(w).match(/artifact|creature|enchantment|planeswalker|land/g) || []); }
 function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t.replace(/-/g, '')]; }   // 'noncreature', 'nonphyrexian', 'creature'
 /** The table-wide rules in some printed words: [{ kind, all, … }]. */
-function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); if (m) out.push(fn(m, t)); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
+function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); const l = m && fn(m, t); if (l) out.push(l); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
+// A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
+// "… or block creatures you control" stays unread).
+function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
 function lockKinds(text) { return locksIn(text).map(l => l.kind); }
 
 // ── pseudo-keywords (rules.restrictionKeywords) ──────────────────────────────────────────────────────────────────────
@@ -280,7 +300,7 @@ function staticOf(e, a) {
     return null;
   }
   if (kwsFor(e, a)) return { kind: 'kw_restriction' };                 // Game#continuous
-  if (locksIn(a && a.text).length) return { kind: 'read_elsewhere' };
+  if (locksCover(a, k)) return { kind: 'read_elsewhere' };
   // The Vows: "Enchanted creature … can't attack you or planeswalkers you control" — Game#mayAttackAt.
   if ((k === 'cant_attack' || k === 'cant_attack_or_block') && /enchanted creature [^.]*can'?t attack you(?: or planeswalkers you control)?\./.test(at + '.') && !/can'?t block/.test(t)) return { kind: 'read_elsewhere' };
   switch (k) {
@@ -484,7 +504,7 @@ function read(e, a, def, where) {
 function readByPrinted(e, a, def) {
   const r = def && rdr(def), at = lc(a && a.text), t = lc(e.text) + ' ' + at;
   if (r) {
-    if (r.locks.length && locksIn(a && a.text).length) return true;
+    if (r.locks.length && locksCover(a, e.restriction_kind)) return true;
     if (r.cantBlockSelf && /can'?t block\b/.test(t)) return true;
     if (r.mayNotUntap && /may choose not to untap\b[^.]* during your untap step/.test(t)) return true;
     if (r.unblockableSelf && /can'?t be blocked/.test(t)) return true;
@@ -619,7 +639,7 @@ function printed(def) {
   return {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
-    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => !/^as long as\b/i.test(x.trim())).join('\n')),
+    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()))).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
@@ -1054,11 +1074,15 @@ function tgtCard(r, def) {
   return { form: (x.spells && x.abilities ? 'both' : x.spells ? 'spells' : 'abilities') + (when ? '+cond' : ''), tgt: x };
 }
 /** Does a creature fit a spec (blocker or attacker; `vs` the restricted creature, for powerVs)? Fields only. */
-function fitsSpec(spec, g, o, vg, vs) {
+function fitsSpec(spec, g, o, vg, vs, by) {
   const F = require('../filter');
   const q1 = q => {
     if (q.all) return q.all.every(q1);
     const ch = g.chars(o);
+    if (q.anyCreature) return g.isCreature(o);                                                    // P54h (by: { src, s } the lock's card and seat)
+    if (q.noKw) return !ch.keywords.has(q.noKw);
+    if (q.chosenColour) return !!(by && by.src && by.src.chosenColor) && (o.def.colors || []).includes(by.src.chosenColor);
+    if (q.enchMine) return !!(by && by.s) && by.s.bf.some(x => x.attachedTo === o && x.def.isAura);
     if (q.kw) return ch.keywords.has(q.kw);
     if (q.colour) return (o.def.colors || []).includes(q.colour);
     if (q.type) return g.isCreature(o) && (o.def.types.has(q.type));
@@ -1181,4 +1205,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
