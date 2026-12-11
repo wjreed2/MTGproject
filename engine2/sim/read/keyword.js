@@ -2246,7 +2246,10 @@ for (const k of ['miracle', 'assist', 'retrace', 'replicate', 'boast', 'umbra ar
 module.exports.fuseOwnRecord = a => /^(fuse\s*(?:[—–-]\s*)?)?\(?(?:you may )?cast one or both halves of this card from your hand\.?\)?$/i.test(String((a && a.text) || '').trim()) || /^fuse$/i.test(String((a && a.text) || '').trim());
 /** K6: the data's own spelled-out eternalize ability ("Eternalize {2}{G}{G}" filed as a graveyard ability) of a card whose
  * eternalize keyword is read: dropped (cards.js castOptions); Game#graveyardKeywordOptions runs the keyword from rdKw. */
-module.exports.eternalizeOwnRecord = (def, a) => !!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize');
+module.exports.eternalizeOwnRecord = (def, a) => (!!a && /^\s*eternalize\b/i.test(String(a.text || '')) && !!kw(def, 'eternalize'))
+  // T3: the data's own spelled-out encore ("Encore {12} ({12}, Exile this card from your graveyard: …)", Phyrexian Triniform):
+  // Game#graveyardKeywordOptions runs the keyword from its read cost (k2Cost)
+  || (!!a && a.kind === 'activated' && /^\s*encore\b/i.test(String(a.text || '')) && !!(def && def.keywords && def.keywords.has && def.keywords.has('encore')) && !!module.exports.k2Cost(def, 'encore'));
 /** K6: the data's own copy of a read replicate ("Replicate—Pay {E}{E}{E}." filed as a cast trigger or an alternative cost):
  * Game#cast copies the spell from rdKw (cards.js castOptions drops the copy). */
 module.exports.replicateOwnRecord = (def, a) => !!a && /^\s*replicate\b/i.test(String(a.text || '')) && !!kw(def, 'replicate');
