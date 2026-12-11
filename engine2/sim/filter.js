@@ -499,6 +499,8 @@ function controlClause(g, clause, src) {
     else if ((m = / with different powers$/.exec(t))) { distinct = 'power'; t = t.slice(0, m.index); }   // P53 coven: creatures whose powers differ
     if ((m = / with (power|toughness) (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2], stat: m[1] }; t = t.slice(0, m.index); }
     if (t === 'your commander') { if (!cmp(controlsCommander(g) ? 1 : 0, { op, n })) return false; continue; }   // P33b (T'Chaka)
+    let ctr = false;
+    if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
     const alts = t.split(/\s+or\s+(?:an? )?|,\s*(?:or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
@@ -517,6 +519,7 @@ function controlClause(g, clause, src) {
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
+        else if (w === 'enchanted' || w === 'equipped') { const aura = w === 'enchanted'; preds.push(o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (aura ? x.def.isAura : x.def.isEquipment)))); }   // P33g (Concord with the Kami)
         else if (/^\d+\/\d+$/.test(w)) { const [pp, tt] = w.split('/').map(Number); preds.push(o => g.isCreature(o) && g.chars(o).power === pp && g.chars(o).toughness === tt); }   // P44d: Lovestruck Beast "a 1/1 creature"
         else if (CARD_TYPES.has(sing)) preds.push(sing === 'permanent' ? () => true : sing === 'token' ? o => !!o.isToken : sing === 'creature' ? o => g.isCreature(o) : o => o.def.types.has(sing));
         else if (subWord(g, w)) { const sw = subWord(g, w); preds.push(o => o.def.subLc.includes(sw) || o.def.subLc.some(x => x.split(' ').includes(sw))); }   // (P9c) "urza's tower" held as one: Urza's and Tower
@@ -530,6 +533,7 @@ function controlClause(g, clause, src) {
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
+    if (ctr) objs = objs.filter(o => Object.values(o.counters || {}).some(v => v > 0));
     const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
   }
@@ -1060,6 +1064,39 @@ function evalRd(g, rd, ctx, src) {
       const o = os[0], v = rd.stat === 'power' ? (o.home || g).chars(o).power : o.def.mv;
       return v <= new Set(sp.spentAs.filter(c => 'WUBRG'.includes(c))).size;
     }
+    // ---- P33g (read/branch.js)
+    case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
+      if (!all.length) return false;
+      const top = Math.max(...all.map(([h, o]) => h.chars(o).power));
+      return all.some(([h, o]) => h === g && h.chars(o).power === top);
+    }
+    case 'sub_attacking': return (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.attacking && h.isCreature(o) && hasSub(h, o, rd.sub)));
+    case 'ctl_kw': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && g.hasKw(o, rd.kw));
+    case 'lk_blocking': {   // the object as it last existed on the battlefield (603.10a: a dies trigger's creature)
+      const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
+      const b = o.zone === 'battlefield' ? !!o.blocking : !!(o.lki && o.lki.blocking);
+      return rd.neg ? !b : b;
+    }
+    case 'nth_spell': {   // the object was cast this turn as your Nth spell (castLog, in order)
+      const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
+      if (!o.wasCast) return false;
+      const h = o.home || g, i = (h.you.castLog || []).findIndex(e => e.def === o.def);
+      return i >= 0 && i + 1 === rd.n;
+    }
+    case 'shares_ctype': {   // kinship: the card it is about shares a creature type with this creature (changeling: every type)
+      const o = itOf(g, ctx, src); if (!o || !src || o === src) return o ? false : undefined;
+      const ct = (x, sub) => !!(x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) && (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : sub);
+      const a = ct(o, (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' ? subsOf(src.home || g, src) : (src.def.subLc || []).slice());
+      if (!a || !b) return false;
+      if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
+      return a.some(x => b.includes(x));
+    }
+    case 'act_times': {   // this activated ability's activations this turn (Game#activate counts obj.used 'n<idx>:<turnKey>')
+      if (!src || !ctx || !ctx.activated) return undefined;
+      const rec = (src.def.activated || []).find(r => r && r.a && (r.a.text || '') === (ctx.abilityText || '')); if (!rec) return undefined;
+      return ((src.used || {})['n' + rec.idx + ':' + (src.home || g).turnKey] || 0) >= rd.n;
+    }
     case 'die_result': { const r = ctx && ctx.dieResult; return r == null ? undefined : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
@@ -1199,6 +1236,18 @@ function evalRd(g, rd, ctx, src) {
         case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
         case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
         case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
+        // ---- P33g
+        case 'was_blocked': case 'fought': {   // Game#dispatchBlocks (blockedKey on the attacker, blockingKey on the blocker); o.attackedKey
+          const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return rd.who === 'it' ? false : undefined;
+          const h = o.home || g, k = h.table ? h.table.turnId() : h.turnKey;
+          return rd.what === 'was_blocked' ? o.blockedKey === k : (o.attackedKey === h.turnKey || o.blockingKey === k);
+        }
+        case 'colour_spell': {   // the spells you cast this turn of that colour, less the spell this is about when it is one of them
+          const L = (g.you.castLog || []).filter(e => e.def && (e.def.colors || []).includes(rd.colour)).length;
+          const self = src && src.wasCast && (src.def.colors || []).includes(rd.colour) && (g.you.castLog || []).some(e => e.def === src.def) ? 1 : 0;
+          return L - (rd.other ? self : 0) >= 1;
+        }
+        case 'exiled': { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return (T.exiledKey === k ? T.exiledN || 0 : 0) >= rd.n; }
       }
       return undefined;
     }

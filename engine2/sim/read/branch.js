@@ -56,6 +56,9 @@ const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
   [/^(?:you may|may )|^may$/, () => ({ k: 'may' })],
+  // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
+  // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
+  [/^if you control the creature with the greatest power or tied for the greatest power$/, () => ({ k: 'greatest_power' })],
   // P41: "If it doesn't have suspend, it gains suspend" — the card this ability just exiled (Game#hasSuspend)
   [/^if (?:it|that card) doesn'?t have suspend$/, () => ({ k: 'no_suspend' })],
   // P19 (was E5): "if this card is in your graveyard [with three or more creature cards above it]" — the ability's own card,
@@ -213,7 +216,12 @@ const READ = [
   [/^(?:activate only )?if an? ([a-z]+(?:, [a-z]+)*,? or [a-z]+) entered the battlefield under your control this turn$/, (m, t, raw) => entered(1, m[1], raw)],
   [/^(?:activate only )?if an? non-?([a-z]+) creature died under your control this turn$/, m => ({ k: 'turn', what: 'died_yours_non', sub: m[1] })],
   [/^(?:activate only )?if (?:a card|(\w+) or more cards) left your graveyard this turn$/, m => (m[1] && num(m[1]) == null ? null : { k: 'turn', what: 'left_gy', n: m[1] ? num(m[1]) : 1 })],
-  [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],
+  [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],  // P33g: "if a creature you control has first strike" (Odric, Lunarch Marshal; Concerted Effort; WORDS 108 holds it); protection / landwalk name
+  // a family and stay unread. Odric's "The same is true for flying" is NOT read here: the same words on Animus of Predation,
+  // Cairn Wanderer and Soulflayer mean another condition (the cards exiled with it / in graveyards), so the words alone can't say
+  [/^if a creature you control has (flying|fear|first strike|double strike|trample|vigilance|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|skulk|shroud)$/, m => ({ k: 'ctl_kw', kw: m[1] })],
+  // P33g: "If a Rat is attacking" (Charging Hooligan): an attacking creature of that subtype, any player's (WORDS 108 holds it)
+  [/^if an? ([a-z]+) is attacking$/, (m, t, raw) => (nameWord(m[1], raw) ? { k: 'sub_attacking', sub: m[1] } : null)],
 ];
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
 // reads today keeps its reading. (1) New patterns over state the game already tracks.
@@ -225,6 +233,22 @@ function wayOf(subj, verb) {
   return { k: 'way', v, kind, card: /\bcards?$/.test(subj) };
 }
 const READ_TAIL = [
+  // P33g: blocks and attacks this turn (Game#dispatchBlocks blockedKey / blockingKey; o.attackedKey): "if it was blocked this
+  // turn" (Fyndhorn Druid), "if this creature attacked or blocked this turn" (Inferno Hellion); "if it wasn't blocking" (Guildsworn
+  // Prowler: as it last existed, 603.10a)
+  [/^if (it|this creature) was blocked this turn$/, m => ({ k: 'turn', what: 'was_blocked', who: m[1] === 'it' ? 'it' : 'self' })],
+  [/^if this creature attacked or blocked this turn$/, () => ({ k: 'turn', what: 'fought', who: 'self' })],
+  [/^if it (was|wasn'?t) blocking$/, m => ({ k: 'lk_blocking', neg: m[1] !== 'was' })],
+  // P33g: the spells you cast this turn (castLog): "if you've cast another blue spell this turn" (Dream Thief), "if it was the
+  // second spell you cast this turn" (Codespell Cleric)
+  [/^if you'?ve cast another (white|blue|black|red|green) spell this turn$/, m => ({ k: 'turn', what: 'colour_spell', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], other: true })],
+  [/^if it was the (first|second|third|fourth|fifth) spell you cast this turn$/, m => ({ k: 'nth_spell', n: { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]] })],
+  // P33g kinship: "If it shares a creature type with this creature" (Ink Dissolver, Leaf-Crowned Elder: the card looked at)
+  [/^if it shares a creature type with this creature$/, () => ({ k: 'shares_ctype' })],
+  // P33g: "If this ability has been activated four or more times this turn" (Dragon Whelp; Game#activate obj.used n<idx>)
+  [/^if this ability has been activated (\w+) or more times this turn$/, m => (num(m[1]) == null ? null : { k: 'act_times', n: num(m[1]) })],
+  // P33g new turn memory: "if one or more cards were put into exile this turn" (Ennis, Debate Moderator; Game#move exiledN, any player's)
+  [/^if (\w+) or more cards were put into exile this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'exiled', n: num(m[1]) })],
   // P53b corrupted: "if an opponent has three or more poison counters", "as long as …", "unless …" (Ravenous Necrotitan)
   [/^(if|as long as|unless) an opponent has (\w+) or more poison counters$/, m => (num(m[2]) == null ? null : { k: 'opp_poison', n: num(m[2]), neg: m[1] === 'unless' })],
   // "if X is 1" (Multiple Choice), "if X is 4 or greater" (Vision Quest), "If X is 10 or more, instead" (Finale of Revelation)
