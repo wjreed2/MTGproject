@@ -1587,7 +1587,7 @@ function drawOp(g, e, ctx) {
     if (had) ctx.drawnCards = g.you.hand.filter(o => !had.has(o));   // "then discard one of them" (read/discard.js fromDrawn)
     if (k > 0 || n > 0) { drew += k || n; ctx.drewWho.push(h); drewBy.set(s, k || n); }
   }
-  ctx.amount = drew;
+  ctx.amount = drew; ctx.drawnWay = drew;   // T6: 'for each card drawn this way' (filter.js quantity)
   if (rd.shortfall) {                                                 // Truce: life for each card fewer than k drawn this way
     for (const [s, d] of drewBy) { const h = seatGame(g, s) || g, gain = rd.shortfall.life * Math.max(0, rd.shortfall.k - d); if (gain > 0 && !h.eliminated) { h.gainLife(gain); g.note(`    ${h.name} gains ${gain} life`); } }
     if (COV.COV.on) for (const x of rd.covers || []) COV.paid(x, g);
@@ -6380,9 +6380,10 @@ function exileBy(g, e, ctx, rd) {
       for (const h of hs) {
         const cands = h.you.hand.filter(o => F.matches(h, ff, o, ctx.src) && (!rd.nonland || !o.def.isLand));
         if (!cands.length) continue;
-        const n = rd.anyNumber ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
+        const n = rd.anyNumber || rd.all ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
-        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
+        if (rd.all) picks = cands.slice();   // T6: "exile all cards from that player's hand" (read/exile.js rd.all)
+        else if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
         else if (rd.chooser === 'you' && h !== g) picks = g.pilot.chooseCards(g, cands, n, 'exile', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to exile`) || [];
         else picks = h.pilot.chooseExileFromHand ? h.pilot.chooseExileFromHand(h, cands, n, ctx.src) : cands.slice(0, n);
         for (const c of picks.slice(0, n)) {
@@ -6392,6 +6393,7 @@ function exileBy(g, e, ctx, rd) {
         }
         if (rd.imprint && picks[0] && picks[0].zone === 'exile' && ctx.src) { ctx.src.imprinted = picks[0]; g.dirty(); }
       }
+      ctx.amount = ctx.last.length;   // T6: "then they draw that many cards" (Elder Brain, Hex Magic): the cards exiled
       return ctx.last.length > 0;
     }
     case 'edict': {
@@ -7983,7 +7985,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
   let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
   // P35d: "each opponent loses life equal to the life they lost this turn": that seat's own count
-  if (n == null && !ctx.tpNow && s && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && r0.count === 'turn' && r0.whose === 'player') n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
+  if (n == null && !ctx.tpNow && s && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
   return n;

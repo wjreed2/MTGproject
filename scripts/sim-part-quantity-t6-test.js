@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T6 (words:quantity, top-5000 blockers): amounts the lock's D9 check (scripts/playtest-card-lock.js qtyGaps) found
+// unread on most-played cards, now read, each asserted on real cards:
+//   its counters / this creature's counters (122.8): every kind the creature had, last known (read/put_counter.js those_counters)
+// Table scripts/fixtures/parts/quantity-t6.json (cards t6-cards.json), runner scripts/sim-part-p26-run.js. After the table:
+// the lock gives none of the table's cards words:quantity.
+const { runTable } = require('./sim-part-p26-run');
+const table = require('./fixtures/parts/quantity-t6.json');
+const cards = require('./fixtures/parts/t6-cards.json').cards;
+const extra = {
+  // attackers declared (Game#attackPlan: attacker -> the defending player's record), no combat damage
+  attackAt: (c, st) => { const g = c.G('me'); g.attackPlan = new Map(); for (const [k, seat] of Object.entries(st.plan)) { const { o } = c.bfRef(k); o.attacking = true; o.tapped = true; g.attackPlan.set(o, g.opps.find(p => p.game === c.G(seat))); } },
+  level: (c, st) => { const { o } = c.bfRef(st.card); o.level = st.level; },
+  emptyHands: (c, st) => { for (const s of st.seats) { const g = c.G(s); for (const o of g.you.hand.slice()) g.move(o, 'library'); } },
+  horror: (c, st) => { const f = c.G('me').bf.find(o => o.isToken && /Horror/.test(o.def.name)); const ch = f && c.G('me').chars(f); const v = ch ? ch.power + '/' + ch.toughness : 'no Horror'; return { ok: v === st.want, det: v }; },
+  // activate a mana ability with no mana cost and count the mana it added
+  actPool: (c, st) => { const { g, o } = c.bfRef(st.card); const rec = o.def.activated[st.k || 0]; const before = g.you.pool.length; const info = g.activatable(o, rec); if (!info) throw new Error('not activatable');
+    g.activate(o, rec, info); c.settle(); const got = g.you.pool.length - before; if (got !== st.want) throw new Error('added ' + got + ' mana, want ' + st.want + ' (' + g.you.pool.join(',') + ')'); console.log('  ✓ ' + st.card + ' added ' + got + ' mana'); },
+  cost: (c, st) => { const g = c.G(st.cost.card.split(':')[0]); const o = c.put(st.cost.card, 'hand'); const k = g.spellCost(o, 'hand'); return { ok: !!k && k.generic === st.cost.generic, det: k && k.generic }; },
+  fractal: c => { const f = c.G('me').bf.find(o => o.isToken && /Fractal/.test(o.def.name)); const ch = f && c.G('me').chars(f); return { ok: !!ch && ch.power === 2 && ch.toughness === 2, det: ch ? ch.power + '/' + ch.toughness : 'no Fractal' }; },
+};
+let failed = runTable(table, extra);
+let p = 0, f = 0;
+const ck = (label, ok, det) => { if (ok) { p++; console.log('  ✓ ' + label); } else { f++; console.log('  ✗ ' + label + (det !== undefined ? ' — ' + JSON.stringify(det) : '')); } };
+console.log('\nthe lock (no words:quantity on the table cards)');
+{ const sim = require('../engine2/sim'), L = require('./playtest-card-lock.js');
+  for (const name of [...new Set(table.rows.map(r => r.card))]) {
+    const row = cards.find(c => c.name === name);
+    const deck = sim.loadDeck({ name: 't', commander: name, cards: [Object.assign({}, row, { qty: 1 })] });
+    const def = (deck.unique || []).find(d => d.name === name);
+    const gaps = def ? L.useGaps(def).filter(x => x.part === 'words:quantity') : ['no def'];
+    ck(name + ': no words:quantity gap', !gaps.length, gaps);
+  } }
+console.log(`\n${p} lock checks passed, ${f} failed`);
+process.exit(failed || f ? 1 : 0);

@@ -268,7 +268,10 @@ function read(e, a, def, where, ptext, prev) {
   // ── "put its counters / those counters on …" (122.8 / 122.9): each kind the permanent had, that many ──
   { const w = [formula, ofText, t].join(' | ');
     const m = /(?:^|\| )(?:put )?(?:(its|those|this creature's|that creature's|([a-z0-9 ,'-]+)'s) (?:([+-]\d\/[+-]\d) )?counters|counters that were on it)(?: on (.+))?(?: \||$)/.exec(w);
-    if (m && !/\bsame number\b/.test(w) && !e.counter_kind) {
+    // T6: the amount itself is "its counters" / "this creature's counters" (no kind named): the data's counter_kind
+    // ('+1/+1') is its guess, the words are every kind (122.8: Essence Channeler, Hei Bai, Ambitious Augmenter)
+    const allKinds = /^(?:its|this creature's|that creature's) counters$/.test(formula);
+    if (m && !/\bsame number\b/.test(w) && (!e.counter_kind || allKinds)) {
       rd.form = 'those_counters'; rd.onlyKind = m[3] || null;
       rd.from = m[1] === "this creature's" || (m[2] && isSelf(m[2])) ? 'self' : 'evt';
       const on = /\bon (.+?)(?:\.|$)/.exec(t) || [];

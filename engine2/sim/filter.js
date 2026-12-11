@@ -615,13 +615,14 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent
   if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?opponents? you attacked this turn$/.test(it.noun || '')) v = (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).filter(p => p.game && p.game.attackedByTurn && p.game.attackedByTurn[g.seat] === g.turnSeq).length;
   else if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
+  else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
   else if (it && it.what === 'carry' && it.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
   else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : null;   // "half X", "twice X": X as paid
@@ -667,6 +668,44 @@ function ownAmount(g, r, ctx) {
     if (r.stat === 'power') return o.lastPower != null ? o.lastPower : o.def.basePower || 0;
     return o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0;
   }
+  // T6: a creature an earlier step or the event took, as it last existed (608.2h): the dies event's creature, the last card the
+  // exile before it exiled (none exiled: 0), the permanent the destroy / exile before it took (else its target)
+  if (r.what === 'stat' && ['died', 'exiledWay', 'thatPerm'].includes(r.of)) {
+    let o = null;
+    if (r.of === 'died') o = ctx && ctx.evt && ctx.evt.obj;
+    else if (r.of === 'exiledWay') { const L = ctx && (ctx.exiledWay || ctx.exiled); if (!L || !L.length) return 0; o = L[L.length - 1]; }
+    else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
+      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+    if (!o || !o.def) return null;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }
+    const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness);
+    return Math.max(0, v || 0);
+  }
+  // T6: '2ˣ': X as paid
+  if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
+  // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)
+  if (r.what === 'count' && (r.count === 'tpCards' || r.count === 'attackingThem')) {
+    const p = ctx && ctx.tpNow; if (!p) return null;
+    if (r.count === 'tpCards') { const h = p.self ? g : p.opp && p.opp.game; if (!h) return null; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
+    const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
+    return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
+  }
+  if (r.what === 'count' && r.count === 'oppsHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length <= r.max).length;
+  // T6: 'the greatest / total power among creatures sacrificed this way' (the sacrifice before it, ctx.sacrificedAll), as they last existed
+  if (r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || '')) {
+    const L = (ctx && (ctx.sacrificedAll || (ctx.sacrificed ? [ctx.sacrificed] : []))) || [];
+    const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower || 0) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0)));
+    return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
+  }
+  // T6: 'the greatest number of <noun> an opponent controls': the most any one living opponent controls
+  if (r.what === 'count' && r.count === 'oppMax') {
+    const hs = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [];
+    let best = 0; for (const h of hs) { const os = phraseObjs(h, r.noun, src); if (!os) return null; best = Math.max(best, os.length); }
+    return best;
+  }
+  // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
+  if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
   if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }

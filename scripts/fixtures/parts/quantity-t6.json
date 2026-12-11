@@ -1,0 +1,1311 @@
+{
+ "part": "words:quantity (T6)",
+ "ops": [
+  "add_mana",
+  "cost_reduction",
+  "create_token",
+  "discard",
+  "draw",
+  "exile",
+  "gain_life",
+  "lose_life",
+  "put_counter"
+ ],
+ "cards": "./fixtures/parts/t6-cards.json",
+ "rows": [
+  {
+   "card": "Essence Channeler",
+   "seats": 3,
+   "variation": "its counters (122.8): every kind it had, last known, onto target creature you control; WHO: not the opponents' creatures",
+   "text": "When this creature dies, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Essence Channeler",
+     "counters": {
+      "+1/+1": 2,
+      "flying": 1
+     }
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "leave": "me:Essence Channeler"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 2,
+       "flying": 1
+      },
+      "op:Llanowar Elves": {
+       "+1/+1": 0
+      },
+      "op2:Craw Wurm": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Essence Channeler",
+   "variation": "its counters: none on it, nothing is put",
+   "text": "When this creature dies, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Essence Channeler"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "leave": "me:Essence Channeler"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Star Pupil",
+   "seats": 3,
+   "variation": "its counters: enters with one, gets two more, all three moved",
+   "text": "This creature enters with a +1/+1 counter on it. When this creature dies, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Star Pupil"
+    },
+    {
+     "addCounters": {
+      "me:Star Pupil": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "leave": "me:Star Pupil"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 3
+      },
+      "op:Llanowar Elves": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dockworker Drone",
+   "variation": "its counters onto target creature you control",
+   "text": "When this creature dies, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Dockworker Drone",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "leave": "me:Dockworker Drone"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hei Bai, Spirit of Balance",
+   "seats": 3,
+   "variation": "its counters on leaving (to the hand): last known counters",
+   "text": "When Hei Bai leaves the battlefield, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Hei Bai, Spirit of Balance",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "leave": "me:Hei Bai, Spirit of Balance",
+     "to": "hand"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 3
+      },
+      "op2:Craw Wurm": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Enduring Bondwarden",
+   "variation": "its counters: backup 1 put on itself plus two, three moved",
+   "text": "When this creature dies, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Enduring Bondwarden",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "leave": "me:Enduring Bondwarden"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Parish-Blade Trainee",
+   "variation": "its counters onto target creature you control",
+   "text": "When this creature dies, put its counters on target creature you control.",
+   "steps": [
+    {
+     "put": "me:Parish-Blade Trainee",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "leave": "me:Parish-Blade Trainee"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ambitious Augmenter",
+   "variation": "this creature's counters onto the token just made (every kind)",
+   "text": "When this creature dies, if it had one or more counters on it, create a 0/0 Fractal token, then put this creature's counters on that token.",
+   "steps": [
+    {
+     "put": "me:Ambitious Augmenter",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "leave": "me:Ambitious Augmenter"
+    },
+    {
+     "expect": {
+      "a 2/2 Fractal": "fractal"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cavern-Hoard Dragon",
+   "variation": "'the greatest number of artifacts an opponent controls': the most of ONE opponent (3), not the sum, not yours",
+   "text": "This spell costs {X} less to cast, where X is the greatest number of artifacts an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "put": "me:Arcane Signet"
+    },
+    {
+     "put": "me:Darksteel Ingot"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "put": "op2:Mind Stone"
+    },
+    {
+     "put": "op2:Arcane Signet"
+    },
+    {
+     "expect": {
+      "costs {4}{R}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Cavern-Hoard Dragon",
+      "generic": 4
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Cavern-Hoard Dragon",
+   "variation": "no opponent artifact: no reduction (yours do not count)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "expect": {
+      "costs {7}{R}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Cavern-Hoard Dragon",
+      "generic": 7
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Cavern-Hoard Dragon",
+   "variation": "one opponent with 1 artifact: {1} less",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "expect": {
+      "costs {6}{R}{R}": "cost"
+     },
+     "cost": {
+      "card": "me:Cavern-Hoard Dragon",
+      "generic": 6
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aura Mutation",
+   "variation": "'that enchantment's mana value': the destroyed Aura (Pacifism, mv 2): two Saprolings for the caster; WHO: none for the other seats",
+   "text": "Destroy target enchantment. Create X 1/1 green Saproling creature tokens, where X is that enchantment's mana value.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Pacifism",
+     "attach": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Aura Mutation",
+     "aim": "op:Pacifism"
+    },
+    {
+     "where": {
+      "op:Pacifism": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Saproling Token": 2,
+      "op:Saproling Token": 0,
+      "op2:Saproling Token": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Aura Mutation",
+   "variation": "mv 1 Aura (Rancor): one Saproling",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Rancor",
+     "attach": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Aura Mutation",
+     "aim": "op:Rancor"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Artifact Mutation",
+   "variation": "'that artifact's mana value': Mind Stone (mv 2) destroyed, two Saprolings; WHO: caster only",
+   "text": "Destroy target artifact. It can't be regenerated. Create X 1/1 green Saproling creature tokens, where X is that artifact's mana value.",
+   "steps": [
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "cast": "me:Artifact Mutation",
+     "aim": "op:Mind Stone"
+    },
+    {
+     "where": {
+      "op:Mind Stone": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Saproling Token": 2,
+      "op:Saproling Token": 0,
+      "op2:Saproling Token": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Artifact Mutation",
+   "variation": "Sol Ring (mv 1): one Saproling",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Artifact Mutation",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Saproling Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Astarion's Thirst",
+   "variation": "'the power of the creature exiled this way': Craw Wurm (6) exiled, six counters on your commander",
+   "text": "Exile target creature. Put X +1/+1 counters on a commander creature you control, where X is the power of the creature exiled this way.",
+   "steps": [
+    {
+     "commander": "me"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Astarion's Thirst",
+     "aims": [
+      "op:Craw Wurm",
+      "me:Grizzly Bears"
+     ]
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "exile"
+     }
+    },
+    {
+     "counters": {
+      "me:Grizzly Bears": {
+       "+1/+1": 6
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Astarion's Thirst",
+   "variation": "pumped creature: its power as it last existed (Lions 2 +2/+0: 4 counters)",
+   "text": "",
+   "steps": [
+    {
+     "commander": "me"
+    },
+    {
+     "put": "op:Savannah Lions"
+    },
+    {
+     "mod": {
+      "op:Savannah Lions": {
+       "p": 2,
+       "t": 0
+      }
+     }
+    },
+    {
+     "cast": "me:Astarion's Thirst",
+     "aims": [
+      "op:Savannah Lions",
+      "me:Grizzly Bears"
+     ]
+    },
+    {
+     "counters": {
+      "me:Grizzly Bears": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Death's Presence",
+   "variation": "'the power of the creature that died': Craw Wurm dies, six counters on target creature you control; WHO: not on the opponents'",
+   "text": "Whenever a creature you control dies, put X +1/+1 counters on target creature you control, where X is the power of the creature that died.",
+   "steps": [
+    {
+     "put": "me:Death's Presence"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "leave": "me:Craw Wurm"
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 6
+      },
+      "op:Llanowar Elves": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Death's Presence",
+   "variation": "last known power: Lions (2) pumped +3/+0 dies, Elves get 5",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Death's Presence"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "mod": {
+      "me:Savannah Lions": {
+       "p": 3,
+       "t": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Savannah Lions"
+    },
+    {
+     "counters": {
+      "me:Llanowar Elves": {
+       "+1/+1": 5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Death's Presence",
+   "variation": "an opponent's creature dies: no trigger, no counters",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Death's Presence"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "leave": "op:Craw Wurm"
+    },
+    {
+     "counters": {
+      "me:Llanowar Elves": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nissa, Ascended Animist",
+   "variation": "'<name>'s loyalty': the loyalty after the +1 is paid (7 + 1): an 8/8 Horror for its controller; WHO: none for the others",
+   "text": "+1: Create an X/X green Phyrexian Horror creature token, where X is Nissa's loyalty.",
+   "steps": [
+    {
+     "put": "me:Nissa, Ascended Animist"
+    },
+    {
+     "activate": "me:Nissa, Ascended Animist",
+     "loyalty": 0
+    },
+    {
+     "expect": {
+      "an 8/8 Horror": "horror"
+     },
+     "want": "8/8"
+    },
+    {
+     "count": {
+      "op:Horror Token": 0,
+      "op2:Horror Token": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Nissa, Ascended Animist",
+   "variation": "more loyalty (3 added): 11/11",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Nissa, Ascended Animist"
+    },
+    {
+     "addCounters": {
+      "me:Nissa, Ascended Animist": {
+       "loyalty": 3
+      }
+     }
+    },
+    {
+     "activate": "me:Nissa, Ascended Animist",
+     "loyalty": 0
+    },
+    {
+     "expect": {
+      "an 11/11 Horror": "horror"
+     },
+     "want": "11/11"
+    }
+   ]
+  },
+  {
+   "card": "Struggle for Project Purity",
+   "variation": "'for each card drawn this way': two opponents draw one each, you draw two; WHO: each opponent drew one",
+   "text": "Brotherhood — At the beginning of your upkeep, each opponent draws a card. You draw a card for each card drawn this way.",
+   "steps": [
+    {
+     "put": "me:Struggle for Project Purity"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Struggle for Project Purity",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+1",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Struggle for Project Purity",
+   "variation": "one opponent: you draw one",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Struggle for Project Purity"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "fire": "me:Struggle for Project Purity",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Excavation",
+   "variation": "'a card for each card drawn this way': draw 3 (cards in hand), then discard 3",
+   "text": "Draw cards equal to the number of cards in your hand, then discard a card for each card drawn this way.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions",
+       "Llanowar Elves",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Ancient Excavation"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Excavation",
+   "variation": "one card in hand: draw 1, discard 1",
+   "text": "",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Ancient Excavation"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kefka, Court Mage // Kefka, Ruler of Ruin",
+   "variation": "'a card for each card type among cards discarded this way': creature, artifact, land discarded by three players: you draw 3",
+   "text": "Whenever Kefka enters or attacks, each player discards a card. Then you draw a card for each card type among cards discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions"
+      ],
+      "op": [
+       "Sol Ring"
+      ],
+      "op2": [
+       "Island"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Kefka, Court Mage // Kefka, Ruler of Ruin"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": 0,
+      "op2:hand": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Kefka, Court Mage // Kefka, Ruler of Ruin",
+   "variation": "two creatures discarded: one type, you draw 1",
+   "text": "",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions"
+      ],
+      "op": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Kefka, Court Mage // Kefka, Ruler of Ruin"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shadowgrange Archfiend",
+   "variation": "'the greatest power among creatures sacrificed this way': op sacrifices Craw Wurm (6), op2 Hill Giant (3): you gain 6; WHO: each opponent sacrificed its own biggest",
+   "text": "When this creature enters, each opponent sacrifices a creature with the greatest power among creatures they control. You gain life equal to the greatest power among creatures sacrificed this way.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Savannah Lions"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "put": "me:Shadowgrange Archfiend"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard",
+      "op:Savannah Lions": "battlefield",
+      "op2:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+6",
+      "op:life": "+0",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Shadowgrange Archfiend",
+   "variation": "last known power: a pumped Lions (2 +3) sacrificed: 5",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Savannah Lions"
+    },
+    {
+     "mod": {
+      "op:Savannah Lions": {
+       "p": 3,
+       "t": 0
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Shadowgrange Archfiend"
+    },
+    {
+     "count": {
+      "me:life": "+5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shadowgrange Archfiend",
+   "variation": "no opponent creature: nothing sacrificed, no life",
+   "text": "",
+   "steps": [
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Shadowgrange Archfiend"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mathemagics",
+   "variation": "'2ˣ': X = 2, target player draws 4; WHO: the targeted opponent, not you",
+   "text": "Target player draws 2ˣ cards.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Mathemagics",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+4",
+      "me:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Mathemagics",
+   "variation": "X = 3: eight cards for yourself",
+   "text": "",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Mathemagics",
+     "x": 3,
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:hand": "+8"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mathemagics",
+   "variation": "X = 0: 2⁰ = 1 card",
+   "text": "",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Mathemagics",
+     "x": 0,
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "One Ring to Rule Them All",
+   "variation": "'for each creature card in that player's graveyard': each opponent by its own graveyard (op 2 creatures: -2; op2 one creature and a land: -1); WHO: you lose nothing",
+   "text": "III — Each opponent loses 1 life for each creature card in that player's graveyard.",
+   "steps": [
+    {
+     "put": "me:One Ring to Rule Them All"
+    },
+    {
+     "graveyard": [
+      "op:Savannah Lions",
+      "op:Craw Wurm",
+      "op2:Hill Giant",
+      "op2:Island",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "addCounters": {
+      "me:One Ring to Rule Them All": {
+       "lore": 2
+      }
+     }
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-1",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "One Ring to Rule Them All",
+   "variation": "an empty graveyard: no life lost",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:One Ring to Rule Them All"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "addCounters": {
+      "me:One Ring to Rule Them All": {
+       "lore": 2
+      }
+     }
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Within Range",
+   "variation": "'the number of creatures attacking them': two attack op, one attacks op2: op loses 2, op2 loses 1; WHO: per opponent",
+   "text": "Whenever you attack, each opponent loses life equal to the number of creatures attacking them.",
+   "steps": [
+    {
+     "put": "me:Within Range"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "run": "attackAt",
+     "plan": {
+      "me:Savannah Lions": "op",
+      "me:Hill Giant": "op",
+      "me:Craw Wurm": "op2"
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Within Range",
+     "k": 1
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-1",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Within Range",
+   "variation": "all three attack op2: op loses nothing",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Within Range"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "run": "attackAt",
+     "plan": {
+      "me:Savannah Lions": "op2",
+      "me:Hill Giant": "op2",
+      "me:Craw Wurm": "op2"
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Within Range",
+     "k": 1
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "op2:life": "-3"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Bandit's Talent",
+   "variation": "'for each opponent who has one or fewer cards in hand' (level 3): op has 1 card, op2 has 3: you draw 1 more",
+   "text": "At the beginning of your draw step, draw an additional card for each opponent who has one or fewer cards in hand.",
+   "steps": [
+    {
+     "put": "me:Bandit's Talent"
+    },
+    {
+     "run": "level",
+     "card": "me:Bandit's Talent",
+     "level": 3
+    },
+    {
+     "handCards": {
+      "op": [
+       "Island"
+      ],
+      "op2": [
+       "Island",
+       "Hill Giant",
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Bandit's Talent",
+     "k": 2
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Bandit's Talent",
+   "variation": "both opponents with empty hands: two",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Bandit's Talent"
+    },
+    {
+     "run": "level",
+     "card": "me:Bandit's Talent",
+     "level": 3
+    },
+    {
+     "run": "emptyHands",
+     "seats": [
+      "op",
+      "op2"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Bandit's Talent",
+     "k": 2
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Elder Brain",
+   "variation": "'that many' filed as a count: op's three cards exiled, op draws three; WHO: that player, not you",
+   "text": "Whenever this creature attacks a player, exile all cards from that player's hand, then they draw that many cards.",
+   "steps": [
+    {
+     "put": "me:Elder Brain"
+    },
+    {
+     "run": "emptyHands",
+     "seats": [
+      "op"
+     ]
+    },
+    {
+     "handCards": {
+      "op": [
+       "Island",
+       "Hill Giant",
+       "Savannah Lions"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op:exile"
+     ]
+    },
+    {
+     "fire": "me:Elder Brain",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:exile": "+3",
+      "op:hand": "+0",
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Elder Brain",
+   "variation": "an empty hand: nothing exiled, nothing drawn",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Elder Brain"
+    },
+    {
+     "run": "emptyHands",
+     "seats": [
+      "op"
+     ]
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "fire": "me:Elder Brain",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": 0
+     }
+    }
+   ]
+  }
+ ]
+}

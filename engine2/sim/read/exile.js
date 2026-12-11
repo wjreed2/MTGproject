@@ -19,7 +19,8 @@
 //                          graveyard (or all cards of the filter)
 //            'hand'        cards from a hand: `whose` 'you' | 'target' | 'that' | 'each_opponent'; `chooser` 'you' (you
 //                          choose from a revealed hand) | 'owner' (its owner chooses: "exile a card from your hand");
-//                          `imprint` an imprint (the card is remembered as src.imprinted); `n`; `anyNumber`
+//                          `imprint` an imprint (the card is remembered as src.imprinted); `n`; `anyNumber`; `all` ("exile all
+//                          cards from that player's hand", T6: every one of them, not one)
 //            'library'     cards from the top of a library: `whose` 'you' | 'target' | 'that' | 'each_player' |
 //                          'each_opponent'; the amount is e.n; `untilNonland` "until you/they exile a nonland card", `look`
 //                          K with `pick` 1 ("look at the top K, exile one of them": the rest to the bottom)
@@ -222,7 +223,7 @@ function classify(e, rd, w, at, def, a) {
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
-    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text, whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
+    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text, whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
   }
 
   // a graveyard (not a target card)
