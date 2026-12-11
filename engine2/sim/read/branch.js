@@ -530,7 +530,7 @@ const WORDS = [
   /^(?:as long as )?(?:equipped|enchanted) creature is legendary$/,   // 0
   /^each player chooses any number of creatures they control with total power \d+ or less$/,   // 1
   /^if the exploited creature had (power|toughness) (\d+) or (greater|less)$/,   // 2
-  /^(?:if )?([a-z]+) (?:was|is) chosen$/,   // 3
+  /^(?:if |as long as )?([a-z]+) (?:was|is) chosen(?: as (?:this|~) [a-z]+ entered)?$/,   // 3 (Citadel Siege: "As long as Dragons was chosen as this enchantment entered")
   /^if (.+?) and a creature named (.+?) are attacking, and you both own and control them$/,   // 4
   /^during your turn, as long as [a-z ,'-]+ has one or more loyalty counters on (?:him|her|it|them)$/,   // 5
   /^during their turn$/,   // 6

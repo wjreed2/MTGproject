@@ -209,6 +209,14 @@ function whoChooses(e, a, leaves) {
     // that player picks, effects.js) and "target opponent exiles a creature they control" (form 'edict': that player picks)
     if (w && e.op === 'exile' && w[2] === 'exiles') { const rx = (() => { try { return require('../engine2/sim/read/exile').read(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
       if (rx && ((rx.chooser === 'owner' && (rx.form === 'graveyard' || rx.form === 'hand')) || rx.form === 'edict')) return null; }
+    // RF3: "choose an opponent. That player returns a card from their graveyard" (read/reanimate.js form 'opp_own': the
+    // controller chooses the opponent, that player picks the card, effects.js gyReturn)
+    if (w && e.op === 'return_from_gy') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
+      if (rx && rx.form === 'opp_own') return null; }
+    // RF3: "target opponent puts a card from their hand on top of their library" (read/tuck.js who 'target': that player's
+    // hand, that player picks, effects.js tuck)
+    if (w && e.op === 'tuck') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/tuck').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
+      if (rx && rx.form === 'hand' && rx.who === 'target') return null; }
     if (w) return `"${w[1]} ${w[2]} …": that player chooses, the data has no chooser (${e.op}, who ${(e.target && e.target.who) || 'none'})`;
   }
   return null;

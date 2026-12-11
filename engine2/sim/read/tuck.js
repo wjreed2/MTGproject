@@ -121,7 +121,10 @@ function classify(e, rd, w0, at, a, def) {
     const all = !m && /\b(?:the cards from|all the cards in|the cards in|cards in) (?:your|their) hands?\b|\bshuffles? (?:your|their) hands?\b|\bput (?:your|their) hands?\b/.test(w);
     const n = all ? 'all' : m ? (m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : num(m[1])) : (e.n && e.n.kind === 'fixed' ? e.n.value : null);
     if (n == null) return unread(w);
-    return set('hand', { n, who: each ? 'each' : 'you' });
+    // "target opponent / target player puts a card from their hand on top of their library" (Chimney Imp): that player's hand,
+    // and that player chooses the card (effects.js tuck)
+    const tgt = !each && /^target_(?:opponent|player)$/.test(who || '') && /^(?:then )?target (?:opponent|player) puts\b/.test(w);
+    return set('hand', { n, who: each ? 'each' : tgt ? 'target' : 'you' });
   }
   // from a graveyard
   if (e.zone_from === 'graveyard' || /\bgraveyards?\b/.test(w)) {

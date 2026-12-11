@@ -2221,7 +2221,9 @@ const OPS = {
       return list.length > 0;
     }
     if (rd.form === 'hand') {
-      const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : [g];
+      const tp = rd.who === 'target' ? chosenPlayer(g, e, ctx) : null;   // the targeted player's hand: that player chooses (Chimney Imp)
+      if (rd.who === 'target' && (!tp || (tp.opp && tp.opp.dead))) return false;
+      const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : rd.who === 'target' ? [tp.self ? g : tp.opp] : [g];
       ctx.amountBy = new Map(); let any = false;
       for (const seat of seats) {
         const h = seat === g ? g : seatGame(g, seat); if (!h || h.eliminated) continue;
@@ -7234,8 +7236,10 @@ function gyReturn(g, e, ctx) {
       // Skullwinder: "then choose an opponent. That player returns a card from their graveyard to their hand" (chosen, not
       // targeted; that player picks the card)
       if (ctx.announcing) return false;
-      const p = g.table ? g.targetOpp() : null, h = p && p.game;
+      const opps = g.table ? g.livingOpps() : [];   // "choose an opponent": the controller chooses (not a target, 115.1)
+      const p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || opps[0] : opps[0], h = p && p.game;
       if (!h) return false;
+      g.note(`    ${cardName(ctx)}: chooses ${h.name}`);
       const f = e.target && e.target.object, cands = h.you.graveyard.filter(o => !o.isToken && (!f || F.matches(h, Object.assign({}, f, { zone: null, controller: null }), o, ctx.src)));
       if (!cands.length) return false;
       const c = (h.pilot.chooseCards(h, cands, 1, 'hand') || [])[0] || cands[0];

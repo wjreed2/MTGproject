@@ -201,7 +201,8 @@ function interpretText(text) {
   // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
   // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
   // else any other player's (no player bound: a static, an AI estimate)
-  eat(/\b(that player controls|they control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned) && !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game));
+  eat(/\b(that player controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
+    return g.isForeign ? g.isForeign(o) : !!o.oppOwned; });
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
   eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);

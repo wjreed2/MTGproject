@@ -60,7 +60,8 @@ const thatPred = (g, o) => !(g.thatBound && !g.thatBound.dead && g.thatBound.gam
 function thatHits(effs, a) {
   const at = lc(a && a.text).replace(/\([^)]*\)/g, ' ');
   if (/\bfor each (?:opponent|player)\b/.test(at)) return [];
-  const tg = (effs || []).filter(e => e && e.target && e.target.object && e.target.n_targets && e.target.object.zone !== 'graveyard');
+  // ("up to that many target permanents that player controls": Cephalid Constable, a count with no n_targets)
+  const tg = (effs || []).filter(e => e && e.target && e.target.object && (e.target.n_targets || e.target.up_to) && e.target.object.zone !== 'graveyard');
   return tg.filter(e => { const own = lc(e.text); return (own ? WHO_THAT.test(own) : tg.length === 1 && (at.match(new RegExp(WHO_THAT.source, 'g')) || []).length === 1) && !/\b(?:that player|they) controls?\b/.test(lc(e.target.object.text)); });
 }
 function thatBound(effs, a) {
