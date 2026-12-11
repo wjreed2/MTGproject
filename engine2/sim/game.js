@@ -3091,7 +3091,16 @@ class Game {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
-        for (const h of holders) if (!this.lostSince(h, k.src.ts)) this.queue.push({ src: h, rec: k.rec, evt });
+        for (const h of holders) {
+          if (this.lostSince(h, k.src.ts)) continue;
+          if (k.cast) {   // a granted cast trigger (read/grant_ability.js): its head, the holder as the source; once each turn / during your turn per holder
+            if (!CS.fits(this, CS.read(k.rec, h.def), evt, h, F)) continue;
+            const tr = k.rec.a.trigger;
+            if (tr.your_turn && this.table && this.table.active !== this) continue;
+            if (tr.once_each_turn) { const u = h.used || (h.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; }
+          }
+          this.queue.push({ src: h, rec: k.rec, evt });
+        }
       }
     }
     // A trigger the object gained on its own (a spell gave it, in quotation marks: Fake Your Own Death): this battlefield
@@ -3117,6 +3126,9 @@ class Game {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
         if (k.tgt && !TBT.fits(this, k.tgt, evt, evt.obj, F)) continue;   // P24b: a granted "becomes the target of a spell …" head (by what, whose)
+        // a granted counter trigger ("Whenever one or more counters are put on this creature for the first time each turn",
+        // Danny Pink): its head is read/trigger_counter_placed.js's, the holder as the source
+        if (TCTR.EVENTS.has(k.event)) { const rc = TCTR.read(k.rec, evt.obj.def); if (rc.unread || rc.foreign || !TCTR.fits(this, rc, evt, evt.obj, F, event)) continue; }
         { const tr = k.rec.a.trigger;   // P24b: "during your turn" / "This ability triggers only once each turn" (read/grant_ability.js), per holder
           if (tr.your_turn && this.table && this.table.active !== this) continue;
           if (tr.once_each_turn) { const u = evt.obj.used || (evt.obj.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; } }
@@ -8044,6 +8056,7 @@ class Game {
         }
         // Declare-blockers step: priority again (combat tricks), then ninjas swap in for unblocked attackers.
         this.combat.blocked = new Set(blocks.keys());
+        this.combat.blockMap = blocks;   // (removal from combat, 506.4: effects.js removeFromCombat)
         // "Whenever … blocks / becomes blocked", flanking, bushido, rampage (509.3): block-events.js.
         this.dispatchBlocks({ ag: this, pairs: [...blocks].flatMap(([att, b]) => b.blockers.map(x => ({ att, b: x, dg: b.dg }))) });
         this.table.fights = { ag: this, assign, blocks };

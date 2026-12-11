@@ -1994,7 +1994,9 @@ function condition(g, cond, ctx) {
       const theirTurn = ctx.evt.controller === 'opp' ? g.actingOpp === ctx.evt.opp : g.phase !== 'opp';
       return theirTurn && ctx.evt.index === want;
     }
-    if (!!W(172)) return !(g.you.creatureSpellsThisTurn > 0);
+    { const fk = W(172); if (fk) { const k = fk[1];   // "the first <kind> spell you cast each turn": none of that kind cast yet this turn (the table resets castLog each turn)
+      if (k === 'creature') return !(g.you.creatureSpellsThisTurn > 0);
+      return !(g.you.castLog || []).some(c => (k === 'noncreature' ? !(c.types || []).includes('creature') : (c.types || []).includes(k))); } }
     // Primal Empathy: a creature of yours has the greatest power on the battlefield (a tie for it counts). At a table every
     // seat's creatures are real; alone, opponents' creatures are stand-ins of unknown size: count them as 2/2s.
     if (!!W(173)) {

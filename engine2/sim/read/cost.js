@@ -467,6 +467,14 @@ function readReduction(e, a, def) {
   if (cs) out.cut = cs;
   // "… cost {2} less to cast if you had another Angel enter the battlefield under your control this turn" (Starnheim Aspirant): the clause the extraction drops.
   if (!e.condition) { const h = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec((def && def.text) || ''); if (h) out.hadEnter = h[1].toLowerCase(); }
+  // "The first creature / artifact spell you cast each turn costs {N} less" with the clause in the scope's words, not a condition
+  // (Shadow in the Warp, Artificer Class; Conduit of Ruin has it as the condition): the same condition (read/branch.js, filter.js
+  // first_kind_spell), the scope without those words
+  if (!out.cond && !out.nth) {
+    const fm = /\b(?:the )?first ([a-z]+) spell you cast each turn\b/i.exec(String(text || at) + ' ' + String((filter && filter.text) || ''));
+    const c = fm && { text: 'The first ' + fm[1].toLowerCase() + ' spell you cast each turn' };
+    if (c && condRead(c) && filter && (filter.types || []).some(t => lc(t) === fm[1].toLowerCase()) && /^(?:the )?first [a-z]+ spells? you cast each turn$/i.test(String(filter.text || '').trim())) { out.cond = c; out.filter = Object.assign({}, filter, { text: undefined, types: filter.types.filter(t => lc(t) !== 'spell') }); }
+  }
   if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond && !out.nth) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;

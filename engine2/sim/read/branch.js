@@ -754,7 +754,7 @@ const WORDS = [
   /^if (another |an? |one or more )?(nontoken )?(?:([a-z]+?)s? )?(?:creatures? )?(entered the battlefield|entered|died) under your control this turn$/,   // 169
   /you draw your second card each turn|^your second card each turn$/,   // 170
   /^(?:whenever )?a player (?:draws|casts) their (first|second|third) (?:card|spell) during their turn$/,   // 171
-  /^the first creature spell you cast each turn$/,   // 172
+  /^the first (creature|artifact|enchantment|instant|sorcery|planeswalker|noncreature) spell you cast each turn$/,   // 172
   /^(?:if )?you control a creature with the greatest power among creatures on the battlefield$/,   // 173
   /^activate only if this land entered this turn or if you control a basic land\.?$/,   // 174
   /^(\d+)\+$/,   // 175

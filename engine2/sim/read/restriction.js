@@ -16,7 +16,7 @@
 //   st      how a STATIC ability with it is honoured: { kind } as rules.classifyStatic returns it, or null
 //   form    how it is done ON RESOLUTION (OPS.restriction): 'emblem_nomax' | 'life_lock' | 'no_block_colour' |
 //           'no_combat_dmg' | 'attack_next_combat' | 'opps_attack_turn' | 'attack_bar' | 'tidebinder' | 'gambit_remove' |
-//           'gambit' | 'vow' | 'goad' | 'cast_ban_next' | 'extra_land' | 'kw' | 'untap' | 'uncounterable' | 'cast_ban' |
+//           'remove_combat' (rc, att, blk, own) | 'gambit' | 'vow' | 'goad' | 'cast_ban_next' | 'extra_land' | 'kw' | 'untap' | 'uncounterable' | 'cast_ban' |
 //           'mana_persists' | 'spend_only' | 'lose_kw' | 'no_regen' | 'life_ban' | 'land_ban' | null
 //   (form fields) types, opps, n, lasting, thatSpell, tapFreeze, loseKw, noRegen
 //   subject { anaphor (it / that creature / those creatures), theirs (an opponent's permanents), target }
@@ -438,6 +438,19 @@ function onResolution(e, at, ot) {
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
+  // "Remove target attacking [or blocking] creature [you control] from combat" (Reconnaissance, Labyrinth of Skophos, Hollowhenge
+  // Spirit), "remove enchanted creature from combat" (Stunning Strike, Observed Stasis), "remove this creature from combat" (506.4):
+  // rd.rc = 'target' (rd.att / rd.blk: which combatants it may target, rd.own: yours only) | 'enchanted' | 'self'
+  if ((m = /^(?:then )?remove (target attacking(?: or blocking)? creature(?: you control)?|target blocking creature|enchanted creature|this creature|~|it|that creature) from combat\.?$/i.exec(t))) {
+    const w = lc(m[1]), o = (e.target && e.target.object) || {}, otx = lc(o.text).trim();
+    if (/^target/.test(w)) { if (!(e.target && e.target.n_targets === 1)) return null; return { form: 'remove_combat', rc: 'target', att: /attacking/.test(w), blk: /blocking/.test(w), own: /you control/.test(w) }; }
+    // "it": what the data names (this creature, the enchanted creature); "that creature" of a trigger is the event's (Gustcloak Savior)
+    if (w === 'enchanted creature' || otx === 'enchanted creature') return { form: 'remove_combat', rc: 'enchanted' };
+    if (w === 'this creature' || w === '~' || o.or_self) return { form: 'remove_combat', rc: 'self' };
+    // ("you may untap that creature and remove it from combat", Gustcloak Savior: one choice for both, so only if the untap was done)
+    if (otx === 'that creature' || otx === 'it') return { form: 'remove_combat', rc: 'event', afterMay: /\byou may untap (?:it|that creature|this creature) and remove it from combat\b/i.test(at) };
+    return null;
+  }
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };
   if (k === 'cant_attack' && /can'?t attack you/i.test(ot || t)) return { form: 'vow', maybe: true };   // only with a vow counter's condition (runtime)
   if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(t)) return { form: 'goad' };

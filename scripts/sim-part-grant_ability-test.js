@@ -28,6 +28,8 @@
 //   stack    [{ by: "op", src: "op:Card", text: "words" }] what is on the stack now, top first (use after hold)
 //   loyalty  { on: "me:Walker", text: "words", aim } a loyalty ability;  freeze: true — what triggers next stays on the stack
 //   ready    "me:Token" — untapped and no longer summoning sick
+//   tap ["me:Card"] tapped by hand;  untapStep "me" — that seat's untap step;  counter { "me:Card": { "+1/+1": 2 } } counters put on a permanent
+//   permit   "me:Card" — the card (put in exile first) may be cast from exile this turn (then cast with mode: "exile")
 //   flash    { "me:Card": true | false } the card in hand may (not) be cast as though it had flash (person's seat: offered)
 //   skips    { "me": "Card" } no gap was recorded for that card;  castable { "me:Card": "flashback" | false }
 const sim = require('../engine2/sim');
@@ -228,6 +230,11 @@ function runRow(r) {
       const rec = h.loyaltyOptions(o).find(x => lcq(x.a.text).includes(lcq(a.text)));
       if (!rec) { check(`${tag}${a.on} can use "${a.text}"`, false, h.loyaltyOptions(o).map(x => String(x.a.text).slice(0, 40))); t.active = was; continue; }
       h.activateLoyalty(o, rec); settle(); t.active = was;
+    } else if (st.tap) { for (const k of [].concat(st.tap)) { const { g, o } = bfRef(k); if (o) { o.tapped = true; (o.home || g).dirty(); } }
+    } else if (st.untapStep) { const g = G(st.untapStep); t.active = g; g.untapStep(); settle();
+    } else if (st.counter) { for (const [k, cs] of Object.entries(st.counter)) { const { g, o } = bfRef(k); if (!o) { check(`${tag}${k} is on the battlefield`, false); continue; } for (const [kind, n] of Object.entries(cs)) (o.home || g).addCounter(o, kind, n); } settle();
+    } else if (st.permit) {   // "me:Card" in exile may be played this turn (the permission a "you may cast it" effect gives)
+      const { g, o, zone } = anyRef(st.permit); if (!o || zone !== 'exile') { check(`${tag}${st.permit} is in exile`, false, zone); continue; } o.playableUntil = g.turnSeq;
     } else if (st.freeze) { t.running = true;
     } else if (st.ready) { for (const k of [].concat(st.ready)) { const { g, o } = bfRef(k); if (o) { o.sick = false; o.tapped = false; (o.home || g).dirty(); } }
     } else if (st.has) {
