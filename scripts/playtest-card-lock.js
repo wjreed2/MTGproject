@@ -121,6 +121,7 @@ function useGame() {
   } catch (_) { _useG = new sim.Game({ unique: [], cards: [], defs: [] }, { opponents: 'silent', pilot: sim.makePilot({}), rng: sim.mulberry32(1) }); }
   return _useG;
 }
+const STATIC_FILTER_OPS = new Set(['pump', 'grant_keyword', 'set_pt']);
 /** The use-time gaps a card's data shows: [{ part, reason }] (reason = the words Game#skip records in play). */
 function useGaps(def) {
   const out = [];
@@ -139,6 +140,25 @@ function useGaps(def) {
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
+  }
+  // D1b (DET2, 11 Dec audit): a trigger's own intervening "if" (Game#_triggerCtx: "trigger condition: …", Preston, the
+  // Vanisher's "if it wasn't cast") that no head reader took and filter.condition does not read, and a static ability's
+  // filter whose words name no subtype (filter.matches: "filter: …", On Wings of Gold's "that are Zombies and/or tokens").
+  for (const rec of def.triggers || []) {
+    if (!rec || !rec.a || !rec.a.trigger || rec.a.trigger.event === 'saga_chapter' || /creature card (?:is put into a graveyard from anywhere other than the battlefield|leaves your graveyard)/i.test(rec.a.text || '')) continue;   // a chapter triggers by Game#_lore, Syr Konrad's head by Game#_emit: neither asks it
+    let tc = null; try { tc = g.trigCond(rec); } catch (_) { tc = null; }
+    if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
+  }
+  for (const rec of (def.isPermanent ? def.statics : null) || []) {
+    const a = rec && rec.a; if (!a) continue;
+    for (const e of a.effects || []) {
+      if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
+      if (/\bspells?\b|\bpaired\b/i.test(String(((a.applies_to || (e.target && e.target.object)) || {}).text || ''))) continue;
+      const f = a.applies_to || (e && e.target && e.target.object);
+      if (!f || !f.text || String(f.text).toLowerCase() === String(def.name).toLowerCase() || String(f.text).toLowerCase() === String(def.name).toLowerCase().split(',')[0]) continue;
+      let t = null; try { t = f.rdq || F.interpretText(f.text); } catch (_) { t = null; }
+      if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); break; }
+    }
   }
   return out;
 }
