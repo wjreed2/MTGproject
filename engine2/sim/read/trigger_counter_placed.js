@@ -88,7 +88,8 @@ function read(rec, def) {
   const c = tr.condition && tr.condition.text;
   if (!rd.unread && c) {
     if (/^if it'?s the first time (?:\+1\/\+1 )?counters have been put on (?:that|this) (?:creature|permanent) this turn$/.test(lc(c).trim())) rd.first = 'turn';
-    else if (/^if this card is in your graveyard$/.test(lc(c).trim())) rd.unread = 'condition: ' + lc(c) + ' (a graveyard trigger the source list does not reach)';
+    // P31j: cards.js marks a self_in_gy trigger rec.gy, so Game keeps the card as a source there and its gate checks the if
+    else if (/^if this card is in your graveyard$/.test(lc(c).trim())) { if (!rec.gy && !((def && def.triggers) || []).some(r => r.a === rec.a && r.gy)) rd.unread = 'condition: ' + lc(c) + ' (a graveyard trigger the source list does not reach)'; }
     else if (/^if\b/.test(lc(c).trim())) { if (!require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(c); }
     else if (condRestated(c, h) || (rd.first && /^for the first time each turn$/.test(lc(c).trim()))) rd.condRead = true;
     else rd.unread = 'condition: ' + lc(c);

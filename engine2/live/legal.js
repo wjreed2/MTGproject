@@ -443,7 +443,7 @@ function landCandidates(g) {
 
 function abilityRecs(g, obj) {
   const recs = obj.def.activated.slice();
-  if (g.rules().grantActivated.length || obj.gainedActs) for (const r of g.grantedAbilities(obj)) recs.push(r);
+  if (g.grants('grantActivated').length || obj.gainedActs || obj.def.inherits) for (const r of g.grantedAbilities(obj)) recs.push(r);   // (another player's grant too; "has all activated abilities of …", P24b)
   return recs;
 }
 const abilityId = (obj, rec) => keyOf(obj) + '#' + (rec.idx != null ? rec.idx : rec.a && rec.a.text ? rec.a.text.slice(0, 20) : '?');

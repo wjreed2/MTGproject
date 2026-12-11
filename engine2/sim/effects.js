@@ -294,6 +294,7 @@ function legalTarget(g, x, ctx) {
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
   if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
+  if (xh.hasKw(x, 'shroud')) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
   return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
 }
 /**
@@ -2607,6 +2608,10 @@ const OPS = {
     if (ctx.announcing) return false;
     const o = picks[0];
     if (!o || !isCr(o) || !isCr(mine) || o === mine) return false;
+    // the data's second fight effect for one sentence (Prey Upon): the same two creatures fight once (701.14); before 704.3 held
+    // the state-based actions to the end of the resolution, the loser's death hid the repeat
+    if ((ctx.fought || (ctx.fought = [])).some(x => x[0] === mine && x[1] === o && x[2] !== e && (!e.text || !x[3] || x[3] === e.text))) return false;
+    ctx.fought.push([mine, o, e, e.text || '']);
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `${mine.def.name} fights ${o.def.name}`)) return false;
     const back = pw(o), fwd = pw(mine);
     g.note(`    ${mine.def.name} fights ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}`);
@@ -3506,6 +3511,13 @@ const OPS = {
       const back = ctx.blinked.filter(o => o.zone === 'battlefield');
       for (const o of back) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
       return back.length > 0;
+    }
+    // "Create a 0/0 … token and put X +1/+1 counters on it" (read/put_counter.js anaphor 'made'): the tokens just made (ctx.last).
+    if (rd.anaphor === 'made') {
+      if (ctx.announcing) return false;
+      const made = [].concat(ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield');
+      for (const o of made) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${o.def.name}`); }
+      return made.length > 0 && n > 0;
     }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
@@ -5758,7 +5770,7 @@ function rollDiceN(g, n, sides, ctx, table) {
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
-  for (const r of rolls) g.emit('die_roll', { amount: r, controller: 'you' });
+  { const batch = { rolls, sum: rolls.reduce((a, b) => a + b, 0), sides }; for (const r of rolls) g.emit('die_roll', { amount: r, sides, controller: 'you', batch }); }   // P31i: one roll is one batch ("one or more dice")
   return rolls;
 }
 
@@ -5786,7 +5798,7 @@ function rollPlanar(g, n, ctx) {
   if (extra) faces.splice(faces.indexOf('blank') >= 0 ? faces.indexOf('blank') : 0, 1);   // all faces do the same here
   ctx.planar = faces;
   g.note(`    rolled the planar die: ${faces.join(', ')} (no plane: nothing happens)`);
-  for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you' });
+  { const batch = { rolls: [], sum: 0, sides: null }; for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you', batch }); }
   return true;
 }
 
@@ -7732,7 +7744,7 @@ function ringTempts(g) {
   g.ringBearer = pick || null;
   g.ringTemptsTurn = g.turnKey;
   g.note(`    the Ring tempts you (level ${g.ringLevel})${pick ? ': ' + pick.def.name + ' is your Ring-bearer' : ''}`);
-  g.emit('ring_tempts', { obj: pick || undefined });
+  g.emit('ring_tempts', { obj: pick || undefined, controller: 'you' });
   return true;
 }
 
@@ -9408,7 +9420,7 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
 { const exile0 = OPS.exile;
   OPS.exile = function (g, e, ctx) {
     const xr = e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};    // P10: read/exile.js (marks, link)
-    const marks = !ctx.announcing && ctx.src && (PUMP.linksExile(ctx.src.def) || !!xr.marks);
+    const marks = !ctx.announcing && ctx.src && (PUMP.linksExile(ctx.src.def) || !!xr.marks || !!(ctx.src.def.inherits && ctx.src.def.inherits.zone === 'exile'));   // (P24b: "has all activated abilities of … cards exiled with it")
     const seats = marks ? (g.table ? g.table.games : [g]) : [], before = marks ? new Set(seats.flatMap(h => h.you.exile)) : null;   // an opponent's card goes to its owner's exile
     // Faceless Devourer: the card its enters ability exiles is the one its leaves ability returns (607.2a).
     // Skyclave Apparition: the card its enters ability exiled is the one whose owner its leaves ability gives the Illusion.

@@ -51,12 +51,12 @@ function act(P, S, objs, [on, kind, n, by]) {
   settle(P.t);
 }
 
-console.log('reader: every counter trigger of the fixture cards is read (Dark Depths: a state trigger; Moss-Pit Skeleton: a graveyard trigger: tails)');
+console.log('reader: every counter trigger of the fixture cards is read (Dark Depths: a state trigger; Moss-Pit Skeleton: a graveyard trigger, read since P31j)');
 {
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (TM.EVENTS.has(r.a.trigger.event) && !r.keyword) { const rd = TM.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Dark Depths and Moss-Pit Skeleton are unread', [...new Set(un)].sort().join() === 'Dark Depths,Moss-Pit Skeleton', un);
+  check('only Dark Depths is unread (Moss-Pit Skeleton: a graveyard trigger, read since P31j marks it rec.gy)', [...new Set(un)].sort().join() === 'Dark Depths', un);
 }
 console.log('rows');
 for (const r of T.rows) {

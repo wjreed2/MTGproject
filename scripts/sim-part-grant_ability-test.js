@@ -10,7 +10,7 @@
 //
 // A row: { card, variation, decks: { me: [...], op: [...] }, seats (2), human: "me", steps: [...] }. "seat:Card" names a
 // permanent ("me:Hill Giant", "#2" the second of that name). Steps, in order:
-//   put      "me:Card" (zone: "battlefield" default | "hand" | "graveyard"; attach: "op:Host"; tapped; sick; counters)
+//   put      "me:Card" (zone: "battlefield" default | "hand" | "graveyard" | "library" with top: true (its top card); attach: "op:Host"; tapped; sick; counters)
 //   cast     "me:Card" (aim: ["op:Card"] the targets its controller picks; hold: leave it on the stack; x)
 //   resolve  true — let the stack resolve (after hold)
 //   act      { on: "me:Card", text: "words of the ability", granted: true (an ability it was given) | false (printed),
@@ -28,6 +28,7 @@
 //   stack    [{ by: "op", src: "op:Card", text: "words" }] what is on the stack now, top first (use after hold)
 //   loyalty  { on: "me:Walker", text: "words", aim } a loyalty ability;  freeze: true — what triggers next stays on the stack
 //   ready    "me:Token" — untapped and no longer summoning sick
+//   flash    { "me:Card": true | false } the card in hand may (not) be cast as though it had flash (person's seat: offered)
 //   skips    { "me": "Card" } no gap was recorded for that card;  castable { "me:Card": "flashback" | false }
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -161,6 +162,7 @@ function runRow(r) {
     if (st.put) {
       const [seat] = split(st.put);
       if (st.aim) aimPilot(G(seat), st);
+      if (st.zone === 'library' && st.top) { const g = G(seat), nm = split(st.put)[1], lib = g.you.library, i = lib.findIndex(x => nameIs(x, nm)); if (i < 0) throw new Error('not in library: ' + st.put); lib.unshift(lib.splice(i, 1)[0]); for (const x of t.games) x.dirty(); continue; }
       const ob = put(st.put, st.zone, st.attach ? { attachTo: bfRef(st.attach).o } : undefined, o => { if (st.counters) for (const [k, v] of Object.entries(st.counters)) (o.home || G(seat)).addCounter(o, k, v); });
       if (st.tapped) ob.tapped = true;
       if (st.sick) ob.sick = true;
@@ -267,6 +269,14 @@ function runRow(r) {
       for (const [seat, name] of Object.entries(st.skips)) { const all = t.games.flatMap(g => [...((g.skips && g.skips.get(name)) || [])]); check(`${tag}no gap recorded for ${name}`, all.length === 0, all); }
     } else if (st.castable) {
       for (const [k, mode] of Object.entries(st.castable)) { const { g, o } = anyRef(k); for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG'); const was = t.active; t.active = g; const info = o && (mode ? g.castable(o, mode) : (g.castable(o, 'flashback') || null)); g.you.pool.length = 0; t.active = was; check(`${tag}${k} ${mode ? 'can be cast with ' + mode : "can't be cast from there"}`, mode ? !!info : !info, !!info); }
+    } else if (st.flash) {
+      // may the card in hand be cast as though it had flash (Game#flashOk); on the person's seat, is it offered at instant speed
+      for (const [k, want] of Object.entries(st.flash)) {
+        const { g, o, zone } = anyRef(k); if (!o || zone !== 'hand') { check(`${tag}${k} is in hand`, false, zone); continue; }
+        check(`${tag}${k} ${want ? 'may' : 'may not'} be cast as though it had flash`, !!g.flashOk(o.def, o) === !!want);
+        if (g.isHuman) { for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG'); const acts = L.legalActions(g, { instantOnly: true }).filter(a => a.type === 'cast' && a.card && a.card.name === o.def.name); g.you.pool.length = 0;
+          check(`${tag}the person is ${want ? '' : 'not '}offered ${k} at instant speed`, !!acts.length === !!want, acts.map(a => a.label)); }
+      }
     } else if (st.asked) { for (const w of [].concat(st.asked)) check(`${tag}the person was asked "${w}"`, asked.includes(w), asked);
     } else throw new Error('step not understood: ' + JSON.stringify(st));
     } catch (e) { check(`${tag}step ${JSON.stringify(st).slice(0, 80)} ran`, false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); }

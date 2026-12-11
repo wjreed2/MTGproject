@@ -162,7 +162,8 @@ console.log('card lock');
     check('P31f: a read activation trigger: trigger:activates_ability only', st('activates_ability', 'Whenever you activate an exhaust ability, draw a card.') === 'draw,trigger:activates_ability');
     check('P31f: an unread activation trigger: words:trigger:activates_ability', st('activates_ability', 'Whenever you face a dilemma, draw a card.').includes('words:trigger:activates_ability'));
     check('P31g: a read state trigger: trigger:state_trigger only', st('state_trigger', 'When you control no Islands, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'When you control no Islands, draw a card.'));
-    check('P31g: an unread state_trigger head: words:trigger:state_trigger', st('state_trigger', 'Whenever you win a coin flip, draw a card.').includes('words:trigger:state_trigger'));
+    check('P31g: an unread state_trigger head: words:trigger:state_trigger', st('state_trigger', 'Whenever this creature phases in, draw a card.').includes('words:trigger:state_trigger'));
+    check('P31i: a read state_trigger event head (coin flip won): trigger:state_trigger only', st('state_trigger', 'Whenever you win a coin flip, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'Whenever you win a coin flip, draw a card.'));
     check('P31f: an unread turn_ends head: words:trigger:turn_ends', st('turn_ends', 'When there are no creatures on the battlefield, draw a card.').includes('words:trigger:turn_ends'));
     check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
@@ -267,6 +268,18 @@ console.log('reading check');
   check('an unread printed keyword adds the part words:keyword:<name>', L.partsOf(odd).has('words:keyword:flying') && L.partsOf(odd).has('keyword:flying'), [...L.partsOf(odd)]);
   check('a plainly printed keyword does not', !L.partsOf(plain).has('words:keyword:flying') && L.partsOf(plain).has('keyword:flying'), [...L.partsOf(plain)]);
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
+}
+{
+  console.log('P55e: exalted / shroud / storm / exert wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities) => L.partsOf({ name: 'Test P55e', keywords: new Map([[k, null]]), text, abilities: abilities || [] });
+  check('a plain "Exalted" line is keyword:exalted only', !ps('exalted', 'Exalted').has('words:keyword:exalted') && ps('exalted', 'Exalted').has('keyword:exalted'));
+  check('"{TK}{TK} — Exalted, exalted" is words:keyword:exalted', ps('exalted', '{TK}{TK} \u2014 Exalted, exalted').has('words:keyword:exalted'));
+  check('"Trample; haste; shroud" is keyword:shroud only', !ps('shroud', 'Trample; haste; shroud').has('words:keyword:shroud'));
+  check('a plain "Storm" line is keyword:storm only', !ps('storm', 'Storm (When you cast this spell, copy it for each spell cast before it this turn.)').has('words:keyword:storm'));
+  check('"Whenever you exert a creature, ..." is words:keyword:exert', ps('exert', 'You may exert this creature as it attacks.\nWhenever you exert a creature, draw a card.').has('words:keyword:exert'));
+  check('"{T}, Exert this creature: ..." with its ability in the data is keyword:exert only', !ps('exert', '{T}, Exert this creature: Draw a card.', [{ kind: 'activated', cost: { tap: true, other: 'Exert this creature' }, text: '{T}, Exert this creature: Draw a card.', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }]).has('words:keyword:exert'));
+  check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');

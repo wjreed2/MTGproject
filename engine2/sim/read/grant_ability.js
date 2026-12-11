@@ -58,7 +58,7 @@ function quoted(t) {
 }
 
 /** Kernel trigger events a granted trigger can use (data event → the event the kernel emits). */
-const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped' };
+const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target' };
 const PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
 
 /** Is the grant written for the permanent this Aura / Equipment is on? */
@@ -129,13 +129,24 @@ function structured(a, e, f, def) {
   }
   if (!sub.length) return null;
   if (gr.kind === 'triggered') {
+    // a condition on the granted trigger's effects that the condition reader leaves ("during your turn; This ability
+    // triggers only once each turn": Dionus) would be a gap on every holder at each trigger: the grant is not read
+    // "Whenever this creature becomes tapped during your turn, … This ability triggers only once each turn." (Dionus): the
+    // data files both as the effects' condition; they are the trigger's own (Game#_emit: your_turn, once_each_turn per holder)
+    const once = /\bthis ability triggers only once each turn\b/.test(qt), yourTurn = /^when(?:ever)? [^,]* during your turn,/.test(qt);
+    for (const x of sub) if (x.condition && /^(?:during your turn(?:; this ability triggers only once each turn)?|this ability triggers only once each turn)\.?$/i.test(String(x.condition.text || '').trim())
+      && (once || !/once/i.test(x.condition.text)) && (yourTurn || !/during/i.test(x.condition.text))) x.condition = null;
     const ev = OBJECT_EVENTS[gr.event];
     // a head about other objects ("Whenever another creature dies, put a +1/+1 counter on this creature", Necrosynthesis):
     // read where Game#_emit decides from the trigger's own words (read/trigger_etb.js, read/trigger_leave.js): the holder
     // hears it as its own trigger (Game#watchGrantRecs)
     const watch = ev && !aboutHolder(qt, def);
     if (watch && (!TEXT_HEARD.has(ev) || /\bopponents?\b/.test(qt.split(',')[0]))) return null;   // (an opponent's object: not heard by the holder yet, Eternal Thirst: TAILS)
-    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
+    // "When this creature becomes the target of a spell [an opponent controls], …": its head is read/trigger_becomes_target.js's
+    // (by what, whose); Game#_emit asks TBT.fits with the holder as the source
+    let tgt = null;
+    if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.first || tgt.onlyIt) return null; }
+    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } } };
     if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     return null;
   }
@@ -145,6 +156,8 @@ function structured(a, e, f, def) {
     if (/\{q\}/i.test(gr.cost_mana || '')) return null;
     const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase() || null;
     if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
+      // (a "Pay N life" cost: Game#sources keeps one option per permanent, the cheapest, so beside a free {T}: Add {C}
+      // the paid one is never used: Forgotten Monument, Lithoform Blight stay unread; TAILS)
       if (other && !sac) return null;
       const am = sub.find(x => x.op === 'add_mana');
       if (!am || mana) return null;
@@ -185,7 +198,7 @@ const ELSEWHERE = [
   [/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/, 'ninjutsu', 'sp'],
   [/^you may activate abilities of creatures you control as though those creatures had haste\.?$/, 'haste_abilities', 'first'],
   [/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/, 'combat', 'first'],
-  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
+  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
 ];
 function elsewhereOf(e, a) {
   const et = lc(e.text), at = lc(a.text);
@@ -197,11 +210,46 @@ function elsewhereOf(e, a) {
   return null;
 }
 
+/**
+ * "<This permanent> has all activated abilities of <these cards>" (113.6, 607): the permanent itself has them while they
+ * are where the words say. → def.inherits { zone, what (one word, the graveyard form), whats [types / subtypes], all
+ * (every graveyard), whose, other, counter, legendary, notSameName } read by Game#inheritFrom; null when not read.
+ * (Thranduil, Necrotic Ooze, Mirran Safehouse: graveyards; Dark Impostor, Patchwork Crawler, Myr Welder, Territory Forge:
+ * cards exiled with it; Marvin, Experiment Kraj, Robaran Mercenaries: permanents; Conspicuous Snoop, Skill Borrower: the
+ * top card of your library.)
+ */
+function inheritOf(at, def) {
+  let t = lc(at).trim().replace(/\.$/, '').replace(/^[a-z' -]+ — /, '');   // (an ability word: "Prismatic Gallery — ", Trazyn)
+  const nm = lc(def && (def.frontName || def.name)), first = nm.split(',')[0].trim();
+  for (const n of [nm, first]) if (n) t = t.split(n).join('~');
+  { const w = first.split(' ')[0]; if (w.length > 3) t = t.replace(new RegExp('\\b' + w.replace(/[^a-z]/g, '') + '\\b', 'g'), '~'); }   // a short name ("Trazyn")
+  let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
+  if (!m) return null;
+  const cond = m[1] || null, src = m[2];
+  const words = w => { const ws = w.split(/ or | and /).map(x => x.trim()); return ws.every(x => FLASH_TYPES.has(x) || x === 'land' || SUBS().has(x)) ? ws : null; };
+  let x;
+  if (cond && !/^(?:this (artifact|creature|permanent)|~) is on the battlefield$/.test(cond)) {
+    // "As long as the top card of your library is a Goblin card / an artifact or creature card, … has all activated abilities of that card"
+    const tm = /^the top card of your library is an? (.+?) card$/.exec(cond), ws = tm && words(tm[1]);
+    if (!ws || src !== 'that card') return null;
+    return { zone: 'top', whats: ws };
+  }
+  if ((x = /^all ([a-z]+) cards in (your graveyard|all graveyards)$/.exec(src)) && words(x[1])) return { zone: 'graveyard', what: x[1], whats: [x[1]], all: x[2] === 'all graveyards' };
+  if ((x = /^all (?:([a-z]+) )?cards exiled with (?:it|this (?:creature|artifact|permanent)|~)$/.exec(src)) && (!x[1] || words(x[1]))) return { zone: 'exile', whats: x[1] ? [x[1]] : null };
+  if (src === 'the exiled card') return { zone: 'exile', whats: null };
+  if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
+  if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
+  if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
+  return null;
+}
+
 /** A static grant_ability effect → what Game#rules files, or null (unread). */
 function staticOf(a, e, def) {
   const text = lc(e.text) + ' ' + lc(a.text);
   const f = (e.target && e.target.object) || a.applies_to || {};
   const types = (f.types || []).map(lc);
+  // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
+  { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
   // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -231,6 +279,10 @@ function staticOf(a, e, def) {
   // standing combat permissions, as keyword flags on what has them (Game#continuous): "Enchanted creature can block any
   // number of creatures" (Entangler), "Enchanted Wall can attack as though it didn't have defender" (Animate Wall)
   { const ks = !e.condition && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks }; }
+  // "You may cast [artifact / Aura and Equipment / historic / colorless] spells as though they had flash" (Leyline of
+  // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
+  // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)
+  { const cf = castFlashOf(lc(a.text)) || (!/\b(as long as|if|during)\b/.test(lc(a.text)) && castFlashOf(lc(e.text))); if (cf) return cf; }   // (Kianne's "as long as its power is even": not read)
   if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
@@ -281,17 +333,30 @@ function staticOf(a, e, def) {
   return null;
 }
 
+const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
+let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
+/** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */
+function castFlashOf(t) {
+  t = String(t || '').trim().replace(/\.$/, '');
+  let m = /^(any player|you) may cast (?:([a-z]+(?: and [a-z]+)*) )?spells as though they had flash$/.exec(t), first = false;
+  if (!m) { m = /^the first ([a-z]+) spell you cast each turn costs \{\d+\} less to cast and can be cast as though it had flash$/.exec(t); if (m) { m = [m[0], 'you', m[1]]; first = true; } }
+  if (!m) return null;
+  const ws = m[2] ? m[2].split(' and ').map(w => (FLASH_TYPES.has(w) ? w : w.replace(/s$/, ''))) : null;
+  if (ws && !ws.every(w => FLASH_TYPES.has(w) || SUBS().has(w))) return null;
+  return { kind: 'cast_flash', spellTypes: ws, anyPlayer: m[1] === 'any player', firstEachTurn: first };
+}
+const BLOCK_N = { an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, 'ninety-nine': 99 };
 /** The combat-permission flags these words give, each clause read; null when any clause is something else. */
 function combatKws(text) {
   const t = lc(text).trim().replace(/\.$/, '').replace(/^(that|this|target) creature /, '').replace(/^it /, '');
   if (!t) return null;
   const out = [];
-  for (const c of t.split(/,? and (?=can |assigns )/)) {
-    let m;
+  for (const c0 of t.split(/,? and (?=can |assigns )/)) {
+    let m; const c = c0.replace(/^can block an additional (two|three|four|five|six|seven|ninety-nine) creatures\b/, 'can block $1 additional creatures');   // "an additional seven creatures" (Watcher in the Web)
     if (/^can attack (this turn )?as though it didn'?t have defender$/.test(c)) out.push('defender_ok');
     else if (/^assigns combat damage equal to its toughness rather than its power( this turn)?$/.test(c)) out.push('by_toughness');
-    else if (/^can block any number of creatures( this turn)?$/.test(c)) out.push('block_any');
-    else if ((m = /^can block (?:up to )?(an|one|two|three) additional creatures?( this turn)?$/.exec(c))) out.push('extra_block:' + ({ an: 1, one: 1, two: 2, three: 3 })[m[1]]);
+    else if (/^can block any number of creatures( this turn| each combat)?$/.test(c)) out.push('block_any');
+    else if ((m = /^can block (?:up to )?(an|one|two|three|four|five|six|seven|ninety-nine) additional creatures?( this turn| each combat)?$/.exec(c))) out.push('extra_block:' + BLOCK_N[m[1]]);
     else return null;
   }
   return out;
@@ -489,7 +554,7 @@ function parse(def) {
   if (!def) return def;
   for (const k of LISTS) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { read(e, a, def, k); readGranted(e, a, def); }
+    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { const rd = read(e, a, def, k); readGranted(e, a, def); if (rd && !rd.unread && rd.st && rd.st.kind === 'inherit') def.inherits = rd.st.inherit; }   // (the reading is cached on the card data: set the def from it each time)
   }
   return def;
 }
