@@ -2514,6 +2514,19 @@ function makePilot(options) {
       if (picks && picks.length && ['destroy', 'damage', 'tuck', 'sacrifice_forced'].includes(e.op) && picks.every(o => o && o.def && o.zone === 'battlefield' && (o.home || g) === g)) return false;   // (a card in its own graveyard put on top of its library is not hurt: Mortuary Mire)
       return true;
     },
+    /**
+     * Devour (702.82a, K3): which of `cands` (the permanents of the devoured kind it may sacrifice) to sacrifice as `ctx.src`
+     * enters. Creatures: tokens weaker than the N counters each gives, with no mana ability. Foods: all. Artifacts: noncreature
+     * artifact tokens. Lands: the tapped ones beyond the first six lands.
+     */
+    chooseDevour(g, cands, ctx) {
+      const rd = (ctx && ctx.rd) || {}, k = typeof rd.param === 'number' ? rd.param : 1;
+      if (rd.what === 'creature') return cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+      if (rd.what === 'food') return cands.slice();
+      if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
+      if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
+      return [];
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       if (why === 'braids_answer') return cands.find(o => o.isToken) || null;

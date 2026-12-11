@@ -853,7 +853,7 @@ function keywordTriggers(def) {
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
-  for (const k of ['battle cry', 'mentor', 'training']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
+  for (const k of ['battle cry', 'mentor', 'training', 'myriad', 'living weapon']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
@@ -904,11 +904,17 @@ function keywordTriggers(def) {
     add('attack', { or_self: true }, 'Dethrone', most, (g, ctx) => g.addCounter(ctx.src, '+1/+1', 1));
   }
   if (kw.has('extort')) {
-    // Paid when the mana would otherwise sit idle.
+    // K3 (702.101a): "Whenever you cast a spell, you may pay {W/B}. If you do, …"; one trigger per printed instance
+    // (702.101b; read/keyword.js rd.n). An unread wording records the gap and does nothing. The AI pays when the mana would
+    // otherwise sit idle; the person's seat is asked (chooseMayPay).
+    const rx = require('./read/keyword').kw(def, 'extort'), ux = !rx && def.rdKw && def.rdKw.extort && def.rdKw.extort.unread;
     const idle = g => g.available() >= 1 && !g.you.hand.some(o => !o.def.isLand && o.def.mv <= g.available() && g.pilot.priority(g, o) > 0);
-    add('cast_spell', null, 'Extort', idle, g => {
-      const plan = g.planPay(parseCost('{1}'));
-      if (!plan) return;
+    const XC = parseCost('{W/B}');
+    for (let i = 0; i < ((rx && rx.n) || 1); i++) add('cast_spell', null, 'Extort', g => !!ux || g.isHuman || idle(g), (g, ctx) => {
+      if (ux) { g.skip(def.name, 'extort not read: ' + ux); return; }
+      const plan = g.livePlan ? g.livePlan(XC) : g.planPay(XC);
+      if (!plan) { g.note('    extort: {W/B} cannot be paid'); return; }
+      if (g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src: ctx && ctx.src }, { mana: '{W/B} (extort)' })) { g.note('    extort not paid'); return; }
       g.pay(plan);
       // 702.101a: each opponent loses 1 life and you gain life equal to the total life lost this way
       g.note(`    extort: each opponent loses 1 life`);

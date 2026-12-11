@@ -891,6 +891,12 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
     /** Exploit (702.110a): sacrifice one of these creatures, or none. */
+    /** Devour (702.82a): sacrifice any number of these as it enters (none is allowed). */
+    chooseDevour(g, cands, ctx) {
+      if (!cands.length) return [];
+      const rd = (ctx && ctx.rd) || {}, noun = rd.what === 'creature' ? 'creatures' : rd.what === 'food' ? 'Foods' : rd.what + 's';
+      return D.choose({ what: 'sacrifice', purpose: 'devour', text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}devour: sacrifice any number of ${noun} (each gives ${rd.param === 'devoured' ? 'X' : rd.param} +1/+1 counter${rd.param === 1 ? '' : 's'})`, cands, min: 0, max: cands.length, dflt: ai.chooseDevour(g, cands, ctx), source: ctx && ctx.src });
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const dflt = ai.chooseMaySacrifice(g, cands, src, info);
       const text = info && info.why === 'braids_answer'

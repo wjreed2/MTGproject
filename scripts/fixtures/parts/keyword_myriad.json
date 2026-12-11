@@ -1,0 +1,434 @@
+{
+"part": "keyword:myriad (702.116)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL.myriad (strictKw): rd.n instances (Game#kwInstances); Game#combatPhase queues MYRIAD_REC per instance (on the stack); each copy is asked for (chooseMay), attacks the other opponent, exiled at end of combat.",
+"rows": [
+{
+"card": "Warchief Giant",
+"variation": "who: attacks one opponent, a token copy attacks the other; exiled at end of combat (702.116a; 3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Warchief Giant"
+},
+{
+"run": "combat:me"
+},
+{
+"expect": {
+"each opponent took 5": "lifeboth:op:35:op2:35",
+"the copy is gone": "tokens:me:Warchief Giant:0"
+}
+}
+]
+},
+{
+"card": "Herald of the Host",
+"variation": "who: 3 seats, 4 to each opponent",
+"seats": 3,
+"steps": [
+{
+"put": "me:Herald of the Host"
+},
+{
+"run": "combat:me"
+},
+{
+"expect": {
+"each opponent took 4": "lifeboth:op:36:op2:36",
+"the copy is gone": "tokens:me:Herald of the Host:0"
+}
+}
+]
+},
+{
+"card": "Tiamat's Fanatics",
+"variation": "two players: no opponent other than the defending one, no token",
+"steps": [
+{
+"put": "me:Tiamat's Fanatics"
+},
+{
+"run": "combat:me"
+},
+{
+"expect": {
+"4 damage": "life:op:36",
+"no copy": "tokens:me:Tiamat's Fanatics:0"
+}
+}
+]
+},
+{
+"card": "Scurry of Squirrels",
+"variation": "two instances: two token copies attack the other opponent (702.116b)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Scurry of Squirrels"
+},
+{
+"run": "combat:me"
+},
+{
+"expect": {
+"2 to one, 4 to the other": "lifeboth:op:38:op2:36"
+}
+}
+]
+},
+{
+"card": "Warchief Giant",
+"variation": "person's seat: asked, declines: no token",
+"human": "me",
+"seats": 3,
+"answers": {
+"may": false
+},
+"steps": [
+{
+"put": "me:Warchief Giant"
+},
+{
+"run": "hcombat:me:no"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"op took 5": "life:op:35",
+"op2 untouched": "life:op2:40"
+}
+}
+]
+},
+{
+"card": "Dalek Squadron",
+"variation": "person's seat: asked, accepts: a copy attacks op2",
+"human": "me",
+"seats": 3,
+"answers": {
+"may": true
+},
+"steps": [
+{
+"put": "me:Dalek Squadron"
+},
+{
+"run": "hcombat:me:no"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"op took 3": "life:op:37",
+"op2 took 3": "life:op2:37",
+"the copy is gone": "tokens:me:Dalek Squadron:0"
+}
+}
+]
+},
+{
+"card": "Caller of the Pack",
+"variation": "who: an opponent's myriad creature attacking me: the copy attacks the third player, not its controller (3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "op:Caller of the Pack"
+},
+{
+"run": "combat:op"
+},
+{
+"expect": {
+"me and op2 took 8 each": "lifeboth:me:32:op2:32",
+"op untouched": "life:op:40"
+}
+}
+]
+},
+{
+"card": "Battle Angels of Tyr",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Battle Angels of Tyr:myriad:read",
+"no words part": "part:Battle Angels of Tyr:myriad:not"
+}
+}
+]
+},
+{
+"card": "Goldlust Triad",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Goldlust Triad:myriad:read",
+"no words part": "part:Goldlust Triad:myriad:not"
+}
+}
+]
+},
+{
+"card": "Scurry of Squirrels",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Scurry of Squirrels:myriad:read",
+"no words part": "part:Scurry of Squirrels:myriad:not"
+}
+}
+]
+},
+{
+"card": "Scion of Calamity",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Scion of Calamity:myriad:read",
+"no words part": "part:Scion of Calamity:myriad:not"
+}
+}
+]
+},
+{
+"card": "The Master, Multiplied",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:The Master, Multiplied:myriad:read",
+"no words part": "part:The Master, Multiplied:myriad:not"
+}
+}
+]
+},
+{
+"card": "Wizards of Thay",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Wizards of Thay:myriad:read",
+"no words part": "part:Wizards of Thay:myriad:not"
+}
+}
+]
+},
+{
+"card": "Chittering Dispatcher",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Chittering Dispatcher:myriad:read",
+"no words part": "part:Chittering Dispatcher:myriad:not"
+}
+}
+]
+},
+{
+"card": "Elturel Survivors",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Elturel Survivors:myriad:read",
+"no words part": "part:Elturel Survivors:myriad:not"
+}
+}
+]
+},
+{
+"card": "Hammers of Moradin",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Hammers of Moradin:myriad:read",
+"no words part": "part:Hammers of Moradin:myriad:not"
+}
+}
+]
+},
+{
+"card": "Dalek Squadron",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Dalek Squadron:myriad:read",
+"no words part": "part:Dalek Squadron:myriad:not"
+}
+}
+]
+},
+{
+"card": "Polygoyf",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Polygoyf:myriad:read",
+"no words part": "part:Polygoyf:myriad:not"
+}
+}
+]
+},
+{
+"card": "Wyrm's Crossing Patrol",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Wyrm's Crossing Patrol:myriad:read",
+"no words part": "part:Wyrm's Crossing Patrol:myriad:not"
+}
+}
+]
+},
+{
+"card": "Herald of the Host",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Herald of the Host:myriad:read",
+"no words part": "part:Herald of the Host:myriad:not"
+}
+}
+]
+},
+{
+"card": "Tiamat's Fanatics",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tiamat's Fanatics:myriad:read",
+"no words part": "part:Tiamat's Fanatics:myriad:not"
+}
+}
+]
+},
+{
+"card": "Warchief Giant",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Warchief Giant:myriad:read",
+"no words part": "part:Warchief Giant:myriad:not"
+}
+}
+]
+},
+{
+"card": "Genasi Enforcers",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Genasi Enforcers:myriad:read",
+"no words part": "part:Genasi Enforcers:myriad:not"
+}
+}
+]
+},
+{
+"card": "Caller of the Pack",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Caller of the Pack:myriad:read",
+"no words part": "part:Caller of the Pack:myriad:not"
+}
+}
+]
+},
+{
+"card": "Conclave Evangelist",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Conclave Evangelist:myriad:read",
+"no words part": "part:Conclave Evangelist:myriad:not"
+}
+}
+]
+},
+{
+"card": "Banshee of the Dread Choir",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Banshee of the Dread Choir:myriad:read",
+"no words part": "part:Banshee of the Dread Choir:myriad:not"
+}
+}
+]
+},
+{
+"card": "Gnoll War Band",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Gnoll War Band:myriad:read",
+"no words part": "part:Gnoll War Band:myriad:not"
+}
+}
+]
+},
+{
+"card": "Broodbirth Viper",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Broodbirth Viper:myriad:read",
+"no words part": "part:Broodbirth Viper:myriad:not"
+}
+}
+]
+},
+{
+"card": "Tabaxi Toucaneers",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tabaxi Toucaneers:myriad:read",
+"no words part": "part:Tabaxi Toucaneers:myriad:not"
+}
+}
+]
+},
+{
+"card": "Sumala Rumblers",
+"variation": "printed 'myriad' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sumala Rumblers:myriad:read",
+"no words part": "part:Sumala Rumblers:myriad:not"
+}
+}
+]
+}
+]
+}
