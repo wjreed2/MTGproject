@@ -740,5 +740,23 @@ for (const [name, kind] of [['Necratog', 'creature'], ['Zombie Scavengers', 'cre
   check(`  ${kind ? 'Hill Giant (the top creature card, under Opt)' : 'Opt (the top card)'} is the card exiled, nothing else`, !!info && want.zone === 'exile' && (want === under ? top : under).zone === 'graveyard', { info: !!info, under: under.zone, top: top.zone });
 }
 
+console.log('T8: "Put a -0/-1 counter on this creature: Add {G}. Activate only once each turn." (a P/T counter as a mana cost)');
+{
+  const { g, put } = pod(['Wall of Roots']);
+  const o = put('Wall of Roots'); o.tapped = true; g.dirty();
+  const src = g.sources().find(s => s.obj === o);
+  check('Wall of Roots: tapped, still a source of {G} (no {T} in the cost)', !!src && src.units.join() === 'G', src && src.units);
+  const plan = g.planPay({ generic: 0, pips: ['G'], x: 0, phy: [] });
+  if (plan) g.pay(plan); settle(g.table);
+  check('  used: a -0/-1 counter on it, now 0/4', (o.counters || {})['-0/-1'] === 1 && g.chars(o).toughness === 4, { c: o.counters, t: g.chars(o).toughness });
+  check('  once each turn: no longer a source this turn', !g.sources().some(s => s.obj === o));
+  g.turnKey = 'next'; g.dirty();
+  check('  the next turn: a source again', g.sources().some(s => s.obj === o));
+  o.counters['-0/-1'] = 4; g.dirty();
+  check('  the AI does not pay a counter its wall would die of (0/1)', !g.sources().some(s => s.obj === o));
+  const { g: g2, put: put2 } = pod(['Wall of Roots'], { human: {} });
+  const o2 = put2('Wall of Roots'); o2.counters = { '-0/-1': 4 }; g2.dirty();
+  check('  the person may (it is legal): a source at 0/1', g2.sources().some(s => s.obj === o2));
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

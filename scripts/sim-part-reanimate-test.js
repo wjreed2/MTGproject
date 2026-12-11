@@ -170,6 +170,8 @@ function runRow(r) {
       if (!info) { check(`${tag}ability ${st.k || 0} of ${st.activate} can be activated`, false); g.you.pool.length = 0; continue; }
       if (st.x != null) info.x = st.x;
       g.activate(o, rec, info); g.you.pool.length = 0; settle();
+    } else if (st.gain) {                     // T8: a life gain this turn (Game#gainLife: lifeGainTurn)
+      for (const [seat, n] of Object.entries(st.gain)) G(seat).gainLife(n);
     } else if (st.fire) {
       const { g, o } = bfRef(st.fire);
       if (!o) { check(`${tag}${st.fire} is on the battlefield`, false); continue; }

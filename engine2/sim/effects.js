@@ -586,6 +586,7 @@ function announce(g, list, ctx) {
   g.thatBound = thatOppOf(g, ctx);
   // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
   if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
+  else { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: "mana value X or less, where X is this creature's power" (read/reanimate.js rd.xAmt)
   try {
     // Modes are chosen, and every target in the chosen modes and in "then…" clauses is picked, as the spell is cast.
     const walk = (es, depth) => {
@@ -8689,12 +8690,22 @@ function dealDamage(g, e, ctx) {
   return any;
 }
 
+/** T8: the X of "mana value X or less …, where X is <an amount>" (read/reanimate.js rd.xAmt) in this list, counted now; null if none. */
+function xAmtOf(g, list, ctx) {
+  for (const e of list || []) {
+    if (!e) continue;
+    if (e.rd && e.rd.xAmt) { const n = F.quantity(g, e.rd.xAmt, ctx, null); if (n == null) { g.skip(cardName(ctx), 'X not counted: ' + e.rd.xAmt.formula); return 0; } return n; }
+    const sub = e.sub && xAmtOf(g, e.sub, ctx); if (sub != null) return sub;
+  }
+  return null;
+}
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
+  if (ctx.x == null) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: an X that is an amount, counted again on resolution
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);
   try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; holder.runCtx = ctxWas; }

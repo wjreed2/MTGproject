@@ -4146,6 +4146,14 @@ class Game {
       // "{T}, Mill a card: Add {C}" (Millikin): while the library is deep enough.
       if (p.k === 'mill') { if (this.you.library.length < 15) return false; pays.push(() => { for (const c of this.you.library.slice(0, p.n)) this.move(c, 'graveyard'); }); continue; }
       if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; }); continue; }
+      // T8: "Put a -0/-1 counter on this creature: Add {G}" (Wall of Roots): the counter is the cost (no {T}: usable while
+      // tapped or summoning sick, 302.6); the AI does not pay one its creature would die of (a person may: it is legal)
+      if (p.k === 'counter_self' && /^[+-]\d+\/[+-]\d+$/.test(p.kind)) {
+        const dt = +p.kind.split('/')[1];
+        if (dt < 0 && !this.isHuman && this.isCreature(obj) && this.chars(obj).toughness - (obj.damage || 0) + dt <= 0) return false;
+        pays.push(() => { this.addCounter(obj, p.kind, 1); this.dirty(); });
+        continue;
+      }
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.

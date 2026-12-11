@@ -93,6 +93,8 @@ function costPart(p, selfName) {
   if ((m = /^exert this (land|creature|artifact|permanent)$/.exec(s))) return { k: 'exert' };
   if ((m = /^put an? -1\/-1 counter on (this creature|it|this)$/.exec(s))) return { k: 'counter_self', kind: '-1/-1' };
   if ((m = /^put an? ([a-z]+) counter on this (creature|artifact|enchantment|permanent|land)$/.exec(s))) return { k: 'counter_self', kind: m[1] };
+  // T8: "Put a -0/-1 counter on this creature" (Wall of Roots): any P/T counter kind (122.1a)
+  if ((m = /^put an? ([+-]\d+\/[+-]\d+) counter on this (creature|permanent)$/.exec(s))) return { k: 'counter_self', kind: m[1] };
   if ((m = /^exile this (creature|artifact|enchantment|permanent|card|land)$/.exec(s))) return { k: 'exile_self' };
   if ((m = /^sacrifice this (creature|artifact|enchantment|permanent|land|aura|equipment|vehicle)$/.exec(s))) return { k: 'sac_self' };
   if ((m = /^return this (creature|artifact|enchantment|permanent|land|aura) to its owner'?s hand$/.exec(s))) return { k: 'return_self' };
