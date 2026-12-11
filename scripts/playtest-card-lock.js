@@ -143,7 +143,10 @@ function useGaps(def) {
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
   // ctx.milled), never on a probe table; and a leveler's "LEVEL N+" / "LEVEL N-M" band is the level up keyword's (711), not a condition
   const STEP_KINDS = new Set(['discarded', 'milled']);
-  const stepOnly = c => { let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && STEP_KINDS.has(r.k); };
+  // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
+  // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
+  const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
+  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && STEP_KINDS.has(r.k); };
   const levelBand = c => /^\s*level \d+(?:\+|-\d+)\s*$/i.test(c.text || '');
   // a condition read only as a FLOW pattern (branch.js FLOW: "at the beginning of the next end step", "when you next cast …")
   // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)
@@ -173,7 +176,7 @@ function useGaps(def) {
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);

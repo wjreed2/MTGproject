@@ -1005,7 +1005,8 @@ class Game {
     if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
-    if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }      // a plotted card is plotted only while it stays in exile
+    if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }
+    if (to === 'exile' && from !== 'exile') { const T = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; if (T.exiledKey !== k) { T.exiledKey = k; T.exiledN = 0; } T.exiledN++; }   // P33g: "if one or more cards were put into exile this turn" (any player's)      // a plotted card is plotted only while it stays in exile
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
@@ -3067,6 +3068,9 @@ class Game {
     this.becameTargets(this.aimedBy(ctx), null, ctx);
     T.push({ kind: 'ability', g: this, src, label, effs, ctx, resolve: () => {
       if (effects.fizzles(this, ctx)) { this.note(`    ${label}'s ability fizzles (no legal target)`); return; }
+      // P33g: "if this is the third time this ability has resolved this turn" (Inner-Flame Igniter): an activated ability's own
+      // count (a trigger's is set in _resolveTrigger); per object (400.7: a new object after a zone change) and per ability
+      if (ctx.activated && src && ctx.resolveCount == null && Array.isArray(effs)) { const k = (this.table ? this.table.turnId() : this.turnKey) + ':' + (src.moves || 0); src.resN = src.resN || new Map(); const r = src.resN.get(effs); const n = r && r.k === k ? r.n + 1 : 1; src.resN.set(effs, { k, n }); ctx.resolveCount = n; }
       effects.run(this, effs, ctx); this.sba();
     } });
   }
@@ -3400,7 +3404,7 @@ class Game {
     if (info.ag.combat) info.ag.combat.blockPairs = info.pairs;
     // P13b: who blocked whom this turn, on each creature ("blocked or was blocked by …", filter.js)
     { const k = this.table ? this.table.turnId() : this.turnKey; const add = (a, b) => { if (!a.blkWith || a.blkWith.key !== k) a.blkWith = { key: k, set: new Set() }; a.blkWith.set.add(b); };
-      for (const p of info.pairs) if (p.att && p.b) { add(p.att, p.b); add(p.b, p.att); } }
+      for (const p of info.pairs) if (p.att && p.b) { add(p.att, p.b); add(p.b, p.att); p.att.blockedKey = k; p.b.blockingKey = k; } }   // P33g: "if it was blocked this turn", "attacked or blocked this turn"
     for (const h of this.table ? this.table.games : [this]) if (!h.eliminated && !h.over) h._blockTriggers(info);
   }
   _blockTriggers(info) {
@@ -4623,6 +4627,7 @@ class Game {
   spreeCosts(d, e) {
     const opts = (e && e.modes && e.modes.options) || [];
     const lines = String(d.text || '').split(/\n+/).map(l => /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(l.trim())).filter(Boolean).map(m => m[1]);
+    if (!lines.length && d.keywords && d.keywords.has('tiered')) lines.push(...(require('./read/modal').tierCosts(d.text) || []));   // tiered "• Fire — {0} — …" (702.183)
     return opts.map((o, i) => {
       const m = /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(String((o[0] && o[0].text) || '').trim());
       const raw = m ? m[1] : lines.length === opts.length ? lines[i] : null;
@@ -4875,11 +4880,13 @@ class Game {
       for (let i = 0; i < strive; i++) { cost.generic += sv.generic; cost.pips.push(...sv.pips); } } }
     // Spree: each chosen mode adds its own cost. The pilot picks the modes worth their price that the mana allows.
     let spree = null;
-    if (d.keywords.has('spree') && mode !== 'free') {
+    if ((d.keywords.has('spree') || d.keywords.has('tiered')) && mode !== 'free') {
       const m = d.abilities.flatMap(a => a.effects || []).find(e => e.op === 'modal' && e.modes && e.modes.options);
       if (!m) { this.skip(d.name, 'spree without modes (never cast)'); return null; }
       const spare = this.available(obj) - cost.generic - cost.pips.length;
-      spree = this.pilot.chooseSpree ? this.pilot.chooseSpree(this, obj, m, spare) : null;
+      // tiered (702.183): exactly one mode and its cost (rd.cost 'tiered')
+      spree = this.pilot.chooseSpree ? this.pilot.chooseSpree(this, obj, m, spare, d.keywords.has('tiered') ? { one: true } : undefined) : null;
+      if (spree && d.keywords.has('tiered') && spree.picks.length !== 1) return null;
       if (!spree || !spree.picks.length) return null;
       cost.generic += spree.cost.generic; cost.pips.push(...spree.cost.pips);
     }
