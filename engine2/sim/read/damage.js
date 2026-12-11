@@ -229,6 +229,8 @@ function countOf(w, t) {
 
 // A player the words name without targeting.
 function playerRef(w, hd) {
+  // P55e: before "to the player" (Hellrider's 'to the player or planeswalker it's attacking' was read as the event's player)
+  if (/\bto the player or planeswalker (?:it'?s|that creature'?s|it is) attacking\b/.test(w)) return 'attacked';
   if (/\bto (?:that player|them|that opponent|him or her|the player|the opponent|that spell'?s controller|that permanent'?s controller)\b|\bto the player who\b/.test(w)) {
     if (/\bthat (?:spell|permanent)'?s controller\b/.test(w)) return 'evt_ctl';
     return 'evt';

@@ -294,6 +294,7 @@ function cutSymbols(e, at) {
   return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
 }
 /** "<Kind> abilities you activate cost {N} less to activate" (read/activated.js othersCuts). */
+const EQUIP_ALT = t => String(t).replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.');
 const ABILITY_KIND = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i;
 const KARI_ZEV = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i;
 function read(e, a, def) {
@@ -340,7 +341,7 @@ function readReduction(e, a, def) {
     return out;
   }
   if (/this ability costs/i.test(both)) return { scope: 'ability', by: 'activated' };
-  const m = ABILITY_KIND.exec(trim(text || at));
+  const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   // "Activated abilities of creatures [you control] cost {2} less to activate. This effect can't reduce the mana in that cost
   // to less than one mana." (Training Grounds, Heartstone): Game#groupAbilityCut, on each activation of such an ability
