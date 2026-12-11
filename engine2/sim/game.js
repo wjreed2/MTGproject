@@ -6727,6 +6727,7 @@ class Game {
   cycle(obj, cost, plan) {
     this.note(`cycle ${obj.def.name}`);
     this.pay(plan); this.turnMana += cost.generic + cost.pips.length;
+    this.actEvent(obj, 'cycling', null);   // P31f: cycling is an activated ability (702.29a)
     this.discard(obj, { cycled: true });   // P31d: a cycle (702.29a), which "when you cycle" triggers hear
     if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: obj.def.name + ' (cycling)', effs: [], ctx: {}, resolve: () => this.draw(1) }); else this.draw(1);
     this.flush();

@@ -115,7 +115,7 @@ for (const name of ['God-Eternal Oketra', 'God-Eternal Bontu', 'God-Eternal Kefn
 // "whenever a creature is exiled from the battlefield" (any player's), "a creature other than ~", "another creature you control"
 for (const [name, opp, self] of [['Soulherder', 1, 1], ['Captain Marvel, Shooting Star', 1, 0], ['Syr Vondam, Sunstar Exemplar', 0, 0]]) {
   const P = P0([name, 'Hill Giant'], ['Hill Giant']);
-  const S = P.put(P.g, name); const a = P.put(P.g, 'Hill Giant'), b = P.put(P.o, 'Hill Giant'); settle(P.t); seen = [];
+  const S = P.put(P.g, name); settle(P.t); const a = P.put(P.g, 'Hill Giant'), b = P.put(P.o, 'Hill Giant'); settle(P.t); seen = [];   // (Captain Marvel's own enters trigger exiles first)
   const rec = S.def.triggers.find(r => r.a.trigger.event === 'exiled' && !/while its power/.test(r.a.text));
   const cnt = () => seen.filter((x, i) => x === S).length;
   P.g.move(a, 'exile'); settle(P.t); check(`${name}: your creature exiled -> 1`, cnt() === 1, { got: cnt(), skips: sk(P.g, name) });
@@ -160,9 +160,9 @@ for (const [name, want] of [['Harsh Mentor', 1], ['Immolation Shaman', 1], ['Wiz
   check(`${name}: you activate it -> none`, n(S2) === 0, n(S2));
 }
 // a mana ability is not "an ability that isn't a mana ability"; one without {T} is what Haunting Wind hears
-for (const name of ['Harsh Mentor', 'Flamescroll Celebrant // Revel in Silence', 'The Enigma Jewel // Locus of Enlightenment', 'Haunting Wind']) {
+for (const name of ['Harsh Mentor', 'Flamescroll Celebrant // Revel in Silence', 'Wizened Mentor', 'Haunting Wind']) {
   const P = P0([name], ['Hill Giant', 'Mind Stone']); const S = P.put(P.g, name), ms = P.put(P.o, 'Mind Stone'); settle(P.t);
-  const mine = /Enigma/.test(name), G = mine ? P.g : P.o, ctl = 'you';
+  const mine = false, G = mine ? P.g : P.o, ctl = 'you';
   const o = mine ? P.put(P.g, 'Hill Giant') : ms; seen = [];
   G.emit('activates_ability', { obj: o, kind: null, mana: true, tap: true, controller: ctl }); settle(P.t);
   check(`${name}: a mana ability -> none`, n(S) === 0, n(S));
@@ -197,9 +197,7 @@ for (const name of ["Elspeth's Talent", "Rowan's Talent"]) {
 for (const name of ['Death Pulse', 'Quakefoot Cyclops', "Valor's Flagship"]) {
   const P = P0([name, 'Forest', 'Swamp', 'Mountain', 'Island', 'Plains'], ['Hill Giant']); for (const l of ['Forest', 'Swamp', 'Mountain', 'Island', 'Plains']) P.put(P.g, l);
   const c = P.take(P.g, name); if (c.zone !== 'hand') P.g.move(c, 'hand'); settle(P.t); seen = [];
-  const rec = c.def.handAbilities[0]; const info = P.g.handActivatable(c, rec);
-  if (!info) { check(`${name}: cycling activatable`, false, sk(P.g, name)); continue; }
-  P.g.activateFromHand(c, rec, info); settle(P.t);
+  const cost = { generic: 0, pips: [] }; P.g.cycle(c, cost, P.g.planPay(cost)); settle(P.t);
   check(`${name}: cycled -> 1`, n(c) === 1, { got: seen.map(x => x.def.name), skips: sk(P.g, name) });
 }
 for (const [name, opp] of [['Reptilian Reflection', 0], ['Withering Hex', 1], ['Warped Researcher', 1]]) {

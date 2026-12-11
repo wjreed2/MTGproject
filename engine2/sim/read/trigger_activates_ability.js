@@ -103,11 +103,11 @@ function fits(G, rd, evt, src, F, event) {
   if (s) {
     if (!o) return false;
     if (s.enchanted) return src.attachedTo === o;
-    if (o.zone !== 'battlefield') return false;
+    // the source as it is, or as it last was on the battlefield (a sacrifice cost: Mind Stone, 602.2 / 113.7a)
     const H = o.home || (mine ? G : (evt.opp && evt.opp.game) || G);
     if (s.whose === 'you' && H !== G) return false;
     if (s.whose === 'actor' && H !== (mine ? G : (evt.opp && evt.opp.game))) return false;
-    const ty = t => (t === 'permanent' ? true : t === 'creature' ? H.isCreature(o) : t === 'land' ? !!(o.def.isLand || (H.isLandObj && H.isLandObj(o))) : o.def.types.has(t));
+    const ty = t => (t === 'permanent' ? true : t === 'creature' ? (o.zone === 'battlefield' ? H.isCreature(o) : !!o.def.isCreature) : t === 'land' ? !!(o.def.isLand || (H.isLandObj && H.isLandObj(o))) : o.def.types.has(t));
     const okT = !s.types.length || s.types.some(ty), okS = !s.subs.length || s.subs.some(x => F.hasSub(H, o, x));
     if (!(okT && okS)) return false;
   }
