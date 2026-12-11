@@ -375,8 +375,7 @@
      "the engine can't yet do: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment."
     ],
     "Kellogg, Dangerous Mind": [
-     "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg.",
-     "the engine can't yet do: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
+     "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
     ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
@@ -842,10 +841,10 @@
      "the engine can't yet do: Vehicle creatures you control are the chosen creature type in addition to their other types."
     ],
     "Magda, Brazen Outlaw": [
-     "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle.",
-     "the engine can't yet do: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
+     "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
     ],
     "Magda, the Hoardmaster": [
+     "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste.",
      "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
     ],
     "Óin the Brave": [
@@ -1693,10 +1692,6 @@
   "edhrec-tergrid-discard": {
    "hash": "a7a993f28ef2e41e166c6e5a36a870b97ef9de86",
    "problems": {
-    "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
-     "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
-    ],
     "Imp's Mischief": [
      "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
@@ -2043,8 +2038,7 @@
      "the engine can't yet do: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
     ],
     "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
-     "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
+     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Emet-Selch of the Third Seat": [
      "the deck check never saw this work: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard.",
@@ -2166,10 +2160,7 @@
     ],
     "Narset of the Ancient Way": [
      "the deck check never saw this work: Spend this mana only to cast a noncreature spell.",
-     "the deck check never saw this work: When you discard a nonland card this way, Narset deals damage equal to that card's mana value to target creature or planeswalker.",
-     "the deck check never saw this work: −6: You get an emblem with \"Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.\"",
-     "the engine stopped in a further scenario: Cannot read properties of undefined (reading 'mv')",
-     "the engine stopped while trying this card: Cannot read properties of undefined (reading 'mv')"
+     "the engine can't yet do: +1: You gain 2 life. Add {U}, {R}, or {W}. Spend this mana only to cast a noncreature spell. −2: Draw a card, then you may discard a card. When you discard a nonland card this way, Narset deals damage equal to that card's mana value to target creature or planeswalker. −6: You get an emblem with \"Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.\""
     ],
     "Onakke Oathkeeper": [
      "the deck check never saw this work: {4}{W}{W}, Exile this card from your graveyard: Return target planeswalker card from your graveyard to the battlefield."
@@ -4255,8 +4246,7 @@
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
     "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
-     "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
+     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Brainstealer Dragon": [
      "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
