@@ -197,10 +197,18 @@ function readRd(rec, def) {
   let h = headOf(text1);
   if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };
   { const m = PAIR.exec(h); if (m) { pair = true; h = m[1] + ' ' + m[2]; } }
+  // "whenever that creature / either of those creatures / a creature you control deals combat damage to a player this turn /
+  // this combat" (Captain Howler, Stensian Sanguinist, Love on the Battlefield, Surge to Victory): a delayed trigger the ability
+  // or spell before it makes (603.7c), for the rest of the turn or of this combat, about the creatures that ability named
+  // (bound); armed by Game#armLater (g.untilEotWhen), never from the card's own scan
+  let later = null, bound = false;
+  { const m = /^(.+) this (turn|combat)$/.exec(h); if (m) { later = m[2]; h = m[1]; } }
+  if (later) h = h.replace(/^(?:that creature|either of those creatures|those creatures|one of those creatures) (deals?)\b/, (w, v) => { bound = true; return 'a creature deals'; });
   const sp = readSpec(h, def);
+  if (sp && later) { sp.later = later; sp.bound = bound; }
   if (!sp) return { unread: h.slice(0, 110) };
   if (pair) sp.pair = true;
-  if (condRead(rec, sp)) sp.condRead = true;     // otherwise a real condition ("if you have no cards in hand"): the condition part's
+  if (condRead(rec, sp) || (sp.later && /\bthis (?:turn|combat)$/.test(lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '')))) sp.condRead = true;     // otherwise a real condition ("if you have no cards in hand"): the condition part's
   return sp;
 }
 function read(rec, def) {
