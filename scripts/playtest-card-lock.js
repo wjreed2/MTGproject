@@ -189,9 +189,43 @@ function useGaps(def) {
     }
   }
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
+  for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
+  return out;
+}
+// D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
+// conditions P33d left out of D1c. effects.js answers a "this way" condition from what the step before it recorded in ctx
+// (destroy: died; mill: milled; discard: discarded; exile / removal: exiled, removedAll; sacrifice: sacrificedAll, sacrificed;
+// reveal: revealed). Asked on the populated table: null with EVERY record given -> no reading answers it; answered only with
+// records the previous step's handler does not write -> it can't be answered in play. Both -> words:condition. Conditions
+// effects.js reads as flow ("if that spell is countered this way": FLOW only) and the ops not in the map are left out.
+const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'] };
+function thisWayGaps(def, F) {
+  const out = [];
+  let p; try { p = popGame(); } catch (_) { return out; }
+  const { tokenDef } = require('../engine2/sim/cards');
+  const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
+  const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
+  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed'];
+  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
+  const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
+    const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
+    let r; try { r = F.condition(p, c, Object.assign({ src, prevDid: true, last: objs[0], activated: a.kind === 'activated', trigger: a.kind === 'triggered' }, extra)); } catch (_) { r = null; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
+    return skipped ? null : r; };
+  const flowOnly = c => { let r; try { r = RB.read(c); } catch (_) { return true; } return !!r && r.k === 'text' && !RB.words(c).some(Boolean) && RB.flow(c, 0) !== undefined && FLOW_ANY(c); };
+  const FLOW_ANY = c => { for (let i = 0; i < (RB.FLOW || []).length; i++) { let m = null; try { m = RB.flow(c, i); } catch (_) { m = null; } if (m) return true; } return false; };
+  const walk = (effs, a) => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
+    const c = e.condition;
+    if (c && c.text && /\bthis way\b/i.test(c.text) && !/^\s*unless\b/i.test(c.text) && RB.isRead(c) && !flowOnly(c) && !(e.rd && e.rd.condRead) && !e.rdCond && prev) {
+      if (ask(c, a, bag()) == null) out.push({ part: 'words:condition', reason: 'this way condition no record answers: ' + c.text });
+      else if (WAY_RECS[prev.op] && ask(c, a, bag(WAY_RECS[prev.op])) == null) out.push({ part: 'words:condition', reason: 'this way condition the step before (' + prev.op + ') does not record: ' + c.text });
+    }
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a);
+    prev = e; } };
+  for (const a of def.abilities || []) if (a && (a.kind === 'activated' || a.kind === 'triggered' || a.kind === 'mana' || (a.kind === 'static' && def.isPermanent === false))) walk(a.effects, a);
   return out;
 }
 // D1d (DET4, D4c audit: Phyrexian Censor's "Non-Phyrexian creatures enter tapped"): D1b's filter-words check on a replacement
