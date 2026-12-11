@@ -302,6 +302,7 @@ class Table {
   /** After something crossed seats: everyone checks state-based actions and resolves what triggered. */
   settle() {
     if (this.dmgOpen) { this.sbaWanted = true; return; }     // Game#dmgBatch: after the damage's triggers
+    if (this.resolveOpen) { this.sbaWanted = true; return; } // 704.3: a spell or ability is resolving; checked as it finishes (run)
     if (this.settling) return;
     this.settleSeq = (this.settleSeq || 0) + 1;              // permanents that enter between two of these entered together (Game#move: entryBatch)
     this.settling = true; this.crossDirty = false;
@@ -648,7 +649,9 @@ class Table {
         if (!this.stack.length) break;
         const item = this.stack.pop();
         const was = this.resolving; this.resolving = item;   // P31f: what is resolving (Game#shuffle: "a spell or ability causes")
-        try { item.resolve(); } finally { this.resolving = was; }
+        this.resolveOpen = (this.resolveOpen || 0) + 1;      // 704.3: no state-based actions while it resolves (Game#sba, settle wait)
+        try { item.resolve(); } finally { this.resolving = was; this.resolveOpen--; }
+        if (!this.resolveOpen && this.sbaWanted) { this.sbaWanted = false; for (const h of this.games) if (!h.eliminated) { h.dirty(); h.sba(); } this.settle(); }
         this.holder = null;                                  // the active player gets priority next
       }
     } finally { this.running = false; this.holder = null; }

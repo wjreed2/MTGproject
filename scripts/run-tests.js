@@ -24,6 +24,7 @@ const TESTS = [
   "sim-part-amount-test.js",
   "sim-part-amount-p35b-test.js",
   "sim-part-amount-p35d-test.js",
+  "sim-part-amount-p35e-test.js",
   "sim-part-keyword-p38c-test.js",
   "sim-part-p20-test.js scripts/fixtures/parts/bounce.json",
   "sim-part-p20-test.js scripts/fixtures/parts/tuck.json",
