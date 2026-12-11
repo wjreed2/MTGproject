@@ -7128,6 +7128,7 @@ function manifestOf(g, e, ctx, rd) {
     const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
     const made = g.manifest(pick, false);
     for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
+    if (made) { ctx.last = [made]; ctx.blinked = [made]; }      // "manifest dread, then attach this Equipment to / put counters on that creature" (P47)
     return !!made;
   }
   if (rd.fromHand) {
@@ -7136,7 +7137,9 @@ function manifestOf(g, e, ctx, rd) {
   }
   const n = Math.max(1, (e.n && F.quantity(g, e.n, ctx, 1)) || (rd.two ? 2 : 1));
   let any = false;
-  for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, rd.cloak)) any = true;
+  const made = [];
+  for (let i = 0; i < n && g.you.library.length; i++) { const o = g.manifest(null, rd.cloak); if (o) { any = true; made.push(o); } }
+  if (made.length) { ctx.last = made; ctx.blinked = made.slice(); }   // "… and attach this enchantment to it", "then put a +1/+1 counter on it" (P47)
   return any;
 }
 /** Put cards onto the battlefield (from hand, from what was revealed, a land from hand or graveyard, the cards exiled this way). */
