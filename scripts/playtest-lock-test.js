@@ -339,11 +339,15 @@ console.log('reading check');
   check('a plain "Ascend" line is keyword:ascend only; a sentence about it is words:keyword:ascend', !ps('ascend', 'Ascend (If you control ten or more permanents, ...)').has('words:keyword:ascend') && ps('ascend', 'Each permanent you control has ascend.').has('words:keyword:ascend'));
   { const ex = text => L.partsOf({ name: 'Test K5', keywords: new Map(), text, abilities: [{ kind: 'triggered', trigger: { event: 'exploits', subject: { or_self: true }, controller_scope: 'you' }, text, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }] });
     check('"When this creature exploits a creature, ..." is trigger:exploits only', ex('When this creature exploits a creature, draw a card.').has('trigger:exploits') && !ex('When this creature exploits a creature, draw a card.').has('words:trigger:exploits'));
+    { const mi = text => L.partsOf({ name: 'Test K5m', keywords: new Map(), text, abilities: [{ kind: 'triggered', trigger: { event: 'mill', controller_scope: 'any' }, text, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 } }] }] });
+      check('"Whenever a player mills a nonland card" is trigger:mill only; "a black card ... from anywhere" is words:trigger:mill', !mi('Whenever a player mills a nonland card, you gain 1 life.').has('words:trigger:mill') && mi('Whenever a black card is put into an opponent\'s graveyard from anywhere, you gain 1 life.').has('words:trigger:mill')); }
     check('a head read/trigger_exploits.js does not read is words:trigger:exploits', ex('Whenever an opponent exploits a creature, draw a card.').has('words:trigger:exploits')); }
+  check('K5 group 2: "Skulk", "Unleash", "Afflict 3", "Graft 2", "Scavenge {4}{B}", "Transmute {1}{U}{B}" are read', ['skulk', 'unleash'].every(k => !ps(k, k[0].toUpperCase() + k.slice(1) + ' (reminder)').has('words:keyword:' + k)) && !ps('afflict', 'Afflict 3 (reminder)', '3').has('words:keyword:afflict') && !ps('graft', 'Graft 2 (reminder)', '2').has('words:keyword:graft') && !ps('scavenge', 'Scavenge {4}{B} (reminder)', '{4}{B}').has('words:keyword:scavenge') && !ps('transmute', 'Transmute {1}{U}{B} ({1}{U}{B}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)', '{1}{U}{B}').has('words:keyword:transmute'));
+  check('K5 group 2: afflict behind a sticker cost and a transmute with no reminder read are words:keyword:<name>', ps('afflict', '{TK}{TK} \u2014 Afflict 2', '2').has('words:keyword:afflict') && ps('transmute', 'Transmute {1}{U}{B}', '{1}{U}{B}').has('words:keyword:transmute'));
   check('a plain "Bargain" line is keyword:bargain only; a sentence about it is words:keyword:bargain', !ps('bargain', 'Bargain (You may sacrifice ...)\nThis spell costs {2} less to cast if it\'s bargained.').has('words:keyword:bargain') && ps('bargain', 'Spells you cast have bargain.').has('words:keyword:bargain'));
 }
 {
-  console.log('K3: extort / myriad / mentor / living weapon / devour wordings read/keyword.js leaves unread give words:keyword:<name>');
+  console.log('K3: extort / myriad / mentor / living weapon / devour / support / adapt / bolster wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K3', keywords: new Map([[k, p]]), text, abilities: abilities || [] });
   check('a plain "Extort" line is keyword:extort only', !ps('extort', null, 'Extort').has('words:keyword:extort') && ps('extort', null, 'Extort').has('keyword:extort'));
@@ -352,6 +356,12 @@ console.log('reading check');
   check('a plain "Living weapon" line is keyword:living weapon only', !ps('living weapon', null, 'Living weapon').has('words:keyword:living weapon'));
   check('"Devour land 3" is keyword:devour only', !ps('devour', 'land 3', 'Devour land 3').has('words:keyword:devour'));
   check('"Devour Elf 2" (a quality the reader does not know) is words:keyword:devour', ps('devour', 'Elf 2', 'Devour Elf 2').has('words:keyword:devour'));
+  { const def = (k, text, abilities) => { const d = { name: 'Test K3b', keywords: new Map([[k, null]]), text, abilities, types: new Set(['creature']) }; require('../engine2/sim/read/keyword').actions(d); return d; };
+    const pc = (n, extra) => Object.assign({ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: n }, target: { who: 'you' } }, extra || {});
+    check('"Support X." is words:keyword:support', L.partsOf(def('support', 'Support X.', [{ kind: 'static', text: 'Support X.', effects: [pc(1, { target: { who: 'any', up_to: true } })] }])).has('words:keyword:support'));
+    check('"{T}: Adapt 2." with no condition in the data: the reader adds it, keyword:adapt only', !L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [pc(2)] }])).has('words:keyword:adapt'));
+    check('"{T}: Adapt 2." with no counter effect at all is words:keyword:adapt', L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [] }])).has('words:keyword:adapt'));
+    check('"{TK}{TK} — Whenever this creature attacks, bolster 1." is words:keyword:bolster', L.partsOf(def('bolster', '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', [{ kind: 'triggered', trigger: { event: 'attack' }, text: '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', effects: [pc(1)] }])).has('words:keyword:bolster')); }
   check("the data's own 'Living weapon' trigger is not a trigger:etb part", !ps('living weapon', null, 'Living weapon', [{ kind: 'triggered', trigger: { event: 'etb' }, text: 'Living weapon', effects: [] }]).has('trigger:etb'));
 }
 {
