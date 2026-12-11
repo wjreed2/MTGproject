@@ -93,6 +93,7 @@ function distribution(g, targets, n, ctx) {
   if (Array.isArray(pick) && pick.length === targets.length && pick.every(v => Number.isInteger(v) && v >= (n >= targets.length ? 1 : 0)) && pick.reduce((a, b) => a + b, 0) === n) return pick;
   return even;
 }
+const holdsType = (h, ts) => h.bf.some(o => !o.phasedOut && ts.some(t => o.def.types.has(t)));
 function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : s === 'that' ? [g.thatOpp].filter(o => o && !o.dead) : []; }
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
@@ -3013,7 +3014,7 @@ const OPS = {
       const h = link.h;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|owner' }) }), Object.assign(Object.create(ctx), { exiledCard: exiled }));
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake ? 'you' : side(e, ctx, 'you');
     let n = F.quantity(g, rd.n || e.n, ctx, 1);
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
@@ -3024,10 +3025,12 @@ const OPS = {
       const td = tokenDef(tok);
       for (const p of oppsFor(g, sd)) {
         const h = p.game; if (!h || h.eliminated) continue;
+        if (rd.holdTypes && !holdsType(h, rd.holdTypes)) continue;     // T5 (Fade from History): "each player who controls an artifact or enchantment"
         const made = makeTokens(h, td, n, rd, ctx, n);
         g.note(`    ${h.name} creates ${made > 1 ? made + '× ' : ''}${td.name} token${made > 1 ? 's' : ''}`);
       }
       if (sd !== 'all') return true;
+      if (rd.holdTypes && !holdsType(g, rd.holdTypes)) return true;
     }
     let def = rd.everyBasic ? tokenDef({ name: rd.everyBasic.name, types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(tok);
     if (rd.pt) {
