@@ -439,6 +439,8 @@ function onResolution(e, at, ot) {
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };
+  // "If they don't, they can't attack you this combat" (Champions of Minas Tirith): the opponent whose combat it is, as Sandswirl's
+  if (k === 'cant_attack' && /^they can'?t attack you this combat\.?$/i.test(t)) return { form: 'attack_bar' };
   if (k === 'cant_attack' && /can'?t attack you/i.test(ot || t)) return { form: 'vow', maybe: true };   // only with a vow counter's condition (runtime)
   if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(t)) return { form: 'goad' };
   if ((m = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(t))) return { form: 'cast_ban_next', types: [m[2], m[3]].filter(Boolean).map(lc), opps: !/^players/i.test(m[1]) };

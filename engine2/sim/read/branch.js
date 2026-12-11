@@ -32,6 +32,8 @@
 //   turn         this turn's history: what = attacked | died | left_yours (revolt) | gained | opp_lost | player_lost | lost_none | no_spell |
 //                token | land_entered | sacrificed (word); n (at least); neg ("unless you attacked this turn")
 //   your_turn    it's your turn (neg: "unless it's your turn")
+//   opp_tax      "that player may pay {1} for each <type> they control / {X}, where X is the number of cards in their hand. If they
+//                don't": per (type | hand); holds when not paid (effects.js runList asks)
 //   attacked_you a creature is attacking you (an opponent's attacker whose plan names you)
 //   monarch      who = you | not_you | opp
 //   blessing     you have the city's blessing (neg: "unless")
@@ -266,6 +268,11 @@ const READ = [
   // P33h payments by another player: "that player may pay {4}. If the player does, untap the creature" (Paralyze, Dance of the
   // Dead, Unifying Theory): the paying seat is asked and pays (effects.js runList, ctx.otherPaid); "that player may pay {2}. If
   // the player doesn't" (Smothering Tithe, Wandering Archaic): the opponent's tax (effects.js oppTax TAX_MAY) decided it already
+  // "that player may pay {1} for each artifact they control. If they don't, …" (Overencumbered), "that opponent may pay {X},
+  // where X is the number of cards in their hand. If they don't, …" (Champions of Minas Tirith): a tax counted on the paying
+  // player's side (effects.js runList, the opponent tax: per)
+  [/^(?:that player|that opponent) may pay \{1\} for each (artifact|creature|land|enchantment) they control\. if they don'?t$/, m => ({ k: 'opp_tax', per: m[1] })],
+  [/^(?:that player|that opponent) may pay \{x\}, where x is the number of cards in their hand\. if they don'?t$/, () => ({ k: 'opp_tax', per: 'hand' })],
   [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
