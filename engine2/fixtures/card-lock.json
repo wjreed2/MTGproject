@@ -233,8 +233,7 @@
     "Demonic Junker": [
      "the deck check never saw this work: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
      "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls.",
-     "the engine can't yet do: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
-     "the engine can't yet do: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
+     "the engine can't yet do: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle."
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
@@ -1368,9 +1367,6 @@
     ],
     "Vesuvan Duplimancy": [
      "the deck check never saw this work: Whenever you cast a spell that targets only a single artifact or creature you control, create a token that's a copy of that artifact or creature, except it's not legendary."
-    ],
-    "Vivien, Champion of the Wilds": [
-     "the deck check never saw this work: For as long as it remains exiled, you may cast it if it's a creature spell."
     ]
    }
   },
@@ -1535,9 +1531,7 @@
      "the deck check never saw this work: IV — Mega Flare — This creature deals damage equal to the total mana value of other permanents you control to each opponent."
     ],
     "Summon: Fenrir": [
-     "the deck check never saw this work: II — Heavenward Howl — When you next cast a creature spell this turn, that creature enters with an additional +1/+1 counter on it.",
-     "the deck check never saw this work: III — Ecliptic Growl — Draw a card if you control the creature with the greatest power or tied for the greatest power.",
-     "the engine can't yet do: III — Ecliptic Growl — Draw a card if you control the creature with the greatest power or tied for the greatest power."
+     "the deck check never saw this work: II — Heavenward Howl — When you next cast a creature spell this turn, that creature enters with an additional +1/+1 counter on it."
     ],
     "Summon: Yojimbo": [
      "the deck check never saw this work: I — Exile target artifact, enchantment, or tapped creature an opponent controls.",
@@ -1822,9 +1816,7 @@
      "the deck check never saw this work: IV — Mega Flare — This creature deals damage equal to the total mana value of other permanents you control to each opponent."
     ],
     "Summon: Fenrir": [
-     "the deck check never saw this work: II — Heavenward Howl — When you next cast a creature spell this turn, that creature enters with an additional +1/+1 counter on it.",
-     "the deck check never saw this work: III — Ecliptic Growl — Draw a card if you control the creature with the greatest power or tied for the greatest power.",
-     "the engine can't yet do: III — Ecliptic Growl — Draw a card if you control the creature with the greatest power or tied for the greatest power."
+     "the deck check never saw this work: II — Heavenward Howl — When you next cast a creature spell this turn, that creature enters with an additional +1/+1 counter on it."
     ],
     "Summon: Yojimbo": [
      "the deck check never saw this work: I — Exile target artifact, enchantment, or tapped creature an opponent controls.",
@@ -4404,8 +4396,7 @@
      "the engine can't yet do: Epic"
     ],
     "Nissa, Who Shakes the World": [
-     "the deck check never saw this work: −8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.",
-     "the engine can't yet do: −8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle."
+     "the deck check never saw this work: −8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle."
     ],
     "Nissa's Triumph": [
      "the deck check never saw this work: If you control a Nissa planeswalker, instead search your library for up to three land cards."
