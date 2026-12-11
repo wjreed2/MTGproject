@@ -861,7 +861,7 @@ console.log('P33d D1c: Sceptre of Eternal Glory\'s mana condition decides on a t
 }
 console.log('P33f (DET4 D1d): "<permanents> enter tapped" is a rule on OTHER permanents (a lock), never the card\'s own enters tapped');
 { const L = require('./playtest-card-lock');
-  const ET = ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor', 'Sol Ring', 'Raging Goblin', 'Phyrexian Revoker', 'Command Tower', 'Exotic Orchard', 'Archelos, Lagoon Mystic', 'Uphill Battle'];
+  const ET = ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor', 'Sol Ring', 'Raging Goblin', 'Phyrexian Revoker', 'Command Tower', 'Exotic Orchard', 'Archelos, Lagoon Mystic', 'Uphill Battle', 'Orb of Dreams'];
   const run = (lockCard, rows, self) => { const { g } = pod([ET, ET, ET]); const lk = P(g[0], lockCard);
     check(lockCard + ' itself enters ' + (self ? 'tapped (its own "This artifact enters tapped")' : 'untapped (614.12: the rule is not on yet)'), !!lk.tapped === !!self);
     for (const [seat, name, want] of rows) { const o = P(g[seat], name); check(`${lockCard} (seat 0): seat ${seat}'s ${name} enters ${want ? 'tapped' : 'untapped'}`, !!o.tapped === want, o.tapped); } };
@@ -869,6 +869,7 @@ console.log('P33f (DET4 D1d): "<permanents> enter tapped" is a rule on OTHER per
   run('Phyrexian Censor', [[1, 'Raging Goblin', true], [0, 'Raging Goblin', true], [2, 'Phyrexian Revoker', false], [1, 'Sol Ring', false]]);
   run('Zhao, the Moon Slayer', [[1, 'Command Tower', true], [0, 'Exotic Orchard', true], [2, 'Island', false], [1, 'Raging Goblin', false]]);
   run('Root Maze', [[1, 'Sol Ring', true], [0, 'Sol Ring', true], [2, 'Island', true], [1, 'Raging Goblin', false]]);
+  run('Orb of Dreams', [[1, 'Sol Ring', true], [0, 'Command Tower', true], [2, 'Raging Goblin', true]]);
   run('False Floor', [[1, 'Raging Goblin', true], [0, 'Raging Goblin', true], [2, 'Sol Ring', false]], true);
   { const { g } = pod([ET, ET, ET]); const ar = P(g[0], 'Archelos, Lagoon Mystic'), ub = P(g[1], 'Uphill Battle');
     check('Archelos ("other permanents enter tapped" as long as it is tapped) does not enter tapped itself', !ar.tapped);
