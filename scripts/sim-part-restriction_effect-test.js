@@ -11,6 +11,7 @@
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
 const L = require('../engine2/live/legal');
+const { makeHumanPilot } = require('../engine2/live/human');
 const fx = require('./fixtures/parts/restriction_effect-cards.json').cards;
 const table = require('./fixtures/parts/restriction_effect.json');
 
@@ -59,6 +60,10 @@ function runRow(r) {
     return;
   }
   if (r.how === 'lure') return lureRow(r, tag);
+  if (r.how === 'lose') return loseRow(r, tag);
+  if (r.how === 'land') return landRow(r, tag);
+  if (r.how === 'untap') return untapRow(r, tag);
+  if (r.how === 'hand') return handRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -135,6 +140,85 @@ function lureRow(r, tag) {
   if (r.src === 'aura' || r.src === 'equip') { g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; }
   else if (r.src === 'spell' || r.src === 'act') t.cleanup();
   if (r.src !== 'self') check(`${tag}${r.src === 'spell' || r.src === 'act' ? 'next turn' : 'after it leaves'}: no lure`, !t.lures(att).length, t.lures(att));
+}
+
+// P54d restriction:loses_abilities (named keywords): a static's "loses flying" (Equipment / Aura host, "creatures your opponents
+// control lose X and can't have or gain X": pseudo-keyword lose:<kw>, removed after every gain in Game#chars, so a later grant
+// does not bring it back: can't beats can, 101.2) and a resolved "<it> loses <kw> until end of turn" (mod loseKw, ends at
+// cleanup / the caster's next turn). Four seats: "your opponents" binds the three others, not the controller.
+function loseRow(r, tag) {
+  const t = scene([r.card, ...r.victims, 'Serra Angel'], r.seats || 2), [g, h] = t.games;
+  const vs = r.victims.map((n, i) => put(r.mine && r.mine[i] ? g : t.games[r.on ? r.on[i] : 1], n));
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const seatOf = v => v.home || t.games.find(x => x.bf.includes(v)) || h;
+  const has = (v, kw) => seatOf(v).chars(v).keywords.has(kw);
+  for (const [i, v] of vs.entries()) check(`${tag}${v.def.name} has ${r.kw} before`, has(v, r.kw));
+  let src = null;
+  if (r.src === 'attach') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: vs[0] }); g.flush(); if (src.attachedTo !== vs[0]) src.attachedTo = vs[0]; dirty(); }
+  else if (r.src === 'static') { src = put(g, r.card); dirty(); }
+  else if (r.src === 'spell') { lands(g, 6, 'Mountain'); lands(g, 2, 'Plains'); const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); dirty(); }
+  else if (r.src === 'act') { src = r.victims[0] === r.card ? vs[0] : put(g, r.card); lands(g, 6, 'Island'); const rec = src.def.activated[r.ab || 0], info = src.def.activated[r.ab || 0] && g.activatable(src, rec); check(`${tag}activatable`, !!info); g.activate(src, rec, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); dirty(); }
+  if (process.env.DBG) console.log(g.log.slice(-12).map(x => typeof x === 'string' ? x : JSON.stringify(x)).join('\n'), [...g.skips]);
+  for (const [i, v] of vs.entries()) { const want = r.loses[i]; if (v.zone !== 'battlefield') { check(`${tag}${v.def.name} still there`, false); continue; } check(`${tag}${v.def.name} (seat ${t.games.indexOf(seatOf(v))}) ${want ? 'loses' : 'keeps'} ${r.kw}`, has(v, r.kw) === !want); }
+  if (r.regrant) { const v = vs[r.loses.indexOf(true)]; seatOf(v).addMod(v, { kw: r.kw, until: 'eot' }); dirty(); check(`${tag}a later "gains ${r.kw}" does not bring it back (can't have or gain)`, !has(v, r.kw)); v.mods = (v.mods || []).filter(m => m.kw !== r.kw); dirty(); }
+  if (r.src === 'attach' || r.src === 'static') { g.move(src, 'graveyard'); g.flush(); dirty(); check(`${tag}after ${r.card} leaves: ${r.kw} is back`, has(vs[0], r.kw)); }
+  else { t.cleanup(); dirty(); check(`${tag}next turn: ${r.kw} is back`, vs.every(v => v.zone !== 'battlefield' || has(v, r.kw))); }
+}
+
+// P54d restriction:cant_play_lands: "Players can't play lands" / "You can't play lands" (lock no_land) and "Target player can't
+// play lands this turn" (Table landBans): Game#landPlays is 0 for a bound seat (the AI plays none; legal.js offers the person
+// none, and driver.js refuses with Game#landBanWhy, the card's name); "this turn" ends at cleanup. Four seats.
+function landRow(r, tag) {
+  const t = scene([r.card, 'Forest'], r.src === 'static' || r.src === 'none' ? 4 : 2), [g] = t.games;
+  if (r.src === 'spell' || r.src === 'act') { t.active = t.games[1]; t.games[1].phase = 'main1'; g.phase = 'main1'; }   // an instant on the opponent's turn: the ban matters this turn
+  for (const x of t.games) { const o = x.you.library.find(c => c.def.name === 'Forest'); x.move(o, 'hand'); x.flush(); }
+  if (r.src === 'static') put(g, r.card);
+  else if (r.src === 'spell' || r.src === 'act') {
+    lands(g, 5, 'Mountain'); lands(g, 2, 'Swamp');
+    if (r.src === 'spell') { const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); if (info) g.cast(o, info); }
+    else { const o = put(g, r.card), rec = o.def.activated[0], info = g.activatable(o, rec); check(`${tag}activatable`, !!info); if (info) g.activate(o, rec, info); }
+    t.settle && t.settle(); if (t.resolveStack) t.resolveStack();
+  }
+  t.epoch = (t.epoch || 0) + 1;
+  const bound = t.games.map((x, i) => x.landPlays() === 0 ? i : -1).filter(i => i >= 0);
+  if (r.bound) check(`${tag}binds seats ${r.bound.join(',') || 'none'} of four`, JSON.stringify(bound) === JSON.stringify(r.bound), bound);
+  else check(`${tag}binds exactly the target opponent (two seats)`, bound.length === 1 && bound[0] !== 0, bound);
+  for (const i of bound) {
+    const x = t.games[i]; if (r.src === 'static' || r.src === 'none') { t.active = x; x.phase = 'main1'; }
+    if (t.active === x) { t.stack.length = 0; check(`${tag}seat ${i}: person offered no land (legal.js)`, !L.legalActions(x).some(a => a.type === 'play_land'), L.legalActions(x).filter(a => a.type === 'play_land').map(a => a.label)); }
+    check(`${tag}seat ${i}: refused with the card's name`, (x.landBanWhy() || '').includes(r.card), x.landBanWhy());
+  }
+  if (r.src === 'none') { const x = t.games[0]; t.active = x; x.phase = 'main1'; check(`${tag}the person is offered the Forest`, L.legalActions(x).some(a => a.type === 'play_land')); }
+  if (r.src !== 'static' && r.src !== 'none') { t.cleanup(); t.round = (t.round || 0) + 1; t.epoch++; check(`${tag}next turn: every seat may play a land`, t.games.every(x => x.landPlays() >= 1)); }
+}
+
+// P54d "You may choose not to untap this <permanent> during your untap step" (502.3; printed rule mayNotUntap, Game#untapStep): the
+// AI keeps it tapped while a "for as long as it remains tapped" control effect would end (Vedalken Shackles, Rubinia, Hivis) and
+// untaps it otherwise; the person is asked (human.js chooseKeepTapped) and their answer is what happens.
+function untapRow(r, tag) {
+  const t = scene([r.card, r.victim, 'Island']), [g, h] = t.games;
+  const o = put(g, r.card); lands(g, 6, 'Island');
+  const v = put(h, r.victim);
+  // the hold itself: a control effect lasting while the card stays tapped (the gain_control part's src_tapped duration; these
+  // cards' own 'for as long as ... remains tapped' is filed as an unread condition: a gain_control tail, see QUEUE TAILS)
+  o.tapped = true;
+  if (r.steal) g.takeControl(v, { while: () => o.zone === 'battlefield' && !!o.tapped });
+  const mine = () => g.bf.some(x => x.def.name === r.victim);
+  if (r.steal) check(`${tag}${r.victim} taken`, mine() && o.tapped);
+  if (r.person != null) { const asked = []; g.pilot = makeHumanPilot({ yesno: q => { asked.push(q); return r.person; }, choose: () => [] }); g.untapStep(); check(`${tag}person: asked "${r.card}: ... Keep it tapped?"`, asked.length === 1 && asked[0].what === 'keep_tapped' && asked[0].text.includes(r.card), asked.map(q => q.text)); }
+  else g.untapStep();
+  check(`${tag}${r.keep ? 'stays tapped' : 'untaps'}`, o.tapped === !!r.keep);
+  if (r.steal) { g.sba && g.sba(); check(`${tag}${r.keep ? 'still controls' : 'gives back'} ${r.victim}`, mine() === !!r.keep); }
+}
+
+// P54d "Your maximum hand size is N / reduced by N / increased by N" (402.2; printed maxHand / maxHandDelta, Game#maxHandSize): the
+// latest set size, then the changes; only its controller's (the other seat keeps seven); the cleanup discard goes down to it.
+function handRow(r, tag) {
+  const t = scene([...r.cards, 'Island']), [g, h] = t.games;
+  for (const c of r.cards) put(g, c);
+  check(`${tag}maximum hand size ${r.max}`, g.maxHandSize() === r.max, g.maxHandSize());
+  check(`${tag}the other seat keeps seven`, h.maxHandSize() === 7, h.maxHandSize());
+  if (r.max < 10) { while (g.you.hand.length < r.max + 2) { const o = g.you.library[0]; g.move(o, 'hand'); } g.flush(); t.active = g; const n0 = g.you.hand.length; g.cleanupHand(); check(`${tag}cleanup discards down to ${r.max}`, g.you.hand.length === r.max, [n0, g.you.hand.length]); }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

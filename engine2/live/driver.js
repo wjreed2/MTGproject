@@ -375,6 +375,7 @@ function makeDriver(c, port, hs) {
         if (!(o.def.isLand || (o.def.backDef && o.def.backDef.isLand))) return `${name} is not a land: cast it instead`;
         if (T.active !== g) return `You can play a land only on your own turn`;
         if (!L.sorceryTiming(g)) return `You can play a land only in a main phase with an empty stack`;
+        if (g.landBanWhy && g.landBanWhy()) return g.landBanWhy();
         if (g.you.landsPlayed >= g.landPlays()) return `You have already played ${g.landPlays() === 1 ? 'a land' : g.landPlays() + ' lands'} this turn`;
         return `You can't play ${name} from your ${o.zone}`;
       }

@@ -22,6 +22,14 @@ console.log('card lock');
     restrictions: [{ kind: 'enters_tapped', text: 'This creature enters tapped.' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
   check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:cost:additional,words:modal,words:static', ps);
+  // D1: a gap the engine records only in play (filter.condition null on an activation condition or an effect's condition) is a part
+  { const act = (text, cond) => ({ name: 'A', types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'activated', text, cost: { mana: '{1}' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.', condition: cond }] }] });
+    const ug = d => L.useGaps(d).map(u => u.part + ' ' + u.reason).join(' | ');
+    check('D1: an activation condition nothing reads is words:condition', ug(act('{1}: Draw a card. Activate only if this creature is attacking.')) === 'words:condition activation condition not read: Activate only if this creature is attacking', ug(act('{1}: Draw a card. Activate only if this creature is attacking.')));
+    check('D1: …and keeps the card from verified', L.partsOf(act('{1}: Draw a card. Activate only if this creature is attacking.')).has('words:condition'));
+    check('D1: a read activation condition is no gap', ug(act('{1}: Draw a card. Activate only if you have no cards in hand.')) === '');
+    check('D1: an effect condition nothing reads is words:condition', ug(act('{1}: Draw a card.', { text: 'When target creature other than this creature dies this turn' })) === 'words:condition condition: When target creature other than this creature dies this turn');
+    check('D1: a read effect condition is no gap', ug(act('{1}: Draw a card.', { text: 'If you control an artifact' })) === '' && !L.partsOf(act('{1}: Draw a card.', { text: 'If you control an artifact' })).has('words:condition')); }
   // P29: a cast trigger whose head the reader leaves unread gives the card words:trigger:cast_spell; a read one does not
   { const cs = (text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: 'cast_spell' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read cast trigger: trigger:cast_spell only', cs('Whenever you cast a noncreature spell, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you cast a noncreature spell, draw a card.'));

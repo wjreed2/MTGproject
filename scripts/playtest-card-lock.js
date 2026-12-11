@@ -103,6 +103,45 @@ function unreadBy(e, a, def) {
 const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up', 'counter_placed', 'leaves_graveyard', 'becomes_monstrous', 'plotted', 'searches_library', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends'];   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
 // P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
 const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
+// D1 (DET, 10 Dec): the skips the engine only records when an ability is used ("activation condition not read: Activate only
+// …", Game#activationCondition; "condition: …", effects.js run on an effect's condition) are asked here of the same reader the
+// engine asks, filter.condition, on an empty table with the card as the source: null there is null in play (the condition has
+// no reading), so the card is never verified by "activated" / its effect's part. Statics and replacements are not run by
+// effects.js run (their conditions are read by their own paths) and are left out.
+let _useG = null;
+function useGame() {
+  if (_useG) return _useG;
+  const sim = require('../engine2/sim');
+  // a three-seat table (conditions about opponents read their seats), our seat active in its first main phase
+  try {
+    const { Table } = require('../engine2/sim/table');
+    const t = new Table([0, 1, 2].map(i => ({ deck: { unique: [], cards: [], defs: [] }, name: 'seat' + i, pilot: sim.makePilot({}) })), { rng: sim.mulberry32(1) });
+    for (const x of t.games) { x.turn = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+    t.active = t.games[0]; _useG = t.games[0];
+  } catch (_) { _useG = new sim.Game({ unique: [], cards: [], defs: [] }, { opponents: 'silent', pilot: sim.makePilot({}), rng: sim.mulberry32(1) }); }
+  return _useG;
+}
+/** The use-time gaps a card's data shows: [{ part, reason }] (reason = the words Game#skip records in play). */
+function useGaps(def) {
+  const out = [];
+  if (!def || !(def.abilities || []).length) return out;
+  const F = require('../engine2/sim/filter');
+  let g; try { g = useGame(); } catch (_) { return out; }
+  const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+  const nul = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (_) { return false; } };
+  for (const a of def.abilities) {
+    if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana')) continue;
+    if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
+      for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
+    const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+      const c = e.condition;
+      if (e.op !== 'branch' && c && c.text && !/^\s*unless\b/i.test(c.text) && !(e.rd && e.rd.condRead) && !e.rdCond && !RB.isRead(c) && nul(c, { activated: a.kind === 'activated' })) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
+      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+    walk(a.effects);
+  }
+  return out;
+}
 const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effect ("you may", "up to N", "any number of") uses the part optional
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
@@ -168,6 +207,7 @@ function partsOf(def) {
   // P53: an ability word (207.2c: threshold, delirium, raid, heroic, connive, …) whose lines read/ability_word.js finds a
   // condition, head or amount in that no reader reads is never verified by "keyword:<word>".
   for (const [k] of require('../engine2/sim/read/ability_word').unreadOf(def)) out.add('words:keyword:' + k);
+  for (const u of useGaps(def)) out.add(u.part);   // D1: a gap the engine finds only in play
   return out;
 }
 const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));
@@ -392,4 +432,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst, LOCK_SKIP };
+module.exports = { useGaps, partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst, LOCK_SKIP };
