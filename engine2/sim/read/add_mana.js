@@ -279,8 +279,49 @@ const spendSentence = text => { const m = /(spend this mana only[^.]*|this mana 
  * same|chosen|any|fixed, units, n, ofChosen, freeze, anyColour, sameName }. Null when it is not read (the trigger then
  * stays an ordinary trigger, flagged by Game#audit).
  */
+// T14 (11 Dec): the head of a mana-adding "tapped for mana" trigger, read strictly (a qualifier the old reading dropped made
+// Kinnan's "nonland permanent" add to LANDS, Regal Behemoth add without the monarch, Roxanne add for any land): every head
+// this does not read leaves the trigger unread (Game#audit records the gap; the lock gives words:trigger:tapped_for_mana).
+//   what   'land' | 'nonland' (a nonland permanent) | 'permanent' | 'creature' | 'artifact_token'
+//   sub    a basic land type;  basic, snow: the land's supertype;  attached: the permanent this Aura enchants
+//   whose  'you' | 'opp' | 'any' (who taps it / controls it);  monarch: only while this card's controller is the monarch
+//   forC   "for {C}" (Forsaken Monument): only a tap that made colorless mana;  ofChosen / landAbility / sameName as before
+const BASIC_SUB = '(?:forest|plains|island|swamp|mountain)';
+function bonusHead(t) {
+  const h = lc(t).trim().split(/,\s*/)[0].replace(/^whenever /, '');
+  const nounOf = (w, out) => {
+    let m;
+    if (/^(?:a |an )?land$/.test(w)) return Object.assign(out, { what: 'land' });
+    if ((m = /^(?:a |an )?(basic|snow) land$/.exec(w))) return Object.assign(out, { what: 'land', [m[1]]: true });
+    if ((m = new RegExp('^(?:a |an )?(' + BASIC_SUB + ')$').exec(w))) return Object.assign(out, { what: 'land', sub: m[1] });
+    if (/^(?:a )?permanent$/.test(w)) return Object.assign(out, { what: 'permanent' });
+    if (/^(?:a )?nonland permanent$/.test(w)) return Object.assign(out, { what: 'nonland' });
+    if (/^(?:a )?creature$/.test(w)) return Object.assign(out, { what: 'creature' });
+    // ("an artifact token", Roxanne: a Treasure is tapped AND sacrificed for its mana, and Game#sources adds no bonus to a
+    //  sacrificing ability: left unread until that is played)
+    return null;
+  };
+  let m;
+  if ((m = /^(you|a player|an opponent) taps? (.+?) for (mana|\{c\})( while you're the monarch)?$/.exec(h))) {
+    const out = { whose: m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opp' : 'any' };
+    if (m[3] !== 'mana') out.forC = true;
+    if (m[4]) out.monarch = true;
+    return nounOf(m[2], out);
+  }
+  if ((m = new RegExp('^enchanted (land|' + BASIC_SUB + ') is tapped for mana$').exec(h))) return Object.assign({ whose: 'any', what: 'land', attached: true }, m[1] !== 'land' ? { sub: m[1] } : {});
+  if ((m = new RegExp('^(an? (?:basic |snow )?land|an? ' + BASIC_SUB + ')( you control)? is tapped for mana( of the chosen colou?r)?$').exec(h))) {
+    const out = nounOf(m[1], { whose: m[2] ? 'you' : 'any' }); if (!out) return null;
+    if (m[3]) out.ofChosen = true;
+    return out;
+  }
+  if (/^a land's ability causes you to add one or more mana of the chosen colou?r$/.test(h)) return { whose: 'you', what: 'land', ofChosen: true, landAbility: true };
+  if (/^a land with the same name as the exiled card is tapped for mana$/.test(h)) return { whose: 'any', what: 'land', sameName: true };
+  return null;
+}
 function bonus(def, a) {
   const t = a.text || '', sub = (a.trigger.subject || {});
+  const hd = bonusHead(t);
+  if (!hd) return null;
   const sp = { text: t, attached: /\benchanted (land|forest|plains|island|swamp|mountain)\b/i.test(t) || /^enchanted /i.test(sub.text || ''),
     sub: null, basic: /\bbasic land\b/i.test(t), permanent: /\btaps? a permanent\b|\bpermanent is tapped\b/i.test(t), whose: 'any', n: 1, units: null, kind: null,
     ofChosen: /(tapped for|add one or more) mana of the chosen colou?r/i.test(t), sameName: /same name as the exiled card/i.test(t) };
@@ -295,7 +336,7 @@ function bonus(def, a) {
   if (!e) return null;
   const m = String(e.mana || '') + ' ' + (e.text || '') + ' ' + t.replace(/^[^,]*,\s*/, '');
   const n = e.n && e.n.kind === 'fixed' ? +e.n.value : null;
-  if (/any type that land produced/i.test(m)) { sp.kind = 'same'; sp.n = n || 1; }
+  if (/any type that (?:land|permanent|artifact token|creature) produced/i.test(m)) { sp.kind = 'same'; sp.n = n || 1; }   // (T14: Kinnan's permanent, Roxanne's artifact token)
   else if (/(of )?the chosen colou?r|of that colou?r/i.test(m)) { sp.kind = 'chosen'; sp.n = n || 1; }
   else if (/any combination of colou?rs|any colou?r|\bany\b/i.test(m)) { sp.kind = 'any'; sp.anyColour = colours(e.mana, (e.text || '') + ' ' + t) === 'any'; sp.n = n || (/\btwo\b/i.test(m) ? 2 : 1); }
   else {
@@ -306,6 +347,10 @@ function bonus(def, a) {
     sp.kind = 'fixed'; sp.units = once; sp.n = once.length;
   }
   if (sp.sameName && sp.kind !== 'same') return null;     // Extraplanar Lens: "one mana of any type that land produced", for the imprinted land's name
+  // T14: the head's own reading wins over the loose one above (bonusHead)
+  Object.assign(sp, { what: hd.what, attached: !!hd.attached, sub: hd.sub || null, basic: !!hd.basic, snow: !!hd.snow, whose: hd.whose, monarch: !!hd.monarch, forC: !!hd.forC,
+    ofChosen: !!hd.ofChosen || sp.ofChosen, sameName: !!hd.sameName, permanent: hd.what !== 'land' });
+  if (sp.attached) sp.whose = 'any';
   return sp;
 }
 /** "If you tap a permanent for mana, it produces twice / three times as much of that mana instead": the factor (1 = none). */
@@ -319,7 +364,7 @@ const isMultLine = text => /^if you tap a permanent for mana, it produces (twice
 /** The printed "Whenever you tap a land for mana, add one mana of any type that land produced" line (rows whose data lost it). */
 const isLandSameLine = line => /^whenever (you tap a land|a player taps a land) for mana, (that player )?adds? (one|an additional) mana of any type that land produced\.?$/i.test(String(line || '').trim());
 /** Does a tapped-for-mana trigger's text say it adds mana (so one not read as a rider is a gap, not an ordinary trigger)? */
-const addsMana = text => /\badds?\b[^.]*\bmana\b|\badd \{/i.test(String(text || '').replace(/^[^,]*,/, ''));
+const addsMana = text => /\badds?\b[^.]*\bmana\b|\badd \{|\badds? (?:an additional |one additional )\{/i.test(String(text || '').replace(/^[^,]*,/, ''));   // (T14: "add an additional {C}", Forsaken Monument)
 
 // ── mana that is not lost ──────────────────────────────────────────────────────────────────────────────────────────────
 /**
@@ -430,4 +475,4 @@ function parse(def) {
   }
 }
 
-module.exports = { ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse };
+module.exports = { bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse };

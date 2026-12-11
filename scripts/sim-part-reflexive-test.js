@@ -11,8 +11,10 @@
 // A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
 //   aim: "seat:Card" | "player:seat", do: [step], expect }
 //   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
+//          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
+//          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
-//   expect: zone { "seat:Card": zone }, life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
+//   expect: zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
 //   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
 const path = require('path');
@@ -28,7 +30,7 @@ const ZONES = ['battlefield', 'hand', 'library', 'graveyard', 'exile', 'command'
 function zoneOf(H, s) {
   const [seat, name] = s.split(':'), g = H.G(seat);
   const is = o => o.def.name === name || o.def.name.split(' // ')[0] === name;
-  for (const h of H.t.games) if (h.bf.some(o => is(o) && (o.owner === g || (!o.owner && h === g)))) return h === g ? 'battlefield' : 'battlefield:' + ['me', 'op', 'op2'][H.t.games.indexOf(h)];
+  for (const h of H.t.games) if (h.bf.some(o => is(o) && (o.owner === g || (o.stolen && o.stolen.from === g) || (!o.owner && !o.stolen && h === g)))) return h === g ? 'battlefield' : 'battlefield:' + ['me', 'op', 'op2'][H.t.games.indexOf(h)];
   for (const z of ZONES.slice(1)) if (g.you[z].some(is)) return z;
   return 'gone';
 }
@@ -44,7 +46,17 @@ for (const r of table.rows) {
     const seen = {};
     for (const st of r.do || []) {
       if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim });
+      else if (st.activate && st.granted) {   // t14: an ability another permanent grants it (Game#grantedAbilities)
+        const { g, o } = H.ref(st.activate), rec = g.grantedAbilities(o)[st.k || 0];
+        H.aim(g, st.aim || r.aim); const was = H.t.active; H.t.active = g; for (const m of st.pool || []) g.you.pool.push(m);
+        const info = rec && g.activatable(o, rec); if (info) { g.activate(o, rec, info); g.you.pool.length = 0; H.settle(); } else check(`${label}: ${st.activate} can activate its granted ability`, false); H.t.active = was;
+      }
       else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });
+      else if (st.toGy) {   // t14: a card put into its owner's graveyard straight from the library ("from anywhere"), on `active`'s turn; newTurn: a later turn
+        if (st.newTurn) for (const g of H.t.games) g.turnKey = 't14-' + st.newTurn;
+        if (st.active) H.t.active = H.G(st.active);
+        H.put(st.toGy, 'graveyard');
+      }
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
@@ -54,6 +66,7 @@ for (const r of table.rows) {
     const x = r.expect || {};
     for (const k of Object.keys(x.kws || {})) if (!(k in seen)) seen[k] = H.kws(k);   // no turn step: as it stands now
     for (const [s, z] of Object.entries(x.zone || {})) check(`${label}: ${s} in ${z}`, zoneOf(H, s) === z, zoneOf(H, s));
+    for (const [s, n] of Object.entries(x.n || {})) { const [seat, z] = s.split(':'); const k = z === 'battlefield' ? H.G(seat).bf.length : H.G(seat).you[z].length; check(`${label}: ${s} holds ${n}`, k === n, k); }   // t14: cards in a seat's zone
     for (const [s, n] of Object.entries(x.life || {})) check(`${label}: ${s} life ${n}`, H.G(s).you.life === n, H.G(s).you.life);
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
     for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));

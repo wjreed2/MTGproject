@@ -11,7 +11,7 @@
 //   "whenever one or more [kind] cards are milled" (any player's)
 //   "whenever a [kind] card is put into <your | an opponent's> graveyard from anywhere" (one card at a time; a token is no card)
 // Not read (each needs more than these fields): "one or more ... from anywhere" (a batch of cards from several zones at once:
-// no batch event), "this card is put into your graveyard from your library" (a trigger from the graveyard), colours, "for
+// no batch event; read only when the trigger is once each turn, T14), "this card is put into your graveyard from your library" (a trigger from the graveyard), colours, "for
 // the first time each turn", "during your turn", "other than the battlefield", "into a library", "discards or mills".
 const RML = require('./mill');
 const lc = s => String(s || '').toLowerCase();
@@ -30,6 +30,11 @@ function read(rec) {
   if (old) rd = Object.assign({ from: 'library' }, old);
   else if ((m = new RegExp('^whenever one or more (?:' + KIND + ' )?cards are milled$').exec(head))) rd = { hear: 'mill', whose: 'any', kind: m[1] || null, some: true, from: 'library' };
   else if ((m = new RegExp("^whenever an? (?:" + KIND + " )?card is put into (your|an opponent's) graveyard from anywhere$").exec(head))) rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any' };
+  // T14: "whenever one or more [kind] cards are put into your graveyard from anywhere [during your turn] [for the first time each
+  // turn]" with the data's once-each-turn (Crawling Infestation: "This ability triggers only once each turn"; Crawling Sensation):
+  // the first card of the first batch fires it and nothing more that turn, so one card at a time is the same trigger
+  else if ((m = new RegExp("^whenever one or more (?:" + KIND + " )?cards are put into (your|an opponent's) graveyard from anywhere( during your turn)?( for the first time each turn)?$").exec(head)) && tr.once_each_turn)
+    rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any', once: true, during: m[3] ? 'your_turn' : null };
   if (!rd) rd = { unread: head.slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });
   Object.defineProperty(tr, 'rdMillT', { value: rd, enumerable: false, configurable: true, writable: true });
