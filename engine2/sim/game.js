@@ -1010,6 +1010,8 @@ class Game {
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
     // "If it would leave the battlefield, exile it instead" (unearth; Gruesome Encore's rider) before a borrowed object goes home
+    // a granted "if this creature would leave the battlefield [die], exile it instead" (P24 leave_exile): while it lasts, on this object, not lost since
+    if (obj.exileInstead && from === 'battlefield' && to !== 'battlefield') { const x = obj.exileInstead, now = this.table ? this.table.turnId() : this.turnKey; obj.exileInstead = null; if ((!x.die || (to === 'graveyard' && this.isCreature(obj))) && x.entry === (obj.bfEntries || 0) && !this.lostSince(obj, x.ts) && (x.until == null || x.until === now || (x.until.by && (x.until.by.turnSeq || 0) === x.until.seq))) obj.unearthed = true; }
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     if (obj.stolen && obj.stolen.held && from === 'exile' && (to === 'stack' || to === 'battlefield')) { const { from: h, card } = obj.stolen; if (card.zone === 'exile') { h._remove(card); card.zone = 'limbo'; } obj.stolen.held = false; }
     if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {

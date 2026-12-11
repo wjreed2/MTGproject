@@ -200,6 +200,15 @@ function runRow(r) {
       if (a.x != null) info.x = a.x;
       if (a.hold) t.running = true;
       h.activate(o, rec, info); h.you.pool.length = 0; settle(); t.active = was;
+    } else if (st.gyact) {   // an ability activated from the graveyard (Llanowar Greenwidow): { on, text, pool }
+      const a = st.gyact, { g, o } = anyRef(a.on);
+      const rec = o && o.zone === 'graveyard' ? (o.def.gyAbilities || []).find(x => lcq(x.a && x.a.text).includes(lcq(a.text))) : null;
+      if (!rec) { check(`${tag}${a.on} has "${a.text}" in the graveyard`, false); continue; }
+      for (let i = 0; i < (a.pool || 0); i++) g.you.pool.push('WUBRG');
+      const was = t.active; t.active = g;
+      const info = g.graveyardActivatable(o, rec);
+      if (!info) { check(`${tag}"${a.text}" of ${a.on} can be activated from the graveyard`, false); g.you.pool.length = 0; t.active = was; continue; }
+      g.activateFromGraveyard(o, rec, info); g.you.pool.length = 0; settle(); t.active = was;
     } else if (st.loyalty) {
       const a = st.loyalty, { g, o } = bfRef(a.on);
       if (!o) { check(`${tag}${a.on} is on the battlefield`, false); continue; }
