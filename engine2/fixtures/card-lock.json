@@ -301,8 +301,7 @@
      "the deck check never saw this work: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
     ],
     "Valor's Flagship": [
-     "the deck check never saw this work: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\"",
-     "the engine can't yet do: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""
+     "the deck check never saw this work: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""
     ]
    }
   },
@@ -806,9 +805,6 @@
   "edhrec-lonis-clues": {
    "hash": "a807e40ede318f3492b4f471a1f7ce558a496e3b",
    "problems": {
-    "Clan Crafter": [
-     "the engine can't yet do: Commander creatures you own have \"{2}, Sacrifice an artifact: Put a +1/+1 counter on this creature and draw a card.\""
-    ],
     "Grinding Station": [
      "the deck check never saw this work: Whenever an artifact enters, you may untap this artifact."
     ],
@@ -1468,9 +1464,6 @@
      "the deck check never saw this work: Whenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player.",
      "the engine can't yet do: Whenever one or more creatures you control with trample deal combat damage to a player, create an X/X green Dinosaur Beast creature token with trample, where X is the amount of damage those creatures dealt to that player."
     ],
-    "Runic Armasaur": [
-     "the deck check never saw this work: Whenever an opponent activates an ability of a creature or land that isn't a mana ability, you may draw a card."
-    ],
     "Topiary Stomper": [
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
@@ -1519,11 +1512,6 @@
      "the deck check never saw this work: Exile cards from the top of your library until you exile cards with total mana value 4 or greater.",
      "the deck check never saw this work: You may cast any number of spells from among them without paying their mana costs.",
      "the engine can't yet do: Exile cards from the top of your library until you exile cards with total mana value 4 or greater."
-    ],
-    "Laelia, the Blade Reforged": [
-     "the deck check never saw this work: Whenever Laelia attacks, exile the top card of your library.",
-     "the deck check never saw this work: Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.",
-     "the engine can't yet do: Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia."
     ],
     "Marionette Master": [
      "the engine can't yet do: Fabricate 3 (When this creature enters, put three +1/+1 counters on it or create three 1/1 colorless Servo artifact creature tokens.) Whenever an artifact you control is put into a graveyard from the battlefield, target opponent loses life equal to this creature's power."
@@ -3125,9 +3113,6 @@
      "the deck check never saw this work: When this creature enters, exile target player's graveyard.",
      "the engine can't yet do: Put a number of +1/+1 counters on this creature equal to the number of creature cards exiled this way."
     ],
-    "Harsh Mentor": [
-     "the deck check never saw this work: Whenever an opponent activates an ability of an artifact, creature, or land on the battlefield, if it isn't a mana ability, this creature deals 2 damage to that player."
-    ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
@@ -4083,9 +4068,6 @@
     ],
     "Rhet-Tomb Mystic": [
      "the engine can't yet do: Each creature card in your hand has cycling {1}{U}."
-    ],
-    "Wizened Mentor": [
-     "the deck check never saw this work: Whenever an opponent activates an ability of a permanent that isn't a mana ability, you create a 1/1 white Zombie creature token."
     ]
    }
   },
@@ -4587,11 +4569,6 @@
     "Knuckles the Echidna": [
      "the deck check never saw this work: Treasure Hunter — At the beginning of your upkeep, if you control thirty or more artifacts, you win the game."
     ],
-    "Laelia, the Blade Reforged": [
-     "the deck check never saw this work: Whenever Laelia attacks, exile the top card of your library.",
-     "the deck check never saw this work: Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.",
-     "the engine can't yet do: Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia."
-    ],
     "Loki Laufeyson": [
      "the deck check never saw this work: You may choose new targets for the copy.",
      "the engine can't yet do: {1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell."
@@ -4647,11 +4624,6 @@
     "Kediss, Emberclaw Familiar": [
      "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent.",
      "the engine can't yet do: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent."
-    ],
-    "Laelia, the Blade Reforged": [
-     "the deck check never saw this work: Whenever Laelia attacks, exile the top card of your library.",
-     "the deck check never saw this work: Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.",
-     "the engine can't yet do: Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia."
     ],
     "Magmatic Channeler": [
      "the deck check never saw this work: As long as there are four or more instant and/or sorcery cards in your graveyard, this creature gets +3/+1."

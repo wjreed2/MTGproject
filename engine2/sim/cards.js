@@ -478,6 +478,7 @@ function castOptions(def, entry) {
   require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
+  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends']) require('./read/trigger_' + ev).parse(def);   // P31f
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
@@ -621,8 +622,9 @@ function formDefs(def, entry) {
     });
   }
   if (def.keywords.has('prototype')) {
-    const own = String(def.text || '').replace(/\([^)]*\)/g, ' ');
-    const m = /^((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)$/.exec(String(def.keywords.get('prototype') || '').trim()) || /\bprototype ((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)/i.exec(own);
+    // P51: the prototype cost and size from read/keyword.js (rdKw.prototype)
+    const rp = require('./read/keyword').kw1(def, 'prototype');
+    const m = rp ? [null, rp.cost, rp.power, rp.toughness] : null;
     if (m) {
       const cost = parseCost(m[1].toUpperCase());
       const colors = ['W', 'U', 'B', 'R', 'G'].filter(c => cost.pips.some(p => String(p).toUpperCase().includes(c)));
