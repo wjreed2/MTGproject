@@ -85,7 +85,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:then )?that player shuffles$/.test(w)) return set('shuffle', { whose: 'that' });
   // "each opponent reveals cards … until they reveal a land card, then puts those cards into their graveyard": the mill
   // filed beside it does it (effects.js mill, Consuming Aberration)
-  if (/^each opponent reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
+  if (/^(?:each opponent|target player|target opponent|its controller) reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
   // "As this land enters, you may reveal an Elemental card from your hand. If you don't, it enters tapped": the enters-tapped
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });

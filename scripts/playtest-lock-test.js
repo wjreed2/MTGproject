@@ -156,6 +156,20 @@ console.log('reading check');
   check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
 }
 {
+  console.log('P53: an ability word whose lines read/ability_word.js leaves unread gives words:keyword:<word>; saga chapters and the catch-all event have head readers');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Mongoose', keywords: new Map([['threshold', null]]), text: 'Threshold \u2014 This creature gets +2/+2 as long as the moon is full.', abilities: [] };
+  const plain = { name: 'Test Nimble', keywords: new Map([['threshold', null]]), text: 'Threshold \u2014 This creature gets +2/+2 as long as there are seven or more cards in your graveyard.', abilities: [] };
+  check('an unread threshold line is words:keyword:threshold', L.partsOf(odd).has('words:keyword:threshold') && L.partsOf(odd).has('keyword:threshold'), [...L.partsOf(odd)]);
+  check('a read threshold line is keyword:threshold only', !L.partsOf(plain).has('words:keyword:threshold') && L.partsOf(plain).has('keyword:threshold'), [...L.partsOf(plain)]);
+  check('so only the read one is verified', L.cleanState(odd, new Set(['keyword:threshold']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:threshold']), new Set(), true) === 'verified');
+  const st = (ev, text, cond) => [...L.partsOf({ name: 'Test Saga', abilities: [{ kind: 'triggered', text, trigger: { event: ev, condition: cond ? { text: cond } : null }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+  check('a read saga chapter: trigger:saga_chapter only', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II') === 'draw,trigger:saga_chapter', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II'));
+  check('a chapter with no number adds words:trigger:saga_chapter', st('saga_chapter', 'Whenever the final chapter ability of a Saga you control triggers, draw a card.', 'the final chapter ability of a Saga you control triggers') === 'draw,trigger:saga_chapter,words:trigger:saga_chapter');
+  check('"whenever you roll a die" is read', st('gains_ability_word_bonus', 'Whenever you roll a die, draw a card.') === 'draw,trigger:gains_ability_word_bonus');
+  check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
+}
+{
   console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Dragon', keywords: new Map([['treasure', null]]), text: 'Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."', abilities: [] };
@@ -212,6 +226,22 @@ console.log('reading check');
   check('a read one does not (Force of Will)', !L.partsOf(plainB).has('words:cost:alternative') && L.partsOf(plainB).has('cost:alternative'), [...L.partsOf(plainB)]);
   const vp = new Set(['cost:additional', 'cost:alternative']);
   check('so the unread cards are not verified even when the cost parts are, and the read ones are', L.cleanState(oddA, vp, new Set(), true) === 'ran' && L.cleanState(oddB, vp, new Set(), true) === 'ran' && L.cleanState(plainA, vp, new Set(), true) === 'verified' && L.cleanState(plainB, vp, new Set(), true) === 'verified');
+}
+{
+  console.log('P46: a keyword action (mill / scry / surveil) whose words the part readers leave unread gives words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const mk = (name, kw, text, op, own) => { const a = { kind: 'static', text, effects: [{ op, text: own, n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }; return { name, keywords: new Map([[kw, null]]), text, abilities: [a], statics: [{ a }] }; };
+  const odd = mk('Test Morality', 'mill', 'Exchange your graveyard and library. Then mill a card.', 'mill', 'exchange your graveyard and library');
+  const plain = mk('Test Note', 'mill', 'Mill two cards, then draw a card.', 'mill', 'mill two cards');
+  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of your library, then put them back in any order.', 'scry', 'look at the top four cards of your library, then put them back in any order');
+  const sPlain = mk('Test Opt', 'scry', 'Scry 2.', 'scry', 'scry 2');
+  const vOdd = mk('Test Lantern', 'surveil', 'You may look at an additional two cards each time you surveil.', 'surveil', 'you may look at an additional two cards each time you surveil');
+  const vPlain = mk('Test Consider', 'surveil', 'Surveil 2.', 'surveil', 'surveil 2');
+  for (const [o, p, k] of [[odd, plain, 'mill'], [sOdd, sPlain, 'scry'], [vOdd, vPlain, 'surveil']]) {
+    check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
+    check(`${k}: a read one is plain keyword:${k}`, !L.partsOf(p).has('words:keyword:' + k) && L.partsOf(p).has('keyword:' + k), [...L.partsOf(p)]);
+    check(`${k}: so only the read one is verified`, L.cleanState(o, new Set(['keyword:' + k, k]), new Set(), true) === 'ran' && L.cleanState(p, new Set(['keyword:' + k, k]), new Set(), true) === 'verified', [L.cleanState(o, new Set(['keyword:' + k, k]), new Set(), true), L.cleanState(p, new Set(['keyword:' + k, k]), new Set(), true), [...L.partsOf(p)]]);
+  }
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

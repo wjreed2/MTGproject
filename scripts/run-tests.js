@@ -168,6 +168,7 @@ const TESTS = [
   "sim-part-repeat_for_each-test.js scripts/fixtures/parts/repeat_for_each.json",
   "sim-part-fight-test.js scripts/fixtures/parts/fight.json",
   "sim-part-reveal-test.js",   // P45 reveal + look_at
+  "sim-part-mill-test.js scripts/fixtures/parts/mill.json",   // P46 mill, scry, surveil
   "sim-part-proliferate-test.js scripts/fixtures/parts/proliferate.json",
   "sim-part-goad-test.js scripts/fixtures/parts/goad.json",
   "sim-part-attach-test.js scripts/fixtures/parts/attach.json",
@@ -208,6 +209,7 @@ const TESTS = [
   "sim-part-trigger_cast_spell-test.js",
   "sim-part-trigger_step-test.js",
   "sim-part-trigger_landfall-test.js",
+  "sim-part-ability_word-test.js",
   "sim-part-trigger_becomes_target-test.js",
   "sim-part-trigger_draw-test.js",
   "sim-part-trigger_leave-test.js",
