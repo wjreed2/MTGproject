@@ -2640,6 +2640,49 @@ for (const c of require('./fixtures/playtest-cards-k7b.json').cards) if (!ALL.ha
 }
 
 // (W1 cards: ward; the AI side is in scripts/sim-playtest-w1-test.js)
+// P51b: the person's seat picks what pays for delve, improvise and convoke (702.66 / 702.126 / 702.51): the cards exiled
+// from the graveyard, the artifacts and creatures tapped (castable's picks are only the default).
+for (const c of require('./fixtures/parts/p51b-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Treasure Cruise {7}{U} with one Island: the person exiles exactly the seven cards it names, keeping Llanowar Elves.
+  let TT = null; const asks = [];
+  const gy = ['Opt', 'Lightning Bolt', 'Divination', 'Thoughtcast', 'Murderous Cut', 'Dig Through Time', 'Temporal Trespass', 'Llanowar Elves'];
+  scenario(deckOf(['Treasure Cruise'].concat(gy), 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island'], hand: ['Treasure Cruise'], graveyard: gy }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Treasure Cruise' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'exile' && p.purpose === 'delve') return { choose: p.options.filter(o => o.name !== 'Llanowar Elves').map(o => o.key) }; return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], q = asks.find(p => p.what === 'exile' && p.purpose === 'delve');
+  check('Treasure Cruise (the person\'s, delve): asked which graveyard cards to exile, all eight offered, up to seven, none required', !!q && q.min === 0 && q.max === 7 && q.options.length === 8, q && [q.min, q.max, q.options.length]);
+  check('…the seven named are exiled, Llanowar Elves stays, Treasure Cruise resolved (three cards drawn)', g.you.graveyard.some(o => o.def.name === 'Llanowar Elves') && gy.filter(n => n !== 'Llanowar Elves').every(n => g.you.exile.some(o => o.def.name === n)) && g.you.graveyard.some(o => o.def.name === 'Treasure Cruise') && g.you.hand.length >= 3,
+    { gy: g.you.graveyard.map(o => o.def.name), ex: g.you.exile.map(o => o.def.name), hand: g.you.hand.length });
+}
+{
+  // Stoke the Flames {2}{R}{R} with one Mountain: the person taps Hill Giant (red: pays {R}), Savannah Lions and a summoning-sick
+  // Llanowar Elves ({1} each); the untapped Memnite (an artifact creature) is not tapped.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Stoke the Flames', 'Hill Giant', 'Savannah Lions', 'Llanowar Elves', 'Memnite'], 'Mountain'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Hill Giant', 'Savannah Lions', 'Llanowar Elves', 'Memnite'], hand: ['Stoke the Flames'] }, 1: { battlefield: ['Island'] },
+      after(T) { TT = T; const g = T.games[0]; g.bf.find(o => o.def.name === 'Llanowar Elves').sick = true; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Stoke the Flames' }, targets: ['player:1'] }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'tap' && p.purpose === 'convoke') return { choose: p.options.filter(o => ['Hill Giant', 'Savannah Lions', 'Llanowar Elves'].includes(o.name)).map(o => o.key) }; return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], q = asks.find(p => p.what === 'tap' && p.purpose === 'convoke'), tp = n => g.bf.find(o => o.def.name === n).tapped;
+  check('Stoke the Flames (the person\'s, convoke): asked which creatures to tap, the four untapped creatures offered (a summoning-sick one too)', !!q && q.min === 0 && ['Hill Giant', 'Savannah Lions', 'Llanowar Elves', 'Memnite'].every(n => q.options.some(o => o.name === n)), q && q.options.map(o => o.name));
+  check('…Hill Giant, Savannah Lions and the sick Llanowar Elves tapped, Memnite untapped, the Mountain paid the other {R}; 4 damage to the AI', tp('Hill Giant') && tp('Savannah Lions') && tp('Llanowar Elves') && !tp('Memnite') && tp('Mountain') && g.table.games[1].you.life === 36,
+    { t: ['Hill Giant', 'Savannah Lions', 'Llanowar Elves', 'Memnite', 'Mountain'].map(tp), life: g.table.games[1].you.life });
+}
+{
+  // Bottle-Cap Blast {4}{R} (improvise) with one Mountain: the person taps the four artifacts it names (Thought Monitor stays
+  // untapped); Hill Giant is not an artifact and is not offered.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Bottle-Cap Blast', 'Ornithopter', 'Bonesplitter', 'Memnite', 'Frogmite', 'Thought Monitor', 'Hill Giant'], 'Mountain'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Ornithopter', 'Bonesplitter', 'Memnite', 'Frogmite', 'Thought Monitor', 'Hill Giant'], hand: ['Bottle-Cap Blast'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Bottle-Cap Blast' }, targets: ['player:1'] }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'tap' && p.purpose === 'improvise') return { choose: p.options.filter(o => o.name !== 'Thought Monitor').map(o => o.key) }; return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], q = asks.find(p => p.what === 'tap' && p.purpose === 'improvise'), tp = n => g.bf.find(o => o.def.name === n).tapped;
+  check('Bottle-Cap Blast (the person\'s, improvise): asked which artifacts to tap, only artifacts offered (not Hill Giant)', !!q && q.min === 0 && q.options.length === 5 && !q.options.some(o => o.name === 'Hill Giant'), q && q.options.map(o => o.name));
+  check('…Ornithopter, Bonesplitter, Memnite and Frogmite tapped, Thought Monitor untapped; 5 damage to the AI', tp('Ornithopter') && tp('Bonesplitter') && tp('Memnite') && tp('Frogmite') && !tp('Thought Monitor') && g.table.games[1].you.life === 35,
+    { t: ['Bonesplitter', 'Memnite', 'Frogmite', 'Thought Monitor'].map(tp), life: g.table.games[1].you.life });
+}
 for (const c of require('./fixtures/playtest-cards-w1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 for (const pay of [true, false]) {
   // Ward—Pay 3 life (Sedgemoor Witch, the AI's): the person casts Swords to Plowshares at it; the ward trigger goes on the

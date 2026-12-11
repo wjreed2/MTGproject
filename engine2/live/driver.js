@@ -600,7 +600,50 @@ function makeDriver(c, port, hs) {
         }
         if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, Math.max(0, g.chars(harmonizeTap).power)); cost.generic -= harmonizeCut; }
       }
-      const exclude = sac || bargainPick || harmonizeTap ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap : null;
+      // Delve, improvise, convoke (702.66 / 702.126 / 702.51, P51b): the person picks the cards to exile and the artifacts and
+      // creatures to tap (castable's picks are the default; put back first). Intent fields `delve` / `improvise` / `convoke`:
+      // lists of cards. A convoking creature pays one coloured symbol of its colour when one is left, else {1}.
+      let payDelve = base.delvePicks || null, payImp = base.improvised || [], payConv = (base.convoke || []).filter(o => !payImp.includes(o));
+      const pk = base.payKw || {};
+      if (pk.delve || pk.improvise || pk.convoke) {
+        cost.generic += (base.delve || 0) + payImp.length + payConv.length - (base.convokePips || []).length;
+        cost.pips = cost.pips.concat(base.convokePips || []);
+        const pickList = (field, what, purpose, cands, max, dflt, text) => {
+          if (!cands.length || max <= 0) return [];
+          if (ev[field] != null) {
+            const got = [].concat(ev[field]).map(r => cands.find(o => D.refMatches(o, r)));
+            if (got.some(o => !o) || got.length > max) { D.refuse(`${def.name}: ${text.replace(/\?.*$/, '')} — not ${got.length > max ? 'that many' : 'those'}`, ev); return null; }
+            return [...new Set(got)];
+          }
+          const r = D.choose({ what, purpose, text, cands, min: 0, max, dflt: dflt.filter(o => cands.includes(o)).slice(0, max), source: obj });
+          return [...new Set((r || []).filter(o => cands.includes(o)))].slice(0, max);
+        };
+        if (pk.delve) {
+          const cands = g.you.graveyard.filter(o => o !== obj);
+          payDelve = pickList('delve', 'exile', 'delve', cands, Math.min(cost.generic, cands.length), payDelve || [], `${def.name} (delve): exile cards from your graveyard? Each pays {1} of ${L.costText(cost)}`);
+          if (!payDelve) return null;
+          cost.generic -= payDelve.length;
+        }
+        if (pk.improvise) {
+          const cands = g.bf.filter(o => o.def.types.has('artifact') && !o.tapped && o !== harmonizeTap);
+          payImp = pickList('improvise', 'tap', 'improvise', cands, Math.min(cost.generic, cands.length), payImp, `${def.name} (improvise): tap artifacts you control? Each pays {1} of ${L.costText(cost)}`);
+          if (!payImp) return null;
+          cost.generic -= payImp.length;
+        }
+        if (pk.convoke) {
+          const cands = g.bf.filter(o => g.isCreature(o) && !o.tapped && !payImp.includes(o) && o !== harmonizeTap && o !== sac);
+          payConv = pickList('convoke', 'tap', 'convoke', cands, Math.min(cands.length, cost.generic + cost.pips.length), payConv, `${def.name} (convoke): tap creatures you control? Each pays {1} or one mana of its colour of ${L.costText(cost)}`);
+          if (!payConv) return null;
+          for (const o of payConv) {
+            const i = cost.pips.findIndex(p => String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
+            if (i >= 0) cost.pips.splice(i, 1);
+            else if (cost.generic > 0) cost.generic--;
+            else { D.refuse(`${def.name}: ${o.def.name} has nothing left to pay for convoke`, ev); return null; }
+          }
+        }
+      }
+      const tappedForCost = new Set(payImp.concat(payConv));
+      const exclude = sac || bargainPick || harmonizeTap || tappedForCost.size ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap && !tappedForCost.has(s.obj) : null;
       if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }
       const plan = D.planFrom(g, ev, cost, obj, exclude);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
@@ -608,6 +651,7 @@ function makeDriver(c, port, hs) {
       delete info.sac; delete info.liveMode;
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
+      if (pk.delve || pk.improvise || pk.convoke) { info.delve = (payDelve || []).length; info.delvePicks = payDelve; info.improvised = payImp; info.convoke = payImp.concat(payConv); info.convokePips = []; }
       info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty;
       if (spree) info.spree = spree;
       info.strive = strive;
@@ -1088,6 +1132,8 @@ function makeDriver(c, port, hs) {
         for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }
         // A creature of yours that must block and can (509.1c) must block.
         { const blocking = new Set([].concat(...[...plan.values()])); for (const o of cands) if (!blocking.has(o) && T.mustBlockNow(g, o) && attackers.some(a => T.canBlock(g, o, ag, a)) && !(one && blocking.size)) errs.push(`${o.def.name} must block this combat if able`); }
+        // P54e: a creature that must block one attacker (Table#blockReqs) blocks it if able
+        for (const o of cands) { const rq = T.blockReqs(g, o).filter(r => attackers.includes(r.a) && T.canBlock(g, o, ag, r.a)); if (rq.length && !rq.some(r => (plan.get(r.a) || []).includes(o)) && !(one && [...plan.values()].some(v => v.length))) errs.push(`${o.def.name} must block ${rq[0].a.def.name} this turn if able (${rq[0].src})`); }
         // P44d lures (Table#lures): "all creatures able to block it do so", "must be blocked if able" (509.1c)
         if (!one) for (const a of attackers) for (const { x, text } of T.lures(a)) {
           const ableL = cands.filter(b => T.canBlock(g, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, g, b, ag, a))), on = plan.get(a) || [];
