@@ -569,7 +569,7 @@ SPECIAL.devour = (def, lines) => {
   if (out) return out;
   const x = lines.find(l => /^devour x, where x is the number of creatures devoured this way\.?$/i.test(l.trim()));
   if (x) return { param: 'devoured', what: 'creature', restriction: null, cost: null, n: 1 };
-  if (def.kwStub) { const m = /^(?:(land|food|artifact) )?(\d+)$/i.exec(String(def.keywords.get('devour') || '').trim()); if (m) return { param: +m[2], what: m[1] ? m[1].toLowerCase() : 'creature', restriction: null, cost: null, n: 1 }; }
+  if (def.kwStub || !lines.length) { const m = /^(?:(land|food|artifact) )?(\d+)$/i.exec(String(def.keywords.get('devour') || '').trim()); if (m) return { param: +m[2], what: m[1] ? m[1].toLowerCase() : 'creature', restriction: null, cost: null, n: 1 }; }
   return { unread: lines.find(l => /\bdevour/i.test(l)) || '(no printed line)' };
 };
 DONE.push('extort', 'myriad', 'mentor', 'living weapon', 'devour');
