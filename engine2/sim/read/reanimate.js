@@ -362,7 +362,14 @@ function classify(e, rd, w, at, def, a) {
   // K8 (Moseo, Vein's New Dean): "return up to one target creature card with mana value X or less …, where X is <an amount>":
   // the X caps the target's mana value, it is not the number of cards; the target filter reads X only from a paid X (filter.js),
   // so the cap would hold nothing: unread
-  if (!why && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }
+  // T8: an amount read/amount.js reads (Guardian Scalelord "this creature's power", Moseo "the amount of life you gained this
+  // turn"): rd.xAmt, counted as targets are chosen and again on resolution (effects.js announce / run set g._runX from it)
+  // (only when the data's target holds the "mana value X" words the filter caps it with: Rodolf Duskbringer's does not)
+  if (!why && rd.xWords && /\bmana value x\b/.test(lc(e.target && e.target.object && e.target.object.text || '')) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) {
+    const xm = /\bwhere x is ([a-z0-9 ~'{}-]+?)(?:\.|$)/.exec(w), A = require('./amount'), r = xm && A.read({ kind: 'variable', formula: xm[1] });
+    if (r && !r.unread && r.what !== 'special' && (r.what === 'stat' || /^the amount of life you gained this turn$/.test(xm[1]))) rd.xAmt = { kind: 'variable', formula: xm[1] };
+  }
+  if (!why && !rd.xAmt && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }
   if (!why && rd.condWords && !e.condition && !(PARENT.get(e) && PARENT.get(e).condition) && !(a && (a.condition || (a.trigger && a.trigger.condition)))) rd.form = 'unread', rd.unread = 'a condition the data does not hold: ' + rd.condWords;
   if (rd.form === 'unread') return;
   if (why) {

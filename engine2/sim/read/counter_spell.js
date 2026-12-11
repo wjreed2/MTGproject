@@ -18,8 +18,11 @@
 //   aimsAt    ["you", "creature", "creature_you", "permanent_you", "player", "planeswalker"]: "spell that targets …" (any one)
 //   onlyIf    { mv, colours } checked on resolution: "counter target spell if its mana value is 2 or less", "if it's blue"
 //   may       "you may counter"
-//   unless    { mana: number | 'x' | 'power', per: 'gy_you' | 'artifacts_you' | 'creatures_you' | 'domain' | null }
+//   unless    { mana: number | 'x' | 'power', per: 'gy_you' | 'artifacts_you' | 'creatures_you' | 'domain' | null,
+//               q: an amount (read/amount.js) "mana equal to <amount>" / "plus an additional {k} for each …" (qk: k) }
 //             (the controller of the countered spell or ability may pay; "for each" multiplies the mana by the count)
+//   mv.n      may also be { q: amount } ("with mana value X or less, where X is the number of Faeries you control")
+//   hasX      "spell with {X} in its mana cost"; notFromHand "spell that wasn't cast from its owner's hand"
 //   dest      where the countered card goes: 'graveyard' (default) | 'exile' | 'top' | 'bottom' | 'choice' (top or
 //             bottom, its owner's library, chosen by the counterspell's controller) | 'hand'
 //   notCounter true for "exile target spell" filed as a counter (Mindbreak Trap): the spell is exiled, not countered
@@ -103,6 +106,10 @@ function nounList(seg, rd) {
   return true;
 }
 
+/** An amount's words as an amount object (read/amount.js), and whether that reader can count it. */
+const amt = words => ({ kind: 'variable', formula: words });
+function amountOk(words) { const r = require('./amount').read(amt(words)); return !!r && !r.unread && r.what !== 'special' && r.what !== 'probe'; }
+
 function unlessOf(w, rd) {
   const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
   if (!m) return { w, ok: true };
@@ -112,6 +119,8 @@ function unlessOf(w, rd) {
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
   else if ((mm = /^\{x\}, where x is (?:this creature'?s|its|~'?s) power$/.exec(u)) || (mm = /^\{x\}, where x is this creature'?s power$/.exec(u))) rd.unless = { mana: 'power', per: null };
   else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && PER[mm[2]]) rd.unless = { mana: +mm[1], per: PER[mm[2]] };
+  else if ((mm = /^\{(\d+)\} plus an additional \{(\d+)\} for each (.+)$/.exec(u)) && amountOk('for each ' + mm[3])) rd.unless = { mana: +mm[1], per: null, q: amt('for each ' + mm[3]), qk: +mm[2] };
+  else if ((mm = /^mana equal to (.+)$/.exec(u)) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
   else return { w: rest, ok: false, why: 'unless ' + u };
   return { w: rest, ok: true };
 }
@@ -139,6 +148,9 @@ function classify(e, rd, w0, a) {
     const m = /^counter (that spell or ability|that spell|that ability|it|this spell)$/.exec(u.w.trim());
     if (m) { if (m[1] === 'this spell') return unread(w); return set('that', { spells: /spell|^it$/.test(m[1]) ? [spellAlt('')] : null, abilities: /ability|^it$/.test(m[1]) ? { activated: true, triggered: true, from: null } : null }); }
     w = u.w.trim(); }
+  // "…, where X is <amount>" (Spellstutter Sprite): X counted as it is checked
+  let xIs = null;
+  { const x = /,? where x is (.+)$/.exec(w); if (x) { if (!amountOk(x[1])) return unread(w0); xIs = x[1]; w = w.slice(0, x.index); } }
   const m = /^counter (?:(up to (\w+)|any number of|(\w+)) )?target (.+)$/.exec(w);
   if (!m) return unread(w0);
   if (m[1]) { if (/^any number of$/.test(m[1])) { rd.n = 'any'; rd.upTo = true; } else if (m[2]) { rd.n = num(m[2]); rd.upTo = true; } else rd.n = num(m[3]); }
@@ -164,13 +176,16 @@ function classify(e, rd, w0, a) {
     else if ((mm = / with mana value (\d+|x)$/.exec(rest))) { rd.mv = { op: '=', n: mm[1] === 'x' ? 'x' : +mm[1] }; rest = rest.slice(0, mm.index); }
     else if ((mm = / with mana value less than or equal to the number of cards in its controller'?s graveyard$/.exec(rest))) { rd.mv = { op: '<=', n: 'gy_ctl' }; rest = rest.slice(0, mm.index); }
     else if (/ with (?:a )?mana value\b/.test(rest)) return unread(w0); }
+  if (xIs) { if (!rd.mv || rd.mv.n !== 'x') return unread(w0); rd.mv.n = { q: amt(xIs) }; }
+  rest = rest.replace(/ with \{x\} in its mana cost$/, () => { rd.hasX = true; return ''; });
+  rest = rest.replace(/ \[?that wasn'?t cast from its owner'?s hand\]?$/, () => { rd.notFromHand = true; return ''; });
   rest = rest.replace(/ (you don'?t control|an opponent controls|your opponents control|you control)$/, (x, c) => { rd.ctl = c === 'you control' ? 'you' : 'opp'; return ''; });
   // "spell that targets you / a creature / a permanent you control"
   { const t = / that targets (.+)$/.exec(rest);
     if (t) { const v = AIMS[t[1]]; if (!v) return unread(w0); rd.aimsAt = [].concat(v); rest = rest.slice(0, t.index); } }
   if (/\b(?:that|which|whose|with|without|cast|wasn'?t|named|of the chosen|chosen)\b/.test(rest)) return unread(w0);
   if (!nounList(rest.trim(), rd)) return unread(w0);
-  if (!rd.spells && (rd.mv || rd.aimsAt || rd.onlyIf)) return unread(w0);
+  if (!rd.spells && (rd.mv || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand)) return unread(w0);
   return set('target');
 }
 

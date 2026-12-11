@@ -330,6 +330,10 @@ function read(e, a, def) {
         commander: w === 'commander', mvMin: m[3] ? +m[3] : null, from: zone(m[4]) };
       return (e.rd = rd);
     }
+    // "Colorless spells you cast from your hand with mana value 7 or greater have "Cascade, cascade."" (Zhulodok): two instances (times)
+    if (kind === 'static' && (m = /^(colorless )?spells you cast from (your hand|exile|your graveyard) with mana value (\d+) or greater have "?([a-z]+)(, \4)?\.?"?\.?$/.exec(la)) && m[4] === K) {
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: null, commander: false, mvMin: +m[3], from: zone(m[2]), colorless: !!m[1] }; if (m[5]) rd.times = 2; return (e.rd = rd);
+    }
     if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true }; return (e.rd = rd);
     }

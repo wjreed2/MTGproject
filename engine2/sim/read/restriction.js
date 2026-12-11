@@ -50,6 +50,11 @@ const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
+  // spell taxes that hold only on one player's turn or for spells cast from some zones (Table#spellTax): Paladin Class
+  // ("during your turn"), Defense Grid ("except during its controller's turn"), Aven Interrupter ("from graveyards or from exile")
+  [/(?:^|\n)spells your opponents cast during your turn cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], onTurn: 'lock' })],
+  [/(?:^|\n)each spell costs \{(\d+)\} more to cast except during its controller'?s turn/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, onTurn: 'not_caster' })],
+  [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
   // Thalia, Heretic Cathar: "Creatures and nonbasic lands your opponents control enter tapped" (one lock, both kinds: landsNonbasic).
@@ -434,6 +439,8 @@ function onResolution(e, at, ot) {
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };
+  // "If they don't, they can't attack you this combat" (Champions of Minas Tirith): the opponent whose combat it is, as Sandswirl's
+  if (k === 'cant_attack' && /^they can'?t attack you this combat\.?$/i.test(t)) return { form: 'attack_bar' };
   if (k === 'cant_attack' && /can'?t attack you/i.test(ot || t)) return { form: 'vow', maybe: true };   // only with a vow counter's condition (runtime)
   if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(t)) return { form: 'goad' };
   if ((m = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(t))) return { form: 'cast_ban_next', types: [m[2], m[3]].filter(Boolean).map(lc), opps: !/^players/i.test(m[1]) };
@@ -598,6 +605,9 @@ function read(e, a, def, where) {
   // "This artifact can't be sacrificed" / "Spells and abilities your opponents control can't cause you to sacrifice
   // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
   if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && require('./sacrifice_forced').protectLine(e.text || at, def)) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }
+  // "Players may spend mana as though it were mana of any color" (Mycosynth Lattice), "You can spend mana of any type to cast
+  // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
+  if (rd.unread && where === 'static') { const sp = require('./spend_any').read(e.text || at); if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
   if (rd.unread === '') rd.unread = '(no words)';
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
@@ -946,7 +956,8 @@ function untapCard(r, def) {
 // or a kind LOCKS has no rule for (playing lands, paying life to cast, casting from graveyards) is unread.
 function lockCard(r, def) {
   const text = String(r.text || ''), t = lc(text).trim();
-  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t)) return { unread: text };
+  // (an attack tax's own "unless their controller pays {N} [for each of those creatures]" is the lock's words, not a condition)
+  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
   const ls = locksIn(text), have = (rdr(def).locks || []).map(l => l.kind);
   if (!ls.length || !ls.every(l => have.includes(l.kind))) return { unread: text };
   return { form: 'lock', locks: ls.map(l => l.kind) };
@@ -1248,6 +1259,11 @@ function otherCard(r, def) {
     // ... or filed here, with no replacement ability (Leyline Axe, Leyline of Sanctity): read/replacement.js parse reads this
     // entry into def.rdReps.openingHand (Game#openingHandActions) with the same pattern.
     if (require('./replacement').OPENING.test(lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'replacement' }; }
+  // "… your opponents can't win the game" split from a static the card's cant_lose effect reads whole, can't-win and all
+  // (Herald of Eternal Dawn: read/cant_lose.js noWin; Table#cantWin)
+  if (/^(?:you can'?t lose the game and )?your opponents can'?t win the game$/.test(t) && [].concat(def && def.abilities || []).some(a => a && a.kind === 'static' && lc(a.text).includes(t) && (a.effects || []).some(e => e && e.op === 'cant_lose' && e.rd && !e.rd.unread && e.rd.noWin === 'opps'))) return { form: 'by', by: 'cant_lose' };
+  // The mana's spend rider printed after a mana ability and filed here (read/add_mana.js parse gives it back: a.rdSpendText)
+  if ([].concat(def && def.abilities || []).some(a => a && a.rdSpendText && lc(a.rdSpendText).replace(/\.$/, '').trim() === t)) return { form: 'by', by: 'add_mana' };
   // "You have no maximum hand size" (Game#noMaxHand reads the printed line).
   if (/^you have no maximum hand size$/.test(t)) return { form: 'no_max_hand' };
   // "X can't be 0." (107.3, a rule of the X the card's own cost names). A spell with {X} in its mana cost: { form: 'x_min',

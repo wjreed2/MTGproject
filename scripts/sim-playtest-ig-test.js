@@ -183,6 +183,38 @@ console.log('Curse of Chaos');
   check('nothing flagged', !skipsOf(me, 'Curse of Chaos').length, skipsOf(me, 'Curse of Chaos'));
   delete op.pilot.wantsDiscard; delete op2.pilot.wantsDiscard;
 }
+// ───────────── Overencumbered / Champions of Minas Tirith: "that player may pay {1} for each artifact they control / {X}, where X is the
+// number of cards in their hand. If they don't, …" (read/branch.js opp_tax) (38, 11 Dec) ─────────────
+console.log('Overencumbered');
+for (const nl of [1, 5]) {
+  const { t, g, put } = pod([['Overencumbered'], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Plains', 2); for (let i = 0; i < nl; i++) put(op, 'Island');
+  me.pilot.choosePlayerForAura = () => op;
+  const r = cast(t, me, put, 'Overencumbered');
+  const arts = op.bf.filter(o => o.isToken && o.def.types.has('artifact')).map(o => o.def.name).sort();
+  if (nl === 1) check('"enchanted opponent creates a Clue token, a Food token, and a Junk token": on the enchanted opponent\'s side', r.o.enchantsPlayer === op && arts.join() === 'Clue,Food,Junk' && !me.bf.some(o => o.isToken), [arts, me.bf.filter(o => o.isToken).map(o => o.def.name)]);
+  const wurm = put(op, 'Craw Wurm'), life = me.you.life;
+  attackWith(t, op, [[wurm, me]]);
+  if (nl === 1) check('…at the beginning of their combat they cannot pay {1} for each of their three artifacts: creatures can\'t attack', me.you.life === life && !wurm.tapped, [life - me.you.life, wurm.tapped]);
+  else check('…with five lands they pay {3}: the attack goes on', me.you.life === life - 6 && op.bf.filter(o => o.def.name === 'Island' && o.tapped).length === 3, [life - me.you.life, op.bf.filter(o => o.def.name === 'Island' && o.tapped).length]);
+  check('nothing flagged', !skipsOf(me, 'Overencumbered').length, skipsOf(me, 'Overencumbered'));
+}
+console.log('Champions of Minas Tirith');
+for (const nl of [1, 5]) {
+  const { t, g, put } = pod([['Champions of Minas Tirith'], ['Craw Wurm', 'Hill Giant']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Plains', 7);
+  cast(t, me, put, 'Champions of Minas Tirith');
+  for (const o of me.bf.filter(x => x.def.name === 'Champions of Minas Tirith')) o.tapped = true;   // (no block: the attack lands or not)
+  for (let i = 0; i < nl; i++) put(op, 'Island');
+  put(op, 'Hill Giant', 'hand'); put(op, 'Island', 'hand');
+  const wurm = put(op, 'Craw Wurm'), life = me.you.life;
+  attackWith(t, op, [[wurm, me]]);
+  if (nl === 1) check('the monarch: the opponent cannot pay {X} = the two cards in their hand, so they can\'t attack you this combat', me.you.monarch && me.you.life === life && !wurm.tapped, [me.you.monarch, life - me.you.life]);
+  else check('…with five lands they pay {2}: the attack goes on', me.you.life === life - 6 && op.bf.filter(o => o.def.name === 'Island' && o.tapped).length === 2, [life - me.you.life, op.bf.filter(o => o.def.name === 'Island' && o.tapped).length]);
+  check('nothing flagged', !skipsOf(me, 'Champions of Minas Tirith').length, skipsOf(me, 'Champions of Minas Tirith'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
