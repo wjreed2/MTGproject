@@ -232,8 +232,7 @@
     ],
     "Demonic Junker": [
      "the deck check never saw this work: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
-     "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls.",
-     "the engine can't yet do: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle."
+     "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
@@ -2200,7 +2199,6 @@
     ],
     "Teferi, Temporal Archmage": [
      "the deck check never saw this work: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\"",
-     "the engine can't yet do: Teferi, Temporal Archmage can be your commander.",
      "the engine can't yet do: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\""
     ],
     "Teferi, Temporal Pilgrim": [
@@ -2310,7 +2308,6 @@
     "Ulamog, the Defiler": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top half of their library, rounded up.",
      "the engine can't yet do: Ulamog enters with a number of +1/+1 counters on it equal to the greatest mana value among cards in exile.",
-     "the engine can't yet do: Ulamog has annihilator X, where X is the number of +1/+1 counters on it.",
      "the engine can't yet do: When you cast this spell, target opponent exiles the top half of their library, rounded up."
     ],
     "Ultima, Origin of Oblivion": [
@@ -2760,8 +2757,7 @@
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
     "Daretti, Scrap Savant": [
-     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"",
-     "the engine can't yet do: Daretti, Scrap Savant can be your commander."
+     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\""
     ],
     "Dormant Volcano": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
@@ -2778,10 +2774,6 @@
     "Impact Resonance": [
      "the deck check never saw this work: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn.",
      "the engine can't yet do: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn."
-    ],
-    "Liquimetal Coating": [
-     "the deck check never saw this work: {T}: Target permanent becomes an artifact in addition to its other types until end of turn.",
-     "the engine can't yet do: {T}: Target permanent becomes an artifact in addition to its other types until end of turn."
     ],
     "Loreseeker's Stone": [
      "the deck check never saw this work: This ability costs {1} more to activate for each card in your hand."
@@ -2837,9 +2829,7 @@
      "the deck check never saw this work: Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}."
     ],
     "Grey Host Reinforcements": [
-     "the deck check never saw this work: Put a number of +1/+1 counters on this creature equal to the number of creature cards exiled this way.",
-     "the deck check never saw this work: When this creature enters, exile target player's graveyard.",
-     "the engine can't yet do: Put a number of +1/+1 counters on this creature equal to the number of creature cards exiled this way."
+     "the deck check never saw this work: When this creature enters, exile target player's graveyard."
     ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
@@ -3482,8 +3472,7 @@
      "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
     ],
     "Saheeli, the Gifted": [
-     "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it.",
-     "the engine can't yet do: Saheeli, the Gifted can be your commander."
+     "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it."
     ],
     "Steel Hellkite": [
      "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
@@ -3853,9 +3842,6 @@
      "the engine can't yet do: Then exile each permanent unless it's colorless or it's only the color its controller chose."
     ],
     "Twins of Discord": [
-     "the deck check never saw this work: Whenever you attack, choose odd or even.",
-     "the engine can't yet do: Creatures with mana value of that quality can't block this turn.",
-     "the engine can't yet do: Whenever you attack, choose odd or even.",
      "the engine can't yet do: Whenever you attack, choose odd or even. Creatures with mana value of that quality can't block this turn. Each other colorless creature you control has bloodthirst 2."
     ],
     "Ugin, the Ineffable": [

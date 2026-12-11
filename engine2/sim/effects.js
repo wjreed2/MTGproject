@@ -294,6 +294,8 @@ function mentorTargets(g, src) {
   return g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && o.attacking && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < pw && legalTarget(g, o));
 }
 function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
+/** P54k: does hexproof stop seat `g` targeting `o` (Table#hexOk: Nowhere to Run, Glaring Spotlight lift it)? */
+function hexBars(g, o) { return (o.home || g).hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o)); }
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
@@ -306,7 +308,7 @@ function legalTarget(g, x, ctx) {
   const TB = require('./table'), xh = x.home || g;
   if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
   if (xh.hasKw(x, 'shroud')) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
-  return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
+  return !(g.isForeign(x) && ((g.hasKw(x, 'hexproof') && !(g.table && g.table.hexOk(g, x))) || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
 }
 /**
  * Hexproof from <quality> (702.11d): `x` can't be the target of spells or abilities with that quality controlled by its
@@ -651,7 +653,7 @@ function announce(g, list, ctx) {
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -2608,7 +2610,7 @@ const OPS = {
     const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
     const own = g.bf.filter(o => g.isCreature(o));
     const all = () => own.concat(g.foreignBf().filter(isCr));
-    const canAim = o => (o.home || g) === g ? !g.hasKw(o, 'shroud') : !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud');
+    const canAim = o => (o.home || g) === g ? !g.hasKw(o, 'shroud') : !hexBars(g, o) && !g.hasKw(o, 'shroud');
     // the first creature: a target of its own (chosen first), or the creature the words name
     let mine = null;
     if (rd.who === 'target_own' || rd.who === 'target_any') {
@@ -3084,7 +3086,7 @@ const OPS = {
       }
       if (f.controller !== 'you' && ((e.target && e.target.n_targets) || rd.targetWord)) {
         const picks = chosen(g, e, ctx, () => {
-          const cands = g.foreignBf().filter(o => hit(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+          const cands = g.foreignBf().filter(o => hit(o) && !hexBars(g, o) && !g.hasKw(o, 'shroud'));
           // the person may aim it at any legal creature, their own included (115.1); the AI aims it at opponents'
           const legal = () => (g.isHuman && f.controller !== 'opp' ? g.bf.filter(o => hit(o) && !g.hasKw(o, 'shroud')) : []).concat(cands);
           const dies = cands.filter(o => o.home.chars(o).toughness - (o.damage || 0) + t <= 0);
@@ -3992,6 +3994,7 @@ const OPS = {
     const rd = RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def));
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');
     if (rd.form === 'daynight') { if (ctx.announcing || !g.table) return false; g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
     const sc = rd.scope || {};
@@ -4097,7 +4100,7 @@ const OPS = {
         if (ctx.announcing) return false;
         let o = rd.targeted ? null : (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : (ctx.last || [])[0]);
         if (!o && g.table) {
-          const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !x.suspected && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud'));
+          const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !x.suspected && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud'));
           o = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0] || null;
         }
         if (!o || o.zone !== 'battlefield') return false;
@@ -4121,7 +4124,7 @@ const OPS = {
         if (!g.table || ctx.announcing) return false;
         const opp = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp();
         if (!opp) return false;
-        const og = opp.game, c = og.bf.filter(o => og.isCreature(o) && !o.coward && !og.hasKw(o, 'hexproof') && !og.hasKw(o, 'shroud'))
+        const og = opp.game, c = og.bf.filter(o => og.isCreature(o) && !o.coward && !hexBars(g, o) && !og.hasKw(o, 'shroud'))
           .sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0) || og.chars(y).power + og.chars(y).toughness - og.chars(x).power - og.chars(x).toughness)[0];
         if (!c) return false;
         c.coward = true; og.dirty(); g.dirty();
@@ -4964,7 +4967,7 @@ const OPS = {
       if (rd.attackSelf) o = ctx.src;
       else [o] = chosen(g, e, ctx, () => {
         const f = (e.target && e.target.object) || {};
-        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
         return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
       });
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
@@ -4981,7 +4984,7 @@ const OPS = {
     if (rd.form === 'attack_next_combat' && g.table) {
       const f = (e.target && e.target.object) || {};
       const [o] = chosen(g, e, ctx, () => {
-        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
         return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
       });
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
@@ -5076,7 +5079,7 @@ const OPS = {
       if (!g.table) return false;
       const all = [g.bf, g.foreignBf()].flat().filter(o => (o.home || g).isCreature(o));
       const pick = () => {
-        const ok = o => !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud');
+        const ok = o => !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud');
         const own = g.bf.filter(o => g.isCreature(o)), foe = g.foreignBf().filter(o => (o.home || g).isCreature(o) && ok(o));
         const b = g.pilot.chooseEnemyTargets(g, g.isHuman ? all.filter(o => o.home ? ok(o) : true) : foe, 1, 'tap')[0];
         const a = b && g.pilot.chooseOwnTargets(g, (g.isHuman ? all : own).filter(o => o !== b), 1, { op: 'block_req', src: ctx.src })[0];
@@ -5200,7 +5203,7 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'goad: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'host') return false;                      // the Aura's / Equipment's own rule (Game#_auraLand, mustAttackNow)
     const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
-    const canAim = o => !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud') || (o.home || g) === g && !g.hasKw(o, 'shroud');
+    const canAim = o => !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud') || (o.home || g) === g && !g.hasKw(o, 'shroud');
     const all = () => g.bf.filter(isCr).concat(g.foreignBf().filter(isCr));
     const thatP = () => { const p = thatOppOf(g, ctx); return p && p.game; };
     const dfd = () => { const a = ctx.evt && ctx.evt.obj; return (a && a.defending && a.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null; };
@@ -5638,7 +5641,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     // A target "creature" with no controller named is any creature on the table (115.1): the person is offered their own too;
     // the AI aims a hindrance at an opponent's.
     const own = !theirs && f.controller !== 'opp' && g.isHuman ? g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src)) : [];
-    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, 'tap');
+    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, 'tap');
     return isTargeted(e) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
   }
   return ownTargets(g, e, ctx, { creatures: !anyPermanent });
@@ -5915,7 +5918,7 @@ function exileCreatureTargets(g, src, own) {
   return pool.filter(o => {
     const h = o.home || g;
     return o.zone === 'battlefield' && h.isCreature(o) && !h.hasKw(o, 'shroud')
-      && (h === g || !h.hasKw(o, 'hexproof')) && !hexFromBlocks(g, o, src)
+      && (h === g || !h.hasKw(o, 'hexproof') || (g.table && g.table.hexOk(g, o))) && !hexFromBlocks(g, o, src)
       && !require('./table').protectedFrom(h, o, src);
   });
 }
@@ -6437,7 +6440,7 @@ function removal(g, e, ctx, act) {
     // Fell the Mighty: one creature is aimed at; every creature with greater power is destroyed (yours too).
     if (ctx.announcing) return false;
     const all = g.bf.filter(o => g.isCreature(o)).concat(T ? g.foreignBf().filter(o => (o.home || g).isCreature(o)) : []);
-    const legal = all.filter(o => !(o.home && o.home !== g && (o.home.hasKw(o, 'hexproof') || o.home.hasKw(o, 'shroud'))));
+    const legal = all.filter(o => !(o.home && o.home !== g && (hexBars(g, o) || o.home.hasKw(o, 'shroud'))));
     if (!legal.length) return false;
     const [aim] = g.pilot.chooseCreatures(g, legal, 1, 'power_floor', ctx);
     if (!aim) return false;
@@ -6478,7 +6481,7 @@ function removal(g, e, ctx, act) {
   if (!f.all && e.target.who === 'any' && !f.controller && (f.types || []).includes('permanent')) {
     // An unrestricted "target permanent" can be controlled by either player. Keep both sides in the legal target set.
     const cands = g.bf.concat(T ? g.foreignBf() : []).filter(o => F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj)
-      && !(g.isForeign(o) && ((o.home || g).hasKw(o, 'hexproof') || (o.home || g).hasKw(o, 'shroud'))));
+      && !(g.isForeign(o) && (hexBars(g, o) || (o.home || g).hasKw(o, 'shroud'))));
     const n = (e.target && e.target.n_targets) || 1;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const picks = chosen(g, e, ctx, () => {
@@ -6496,7 +6499,7 @@ function removal(g, e, ctx, act) {
     const shares = xr && xr.sharesType === 'event' ? (o => !!ev && PT.some(k => ev.def.types.has(k) && o.def.types.has(k))) : () => true;   // (Cloudstone Curio)
     const f1 = xr && xr.sharesType ? Object.assign({}, f, { text: undefined }) : f;
     const cands0 = !youOwn ? g.bf.filter(o => o !== it && shares(o) && F.matches(g, f1, o, ctx.src, ev))
-      : g.bf.filter(o => !o.stolen).concat(T ? g.foreignBf().filter(o => o.stolen && o.stolen.from === g && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')) : [])
+      : g.bf.filter(o => !o.stolen).concat(T ? g.foreignBf().filter(o => o.stolen && o.stolen.from === g && !hexBars(g, o) && !g.hasKw(o, 'shroud')) : [])
         .filter(o => o !== it && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj));
     const cands = cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
@@ -6509,7 +6512,7 @@ function removal(g, e, ctx, act) {
   if (!T) return false;                                                     // goldfish: nothing of the opponents' to hit
   // A real table: the pilot picks the best thing an opponent controls.
   const picks = chosen(g, e, ctx, () => {
-    const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
+    const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !hexBars(g, o) && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
     // "Exile X target creatures": X of them.
     const xT = e.n && e.n.kind === 'x' && (xr ? !!xr.xTargets : /\bx target\b/i.test(e.text || '')) ? Math.max(1, ctx.x || 0) : 0;
     // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
