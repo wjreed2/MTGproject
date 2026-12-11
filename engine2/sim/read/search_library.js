@@ -365,7 +365,11 @@ function read(e, a, def, done) {
   // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
   if (!/^(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?search/.test(s)) {
     const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
+    // "that player loses 3 life, searches their library" (Maralen of the Mornsong), "target player gains 2 life, then searches
+    // their library" (Restorative Technique): the subject of the sentence searches
+    const subj = k > 0 && /^(?:then )?searches /.test(s.slice(k)) && /^(target player|target opponent|that player|each player|each opponent|its controller|its owner) [a-z0-9 +]+, (?:then )?searches /.exec(s);
     if (k > 0) s = s.slice(k);
+    if (subj) s = subj[1] + ' ' + s.replace(/^then /, '');
   }
   // the data's own words dropped "for a card named <this card>" (Daru Cavalier, Wretched Throng, Screaming Seahawk): the
   // ability's sentence has them

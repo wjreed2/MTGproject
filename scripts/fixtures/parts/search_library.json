@@ -5327,6 +5327,243 @@
      "Sol Ring x1"
     ]
    }
+  },
+  {
+   "card": "Maralen of the Mornsong",
+   "variation": "whose: that player (an opponent's draw step; WHO: three seats)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Maralen of the Mornsong"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand",
+      "op2:hand",
+      "op:life"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Maralen of the Mornsong",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": "1",
+      "me:hand": "0",
+      "op2:hand": "0",
+      "op:life": "-3"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Maralen of the Mornsong",
+   "variation": "whose: that player (its controller's own draw step)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Maralen of the Mornsong"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Maralen of the Mornsong"
+    },
+    {
+     "count": {
+      "op:hand": "0",
+      "me:hand": "1"
+     }
+    },
+    {
+     "shuffled": {
+      "op": false,
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mornsong Aria",
+   "variation": "whose: that player (an opponent's draw step; WHO: three seats)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Mornsong Aria"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand",
+      "op2:hand",
+      "op:life"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Mornsong Aria",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": "1",
+      "me:hand": "0",
+      "op2:hand": "0",
+      "op:life": "-3"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Mornsong Aria",
+   "variation": "whose: that player (its controller's own draw step)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Mornsong Aria"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Mornsong Aria"
+    },
+    {
+     "count": {
+      "op:hand": "0",
+      "me:hand": "1"
+     }
+    },
+    {
+     "shuffled": {
+      "op": false,
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Restorative Technique",
+   "variation": "whose: the target player searches their own library (WHO: three seats)",
+   "text": "Target player gains 2 life, then searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.",
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Restorative Technique",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "2",
+      "me:life": "0",
+      "op:Forest": 1,
+      "me:Forest": 0,
+      "op2:Forest": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Forest x1"
+    ]
+   }
+  },
+  {
+   "card": "Restorative Technique",
+   "variation": "whose: the caster as the target; the person searches (private prompt)",
+   "text": "Target player gains 2 life, then searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.",
+   "steps": [
+    {
+     "cast": "me:Restorative Technique"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "me:Plains": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "me",
+    "search": [
+     "Plains"
+    ]
+   }
   }
  ]
 }
