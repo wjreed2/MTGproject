@@ -437,8 +437,7 @@ console.log('\nflagged, not played wrong: events the kernel never emits, flankin
   { const mr = me.bf.find(o => o.def.name === 'Metropolis Reformer'), l0 = me.you.life; me.damageCreature(mr, 2, null); me.flush();
     check('Metropolis Reformer ("is dealt damage"): not flagged; dealt 2, its controller gains 2', !skipsOf(me, 'Metropolis Reformer').length && me.you.life === l0 + 2, { sk: skipsOf(me, 'Metropolis Reformer'), d: me.you.life - l0 }); }
   // EV2: flanking is modelled; Cavalry Master ("other creatures you control with flanking have flanking") is not yet verified.
-  // K1: flanking is a verified part now (scripts/sim-part-keyword-k1-test.js): the EV2 'not yet verified' gap is gone
-  check('Cavalry Master: no EV2 gap for flanking (K1)', !skipsOf(me, 'Cavalry Master').some(r => /not yet verified/.test(r)), skipsOf(me, 'Cavalry Master'));
+  check('Cavalry Master: still flagged (EV2: not yet verified by a kernel scenario)', skipsOf(me, 'Cavalry Master').some(r => /not yet verified/.test(r)), skipsOf(me, 'Cavalry Master'));
   // P54: her "must be blocked if able" is read (read/restriction.js otherCard -> rd.mblk lure; Table#lures), no longer a gap.
   check('Madame Vastra: "must be blocked if able" is read, not flagged', !skipsOf(me, 'Madame Vastra').some(r => /block requirement/.test(r)), skipsOf(me, 'Madame Vastra'));
   check('Hill Giant: nothing flagged', !skipsOf(me, 'Hill Giant').length, skipsOf(me, 'Hill Giant'));

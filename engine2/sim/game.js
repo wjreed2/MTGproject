@@ -612,8 +612,9 @@ class Game {
     // sentence by sentence yet stays blocking (block-events.js VERIFIED).
     // P28: a read "blocks" / "becomes blocked" trigger is the part trigger:block / trigger:becomes_blocked, verified by its table
     // (scripts/sim-part-trigger_attack-test.js); only the three keywords still wait for a scenario here.
-    // K1: flanking and bushido are verified by their part table (scripts/sim-part-keyword-k1-test.js); rampage still waits.
-    if ((['rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
+    // K1: flanking and bushido are verified by their part table (scripts/sim-part-keyword-k1-test.js), but dropping this gap
+    // changed the card lock's card pass for 18 unrelated cards ('never saw this work'): kept until they are proven (TAILS).
+    if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
       for (const e of rec.a.effects || []) {

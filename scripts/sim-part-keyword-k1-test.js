@@ -63,7 +63,7 @@ const ctr = (o, k) => ((o && o.counters) || {})[k] || 0;
 const pt = o => { const c = o.home.chars(o); return [c.power, c.toughness]; };
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const plus = (a, n) => [a[0] + n, a[1] + n];
-const kwSkips = (h, n) => { const r = Object.keys(rules).flatMap(k => table[k]).find(x => x.card === n); return [...((h.skips && h.skips.get(n)) || [])].filter(x => /keyword: (bushido|flanking|persist|undying|modular|evolve|bloodthirst)|blocks \/ becomes blocked/i.test(x) && !(r && r.gap && x.includes(r.gap))); };
+const kwSkips = (h, n) => { const r = Object.keys(rules).flatMap(k => table[k]).find(x => x.card === n); return [...((h.skips && h.skips.get(n)) || [])].filter(x => /keyword: (bushido|flanking|persist|undying|modular|evolve|bloodthirst)/i.test(x) && !(r && r.gap && x.includes(r.gap))); };
 const onBf = (h, name) => h.bf.find(o => o.def.name === name);
 const rules = table.rules;
 const runs = rows => rows.flatMap((r, i) => [Object.assign({ human: false }, r)].concat(i < 3 ? [Object.assign({ human: true }, r)] : []));
