@@ -902,7 +902,16 @@ function keywordTriggers(def) {
   // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.
   if (kw.has('ripple')) kwOwnCopies(def, /^ripple\b/i);
   if (kw.has('haunt')) kwOwnCopies(def, /^haunt\b/i);
-  if (kw.has('epic')) kwOwnCopies(def, /^epic\b/i);   // POOLA: Game (resolve, upkeep) and Table#cantCastWhy run it   // POOLA: Game#hauntDies / HAUNT_REC run it
+  if (kw.has('epic')) kwOwnCopies(def, /^epic\b/i);
+  // Time travel (701.55a, POOLA): the data files "Time travel." as a put_counter of time counters on some cards (Wibbly-wobbly,
+  // Timey-wimey; Time Beetle) and as the keyword action on others (Rotating Fireplace): the action, read by read/proliferate.js.
+  if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+    if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
+  }
+  // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):
+  // the spell's own effect, first as printed
+  if (kw.has('time travel') && [...(def.types || [])].some(t => t === 'instant' || t === 'sorcery') && /^time travel\.(?:\s*\(|$)/im.test(String(def.text || '')) && !(def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'proliferate')))
+    def.statics.unshift({ a: { kind: 'static', effects: [{ op: 'proliferate', keyword: 'Time Travel', text: 'Time travel.' }], text: 'Time travel.' }, idx: 'time travel' });   // POOLA: Game (resolve, upkeep) and Table#cantCastWhy run it   // POOLA: Game#hauntDies / HAUNT_REC run it
   // Radiance (POOLA, read/radiance.js): the line's single-target effects act on each other object sharing a colour (e.rdRad).
   if (kw.has('radiance')) require('./read/radiance').mark(def);
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
