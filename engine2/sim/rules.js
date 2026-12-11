@@ -145,7 +145,9 @@ function classifyStatic(rec, e) {
   if (e.op === 'change_type' || e.op === 'set_pt') { const rd = e.rd; return rd && (rd.form || rd.parked) && !(rd.unread && !rd.parked) ? { kind: 'read_elsewhere' } : null; }
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
   if (/creatures you control can boast twice during each of your turns rather than once/.test(text)) return { kind: 'read_elsewhere' };   // Game#activatable (Birgi)
-  if (e.op === 'branch' || e.op === 'extra_trigger') {
+  // P55d: extra_trigger is read once by read/extra_trigger.js (e.rd.st, or e.rd.unread: a gap at Game#audit)
+  if (e.op === 'extra_trigger') { const rd = require('./read/extra_trigger').read(e, a); return rd.st ? Object.assign({}, rd.st) : null; }
+  if (e.op === 'branch') {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin
     // Veyran: "If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, …"
