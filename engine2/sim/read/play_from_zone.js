@@ -47,6 +47,7 @@
 //   owner    the permission is the exiled card's owner's ("its owner may play it"); costMore {N} more (costMoreOpp: only
 //            when an opponent of the source's controller casts it)
 //   ifDid    the permission followed "If you do" (the exile before it found the card)
+//   many / kinds (gy_one_turn) any number this turn, of these types or subtypes; colors (permit) only spells of these colours
 //   lifeCost "pay life equal to its mana value rather than paying its mana cost"
 //   unread   the words when they are not understood
 
@@ -281,6 +282,10 @@ function classify(e, rd, w, at, def, a) {
   // your graveyard, exile it instead." (Mission Briefing): chosen on resolution, not targeted
   if (from === 'graveyard' && !rd.free && /^(?:then )?choose an? [a-z ]+ card in your graveyard\. you may cast it this turn\b/.test(w)) { rd.form = 'gy_target'; rd.chooseOnly = true; rd.exileAfter = /exile it instead/.test(w + ' ' + at); return; }
   if (from === 'graveyard' && !rd.free && /^you may cast an? ([a-z ]+?) spell from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_one_turn'; return; }
+  // P15e: "You may cast Zombie spells from your graveyard this turn" (Liliana, Untouched by Death): any number this turn, each
+  // a card of those types or subtypes (`kinds`), for its cost, as its type allows
+  { const ga = /^you may cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard this turn$/.exec(w);
+    if (ga && from === 'graveyard' && !rd.free) { rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = ga[1].split(' and '); return; } }
   // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the
   // graveyard, this turn, a land with the land play (Game#gyLands), a spell for its cost as its type allows (castFromOptions)
   if (from === 'graveyard' && !rd.free && /^you may (play|cast) (?:that card|it|those cards|them) this turn$/.test(w)) { rd.form = 'gy_permit'; rd.verb = /^you may play/.test(w) ? 'play' : 'cast'; rd.dur = 'turn'; return; }
@@ -320,6 +325,13 @@ function classify(e, rd, w, at, def, a) {
       if (/mana value (?:x|less than or equal to)|if (?:that spell'?s|its) mana value/.test(w)) { rd.form = 'unread'; rd.unread = 'free cast, mana value cap: ' + w; }
       return;
     }
+    // P15e: "For as long as it remains exiled, you may cast it if it's a creature spell" (Vivien, Champion of the Wilds): a
+    // permission on that card for those types only; the data's condition restates it (condRead)
+    { const vq = /^for as long as it remains exiled, you may cast it if it'?s an? ([a-z]+) spell$/.exec(w);
+      if (vq && ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'].includes(vq[1])) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'exiled'; rd.types = [vq[1]]; if (e.condition) rd.condRead = true; return; } }
+    // P15e: "You may cast red spells from among them this turn" (Chandra, Dressed to Kill): those cards of that colour (`colors`)
+    { const cs = /^you may cast (white|blue|black|red|green) spells from among (?:them|those (?:exiled )?cards|the exiled cards) this turn$/.exec(w);
+      if (cs) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cs[1]]]; return; } }
     if (/pay life equal to its mana value rather than/.test(at) || /play one of those cards/.test(w)) { rd.form = 'permit_one'; rd.lifeCost = /pay life equal to its mana value/.test(at); return; }
     // "…then choose one of them. You may play that card this turn." (Party Thrasher, You Find Some Prisoners): one of them
     if (/^(?:if you do, exile [^.]*, then )?choose one of them\b/.test(w) || (/^choose one of them\.?$/.test(w))) {
@@ -400,6 +412,10 @@ function staticOf(w, at, dt) {
     return { kind: 'cast_from', zone: 'library', lands: !!m[1], words };
   }
   if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], words: null, life: /pay life equal to its mana value rather than/.test(at + ' ' + t) };
+  // P15e: "You may [play lands and] cast Insect spells from your graveyard" (Zask): any number, each a card of those types or
+  // subtypes, as its type allows (the lands are their own effect); no rider in the sentence
+  if ((m = /^(?:you may )?(?:play lands and )?cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard\.?$/.exec(t)) && /^you may (?:play lands and )?cast [a-z]+(?: and [a-z]+)? spells from your graveyard\.?$/.test(at))
+    return { kind: 'cast_from', zone: 'graveyard', words: m[1].split(' and ') };
   if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] };
   if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(at + ' ' + t))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], milled: true };

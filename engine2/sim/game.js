@@ -1848,6 +1848,7 @@ class Game {
     if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
     if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
+    if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
@@ -6388,9 +6389,9 @@ class Game {
     for (const p of this.gyOneTurn || []) {
       if (p.used || p.seq !== this.turnSeq || p.key !== now) continue;
       for (const o of this.you.graveyard) {
-        if (o.def.isLand || !F.matches(this, p.f, o, p.src)) continue;
+        if (o.def.isLand || (p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
         const info = this.castable(o, 'hand');
-        if (info) out.push({ obj: o, info, mark: () => { p.used = true; } });
+        if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
       }
     }
     // "You may cast this card from your graveyard (or from exile)."

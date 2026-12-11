@@ -4534,7 +4534,7 @@ const OPS = {
       case 'gy_one_turn': {
         // "You may cast a creature spell from your graveyard this turn" (Chainer): one card that fits, this turn, for its cost
         if (ctx.announcing) return false;
-        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false });
+        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null });   // P15e: many / kinds (Liliana, Untouched by Death)
         g.note(`    may cast a spell from the graveyard this turn`);
         return true;
       }
@@ -7434,6 +7434,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playFree = !!rd.free;
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
   o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
+  o.playColors = rd.colors || null;                              // P15e: "red spells from among them" (Chandra, Dressed to Kill)
   o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
 }
 /** Cast spells now, during resolution (608.2g), without paying their mana costs: the best first, as many as allowed. */
