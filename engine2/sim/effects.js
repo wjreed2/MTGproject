@@ -4257,7 +4257,7 @@ const OPS = {
       // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
       case 'turn_trigger': {
         // "Until end of turn, whenever target creature deals damage" (Spiritualize): the creature, a target of this spell
-        if (rd.bound === 'target') { const tg = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1) || []).slice(0, 1) : []; }); if (ctx.announcing) return false; ctx.boundTo = tg; }
+        if (rd.bound === 'target') { const tg = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; }); if (ctx.announcing) return false; ctx.boundTo = tg; }
         if (ctx.announcing) return false;
         if (rd.bound !== 'target' && !rd.scope && side(e, ctx, 'you') !== 'you') break;   // (a scoped head, "whenever a player …": the caster's trigger, whoever the data names)   // (bound to a target: the target is the creature watched)
         // bound to one creature: the target of this effect, or the creature an earlier part chose ("that creature")

@@ -7272,6 +7272,7 @@ class Game {
     if (rec.cycInst && rec.cycInst.cost.life) this.loseLife(rec.cycInst.cost.life, { pay: true });   // P50
     // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): it stays in hand; the effect moves it
+    if (rdh.handReveal) this.note(`    reveals ${obj.def.name} from hand`);   // T15: forecast (702.57a): revealed, kept in hand
     if (rdh.handStay) { this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     if (rdh.handExile) { this.move(obj, 'exile'); this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     this.move(obj, 'graveyard');

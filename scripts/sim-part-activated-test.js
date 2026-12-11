@@ -452,6 +452,48 @@ console.log('T15: blight N as a cost ("Blight 1", "Blight 2", written out "Put a
   }
 }
 
+console.log('T15: forecast, "Reveal this card from your hand" (702.57): from the hand, only in your upkeep, once each turn, the card stays in hand; Tetzimoc: "Activate only during your turn"');
+for (const [name, lands, kind, prep, done] of [
+  ['Skyscribing', 3, 'Island', null, (g, t, h0) => g.you.hand.length === h0 + 1 && t.games[1].you.hand.length > 0],
+  ['Pride of the Clouds', 4, 'Plains', null, g => g.bf.some(o => o.isToken && /Bird/.test(o.def.name))],
+  ['Proclamation of Rebirth', 6, 'Plains', g => { const m = g.you.library.find(o => o.def.name === 'Memnite'); g.move(m, 'graveyard'); }, g => g.bf.some(o => o.def.name === 'Memnite')],
+  ['Paladin of Prahv', 3, 'Plains', g => { const m = g.you.library.find(o => o.def.name === 'Memnite'); g.move(m, 'battlefield'); g.flush(); }, g => true],
+]) {
+  const { t, g, put, lands: L2 } = pod([name, 'Memnite']);
+  L2(Math.min(lands, 3), kind); if (lands > 3) L2(lands - 3, 'Forest');
+  if (/Pride/.test(name)) L2(1, 'Island');
+  if (prep) prep(g);
+  const o = put(name, 'hand'); const rec = o.def.handAbilities.find(r => /reveal this/i.test(r.a.text || ''));
+  const rd = rec && RA.read(rec.a, o.def);
+  check(`${name}: a hand ability, read (forecast: your upkeep, once each turn; the card stays)`, !!rec && !rd.unread && rd.zone === 'hand' && rd.handStay && rd.t.step === 'upkeep' && rd.t.stepOf === 'you' && rd.t.onceTurn, rd);
+  if (!rec) continue;
+  t.step = 'main1'; g.phase = 'main1';
+  check('  in your main phase → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+  goOpp(t); t.step = 'upkeep'; g.phase = 'opp';
+  check('  in an opponent\'s upkeep → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+  t.active = g; for (const x of t.games) x.phase = x === g ? 'upkeep' : 'opp'; t.step = 'upkeep';
+  const info = quiet(g, () => g.handActivatable(o, rec));
+  check('  in your upkeep → offered', !!info, why(g, o, rec));
+  if (!info) continue;
+  const h0 = g.you.hand.length;
+  g.activateFromHand(o, rec, info); settle(t);
+  check('  activated: the card is still in hand and the ability resolved', o.zone === 'hand' && (/Paladin/.test(name) || done(g, t, h0)), { zone: o.zone, hand: g.you.hand.length, h0 });
+  for (const x of g.bf) x.tapped = false; g.dirty();
+  check('  a second time the same turn → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+}
+{
+  const { t, g, put, lands: L2 } = pod(['Tetzimoc, Primal Death', 'Hill Giant']); L2(1, 'Swamp');
+  const o = put('Tetzimoc, Primal Death', 'hand'); put('Hill Giant');
+  const rec = o.def.handAbilities[0]; const rd = rec && RA.read(rec.a, o.def);
+  check('Tetzimoc, Primal Death: "{B}, Reveal this card from your hand" is a hand ability, only during your turn', !!rec && !rd.unread && rd.handStay && rd.t.yourTurn && !rd.t.step, rd);
+  goOpp(t);
+  check('  on an opponent\'s turn → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+  t.active = g; for (const x of t.games) x.phase = x === g ? 'main1' : 'opp';
+  const info = quiet(g, () => g.handActivatable(o, rec));
+  check('  on your turn → offered', !!info, why(g, o, rec));
+  if (info) { g.activateFromHand(o, rec, info); settle(t); const hg = g.bf.find(x => x.def.name === 'Hill Giant'); check('  activated: Tetzimoc stays in hand; a prey counter on the target', o.zone === 'hand' && (hg.counters || {}).prey === 1, hg.counters); }
+}
+
 console.log('cost reductions on abilities');
 {
   const { g, put, lands } = pod(['Dragonfire Blade', 'Grizzly Bears']);

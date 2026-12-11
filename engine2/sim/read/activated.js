@@ -139,6 +139,8 @@ function costPart(p, selfName) {
   if (/^put a card from your hand on top of your library$/.test(s)) return { k: 'hand_top', n: 1 };
   // (P11b) "Exile this card from your hand" (Glamorous Outlaw; Simian Spirit Guide's mana): the ability works from the hand
   if (/^exile this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_exile' };
+  // T15: "Reveal this card from your hand" (forecast, 702.57; Tetzimoc): the ability works from the hand and the card stays there
+  if (/^reveal this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_reveal' };
   // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal, City of Shadows), "…another nontoken artifact creature you control"
   if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
@@ -347,6 +349,7 @@ function readWith(a, line, selfName) {
   { const head = String(line || a.text || "").split(':')[0].toLowerCase(), o = other.toLowerCase();
     rd.zone = 'battlefield';
     if (rd.parts.some(p => p.k === 'hand_exile')) { rd.zone = 'hand'; rd.handExile = true; }
+    else if (rd.parts.some(p => p.k === 'hand_reveal')) { rd.zone = 'hand'; rd.handStay = true; rd.handReveal = true; }
     else if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
     else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
     else if (/\b(return|put) this card from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
@@ -362,7 +365,7 @@ function readWith(a, line, selfName) {
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.object && e.target.object.or_self) && /^\{[^}]*\}: put this card from your hand onto the battlefield\.?$/i.test(String(a.text || ''))) { rd.zone = 'hand'; rd.handStay = true; }   // not discarded: the effect moves it
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
-    if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile'); }
+    if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile' && p.k !== 'hand_reveal'); }
   if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
@@ -408,6 +411,9 @@ function readWith(a, line, selfName) {
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);
   if (rd.boast) rd.t.onceTurn = true;
+  // T15: forecast (702.57b): "Activate only during your upkeep and only once each turn" is the keyword's own rule (the reminder
+  // may be missing from the data's text)
+  if (/^forecast\s*[\u2014-]/i.test(text.trim())) { rd.forecast = true; rd.t.step = 'upkeep'; rd.t.stepOf = 'you'; rd.t.onceTurn = true; }
   // Keyword abilities that are sorcery-speed by their own rules: equip 702.6a, reconfigure 702.151a, level up 702.87a, craft 702.167a, station 702.184a.
   if (/^(equip|reconfigure|level up|craft with|station|scavenge|transmute)\b/i.test(kwText) && !rd.t.instant) rd.t.sorcery = true;   // K7: scavenge 702.97a, transmute 702.53a                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
   rd.cut = cutOf(line);
