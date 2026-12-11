@@ -35,6 +35,9 @@
 //     reflexive_lost     "… When you do, … target …" with no reflexive branch in the data (Ancient Bronze Dragon)
 //     who_chooses        "target creature that player controls" (one player's objects; the filter can only say every
 //                        opponent's) or "target player exiles a card from their graveyard" (that player chooses; no field)
+//   (added by DET4, 11 Dec D4c audit: Raffine, Scheming Seer)
+//     attack_as_tapped   a filter whose words say attacking / blocking held as tapped: true with no attacking field (a
+//                        vigilance attacker is left out, any tapped creature passes)
 //
 //   NO FIELD (the text says something the data has no place for, so the engine can only get it from the words; these
 //   are counted, not held against the card: they are the work list for the part readers, engine2/sim/read/):
@@ -170,6 +173,21 @@ function whoChooses(e, a, leaves) {
   }
   return null;
 }
+// D13 (DET4, D4c audit: Raffine, Scheming Seer): "attacking" / "blocking" stored as tapped. A filter with tapped: true and no
+// attacking / blocking field whose words say attacking or blocking (and not tapped): filter.js checks f.tapped as well as the
+// words, so a vigilance attacker (untapped) is left out and any tapped creature passes the field. Not for untap (an untapped
+// attacker needs no untapping).
+function attackAsTapped(e, a) {
+  if (!e || e.op === 'untap') return null;
+  const fs = [['target', e.target && e.target.object], ['count', e.n && e.n.of]];
+  for (const [where, f] of fs) {
+    if (!f || typeof f !== 'object' || f.tapped !== true || f.attacking != null || f.blocking != null) continue;
+    const words = String(f.text || '') || String(e.text || a.text || '');
+    const m = /\b(attacking|blocking)\b/i.exec(words);
+    if (m && !/\btapped\b/i.test(words)) return `"${m[1]}" but the ${where} filter has tapped: true and no ${m[1]} field (${e.op}): ${words.slice(0, 80)}`;
+  }
+  return null;
+}
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
   let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
@@ -212,6 +230,7 @@ function checkFace(face, oracle, kwNames) {
         continue;
       }
       if (!t && !CONTAINERS.has(e.op)) { const wc = whoChooses(e, a, leaves); if (wc) W('who_chooses', wc); }   // D8: an effect with no words of its own (Graveyard Shovel)
+      if (!t && !CONTAINERS.has(e.op)) { const at = attackAsTapped(e, a); if (at) W('attack_as_tapped', at); }   // D13: no words of its own (Raffine's connive target)
       if (!t || CONTAINERS.has(e.op)) continue;
       // words shared by several effects describe more than this one; an ability's words also describe its trigger and cost
       const shared = !!e.text && textUses.get(e.text) > 1, ownWords = !!e.text && !shared;
@@ -254,6 +273,7 @@ function checkFace(face, oracle, kwNames) {
       // controller ('controller' / 'you', or 'owner' for another card's owner): the engine gives it to the wrong player.
       { const ow = whoOther(e, a, leaves); if (ow) W('who_other', ow); }
       { const wc = whoChooses(e, a, leaves); if (wc) W('who_chooses', wc); }   // D8
+      { const at = attackAsTapped(e, a); if (at) W('attack_as_tapped', at); }   // D13
       // whose permanents
       if (f && ownWords && !/\b(whenever|when|if|for each|as long as|unless|where x)\b/.test(tl)) {
         const m = /\b(?:target|each|all)\b[^.,;:]{0,60}?\b(you control|you don't control|an opponent controls|your opponents control|opponents control)\b/.exec(tl);

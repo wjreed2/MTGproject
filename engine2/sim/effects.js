@@ -5769,7 +5769,7 @@ function rollDiceN(g, n, sides, ctx, table) {
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
-  for (const r of rolls) g.emit('die_roll', { amount: r, controller: 'you' });
+  { const batch = { rolls, sum: rolls.reduce((a, b) => a + b, 0), sides }; for (const r of rolls) g.emit('die_roll', { amount: r, sides, controller: 'you', batch }); }   // P31i: one roll is one batch ("one or more dice")
   return rolls;
 }
 
@@ -5797,7 +5797,7 @@ function rollPlanar(g, n, ctx) {
   if (extra) faces.splice(faces.indexOf('blank') >= 0 ? faces.indexOf('blank') : 0, 1);   // all faces do the same here
   ctx.planar = faces;
   g.note(`    rolled the planar die: ${faces.join(', ')} (no plane: nothing happens)`);
-  for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you' });
+  { const batch = { rolls: [], sum: 0, sides: null }; for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you', batch }); }
   return true;
 }
 
@@ -7743,7 +7743,7 @@ function ringTempts(g) {
   g.ringBearer = pick || null;
   g.ringTemptsTurn = g.turnKey;
   g.note(`    the Ring tempts you (level ${g.ringLevel})${pick ? ': ' + pick.def.name + ' is your Ring-bearer' : ''}`);
-  g.emit('ring_tempts', { obj: pick || undefined });
+  g.emit('ring_tempts', { obj: pick || undefined, controller: 'you' });
   return true;
 }
 
