@@ -1,0 +1,13 @@
+{"part":"keyword:storm (702.40)","ops":[],"cards":"fixtures/parts/p55e-kw-cards.json",
+"note":"read/keyword.js SPECIAL.storm (strictKw); Game#cast counts the instance through kw() (702.40a). The stack and counter cases are scripts/sim-part-storm-test.js.",
+"rows":[
+{"card":"Empty the Warrens","variation":"two spells before it: two copies, six Goblins (702.40a)","steps":[{"cast":"me:Opt"},{"cast":"me:Shock","aim":"player:op"},{"cast":"me:Empty the Warrens"},{"expect":{"6 Goblins":"tokens:me:Goblin:6","read":"kw:Empty the Warrens:storm:read","no words part":"part:Empty the Warrens:storm:not"}}]},
+{"card":"Empty the Warrens","variation":"the first spell of the turn: no copies","steps":[{"cast":"me:Empty the Warrens"},{"expect":{"2 Goblins":"tokens:me:Goblin:2"}}]},
+{"card":"Chatterstorm","variation":"every player's spells count: one of an opponent's, one of mine","steps":[{"cast":"op:Opt"},{"cast":"me:Opt"},{"cast":"me:Chatterstorm"},{"expect":{"3 Squirrels":"tokens:me:Squirrel:3","read":"kw:Chatterstorm:storm:read"}}]},
+{"card":"Tendrils of Agony","variation":"who: target player loses, you gain; the copies at the same player, nobody else (3 seats)","seats":3,"steps":[{"cast":"me:Opt"},{"cast":"me:Tendrils of Agony","aim":"player:op2"},{"expect":{"op2 lost 4":"life:op2:36","op untouched":"life:op:40","me gained 4":"life:me:44"}}]},
+{"card":"Stormscale Scion","variation":"a permanent spell: the copies become token creatures (702.40a, 707.10f)","steps":[{"cast":"me:Opt"},{"cast":"me:Stormscale Scion"},{"expect":{"one token copy":"tokens:me:Stormscale Scion:1","read":"kw:Stormscale Scion:storm:read"}}]},
+{"card":"Empty the Warrens","variation":"person's seat: the person's storm spell is copied","human":"me","steps":[{"cast":"me:Opt"},{"cast":"me:Empty the Warrens"},{"expect":{"4 Goblins":"tokens:me:Goblin:4"}}]},
+{"card":"Grapeshot","variation":"'Storm' with the new-targets reminder read","steps":[{"expect":{"read":"kw:Grapeshot:storm:read"}}]},
+{"card":"Flusterstorm","variation":"read","steps":[{"expect":{"read":"kw:Flusterstorm:storm:read"}}]},
+{"card":"Brain Freeze","variation":"read","steps":[{"expect":{"read":"kw:Brain Freeze:storm:read"}}]}
+]}

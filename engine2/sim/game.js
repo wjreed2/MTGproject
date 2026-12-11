@@ -222,7 +222,7 @@ class Game {
     let m = null;
     for (const k of this.grants('grantTriggers')) {
       if (!k.watch || k.src.neutered) continue;
-      const hs = k.attached ? (k.src.attachedTo && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+      const hs = k.attached ? (k.src.attachedTo && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
       for (const h of hs) if (!this.lostSince(h, k.src.ts)) { m = m || new Map(); if (!m.has(h)) m.set(h, []); m.get(h).push(k.rec); }
     }
     return m;
@@ -825,7 +825,7 @@ class Game {
     out = own;
     for (const s of T.games) {
       if (s === this || s.eliminated) continue;
-      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k); }
+      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
     }
     return (this._xg[kind] = out);
   }
@@ -839,7 +839,7 @@ class Game {
   grantedAbilities(obj) {
     const out = [];
     for (const k of this.grants('grantActivated')) {
-      if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
+      if (k.attached ? k.src.attachedTo !== obj : !F.matches(k.g || this, k.filter, obj, k.src)) continue;
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
       out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true, granter: k.src });   // granter: the permanent that gives it (a cost that sacrifices or unattaches it)   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
@@ -860,9 +860,18 @@ class Game {
   inheritFrom(obj) {
     const inh = obj.def.inherits;
     if (!inh) return [];
+    // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
+    const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
+    if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
+    if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (c.exiledWith === obj || obj.imprinted === c) && fits(c));
+    if (inh.zone === 'battlefield') {
+      const all = this.bf.map(o => [o, true]).concat(inh.whose === 'any' && this.table ? this.foreignBf().map(o => [o, false]) : []);
+      return all.filter(([o]) => o !== obj && (!inh.whats || inh.whats.some(w => w === 'creature' ? (o.home || this).isCreature(o) : o.def.types.has(w) || F.hasSub(o.home || this, o, w)))
+        && (!inh.legendary || o.def.isLegendary) && (!inh.counter || ((o.counters || {})[inh.counter] || 0) > 0) && (!inh.notSameName || o.def.name !== obj.def.name)).map(([o]) => o);
+    }
     const gys = inh.all && this.table ? [this.you.graveyard].concat(this.opps.filter(p => p.game && !p.dead).map(p => p.game.you.graveyard)) : [this.you.graveyard];
     const out = [];
-    for (const gy of gys) for (const c of gy) if (c.def.subLc.includes(inh.what) || c.def.types.has(inh.what)) out.push(c);
+    for (const gy of gys) for (const c of gy) if (fits(c)) out.push(c);
     return out;
   }
   /** Mana abilities, the inherited ones included (Thranduil with Elvish Archdruid in the graveyard). */
@@ -2075,7 +2084,7 @@ class Game {
 
   sba() {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
-    { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
+    { const T = this.table || this; if (T.dmgOpen || T.resolveOpen) { T.sbaWanted = true; return; } }   // 704.3: none while a spell or ability resolves (Table#run)
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
     if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
@@ -2291,7 +2300,7 @@ class Game {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
     for (const h of this.table ? this.table.games : [this]) {
       if (h.eliminated) continue;
-      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile, this.table ? this.table.stack.filter(it => it.obj && it.obj.def && (it.obj.home || it.g) === h).map(it => it.obj) : [], this.casting && this.casting.obj && this === h ? [this.casting.obj] : [])) for (const d of [x.frontDef || x.def, (x.frontDef || x.def).backDef]) if (d) for (const r of d.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); }   // a back face too (disturb: Brinebound Gift)
+      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile, this.table ? this.table.stack.filter(it => it.obj && it.obj.def && (it.obj.home || it.g) === h).map(it => it.obj) : [], this.casting && this.casting.obj && this === h ? [this.casting.obj] : [])) for (const d of [x.frontDef || x.def, (x.frontDef || x.def).backDef]) if (d) { for (const r of d.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); for (const r of d.statics) for (const e of (r.a && r.a.effects) || []) if (e.op === 'grant_ability' && e.rd && e.rd.st && e.rd.st.event) h._evs.add(e.rd.st.event); } }   // (P24b: a standing granted trigger's event too) a back face too (disturb: Brinebound Gift)
       if (h._evs.has(ev)) return true;
     }
     return false;
@@ -2866,7 +2875,7 @@ class Game {
       for (const k of gts) {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
-        const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+        const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
         for (const h of holders) if (!this.lostSince(h, k.src.ts)) this.queue.push({ src: h, rec: k.rec, evt });
       }
     }
@@ -2892,8 +2901,12 @@ class Game {
       for (const k of gts) {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
+        if (k.tgt && !TBT.fits(this, k.tgt, evt, evt.obj, F)) continue;   // P24b: a granted "becomes the target of a spell …" head (by what, whose)
+        { const tr = k.rec.a.trigger;   // P24b: "during your turn" / "This ability triggers only once each turn" (read/grant_ability.js), per holder
+          if (tr.your_turn && this.table && this.table.active !== this) continue;
+          if (tr.once_each_turn) { const u = evt.obj.used || (evt.obj.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; } }
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
-        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
+        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(k.g || this, k.filter, evt.obj, k.src);
         if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
       // What a Role (any player's) attached to it says in quotation marks: Sorcerer's and Young Hero's "Whenever this
@@ -2968,6 +2981,8 @@ class Game {
    * exert condition settled, or null for any other trigger. HumanGame asks the person instead (driver exertStep).
    */
   _exertGate(q) {
+    // P55e: a trigger of an exert wording read/keyword.js leaves unread ("whenever you exert a creature"): a gap, nothing done
+    if (q && q.src && q.src.def && q.rec && RKW.exertUnreadRec(q.src.def, q.rec)) { this.skip(q.src.def.name, 'exert not read: ' + String(q.rec.a.text || '').slice(0, 80)); return false; }
     if (!exertTrigger(q)) return null;
     const src = q.src, now = this.turnKey + ':' + (this.combat ? this.combat.index : 0);
     if (src.exertNow !== now) {
@@ -3311,7 +3326,7 @@ class Game {
       b = T.dmgOpen; T.dmgOpen = null;
       if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
-      if (T.sbaWanted) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
+      if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }
   }
   /** A batch of damage records: every seat's "deals damage" / "is dealt damage" triggers that it sets off are queued. */
@@ -3533,10 +3548,12 @@ class Game {
     // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
     const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
     for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
-      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : null;
+      // (or filed as a granted ability: read/grant_ability.js st 'cast_flash', spellTypes any of several words)
+      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : e.op === 'grant_ability' && e.rd && !e.rd.unread && e.rd.st && e.rd.st.kind === 'cast_flash' ? e.rd.st : null;
       if (!rd || !(mine || rd.anyPlayer) || !this.active(o, r)) continue;
-      const w = rd.spellType;
-      if (w && !(w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : def.types.has(w) || (def.subLc || []).includes(w))) continue;
+      const fit = w => (w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
+      const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
+      if (ws && !ws.some(fit)) continue;
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
       if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
       return true;
@@ -4114,7 +4131,7 @@ class Game {
       // A land set to a basic land type until end of turn (Moonbow Illusionist, 305.7): only that type's mana ability.
       { const lt = obj.mods && obj.mods.find(m => m.landType); if (lt && d.isLand) { const u = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[lt.landType]; if (u && !obj.tapped) out.push({ id: obj.id, obj, units: [u] }); continue; } }
       const gm = this.grants('grantMana');
-      const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
+      const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(k.g || this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a)
       const manaRecs = d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities;
@@ -5361,7 +5378,7 @@ class Game {
       // by Ral's emblem "Instant and sorcery spells you cast have storm") is copied the same way: each copy is its own
       // spell on the stack, with its own targets, and can be countered by itself.
       // Each instance triggers (702.40b): printed or the emblem's, a static's (Prismari), a "next spell" grant (Storm, Force of Nature).
-      { const k = (d.keywords.has('storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
+      { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
@@ -5558,7 +5575,7 @@ class Game {
       // Storm: once more for each spell cast before it this turn.
       // Storm counts every player's spells this turn; a storm counterspell's copies aim at the same spell (Flusterstorm).
       // (At a table storm is a trigger as the spell is cast: Game#cast. Without a table there is no stack: it is repeated here.)
-      const storm = !this.table && (d.keywords.has('storm') || this.stormByEmblem(d));
+      const storm = !this.table && (!!RKW.kw(d, 'storm') || this.stormByEmblem(d));
       const times = storm ? Math.max(1, this.table ? this.table.games.reduce((n, h) => n + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) : this.you.spellsThisTurn) : 1;
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
@@ -6158,7 +6175,7 @@ class Game {
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (rd.equip) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
-    if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; this.note(`    ${obj.def.name} is exerted`); }
+    if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted`); }
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
@@ -7564,14 +7581,14 @@ const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition,
 const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */
+// P55e: read/keyword.js reads the exert line once (rdKw.exert: attack, once, rec); this reads its fields only.
 function exertTrigger(q) {
   const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
   if (!tr || tr.event !== 'attack' || !src || !src.def) return false;
-  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
-  return /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
+  return RKW.exertRec(src.def, rec);
 }
-/** "If this creature hasn't been exerted this turn, you may exert it as it attacks" (Combat Celebrant). */
-const exertOncePerTurn = q => /hasn'?t been exerted this turn/i.test(String(q.rec.a.text || '') + ' ' + String((q.rec.a.trigger.condition && q.rec.a.trigger.condition.text) || '') + ' ' + String(q.src.def.text || ''));
+/** "If this creature hasn't been exerted this turn, you may exert it as it attacks" (Combat Celebrant): rdKw.exert.once. */
+const exertOncePerTurn = q => { const r = RKW.kw(q.src.def, 'exert'); return !!(r && r.once); };
 /** The trigger without its "you may exert …" / "if it hasn't been exerted" condition: that was settled as it attacked. */
 const exertSettled = q => Object.assign({}, q, { rec: Object.assign({}, q.rec, { a: Object.assign({}, q.rec.a, { trigger: Object.assign({}, q.rec.a.trigger, { condition: null }) }) }) });
 

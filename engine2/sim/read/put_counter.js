@@ -37,6 +37,7 @@
 //   n         an amount the words give when the data gives none (a spec F.quantity reads)
 //   distribute "distribute N counters among …": N in all, at least one on each target (601.2d)
 //   anaphor   'blinked' — "put a counter on it" after a blink: the permanent that came back
+//             'made' — "create a … token and put N counters on it": the token(s) the create_token before it made
 //   eachPlayer "target player puts … on each creature they control" (Shadrix): that player's creatures
 //   upTo      "up to N target …"
 //   mod       { op: 'mult' | 'add' | 'half', k, kinds: null | [kind…], perm: null | { types, sub, other, self }, owner:
@@ -304,8 +305,11 @@ function read(e, a, def, where, ptext, prev) {
   }
   // ── "… return it to the battlefield with N <kind> counters on it" ──
   if (/^with (?:a|an|one|two|three|four|five|\d+|x|that many|an additional|a number of) .*counters? on (?:it|them|that creature|him|her)\b/.test(t) || /^(?:it|each of them|that creature) enters with (?:an? |\d+ |one |two |three )?additional\b/.test(t)) { rd.form = 'with_return'; return rd; }
+  // ── "Create a 0/0 … token and put X +1/+1 counters on it" (Fractal Anomaly, Paradox Zone): the token(s) the create_token
+  // just before it made (ctx.last), not a target; put in the same resolution, before any state-based check (704.3) ──
+  if (prev && prev.op === 'create_token' && !/\btarget\b/.test(t) && /\bcounters? on (?:it|them|each of them|that token|those tokens|the token|each of those tokens)\b/.test(t)) rd.anaphor = 'made';
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
-  if (!obj && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
+  if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──
   if (/\bdistribute\b|\bdivided\b/.test(t) || (!t && /\bdistribute [^.]*counters? among\b/.test(aw))) rd.distribute = true;
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──

@@ -266,6 +266,18 @@ console.log('reading check');
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
 }
 {
+  console.log('P55e: exalted / shroud / storm / exert wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities) => L.partsOf({ name: 'Test P55e', keywords: new Map([[k, null]]), text, abilities: abilities || [] });
+  check('a plain "Exalted" line is keyword:exalted only', !ps('exalted', 'Exalted').has('words:keyword:exalted') && ps('exalted', 'Exalted').has('keyword:exalted'));
+  check('"{TK}{TK} — Exalted, exalted" is words:keyword:exalted', ps('exalted', '{TK}{TK} \u2014 Exalted, exalted').has('words:keyword:exalted'));
+  check('"Trample; haste; shroud" is keyword:shroud only', !ps('shroud', 'Trample; haste; shroud').has('words:keyword:shroud'));
+  check('a plain "Storm" line is keyword:storm only', !ps('storm', 'Storm (When you cast this spell, copy it for each spell cast before it this turn.)').has('words:keyword:storm'));
+  check('"Whenever you exert a creature, ..." is words:keyword:exert', ps('exert', 'You may exert this creature as it attacks.\nWhenever you exert a creature, draw a card.').has('words:keyword:exert'));
+  check('"{T}, Exert this creature: ..." with its ability in the data is keyword:exert only', !ps('exert', '{T}, Exert this creature: Draw a card.', [{ kind: 'activated', cost: { tap: true, other: 'Exert this creature' }, text: '{T}, Exert this creature: Draw a card.', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }]).has('words:keyword:exert'));
+  check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };
