@@ -93,7 +93,8 @@ console.log('card lock');
     check('D1e: a spell\'s effect condition nothing reads is words:condition (The Last Agni Kai)', cg(sp('When target creature other than this creature dies this turn')).length === 1, cg(sp('When target creature other than this creature dies this turn')));
     check('D1e: …a read one is not', !cg(sp('If you control an artifact')).length);
     const et = cond => ({ name: 'Cb', isPermanent: true, types: new Set(['land']), keywords: new Map(), abilities: [{ kind: 'triggered', text: 'x', trigger: { event: 'etb' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } }, condition: { text: cond } }] }], triggers: [], statics: [] });
-    check('D1e: "unless you tap an untapped permanent you control" is words:condition (Command Bridge)', cg(et('unless you tap an untapped permanent you control')).length === 1, cg(et('unless you tap an untapped permanent you control')));
+    check('D1e: an "unless" nothing reads ("unless you exile two cards from your graveyard") is words:condition', cg(et('unless you exile two cards from your graveyard')).length === 1, cg(et('unless you exile two cards from your graveyard')));
+    check('D1e: …"unless you tap an untapped permanent you control" is read now (Command Bridge: read/branch.js FLOW 37)', !cg(et('unless you tap an untapped permanent you control')).length, cg(et('unless you tap an untapped permanent you control')));
     check('D1e: …"unless you pay {2}" / "unless that player pays {3}" (effects.js run\'s own unless paths) are not', !cg(et('unless you pay {2}')).length && !cg(et('unless that player pays {3}')).length);
     const echo = Object.assign(et('unless you pay its echo cost'), { keywords: new Map([['echo', null]]) });
     check('D1e: …nor a keyword\'s own cost ("unless you pay its echo cost")', !cg(echo).length); }

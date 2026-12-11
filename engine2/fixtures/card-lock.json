@@ -766,11 +766,6 @@
     "Mutagen Man, Living Ooze": [
      "the deck check never saw this work: When Mutagen Man enters, create X Mutagen tokens."
     ],
-    "Pensive Professor": [
-     "the deck check never saw this work: Increment (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)",
-     "the engine can't yet do: Increment",
-     "the engine can't yet do: Increment (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)"
-    ],
     "Proft's Eidetic Memory": [
      "the deck check never saw this work: At the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one.",
      "the engine can't yet do: At the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one."
@@ -4332,9 +4327,6 @@
     "Duel for Dominance": [
      "the deck check never saw this work: Then the chosen creatures fight each other.",
      "the engine can't yet do: Then the chosen creatures fight each other."
-    ],
-    "Endless Swarm": [
-     "the engine can't yet do: Epic"
     ],
     "Nissa, Who Shakes the World": [
      "the deck check never saw this work: −8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle."

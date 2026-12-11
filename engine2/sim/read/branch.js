@@ -786,6 +786,7 @@ const FLOW = [
   [/^if you put \+1\/\+1 counters on five \w+ this way$/i, true],   // 34 (effects.js)
   [/^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i, true],   // 35 (game.js)
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
+  [/^unless you tap an untapped (permanent|creature|land|artifact) you control$/i, true],   // 37 (effects.js: Command Bridge)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
 function flow(cond, i) {
