@@ -3689,7 +3689,8 @@ class Game {
       const rd = RD_GK.read(e, rec.a, src.def);
       if (rd.form !== 'spell_kw' || rd.kw !== kw || src.neutered || src.blank || !this.active(src, rec)) continue;
       if (!this.spellFits(obj, rd.spell, from)) continue;
-      if (++n && one) return n;
+      n += rd.times || 1;   // ("have "Cascade, cascade."": two instances, Zhulodok)
+      if (one) return n;
     }
     return n;
   }
@@ -3701,6 +3702,7 @@ class Game {
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
     if (sp.commander && !obj.isCommander) return false;
     if (sp.multi && !((d.colors || []).length > 1)) return false;
+    if (sp.colorless && (d.colors || []).length) return false;
     if (sp.legendary && !(d.supertypes && d.supertypes.has('legendary'))) return false;
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first

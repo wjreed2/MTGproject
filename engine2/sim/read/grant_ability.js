@@ -592,10 +592,25 @@ function readGranted(e, a, def) {
   for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readGranted', r, def.name, err.message); } }
 }
 
+/**
+ * "Enchantment spells you cast from your hand have cascade" filed as grant_ability with its keyword named (Wildsear): a
+ * keyword grant to spells, the grant_keyword reader's spell_kw (Game#spellKwCount). Refiled in place, as cards.js refiles a
+ * granted ward; only when that reader reads it whole.
+ */
+function refiledSpellKw(e, a, def, k) {
+  if (k !== 'statics' || !e.keyword || a.kind !== 'static') return false;
+  const RGK = require('./grant_keyword');
+  const c = Object.assign({}, e, { op: 'grant_keyword' }); delete c.rd;
+  const r = RGK.read(c, a, def);
+  if (!r || r.unread || r.form !== 'spell_kw') return false;
+  e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
+  return true;
+}
 function parse(def) {
   if (!def) return def;
   for (const k of LISTS) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability' && refiledSpellKw(e, a, def, k)) continue;
     for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { const rd = read(e, a, def, k); readGranted(e, a, def); if (rd && !rd.unread && rd.st && rd.st.kind === 'inherit') def.inherits = rd.st.inherit; }   // (the reading is cached on the card data: set the def from it each time)
   }
   return def;

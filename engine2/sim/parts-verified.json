@@ -454,19 +454,7 @@
     "unread_note": "keyword only named in a sentence, data error (Mwonvuli Beast Tracker, Odric, Blood-Cursed): words:keyword:reach",
     "test": "scripts/sim-part-keyword-test.js"
   },
-  "keyword:cascade": {
-    "variations": [
-      "printed cascade: exile until a nonland card with lesser mana value, cast it free, the rest to the bottom (702.85a)",
-      "each instance triggers (Cascade, cascade: Maelstrom Wanderer)",
-      "granted to spells by a static: by subtype, mana value N or greater, commander spells, instants and sorceries from hand, the first spell each turn (from exile)",
-      "granted by an ability: the next (noncreature) spell this turn, used up by the first that fits; spells from hand this turn",
-      "two grants are two instances (702.85c)"
-    ],
-    "cards_in_table": 13,
-    "unread_wordings": 4,
-    "unread_note": "Granted cascade left unread (read/grant_keyword.js rd.unread, the card stays unverified): mana from a Treasure spent (Rain of Riches), mana value X or less where X is life lost this turn (Abaddon the Despoiler), a spell's own delirium condition (Bloodbraid Marauder, Bigger on the Inside); and a sentence 'has cascade as long as' is words:keyword:cascade.",
-    "test": "scripts/sim-part-keyword-cascade-test.js"
-  },
+  "keyword:cascade": {"variations":["printed cascade: exile until a nonland card with lesser mana value, cast it free, the rest to the bottom (702.85a)","each instance triggers (Cascade, cascade: Maelstrom Wanderer)","granted to spells by a static: by subtype, mana value N or greater, commander spells, instants and sorceries from hand, the first spell each turn (from exile)","granted by an ability: the next (noncreature) spell this turn, used up by the first that fits; spells from hand this turn","two grants are two instances (702.85c)","granted cascade filed as grant_ability with the keyword named (Wildsear: enchantment spells from hand), and \"Cascade, cascade\" granted to colorless spells with mana value 7 or greater from hand (Zhulodok: two instances)"],"cards_in_table":15,"unread_wordings":4,"unread_note":"Granted cascade left unread (read/grant_keyword.js rd.unread, the card stays unverified): mana from a Treasure spent (Rain of Riches), mana value X or less where X is life lost this turn (Abaddon the Despoiler), a spell's own delirium condition (Bloodbraid Marauder, Bigger on the Inside); and a sentence 'has cascade as long as' is words:keyword:cascade.","test":"scripts/sim-part-keyword-cascade-test.js"},
   "keyword:suspend": {
     "variations": [
       "suspend N from hand for its cost: exiled with N time counters (real counters, 122.1)",
