@@ -4053,7 +4053,7 @@ const OPS = {
         if (!hosts.length) return false;
         const until = grantUntil(g, rd);
         for (const o of hosts) {
-          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) };
+          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g), while: (g.table || g)._curWhile || null };   // (P33b durations: "for as long as you control this creature", Quicksmith Rebel)
           o.gainedActs = (o.gainedActs || []).filter(r => r.entry === (o.bfEntries || 0)).concat([rec]);
           (o.home || g).dirty();
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
@@ -9128,7 +9128,8 @@ function grantHosts(g, e, ctx, rd) {
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
-  if (!hosts) hosts = ownTargets(g, e, ctx, { anyController: true });
+  // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
+  if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
 }
 /** How long a one-shot grant lasts, as the kernel keeps it: null for good, a turn id, or { by, seq } until that player's next turn. */
