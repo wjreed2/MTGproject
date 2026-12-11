@@ -1,0 +1,779 @@
+{
+ "part": "keyword:entwine",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Tooth and Nail",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Tooth and Nail:entwine:{2}",
+      "read": "kw:Tooth and Nail:entwine:read",
+      "not words:keyword": "part:Tooth and Nail:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savage Beating",
+   "text": "Entwine {1}{R}",
+   "variation": "entwine {1}{R} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Savage Beating:entwine:{1}{R}",
+      "read": "kw:Savage Beating:entwine:read",
+      "not words:keyword": "part:Savage Beating:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kaya's Guile",
+   "text": "Entwine {3}",
+   "variation": "entwine {3} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kaya's Guile:entwine:{3}",
+      "read": "kw:Kaya's Guile:entwine:read",
+      "not words:keyword": "part:Kaya's Guile:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin War Party",
+   "text": "Entwine {2}{R}",
+   "variation": "entwine {2}{R} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Goblin War Party:entwine:{2}{R}",
+      "read": "kw:Goblin War Party:entwine:read",
+      "not words:keyword": "part:Goblin War Party:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unbounded Potential",
+   "text": "Entwine {3}{W}",
+   "variation": "entwine {3}{W} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Unbounded Potential:entwine:{3}{W}",
+      "read": "kw:Unbounded Potential:entwine:read",
+      "not words:keyword": "part:Unbounded Potential:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dream's Grip",
+   "text": "Entwine {1}",
+   "variation": "entwine {1} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Dream's Grip:entwine:{1}",
+      "read": "kw:Dream's Grip:entwine:read",
+      "not words:keyword": "part:Dream's Grip:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirage Mockery",
+   "text": "Entwine {2}{U}",
+   "variation": "entwine {2}{U} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mirage Mockery:entwine:{2}{U}",
+      "read": "kw:Mirage Mockery:entwine:read",
+      "not words:keyword": "part:Mirage Mockery:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Journey of Discovery",
+   "text": "Entwine {2}{G}",
+   "variation": "entwine {2}{G} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Journey of Discovery:entwine:{2}{G}",
+      "read": "kw:Journey of Discovery:entwine:read",
+      "not words:keyword": "part:Journey of Discovery:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rude Awakening",
+   "text": "Entwine {2}{G}",
+   "variation": "entwine {2}{G} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Rude Awakening:entwine:{2}{G}",
+      "read": "kw:Rude Awakening:entwine:read",
+      "not words:keyword": "part:Rude Awakening:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Road of Return",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Road of Return:entwine:{2}",
+      "read": "kw:Road of Return:entwine:read",
+      "not words:keyword": "part:Road of Return:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reap and Sow",
+   "text": "Entwine {1}{G}",
+   "variation": "entwine {1}{G} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Reap and Sow:entwine:{1}{G}",
+      "read": "kw:Reap and Sow:entwine:read",
+      "not words:keyword": "part:Reap and Sow:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wail of the Nim",
+   "text": "Entwine {B}",
+   "variation": "entwine {B} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Wail of the Nim:entwine:{B}",
+      "read": "kw:Wail of the Nim:entwine:read",
+      "not words:keyword": "part:Wail of the Nim:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grab the Reins",
+   "text": "Entwine {2}{R}",
+   "variation": "entwine {2}{R} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Grab the Reins:entwine:{2}{R}",
+      "read": "kw:Grab the Reins:entwine:read",
+      "not words:keyword": "part:Grab the Reins:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gravedig",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Gravedig:entwine:{2}",
+      "read": "kw:Gravedig:entwine:read",
+      "not words:keyword": "part:Gravedig:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plunge into Darkness",
+   "text": "Entwine {B}",
+   "variation": "entwine {B} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Plunge into Darkness:entwine:{B}",
+      "read": "kw:Plunge into Darkness:entwine:read",
+      "not words:keyword": "part:Plunge into Darkness:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Promise of Power",
+   "text": "Entwine {4}",
+   "variation": "entwine {4} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Promise of Power:entwine:{4}",
+      "read": "kw:Promise of Power:entwine:read",
+      "not words:keyword": "part:Promise of Power:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Temporal Cascade",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Temporal Cascade:entwine:{2}",
+      "read": "kw:Temporal Cascade:entwine:read",
+      "not words:keyword": "part:Temporal Cascade:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spectral Shift",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Spectral Shift:entwine:{2}",
+      "read": "kw:Spectral Shift:entwine:read",
+      "not words:keyword": "part:Spectral Shift:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solar Tide",
+   "text": "Entwine—Sacrifice two lands",
+   "variation": "entwine {0} + sacrifice (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Solar Tide:entwine:{0}:sacrifice",
+      "read": "kw:Solar Tide:entwine:read",
+      "not words:keyword": "part:Solar Tide:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Barbed Lightning",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Barbed Lightning:entwine:{2}",
+      "read": "kw:Barbed Lightning:entwine:read",
+      "not words:keyword": "part:Barbed Lightning:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shriveling Rot",
+   "text": "Entwine {2}{B}",
+   "variation": "entwine {2}{B} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Shriveling Rot:entwine:{2}{B}",
+      "read": "kw:Shriveling Rot:entwine:read",
+      "not words:keyword": "part:Shriveling Rot:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "One Dozen Eyes",
+   "text": "Entwine {G}{G}{G}",
+   "variation": "entwine {G}{G}{G} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:One Dozen Eyes:entwine:{G}{G}{G}",
+      "read": "kw:One Dozen Eyes:entwine:read",
+      "not words:keyword": "part:One Dozen Eyes:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Betrayal of Flesh",
+   "text": "Entwine—Sacrifice three lands",
+   "variation": "entwine {0} + sacrifice (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Betrayal of Flesh:entwine:{0}:sacrifice",
+      "read": "kw:Betrayal of Flesh:entwine:read",
+      "not words:keyword": "part:Betrayal of Flesh:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Roar of the Kha",
+   "text": "Entwine {1}{W}",
+   "variation": "entwine {1}{W} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Roar of the Kha:entwine:{1}{W}",
+      "read": "kw:Roar of the Kha:entwine:read",
+      "not words:keyword": "part:Roar of the Kha:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abuna's Chant",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Abuna's Chant:entwine:{2}",
+      "read": "kw:Abuna's Chant:entwine:read",
+      "not words:keyword": "part:Abuna's Chant:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flourishing Strike",
+   "text": "Entwine {2}{G}",
+   "variation": "entwine {2}{G} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Flourishing Strike:entwine:{2}{G}",
+      "read": "kw:Flourishing Strike:entwine:read",
+      "not words:keyword": "part:Flourishing Strike:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Second Sight",
+   "text": "Entwine {U}",
+   "variation": "entwine {U} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Second Sight:entwine:{U}",
+      "read": "kw:Second Sight:entwine:read",
+      "not words:keyword": "part:Second Sight:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Incite War",
+   "text": "Entwine {2}",
+   "variation": "entwine {2} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Incite War:entwine:{2}",
+      "read": "kw:Incite War:entwine:read",
+      "not words:keyword": "part:Incite War:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blinding Beam",
+   "text": "Entwine {1}",
+   "variation": "entwine {1} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Blinding Beam:entwine:{1}",
+      "read": "kw:Blinding Beam:entwine:read",
+      "not words:keyword": "part:Blinding Beam:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stir the Pride",
+   "text": "Entwine {1}{W}",
+   "variation": "entwine {1}{W} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Stir the Pride:entwine:{1}{W}",
+      "read": "kw:Stir the Pride:entwine:read",
+      "not words:keyword": "part:Stir the Pride:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twisted Reflection",
+   "text": "Entwine {B}",
+   "variation": "entwine {B} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Twisted Reflection:entwine:{B}",
+      "read": "kw:Twisted Reflection:entwine:read",
+      "not words:keyword": "part:Twisted Reflection:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rain of Rust",
+   "text": "Entwine {3}{R}",
+   "variation": "entwine {3}{R} (702.42a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Rain of Rust:entwine:{3}{R}",
+      "read": "kw:Rain of Rust:entwine:read",
+      "not words:keyword": "part:Rain of Rust:entwine:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kaya's Guile",
+   "variation": "Entwine {3}, paid by the AI (702.42a-b): all four modes, in printed order; WHO: EACH opponent sacrifices a creature (three seats), opponents' graveyards exiled, a Spirit, 4 life",
+   "text": "Entwine",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "op:Island",
+      "op2:Island"
+     ]
+    },
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Kaya's Guile"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op2:Hill Giant": 0,
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "expect": {
+      "Spirit": "tokens:me:Spirit:1",
+      "4 life": "life:me:44",
+      "op graveyard exiled": "inexile:op:Island",
+      "op2 graveyard exiled": "inexile:op2:Island"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Promise of Power",
+   "variation": "Entwine {4} paid (702.42b: modes in printed order): draw five and lose 5 life, THEN an X/X Demon where X is the cards in hand",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Promise of Power"
+    },
+    {
+     "expect": {
+      "lost 5": "life:me:35",
+      "Demon": "tokens:me:Demon:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Road of Return",
+   "variation": "Entwine {2} paid: both modes chosen; the first returns a permanent card to the hand (the commander mode is return_from_gy's tail: a gap is recorded, see TAILS)",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Road of Return"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "skipped": true
+    }
+   ]
+  },
+  {
+   "card": "Goblin War Party",
+   "variation": "Entwine {2}{R} paid: three Goblins, THEN creatures you control get +1/+1 and haste (the new Goblins too, 702.42b)",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Goblin War Party"
+    },
+    {
+     "expect": {
+      "three": "tokens:me:Goblin:3",
+      "pumped": "tokpt:me:Goblin:2:2",
+      "haste": "tokkw:me:Goblin:haste"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin War Party",
+   "variation": "Entwine not paid (the AI declines): one mode only",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "run": "want:me:entwine:no"
+    },
+    {
+     "cast": "me:Goblin War Party"
+    },
+    {
+     "expect": {
+      "one mode": "onemode:me:Goblin:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unbounded Potential",
+   "variation": "Entwine {3}{W} paid: +1/+1 counters on up to two target creatures, then proliferate (each gets a second)",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Unbounded Potential",
+     "aims": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 2
+      },
+      "me:Llanowar Elves": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Journey of Discovery",
+   "variation": "Entwine {2}{G} paid: two basic lands to the hand AND two additional land plays",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Journey of Discovery"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "expect": {
+      "two more land plays": "landplays:me:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rude Awakening",
+   "variation": "Entwine {2}{G} paid: untap all lands you control AND they become 2/2 creatures",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Rude Awakening"
+    },
+    {
+     "expect": {
+      "a 2/2 land": "pt:me:Forest:2:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solar Tide",
+   "variation": "Entwine—Sacrifice two lands (a non-mana entwine cost, parseOptCost): both modes: every creature destroyed; two lands sacrificed",
+   "text": "Entwine",
+   "seats": 2,
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains#2"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "run": "want:me:entwine:yes"
+    },
+    {
+     "cast": "me:Solar Tide"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:Llanowar Elves": 0,
+      "me:Plains": 0,
+      "me:graveyard": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin War Party",
+   "variation": "entwine on the PERSON'S seat: the legal cast carries the entwine cost words the person is asked about (702.42a)",
+   "text": "Entwine",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Goblin War Party"
+      ]
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "offered with entwine": "legal:me:Goblin War Party:hand:yes:entwine"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kaya's Guile",
+   "variation": "entwine on the PERSON'S seat: the legal cast carries the entwine cost words the person is asked about (702.42a)",
+   "text": "Entwine",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Kaya's Guile"
+      ]
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "offered with entwine": "legal:me:Kaya's Guile:hand:yes:entwine"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tooth and Nail",
+   "variation": "entwine on the PERSON'S seat: the legal cast carries the entwine cost words the person is asked about (702.42a)",
+   "text": "Entwine",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Tooth and Nail"
+      ]
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "offered with entwine": "legal:me:Tooth and Nail:hand:yes:entwine"
+     }
+    }
+   ]
+  }
+ ]
+}
