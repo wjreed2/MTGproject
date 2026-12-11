@@ -4261,6 +4261,23 @@ const OPS = {
         g.dirty();
         return true;
       }
+      // 'Target land gains "{T}: Add {G}{G}{G}" until end of turn' (Glorious Sunrise): the targeted permanent's mana ability
+      // while the grant lasts (Game#manaRecs reads gainedMana and its until)
+      case 'mana_target': {
+        const hosts = rd.hostIs === 'self' ? (ctx.announcing ? [] : [ctx.src].filter(o => o && o.zone === 'battlefield')) : grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const cx = rd.until === 'cast_exile' ? ctx.src : null, cxN = cx ? cx.exileCasts || 0 : 0;
+        const until = cx ? null : grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: Object.assign({}, rd.a, { kind: 'mana', effects: e.sub, text }), idx: 'gained:mana:' + (ctx.src ? ctx.src.id : 0) + ':' + text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, while: cx ? () => (cx.exileCasts || 0) === cxN : null };
+          o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+          (o.home || g).dirty();
+          g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}"${cx ? ' until ' + cx.def.name + ' is cast from exile' : until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
+        g.dirty();
+        return true;
+      }
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
       // for as long as it stays on the battlefield.
       case 'self_ability': {

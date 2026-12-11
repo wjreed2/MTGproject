@@ -921,7 +921,7 @@ class Game {
     const d = obj.def;
     if (!d.inherits && !obj.gainedMana) return d.manaAbilities;
     const now = this.table ? this.table.turnId() : this.turnKey;   // a grant until end of turn / your next turn ends (effects mana_group)
-    const out = d.manaAbilities.concat((obj.gainedMana || []).filter(rec => rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0))));
+    const out = d.manaAbilities.concat((obj.gainedMana || []).filter(rec => !(rec.while && !rec.while())).filter(rec => rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0))));
     for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
@@ -4349,9 +4349,13 @@ class Game {
       let oneShot = false;
       for (const u of typed) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
       for (const k of grants) {
-        if (k.sac || (k.tap && !this.canTapForCost(obj))) continue;         // sacrifice-for-mana grants are left unused
-        if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0 }); continue; }
-        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: k.life || 0 };
+        if (k.tap && !this.canTapForCost(obj)) continue;
+        // a granted "{T}, Sacrifice this artifact: Add one mana of any color" (Ninja Pizza's Foods, Lotus Ring's creature): an
+        // option with a sacrifice (oneShot: Game#pay sacrifices the permanent), tried after the permanent's free ones, as a
+        // printed one is
+        if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0, sac: !!k.sac }); if (k.sac) oneShot = true; continue; }
+        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: k.life || 0, sac: !!k.sac };
+        if (k.sac) oneShot = true;
         if (k.only) opt.only = spendOnly(k.only, obj);                    // the granted ability's spend restriction (Nexos)
         if (k.oneColour) opt.oneColour = true;                             // "… mana of any one color" (all of one colour)
         if (k.rad) opt.extra = () => this.givePlayerCounter('rad', k.rad, { by: this });   // "You get two rad counters." on use
@@ -4382,7 +4386,7 @@ class Game {
           extra = () => { obj.manaOnceKey = this.turnKey; this.note(`    ${d.name}: mana, once this turn`); };
         }
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
-        if ((cost.tap || !extra) && !this.canTapForCost(obj)) continue;
+        if ((cost.tap || (!extra && !sac)) && !this.canTapForCost(obj)) continue;   // ("Sacrifice this land: Add {B}" with no {T}, Rain of Filth: tapped or not)
         const rm = RM.ability(rec.a) || {};
         let units = [];
         let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = [];
@@ -5608,7 +5612,7 @@ class Game {
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
+    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target) obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);

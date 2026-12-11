@@ -4,7 +4,8 @@
 //   (a) a static "can't attack you …" restriction (restriction_kind cant_attack, the whom only in the words: Sandwurm
 //       Convergence's "Creatures with flying can't attack you or planeswalkers you control") that gives no pseudo-keyword,
 //       sets no table rule (read/restriction.js locksIn) and is not a Vow-like Aura (Game#mayAttackAt reads those);
-//   (b) a granted mana ability with a sacrifice cost (Minimus Containment): Game#sources leaves it unused;
+//   (b) a granted mana ability with a sacrifice cost (Minimus Containment): Game#sources left it unused (taken out, T1 11 Dec:
+//       Game#sources offers it, oneShot, as a printed one);
 //   (c) a mana ability whose cost sacrifices something that cannot be a creature (Gilded Goose's "Sacrifice a Food",
 //       "Sacrifice an artifact", "Sacrifice a land"): Game#sources leaves it to Game#sacOutlets, which only feeds creatures.
 // cardGaps(def) lists them; the card lock gives the card the part words:<part>, so it is never verified. (Game#audit
@@ -51,7 +52,8 @@ function cardGaps(def) {
     if (!a) continue;
     const m = sacManaUnused(a); if (m) out.push(m);
     if (a.kind !== 'static') continue;
-    for (const e of a.effects || []) { const r = restrictionWordsOnly(e, a, def) || grantedSacMana(e, a, def); if (r) out.push(r); }
+    // ((b) taken out (T1, 11 Dec): Game#sources now uses a granted mana ability whose cost sacrifices the permanent itself)
+    for (const e of a.effects || []) { const r = restrictionWordsOnly(e, a, def); if (r) out.push(r); }
   }
   return out;
 }
