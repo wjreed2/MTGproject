@@ -7255,6 +7255,13 @@ function putBack0(g, o, owner, rd, ctx, extra) {
 }
 /** "…with N <kind> counters on it": the put_counter op after it puts them on as it enters (614.1c), one counter event. */
 function withCountersOf(g, ctx, rd) {
+  // "If a creature / Hero enters this way, it enters with two additional +1/+1 counters on it" (Recommission, Heroic Return): the
+  // branch after it holds one put_counter; only the ones of that kind get them (fits), and the branch's condition sees them (ctx.enteredWay)
+  const br = ctx.next, bc = br && br.op === 'branch' && br.condition && br.condition.rd;
+  if (bc && bc.k === 'way' && bc.v === 'entered' && (br.sub || []).length === 1 && br.sub[0].op === 'put_counter') {
+    const pc = br.sub[0], prd = RD_PC.read(pc, null, ctx.src && ctx.src.def), kind = (prd && prd.kind) || pc.counter_kind || '+1/+1', n = F.quantity(g, pc.n, ctx, 1) || 1;
+    return { e: pc, kind, n, map: { [kind]: n }, fits: o => RDI.fits(o, bc.kind), way: true };
+  }
   const nx = ctx.next, nrd = nx && nx.op === 'put_counter' ? RD_PC.read(nx, null, ctx.src && ctx.src.def) : null;
   // the return's own words say "with N <kind> counters on it" (rd.withCounters): the put_counter op after it is that, whatever
   // that op's own (text-less) reading made of it
@@ -7376,12 +7383,12 @@ function gyReturn(g, e, ctx) {
       const ret = () => {
         for (const o of back) if (o.zone === 'exile') {
           const owner = holderOf(g, o, 'exile') || o.home || g;
-          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, withK ? { putCounters: withK.map } : undefined);
+          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, withK && (!withK.fits || withK.fits(it)) ? { putCounters: withK.map } : undefined);
         }
         if (g.table) g.table.crossDirty = true;
       };
       if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep'
-      if (withK && withK.e && !rd.delay) ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
+      if (withK && withK.e && !rd.delay) { ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = back; ctx.exiled = null;
       ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
       return true;
@@ -7425,11 +7432,11 @@ function gyReturn(g, e, ctx) {
         if (nx) ctx.skipNext = true;
       }
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
-      const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'owner' }), ctx, withK ? { putCounters: withK.map } : undefined);
+      const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'owner' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
       if (flip && !p && o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
       if (p && flip && nx) COV.paid(nx, g);
       if (!p) return false;
-      if (withK && withK.e) ctx.enteredWith = { e: withK.e, objs: [p], kind: withK.kind };
+      if (withK && withK.e) { ctx.enteredWith = { e: withK.e, objs: [p], kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = [p];
       g.note(`    return ${flip ? o.frontDef.name + ' transformed (' + o.def.name + ')' : o.def.name} → ${where}${rd.tapped ? ' tapped' : ''}${rd.attacking ? ' and attacking' : ''}`);
       return true;
@@ -7452,12 +7459,12 @@ function gyReturn(g, e, ctx) {
         // with no controller named, a card put onto the battlefield from another player's graveyard is under the control of the
         // player who put it there (110.2) — the card data says "under its owner's control" where the card does
         if (owner !== g && rd.to === 'battlefield' && !rd.control && rd.noWords) { skip(g, ctx, "another player's card from their graveyard: under whose control is not in the card data"); continue; }
-        const p = putBack(g, it, owner, Object.assign({}, rd, { control: rd.control || (owner === g ? 'owner' : 'you') }), ctx, withK ? { putCounters: withK.map } : undefined);
+        const p = putBack(g, it, owner, Object.assign({}, rd, { control: rd.control || (owner === g ? 'owner' : 'you') }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
         if (!p) continue;
         ctx.last.push(p);
         g.note(`    return ${owner !== g ? owner.name + "'s " : ''}${it.def.name} → ${where}${rd.to === 'battlefield' && owner !== g && rd.control !== 'owner' ? ' under ' + g.name + "'s control" : ''}`);
       }
-      if (withK && withK.e && ctx.last.length) ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind };
+      if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       // "…, then return this card to the battlefield transformed under your control" (Journey to Eternity, rd.thenSelfTransformed)
       if (rd.thenSelfTransformed && ctx.src && ctx.src.zone === 'graveyard' && (ctx.src.frontDef || ctx.src.def).backDef) {
         const card = ctx.src, h = holderOf(g, card) || g;
@@ -7539,10 +7546,10 @@ function gyReturn(g, e, ctx) {
   for (const o of picks) {
     const owner = holderOf(g, o);
     if (!owner) continue;
-    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'you' }), ctx, withK ? { putCounters: withK.map } : undefined);
+    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'you' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
     if (p) ctx.last.push(p);
   }
-  if (withK && withK.e && ctx.last.length) ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind };
+  if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
   // "Put a +1/+1 counter on each of those creatures" (rd.thenCounters): on the ones returned, after they entered; that op is this
   else if (rd.thenCounters && ctx.next && ctx.next.op === 'put_counter' && ctx.last.length) {
     const on = ctx.last.filter(o => o.zone === 'battlefield');
