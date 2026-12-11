@@ -165,6 +165,18 @@ function useGaps(def) {
     let tc = null; try { tc = g.trigCond(rec); } catch (_) { tc = null; }
     if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
   }
+  // D14 (DET4, D4c audit: Master of Death): a trigger whose own "if" needs this card in your graveyard (branch.js k
+  // 'self_in_gy': "if this card is in your graveyard") works from the graveyard only when cards.js marks rec.gy (Game#_refresh
+  // keeps graveyard cards as trigger sources only by def.hasGyTrigger, and each event's path asks rec.gy); cards.js marks it only
+  // for "return / put this card from your graveyard" and a self return read as rd.form 'self'. Unmarked -> words:trigger:<event>
+  // (the counter events also take the condition's own reading: left out when the card has a graveyard trigger).
+  for (const rec of def.triggers || []) {
+    if (!rec || !rec.a || !rec.a.trigger || rec.gy) continue;
+    const ev = rec.a.trigger.event || 'unknown';
+    let tc = null; try { tc = g.trigCond(rec) || rec.a.trigger.condition; } catch (_) { tc = rec.a.trigger.condition; }
+    let k = null; try { k = tc && tc.text ? (RB.read(tc) || {}).k : null; } catch (_) { k = null; }
+    if (k === 'self_in_gy' && !(def.hasGyTrigger && /counter/.test(ev))) out.push({ part: 'words:trigger:' + ev, reason: 'graveyard trigger never fires (rec.gy not set): ' + tc.text });
+  }
   for (const rec of (def.isPermanent ? def.statics : null) || []) {
     const a = rec && rec.a; if (!a) continue;
     for (const e of a.effects || []) {
