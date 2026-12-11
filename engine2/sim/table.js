@@ -85,6 +85,11 @@ function protHits(g, w, from, fc, obj) {
   if (/^the colou?rs of permanents you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => colourNow(o).some(c => fc.includes(c)));
   { const m = /^(odd|even) mana values$/.exec(w); if (m) return ((from.def.mv || 0) % 2 === 1) === (m[1] === 'odd'); }
   if (/^each mana value among artifacts you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => o.def.types.has('artifact') && (o.def.mv || 0) === (from.def.mv || 0));
+  // P52: "from legendary creatures" (Tsabo Tavoc), "from God creatures" (Sigrid): a creature with that supertype / subtype
+  if (/^legendary creatures$/.test(w)) return !!from.def.isCreature && !!(from.def.supertypes && from.def.supertypes.has('legendary'));
+  { const m = /^([a-z]+) creatures$/.exec(w); if (m && m[1] !== 'all') return !!from.def.isCreature && (COLOUR[m[1]] ? fc.includes(COLOUR[m[1]]) : (from.def.subLc || []).includes(m[1])); }
+  if (w === 'snow') return !!(from.def.supertypes && from.def.supertypes.has('snow'));
+  if (w === 'arcane') return (from.def.subLc || []).includes('arcane');
   if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
   if (/^colorless\b/.test(w) && !fc.length) return true;
   { const mv = /\bmana value (\d+) or (less|greater)\b/.exec(w); if (mv) { const v = from.def.mv || 0; if (mv[2] === 'less' ? v <= +mv[1] : v >= +mv[1]) return true; } }
@@ -97,7 +102,7 @@ function protHits(g, w, from, fc, obj) {
   for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
   // a creature type ("from Wizards"): the source's subtypes
   const subs = (from.def.subLc || []);
-  if (subs.length) for (const word of w.split(/[^a-z-]+/)) if (/s$/.test(word) && subs.includes(singular(word))) return true;
+  if (subs.length) for (const word of w.split(/[^a-z-]+/)) if ((/s$/.test(word) && subs.includes(singular(word))) || (word === w && subs.includes(word))) return true;   // (kavu: the plural is the word)
   return false;
 }
 /**
@@ -107,7 +112,10 @@ function protHits(g, w, from, fc, obj) {
 function protTexts(g, obj, opts) {
   const texts = [], keepersOut = !!(opts && opts.keepersOut);
   // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
-  for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
+  // P52: read once by read/keyword.js (protFrom); a card with no keyword data keeps the plain line
+  { const pf = RKW.protFrom(obj.def);
+    if (pf) for (const q of pf) texts.push('protection from ' + q);
+    else for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line); }
   // (keepersOut: an attachment whose protection "doesn't remove" Auras/Equipment is left out of the 704.5m/n check)
   const keeps = a => RS.rdr(a.def).keepsAura;
   for (const a of g.bf) if (a.attachedTo === obj && !(keepersOut && keeps(a))) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
@@ -117,6 +125,7 @@ function protTexts(g, obj, opts) {
 }
 // The table-wide rules a permanent's printed words set are read once by engine2/sim/read/restriction.js (def.rdr.locks).
 const RS = require('./read/restriction');
+const RKW = require('./read/keyword');   // P52: landwalks, protection (walkBlocked, protFrom)
 const lockKinds = RS.lockKinds;
 /** Does a card (def) fit lock words ['noncreature'], ['nonartifact'], ['nonphyrexian'], ['creature'] ([] = every spell)? */
 function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = (d.types && d.types.has(w)) || (d.subLc || []).includes(w); return neg ? !has : has; }); }
@@ -691,7 +700,6 @@ class Table {
     else if (this.dayNight === 'night' && n >= 2) this.setDayNight('day');
   }
   setDayNight(x) {
-    const RKW = require('./read/keyword');   // P47: daybound / nightbound as read (rdKw)
     if (this.dayNight === x) return;
     const was = this.dayNight;
     this.dayNight = x;
@@ -744,11 +752,11 @@ class Table {
     if (a.has('horsemanship') && !b.has('horsemanship')) return false;           // 702.31b
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
     // nonbasic / snow / legendary landwalk (702.14c): a land of that kind (Trailblazer's Boots, Barbarian Guides, Livonya Silone)
-    for (const [k, ok] of [['nonbasic landwalk', o => !o.def.supertypes.has('basic')], ['snow landwalk', o => o.def.supertypes.has('snow')], ['legendary landwalk', o => o.def.supertypes.has('legendary')]]) if (a.has(k) && dg.bf.some(o => o.def.isLand && ok(o))) return false;
-    for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || F.hasSub(dg, o, lw[1])))) return false; }
-    const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
-    if (a.has('fear') && !isArt && !bc.includes('B')) return false;
-    if (a.has('intimidate') && !isArt && !bc.some(x => (attacker.def.colors || []).includes(x))) return false;
+    // P52: each landwalk read by read/keyword.js (walksOf: the named ones, and the data's umbrella 'landwalk' from the card's own items)
+    if (RKW.walkBlocked(dg, attacker.def, a)) return false;
+    const bc = colourNow(blocker), isArt = dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has('artifact');
+    if (a.has('fear') && !isArt && !bc.includes('B')) return false;                          // 702.36b
+    if (a.has('intimidate') && !isArt && !bc.some(x => colourNow(attacker).includes(x))) return false;   // 702.13b
     if (a.has('skulk') && dg.chars(blocker).power > ag.chars(attacker).power) return false;
     if (a.has('shadow') !== b.has('shadow')) return false;
     return true;
@@ -757,7 +765,8 @@ class Table {
   cantBlockWhy(dg, b, ag, a) {
     const A = ag.chars(a).keywords, B = dg.chars(b).keywords;
     if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
-    for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k)) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
+    for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
+    { const w = RKW.walkBlocked(dg, a.def, A); if (w) return ` (${w})`; }
     if (b.tapped) return ' (tapped)';
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
