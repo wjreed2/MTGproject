@@ -143,8 +143,8 @@ function structured(a, e, f, def) {
       const ps = lc(x.condition.text).split(';').map(p => p.trim().replace(/\.$/, ''));
       if (ps.every(p => (p === 'this ability triggers only once each turn' && once) || (p.length > 12 && /^when(?:ever)? /.test(p) && qt.startsWith(p)))) x.condition = null;
     }
-    // ("for the first time each turn", Danny Pink: words of the head itself, which the head's reader reads)
-    for (const x of sub) if (x.condition) { const c = lc(x.condition.text).trim().replace(/\.$/, ''); if (c.length > 12 && !/^(?:if|unless|as long as|only)\b/.test(c) && qt.split(', ')[0].includes(c)) x.condition = null; }
+    // ("for the first time each turn", Danny Pink: words of the counter head itself, which read/trigger_counter_placed.js reads)
+    if (gr.event === 'counter_placed') for (const x of sub) if (x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim()) && /\bfor the first time each turn,/.test(qt)) x.condition = null;
     const ev = OBJECT_EVENTS[gr.event];
     // a head about other objects ("Whenever another creature dies, put a +1/+1 counter on this creature", Necrosynthesis):
     // read where Game#_emit decides from the trigger's own words (read/trigger_etb.js, read/trigger_leave.js): the holder
