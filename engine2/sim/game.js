@@ -6492,7 +6492,7 @@ class Game {
         if (x > 0) { tapOther = [].concat(tapOther || [], tx.cands.slice(0, x)); tapCands = { n: x, cands: tx.all }; }
       } }
     // Tapping the source for its own ability removes it as a mana source.
-    const srcs = c.tap ? this.sourcesFor({ abilityOf: obj }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj });
+    const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     let plan = planPayment(cost, this.you.pool, srcs);
@@ -8037,7 +8037,13 @@ function spendOnly(sp, src) {
     return ty.every(Boolean) && (!sb.length || sb.some(Boolean));
   };
   return (g, o) => {
-    if (o && o.abilityOf) { const a = o.abilityOf; return sp.ability.some(n => n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null)); }
+    if (o && o.abilityOf) {
+      const a = o.abilityOf, r = o.rec;
+      // T8: "activate an equip ability" (Freya Crescent), "costs that contain {X}" (Elementalist's Palette): the ability itself
+      // decides, so a payment that does not name it ({ abilityOf } alone) is not one of them
+      return sp.ability.some(n => n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
+        : n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null));
+    }
     if (!o || !o.def) return false;
     return sp.cast.some(n => fits(g, o.def, Object.assign({}, n, { __o: o }), null));
   };
