@@ -2258,6 +2258,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => gain(b) - gain(a))[0] || null;
     },
     /** …and which counters: on our own permanent the harmful kinds, on an opponent's the others; [[kind, n]…], at most n in all. */
+    /** (P11b) A remove-counter cost from other permanents of ours (Game#counterPay rc.from): [[obj, kind, n]…] (read/activated.js counterPlan). */
+    chooseCostCounters(g, rc, obj) { return RA.counterPlan(rc); },
+    /** (P11b) A cost that takes cards or permanents of ours: 'exile' (a creature you control: tokens, then the cheapest, never the
+     *  commander first) or 'top' (a card from hand on top of the library: the hand's least useful card, as a discard). */
+    chooseCostCards(g, cands, n, obj, verb) {
+      if (verb === 'top') { const d = this.chooseDiscard(g, n, null, { only: o => cands.includes(o) }) || []; return d.filter(o => cands.includes(o)).slice(0, n); }
+      return cands.slice().sort((a, b) => (a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0) || (a === obj ? 1 : 0) - (b === obj ? 1 : 0) || (b.isToken ? 1 : 0) - (a.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n);
+    },
     chooseCountersToRemove(g, o, n, upTo) {
       const mine = (o.home || g) === g, out = []; let left = n;
       const kinds = Object.entries(o.counters || {}).filter(([k, c]) => c > 0 && (mine ? COUNTERS_BAD.has(k) : !COUNTERS_BAD.has(k))).sort((a, b) => (b[0] === 'loyalty') - (a[0] === 'loyalty') || b[1] - a[1]);
