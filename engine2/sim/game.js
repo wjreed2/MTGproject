@@ -219,6 +219,10 @@ class Game {
   note(text) { if (this.opts.trace) this.log.push({ turn: this.turn, phase: this.phase, text: this.tag ? this.tag + text : text }); }
   // ── at a table of real players (table.js) ────────────────────────────────
   /** Does this object belong to another player? */
+  // RF3: the one player "that player controls" means while an ability is announced / resolved (effects.js announce, runList).
+  // Kept on the table: a filter may be matched against an object's own Game (o.home), not the controller's.
+  get thatBound() { return this.table ? this.table._thatBound || null : this._thatBound || null; }
+  set thatBound(v) { if (this.table) this.table._thatBound = v; else this._thatBound = v; }
   isForeign(obj) { return !!obj.oppOwned || (!!obj.home && obj.home !== this); }
   /** Every permanent the other living players control. */
   foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }

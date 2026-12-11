@@ -930,7 +930,11 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || null; }   // modeChooser: "An opponent chooses one — … that player controls" (pickModes)
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || stepOpp(g, ctx) || null; }
+// RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
+// Siege): the step's player, the active opponent (the step events carry no player of their own)
+const STEP_EVENTS = new Set(['upkeep', 'draw_step', 'begin_combat', 'end_step', 'precombat_main', 'postcombat_main', 'end_combat']);
+function stepOpp(g, ctx) { const rec = ctx.triggerRec; const ev = rec && rec.a && rec.a.trigger && rec.a.trigger.event; if (!g.table || !ev || !STEP_EVENTS.has(ev)) return null; const act = g.table.active; return act && act !== g ? g.opps.find(p => p.game === act) || null : null; }   // modeChooser: "An opponent chooses one — … that player controls" (pickModes)
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
 /**
