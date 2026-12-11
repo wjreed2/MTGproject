@@ -42,6 +42,9 @@ function interpretText(text) {
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
+    // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
+    { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
+      if (zm && require('./read/filter').isSub(zm[1])) { const t = zm[1]; eat(/\bthat are [a-z]+?s and\/or tokens\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); } }
     // P13c: "that has a -1/-1 counter on it" (Banewhip Punisher): a counter of that kind (122)
     { const hm = /\bthat (?:has|have) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
       if (hm) { const k = hm[1]; eat(/\bthat (?:has|have) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }

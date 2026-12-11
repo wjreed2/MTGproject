@@ -215,6 +215,21 @@ for (const nl of [1, 5]) {
   else check('…with five lands they pay {2}: the attack goes on', me.you.life === life - 6 && op.bf.filter(o => o.def.name === 'Island' && o.tapped).length === 2, [life - me.you.life, op.bf.filter(o => o.def.name === 'Island' && o.tapped).length]);
   check('nothing flagged', !skipsOf(me, 'Champions of Minas Tirith').length, skipsOf(me, 'Champions of Minas Tirith'));
 }
+// ───────────── On Wings of Gold: "Creatures you control that are Zombies and/or tokens get +1/+1 and have flying" (38, 11 Dec) ─────────────
+console.log('On Wings of Gold');
+{
+  const { t, g, put } = pod([['On Wings of Gold', 'Gravecrawler', 'Hill Giant', 'Raise the Alarm'], ['Hill Giant']]);
+  const me = g[0];
+  lands(me, put, 'Plains', 2);
+  const gc = put(me, 'Gravecrawler'), hg = put(me, 'Hill Giant'); put(me, 'On Wings of Gold');
+  cast(t, me, put, 'Raise the Alarm');
+  const sol = tokens(me, 'Soldier')[0];
+  const fl = o => me.hasKw(o, 'flying');
+  check('a Zombie gets +1/+1 and flying', pt(gc) === '3/2' && fl(gc), [pt(gc), fl(gc)]);
+  check('a token (not a Zombie) too', !!sol && pt(sol) === '2/2' && fl(sol), sol && [pt(sol), fl(sol)]);
+  check('a creature that is neither does not', pt(hg) === '3/3' && !fl(hg), [pt(hg), fl(hg)]);
+  check('nothing flagged', !skipsOf(me, 'On Wings of Gold').length, skipsOf(me, 'On Wings of Gold'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
