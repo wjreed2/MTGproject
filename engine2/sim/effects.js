@@ -4282,7 +4282,8 @@ const OPS = {
       case 'exiled_with': {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
-        const pool = g.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(g, ff, o, ctx.src));
+        // P15c: cards exiled with it from another player's graveyard (King Narfi's Betrayal) are cast through a stand-in here
+        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
         const grp = {};
         for (const o of pool) grant(g, o, rd, ctx, rd.oneOf ? grp : null);
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
@@ -4306,7 +4307,8 @@ const OPS = {
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
-        for (const o of mine) grant(g, o, rd, ctx);
+        const grp = rd.oneOf ? {} : null;
+        for (const o of mine) grant(g, o, rd, ctx, grp);
         g.note(`    may ${rd.verb} ${mine.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
         return true;
       }
@@ -7090,6 +7092,7 @@ function grant(g, o, rd, ctx, grp) {
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
+  o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
   o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
 }
 /** Cast spells now, during resolution (608.2g), without paying their mana costs: the best first, as many as allowed. */
