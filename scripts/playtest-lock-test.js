@@ -38,6 +38,18 @@ console.log('card lock');
     const st = (text, name) => { const a = { kind: 'static', text: 'Creatures you control ' + text + ' get +1/+1.', applies_to: { types: ['creature'], controller: 'you', all: true, text }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'while_condition' }] }; return { name: name || 'W', isPermanent: true, types: new Set(['enchantment']), keywords: new Map(), abilities: [a], triggers: [], statics: [{ a, idx: 0 }] }; };
     check('D1b: a static filter whose words name no subtype is words:filter', L.partsOf(st('that are Zombies and/or tokens')).has('words:filter'), L.useGaps(st('that are Zombies and/or tokens')));
     check('D1b: a read static filter is no gap', !L.partsOf(st('Zombies')).has('words:filter') && !L.partsOf(st('with flying')).has('words:filter'), L.useGaps(st('with flying'))); }
+  // D5: a legendary instant / sorcery (205.4e, not checked by Game#castable) is words:rule:legendary_spell
+  { const sp = (sup, type) => ({ name: 'L', supertypes: new Set(sup), types: new Set([type]), keywords: new Map(), abilities: [] });
+    check('D5: a legendary sorcery is words:rule:legendary_spell', L.partsOf(sp(['legendary'], 'sorcery')).has('words:rule:legendary_spell'));
+    check('D5: …a legendary instant too; a plain sorcery and a legendary creature not', L.partsOf(sp(['legendary'], 'instant')).has('words:rule:legendary_spell') && !L.partsOf(sp([], 'sorcery')).has('words:rule:legendary_spell') && !L.partsOf(sp(['legendary'], 'creature')).has('words:rule:legendary_spell')); }
+  // D6: the damage head reader reads "an artifact creature" as both types (Sharding Sphinx), "an artifact or creature" as either
+  { const TD = require('../engine2/sim/read/trigger_damage'), sim = require('../engine2/sim');
+    const g = new sim.Game({ unique: [], cards: [], defs: [] }, { opponents: 'silent', pilot: sim.makePilot({}), rng: sim.mulberry32(1) });
+    const from = head => TD.read({ a: { text: 'Whenever ' + head + ' deals combat damage to a player, draw a card.', trigger: { event: 'deal_combat_damage' } } }, { name: 'S' }).from;
+    const o = types => ({ def: { name: 'O', types: new Set(types), subLc: [], isCreature: types.includes('creature'), colors: [] }, zone: 'exile', counters: {} });
+    const hit = (head, types) => from(head).test(g, null, { obj: o(types), ctl: g });
+    check('D6: "an artifact creature you control" is not a plain creature', !hit('an artifact creature you control', ['creature']) && hit('an artifact creature you control', ['artifact', 'creature']));
+    check('D6: "an artifact or creature you control" is either', hit('an artifact or creature you control', ['creature']) && hit('an artifact or creature you control', ['artifact'])); }
   // D2: words with no handler (engine2/sim/read/words_only.js): each shape gives its part words:<part>; the shapes the engine plays do not
   { const WO = require('../engine2/sim/read/words_only');
     const goose = sac => ({ name: 'G', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'mana', text: '{T}, Sacrifice a ' + (sac.sub || sac.types)[0] + ': Add one mana of any color.', cost: { tap: true, sacrifice: sac }, effects: [{ op: 'add_mana', mana: 'any', n: { kind: 'fixed', value: 1 }, text: 'Add one mana of any color.' }] }] });

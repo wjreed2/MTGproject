@@ -1035,6 +1035,8 @@ function makeDriver(c, port, hs) {
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
+        // P54g: "attacks that player / you this combat if able" (Game#attackAtNow): at that player, not another (508.1d)
+        for (const [o, d] of picks) { const at = g.attackAtNow ? g.attackAtNow(o) : null; if (at && (!d._.opp || d._.opp.game !== at.game || d._.walker)) errs.push(`${o.def.name} must attack ${at.name || at.game.name} this ${o.attackAt.combat != null ? 'combat' : 'turn'} if able (${o.attackAt.by})`); }
         // P54g: "No more than N creatures can attack [you] each combat" (Table#attackCapWhy, the card's words)
         const capPlan = new Map([...picks].map(([o, d]) => [o, d._.opp])), capW = D.T.attackCapWhy ? D.T.attackCapWhy(g, capPlan) : '';
         if (capW) errs.push(capW);

@@ -74,6 +74,12 @@ function readWords(s, e, a, kind) {
   // "For each opponent, exile up to one target nonland permanent that player controls …" (Grasp of Fate): one target per
   // opponent, among that player's permanents (the sub's own reader reads the rest of the sentence)
   if (sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && sub0.target.up_to && /^for each opponent, (?:exile|destroy|return|gain control of|tap|put) up to one target [a-z -]+? that player controls(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand)?$/.test(s)) return { form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/^for each opponent, /i, '') };
+  // P25b: "For each opponent, gain control of up to one target creature that player controls until end of turn. Untap those
+  // creatures. They gain haste until end of turn." (Molten Primordial, Hideous Taskmaster): the gain of control reads "for each
+  // opponent" itself (read/gain_control.js whose 'each_opp': one target of each opponent's); the whole list runs once, so
+  // "those creatures" are all the creatures taken
+  { const m = /^(for each opponent, gain control of (?:up to one )?target [a-z -]+? that player controls(?: with mana value \d+ or less)?(?: until end of turn| for as long as [a-z ~]+)?)(?:\.|$)/.exec(s);
+    if (m && sub0.op === 'gain_control' && sub.slice(1).every(x => x && /^(?:untap|grant_keyword|pump)$/.test(x.op))) return { form: 'lead', subText: m[1] }; }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
