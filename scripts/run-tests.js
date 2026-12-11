@@ -228,6 +228,7 @@ const TESTS = [
   "sim-part-trigger_becomes_monstrous-test.js",   // P31e
   "sim-part-trigger_plotted-test.js",   // P31e
   "sim-part-trigger_searches_library-test.js",   // P31e
+  "sim-part-trigger_p31f-test.js",   // P31f: token_created, exiled, activates_ability, shuffles, turn_ends
   "sim-part-trigger_commits_crime-test.js",   // P31e
   "sim-part-trigger_main_phase-test.js",   // P31e
   "sim-part-trigger_leave-test.js",

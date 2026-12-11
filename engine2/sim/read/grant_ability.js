@@ -76,7 +76,17 @@ function abilityOf(gr, sub, text, kind) {
   if (mana) cost.mana = mana;
   if (gr.cost_tap) cost.tap = true;
   if (/^sacrifice (this|it)\b[^,]*$/i.test(other)) cost.sacrifice = { or_self: true };
-  else if (other) cost.other = other;
+  else if (other) {
+    // as a printed ability's data has them: "Sacrifice a creature" (cost.sacrifice), "Pay 1 life" (cost.life)
+    const rest = [];
+    for (const p of other.split(/,\s*/)) {
+      const sm = /^sacrifice (a|an|another) (creature|artifact|land|enchantment|permanent)$/i.exec(p.trim()), lm = /^pay (\d+) life$/i.exec(p.trim());
+      if (sm && !cost.sacrifice) cost.sacrifice = Object.assign({ types: sm[2].toLowerCase() === 'permanent' ? [] : [sm[2].toLowerCase()], controller: 'you' }, /^another$/i.test(sm[1]) ? { other: true } : {});
+      else if (lm && cost.life == null) cost.life = +lm[1];
+      else rest.push(p);
+    }
+    if (rest.length) cost.other = rest.join(', ');
+  }
   return { kind: kind || 'activated', cost, effects: sub, text: q };
 }
 
@@ -319,6 +329,14 @@ function formOf(a, e, def) {
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
+      // about one creature ("whenever that creature / target creature deals damage this turn", Spiritualize, Hunter's
+      // Insight): read as "a creature …", bound to the creature the effect chose (Game#_triggerCtx rec.bound)
+      const bm = /^whenever (that|target) creature\b/i.exec(hd);
+      if (bm && !(OBJECT_EVENTS[gr.event] && aboutHolder(lc(quoted(text)), def)) && !/\btarget\b/i.test(hd.slice(bm[0].length)) && !/\bthat (planeswalker|type)\b|\bof that type\b/i.test(hd)) {
+        for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
+        const h2 = 'Whenever a creature' + head.slice(bm[0].length);
+        return { form: 'turn_trigger', head: h2, event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot', bound: bm[1].toLowerCase() };
+      }
       if (!/\btarget\b/i.test(hd) && !/^whenever (?:it|this [a-z]+|enchanted|equipped)\b/i.test(hd) && !/\bthat (creature|planeswalker|type)\b|\bof that type\b/i.test(hd))
       {
         // the data names the creature the trigger is about "the entering creature": the event's object, as the effects read it
