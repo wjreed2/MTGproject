@@ -489,7 +489,7 @@ class Game {
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     // P49: a predefined-token keyword (treasure, food, …) runs nothing itself (its sentences are other parts'): its unread
     // sentence only keeps the card out of verified (the lock's words:keyword:<name>), it is not a gap in play.
-    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k) && !RKW.KEEP_PLAY_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
@@ -6450,13 +6450,26 @@ class Game {
   crew(vehicle, crewers) {
     const need = this.crewOf(vehicle);
     if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
-    if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
-    if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
+    // P51: crew may be activated again while crewed (a "becomes crewed" trigger each time), except "Activate only once each
+    // turn" (read/keyword.js rdKw.crew.once); the crewers are untapped creatures you control, summoning sick or not (702.122a)
+    const rk = RKW.kw(vehicle.def, 'crew');
+    if (!need || vehicle.zone !== 'battlefield' || (rk && rk.once && vehicle.crewActKey === this.turnKey)) return false;
+    if (!crewers.length || crewers.some(o => o.tapped || !this.isCreature(o) || (o.home || this) !== this) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
     for (const o of crewers) o.tapped = true;
     this.tappedNow(crewers);
-    vehicle.crewedKey = this.turnKey;
-    this.dirty();
+    vehicle.crewActKey = this.turnKey;
     this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
+    // an activated ability: on the stack; as it resolves the Vehicle becomes an artifact creature until end of turn and
+    // "becomes crewed" (read/keyword.js crewedTriggers)
+    const moves = vehicle.moves || 0;
+    const done = () => {
+      if (vehicle.zone !== 'battlefield' || (vehicle.moves || 0) !== moves) return;
+      vehicle.crewedKey = this.turnKey; vehicle.crewedBy = crewers.slice();
+      this.dirty();
+      this.emit('becomes_crewed', { obj: vehicle, crewers: crewers.slice(), controller: 'you' });
+    };
+    if (this.table) { this.table.push({ kind: 'ability', g: this, src: vehicle, label: vehicle.def.name + ' (crew)', effs: [], ctx: {}, resolve: done }); this.flush(); }
+    else { done(); this.flush(); }
     return true;
   }
   /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
@@ -7393,7 +7406,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
@@ -7457,7 +7470,7 @@ function morphOf(def) {
 function faceUpReplacement(rec) { return RR.read(rec, null).form === 'face_up'; }
 
 const OBJECT_EVENTS = new Set(['etb', 'dies', 'ltb', 'attack', 'block', 'becomes_blocked', 'unblocked', 'deal_combat_damage',
-  'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed', 'becomes_renowned']);
+  'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed', 'becomes_renowned', 'becomes_crewed']);
 
 function summarise(names) {
   const m = new Map();

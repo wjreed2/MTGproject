@@ -843,3 +843,76 @@ function manifestDreadEffects(def) {
   return def;
 }
 module.exports.manifestDreadEffects = manifestDreadEffects;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// P51: devoid (702.114), changeling (702.73), crew N (702.122), echo (702.30), cumulative upkeep (702.24). Every wording
+// decision of these keywords is made here; cards.js / game.js read the fields only.
+//   devoid, changeling: plain ({ n })                 crew: { param: N, once: true|undefined } ("Activate only once each turn.")
+//   echo: { cost: '{2}{R}' } (mana only; "Echo—Discard a card." is unread)
+//   cumulative upkeep: { cost: '{1}' } | { life: N } ("Cumulative upkeep—Pay N life."); any other payment is unread
+// a synthetic card (sim-kernel tests, an engine-made face) whose printed text never names the keyword: the data's keyword (P47 (7))
+const unnamed = (lines, re) => !lines.some(l => re.test(l));
+SPECIAL.devoid = (def, lines) => (unnamed(lines, /\bdevoid\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('devoid')(def, lines));
+SPECIAL.changeling = (def, lines) => (unnamed(lines, /\bchangeling\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('changeling')(def, lines));
+SPECIAL.crew = (def, lines) => {
+  let param = null, n = 0, once = false, bad = null;
+  for (const l of lines) {
+    const m = /^crew (\d+)(\.\s*activate only once each turn\.?)?$/i.exec(l.trim());
+    if (!m) { if (/^crew\b/i.test(l.trim())) bad = l; continue; }
+    if (param != null && +m[1] !== param) return { unread: l };
+    param = +m[1]; n++; if (m[2]) once = true;
+  }
+  if (bad) return { unread: bad };
+  if (n) return { param, restriction: null, cost: null, n: 1, once: once || undefined };
+  const p = String(def.keywords.get('crew') || '').trim();
+  if ((def.kwStub || unnamed(lines, /\bcrew\b/i)) && /^\d+$/.test(p)) return { param: +p, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => /\bcrew\b/i.test(l)) || '(no printed line)' };
+};
+SPECIAL.echo = (def, lines) => {
+  for (const l of lines) {
+    const m = /^echo\s*((?:\{[^}x]+\})+)\.?$/i.exec(l.trim());
+    if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
+  }
+  const p = String(def.keywords.get('echo') || '').trim();
+  if ((def.kwStub || unnamed(lines, /^echo\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
+  return { unread: lines.find(l => /^echo\b/i.test(l)) || '(no printed line)' };
+};
+SPECIAL['cumulative upkeep'] = (def, lines) => {
+  for (const l of lines) {
+    const t = l.trim();
+    let m = /^cumulative upkeep\s*((?:\{[^}x]+\})+)\.?$/i.exec(t);
+    if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
+    m = /^cumulative upkeep\s*[—–-]\s*pay (\d+) life\.?$/i.exec(t);
+    if (m) return { param: null, restriction: null, cost: null, life: +m[1], n: 1 };
+  }
+  const p = String(def.keywords.get('cumulative upkeep') || '').trim();
+  if ((def.kwStub || unnamed(lines, /^cumulative upkeep\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
+  return { unread: lines.find(l => /^cumulative upkeep\b/i.test(l)) || '(no printed line)' };
+};
+DONE.push('devoid', 'changeling', 'crew', 'echo', 'cumulative upkeep');
+/** P51: keywords whose unread payment keeps its old play (cards.js keywordTriggers): the unread wording only keeps the card
+ * out of verified (the lock's words:keyword:<name>), it is not a new gap in play (P32's rule for unread cost lines). */
+module.exports.KEEP_PLAY_KW = new Set(['echo', 'cumulative upkeep']);
+/** P51: the reading of keyword `name` alone, for code that runs before the card is fully built (cards.js finishDef): it
+ * does not parse (and so fix) the card's other keywords early. */
+function kw1(def, name) {
+  if (!def || !def.keywords || !def.keywords.has(name)) return null;
+  const rd = def.rdKw || (def.rdKw = {});
+  if (!(name in rd)) rd[name] = readOne(def, name, linesOf(def));
+  return rd[name] && !rd[name].unread ? rd[name] : null;
+}
+module.exports.kw1 = kw1;
+/**
+ * P51: "Whenever this Vehicle becomes crewed, …" (Mobilizer Mech, Ghost Ark's "Repair Barge —") triggers on
+ * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.
+ * "Whenever a creature crews a Vehicle" and the like are not this head (read/trigger_tap.js's tail).
+ */
+const BECOMES_CREWED = /^(?:[a-z' ,-]+ — )?whenever this vehicle becomes crewed,/i;
+function crewedTriggers(def) {
+  for (const r of def.triggers || []) {
+    if (!BECOMES_CREWED.test(String(r.a.text || '').trim())) continue;
+    r.a = Object.assign({}, r.a, { trigger: { event: 'becomes_crewed', controller_scope: 'you', subject: { or_self: true } } });
+  }
+}
+module.exports.crewedTriggers = crewedTriggers;
+module.exports.BECOMES_CREWED = BECOMES_CREWED;
