@@ -20,10 +20,6 @@
     "Teferi, Master of Time": [
      "the engine can't yet do: You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant."
     ],
-    "Tekuthal, Inquiry Dominus": [
-     "the deck check never saw this work: {1}{U/P}{U/P}, Remove three counters from among other artifacts, creatures, and planeswalkers you control: Put an indestructible counter on Tekuthal.",
-     "the engine can't yet do: {1}{U/P}{U/P}, Remove three counters from among other artifacts, creatures, and planeswalkers you control: Put an indestructible counter on Tekuthal."
-    ],
     "Voidwing Hybrid": [
      "the deck check never saw this work: When you proliferate, return this card from your graveyard to your hand."
     ],
@@ -573,9 +569,6 @@
     "Drift of Phantasms": [
      "the engine can't yet do: Transmute {1}{U}{U}"
     ],
-    "Elvish Spirit Guide": [
-     "the engine can't yet do: Exile this card from your hand: Add {G}."
-    ],
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
@@ -789,7 +782,7 @@
      "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ],
     "Umbra Mystic": [
-     "the engine can't yet do: Auras attached to permanents you control have umbra armor."
+     "the deck check never saw this work: Auras attached to permanents you control have umbra armor."
     ]
    }
   },
@@ -914,9 +907,6 @@
     "Roaming Throne": [
      "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
      "the engine can't yet do: This creature is the chosen type in addition to its other types."
-    ],
-    "Simian Spirit Guide": [
-     "the engine can't yet do: Exile this card from your hand: Add {R}."
     ],
     "Three Tree Mascot": [
      "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
@@ -1572,14 +1562,12 @@
     "Kami of Transience": [
      "the deck check never saw this work: At the beginning of each end step, if an enchantment was put into your graveyard from the battlefield this turn, you may return this card from your graveyard to your hand."
     ],
-    "Power Conduit": [
-     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Choose one —",
-     "the engine can't yet do: {T}, Remove a counter from a permanent you control: Choose one —"
-    ],
     "Satsuki, the Living Lore": [
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
     ],
     "Scholar of New Horizons": [
+     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped.",
+     "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand.",
      "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it.",
      "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
     ],
@@ -1864,23 +1852,17 @@
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value.",
      "the engine can't yet do: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
     ],
-    "O'aka, Traveling Merchant": [
-     "the deck check never saw this work: {T}, Remove a counter from a nonland permanent you control: Draw a card.",
-     "the engine can't yet do: {T}, Remove a counter from a nonland permanent you control: Draw a card."
-    ],
     "One Ring to Rule Them All": [
      "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power.",
      "the deck check never saw this work: III — Each opponent loses 1 life for each creature card in that player's graveyard.",
      "the engine can't yet do: III — Each opponent loses 1 life for each creature card in that player's graveyard."
     ],
-    "Power Conduit": [
-     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Choose one —",
-     "the engine can't yet do: {T}, Remove a counter from a permanent you control: Choose one —"
-    ],
     "Satsuki, the Living Lore": [
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
     ],
     "Scholar of New Horizons": [
+     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped.",
+     "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand.",
      "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it.",
      "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
     ],
@@ -2080,9 +2062,6 @@
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
-    ],
-    "Simian Spirit Guide": [
-     "the engine can't yet do: Exile this card from your hand: Add {R}."
     ],
     "Thousand-Year Storm": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn."
@@ -3044,9 +3023,6 @@
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ],
-    "Shifting Sliver": [
-     "the engine can't yet do: Slivers can't be blocked except by Slivers."
-    ],
     "Titan of Littjara": [
      "the deck check never saw this work: If you do, discard a card.",
      "the deck check never saw this work: Whenever this creature enters or attacks, you may draw a card for each other creature you control that shares a creature type with it.",
@@ -3477,8 +3453,7 @@
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
     "Otherworldly Escort": [
-     "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn.",
-     "the engine can't yet do: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
+     "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
     ],
     "Prisoner's Dilemma": [
      "the deck check never saw this work: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
@@ -3690,9 +3665,6 @@
      "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
     ],
-    "Midnight Pathlighter": [
-     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures."
-    ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
      "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
@@ -3829,10 +3801,6 @@
     ],
     "Hexmark Destroyer": [
      "the deck check never saw this work: Unearth {4}{B}{B} ({4}{B}{B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)"
-    ],
-    "Necron Overlord": [
-     "the deck check never saw this work: Relentless March — {X}, {T}, Tap X untapped artifacts you control: Target opponent loses X life.",
-     "the engine can't yet do: Relentless March — {X}, {T}, Tap X untapped artifacts you control: Target opponent loses X life."
     ],
     "Out of the Tombs": [
      "the engine can't yet do: If you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield."
@@ -4181,8 +4149,7 @@
      "the deck check never saw this work: If you do, untap it and it gains haste until end of turn."
     ],
     "Gomazoa": [
-     "the deck check never saw this work: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle.",
-     "the engine can't yet do: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."
+     "the deck check never saw this work: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."
     ],
     "Lash Out": [
      "the deck check never saw this work: Clash with an opponent.",
@@ -4515,9 +4482,7 @@
    "problems": {
     "Apothecary White": [
      "the deck check never saw this work: Whenever you attack, you create a Food token for each player being attacked.",
-     "the deck check never saw this work: {W}, {T}, Tap X untapped Foods you control: Create X 1/1 white Human creature tokens.",
-     "the engine can't yet do: Whenever you attack, you create a Food token for each player being attacked.",
-     "the engine can't yet do: {W}, {T}, Tap X untapped Foods you control: Create X 1/1 white Human creature tokens."
+     "the engine can't yet do: Whenever you attack, you create a Food token for each player being attacked."
     ],
     "Astrid Peth": [
      "the engine can't yet do: Whenever Astrid Peth enters or attacks, create a Food token. Brand-new Sky — Whenever you sacrifice a Clue or Food, Astrid Peth explores."

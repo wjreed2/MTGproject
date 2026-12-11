@@ -699,6 +699,8 @@ function costPartWhy(g, obj, rec, rd) {
   const name = obj.def.name, c = rec.a.cost || {};
   for (const p of rd.parts) {
     const n = p.n || 1, s = n === 1 ? '' : 's';
+    if (p.k === 'tap_host' && (!obj.attachedTo || obj.attachedTo.tapped)) return `${name}'s ability taps the ${p.type} it enchants, and that ${p.type} is ${obj.attachedTo ? 'tapped' : 'not there'}`;
+    if (p.k === 'tap_others' && p.x) continue;   // (P11b) "Tap X untapped …": X may be 0
     if (p.k === 'tap_others' && g.bf.filter(o => !o.tapped && (o !== obj || (!p.another && !c.tap)) && RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n} untapped ${RA.fwords(p.f, n)} you control to tap`;
     if (p.k === 'untap_others' && g.bf.filter(o => o !== obj && o.tapped && RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n} tapped ${RA.fwords(p.f, n)} you control to untap`;
     if (p.k === 'return_own' && g.bf.filter(o => RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n === 1 ? 'a' : n} ${RA.fwords(p.f, n)} you control to return to hand`;
@@ -708,6 +710,10 @@ function costPartWhy(g, obj, rec, rd) {
     if (p.k === 'discard_random' && !g.you.hand.length) return `${name}'s ability needs a card in hand to discard`;
     if ((p.k === 'mill' || p.k === 'exile_top') && g.you.library.length < n) return `${name}'s ability needs ${n} card${s} in your library`;
     if (p.k === 'energy' && ((g.you.pcounters || {}).energy || 0) < n) return `you don't have ${n} energy to pay for ${name}'s ability`;
+    if (p.k === 'exile_own' && g.bf.filter(o => (!p.another || o !== obj) && RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${p.another ? 'another' : 'a'} ${RA.fwords(p.f, 1)} you control to exile`;
+    if (p.k === 'discard_named' && !g.you.hand.some(o => o !== obj && o.def.name === obj.def.name)) return `${name}'s ability needs another card named ${name} in your hand to discard`;
+    if (p.k === 'hand_top' && g.you.hand.length < n) return `${name}'s ability needs a card in your hand to put on top of your library`;
+    if (p.k === 'life_half' && g.lifeFrozen() && g.you.life > 0) return `${name}'s ability costs half your life and your life total can't change`;
     if (p.k === 'life' && g.you.life < n) return `${name}'s ability costs ${n} life and you have ${g.you.life}`;
   }
   if (c.sacrifice && !rd.sacSelf && !rd.sacN && !F.select(g, c.sacrifice, obj).length) return `${name}'s ability needs something to sacrifice`;
@@ -736,6 +742,7 @@ function whyNotAbility(g, obj, rec) {
   const nt = abilityNoTarget(g, obj, rec);
   if (nt) return nt;
   if ((c.tap || rd.parts.some(p => p.k === 'untap_self')) && g.isCreature(obj) && obj.sick && !g.hasKw(obj, 'haste')) return `${name} has summoning sickness ({T} and {Q} abilities wait a turn)`;
+  if (rd.counter && rd.counter.from && !g.counterPay(obj, rd.counter, 1)) return `${name}'s ability needs ${rd.counter.n > 1 ? rd.counter.n + ' ' : 'a '}${rd.counter.kinds ? rd.counter.kinds.join(' or ') + ' ' : rd.counter.kind === 'any' ? '' : rd.counter.kind + ' '}counter${rd.counter.n > 1 ? 's' : ''} on ${rd.counter.from.another ? 'another' : rd.counter.from.among ? '' : 'a'} ${RA.fwords(rd.counter.from.f, rd.counter.from.among ? 2 : 1)} you control to remove`.replace(/  +/g, ' ');
   if (rd.counter && !rd.counter.any && !rd.counter.all && !g.counterPay(obj, rd.counter, 1)) return rd.counter.energy ? `you don't have ${rd.counter.energy} energy to pay for ${name}'s ability` : `${name} doesn't have the ${rd.counter.kind === 'any' ? '' : rd.counter.kind + ' '}counter${rd.counter.n > 1 ? 's' : ''} its ability removes`;
   if (c.life && g.you.life < c.life) return `${name}'s ability costs ${c.life} life and you have ${g.you.life}`;
   if (c.discard && g.you.hand.length < c.discard) return `${name}'s ability needs ${c.discard} card${c.discard > 1 ? 's' : ''} in hand to discard`;
@@ -754,6 +761,7 @@ function whyNotAbility(g, obj, rec) {
  */
 function payPlan(g, cost, spendOn, srcFilter) {
   let srcs = g.sourcesFor(spendOn || null);
+  if (!(srcFilter && srcFilter.allowHand)) srcs = srcs.filter(s => !s.handCard);   // (P11b) a Spirit Guide in hand pays only when the person names it
   if (srcFilter) srcs = srcs.filter(srcFilter);
   // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
   let base = null;

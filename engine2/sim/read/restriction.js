@@ -60,6 +60,10 @@ const LOCKS = [
   [/(?:^|\n|\. )permanents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true })],
   [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
   [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
+  // P54g: attack caps (506.4 / 508.1c): "No more than two creatures can attack you each combat" (Crawlspace: binds the opponents,
+  // counts the creatures attacking its controller), "No more than two creatures can attack each combat" (Caverns of Despair:
+  // every player). Table#attackCapWhy (the person) / Table#capAttackers (the AI).
+  [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can attack (you )?each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: !!m[2], all: !m[2] })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
@@ -134,6 +138,8 @@ function kwsFor(e, a) {
   { const p = permitKw(t); if (p) return [p]; }
   // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
   if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
+  // P54g: the data files the last verb of "can't attack, block, or crew Vehicles / or transform" as its own 'other' effect
+  if (k === 'other' && /^(?:it |enchanted (?:creature|permanent) )?can'?t (crew vehicles|transform)\.?$/.test(t.trim()) && /can'?t attack, block, or (?:crew vehicles|transform)\b/.test(lc(a && a.text))) return [/transform/.test(t) ? 'cant_transform' : 'cant_crew'];
   switch (k) {
     // P54e: the data keeps only the tail ("by artifact creatures", "this combat"): the ability's words say the rest
     case 'cant_be_blocked': { const aw = lc(a && a.text); if (/^(?:this|that) combat\.?$/.test(t.trim()) && /can'?t be blocked (?:this|that) combat\b/.test(aw)) return ['unblockable'];
@@ -141,7 +147,11 @@ function kwsFor(e, a) {
     case 'cant_block': return !t || KW_RE.cant_block.test(t) ? ['cant_block'] : null;
     case 'cant_attack': return !t || KW_RE.cant_attack.test(t) ? ['cant_attack'] : null;
     // Detain (701.35a): "until your next turn, that permanent can't attack or block and its activated abilities can't be activated".
-    case 'cant_attack_or_block': return !t || KW_RE.cant_attack_or_block.test(t) || DETAIN.test(t) ? ['cant_attack', 'cant_block'] : null;
+    // P54g: "can't attack, block, or crew Vehicles" (Revoke Privileges, Intercessor's Arrest, Bound in Gold: cant_crew, Game#crew /
+    // crewPower) and "can't attack, block, or transform" (Bound by Moonsilver: cant_transform, Game#transform). Bound in Gold's
+    // activation ban is its own cant_activate effect.
+    case 'cant_attack_or_block': { const cx = /can'?t attack, block, or (crew vehicles|transform)(?:[.,;"]|$)/.exec(t); if (cx) return ['cant_attack', 'cant_block', cx[1] === 'transform' ? 'cant_transform' : 'cant_crew']; }
+      return !t || KW_RE.cant_attack_or_block.test(t) || DETAIN.test(t) ? ['cant_attack', 'cant_block'] : null;
     // P54b: "its activated abilities can't be activated [this turn / until your next turn] [unless they're mana abilities]" on what
     // it names (an Aura's enchanted permanent, a target, detain): the pseudo-keyword Table#cantActivateWhy reads. A player's or a
     // name's ban, or a cost qualifier ("abilities with {T} in their costs"), is not this.
@@ -160,7 +170,7 @@ function kwsFor(e, a) {
     case 'must_be_blocked': return lureKw(t);
     // The IR keeps only the tail of "Equipped creature can't be blocked except by Walls." (Prowler's Helm): the ability text.
     case 'loses_abilities': { const l = loseKws(t, LOSE_ST); return l && !/\buntil\b|\bthis turn\b/.test(t) ? l.map(x => 'lose:' + x) : null; }
-    case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text ? blockLimit(a.text) : null); return b ? [b] : null; }
+    case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text && !/"[^"]*can'?t be blocked/i.test(a.text) ? blockLimit(a.text) : null); return b ? [b] : null; }
     default: return null;
   }
 }
@@ -221,8 +231,36 @@ function blockLimit(t) {
   if (/can'?t be blocked (?:this turn )?by walls/.test(t)) return 'blim:no_walls';
   if ((m = /can'?t be blocked (?:this turn )?by (white|blue|black|red|green) creatures/.exec(t))) return 'blim:no_colour:' + COLW[m[1]];
   if (/can'?t be blocked (?:this turn )?by artifact creatures/.test(t)) return 'blim:no_artifact';   // P54e: Argothian Pixies
+  // P54g: a blocker filter (509.1b): "can't be blocked [this turn] except by Slivers / black creatures / legendary creatures /
+  // creatures with defender / artifact creatures and/or red creatures" -> blim:only:<spec>; "can't be blocked by Humans /
+  // Vampires or Zombies / creature tokens / creatures with defender / creatures the monarch controls" -> blim:no:<spec>.
+  // <spec>: alternatives joined by '/', each one atom (sub=, col=, kw=, sup=, type=artifact, token, monarch). Table#canBlock.
+  if ((m = /can'?t be blocked (?:this turn |this combat )?(except )?by ([a-z ,/'-]+?)(?: this turn| this combat)?(?:[.;"]|$)/.exec(t))) { const s = blockerSpec(m[2]); if (s) return 'blim:' + (m[1] ? 'only' : 'no') + ':' + s; }
   return null;
 }
+let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(s => String(s).toLowerCase())));
+function subOf(w) { for (const c of [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/men$/, 'man')]) if (c && SUBS().has(c)) return c; return null; }
+/** "Slivers", "black creatures", "artifact creatures and/or red creatures", "Krakens, Leviathans, Octopuses, and Serpents": the spec, or null. */
+function blockerSpec(w) {
+  const items = lc(w).trim().split(/\s*,\s*(?:and\/or |and |or )?|\s+and\/or\s+|\s+or\s+|\s+and\s+/).filter(Boolean), out = [];
+  for (const x of items) {
+    let m;
+    if ((m = /^creatures with (flying|defender|haste|reach|horsemanship|shadow)$/.exec(x))) out.push('kw=' + m[1]);
+    else if (x === 'creature tokens') out.push('token');
+    else if (x === 'creatures the monarch controls') out.push('monarch');
+    else if ((m = /^(legendary|snow) creatures$/.exec(x))) out.push('sup=' + m[1]);
+    else if ((m = /^(white|blue|black|red|green) creatures$/.exec(x))) out.push('col=' + COLW[m[1]]);
+    else if (x === 'artifact creatures') out.push('type=artifact');
+    else if (/^[a-z-]+$/.test(x) && subOf(x)) out.push('sub=' + subOf(x));
+    else return null;
+  }
+  return out.length ? out.join('/') : null;
+}
+const CW = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+/** A spec in words for the person: "Slivers", "black creatures", "artifact creatures or red creatures". */
+function blimWords(spec) { return String(spec).split('/').map(at => { const [k, v] = at.split('='); return k === 'sub' ? v[0].toUpperCase() + v.slice(1) + 's' : k === 'kw' ? 'creatures with ' + v : k === 'col' ? CW[String(v).toUpperCase()] + ' creatures' : k === 'sup' ? v + ' creatures' : k === 'type' ? v + ' creatures' : k === 'token' ? 'creature tokens' : k === 'monarch' ? 'creatures the monarch controls' : at; }).join(' or '); }
+/** Does a blocker fit a blim:only / blim:no spec? `is` answers each atom: is(kind, value). */
+function blimFits(spec, is) { return String(spec).split('/').some(at => { const [k, v] = at.split('='); return !!is(k, v); }); }
 /** The rule a 'blim:' pseudo-keyword carries: { rule, n }. */
 function blimOf(k) { const p = String(k).split(':'); return { rule: p[1], n: p[2] != null && /^\d+$/.test(p[2]) ? +p[2] : p[2] }; }
 
@@ -1138,4 +1176,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { actBanKw, actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

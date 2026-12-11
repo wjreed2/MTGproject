@@ -1959,8 +1959,10 @@ const OPS = {
       let objs = [];
       if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
       else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }
+      else if (rd.of === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
+      else if (rd.of === 'other') { const o = ctx.evt && (ctx.evt.other || ctx.evt.obj); objs = o && o.zone === 'battlefield' ? [o] : []; }
       else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
-      if (!objs.length) return false;
+      if (!objs.length) { g.note('    nothing to destroy later: it has left the battlefield'); return false; }
       for (const o of objs) {
         const at = rd.of === 'event' && ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
         later(g, ctx, rd.when, () => {
@@ -4053,7 +4055,7 @@ const OPS = {
         if (!hosts.length) return false;
         const until = grantUntil(g, rd);
         for (const o of hosts) {
-          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) };
+          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g), while: (g.table || g)._curWhile || null };   // (P33b durations: "for as long as you control this creature", Quicksmith Rebel)
           o.gainedActs = (o.gainedActs || []).filter(r => r.entry === (o.bfEntries || 0)).concat([rec]);
           (o.home || g).dirty();
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
@@ -6116,6 +6118,8 @@ function removal(g, e, ctx, act) {
     const lim = xr.mvMax === 'energy_paid' ? () => (ctx.energyPaid != null ? ctx.energyPaid : -1) : null;
     f = Object.assign({}, f, { pred: (gg, o) => (o.def.mv || 0) <= (lim ? lim() : (((o.home || gg).you || {}).graveyard || []).length) });
   }
+  // P13b: "… with mana value equal to the number of charge counters on this artifact" (Ratchet Bomb, read/destroy.js mvEq)
+  if (xr && xr.mvEq) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvEq }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) === k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
@@ -8097,11 +8101,12 @@ function dealDamage(g, e, ctx) {
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
-  const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef;
+  const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
+  holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);
-  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; }
+  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; holder.runCtx = ctxWas; }
 }
 /**
  * "Defending player" (508.5, 508.5a): one player, fixed as the ability goes on the stack (announce) or, at the latest, as it
@@ -9155,7 +9160,8 @@ function grantHosts(g, e, ctx, rd) {
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
-  if (!hosts) hosts = ownTargets(g, e, ctx, { anyController: true });
+  // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
+  if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
 }
 /** How long a one-shot grant lasts, as the kernel keeps it: null for good, a turn id, or { by, seq } until that player's next turn. */

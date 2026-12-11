@@ -2480,6 +2480,706 @@
      }
     }
    ]
+  },
+  {
+   "card": "Heartless Act",
+   "variation": "qualifier: with no counters on it",
+   "text": "Destroy target creature with no counters on it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Heartless Act",
+     "modes": [
+      0
+     ],
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damning Verdict",
+   "variation": "all: with no counters on them",
+   "text": "Destroy all creatures with no counters on them.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Damning Verdict"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Retaliate",
+   "variation": "all: that dealt damage to you this turn (who: you, not another player)",
+   "text": "Destroy all creatures that dealt damage to you this turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "dmg": {
+      "op:Hill Giant": "me",
+      "op2:Llanowar Elves": "op"
+     }
+    },
+    {
+     "cast": "me:Retaliate"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield",
+      "op2:Llanowar Elves": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Spear of Heliod",
+   "variation": "qualifier: that dealt damage to you this turn",
+   "text": "{1}{W}{W}, {T}: Destroy target creature that dealt damage to you this turn.",
+   "steps": [
+    {
+     "put": "me:Spear of Heliod"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "dmg": {
+      "op:Serra Angel": "op"
+     }
+    },
+    {
+     "dmg": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "activate": "me:Spear of Heliod",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Giltspire Avenger",
+   "variation": "qualifier: that dealt damage to you this turn",
+   "text": "{T}: Destroy target creature that dealt damage to you this turn.",
+   "steps": [
+    {
+     "put": "me:Giltspire Avenger"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "dmg": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "activate": "me:Giltspire Avenger",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cut Down",
+   "variation": "qualifier: total power and toughness 5 or less",
+   "text": "Destroy target creature with total power and toughness 5 or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Cut Down",
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "End Hostilities",
+   "variation": "all: permanents attached to creatures",
+   "text": "Destroy all creatures and all permanents attached to creatures.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Wild Growth",
+     "attach": "me:Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Lightning Greaves",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:End Hostilities"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Lightning Greaves": "graveyard",
+      "op:Sol Ring": "battlefield",
+      "me:Wild Growth": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savaen Elves",
+   "variation": "qualifier: attached to a land",
+   "text": "{G}{G}, {T}: Destroy target Aura attached to a land.",
+   "steps": [
+    {
+     "put": "me:Savaen Elves"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Forest"
+    },
+    {
+     "activate": "me:Savaen Elves",
+     "aim": "op:Wild Growth"
+    },
+    {
+     "where": {
+      "op:Wild Growth": "graveyard",
+      "op:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Heat Stroke",
+   "variation": "all: that blocked or was blocked this turn",
+   "text": "At end of combat, destroy each creature that blocked or was blocked this turn.",
+   "steps": [
+    {
+     "put": "me:Heat Stroke"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Llanowar Elves"
+      ]
+     ]
+    },
+    {
+     "fire": "me:Heat Stroke"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "You Cannot Pass!",
+   "variation": "qualifier: blocked or was blocked by a legendary creature this turn",
+   "text": "Destroy target creature that blocked or was blocked by a legendary creature this turn.",
+   "steps": [
+    {
+     "put": "me:Legolas Greenleaf"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Legolas Greenleaf"
+      ],
+      [
+       "op:Serra Angel",
+       "me:Llanowar Elves"
+      ]
+     ]
+    },
+    {
+     "cast": "me:You Cannot Pass!",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cromat",
+   "variation": "qualifier: blocking or blocked by (its own name)",
+   "text": "{W}{B}: Destroy target creature blocking or blocked by Cromat.",
+   "steps": [
+    {
+     "put": "me:Cromat"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "me:Cromat",
+       "op:Hill Giant"
+      ]
+     ]
+    },
+    {
+     "activate": "me:Cromat",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Kjeldoran Frostbeast",
+   "variation": "all: blocking or blocked by this creature",
+   "text": "At end of combat, destroy all creatures blocking or blocked by this creature.",
+   "steps": [
+    {
+     "put": "me:Kjeldoran Frostbeast"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Kjeldoran Frostbeast"
+      ],
+      [
+       "op:Serra Angel",
+       "me:Llanowar Elves"
+      ]
+     ]
+    },
+    {
+     "fire": "me:Kjeldoran Frostbeast"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield",
+      "me:Kjeldoran Frostbeast": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wall of Vipers",
+   "variation": "qualifier: target creature it's blocking",
+   "text": "{3}: Destroy this creature and target creature it's blocking.",
+   "steps": [
+    {
+     "put": "me:Wall of Vipers"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Wall of Vipers"
+      ]
+     ]
+    },
+    {
+     "activate": "me:Wall of Vipers",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Wall of Vipers": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ratchet Bomb",
+   "variation": "count: mana value equal to the number of charge counters",
+   "text": "{T}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.",
+   "steps": [
+    {
+     "put": "me:Ratchet Bomb",
+     "counters": {
+      "charge": 1
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "activate": "me:Ratchet Bomb",
+     "k": 1
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "op:Forest": "battlefield",
+      "me:Ratchet Bomb": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Engineered Explosives",
+   "variation": "count: mana value equal to the number of charge counters (none)",
+   "text": "{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.",
+   "steps": [
+    {
+     "put": "me:Engineered Explosives"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "activate": "me:Engineered Explosives"
+    },
+    {
+     "where": {
+      "op:Ornithopter": "graveyard",
+      "op:Sol Ring": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blast Zone",
+   "variation": "count: mana value equal to the number of charge counters",
+   "text": "{3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land.",
+   "steps": [
+    {
+     "put": "me:Blast Zone"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "activate": "me:Blast Zone",
+     "k": 1
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Ornithopter": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arrogant Bloodlord",
+   "variation": "later: this creature at end of combat",
+   "text": "Whenever this creature blocks or becomes blocked by a creature with power 1 or less, destroy this creature at end of combat.",
+   "steps": [
+    {
+     "put": "me:Arrogant Bloodlord"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "blocks": [
+      [
+       "op:Llanowar Elves",
+       "me:Arrogant Bloodlord"
+      ]
+     ]
+    },
+    {
+     "where": {
+      "me:Arrogant Bloodlord": "battlefield"
+     }
+    },
+    {
+     "endCombat": true
+    },
+    {
+     "where": {
+      "me:Arrogant Bloodlord": "graveyard",
+      "op:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Venom",
+   "variation": "later: the other creature at end of combat",
+   "text": "Whenever enchanted creature blocks or becomes blocked by a non-Wall creature, destroy the other creature at end of combat.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Venom",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Serra Angel",
+       "me:Hill Giant"
+      ]
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "endCombat": true
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crazed Armodon",
+   "variation": "later: this creature at the next end step",
+   "text": "{G}: This creature gets +3/+0 and gains trample until end of turn. Destroy this creature at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Crazed Armodon"
+    },
+    {
+     "activate": "me:Crazed Armodon"
+    },
+    {
+     "where": {
+      "me:Crazed Armodon": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Crazed Armodon": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Molder",
+   "variation": "noRegen: the rider in the filter's words",
+   "text": "Destroy target artifact or enchantment with mana value X. It can't be regenerated. You gain X life.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "regen": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Molder",
+     "x": 1,
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abu Ja'far",
+   "variation": "all: blocking or blocked by it (when it dies)",
+   "text": "When this creature dies, destroy all creatures blocking or blocked by it. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "me:Abu Ja'far"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Abu Ja'far"
+      ]
+     ]
+    },
+    {
+     "leave": "me:Abu Ja'far"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
   }
  ]
 }

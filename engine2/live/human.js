@@ -701,6 +701,37 @@ function makeHumanPilot(D) {
       if (cands.length <= 1) return cands[0] || null;
       return D.choose({ what: 'targets', purpose: 'remove_counter', text: `${src ? src.def.name + ': c' : 'C'}hoose a permanent to remove counters from`, cands, min: 1, max: 1, dflt: [ai.chooseCounterRemoval(g, cands, src)], source: src })[0] || null;
     },
+    /**
+     * (P11b) A remove-counter cost from other permanents of yours ("Remove a counter from a creature you control", "…two +1/+1
+     * counters from among artifacts you control"): which permanent, then how many of which kind, until the cost is paid.
+     */
+    chooseCostCounters(g, rc, obj) {
+      const dflt = ai.chooseCostCounters(g, rc, obj), ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+      const kindsOf = o => Object.entries(o.counters || {}).filter(([k, c]) => c > 0 && ok(k));
+      if (rc.cands.length === 1 && kindsOf(rc.cands[0]).length === 1) return dflt;
+      const out = []; let left = rc.n; const used = new Map();
+      for (let guard = 0; left > 0 && guard < 50; guard++) {
+        const pool = (rc.from.among || !out.length ? rc.cands : [out[0][0]]).filter(o => kindsOf(o).some(([k, c]) => c - (used.get(o.id + k) || 0) > 0) && (rc.from.among || kindsOf(o).reduce((s, [, c]) => s + c, 0) >= left));
+        if (!pool.length) return dflt;
+        const d0 = (dflt.find(p => pool.includes(p[0])) || [pool[0]])[0];
+        const o = pool.length === 1 ? pool[0] : (D.choose({ what: 'counters', purpose: 'cost', source: obj, cands: pool, min: 1, max: 1, dflt: [d0], text: `${obj.def.name}: remove ${left === 1 ? 'a counter' : left + ' counters'} from which permanent?` }) || [])[0] || d0;
+        for (const [k, c] of kindsOf(o)) {
+          const have = c - (used.get(o.id + k) || 0); if (have <= 0 || left <= 0) continue;
+          const max = Math.min(have, left), dk = (dflt.find(p => p[0] === o && p[1] === k) || [0, 0, 0])[2];
+          const m = kindsOf(o).length === 1 ? max : D.askNumber({ what: 'remove_counters', card: obj, text: `${obj.def.name}: remove how many ${k} counters from ${o.def.name}? (it has ${have}; ${left} more to pay)`, min: 0, max, dflt: Math.min(max, dk) });
+          if (m > 0) { out.push([o, k, m]); used.set(o.id + k, (used.get(o.id + k) || 0) + m); left -= m; }
+        }
+      }
+      return left === 0 ? out : dflt;
+    },
+    /** (P11b) A cost that takes cards or permanents of the person's: 'exile' (a creature you control) or 'top' (a card from hand on top of the library). */
+    chooseCostCards(g, cands, n, obj, verb) {
+      const dflt = ai.chooseCostCards(g, cands, n, obj, verb);
+      if (cands.length <= n) return cands.slice(0, n);
+      const r = D.choose({ what: verb === 'top' ? 'top' : 'exile', purpose: 'cost', source: obj, cands, min: n, max: n, dflt, private: verb === 'top',
+        text: `${obj.def.name}: ${verb === 'top' ? `put which card${n === 1 ? '' : 's'} from your hand on top of your library` : `exile which ${n === 1 ? 'one' : n} of yours`} to pay?` });
+      return r && r.length === n ? r : dflt;
+    },
     /** …and how many of each kind it has (at most n in all; with "up to", none is allowed). */
     chooseCountersToRemove(g, o, n, upTo, src) {
       const dflt = ai.chooseCountersToRemove(g, o, n, upTo), out = []; let left = n;

@@ -499,6 +499,34 @@ class Table {
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
   attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n; return n; }
   /** Pay the attack taxes, attacker by attacker; a creature whose tax cannot be paid stays home. */
+  /**
+   * P54g: attack caps (read/restriction.js lock attack_cap): "No more than N creatures can attack [you] each combat". `plan`
+   * Map(attacker -> the opp entry it attacks). The first cap the declaration breaks, in the card's words, or ''.
+   */
+  attackCapWhy(g, plan) {
+    for (const x0 of (this.locked(g, 'attack_cap') || []).concat(this.locked(g, 'one_attacker') || [])) {
+      const x = x0.l.kind === 'one_attacker' ? { s: x0.s, o: x0.o, l: { n: 1, all: true } } : x0;
+      const n = x.l.atYou ? [...plan.values()].filter(p => p && p.game === x.s).length : plan.size;
+      if (n > x.l.n) return `no more than ${x.l.n} creature${x.l.n === 1 ? '' : 's'} can attack ${x.l.atYou ? (x.s.name || 'that player') : ''} each combat (${x.o.def.name})`.replace('  ', ' ');
+    }
+    return '';
+  }
+  /** P54g: the AI keeps its declaration inside every attack cap: an attacker over a player's cap goes at another player, else stays home (weakest first). */
+  capAttackers(g, attackers) {
+    const caps = (this.locked(g, 'attack_cap') || []).concat(this.locked(g, 'one_attacker') || []).map(x => x.l.kind === 'one_attacker' ? { s: x.s, o: x.o, l: { n: 1, all: true } } : x);
+    if (!caps.length || !attackers.length) return attackers;
+    let out = attackers.slice().sort((a, b) => g.chars(b).power - g.chars(a).power);
+    const plan = () => new Map(out.map(o => [o, g.attackPlan && g.attackPlan.get(o)]));
+    for (let guard = 0; guard < 40 && this.attackCapWhy(g, plan()); guard++) {
+      const pl = plan(), over = caps.find(x => x.l.atYou && [...pl.values()].filter(p => p && p.game === x.s).length > x.l.n);
+      const o = over ? out.filter(a => pl.get(a) && pl.get(a).game === over.s).pop() : out[out.length - 1];
+      const alt = over && g.livingOpps().find(q => q.game !== over.s && g.mayAttackAt(o, q) && !caps.some(x => x.l.atYou && x.s === q.game && [...pl.values()].filter(p => p && p.game === q.game).length + 1 > x.l.n));
+      if (alt) { g.attackPlan.set(o, alt); if (g.walkerPlan) g.walkerPlan.delete(o); continue; }
+      g.note(`    ${o.def.name} does not attack: ${this.attackCapWhy(g, pl)}`);
+      out = out.filter(a => a !== o); if (g.attackPlan) g.attackPlan.delete(o); if (g.walkerPlan) g.walkerPlan.delete(o);
+    }
+    return attackers.filter(o => out.includes(o));
+  }
   payAttackTax(g, attackers) {
     const out = [];
     for (const a of attackers) {
@@ -742,6 +770,12 @@ class Table {
       if (rule === 'no_walls' && F.hasSub(dg, blocker, 'wall')) return false;
       if (rule === 'no_colour' && (blocker.def.colors || []).includes(n)) return false;
       if (rule === 'no_artifact' && (dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has('artifact'))) return false;
+      if (rule === 'only' || rule === 'no') {   // P54g: a blocker filter (read/restriction.js blockerSpec)
+        const fit = RS.blimFits(n, (k, v) => k === 'sub' ? F.hasSub(dg, blocker, v) : k === 'kw' ? b.has(v) : k === 'col' ? colourNow(blocker).includes(String(v).toUpperCase())
+          : k === 'sup' ? (v === 'legendary' ? !!blocker.def.isLegendary : !!(blocker.def.supertypes && blocker.def.supertypes.has(v))) : k === 'type' ? (dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has(v))
+          : k === 'token' ? !!blocker.isToken : k === 'monarch' ? !!dg.you.monarch : false);
+        if (rule === 'only' ? !fit : fit) return false;
+      }
     }
     // "This creature can't be blocked by creatures with power N or less" (Elegant Edgecrafters, Rust-Shield Rampager): printed on the attacker.
     { const n = attacker.neutered ? null : RS.rdr(attacker.def).blockedPowerLe; if (n != null && dg.chars(blocker).power <= n) return false; }
@@ -772,7 +806,7 @@ class Table {
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
     if (RS.rdr(a.def).unblockableSelf) return " (it can't be blocked)";
-    for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour', no_artifact: 'by artifact creatures' }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
+    for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour', no_artifact: 'by artifact creatures', only: 'except by ' + RS.blimWords(n), no: 'by ' + RS.blimWords(n) }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
     { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag)) return ` (${pb[0].o.def.name}: creatures with power less than its power can't block)`; }
     if (b.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return ` (${this.locked(dg, 'no_even_block')[0].o.def.name}: no blocks with even mana value creatures)`;
     if (protectedFrom(ag, a, b)) return ' (protection)';
