@@ -125,12 +125,12 @@ function readAdd(ac, t, def) {
 
 // ── alternative costs ──────────────────────────────────────────────────────────────────────────────────────────────
 /** The named ways to cast the kernel runs itself (Game#castable modes; legal.js castCandidates). */
-const MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken',
+const MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken',
   'flashback', 'escape', 'emerge', 'prototype', 'disturb', 'jumpstart', 'harmonize', 'freerunning', 'impending', 'warp', 'plot', 'prowl']);
 /** Keyword lines the data files as an alternative cost: each keyword's own part runs them. */
-const KW_LINE = /^(basic landcycling|[a-z]+cycling|cycling|megamorph|morph|disguise|commander ninjutsu|ninjutsu|rebound|retrace|warp|prowl|mayhem|sneak|plot|unearth|encore|embalm|eternalize|scavenge|transmute|channel|forecast|reinforce|bloodrush|level up|craft|backup|blitz|dash|aftermath|escape|harmonize|freerunning|impending|station|web-slinging|exhaust|transfigure|outlast|fortify|equip|reconfigure|bestow|cleave|surge|spectacle|foretell|madness|jump-start|overload|suspend|prototype|disturb|awaken|emerge|evoke|flashback|miracle|mutate|entwine|casualty)\b/i;
+const KW_LINE = /^(beam me up|basic landcycling|[a-z]+cycling|cycling|megamorph|morph|disguise|commander ninjutsu|ninjutsu|rebound|retrace|warp|prowl|mayhem|sneak|plot|unearth|encore|embalm|eternalize|scavenge|transmute|channel|forecast|reinforce|bloodrush|level up|craft|backup|blitz|dash|aftermath|escape|harmonize|freerunning|impending|station|web-slinging|exhaust|transfigure|outlast|fortify|equip|reconfigure|bestow|cleave|surge|spectacle|foretell|madness|jump-start|overload|suspend|prototype|disturb|awaken|emerge|evoke|flashback|miracle|mutate|entwine|casualty)\b/i;
 /** Ways to cast still not run by the kernel: their lines are unread. */
-const NOT_RUN = new Set(['cleave', 'surge', 'web-slinging', 'mayhem', 'sneak', 'transfigure', 'station']);
+const NOT_RUN = new Set(['cleave', 'mayhem', 'sneak', 'transfigure', 'station']);
 const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const NUM_WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const LAND_SUB = /^(plains|islands?|swamps?|mountains?|forests?)$/i;
@@ -343,6 +343,8 @@ function readReduction(e, a, def) {
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
+    // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)
+    if (e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && /^attacking creatures?$/i.test(String(e.n.of.text || '').trim())) out.allAttackers = true;
     return out;
   }
   if (/this ability costs/i.test(both)) return { scope: 'ability', by: 'activated' };

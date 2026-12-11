@@ -93,7 +93,8 @@ console.log('card lock');
     check('D1e: a spell\'s effect condition nothing reads is words:condition (The Last Agni Kai)', cg(sp('When target creature other than this creature dies this turn')).length === 1, cg(sp('When target creature other than this creature dies this turn')));
     check('D1e: …a read one is not', !cg(sp('If you control an artifact')).length);
     const et = cond => ({ name: 'Cb', isPermanent: true, types: new Set(['land']), keywords: new Map(), abilities: [{ kind: 'triggered', text: 'x', trigger: { event: 'etb' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } }, condition: { text: cond } }] }], triggers: [], statics: [] });
-    check('D1e: "unless you tap an untapped permanent you control" is words:condition (Command Bridge)', cg(et('unless you tap an untapped permanent you control')).length === 1, cg(et('unless you tap an untapped permanent you control')));
+    check('D1e: an "unless" nothing reads ("unless you exile two cards from your graveyard") is words:condition', cg(et('unless you exile two cards from your graveyard')).length === 1, cg(et('unless you exile two cards from your graveyard')));
+    check('D1e: …"unless you tap an untapped permanent you control" is read now (Command Bridge: read/branch.js FLOW 37)', !cg(et('unless you tap an untapped permanent you control')).length, cg(et('unless you tap an untapped permanent you control')));
     check('D1e: …"unless you pay {2}" / "unless that player pays {3}" (effects.js run\'s own unless paths) are not', !cg(et('unless you pay {2}')).length && !cg(et('unless that player pays {3}')).length);
     const echo = Object.assign(et('unless you pay its echo cost'), { keywords: new Map([['echo', null]]) });
     check('D1e: …nor a keyword\'s own cost ("unless you pay its echo cost")', !cg(echo).length); }
@@ -646,7 +647,7 @@ console.log('reading check');
   const kw = new Map();
   const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard a card at random.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard a card at random.' }] };
   const plainA = { name: 'Test Rites', keywords: kw, text: 'As an additional cost to cast this spell, sacrifice a creature.', abilities: [], additional: [{ kind: 'sacrifice', n: 1, what: { types: ['creature'], controller: 'you' }, text: 'As an additional cost to cast this spell, sacrifice a creature.' }] };
-  const oddB = { name: 'Test Surger', keywords: kw, text: 'Surge {1}{R}', abilities: [], alternative: [{ name: 'surge', cost: '{1}{R}', text: 'Surge {1}{R}' }] };
+  const oddB = { name: 'Test Mayhem', keywords: kw, text: 'Mayhem {1}{R}', abilities: [], alternative: [{ name: 'mayhem', cost: '{1}{R}', text: 'Mayhem {1}{R}' }] };   // (surge is run since POOLA: mayhem is not)
   const plainB = { name: 'Test Will', keywords: kw, text: '', abilities: [], alternative: [{ name: 'substitute_cost', pay: [{ kind: 'pay_life', n: 1 }, { kind: 'exile_from_hand', n: 1, what: { colors: ['U'], other: true, zone: 'hand', controller: 'you' } }], text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost." }] };
   check('an unread additional cost line adds the part words:cost:additional', L.partsOf(oddA).has('words:cost:additional') && L.partsOf(oddA).has('cost:additional'), [...L.partsOf(oddA)]);
   check('a read one does not', !L.partsOf(plainA).has('words:cost:additional') && L.partsOf(plainA).has('cost:additional'), [...L.partsOf(plainA)]);

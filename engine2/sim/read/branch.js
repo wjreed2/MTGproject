@@ -95,9 +95,10 @@ const READ = [
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // ---- facts of how the spell was cast
-  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (POOLB: prowl, Morsel Theft)   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it)
+  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (POOLB: prowl, Morsel Theft)   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
   [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
+  [/^if (?:it|they|he|she|this (?:spell|creature)) (?:was|were) cast using web-slinging$/, () => ({ k: 'paid', what: 'web-slinging' })],   // POOLA (Spiders-Man, Heroic Horde)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
@@ -785,6 +786,7 @@ const FLOW = [
   [/^if you put \+1\/\+1 counters on five \w+ this way$/i, true],   // 34 (effects.js)
   [/^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i, true],   // 35 (game.js)
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
+  [/^unless you tap an untapped (permanent|creature|land|artifact) you control$/i, true],   // 37 (effects.js: Command Bridge)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
 function flow(cond, i) {

@@ -445,6 +445,7 @@ class Table {
   /** The plain reason seat `g` can't cast `obj` right now, or null (read/restriction.js locks; cast bans from resolved spells). */
   cantCastWhy(g, obj) {
     { const ss = this.splitSecond(); if (ss) return `${ss.obj.def.name} has split second: no spells while it is on the stack`; }
+    if (g.epicLock) return 'epic: you can\'t cast spells for the rest of the game';   // (POOLA, 702.50a)
     const d = obj.def, ls = this.locksOn(g);
     for (const { l, s, o } of ls) {
       if (l.kind === 'silence' && this.active === s && s !== g) return `${o.def.name}: you can't cast spells during ${s.name}'s turn`;

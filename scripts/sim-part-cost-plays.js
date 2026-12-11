@@ -527,6 +527,17 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     putIn(g, 'Auriok Steelshaper'); g.dirty();
     check('…with Auriok Steelshaper: equip for {0}', !!g.activatable(bt, eq()), sk(g));
   }
+  // ── "This spell costs {1} less to cast for each attacking creature" (read/cost.js allAttackers): every player's attackers ──
+  console.log('a cut for each attacking creature, whoever attacks');
+  {
+    const { g, op, putIn, lands } = pod(['Ancient Stone Idol'], ['Hill Giant', 'Serra Angel', 'Savannah Lions']);
+    lands(g, 'Plains', 7);
+    const as = putIn(g, 'Ancient Stone Idol', 'hand'); g.dirty();
+    check('Ancient Stone Idol {10}, nothing attacking: not castable with seven lands', !g.castable(as, 'hand'), cost(g.castable(as, 'hand')));
+    for (const n of ['Hill Giant', 'Serra Angel', 'Savannah Lions']) putIn(op, n).attacking = true; op.dirty(); g.dirty();
+    const i = g.castable(as, 'hand');
+    check('…three of the opponent\'s creatures attacking: {7}, castable (their attackers count too)', !!i && cost(i) === '7', [cost(i), sk(g)]);
+  }
   // ── "This spell costs {1} less to cast for each creature in your party" (read/cost.js party; filter.js partySize) ──────
   console.log('a cut for each creature in your party');
   {

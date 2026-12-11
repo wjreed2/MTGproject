@@ -119,7 +119,7 @@ function runRow(r) {
     } else if (st.cast) {
       const { g } = split(st.cast);
       aimPilot(g, st);
-      const o = put(st.cast, 'hand'); const was = t.active; if (!st.offTurn) t.active = g;   // (K8b: offTurn, cast on another player's turn)
+      const o = put(st.cast, st.from || 'hand'); const was = t.active; if (!st.offTurn) t.active = g;   // (K8b: offTurn, cast on another player's turn)
       if (st.counterOpp) {
         const og = split(st.counterOpp).g, sp = put(st.counterOpp, 'hand');
         for (let i = 0; i < 12; i++) og.you.pool.push('WUBRG');

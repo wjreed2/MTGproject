@@ -1,0 +1,14 @@
+{"part":"keyword:surge (702.117a)","cards":"fixtures/parts/keyword-poola-cards.json","ops":[],"note":"new (it was unread): read/keyword.js SPECIAL.surge reads 'Surge <mana cost>' (rd.cost) against the data's alternative cost; Game#castable mode 'surge' allows it once you cast another spell this turn; 'if its surge cost was paid' (read/branch.js, filter.js).","rows":[
+{"card":"Boulder Salvo","variation":"no other spell cast this turn: no surge cast","steps":[{"expect":{"no":"castmode:me:Boulder Salvo:surge:no"}}]},
+{"card":"Boulder Salvo","variation":"after another spell: cast for {1}{R}, 4 damage","steps":[{"cast":"me:Ornithopter"},{"put":"op:Hill Giant"},{"cast":"me:Boulder Salvo","mode":"surge","pool":["R","C"],"aim":"op:Hill Giant"},{"where":{"op:Hill Giant":"graveyard"}}]},
+{"card":"Comparative Analysis","variation":"after another spell: castable for {2}{U}","steps":[{"cast":"me:Ornithopter"},{"expect":{"yes":"castmode:me:Comparative Analysis:surge:yes"}}]},
+{"card":"Comparative Analysis","variation":"WHO: an opponent's spell does not enable my surge (3 seats)","seats":3,"steps":[{"cast":"op:Ornithopter","offTurn":true},{"expect":{"no":"castmode:me:Comparative Analysis:surge:no"}}]},
+{"card":"Reckless Bushwhacker","variation":"surge paid: other creatures get +1/+0 and haste","steps":[{"put":"me:Hill Giant"},{"cast":"me:Ornithopter"},{"cast":"me:Reckless Bushwhacker","mode":"surge","pool":["R","C"]},{"expect":{"giant 4":"pt:me:Hill Giant:4:3"}}]},
+{"card":"Reckless Bushwhacker","variation":"cast normally: no bonus","steps":[{"put":"me:Hill Giant"},{"cast":"me:Reckless Bushwhacker","pool":["R","C","C"]},{"expect":{"giant 3":"pt:me:Hill Giant:3:3"}}]},
+{"card":"Crush of Tentacles","variation":"surge paid: bounce all and an 8/8 Octopus","steps":[{"put":"op:Hill Giant"},{"cast":"me:Ornithopter"},{"cast":"me:Crush of Tentacles","mode":"surge","pool":["U","U","C","C","C"]},{"where":{"op:Hill Giant":"hand"}},{"expect":{"octopus":"tokens:me:Octopus:1"}}]},
+{"card":"Tyrant of Valakut","variation":"PERSON'S seat: offered the surge cast after another spell","human":"me","steps":[{"cast":"me:Ornithopter"},{"expect":{"offered":"offers:me:Tyrant of Valakut:surge:yes"}}]},
+{"card":"Jwar Isle Avenger","variation":"no other spell: not castable for surge","steps":[{"expect":{"no":"castmode:me:Jwar Isle Avenger:surge:no"}}]},
+{"card":"Overwhelming Denial","variation":"the printed surge line is read","steps":[{"expect":{"read":"kw:Overwhelming Denial:surge:read"}}]},
+{"card":"Grip of the Roil","variation":"the printed surge line is read","steps":[{"expect":{"read":"kw:Grip of the Roil:surge:read"}}]},
+{"card":"Goblin Freerunner","variation":"the printed surge line is read","steps":[{"expect":{"read":"kw:Goblin Freerunner:surge:read"}}]}
+]}

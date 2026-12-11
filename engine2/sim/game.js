@@ -105,8 +105,9 @@ const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'de
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
 const P50_ALT = new Set(['flashback', 'madness', 'foretell', 'miracle']);   // K6: miracle   // P50: their costs from read/keyword.js (Game#spellCost)
+const RETURN_ALT = new Set(['web-slinging', 'beam me up']);   // POOLA: read/keyword.js rd { cost, parts, zone }
 const K2_ALT = new Set(['dash', 'blitz', 'overload', 'escape']);   // K2: their costs from read/keyword.js k2Cost (Game#spellCost); unread: the data's (play kept, the lock keeps the card out)   // P50: their costs from read/keyword.js (Game#spellCost)
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
 const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
 // Overload: every "target" becomes "each".
@@ -1344,6 +1345,21 @@ class Game {
         if (p && p.game.pilot.chooseTribute && p.game.pilot.chooseTribute(p.game, obj, n, this)) { entAdd('+1/+1', n); obj.tributePaid = true; this.note(`    tribute ${n}: ${p.game.name} puts ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${obj.def.name}`); }
         else if (p) this.note(`    tribute ${n}: ${p.game.name} declines; tribute wasn't paid`);
       } }
+    // Amplify N (702.38a, POOLA): as it enters, its controller reveals any number of cards in their hand that share a creature
+    // type with it; N +1/+1 counters for each (702.38b: each instance separately). The AI reveals every one; the person
+    // chooses (pilot.chooseAmplify). read/keyword.js NUMBERED: rd.param = N, rd.n = printed instances.
+    { const ra = this.isCreature(obj) && !obj.neutered ? RKW.kw(obj.def, 'amplify') : null;
+      if (ra && ra.param > 0) {
+        const mine = new Set(F.subsOf(this, obj));
+        const share = o => o !== obj && o.def.isCreature && (o.def.changeling || obj.def.changeling ? true : (o.def.subLc || []).some(t => mine.has(t)));
+        const cands = this.you.hand.filter(share);
+        for (let i = 0; i < (ra.n || 1) && cands.length; i++) {
+          const shown = this.pilot.chooseAmplify ? this.pilot.chooseAmplify(this, obj, cands) || [] : cands;
+          if (!shown.length) continue;
+          this.revealed(shown, 'hand');
+          entAdd('+1/+1', ra.param * shown.length); this.note(`    amplify ${ra.param}: reveals ${shown.map(o => o.def.name).join(', ')}; ${ra.param * shown.length} +1/+1 counter${ra.param * shown.length === 1 ? '' : 's'}`);
+        }
+      } }
     // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked).
     // 702.98b, it can't block while it has a +1/+1 counter: Table#canBlock.
     if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered && this.pilot.chooseUnleash && this.pilot.chooseUnleash(this, obj)) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); }
@@ -2391,6 +2407,10 @@ class Game {
       h.pay(plan); h.you.pool = plan.poolAfter;
       total += want; this.note(`    ${h.name} pays {${want}}`);
     }
+    // kept on the resolution's own ctx: a per-player ctx (Object.create(ctx), effects.js millOp / each_player loops) sees it
+    // through its prototype, so the next player's X is not asked again (Shared Trauma milled only the caster)
+    let root = ctx; for (let p = Object.getPrototypeOf(root); p && p !== Object.prototype; p = Object.getPrototypeOf(root)) root = p;
+    root.joinForces = total;
     return (ctx.joinForces = total);
   }
   /**
@@ -2538,6 +2558,11 @@ class Game {
     }
   }
   emit(event, payload) {
+    // Haunt (702.55a, POOLA): a creature card with haunt that dies is exiled haunting a creature (HAUNT_REC); "When the creature
+    // it haunts dies" (read/trigger_leave.js rd.haunt) triggers from exile for the card haunting the creature that died (702.55c).
+    if (event === 'dies' && payload && payload.obj && !payload.fwd) this.hauntDies(payload.obj);
+    // Champion (702.72a, POOLA; cards.js): the linked leaves trigger of a champion that exiled a card (src.championed)
+    if (event === 'ltb' && payload && payload.obj && payload.obj.championed && !payload.fwd) { const o = payload.obj; this.queue.push({ src: o, rec: CHAMPION_BACK_REC, evt: { obj: o, c: o.championed } }); o.championed = null; }
     if ((event === 'etb' || event === 'landfall') && payload && !payload.fwd) { const T = this.table || this; if (T.etbHold) { T.etbHold.list.push([this, event, payload]); return; } }
     if (event === 'damage_batch') return this.dispatchDamage(payload.batch);     // the card pass's damage event (damage-events.js synth)
     if (event === 'block_declared') {   // the card pass's declaration of blockers (block-events.js synth): the creatures in combat as declared
@@ -3228,6 +3253,21 @@ class Game {
    * declines only a card that would do nothing), then the rest go to the bottom in a random order.
    * "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped" (Averna).
    */
+  /** Ripple N (702.60a): reveal the top N (may), cast the same-named ones free (may), the rest to the bottom in any order. */
+  ripple(obj, n) {
+    const lib = this.you.library;
+    if (!lib.length) return;
+    if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `ripple ${n}: reveal the top ${n} cards of your library`)) { this.note(`    ripple: ${obj.def.name}, does not reveal`); return; }
+    const shown = lib.slice(0, n);
+    this.revealed(shown, 'library'); this.note(`    ripple ${n}: reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+    for (const c of shown) {
+      if (c.def.name !== obj.def.name || c.zone !== 'library') continue;
+      const info = this.castable(c, 'free');
+      if (info && (!this.pilot.chooseMay || this.pilot.chooseMay(this, { src: c }, `cast ${c.def.name} without paying its mana cost`))) { this.note(`    ripple: casts ${c.def.name}`); this.cast(c, info); }
+    }
+    const rest = shown.filter(c => c.zone === 'library' && lib.includes(c));
+    for (const c of rest) { lib.splice(lib.indexOf(c), 1); lib.push(c); }
+  }
   cascade(obj) {
     const mv = obj.def.mv, exiled = [];
     let hit = null;
@@ -4140,8 +4180,15 @@ class Game {
     return null;
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
-  beholdPick(bc, obj) {
+  beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
+    // POOLA: the person chooses among every way (701.66a: a <quality> permanent they control, or a <quality> card from their hand);
+    // asked only as the cost is paid (pay), never while legality is checked
+    if (this.isHuman && this.pilot.chooseBehold) {
+      const cands = this.you.hand.filter(is).concat(this.bf.filter(is));
+      if (!pay || cands.length < 2) return cands[0] || null;
+      return this.pilot.chooseBehold(this, cands, obj, bc) || cands[0];
+    }
     const hand = this.you.hand.filter(is);
     if (hand.length) return this.pilot.chooseDiscard(this, 1, obj, { only: is })[0] || hand[0];
     const bf = this.bf.filter(o => is(o) && !o.isCommander && (!bc.exile || o.isToken || o.def.mv <= 2)).sort((a, b) => (a.isToken ? 0 : 1) - (b.isToken ? 0 : 1) || a.def.mv - b.def.mv);
@@ -4714,7 +4761,8 @@ class Game {
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
-    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = parseCost(rm && rm.cost); }   // K6b: the cost read/keyword.js reads
+    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = parseCost(rm && rm.cost); }
+    if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
@@ -4767,7 +4815,7 @@ class Game {
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
-      let amt = rd.party ? F.partySize(this) : F.quantity(this, e.n, { src: obj }, 1);
+      let amt = rd.party ? F.partySize(this) : rd.allAttackers ? this.bf.concat(this.foreignBf()).filter(o => o.attacking && (o.home || this).isCreature(o)).length : F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       if (rd.targetIf && obj.targetIf) obj.targetIfCut = { generic: amt * (rd.per || 1), pips: [] };
       cut += amt * (rd.per || 1);
@@ -4911,6 +4959,7 @@ class Game {
       if (!/^bestow\s*[—–-]?\s*(?:\{[^}]+\})+\.?$/i.test(String(alt.text || '').replace(/\s*\(.*$/, '').trim() || 'bestow ' + alt.cost) || !/^(?:\{[^}]+\})+$/.test(String(alt.cost || '').trim())) { this.skip(d.name, 'bestow cost not read (never cast for it): ' + String(alt.text || alt.cost || '').replace(/\s*\(.*$/, '')); return null; }
       if (!bestowHosts(this, obj).length) return null;
     }
+    if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); if (!rr || rr.unread || rr.notPrinted || !rr.cost || !(rr.zone === 'graveyard' ? obj.zone === 'graveyard' && this.you.graveyard.includes(obj) : obj.zone === 'hand' || obj.zone === 'command') || !this.optPartsOk({ parts: rr.parts }, obj)) return null; }   // POOLA: web-slinging / beam me up
     if (mode === 'flashback' && !this.hasFlashback(obj)) return null;                               // its own flashback, or one granted this turn
     if (P50_ALT.has(mode) && d.keywords.has(mode) && d.alternative.some(a => a.name === mode) && !RKW.altCost(d, mode)) { this.skip(d.name, mode + ' cost not read (never cast this way)'); return null; }   // P50
     // P50: the parts of a flashback / madness cost that are not mana ("Flashback—Sacrifice a creature", "{1}{G}, Pay 3 life"): payable now
@@ -4923,6 +4972,7 @@ class Game {
     if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
+    if (mode === 'surge' && !((this.you.spellsThisTurn || 0) > 0)) return null;   // (POOLA, 702.117a: you cast another spell this turn; no teammates in this format)
     if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
@@ -5470,7 +5520,8 @@ class Game {
     if (info.cost.life) this.loseLife(info.cost.life, { pay: true });
     // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if
     // that cost was paid, the card is exiled instead of going anywhere else any time it would leave the stack (Game#move).
-    obj.stackExile = info.mode === 'harmonize' || info.mode === 'flashback';
+    obj.stackExile = info.mode === 'harmonize' || info.mode === 'flashback' || info.mode === 'beam me up';   // beam me up: "Then exile this spell" (POOLA)
+    if (RETURN_ALT.has(info.mode) && !obj.isCopy) { const rr = RKW.kw(d, info.mode); if (rr && rr.parts) this.payOptParts({ parts: rr.parts }, obj, 1, `${d.name} (${info.mode})`); }
     if (info.mode === 'harmonize' && info.harmonizeTap) {
       const t = info.harmonizeTap;
       if (t.zone === 'battlefield' && this.bf.includes(t) && !t.tapped) { t.tapped = true; this.dirty(); this.note(`    ${obj.def.name} (harmonize): taps ${t.def.name}, {${info.harmonizeCut || 0}} less`); this.tappedNow([t]); }
@@ -5560,7 +5611,7 @@ class Game {
         if (shown) { obj.revealed = shown; this.note(`    reveals ${shown.def.name}`); }
       }
       else if (ard.pay === 'behold') {
-        const bc = beholdCost(ac), pick = this.beholdPick(bc, obj);
+        const bc = beholdCost(ac), pick = this.beholdPick(bc, obj, true);
         if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }
       }
     }
@@ -5634,6 +5685,9 @@ class Game {
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
     { const used = this.turnCutsFor(obj).filter(t => t.next); if (used.length) this.turnCuts = this.turnCuts.filter(t => !used.includes(t)); }   // a "next spell" cut is used up
     this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom); this.spellGrantsNow(obj, 'convoke', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
+    // Ripple N (702.60a, POOLA): as it is cast (like cascade here, at once): its controller may reveal the top N cards, may
+    // cast any with the same name without paying their mana costs, and puts the rest on the bottom (Game#ripple).
+    { const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) this.ripple(obj, rr.param); }
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
@@ -5658,6 +5712,16 @@ class Game {
       { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
+      // Demonstrate (702.144a, POOLA): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy
+      // it." A trigger above the spell; the controller decides (pilot.chooseMay; the person is asked) and names the opponent
+      // (pilot.chooseDemonstrateOpp), who gets a copy of their own (copies are not cast; each may have new targets).
+      if (!info.copy && RKW.kw(d, 'demonstrate')) this.queueDelayed(obj, `Demonstrate — you may copy ${d.name}; an opponent also copies it`, { run: () => {
+        if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `demonstrate: copy ${d.name} (an opponent you choose also copies it)`)) { this.note(`    demonstrate: ${this.name} does not copy ${d.name}`); return; }
+        effects.copyStackSpell(this, item, 1, 'demonstrate');
+        const opps = (this.opps || []).filter(p => !p.dead && p.game && !p.game.eliminated);
+        const p = opps.length ? (this.pilot.chooseDemonstrateOpp ? this.pilot.chooseDemonstrateOpp(this, obj, opps) : opps[0]) || opps[0] : null;
+        if (p) { this.note(`    demonstrate: ${p.game.name} also copies ${d.name}`); effects.copyStackSpell(p.game, item, 1, 'demonstrate'); }
+      } });
       // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
       if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
@@ -5910,6 +5974,9 @@ class Game {
       // read/grant_keyword.js spell_kw); instances are redundant (702.88b). A copy is not cast from a hand.
       const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
       if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
+      // Epic (702.50a, POOLA): for the rest of the game its controller can't cast spells (Table#cantCastWhy); at the beginning of
+      // each of their upkeeps, a copy of the spell, except for its epic ability (a copy has none here: isCopy), its targets new.
+      if (!fizzled && !obj.isCopy && !this.over && RKW.kw(d, 'epic')) { this.epicLock = true; (this.epics = this.epics || []).push({ obj, x: info.x, kicked: obj.kicked }); this.note(`    epic: ${this.name} can't cast spells for the rest of the game`); }
       // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
@@ -5917,7 +5984,36 @@ class Game {
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) { this.move(obj, 'library'); this.shuffle(this.you.library); }
       // (K2: an escaped instant or sorcery goes to its owner's graveyard like any other, 702.138a: escape has no exile clause)
-      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
+      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
+      // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."
+      if (!fizzled && !obj.isCopy && !obj.castCopy && d.keywords.has('haunt') && obj.zone === 'graveyard') this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });   // a card played from exile (impulse draw) goes to the graveyard like any other
+    }
+  }
+  /** Haunt (702.55a, POOLA): "exile it haunting target creature" (any creature that can be targeted). The AI haunts an
+   *  opponent's creature most likely to die (least toughness), else its own; the person chooses (pilot.chooseHaunt). */
+  haunt(card) {
+    if (card.zone !== 'graveyard') return;
+    const T = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    const cands = T.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !h.hasKw(o, 'shroud') && !(h !== this && h.hasKw(o, 'hexproof')) && !h.hasKw(o, 'protection')));
+    if (!cands.length) { this.note(`    haunt: no creature to haunt (${card.def.name} stays in the graveyard)`); return; }
+    const tough = o => (o.home || this).chars(o).toughness;
+    const pick = this.pilot.chooseHaunt ? this.pilot.chooseHaunt(this, card, cands) : cands.slice().sort((a, b) => ((a.home || this) === this ? 1 : 0) - ((b.home || this) === this ? 1 : 0) || tough(a) - tough(b))[0];
+    if (!pick || !cands.includes(pick)) return;
+    this.move(card, 'exile'); if (card.zone !== 'exile') return;
+    card.haunts = { o: pick, entry: pick.bfEntries || 0 };
+    this.note(`    ${card.def.name} is exiled haunting ${pick.home && pick.home !== this ? pick.home.name + "'s " : ''}${pick.def.name}`);
+  }
+  hauntDies(obj) {
+    if (obj.def && obj.def.keywords && obj.def.keywords.has('haunt') && !obj.isToken) this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });
+    const TL = require('./read/trigger_leave');
+    for (const h of this.table ? this.table.games : [this]) for (const c of h.you.exile) {
+      if (!c.haunts || c.haunts.o !== obj || c.haunts.entry !== (obj.bfEntries || 0)) continue;
+      c.haunts = null;
+      // the data files "When this creature enters or the creature it haunts dies" as a dies record, or only as the etb one
+      // (Blind Hunter): one record per printed line, the dies one first
+      const recs = (c.def.triggers || []).filter(rec => rec.a && rec.a.trigger && !rec.keyword && /\bthe creature (?:it|this card) haunts dies\b/i.test(String(rec.a.text || '')) && (rec.a.trigger.event !== 'dies' || TL.read(rec, c.def).haunt));
+      const seen = new Set();
+      for (const rec of recs.sort((x, y) => (y.a.trigger.event === 'dies') - (x.a.trigger.event === 'dies'))) { if (seen.has(rec.a.text)) continue; seen.add(rec.a.text); h.queue.push({ src: c, rec, evt: { obj } }); }
     }
   }
   /**
@@ -7687,6 +7783,7 @@ class Game {
    */
   /** The upkeep's own triggered abilities beyond Game#emit('upkeep'): the initiative's venture (725.2), suspend (702.62a). */
   _upkeepTriggers() {
+    if (this.epics && this.epics.length) for (const ep of this.epics) (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { effects.copyStackSpell(this, { obj: ep.obj, ctx: { x: ep.x } }, 1, 'epic', { noTwin: true }); }, ep.obj, `Epic — copy ${ep.obj.def.name}`));   // POOLA
     if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
     // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
     // a triggered ability of each suspended card you own (Game#suspendTick)
@@ -8211,11 +8308,15 @@ const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controlle
   } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+const CHAMPION_BACK_REC = { a: { kind: 'triggered', trigger: { event: 'ltb', controller_scope: 'you' }, effects: [], text: 'Champion — the exiled card returns' }, idx: 'champion', keyword: true,
+  run: (g, ctx) => { const c = ctx.evt.c; if (!c || c.card.zone !== 'exile' || c.card.moves !== c.at) return; const h = c.card.home || g; h.note(`    champion: ${c.card.def.name} returns to the battlefield`); h.move(c.card, 'battlefield'); } };
 /** K4: Firebending N (702.189a): "Whenever this creature attacks, add N {R}. Until end of combat, you don't lose this mana as
  *  steps and phases end." (combat steps never empty the pool here: Game#_phase empties it as main 2 begins); 702.189b: the
  *  player firebends as it resolves (Game#bend). */
 const FIREBEND_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Firebending' }, idx: 'firebending', keyword: true,
   run: (g, ctx) => { const n = ctx.evt.n; if (n > 0) { for (let i = 0; i < n; i++) g.you.pool.push('R'); g.dirty(); g.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); } g.bend('fire'); } };
+const HAUNT_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Haunt' }, idx: 'haunt', keyword: true,
+  run: (g, ctx) => { const c = ctx.evt.card; if (c && c.zone === 'graveyard' && c.moves === ctx.evt.at) (c.home || g).haunt(c); } };
 const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Persist / undying' }, idx: 'comeback', keyword: true,
   run: (g, ctx) => { const { ck, h, card, gyLeft } = ctx.evt; const kw = ck === '-1/-1' ? 'persist' : 'undying';
     if (!card || card.zone !== 'graveyard' || (card.gyLeft || 0) !== gyLeft || h.eliminated) { g.note(`    ${card ? card.def.name : kw}: it is no longer in the graveyard (${kw} does nothing)`); return; }

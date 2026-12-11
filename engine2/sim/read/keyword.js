@@ -43,6 +43,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
+DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken', 'demonstrate', 'champion', 'haunt', 'epic'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
 DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
@@ -580,6 +581,28 @@ SPECIAL.spectacle = (def, lines) => {
   const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
   return alt && dc === r.cost ? r : { unread: lines.find(l => /^spectacle\b/i.test(l)) || '(no spectacle cost in the data)' };
 };
+// POOLA: surge (702.117a): "Surge <mana cost>" (rd.cost), read as spectacle is; Game#castable's mode 'surge' pays the data's
+// alternative cost once you cast another spell this turn.
+SPECIAL.surge = (def, lines) => {
+  const r = costOf(def, lines, 'surge', true); if (r.unread) return r;
+  const alt = (def.alternative || []).find(a => a.name === 'surge');
+  const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
+  return alt && dc === r.cost ? r : { unread: lines.find(l => /^surge\b/i.test(l)) || '(no surge cost in the data)' };
+};
+DONE.push('surge');
+// POOLA: web-slinging (702.188a) "Web-slinging <mana cost>": cast it for that cost and return a tapped creature you control to
+// its owner's hand; beam me up "Beam me up <mana cost>": cast it from your graveyard for that cost and return a creature you
+// control to its owner's hand, then exile it. rd = { cost, parts (the return, Game#optPartsOk / payOptParts), zone }; the
+// data's alternative cost (named 'other') must be the printed one. Game#castable / #spellCost / #cast read only these fields.
+for (const [nm, tapped, zone] of [['web-slinging', true, 'hand'], ['beam me up', false, 'graveyard']]) SPECIAL[nm] = (def, lines) => {
+  const r = costOf(def, lines, nm, true); if (r.unread) return r;
+  const bag = c => (String(c || '').match(/\{[^}]+\}/g) || []).sort().join('');   // the same symbols in any order ({R}{G} / {G}{R})
+  const alt = (def.alternative || []).find(a => { const t = String(a.text || '').toLowerCase(); return t.startsWith(nm) || (a.name === 'other' && bag(String(a.cost || '').toUpperCase()) === bag(r.cost) && new RegExp('return a ' + (tapped ? 'tapped ' : '') + 'creature you control to its owner').test(t)); });
+  const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
+  if (!alt || !dc || bag(dc) !== bag(r.cost)) return { unread: lines.find(l => l.toLowerCase().startsWith(nm)) || '(no ' + nm + ' cost in the data)' };
+  return Object.assign(r, { zone, parts: [{ kind: 'return', n: 1, what: Object.assign({ types: ['creature'], controller: 'you' }, tapped ? { tapped: true } : {}), text: 'return a ' + (tapped ? 'tapped ' : '') + 'creature you control to its owner\'s hand' }] });
+};
+DONE.push('web-slinging', 'beam me up');
 // K8b: escalate (702.120a): "Escalate {1}" / "Escalate—Discard a card." (one printed line); its cost is def.opt.escalate (cards.js
 // parseOptCost, the K2 optional-cost reading Game#castable pays once per extra mode). No cost read there: unread.
 SPECIAL.escalate = (def, lines) => {
@@ -714,6 +737,51 @@ SPECIAL.reconfigure = (def, lines) => {
 };
 // K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.
 SPECIAL.ingest = strictKw('ingest');
+// POOLA awaken (702.113a): cards.js reads "Awaken N—{cost}" into def.awakenDef / def.awakenN (the spell also puts N +1/+1
+// counters on target land you control, which becomes a 0/0 Elemental creature with haste, still a land); read when set.
+SPECIAL.awaken = (def, lines) => def.awakenDef && def.awakenN > 0 ? { param: def.awakenN, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /^awaken\b/i.test(l)) || '(no printed line)' };
+// POOLA champion (702.72a): "Champion a Goblin", "Champion a Goblin or Shaman", "Champion a creature", "Champion an Elf":
+// param = { types: ['creature'] } or { subs: ['goblin', 'shaman'] } (cards.js keywordTriggers 'Champion' reads it).
+SPECIAL.champion = (def, lines) => {
+  const ls = lines.filter(l => /^champion\b/i.test(l));
+  if (ls.length !== 1) return { unread: ls[0] || lines.find(l => /\bchampion\b/i.test(l)) || '(no printed line)' };
+  const m = /^champion (?:an? )?([a-z]+)(?: or (?:an? )?([a-z]+))?\.?$/i.exec(ls[0].trim());
+  if (!m) return { unread: ls[0] };
+  const ws = [m[1], m[2]].filter(Boolean).map(w => w.toLowerCase());
+  return { param: ws.length === 1 && ws[0] === 'creature' ? { types: ['creature'] } : ws.includes('creature') ? null : { subs: ws }, restriction: null, cost: null, n: 1 };
+};
+// POOLA impending (702.176a): cards.js readAltKeywords reads "Impending N—{cost}" into def.impending (Game#castable mode
+// 'impending', Game#_resolveSpell time counters, the IMPENDING end-step trigger, Game#isCreature); read when that is set.
+SPECIAL.impending = (def, lines) => def.impending ? { param: def.impending.n, restriction: null, cost: def.impending.cost, n: 1 } : { unread: lines.find(l => /^impending\b/i.test(l)) || '(no printed line)' };
+// POOLA behold (701.66a): "As an additional cost to cast this spell, behold a <quality> [and exile it]" (read/cost.js BEHOLD;
+// Game#beholdPick pays it: the AI's pick, the person's choice among the permanents they control and the cards in their hand;
+// the exiled card is obj.beheld, which "return the exiled card" returns: read/bounce.js 'beheld'). Read when every printed
+// line that beholds is that cost and the data holds it as an additional cost; any other behold ("behold … or pay {2}", "you
+// may behold", an effect's "You may behold an Elf. If you do") is unread.
+// An effect's "You may behold a <quality>. If you do, …" (Sarkhan, Dragon Ascendant; Elven Passage): the data files it as a may
+// condition on the effect (or on a branch). beholdMay(e) -> { sub } (effects.js runList: no such permanent / card, nothing; the
+// AI's pick or the person's choice, then the effect) | null.
+const BEHOLD_MAY = /^you may behold (?:a|an) ([a-z]+)\. if you do$/i;
+function beholdMay(e) {
+  const t = e && e.condition && String(e.condition.text || '').trim();
+  const m = t && BEHOLD_MAY.exec(t);
+  return m ? { sub: m[1].toLowerCase(), exile: false } : null;
+}
+function hasBeholdMay(def) {
+  const walk = es => (es || []).some(e => e && (beholdMay(e) || (e.sub && walk(e.sub))));
+  return ['triggers', 'activated', 'statics'].some(k => (def[k] || []).some(r => r && r.a && walk(r.a.effects)));
+}
+SPECIAL.behold = (def, lines) => {
+  const RC = require('./cost');
+  const ls = lines.filter(l => /\bbeh[oe]ld\b/i.test(l));
+  if (!ls.length) return { unread: '(no printed line)' };
+  for (const l of ls) {
+    if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
+    if (!RC.BEHOLD.test(l)) return { unread: l };
+    if (!(def.additional || []).some(ac => RC.BEHOLD.test(String(ac.text || '').trim()))) return { unread: l };
+  }
+  return { param: null, restriction: null, cost: null, n: 1 };
+};
 const INGEST_TEXT = 'Whenever this creature deals combat damage to a player, that player exiles the top card of their library.';
 function ingestTriggers(def) {
   const r = kw(def, 'ingest'); if (!r || r.notPrinted) return;
@@ -1088,7 +1156,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------

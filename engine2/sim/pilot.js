@@ -887,7 +887,7 @@ function makePilot(options) {
     return true;
   }
 
-  const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend']);
+  const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend']);
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -986,6 +986,8 @@ function makePilot(options) {
       if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
+    for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up')) add(o, 'beam me up');   // POOLA (Game#castable refuses an unread one)
+    for (const o of g.you.hand) if (RKWp.kw(o.def, 'web-slinging') && !out.some(x => x.obj === o)) add(o, 'web-slinging');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
     for (const o of g.you.graveyard) if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
@@ -2569,6 +2571,8 @@ function makePilot(options) {
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
     /** K5 tribute (702.104a): the opponent to name: the one with the most life (the likeliest to pay). */
+    /** Demonstrate (POOLA): the opponent who also copies the spell: the one furthest behind (least life, then fewest permanents). */
+    chooseDemonstrateOpp(g, obj, opps) { return opps.slice().sort((a, b) => a.game.you.life - b.game.you.life || a.game.bf.length - b.game.bf.length)[0] || null; },
     chooseTributeOpp(g, obj, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
     /** K5 tribute (702.104a), asked of the opponent named: put N +1/+1 counters on `obj` (its controller's game `og`)? The AI
      *  pays up to 3 counters whenever the "if tribute wasn't paid" trigger does its owner any good (effects.estimate > 0),

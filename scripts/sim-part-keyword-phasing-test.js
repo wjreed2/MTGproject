@@ -69,6 +69,22 @@ const turn = (t, g) => { t.active = g; g.untapOnly = true; const em = g.emit.bin
   turn(t, g);
   check('…the one after, out again', out(b), b.zone);
 }
+// POOLA: more printed phasing cards; the keyword read (rdKw), and phasing happens only in its controller's untap step
+// (702.26a), seen on 3 seats
+for (const n of ["Teferi's Drake", 'Sandbar Crocodile', 'Merfolk Raiders']) {
+  const d = printed(n); require('../engine2/sim/read/keyword').parse(d);
+  check(n + ': printed phasing read', !!(d.rdKw && d.rdKw.phasing && !d.rdKw.phasing.unread), d.rdKw && d.rdKw.phasing);
+  const { t, g } = pod([n]);
+  const b = put(g, n), opp = t.games[1];
+  turn(t, opp);
+  check(n + ': an opponent\'s untap step, it stays (3 seats)', there(g, b), b.zone);
+  turn(t, g);
+  check(n + ': its controller\'s untap step, it phases out and is not on the battlefield', out(b) && !g.bf.includes(b), b.zone);
+  turn(t, t.games[2]);
+  check(n + ': the other opponent\'s untap step, still out', out(b), b.zone);
+  turn(t, g);
+  check(n + ': its controller\'s next untap step, back in', there(g, b), b.zone);
+}
 {
   const { t, g } = pod(['Cloak of Invisibility', 'Hill Giant']);
   const hg = put(g, 'Hill Giant'), cl = putOn(g, 'Cloak of Invisibility', hg);
