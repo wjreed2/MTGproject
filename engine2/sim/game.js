@@ -1039,6 +1039,8 @@ class Game {
     // counted here ("creatures that were exiled under your opponents' control this turn", Vren, the Relentless).
     if (wasCreature && to === 'command' && this.table && (askedTo === 'exile' || (gz && gz.to === 'exile'))) this.table.noteExiled(this);
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
+    // P22b: "If a creature dealt damage by this creature this turn would die, exile it instead" (Frostwielder; def.rdReps.dieBySelf)
+    if (wasCreature && to === 'graveyard' && from === 'battlefield' && obj.hurtKey === this.dmgKey() && (obj.hurtBy || []).some(x => x.src && x.src.zone === 'battlefield' && (x.src.bfEntries || 0) === x.entry && x.src.def.rdReps && x.src.def.rdReps.dieBySelf && !x.src.neutered)) { to = 'exile'; comeback = null; this.note(`    ${obj.def.name} is exiled instead`); }
     // a spell's "if a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead"
     // (Cosmic Intervention: effects.js exileBy 'turn_instead' leaves { key, what, caught } here for the turn)
     if (from === 'battlefield' && to === 'graveyard' && this.exileInstead && this.exileInstead.length) {
@@ -1793,14 +1795,22 @@ class Game {
    * or puts it on the bottom; you win if yours has the greater mana value. Once per resolution (ctx.clash).
    */
   clash(ctx) {
+    // P45b (701.30): "clash with an opponent": you choose the opponent (not a target; the person is asked: chooseNamedOpp)
+    // unless the spell aims at one of that player's permanents; both top cards are revealed to every player, then each
+    // clashing player, you first, keeps theirs on top or puts it on the bottom (their own choice); you win when yours has the
+    // greater mana value (a tie, or nothing to reveal, loses; an opponent with an empty library reveals nothing).
     if (ctx.clash) return ctx.clash.won;
     const aimed = ctx.picked ? [...ctx.picked.values()].flat().find(o => o && o.home && o.home !== this) : null;
-    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home)) || this.targetOpp();
+    const opps = this.table && this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+    const opp = (aimed && this.opps && this.opps.find(p => p.game === aimed.home))
+      || (this.table ? (opps.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, opps, ((ctx.src && ctx.src.def.name) || 'Clash') + ': clash') || opps[0] : opps[0]) : this.targetOpp());
     const h = opp && opp.game, mine = this.you.library[0] || null, theirs = h ? h.you.library[0] || null : null;
     const won = !!mine && (h ? !theirs || mine.def.mv > theirs.def.mv : this.rng() < 0.5);
     ctx.clash = { won, opp };
+    if (mine) this.revealed([mine], 'library');
+    if (theirs) h.revealed([theirs], 'library');
     this.note(`    clash${h ? ' with ' + h.name : ''}: ${mine ? mine.def.name + ' (' + mine.def.mv + ')' : 'nothing'}${h ? ' against ' + (theirs ? theirs.def.name + ' (' + theirs.def.mv + ')' : 'nothing') : ''} — ${won ? 'won' : 'lost'}`);
-    for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
+    for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { const L = p.you.library; L.splice(L.indexOf(o), 1); L.push(o); p.dirty(); }
     return won;
   }
   /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
@@ -3162,14 +3172,14 @@ class Game {
    */
   damageCreature(o, n, src, info) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
-    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
       // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
       if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
     }
     // prevention shields and redirection (prevent.js: fields read by read/prevent_damage.js); unpreventable damage is still redirected
     n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
     if (!(n > 0)) return 0;
-    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
@@ -3199,13 +3209,13 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield' || !o.counters) return 0;
     const k = o.counters.loyalty != null ? 'loyalty' : o.counters.defense != null ? 'defense' : null;
     if (!k) return 0;
-    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false))) {   // + Sunspine Lynx (Table#unpreventable)
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {   // + Sunspine Lynx (Table#unpreventable)
       // protection (702.16e) prevents damage to any permanent, a planeswalker's too
       if (src && src.def && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
     }
     n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
     if (!(n > 0)) return 0;
-    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
@@ -3218,7 +3228,7 @@ class Game {
     // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
     // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
     if (!(n > 0)) return 0;
-    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
       if (this.you.protected || this.playerProtFrom(src)) return 0;
     }
     // prevention shields and redirection (prevent.js), whoever the source is
@@ -5526,6 +5536,13 @@ class Game {
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
       if (!fizzled) this.armLater(obj, null, ctx, 'pre');
+      // P22b: the spell's "if a creature [dealt damage this way / that creature] would die this turn, exile it instead" (614.1a,
+      // 611.2a: made as the spell resolves, before its damage can kill; read/replacement.js die_exile). 'all': every creature
+      // this turn (Game#move exileInstead); 'that' / 'this_way': each creature the spell deals damage to (effects.js dealOne)
+      if (!fizzled && d.rdReps && d.rdReps.spellDie) for (const w of d.rdReps.spellDie) {
+        if (w.who === 'all') { const key = this.dmgKey(); for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) (h.exileInstead = h.exileInstead || []).push({ key, what: 'creature', caught: [] }); this.note('    this turn, creatures that would die are exiled instead'); }
+        else ctx.dieExile = true;
+      }
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) {
         if (obj.gift && obj.giftTo) GIFT.give(this, obj);           // 702.174j: the gift first, then the spell's other abilities
@@ -5862,6 +5879,8 @@ class Game {
         }
         break;
       }
+      // (P11c) "Exile the top [creature] card of your graveyard": the card put there last (of that kind); none, no activation
+      case 'gy_top': { const top = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).pop(); if (!top) return null; X({ exileCard: top }); break; }
       case 'exile_top': if (this.you.library.length < p.n) return null; X({ exileTop: p.n }); break;
       case 'mill': if (this.you.library.length < p.n) return null; X({ mill: p.n }); break;
       case 'energy': if (((this.you.pcounters || {}).energy || 0) < p.n) return null; X({ energy: p.n }); break;

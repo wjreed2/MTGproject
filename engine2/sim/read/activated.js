@@ -17,6 +17,7 @@
  *              discard_hand | discard_random | discard_kind { n, f }
  *              gy_exile { n, x, kind, self }          "Exile two cards from your graveyard", "Exile X cards …", "… and this creature"
  *              exile_card { zone, f }                 "Exile a creature card from your graveyard / a nonland card from your hand"
+ *              gy_top { kind }                        (P11c) "Exile the top [creature] card of your graveyard"
  *              exile_top { n }                        "Exile the top card of your library"
  *              mill { n }                             "Mill a card"
  *              energy { n }                           "Pay {E}{E}"
@@ -101,6 +102,10 @@ function costPart(p, selfName) {
     const words = (m[2] || '').split(/\s+or\s+/).filter(Boolean);
     return { k: 'discard_kind', n, words };
   }
+  // (P11c) "Discard a Mountain card or a red card", "Discard a land card or Shrine card": one card that is either
+  if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };
+  // (P11c) "Exile the top card of your graveyard" (Alms), "…the top creature card …" (Necratog): the last card put there of that kind
+  if ((m = /^exile the top (?:(creature|land|artifact|instant|sorcery|enchantment) )?card of your graveyard$/.exec(s))) return { k: 'gy_top', kind: m[1] || '' };
   if ((m = GY_EXILE_COST.exec(s))) {
     const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
     if (kind && !GY_KINDS.has(kind)) return null;
@@ -305,7 +310,10 @@ function readWith(a, line, selfName) {
       let o = other.toLowerCase();
       if (nm) for (const x of [nm, first]) if (x && o.includes(x)) o = o.split(x).join('this permanent');
       const pieces = o.split(/,\s*(?:and\s+)?|\s+and\s+(?=(?:sacrifice|exile|tap|untap|discard|pay|put|remove|return|reveal|mill)\b)/).map(x => x.trim()).filter(Boolean);
-      for (const p of pieces) {
+      for (let p of pieces) {
+        // (P11c) the data splits "Discard a creature card" into discard: 1 and the words "a creature card" (Tortured Existence,
+        // Seismic Assault): the words are the discarded card's kind
+        if (c.discard && /^(?:an?|one) [a-z]+ card(?: or (?:an? )?[a-z]+ card)?$/.test(p)) p = 'discard ' + p;
         let r = costPart(p, selfName);
         if (r && r.k === 'sac_self' && !c.sacrifice) r = { k: 'sac_self', paidHere: true };
         if (r) rd.parts.push(r); else bad.push(p);

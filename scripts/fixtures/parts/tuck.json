@@ -152,13 +152,19 @@
      "put": "op:Hill Giant"
     },
     {
+     "top": [
+      "op:Elvish Mystic"
+     ]
+    },
+    {
      "activate": "me:Proteus Staff",
      "k": 0,
      "aim": "op:Hill Giant"
     },
     {
      "where": {
-      "op:Hill Giant": "library"
+      "op:Hill Giant": "library",
+      "op:Elvish Mystic": "battlefield"
      }
     }
    ]

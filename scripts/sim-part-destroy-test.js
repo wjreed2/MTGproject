@@ -17,6 +17,7 @@
 //   cast … hold: true      the spell stays on the stack (respond with other steps), then
 //   resolve                 the stack resolves
 //   skipped   true | false  the card's run recorded (no) gap
+//   enchant   { "seat:Aura": "seat" }  the Aura enchants that player (P13c)
 
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
@@ -181,6 +182,8 @@ function runRow(r) {
       ag.dispatchBlocks({ ag, pairs }); settle();
     } else if (st.endCombat) {    // P13b: end of combat (511): the delayed "at end of combat" triggers of this combat
       const g = t.active; if (g.afterCombat.length) g.runAt(g.afterCombat); g.combat = null; for (const h of t.games) for (const o of h.bf) { o.attacking = false; o.blocking = null; } settle();
+    } else if (st.enchant) {      // P13c: { "op:Curse": "me" } the Aura enchants that player (Game obj.enchantsPlayer, 303.4)
+      for (const [k, seat] of Object.entries(st.enchant)) { const { o } = bfRef(k); o.enchantsPlayer = G(seat); }
     } else if (st.regen) { const { o } = bfRef(st.regen); o.regen = { key: t.turnId(), n: 1 };
     } else if (st.shield) { const { g, o } = bfRef(st.shield); (o.home || g).addCounter(o, 'shield', 1);
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }
