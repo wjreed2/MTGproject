@@ -57,6 +57,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'paired') return x => { const { o } = x.bfRef(a + ':' + b); const m = o && o.pairedWith && o.pairedWith.zone === 'battlefield' ? o.pairedWith.def.name : 'none'; return { ok: m === c, det: m }; };
   if (kind === 'zone') return x => { const f = x.find(a + ':' + b); return { ok: !!f && f.z === c, det: f ? f.z : 'nowhere' }; };
   if (kind === 'upkeep') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g.phase = 'upkeep'; g.emit('upkeep'); if (g._upkeepTriggers) g._upkeepTriggers(); g.runAt(g.atUpkeep || []); x.settle(); g.phase = 'main1'; x.t.active = was; };
+  // run "mill:<seat>:<n>" the player mills n cards (Game#mill, one event); "millc:<seat>:<n>" the same with n creature cards on top
+  if (kind === 'mill' || kind === 'millc') return x => { const g = x.G(a); if (kind === 'millc') { const cs = g.you.library.filter(o => o.def.isCreature).slice(0, +b); const rest = g.you.library.filter(o => !cs.includes(o)); g.you.library.length = 0; g.you.library.push(...cs, ...rest); } g.mill(+b); x.settle(); };
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
   return undefined;
 } });

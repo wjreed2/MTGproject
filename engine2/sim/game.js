@@ -2807,10 +2807,11 @@ class Game {
         }
         // P46: a mill / "put into your graveyard from your library" trigger and a scry / surveil trigger decide from their
         // reading only (read/mill.js trigger, read/scry.js trigger): what was heard, whose, what kind of card, once per event.
-        const rdM = tr.event === 'mill' && !rec.keyword ? RML.trigger(rec, src.def) : null;
+        const rdM0 = tr.event === 'mill' && !rec.keyword ? require('./read/trigger_mill').read(rec) : null, rdM = rdM0 && !rdM0.unread ? rdM0 : null;   // K5: an unread head keeps its old path (the lock: words:trigger:mill)
         if (rdM) {
           if (event !== rdM.hear || !evt.obj) continue;
-          if (rdM.hear === 'to_graveyard' && evt.from !== 'library') continue;
+          if (rdM.hear === 'to_graveyard' && rdM.from !== 'any' && evt.from !== 'library') continue;
+          if (rdM.hear === 'to_graveyard' && evt.obj.isToken) continue;   // a token is not a card
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
           if (!RML.kindFits(rdM.kind, evt.obj)) continue;

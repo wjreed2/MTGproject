@@ -219,6 +219,7 @@ const TESTS = [
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_choose_a_background.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_strange_new_worlds.json",
   "sim-part-k5-test.js scripts/fixtures/parts/trigger_exploits.json",
+  "sim-part-k5-test.js scripts/fixtures/parts/trigger_mill.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_extort.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_myriad.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_devour.json",
