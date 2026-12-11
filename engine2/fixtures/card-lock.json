@@ -53,12 +53,6 @@
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
      "the deck check never saw this work: Tap target creature."
     ],
-    "Guide of Souls": [
-     "the deck check never saw this work: When you do, put two +1/+1 counters and a flying counter on target attacking creature.",
-     "the deck check never saw this work: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).",
-     "the deck check never saw this work: Whenever you attack, you may pay {E}{E}{E}.",
-     "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
-    ],
     "Ingenious Artillerist": [
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
@@ -518,10 +512,6 @@
    "problems": {
     "Angelic Arbiter": [
      "the engine can't yet do: Each opponent who cast a spell this turn can't attack with creatures."
-    ],
-    "Archfiend of Despair": [
-     "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
-     "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
     ],
     "Drana and Linvala": [
      "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control.",
@@ -2563,9 +2553,6 @@
     "Grave Scrabbler": [
      "the deck check never saw this work: When this creature enters, if its madness cost was paid, you may return target creature card from a graveyard to its owner's hand."
     ],
-    "Greven, Predator Captain": [
-     "the engine can't yet do: Greven gets +X/+0, where X is the amount of life you've lost this turn."
-    ],
     "Grimoire of the Dead": [
      "the deck check never saw this work: {T}, Remove three study counters from Grimoire of the Dead and sacrifice it: Put all creature cards from all graveyards onto the battlefield under your control."
     ],
@@ -3776,10 +3763,6 @@
      "the deck check never saw this work: Whenever one or more cards leave your graveyard, create a 1/1 white Zombie creature token.",
      "the engine can't yet do: Creatures you control that are Zombies and/or tokens get +1/+1 and have flying."
     ],
-    "Priest of the Crossing": [
-     "the deck check never saw this work: At the beginning of each end step, put X +1/+1 counters on each creature you control, where X is the number of creatures that died under your control this turn.",
-     "the engine can't yet do: At the beginning of each end step, put X +1/+1 counters on each creature you control, where X is the number of creatures that died under your control this turn."
-    ],
     "Rhet-Tomb Mystic": [
      "the engine can't yet do: Each creature card in your hand has cycling {1}{U}."
     ]
@@ -4112,10 +4095,6 @@
   "rakdos-chaos": {
    "hash": "a27254e5b7f6d2a05099f035369db25ff2f62172",
    "problems": {
-    "Archfiend of Despair": [
-     "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
-     "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
-    ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -4549,8 +4528,7 @@
     ],
     "Kaito, Bane of Nightmares": [
      "the deck check never saw this work: +1: You get an emblem with \"Ninjas you control get +1/+1.\"",
-     "the deck check never saw this work: Then draw a card for each opponent who lost life this turn.",
-     "the engine can't yet do: Then draw a card for each opponent who lost life this turn."
+     "the deck check never saw this work: Then draw a card for each opponent who lost life this turn."
     ],
     "Lim-Dûl's Vault": [
      "the deck check never saw this work: As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library.",

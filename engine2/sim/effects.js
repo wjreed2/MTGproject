@@ -7776,6 +7776,8 @@ function lifeAmount(g, e, ctx, rd, s) {
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
   let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
+  // P35d: "each opponent loses life equal to the life they lost this turn": that seat's own count
+  if (n == null && !ctx.tpNow && s && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && r0.count === 'turn' && r0.whose === 'player') n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
   return n;
@@ -8268,6 +8270,16 @@ function dmgAims(g, e, rd, ctx, srcs) {
 function dmgPlayerRef(g, e, rd, ctx) {
   const ev = ctx.evt || {}, src = ctx.src;
   switch (rd.player) {
+    // P55e (506.2, 508.1b): "the player or planeswalker it's attacking": what the attacking creature (the event's, else the
+    // source) was declared to attack; never the attacking player itself
+    case 'attacked': {
+      const att = ev.obj && ev.obj.attacking ? ev.obj : src, h = att && (att.home || g);
+      const w = h && h.walkerPlan && h.walkerPlan.get(att);
+      if (w && w.zone === 'battlefield') return { obj: w };
+      const p = h && h.attackPlan && h.attackPlan.get(att), pg = (p && p.game) || (att && att.defending && att.defending.game);
+      if (pg && pg !== h) return pickOf(g, pg);
+      const t = thatOppOf(g, ctx); return t && !t.dead ? { opp: t } : null;   // the event's attacked player (a trigger fired with it)
+    }
     case 'evt': case 'defending': case 'attacked': {
       const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
       if (ev.player && ev.player.you) return pickOf(g, ev.player);
