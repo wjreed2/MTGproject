@@ -2482,6 +2482,135 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Conformer Shuriken",
+   "variation": "'the difference': equipped Savannah Lions (2) attacks the player with Colossal Dreadmaw (6): taps it, 4 counters; WHO: the defending player's creature only",
+   "text": "Equipped creature has \"Whenever this creature attacks, tap target creature defending player controls. If that creature has greater power than this creature, put a number of +1/+1 counters on this creature equal to the difference.\"",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "me:Conformer Shuriken",
+     "attach": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Savannah Lions": "op"
+     }
+    },
+    {
+     "expect": {
+      "Colossal Dreadmaw tapped, op2's creature not": "tappedRef"
+     },
+     "tappedRef": {
+      "op:Colossal Dreadmaw": true,
+      "op2:Colossal Dreadmaw": false
+     }
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Conformer Shuriken",
+   "variation": "defending Hill Giant (3): 1 counter",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "me:Conformer Shuriken",
+     "attach": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Savannah Lions": "op"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant tapped, op2's creature not": "tappedRef"
+     },
+     "tappedRef": {
+      "op:Hill Giant": true,
+      "op2:Colossal Dreadmaw": false
+     }
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Conformer Shuriken",
+   "variation": "defending Llanowar Elves (1): not greater power, tapped, no counters",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "put": "me:Conformer Shuriken",
+     "attach": "me:Savannah Lions"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "run": "combat",
+     "plan": {
+      "me:Savannah Lions": "op"
+     }
+    },
+    {
+     "expect": {
+      "Llanowar Elves tapped, op2's creature not": "tappedRef"
+     },
+     "tappedRef": {
+      "op:Llanowar Elves": true,
+      "op2:Colossal Dreadmaw": false
+     }
+    },
+    {
+     "counters": {
+      "me:Savannah Lions": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ],
+   "seats": 3
   }
  ]
 }

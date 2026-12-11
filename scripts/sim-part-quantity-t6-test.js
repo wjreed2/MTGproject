@@ -13,6 +13,17 @@ const extra = {
   dmg: (c, st) => { const out = []; let ok = true; for (const [k, w] of Object.entries(st.dmg)) { const { o } = c.bfRef(k); const v = o ? o.damage || 0 : 'gone'; out.push(v); if (v !== w) ok = false; } return { ok, det: out }; },
   // the "any target" the seat's pilot picks from here on (a test pilot's chooseAnyTarget, effects.js dmgAims): the first of these refs still on the battlefield
   dmgAims: (c, st) => { const g = c.G(st.seat || 'me'); g.pilot.chooseAnyTarget = () => { const o = st.dmgAims.map(k => c.bfRef(k).o).find(x => x && x.zone === 'battlefield'); return o ? { obj: o } : null; }; },
+  // one real combat of seat 'me' (Game#combatPhase: the attack triggers, granted ones too): st.plan attacker ref -> defending seat; no blocks
+  combat: (c, st) => {
+    const A = c.G('me'), atk = Object.entries(st.plan).map(([k, seat]) => [c.bfRef(k).o, c.G(seat)]), kept = [];
+    for (const s of c.t.games) if (s !== A) { const q = s.pilot, np = Object.create(q); np.chooseBlocks = () => new Map(); s.pilot = np; kept.push([s, q]); }
+    const p0 = A.pilot, pilot = Object.create(p0);
+    pilot.chooseAttackers = G => { G.attackPlan = new Map(atk.map(([o, D]) => [o, G.opps.find(p => p.game === D)])); G.walkerPlan = new Map(); return atk.map(x => x[0]).filter(o => o.zone === 'battlefield'); };
+    pilot.crew = null; pilot.ninjutsu = null; pilot.combatFlips = null;
+    A.pilot = pilot; c.t.active = A;
+    try { A.dirty(); A.combatPhase(0); c.settle(); } finally { A.pilot = p0; for (const [s, q] of kept) s.pilot = q; for (const s of c.t.games) { for (const o of s.bf) { o.attacking = false; o.blocking = null; } s.dirty(); } }
+  },
+  tappedRef: (c, st) => { const out = Object.entries(st.tappedRef).map(([k, w]) => { const { o } = c.bfRef(k); return [k, o ? !!o.tapped : 'gone', w]; }); return { ok: out.every(([, v, w]) => v === w), det: out.map(x => x[0] + '=' + x[1]) }; },
   payLife: (c, st) => { c.G(st.seat).pilot.chooseLifeToPay = () => st.n; },
   bless: (c, st) => { c.G(st.seat).you.blessing = true; },
   gain: (c, st) => { c.G(st.seat).gainLife(st.n); },
