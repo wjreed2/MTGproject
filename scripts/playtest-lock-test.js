@@ -315,6 +315,33 @@ console.log('reading check');
   check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
+  console.log('K5: split second / vanishing / soulbond / ascend / bargain wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, v) => L.partsOf({ name: 'Test K5', keywords: new Map([[k, v == null ? null : v]]), text, abilities: [] });
+  check('a plain "Split second" line is keyword:split second only', !ps('split second', 'Split second (As long as this spell is on the stack, ...)').has('words:keyword:split second') && ps('split second', 'Split second').has('keyword:split second'));
+  check('"Vanishing 3" and a bare "Vanishing" are read', !ps('vanishing', 'Vanishing 3 (This creature enters with three time counters on it.)', '3').has('words:keyword:vanishing') && !ps('vanishing', 'Vanishing (At the beginning of your upkeep, ...)').has('words:keyword:vanishing'));
+  check('"Vanishing X, where X is ..." is words:keyword:vanishing', ps('vanishing', 'Vanishing X, where X is the number of Islands you control.').has('words:keyword:vanishing'));
+  check('"Flying, soulbond" is keyword:soulbond only', !ps('soulbond', 'Flying, soulbond (You may pair ...)').has('words:keyword:soulbond'));
+  check('a sentence naming soulbond with no printed keyword line is words:keyword:soulbond', ps('soulbond', 'Creatures you control have soulbond.').has('words:keyword:soulbond'));
+  check('a plain "Ascend" line is keyword:ascend only; a sentence about it is words:keyword:ascend', !ps('ascend', 'Ascend (If you control ten or more permanents, ...)').has('words:keyword:ascend') && ps('ascend', 'Each permanent you control has ascend.').has('words:keyword:ascend'));
+  { const ex = text => L.partsOf({ name: 'Test K5', keywords: new Map(), text, abilities: [{ kind: 'triggered', trigger: { event: 'exploits', subject: { or_self: true }, controller_scope: 'you' }, text, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }] });
+    check('"When this creature exploits a creature, ..." is trigger:exploits only', ex('When this creature exploits a creature, draw a card.').has('trigger:exploits') && !ex('When this creature exploits a creature, draw a card.').has('words:trigger:exploits'));
+    check('a head read/trigger_exploits.js does not read is words:trigger:exploits', ex('Whenever an opponent exploits a creature, draw a card.').has('words:trigger:exploits')); }
+  check('a plain "Bargain" line is keyword:bargain only; a sentence about it is words:keyword:bargain', !ps('bargain', 'Bargain (You may sacrifice ...)\nThis spell costs {2} less to cast if it\'s bargained.').has('words:keyword:bargain') && ps('bargain', 'Spells you cast have bargain.').has('words:keyword:bargain'));
+}
+{
+  console.log('K3: extort / myriad / mentor / living weapon / devour wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K3', keywords: new Map([[k, p]]), text, abilities: abilities || [] });
+  check('a plain "Extort" line is keyword:extort only', !ps('extort', null, 'Extort').has('words:keyword:extort') && ps('extort', null, 'Extort').has('keyword:extort'));
+  check('"Myriad, myriad" is keyword:myriad only', !ps('myriad', null, 'Myriad, myriad').has('words:keyword:myriad'));
+  check('"{TK}{TK} — Mentor" is words:keyword:mentor', ps('mentor', null, '{TK}{TK} \u2014 Mentor').has('words:keyword:mentor'));
+  check('a plain "Living weapon" line is keyword:living weapon only', !ps('living weapon', null, 'Living weapon').has('words:keyword:living weapon'));
+  check('"Devour land 3" is keyword:devour only', !ps('devour', 'land 3', 'Devour land 3').has('words:keyword:devour'));
+  check('"Devour Elf 2" (a quality the reader does not know) is words:keyword:devour', ps('devour', 'Elf 2', 'Devour Elf 2').has('words:keyword:devour'));
+  check("the data's own 'Living weapon' trigger is not a trigger:etb part", !ps('living weapon', null, 'Living weapon', [{ kind: 'triggered', trigger: { event: 'etb' }, text: 'Living weapon', effects: [] }]).has('trigger:etb'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };
