@@ -4079,7 +4079,7 @@ const OPS = {
         if (!hosts.length) return false;
         const until = grantUntil(g, rd);
         for (const o of hosts) {
-          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) };
+          const rec = { a: rd.a, idx: 'gained:act:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.a.text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g), while: (g.table || g)._curWhile || null };   // (P33b durations: "for as long as you control this creature", Quicksmith Rebel)
           o.gainedActs = (o.gainedActs || []).filter(r => r.entry === (o.bfEntries || 0)).concat([rec]);
           (o.home || g).dirty();
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
@@ -4759,6 +4759,27 @@ const OPS = {
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); g.note(`    ${o.def.name} assigns no combat damage this turn`);
+      return true;
+    }
+    // P54g: a requirement to attack ONE player (508.1d): "This creature attacks that player this combat if able" after "choose an
+    // opponent at random" (Raving Dead, Knight Rampager, Ruhan: rd.attackAt 'random_opp', the game's own rng), "Target creature
+    // an opponent controls attacks you this turn if able" (Alluring Siren: 'you'). The mod o.attackAt Game#attackAtNow reads
+    // (Game#mustAttackNow, forceGoaded; the person's declaration is refused with the card's name).
+    if (rd.form === 'attack_at' && g.table) {
+      let o = null;
+      if (rd.attackSelf) o = ctx.src;
+      else [o] = chosen(g, e, ctx, () => {
+        const f = (e.target && e.target.object) || {};
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
+      });
+      if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
+      const h = o.home || g, opps = h.livingOpps();
+      const at = rd.attackAt === 'you' ? g : (randomPick(g, opps, 1)[0] || {}).game;
+      if (!at || at === h) return false;
+      o.attackAt = { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
+      h.dirty();
+      g.note(`    ${o.def.name} attacks ${at.name} ${rd.attackCombat ? 'this combat' : 'this turn'} if able`);
       return true;
     }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
@@ -9193,7 +9214,8 @@ function grantHosts(g, e, ctx, rd) {
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
-  if (!hosts) hosts = ownTargets(g, e, ctx, { anyController: true });
+  // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
+  if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
 }
 /** How long a one-shot grant lasts, as the kernel keeps it: null for good, a turn id, or { by, seq } until that player's next turn. */
