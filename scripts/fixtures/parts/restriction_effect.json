@@ -140,6 +140,11 @@
   {"v": "cant_attack_or_block crew", "card": "Revoke Privileges", "victim": "Llanowar Elves", "how": "crew", "what": "crew"},
   {"v": "cant_attack_or_block crew", "card": "Intercessor's Arrest", "victim": "Llanowar Elves", "how": "crew", "what": "crew"},
   {"v": "cant_attack_or_block crew", "card": "Bound in Gold", "victim": "Llanowar Elves", "how": "crew", "what": "crew"},
-  {"v": "cant_attack_or_block transform", "card": "Bound by Moonsilver", "victim": "Delver of Secrets", "how": "crew", "what": "transform"}
+  {"v": "cant_attack_or_block transform", "card": "Bound by Moonsilver", "victim": "Delver of Secrets", "how": "crew", "what": "transform"},
+  {"v": "must_attack one player", "card": "Raving Dead", "how": "attack_at", "src": "combat"},
+  {"v": "must_attack one player", "card": "Knight Rampager", "how": "attack_at", "src": "combat"},
+  {"v": "must_attack one player", "card": "Ruhan of the Fomori", "how": "attack_at", "src": "combat"},
+  {"v": "must_attack one player", "card": "Ursine Monstrosity", "how": "attack_at", "src": "combat"},
+  {"v": "must_attack one player", "card": "Alluring Siren", "victim": "Craw Wurm", "how": "attack_at", "src": "act"}
 ]
 }

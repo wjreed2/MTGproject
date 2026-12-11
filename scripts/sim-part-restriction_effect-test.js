@@ -72,6 +72,7 @@ function runRow(r) {
   if (r.how === 'onlyby') return onlyByRow(r, tag);
   if (r.how === 'cap') return capRow(r, tag);
   if (r.how === 'crew') return crewRow(r, tag);
+  if (r.how === 'attack_at') return attackAtRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -315,6 +316,44 @@ function crewRow(r, tag) {
   }
   g.move(au, 'graveyard'); g.flush(); dirty();
   check(`${tag}gone when ${r.card} leaves`, !h.cantAttackWhy(v) && (r.what === 'crew' ? h.crewPower(v) > 0 : true), h.cantAttackWhy(v));
+}
+
+// P54g restriction:must_attack ONE player (o.attackAt, Game#attackAtNow): "This creature attacks that player this combat if
+// able" after "choose an opponent at random" (Raving Dead, Knight Rampager, Ruhan, Ursine Monstrosity) and "Target creature an
+// opponent controls attacks you this turn if able" (Alluring Siren). Four seats: the AI's declaration sends it at that player
+// (Game#forceGoaded); the person's must name that player (driver refusal, the card's name). "this combat" ends with the next
+// combat, "this turn" at cleanup; "can't attack" beats the requirement (101.2).
+function attackAtRow(r, tag) {
+  const t = scene([r.card, r.victim || r.card, 'Llanowar Elves'], 4), [g, h] = t.games;
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  let o, cg;
+  if (r.src === 'combat') {
+    o = put(g, r.card); cg = g; t.active = g; g.phase = 'combat'; g.combatsBegun = 1;
+    g.emit('begin_combat'); g.flush(); go(); dirty();
+  } else {
+    lands(g, 2, 'Island'); const s0 = put(g, r.card); o = put(h, r.victim); cg = h;
+    const rec = s0.def.activated[0], info = g.activatable(s0, rec); check(`${tag}activatable`, !!info, L.whyNotAbility(g, s0, rec)); if (!info) return;
+    g.activate(s0, rec, Object.assign({}, info, { aim: o })); go(); dirty();
+  }
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|attack/.test(x))), [...g.skips]);
+  const at = cg.attackAtNow(o);
+  check(`${tag}it must attack one player${r.src === 'combat' ? ' (an opponent at random)' : ' (you: the Siren\'s controller)'}`, !!at && at.game !== cg && (r.src === 'combat' || at.game === g), at && at.game.name);
+  if (!at) return;
+  check(`${tag}the requirement names its source (the person's refusal: "${o.attackAt.by}")`, o.attackAt.by === (r.src === 'combat' ? r.card : r.card));
+  check(`${tag}AI and person: it must attack (Game#mustAttackNow)`, cg.mustAttackNow(o));
+  cg.attackPlan = new Map(); cg.walkerPlan = new Map();
+  const out = cg.forceGoaded([]);
+  check(`${tag}AI: declared, at ${at.game.name}`, out.includes(o) && cg.attackPlan.get(o) && cg.attackPlan.get(o).game === at.game, cg.attackPlan.get(o) && cg.attackPlan.get(o).game.name);
+  const other = t.games.filter(x => x !== cg && x !== at.game)[0], elf = put(other, 'Llanowar Elves');
+  check(`${tag}WHO: another seat's creature has no requirement`, !other.attackAtNow(elf));
+  cg.addMod(o, { kw: 'cant_attack', until: 'eot' }); cg.dirty();
+  cg.attackPlan = new Map(); check(`${tag}101.2: "can't attack" beats it (not declared)`, !cg.forceGoaded([]).includes(o));
+  o.mods = (o.mods || []).filter(m => m.kw !== 'cant_attack'); cg.dirty();
+  if (r.src === 'combat') { cg.combatsBegun = 2; check(`${tag}"this combat": no requirement in the next combat`, !cg.attackAtNow(o)); cg.combatsBegun = 1; }
+  t.cleanup(); t.turnSeq = (t.turnSeq || 0) + 1; for (const x of t.games) { x.turnKey = 'y6'; x.turn = 6; } dirty();
+  const k0 = o.attackAt.key; o.attackAt.key = k0;   // the mod keeps its turn
+  check(`${tag}a later turn: no requirement`, !(() => { const T = t, real = T.turnId; T.turnId = () => 'later'; try { return cg.attackAtNow(o); } finally { T.turnId = real; } })());
 }
 
 // P54d restriction:loses_abilities (named keywords): a static's "loses flying" (Equipment / Aura host, "creatures your opponents

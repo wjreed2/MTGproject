@@ -551,10 +551,9 @@
   },
   {
    "card": "Hideous Taskmaster",
-   "variation": "tail: per-opponent control change followed by 'those creatures' (unread)",
+   "variation": "lead (P25b): the per-opponent gain of control reads 'for each opponent' itself, the untap / keyword sentences run once on those creatures (played in sim-part-gain_control-test.js)",
    "text": "When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn.",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Shared Animosity",
