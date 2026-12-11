@@ -328,6 +328,13 @@ console.log('reading check');
   check('"Bloodrush — …" with no hand ability in the data is words:keyword:bloodrush', ps('bloodrush', 'Bloodrush \u2014 {R}, Discard this card: Target attacking creature gets +3/+3 until end of turn.').has('words:keyword:bloodrush'));
 }
 {
+  console.log('K6b: max speed / start your engines! wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text) => L.partsOf({ name: 'Test K6b', keywords: new Map([[k, null]]), text, abilities: [] });
+  check('a plain "Start your engines!" line is keyword:start your engines! only', !ps('start your engines!', 'Start your engines!').has('words:keyword:start your engines!'));
+  check('"Max speed — {T}: Add {R}{R}." with no ability in the data is words:keyword:max speed', ps('max speed', 'Start your engines!\nMax speed \u2014 {T}: Add {R}{R}.').has('words:keyword:max speed'));
+}
+{
   console.log('K5: split second / vanishing / soulbond / ascend / bargain wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, text, v) => L.partsOf({ name: 'Test K5', keywords: new Map([[k, v == null ? null : v]]), text, abilities: [] });

@@ -28,13 +28,17 @@
 //   run "nohandact:<seat>:<Card>"           asserts Game#handActivatable refuses it (no legal target)
 //   run "destroy:<seat>:<Card>"             destroy it (Game#destroy)
 //   run "lethal:<seat>:<Card>:<n>"          it is dealt n damage by nothing in particular, then state-based actions
+//   run "speed:<seat>:<n>" / check "speedis:<seat>:<n>"   set / check the seat's speed
+//   check "canact:<seat>:<Card>:<k>|g<k>:yes|no"   its k-th activated (g: graveyard) ability may be activated now
+//   check "manasrc:<seat>:<Card>:yes|no"   Game#sources lists it
+//   run "loselife:<seat>:<opp seat>:<n>[:notmine]"   the seat makes that opponent lose n (notmine: on the opponent's turn)
 //   run "attachto:<seat>:<Aura>:<seat2>:<Creature>"  the Aura (on the battlefield) is attached to that creature
 const { runTable } = require('./sim-part-p26-run');
 const P = require('path'), fs = require('fs');
 const tablePath = (() => { const a = process.argv[2] || 'fixtures/parts/keyword_miracle.json'; const tries = [P.resolve(a), P.resolve(__dirname, '..', a), P.resolve(__dirname, a), P.resolve(__dirname, a.replace(/^(\.\/)?scripts\//, ''))]; return tries.find(f => fs.existsSync(f)) || tries[0]; })();
 const table = require(tablePath);
 const sim = require('../engine2/sim');
-const fx = require('./fixtures/parts/keyword-k6-cards.json').cards;
+const fx = require(require('path').resolve(__dirname, table.cards || 'fixtures/parts/keyword-k6-cards.json')).cards.concat(require('./fixtures/parts/keyword-k6-cards.json').cards);
 const defOf = name => { const c = fx.find(x => x.name === name || x.name.split(' // ')[0] === name); if (!c) throw new Error('no fixture row: ' + name); return sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique.find(d => d.name === c.name); };
 const pool = (g, n) => { for (let i = 0; i < (n || 12); i++) g.you.pool.push('WUBRG'); };
 const nm = s => { const m = /#(\d+)$/.exec(s); return m ? { n: s.slice(0, m.index), k: +m[1] - 1 } : { n: s, k: 0 }; };
@@ -105,6 +109,19 @@ const extra = new Proxy({}, { get: (_, key) => {
   if (kind === 'destroy') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); (o.home || g).destroy(o); x.settle(); };
   if (kind === 'lethal') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); o.damage = (o.damage || 0) + +c; (o.home || g).dirty(); for (const h of x.t.games) h.sba(); x.settle(); };
   if (kind === 'attachto') return x => { const { o: au } = x.bfRef(a + ':' + b), { o: cr } = x.bfRef(c + ':' + d); if (!au || !cr) throw new Error('attach: not found'); au.attachedTo = cr; for (const h of x.t.games) h.dirty(); };
+  // K6b: run "speed:<seat>:<n>" set the player's speed (0: none); "speedis:<seat>:<n>"; "canact:<seat>:<Card>:<k>:yes|no" may its
+  // k-th activated ability (or 'g<k>': graveyard ability, from the graveyard) be activated now (twelve WUBRG);
+  // "manasrc:<seat>:<Card>:yes|no" does Game#sources list it as a mana source now
+  if (kind === 'speed') return x => { const g = x.G(a); g.speed = +b || 0; g.dirty(); };
+  if (kind === 'speedis') return x => { const n = x.G(a).speed || 0; return { ok: n === +b, det: n }; };
+  if (kind === 'canact') return x => {
+    const g = x.G(a); pool(g); let ok;
+    try { if (/^g/.test(c)) { const o = g.you.graveyard.find(q => q.def.name === b); ok = !!o && !!g.graveyardActivatable(o, o.def.gyAbilities[+c.slice(1)]); }
+      else { const { o } = x.bfRef(a + ':' + b); ok = !!o && !!g.activatable(o, o.def.activated[+c]); } } finally { g.you.pool.length = 0; }
+    return { ok: d === 'no' ? !ok : ok, det: ok };
+  };
+  if (kind === 'manasrc') return x => { const g = x.G(a), { o } = x.bfRef(a + ':' + b); const has = !!o && g.sources().some(s => s.obj === o); return { ok: c === 'no' ? !has : has, det: has }; };
+  if (kind === 'loselife') return x => { const g = x.G(a), was = x.t.active; const opp = g.opps.find(p => p.game === x.G(b)); x.t.active = d ? opp.game : g; g.damageOpp(opp, +c, {}); x.t.active = was; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

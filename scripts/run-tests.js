@@ -215,6 +215,8 @@ const TESTS = [
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_storm.json",
   "sim-part-k6-test.js scripts/fixtures/parts/keyword_miracle.json",
   "sim-part-k6-test.js scripts/fixtures/parts/keyword_dredge.json",
+  "sim-part-k6-test.js scripts/fixtures/parts/keyword_max_speed.json",
+  "sim-part-k6-test.js scripts/fixtures/parts/keyword_start_your_engines!.json",
   "sim-part-k6-test.js scripts/fixtures/parts/keyword_umbra_armor.json",
   "sim-part-k6-test.js scripts/fixtures/parts/keyword_battle_cry.json",
   "sim-part-k6-test.js scripts/fixtures/parts/keyword_retrace.json",
