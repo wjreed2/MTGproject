@@ -11,6 +11,7 @@
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
 const L = require('../engine2/live/legal');
+const { makeHumanPilot } = require('../engine2/live/human');
 const fx = require('./fixtures/parts/restriction_effect-cards.json').cards;
 const table = require('./fixtures/parts/restriction_effect.json');
 
@@ -61,6 +62,7 @@ function runRow(r) {
   if (r.how === 'lure') return lureRow(r, tag);
   if (r.how === 'lose') return loseRow(r, tag);
   if (r.how === 'land') return landRow(r, tag);
+  if (r.how === 'untap') return untapRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -187,6 +189,25 @@ function landRow(r, tag) {
   }
   if (r.src === 'none') { const x = t.games[0]; t.active = x; x.phase = 'main1'; check(`${tag}the person is offered the Forest`, L.legalActions(x).some(a => a.type === 'play_land')); }
   if (r.src !== 'static' && r.src !== 'none') { t.cleanup(); t.round = (t.round || 0) + 1; t.epoch++; check(`${tag}next turn: every seat may play a land`, t.games.every(x => x.landPlays() >= 1)); }
+}
+
+// P54d "You may choose not to untap this <permanent> during your untap step" (502.3; printed rule mayNotUntap, Game#untapStep): the
+// AI keeps it tapped while a "for as long as it remains tapped" control effect would end (Vedalken Shackles, Rubinia, Hivis) and
+// untaps it otherwise; the person is asked (human.js chooseKeepTapped) and their answer is what happens.
+function untapRow(r, tag) {
+  const t = scene([r.card, r.victim, 'Island']), [g, h] = t.games;
+  const o = put(g, r.card); lands(g, 6, 'Island');
+  const v = put(h, r.victim);
+  // the hold itself: a control effect lasting while the card stays tapped (the gain_control part's src_tapped duration; these
+  // cards' own 'for as long as ... remains tapped' is filed as an unread condition: a gain_control tail, see QUEUE TAILS)
+  o.tapped = true;
+  if (r.steal) g.takeControl(v, { while: () => o.zone === 'battlefield' && !!o.tapped });
+  const mine = () => g.bf.some(x => x.def.name === r.victim);
+  if (r.steal) check(`${tag}${r.victim} taken`, mine() && o.tapped);
+  if (r.person != null) { const asked = []; g.pilot = makeHumanPilot({ yesno: q => { asked.push(q); return r.person; }, choose: () => [] }); g.untapStep(); check(`${tag}person: asked "${r.card}: ... Keep it tapped?"`, asked.length === 1 && asked[0].what === 'keep_tapped' && asked[0].text.includes(r.card), asked.map(q => q.text)); }
+  else g.untapStep();
+  check(`${tag}${r.keep ? 'stays tapped' : 'untaps'}`, o.tapped === !!r.keep);
+  if (r.steal) { g.sba && g.sba(); check(`${tag}${r.keep ? 'still controls' : 'gives back'} ${r.victim}`, mine() === !!r.keep); }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

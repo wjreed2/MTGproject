@@ -6095,7 +6095,11 @@ class Game {
    */
   untapStep() {
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap(this);
-    const held = this._untapLocks();
+    const held0 = this._untapLocks();
+    // P54d: "You may choose not to untap this <permanent> during your untap step" (read/restriction.js printed mayNotUntap): the controller chooses
+    const kept = new Set(this.bf.filter(o => o.tapped && !o.frozen && !held0(o) && !o.neutered && !o.faceDown && RS.rdr(o.def).mayNotUntap && this.pilot && this.pilot.chooseKeepTapped && this.pilot.chooseKeepTapped(this, o)));
+    for (const o of kept) this.note(`    ${o.def.name} stays tapped (its controller chose not to untap it)`);
+    const held = o => held0(o) || kept.has(o);
     const was = this.bf.filter(o => o.tapped && !o.frozen && !held(o));
     for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
     this.endNextTurnMods();

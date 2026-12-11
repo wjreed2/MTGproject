@@ -234,6 +234,7 @@ function makeHumanPilot(D) {
     chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
     castCascade(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `Cascade: cast ${obj.def.name} without paying its mana cost?`, dflt: true }); },
     castSuspended(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `${obj.def.name}: the last time counter is gone. Cast it without paying its mana cost?`, dflt: true }); },
+    chooseKeepTapped(g, obj) { return D.yesno({ what: 'keep_tapped', card: obj, text: `${obj.def.name}: you may choose not to untap it during your untap step. Keep it tapped?`, dflt: ai.chooseKeepTapped(g, obj), yesWord: 'Keep it tapped', noWord: 'Untap it' }); },
     wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
     // ── cards the rules make the person choose ─────────────────────────────
     /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): the person names the amount. */

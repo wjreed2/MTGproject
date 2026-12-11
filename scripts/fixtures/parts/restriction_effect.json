@@ -64,6 +64,13 @@
   {"v": "land_target", "card": "Turf Wound", "how": "land", "src": "spell"},
   {"v": "land_target", "card": "Solfatara", "how": "land", "src": "spell"},
   {"v": "land_target", "card": "Pardic Miner", "how": "land", "src": "act"},
-  {"v": "land_false", "card": "Forest", "how": "land", "src": "none", "bound": [], "note": "false: no ban, every seat plays a land"}
+  {"v": "land_false", "card": "Forest", "how": "land", "src": "none", "bound": [], "note": "false: no ban, every seat plays a land"},
+  {"v": "may_not_untap", "card": "Vedalken Shackles", "how": "untap", "victim": "Llanowar Elves", "steal": true, "keep": true, "note": "AI keeps it tapped while it holds the creature"},
+  {"v": "may_not_untap", "card": "Rubinia Soulsinger", "how": "untap", "victim": "Craw Wurm", "steal": true, "keep": true},
+  {"v": "may_not_untap", "card": "Hivis of the Scale", "how": "untap", "victim": "Shivan Dragon", "steal": true, "keep": true},
+  {"v": "may_not_untap", "card": "Vedalken Shackles", "how": "untap", "victim": "Craw Wurm", "steal": false, "keep": false, "note": "false: nothing held, it untaps"},
+  {"v": "may_not_untap", "card": "Coffin Queen", "how": "untap", "victim": "Craw Wurm", "steal": false, "keep": false, "note": "false: nothing held, it untaps"},
+  {"v": "may_not_untap", "card": "Rubinia Soulsinger", "how": "untap", "victim": "Craw Wurm", "steal": true, "person": false, "keep": false, "note": "person chooses to untap: the creature goes back"},
+  {"v": "may_not_untap", "card": "Vedalken Shackles", "how": "untap", "victim": "Llanowar Elves", "steal": false, "person": true, "keep": true, "note": "person keeps it tapped"}
  ]
 }
