@@ -3736,14 +3736,19 @@ const OPS = {
       const h = tp ? (tp.self ? g : tp.opp && !tp.opp.dead && tp.opp.game) : s === 'you' ? g : (oppsFor(g, s)[0] || {}).game;
       libs = h && !h.eliminated ? [h] : [];
     } else if (rd.whose === 'controller') {
-      const o = ctx.removed || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
-      const h = ctx.thatController || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
+      const o = ctx.removed || (ctx.countered && ctx.countered.obj) || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
+      // a card off the battlefield (exiled from a graveyard, a countered spell): its owner, the seat whose zone holds it
+      const holder = o && !o.home && o.zone !== 'battlefield' && T ? T.games.find(h => ['graveyard', 'exile', 'hand', 'library'].some(z => (h.you[z] || []).includes(o))) : null;
+      const h = ctx.thatController || holder || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
       if (ctx.phantom || !h) return false;
       libs = h.eliminated ? [] : [h];
     } else if (rd.whose === 'that') {
       const h = ctx.thatController || (ctx.removed && ctx.removed.home) || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game) || null;
       libs = h && !h.eliminated ? [h] : [];
     } else return skip(g, ctx, 'search: whose library');
+    // "that card" of a same-name search (read/search_library.js rd.sameRef), taken before this search's own ctx.last
+    const prior = (ctx.last || []).slice();
+    const sameRef = rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
     ctx.last = []; let did = false, searchers = 0;
     for (const lib of libs) {
       const who = rd.searcher === 'you' ? g : lib;
@@ -3755,11 +3760,23 @@ const OPS = {
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
-      // "with the same name as that creature" (Remembrance): the trigger's object
+      // "with the same name as that creature / card / spell": the trigger's object, or what the step before exiled, destroyed or
+      // countered; "for each card exiled this way": each of them (env.sameNames)
       if (rd.find && rd.find.sameName) {
-        const ref = ctx.evt && ctx.evt.obj;
-        if (!ref || !ref.def) { g.skip(cardName(ctx), 'search: no "that creature" on record for the same name'); continue; }
-        env.sameName = (ref.frontDef || ref.def).name;
+        if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
+        else {
+          if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
+          env.sameName = (sameRef.frontDef || sameRef.def).name;
+        }
+      }
+      // "with that name": the name chosen before it, or chosen now ("Choose a nonland card name. Search …": Memoricide)
+      if (rd.find && rd.find.nameOf === 'chosen') {
+        if (rd.chooseName && !ctx.chosenName) {
+          ctx.chosenName = g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, Object.assign({ harm: true }, rd.chooseName), Object.assign({}, ctx, { nameFrom: lib })) : null;
+          if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
+        }
+        if (!ctx.chosenName) { g.skip(cardName(ctx), 'search: no card name chosen'); continue; }
+        env.chosenName = ctx.chosenName;
       }
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));

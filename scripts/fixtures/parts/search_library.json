@@ -1039,7 +1039,7 @@
   {
    "card": "Kodama's Reach",
    "variation": "several: up to two (one found)",
-   "text": "up to two basic land cards …",
+   "text": "up to two basic land cards \u2026",
    "steps": [
     {
      "search": {
@@ -3065,7 +3065,7 @@
   {
    "card": "Radagast the Brown",
    "variation": "pick among: a creature that shares no creature type with yours",
-   "text": "look at the top X cards … You may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. Put the rest on the bottom in a random order.",
+   "text": "look at the top X cards \u2026 You may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. Put the rest on the bottom in a random order.",
    "steps": [
     {
      "put": "me:Llanowar Elves"
@@ -3138,7 +3138,7 @@
   {
    "card": "Firemind's Foresight",
    "variation": "find: by mana value, then the same search again for 2 and 1",
-   "text": "Search for an instant card with mana value 3 … Then repeat this process for instant cards with mana values 2 and 1. Then shuffle.",
+   "text": "Search for an instant card with mana value 3 \u2026 Then repeat this process for instant cards with mana values 2 and 1. Then shuffle.",
    "steps": [
     {
      "markShuffle": true
@@ -4381,7 +4381,7 @@
   {
    "card": "Thirsting Roots",
    "variation": "a modal spell whose bullets are on one line: the next bullet is not read as part of the search",
-   "text": "Choose one — • Search your library for a basic land card, reveal it, put it into your hand, then shuffle. • Proliferate.",
+   "text": "Choose one \u2014 \u2022 Search your library for a basic land card, reveal it, put it into your hand, then shuffle. \u2022 Proliferate.",
    "steps": [
     {
      "search": {
@@ -4606,6 +4606,725 @@
     "me": [
      "Llanowar Elves x2",
      "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Memoricide",
+   "variation": "name chosen as it resolves; target player's graveyard, hand and library; exile; that player shuffles (WHO: three seats)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Memoricide",
+     "aim": "player:op"
+    },
+    {
+     "logHas": {
+      "chooses the name Lightning Bolt": true
+     }
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "op:graveyard": 0,
+      "op2:exile": 0,
+      "me:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ],
+    "op2": [
+     "Lightning Bolt x2"
+    ]
+   }
+  },
+  {
+   "card": "Memoricide",
+   "variation": "the person names the card and finds only some (701.23b: a hidden zone, may find fewer)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library ...",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Memoricide"
+    },
+    {
+     "prompt": {
+      "what": "card_name"
+     }
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "op:exile": 0,
+      "op:hand": 1,
+      "op:graveyard": 1
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "card_name": "Lightning Bolt",
+    "search": []
+   },
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ]
+   }
+  },
+  {
+   "card": "Memoricide",
+   "variation": "the person names the card and takes every copy (graveyard, hand, library)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library ...",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Memoricide"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 0,
+      "max": 3
+     }
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "card_name": "Lightning Bolt",
+    "search": [
+     "Lightning Bolt"
+    ]
+   },
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ]
+   }
+  },
+  {
+   "card": "Slaughter Games",
+   "variation": "name chosen; target opponent's three zones; exile; shuffle",
+   "text": "Choose a nonland card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": "op:Sol Ring"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Slaughter Games",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring x1"
+    ]
+   }
+  },
+  {
+   "card": "Infinite Obliteration",
+   "variation": "creature card name; target opponent; the others not touched (WHO)",
+   "text": "Choose a creature card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Infinite Obliteration",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "op:Llanowar Elves": 1,
+      "op2:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Llanowar Elves x2"
+    ],
+    "op2": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Dispossess",
+   "variation": "artifact card name; exile from all three zones",
+   "text": "Choose an artifact card name. Search target opponent's graveyard, hand, and library for any number of cards with the chosen name and exile them.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "graveyard": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Dispossess",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "op:Sol Ring": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring x2"
+    ]
+   }
+  },
+  {
+   "card": "Stain the Mind",
+   "variation": "the choose step names the searched player's card (a separate choose op)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them.",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Stain the Mind",
+     "aim": "player:op"
+    },
+    {
+     "logHas": {
+      "chooses the name Lightning Bolt": true
+     }
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "me:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Lightning Bolt x1"
+    ],
+    "me": [
+     "Lightning Bolt x1"
+    ]
+   }
+  },
+  {
+   "card": "Splinter",
+   "variation": "same name as the exiled artifact; its controller's zones; all cards (WHO: three seats)",
+   "text": "Exile target artifact. Search its controller's graveyard, hand, and library for all cards with the same name as that artifact and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Splinter",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "op2:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Sol Ring x2"
+    ],
+    "op2": []
+   }
+  },
+  {
+   "card": "Eradicate",
+   "variation": "same name as the exiled creature",
+   "text": "Exile target nonblack creature. Search its controller's graveyard, hand, and library for all cards with the same name as that creature and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "graveyard": "op:Llanowar Elves"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Eradicate",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:graveyard": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Llanowar Elves x2"
+    ]
+   }
+  },
+  {
+   "card": "Crumble to Dust",
+   "variation": "same name as the exiled land",
+   "text": "Exile target nonbasic land. Search its controller's graveyard, hand, and library for any number of cards with the same name as that land and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Crumble to Dust",
+     "aim": "op:Command Tower"
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower x1"
+    ]
+   }
+  },
+  {
+   "card": "Sowing Salt",
+   "variation": "same name as the exiled land",
+   "text": "Exile target nonbasic land. Search its controller's graveyard, hand, and library for all cards with the same name as that land and exile them.",
+   "steps": [
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "cast": "me:Sowing Salt",
+     "aim": "op:Command Tower"
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower x1"
+    ]
+   }
+  },
+  {
+   "card": "The End",
+   "variation": "same name as the exiled creature; that player shuffles",
+   "text": "Exile target creature or planeswalker. Search its controller's graveyard, hand, and library for any number of cards with the same name as that permanent and exile them. That player shuffles, ...",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:The End",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x1"
+    ]
+   }
+  },
+  {
+   "card": "Surgical Extraction",
+   "variation": "a card in a graveyard; its OWNER's zones (not the caster's)",
+   "text": "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for any number of cards with the same name as that card and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Surgical Extraction"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "me:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ],
+    "me": [
+     "Lightning Bolt x1"
+    ]
+   }
+  },
+  {
+   "card": "Counterbore",
+   "variation": "same name as the countered spell; its controller's zones",
+   "text": "Counter target spell. Search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Counterbore",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2"
+    ]
+   }
+  },
+  {
+   "card": "Pick the Brain",
+   "variation": "delirium: same name as the card exiled from the hand; that player",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it and exile that card. Delirium \u2014 ... search that player's graveyard, hand, and library for any number of cards with the same name as the exiled card, exile those cards, then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Lightning Bolt",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Pick the Brain",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2"
+    ]
+   }
+  },
+  {
+   "card": "Pick the Brain",
+   "variation": "no delirium: only the card from the hand",
+   "text": "Delirium \u2014 If there are four or more card types among cards in your graveyard, search ...",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Pick the Brain",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2"
+    ]
+   }
+  },
+  {
+   "card": "Reap Intellect",
+   "variation": "for each card exiled this way: each name (X=2)",
+   "text": "Target opponent reveals their hand. You choose up to X nonland cards from it and exile them. For each card exiled this way, search that player's graveyard, hand, and library for any number of cards with the same name as that card and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Reap Intellect",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:exile": 5,
+      "op:hand": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2",
+     "Sol Ring x1"
     ]
    }
   }
