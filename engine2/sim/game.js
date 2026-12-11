@@ -4180,6 +4180,19 @@ class Game {
               continue;
             }
           }
+          // (P9c) "If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead" (read/add_mana.js rm.branches):
+          // a true condition's mana replaces (instead) or adds to what came before; an unread one is a gap and adds nothing.
+          { const br = (rm.branches || []).find(b => b.e === e);
+            if (br) {
+              const r = F.condition(this, e.condition, { src: obj });
+              if (r === null) this.skip(d.name, 'mana condition: ' + (e.condition.text || ''));
+              if (r === true) {
+                const alt = [];
+                for (const x of e.sub) { const u = this.manaUnits(obj, x, F.quantity(this, x.n, { src: obj }, RM.count(x, rec.a.text)), rec.a.text); if (!u) { this.skip(d.name, 'mana type: ' + ((x.rd && x.rd.unread) || x.mana)); continue; } if (u.length > 1 && RM.oneColour(x, rec.a.text)) oneCol = true; alt.push(...u); }
+                if (alt.length) units = br.instead ? alt : units.concat(alt);
+              }
+              continue;
+            } }
           // Riders are not mana: "Spend this mana only to cast…" limits it (read with the ability: a.rdMana.only); a painland's
           // damage is not paid here.
           if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
@@ -4202,30 +4215,40 @@ class Game {
           }
           units = e.rd && e.rd.instead && e.condition ? u : units.concat(u);
         }
-        if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
+        // (P9c) a filter that makes no more than it costs ("{2}, {T}, Sacrifice this artifact: Add {U}{B}", Cascading Cataracts):
+        // offered only as an alternative (`filter`), used when nothing else pays
+        if (!ok || !units.length || units.length < input + inputPips.length) continue;
+        if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
+        options.push({ units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
-      const choose = opts => {
+      const choose = (opts, noAlts) => {
         if (!opts.length) return null;
-        let pick;
-        if (opts.every(o => o.units.length === 1 && !o.input && !o.extra && (o.life || 0) === (o.pain || 0))) {
+        const every = opts;
+        if (!noAlts) {
+          opts = opts.filter(o => !o.filter);
+          if (!opts.length) return { id: obj.id, obj, units: [], input: 0, inputPips: [], life: 0, oneShot: false, alts: every.map(o => choose([o], true)) };
+        }
+        let pick, raw = null;
+        if (opts.every(o => o.units.length === 1 && !o.input && !o.extra && !o.riders && (!o.sac || opts.length === 1) && (o.life || 0) === (o.pain || 0))) {
           // one mana of any of these colours; "{T}: Add {U} or {B}. This artifact deals 1 damage to you" (painlands, Talismans):
           // the damage only when a colour only that ability makes is spent (Game#pay reads what each unit paid)
           const freeOpts = opts.filter(o => !o.pain), sore = opts.filter(o => o.pain);
           pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: freeOpts.length ? 0 : Math.min(...sore.map(o => o.pain)), gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null,
-            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join('') };
+            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join(''), sac: opts.length === 1 && opts[0].sac };
         }   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
-          pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length))[0];
+          // (P9c) ties: the ability that costs nothing more (no sacrifice, no counter or energy paid) first
+          const more = o => (o.sac ? 2 : 0) + (o.extra ? 1 : 0);
+          raw = pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length) || more(a) - more(b))[0];
         }
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life, pain: pick.pain, hurts: pick.hurts };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
         let bonus = null, linked = null;
-        if (!pick.input && !oneShot && !pick.noTap && pick.units.length) {
+        if (!pick.input && !pick.sac && !pick.noTap && pick.units.length) {
           const made = pick.units;
           bonus = this.manaBonusFor(obj, made);
           const other = bonus.units, same = bonus.same;
@@ -4244,8 +4267,14 @@ class Game {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
-        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1, linked };
+        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null };
+        // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
+        // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
+        // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour
+        // (legal.js tapForMana) or by its ability.
+        if (!noAlts) { const alts = every.filter(o => (raw ? o !== raw : o.filter)).map(o => choose([o], true)).filter(Boolean); if (alts.length) entry.alts = alts; }
+        return entry;
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
@@ -4313,6 +4342,30 @@ class Game {
   }
   _planPay(cost, spendOn) {
     const src = this.sourcesFor(spendOn || null);
+    return this._planLinked(cost, src) || this.planAlts(cost, src, s2 => this._planLinked(cost, s2));
+  }
+  /**
+   * (P9c) A payment that uses a permanent's other mana ability (a source's `alts`, Game#sources): when `plan(src)` pays with no
+   * source changed, null; else each source's alternatives one at a time, then every mix while that is few enough to try. The
+   * plan names the abilities it chose (`plan.alt`: source id -> the alternative), read by Game#pay.
+   */
+  planAlts(cost, src, plan) {
+    const withAlts = src.filter(s => s.alts && s.alts.length);
+    if (!withAlts.length) return null;
+    const done = (q, pick) => { if (q) q.alt = new Map([...pick].map(([s, a]) => [s.id, a])); return q; };
+    for (const s of withAlts) for (const a of s.alts) { const pick = new Map([[s, a]]); const q = plan(src.map(x => (x === s ? a : x))); if (q) return done(q, pick); }
+    if (withAlts.length < 2 || withAlts.reduce((n, s) => n * (s.alts.length + 1), 1) > 256) return null;
+    const pick = new Map();
+    const go = i => {
+      if (i === withAlts.length) return pick.size > 1 ? plan(src.map(x => pick.get(x) || x)) : null;
+      for (const a of [null].concat(withAlts[i].alts)) { if (a) pick.set(withAlts[i], a); else pick.delete(withAlts[i]); const q = go(i + 1); if (q) return q; }
+      pick.delete(withAlts[i]);
+      return null;
+    };
+    const q = go(0);
+    return q ? done(q, pick) : null;
+  }
+  _planLinked(cost, src) {
     const p = planPayment(cost, this.you.pool, src);
     if (p || !src.some(s => s.linked)) return p;
     // Lands whose extra mana is "of the type it produced": one colour per tap. Try each colour the cost asks for, for all of them,
@@ -4370,19 +4423,25 @@ class Game {
     this._takeFloat(plan);
     const byId = new Map(this.sources().map(s => [s.id, s]));
     for (const s of this.sources()) if (s.limited && !s.units.length) byId.set(s.id, s.limited[0].pick);
-    let life = 0; const hurt = [];
+    if (plan.alt) for (const [id, a] of plan.alt) byId.set(id, a);      // (P9c) another mana ability of the permanent (planAlts)
+    let life = 0; const hurt = [], riders = [];
     for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
       if (s.painOpts) {
         // what the one unit it made paid: generic (or a colour a painless ability makes) takes no damage
         const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; hurt.push({ e: o.hurts, src: s.obj }); }
-      } if (s.extra) s.extra(); if (s.oneShot && !s.handCard) this.sacrifice(s.obj); else if (s.handCard) { /* exiled from hand by its extra */ } else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
+      } if (s.extra) s.extra(); if (s.riders) riders.push(s); if (s.oneShot && !s.handCard) this.sacrifice(s.obj); else if (s.handCard) { /* exiled from hand by its extra */ } else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
     if (life) this.loseLife(life, { pay: true });
     // "This land deals 1 damage to you" (painlands, Ancient Tomb, the Talismans): damage, dealt as the mana ability resolves (605.3)
     for (const h of hurt) effects.run(this, h.e, { src: h.src, abilityText: '' });
     this.you.pool = plan.poolAfter;
+    this.manaRiders(riders);
     this.dirty();
+  }
+  /** (P9c) What else the mana abilities just used do as they resolve (read/add_mana.js rm.riders): "You gain 2 life", a counter, a draw. */
+  manaRiders(list) {
+    for (const s of list) { this.note(`    ${s.obj.def.name}: ${s.riders.map(e => e.op.replace(/_/g, ' ')).join(', ')} with its mana`); effects.run(this, s.riders, { src: s.obj, abilityText: '' }); }
   }
   /** After a source with extra mana from the rules is tapped: say where the mana came from; Vorinclex keeps the land from untapping. */
   manaTapped(s) {
