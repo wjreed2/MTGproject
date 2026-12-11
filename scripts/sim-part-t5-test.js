@@ -75,6 +75,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   };
   // run "curse:<seat>:<Aura>:<seat>"  the seat's Aura on the battlefield enchants that player
   if (kind === 'curse') return x => { const A = x.bfRef(a + ':' + b); A.o.enchantsPlayer = x.G(c); x.settle(); };
+  // expect "mayatk:<seat>:<Creature>:<seat>:yes|no"  Game#mayAttackAt: may that creature attack that player
+  if (kind === 'mayatk') { const e = String(k).split(':')[4]; return x => { const A = x.bfRef(a + ':' + b); if (!A.o) return { ok: false, det: 'missing' }; const p = A.g.opps.find(q => q.game === x.G(c)); const may = !!A.g.mayAttackAt(A.o, p); return { ok: e === 'yes' ? may : !may, det: may }; }; }
   // run "handact:<seat>:<Card in hand>"  activate its first hand ability (Game#handActivatable / #activateFromHand), plenty of mana
   // expect "handok:<seat>:<Card in hand>:yes|no"  may it be activated now
   if (kind === 'handact' || kind === 'handok') return x => { const g = x.G(a), o = g.you.hand.find(y => y.def.name === b); if (!o) return { ok: false, det: 'not in hand' }; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const rec = o.def.handAbilities[0], info = rec && g.handActivatable(o, rec); if (kind === 'handok') { g.you.pool.length = 0; return { ok: c === 'yes' ? !!info : !info, det: !!info }; } if (info) g.activateFromHand(o, rec, info); g.you.pool.length = 0; x.settle(); };

@@ -270,6 +270,15 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T5: the offer's sentence is its own condition (Tempt with Vengeance): runList asks each opponent, never the condition
   if (rd.offer && e.condition && /^each opponent may create\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   if (/^each opponent attacking that player does the same\b/.test(aw)) rd.sameForAttackers = true;
+  // T5 (Curse of Disturbance): a player-curse's "Whenever enchanted player is attacked, create …" with no subject is the curse's
+  // controller's (the data files it as 'controller', which on an opponent's attack would be the attacked player); the rider
+  // "Each opponent attacking that player does the same." is its own condition (runList: rd.sameForAttackers)
+  if ((e.target && e.target.who) === 'controller' && /^create\b/.test(t) && /^whenever enchanted player is attacked\b/.test(aw)) rd.youMake = true;
+  if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
+  // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
+  // checks each seat's battlefield as it resolves); the clause is its own condition
+  { const hm = e.condition && (e.target && e.target.who) === 'each_player' && /^each player who controls an? ([a-z]+)(?: or (?:an? )?([a-z]+))?$/i.exec(String(e.condition.text || '').trim());
+    if (hm) { rd.holdTypes = [hm[1], hm[2]].filter(Boolean).map(x => x.toLowerCase()); rd.condRead = true; } }
   // ── tapped / tapped and attacking ──
   const sentence = own || pw;
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
