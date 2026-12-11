@@ -348,6 +348,10 @@ function classify(e, rd, w, at, def, a) {
   if (rd.to === 'battlefield' && /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.test(at)) rd.thenCounters = /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.exec(at)[1];
 
   if (!why && rd.perEach) rd.n = null;
+  // K8 (Moseo, Vein's New Dean): "return up to one target creature card with mana value X or less …, where X is <an amount>":
+  // the X caps the target's mana value, it is not the number of cards; the target filter reads X only from a paid X (filter.js),
+  // so the cap would hold nothing: unread
+  if (!why && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }
   if (!why && rd.condWords && !e.condition && !(PARENT.get(e) && PARENT.get(e).condition) && !(a && (a.condition || (a.trigger && a.trigger.condition)))) rd.form = 'unread', rd.unread = 'a condition the data does not hold: ' + rd.condWords;
   if (rd.form === 'unread') return;
   if (why) {

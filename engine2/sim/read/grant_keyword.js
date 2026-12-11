@@ -99,6 +99,9 @@ function read(e, a, def) {
   if (!e || e.op !== 'grant_keyword') return null;
   if (e.rd) return e.rd;
   const text = norm(e.text), at = norm(a && a.text), kind = a && a.kind;
+  // K8b: "Creatures you control gain <kw> until end of turn." with no subject in the data (Unbreakable Formation) granted to
+  // nothing at all: its subject is every creature its controller controls.
+  if (!e.target && /^creatures you control gain [a-z ,]+ until end of turn\.?$/i.test(text)) e.target = { who: 'you', object: { types: ['creature'], controller: 'you', all: true } };
   // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();

@@ -4314,6 +4314,15 @@ const OPS = {
       if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
       return put(src, host);
     }
+    // K8b reconfigure (702.151a): "unattach from a creature": the permanent with the ability, if attached
+    if (rd.form === 'unattach_self') {
+      const w = ctx.src;
+      if (ctx.announcing) return false;
+      if (!w || w.zone !== 'battlefield' || !w.attachedTo) return false;
+      g.note(`    ${w.def.name} becomes unattached from ${w.attachedTo.def.name}`);
+      w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      return true;
+    }
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
       const f = (e.target && e.target.object) || { types: ['creature'] };
@@ -6021,7 +6030,7 @@ function tapPicks(g, e, ctx, rd, verb) {
     case 'self': if (ctx.announcing) return null; return onBf(ctx.src) ? [ctx.src] : [];
     case 'attached': if (ctx.announcing) return null; return ctx.src && onBf(ctx.src.attachedTo) ? [ctx.src.attachedTo] : ctx.src && onBf(ctx.src.pacifies) ? [ctx.src.pacifies] : [];   // (an opponent's creature an Aura shut down: Game's Pacifism path, Ringing Strike Mastery)
     case 'event': { if (ctx.announcing) return null; const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
-    case 'aimed': if (ctx.announcing) return null; return (ctx.aimed || []).filter(o => onBf(o) && legalTarget(g, o, ctx));
+    case 'aimed': if (ctx.announcing) return null; return ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).filter(o => onBf(o) && legalTarget(g, o, ctx));   // (K8b: a spell's earlier target, Code of Constraint: ctx.picked when nothing set ctx.aimed)
     case 'made': if (ctx.announcing) return null; return (ctx.last || []).filter(onBf);
     case 'those': {
       if (ctx.announcing) return null;
@@ -7285,7 +7294,8 @@ function gyReturn(g, e, ctx) {
       // The second half of a blink: the cards the exile before it took, still in exile. "Under your control" never puts an
       // opponent's card onto your battlefield here (rd.mine: only your own come back).
       if (ctx.announcing) return false;
-      const back = (ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
+      const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
+      const back = (hid || ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
       const ret = () => {
@@ -7884,7 +7894,9 @@ function seatLose(g, s, n) { if (!(n > 0)) return 0; if (s === g) return g.loseL
  */
 function lifeSeats(g, e, ctx, rd, aimDefault) {
   const dw = rd.dw, w = e.target && e.target.who;
-  if (w !== dw && (w === 'you' || w === 'target_opponent')) return w === 'you' ? [g] : oppsFor(g, 'opp1');   // rewritten by runList
+  // rewritten by runList; not when the reading names the controller / owner of the object the effect is about (K8: the data's
+  // invented target player on "that creature's controller loses 3 life" (Foolish Fate) went to the first opponent)
+  if (w !== dw && (w === 'you' || (w === 'target_opponent' && rd.who !== 'controller' && rd.who !== 'owner'))) return w === 'you' ? [g] : oppsFor(g, 'opp1');
   switch (rd.who) {
     case 'you': return [g];
     case 'opps': return g.livingOpps();
@@ -9269,9 +9281,12 @@ function runList(g, list, ctx) {
     }
     if (e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'hideaway' && ctx.src) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
+      // K8: the N of "Hideaway N" from read/keyword.js (rd.param); a card with no read hideaway line: a gap, nothing exiled
+      const hk = require('./read/keyword').kw(ctx.src.def, 'hideaway');
+      if (!hk || !(hk.param > 0)) { skip(g, ctx, 'hideaway: no "Hideaway N" read on ' + ctx.src.def.name); ctx.prevDid = false; continue; }
+      const n = hk.param, top = g.you.library.slice(0, n);
       const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
-      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
+      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; (ctx.src.hiddenAll = ctx.src.hiddenAll || []).push(pick); g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
       // …and the rest on the bottom in a random order (702.75a): done here, so the data's own "then put the rest on the bottom"
       // clause is this one (credited, not run again)
       for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });

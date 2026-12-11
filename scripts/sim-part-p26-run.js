@@ -118,7 +118,7 @@ function runRow(r) {
     } else if (st.cast) {
       const { g } = split(st.cast);
       aimPilot(g, st);
-      const o = put(st.cast, 'hand'); const was = t.active; t.active = g;
+      const o = put(st.cast, 'hand'); const was = t.active; if (!st.offTurn) t.active = g;   // (K8b: offTurn, cast on another player's turn)
       if (st.counterOpp) {
         const og = split(st.counterOpp).g, sp = put(st.counterOpp, 'hand');
         for (let i = 0; i < 12; i++) og.you.pool.push('WUBRG');
@@ -206,7 +206,7 @@ function runRow(r) {
     } else if (st.addCounters) {
       for (const [k, cs] of Object.entries(st.addCounters)) { const o = refOf(k); for (const [kk, v] of Object.entries(cs)) (o.home || split(k).g).addCounter(o, kk, v); } settle();
     } else if (st.expect) {
-      const ctxE = { t, G, refOf, find, bfRef, SEATS, asked };
+      const ctxE = { t, G, refOf, find, bfRef, SEATS, asked, put };   // (K8b: put, for castmode / offers checks)
       for (const [name, fn] of Object.entries(st.expect)) { let ok = false, det; try { const v = EXTRA[fn](ctxE, st); ok = v === true || (v && v.ok); det = v && v.det; } catch (e) { det = e.message; } check(`${tag}${name}`, ok, det); }
     } else if (st.run) {
       const ctxE = { t, G, refOf, find, bfRef, SEATS, asked, settle, put, aimPilot, split };

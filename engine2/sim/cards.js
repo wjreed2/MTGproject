@@ -38,13 +38,14 @@ const KEYWORDS_MOOT = new Set([
   'landwalk', 'enchant', 'kicker', 'multikicker', 'overload', 'foretell', 'prowl', 'exert', 'daybound', 'nightbound',
   'transform', 'changeling', 'devoid', 'manifest', 'cloak', 'disguise', 'max speed', 'start your engines!', 'gift', 'spree',
   'warp', 'emerge', 'reconfigure', 'exhaust', 'saddle', 'tiered', 'strive',
+  'ingest', 'escalate', 'conspire',   // K8b: conspire: Game#castable / #cast; cards.js ingestTriggers (the rule's own trigger); escalate: def.opt.escalate, Game#castable (it recorded 'keyword: escalate' in play)
   // block requirement: Game#audit records it (provoke)
   'provoke',
   // keyword actions: an op of the card's own effects
   'goad', 'regenerate', 'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'investigate', 'explore', 'proliferate',
   'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon', 'support', 'bolster', 'connive', 'incubate', 'discover',
   'learn', 'seek', 'role token', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'forage', 'endure',
-  'behold', 'blight', 'double', 'triple', 'heal',
+  'behold', 'blight', 'double', 'triple', 'heal', 'recruit',   // (K8b: recruit, read/draw.js form 'recruit')
   // ability words: the ability is in the card data on its own
   'landfall', 'magecraft', 'raid', 'morbid', 'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion',
   'pack tactics', 'lieutenant', 'revolt', 'ferocious', 'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven',
@@ -761,6 +762,18 @@ function finishDef(def) {
       def.statics.push(rec);
     }
   });
+  // K8b: reconfigure <mana> (702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
+  // sorcery." and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a
+  // sorcery." Both made here from read/keyword.js rdKw.reconfigure; the data's own (often missing: The Reality Chip, Rabbit
+  // Battery) goes.
+  if (def.keywords.has('reconfigure')) {
+    const r = require('./read/keyword').kw(def, 'reconfigure');
+    if (r && r.cost) {
+      def.activated = def.activated.filter(x => !/^reconfigure\b/i.test(String(x.a.text || '').trim()));
+      def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost }, effects: [{ op: 'attach', text: 'Reconfigure', target: { who: 'you', object: { types: ['creature'], controller: 'you', other: true }, n_targets: 1 } }], text: 'Reconfigure ' + r.cost }, idx: 'reconfigure-kw' });
+      def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost }, effects: [{ op: 'attach', text: 'Reconfigure: unattach' }], text: 'Reconfigure ' + r.cost + ' (unattach)', onlyAttached: true }, idx: 'reconfigure-un' });
+    }
+  }
   // Equip {N} the card data names only as a keyword (Wand of Orcus): the equip ability (702.6a), "attach to target creature
   // you control; activate only as a sorcery", as the data spells it out on other Equipment.
   { const p = def.isEquipment && def.keywords.has('equip') ? String(def.keywords.get('equip') || '').trim() : '';
@@ -1014,6 +1027,11 @@ function keywordTriggers(def) {
   // Soulshift N (702.46a): "When this creature dies, you may return target Spirit card with mana value N or less from your
   // graveyard to your hand." One trigger per instance (702.46b); the return is read/reanimate.js's (a target, chosen as it goes
   // on the stack; none legal: not put on the stack, 603.3d).
+  // K8b: ingest (702.115a): "Whenever this creature deals combat damage to a player, that player exiles the top card of their
+  // library." The data files it as a deal_combat_damage trigger whose text is only the keyword ("Ingest"): its text becomes
+  // the rule's, so read/trigger_deal_combat_damage.js and read/exile.js read it ("that player" = the damaged player).
+  // One trigger per printed instance (rd.n), made from the rule's words when the data has none.
+  if (kw.has('ingest')) RK.ingestTriggers(def);
   if (kw.has('soulshift')) {
     dropKw(/^soulshift\b/i);
     const r = RK.kw(def, 'soulshift');

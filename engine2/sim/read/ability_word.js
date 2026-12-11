@@ -23,7 +23,9 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   // names 'seek' on these cards (not the Alchemy keyword action): read as the same lines. jump (207.2c): "Jump — During your
   // turn, ~ has flying." (a static grant read by grant_keyword); the data also names 'jump' on every jump-start card: the
   // printed "Jump-start" line, read by read/keyword.js.
-  'seek out', 'seek', 'jump'];
+  'seek out', 'seek', 'jump',
+  // K8
+  'infusion', 'vivid', 'repartee', 'celebration', 'opus', 'kinship', 'flurry', 'cohort', 'addendum', 'pack tactics', 'fateful hour', 'valiant', 'renew'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
@@ -31,7 +33,9 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
 // (trigger_attack). The line's trigger record must exist, be filed under that event and be read by that reader.
 // P53d rally "whenever this creature or another Ally you control enters" (trigger_etb); survival "at the beginning of your
 // second main phase, if this creature is tapped" (trigger_main_phase).
-const TRIG = { 'seek out': ['draw'], rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
+// K8: repartee / opus / flurry 'whenever you cast …' (trigger_cast_spell), valiant 'whenever this creature becomes the target …'
+// (trigger_becomes_target), pack tactics 'whenever this creature attacks, if …' (trigger_attack), kinship 'at the beginning of your upkeep' (trigger_upkeep)
+const TRIG = { 'seek out': ['draw'], repartee: ['cast_spell'], opus: ['cast_spell'], flurry: ['cast_spell'], valiant: ['becomes_target'], 'pack tactics': ['attack'], kinship: ['upkeep'], rally: ['etb'], survival: ['main_phase', 'turn_begins'], inspired: ['becomes_untapped'], eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -87,6 +91,14 @@ function lineUnread(def, word, line) {
     if (nameRe) t = t.replace(nameRe, 'this creature');
     if (!RB.isRead({ text: t })) return t;
   }
+  // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch
+  // must hold both steps, or the card does only part of it (scry after the plain draw, no second draw)
+  if (/\binstead\b[^.]*,? then\b/i.test(body)) {
+    const br = [];
+    const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'branch' && lc(e.text || '').includes(lc(body).slice(0, 30))) br.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+    for (const a of def.abilities || []) walk(a && a.effects);
+    if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
+  }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
   if (word === 'heroic') {
     const rec = (def.triggers || []).find(r => lc(r.a.text).replace(/^heroic — /, '') === lc(body) || lc(body).startsWith(lc(r.a.text).replace(/^heroic — /, '').slice(0, 40)));
@@ -135,6 +147,14 @@ function lineUnread(def, word, line) {
     const rd = RA.read(r.r.a, def);
     if (rd.unread) return 'channel: ' + String(rd.unread).slice(0, 80);
     if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) return 'channel: the cost cut is not read: ' + (rd.cut.each || rd.cut.cond);
+  }
+  // K8 renew (207.2c): "Renew — {cost}, Exile this card from your graveyard: …" is an activated ability that works from the
+  // graveyard (cards.js def.gyAbilities; read/activated.js; Game#graveyardActivatable)
+  if (word === 'renew') {
+    const r = recOf(def, line, ['gyAbilities']);
+    if (!r) return 'renew: no ability from the graveyard for: ' + body.slice(0, 80);
+    const rd = RA.read(r.r.a, def);
+    if (rd.unread) return 'renew: ' + String(rd.unread).slice(0, 80);
   }
   // P53d imprint (207.2c): the line is a trigger ("When this artifact enters, you may exile …") read by its event's reader, or an
   // activated ability ("Imprint — {T}: Exile target artifact card from a graveyard") read by read/activated.js. What the other

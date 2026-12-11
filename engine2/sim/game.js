@@ -145,7 +145,8 @@ function noMaxHandDef(d) {
  */
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
-const KW_COUNTED = new Set(['myriad', 'mentor']);   // K3: kwInstances counts their printed instances from read/keyword.js
+const KW_COUNTED = new Set(['myriad', 'mentor', 'rampage', 'annihilator', 'afterlife', 'hideaway', 'dethrone', 'training', 'enlist', 'for mirrodin!']);   // K3: kwInstances counts their printed instances from read/keyword.js (K8: rampage … for mirrodin!)
+const KW_NUM_READ = new Set(['rampage', 'annihilator', 'afterlife', 'hideaway']);   // K8: kwParams takes their printed number from read/keyword.js rd.param
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess']);
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
@@ -559,6 +560,7 @@ class Game {
       // Meld: moot without the other half in the deck (Mishra, Claimed by Gix without Phyrexian Dragon Engine).
       if (k === 'meld') { const pm = /a creature named ([^,.]+?) (?:are|is) attacking|and (?:a creature named )?([^,.]+?), and you both own and control them/i.exec(d.text || ''); const partner = pm && (pm[1] || pm[2]); if (partner && !['library', 'hand', 'graveyard', 'exile', 'command'].some(z => (this.you[z] || []).some(o => o.def.name === partner)) && !this.bf.some(o => o.def.name === partner)) continue; }
       if ((d.abilities || []).some(ab => String(ab.text || '').toLowerCase().startsWith(k + ' —'))) continue;   // an ability word: the ability itself is in the data
+      if (require('./read/ability_word').WORDS.includes(k) && !require('./read/ability_word').unreadLines(d, k)) continue;   // K8: an ability word whose every line is read (read/ability_word.js), wherever the data put it (a spell's branch: Foolish Fate)
       if (new RegExp('(?:^|\\n)\\s*•\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' —', 'i').test(d.text || '')) continue;   // a mode's name ("• Pray for Protection — …"): the mode is in the data
       this.skip(name, 'keyword: ' + k);
     }
@@ -617,7 +619,8 @@ class Game {
     // sentence by sentence yet stays blocking (block-events.js VERIFIED).
     // P28: a read "blocks" / "becomes blocked" trigger is the part trigger:block / trigger:becomes_blocked, verified by its table
     // (scripts/sim-part-trigger_attack-test.js); only the three keywords still wait for a scenario here.
-    if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
+    // (K8: a printed rampage read by read/keyword.js is the part keyword:rampage, verified by its table: no name gate for it)
+    if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k) && !(k === 'rampage' && RKW.kw(d, 'rampage')))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
       for (const e of rec.a.effects || []) {
@@ -1288,6 +1291,14 @@ class Game {
       if (X > 0) { entAdd('+1/+1', X); this.note(`    ravenous: ${obj.def.name} enters with ${X} +1/+1 counter${X === 1 ? '' : 's'}`); }
       if (X >= 5) this.queue.push({ src: obj, rec: RAVENOUS_REC, evt: { obj, controller: 'you', event: 'etb' } });
     }
+    // K8: hideaway N (702.75a) "When this permanent enters, look at the top N cards …, exile one of them face down, then put the
+    // rest on the bottom …": the data writes it as an enters trigger on some cards (that one plays, effects.js); on a card whose
+    // data has none (Shelldock Isle, Fight Rigging, Evercoat Ursine …) the keyword's own trigger, one per printed instance.
+    if (obj.def.keywords.has('hideaway') && !obj.neutered && !(obj.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*hideaway\b/i.test(r.a.text || '')) && !(obj.def.replacements || []).some(r => r.a && /^\s*hideaway\b/i.test(r.a.text || '') && (r.a.effects || []).some(e => e && e.op === 'exile'))) {   // (K8b: or as a replacement as it enters, Windbrisk Heights: that one plays; never both)
+      const r = RKW.kw(obj.def, 'hideaway');
+      if (!r || !(r.param > 0)) this.skip(obj.def.name, 'hideaway not read');
+      else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: HIDEAWAY_REC, evt: { obj, n: r.param, controller: 'you', event: 'etb' } });
+    }
     // Riot (702.136a): for each instance, its controller chooses: an additional +1/+1 counter as it enters, or it gains
     // haste (pilot.chooseRiot; the person is asked). A granted riot (Rhythm of the Wild, Spider-Punk) counts as it enters.
     if (this.isCreature(obj) && this.hasKw(obj, 'riot')) for (let i = this.kwInstances(obj, 'riot'); i > 0; i--) {
@@ -1345,7 +1356,8 @@ class Game {
       if (!r) this.skip(d.name, 'living weapon not read: ' + ((d.rdKw && d.rdKw['living weapon'] && d.rdKw['living weapon'].unread) || ''));
       else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: LIVING_WEAPON_REC, evt: { obj, controller: 'you', event: 'etb' } });
     }
-    if (!opts.noCarrier && d.keywords.has('for mirrodin!')) {
+    // (K8: a card whose data writes For Mirrodin! as its own enters trigger, create_token + attach, plays that one: not a second Rebel here)
+    if (!opts.noCarrier && d.keywords.has('for mirrodin!') && !(d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*for mirrodin!/i.test(r.a.text || ''))) {
       const germ = false;
       const t = this.createToken(tokenDef(germ ? { name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] } : { name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), { tapped: false });
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
@@ -2528,6 +2540,15 @@ class Game {
       const o = evt.obj, ok = (evt.objMoves != null ? evt.objMoves : o.moves) === o.blitzMoves + 1; o.blitzMoves = null;
       if (ok) this.queueDelayed(o, `${o.def.name} (blitz) — when this creature dies, draw a card`, { run: () => { this.note(`    ${o.def.name} (blitz): draw a card`); this.draw(1); } });
     }
+    // K8: afterlife N (702.135a) "When this creature dies, create N 1/1 white and black Spirit creature tokens with flying": the
+    // data writes it as a dies trigger on most cards (that one plays); on a card whose data has no such trigger (Syndicate
+    // Messenger, Tithe Taker, Seraph of the Scales) the keyword's own trigger, N from read/keyword.js (an unread wording: none).
+    if (event === 'dies' && evt.obj && !evt.fwd && evt.obj.def.keywords.has('afterlife') && !evt.obj.neutered && !(evt.obj.def.triggers || []).some(r => /^\s*afterlife\b/i.test((r.a && r.a.text) || ''))) {
+      const r = RKW.kw(evt.obj.def, 'afterlife'), mv = evt.objMoves != null ? evt.objMoves : evt.obj.moves;
+      if (evt.obj.afterlifeAt === mv) { /* the same death emitted again: one trigger */ }
+      else if (!r) this.skip(evt.obj.def.name, 'afterlife not read');
+      else { evt.obj.afterlifeAt = mv; for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: evt.obj, rec: AFTERLIFE_REC, evt: { obj: evt.obj, n: r.param, controller: 'you', event: 'dies' } }); }
+    }
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
       for (const d of w) if (d.turn === now) d.fn(evt.obj);
@@ -3701,7 +3722,8 @@ class Game {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
-    if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
+    if (o.def.keywords.has(k) && !o.neutered && KW_NUM_READ.has(k)) { const r = RKW.kw(o.def, k); for (let i = 0; i < (r ? r.n || 1 : 0); i++) out.push(r.param); }   // K8: read/keyword.js (an unread wording: none, kwInstances recorded the gap)
+    else if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
     // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
     for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : v && v.x ? this.kwX(o, v.x) : null);
     while (out.length < n) out.push(null);
@@ -4843,7 +4865,7 @@ class Game {
     if (mode === 'harmonize' && !(d.harmonize && obj.zone === 'graveyard' && this.you.graveyard.includes(obj))) return null;
     if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
-    if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
+    if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
@@ -4966,6 +4988,9 @@ class Game {
       if (spareNow() >= optMv(sp) && this.optPartsOk(mergeParts(trial.map(x => x.def.splice.cost)), obj) && this.pilot.wantsOptional(this, obj, 'splice', sp, 1, o)) { addCost(cost, sp.mana); splice.push(o); }
     }
     // Casualty N (702.153): the creature to sacrifice (pilot.chooseCasualty; the person: castIntent).
+    // Conspire (702.78a, K8b): two untapped creatures of ours sharing a color with the spell, tapped as it is cast (pilot.chooseConspire)
+    let conspire = null;
+    if (RKW.kw(d, 'conspire') && this.pilot.chooseConspire) { const cands = this.conspireCands(obj, d); if (cands.length >= 2) { const pk = this.pilot.chooseConspire(this, obj, cands); if (pk && pk.length === 2 && pk[0] !== pk[1] && pk.every(c => cands.includes(c))) { conspire = pk; this._reserve = new Set([...(this._reserve || []), ...pk]); } } }
     let casualty = null;
     if (d.casualty && this.pilot.chooseCasualty) { const cands = this.casualtyCands(obj); if (cands.length) { const c = this.pilot.chooseCasualty(this, obj, cands); if (c && cands.includes(c)) casualty = c; } }
     // Strive: "costs {1}{G} more to cast for each target beyond the first" — as many targets as are worth it and the mana pays.
@@ -5111,7 +5136,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -5146,6 +5171,12 @@ class Game {
     const arcane = d.subLc.includes('arcane');
     return this.you.hand.filter(o => o !== obj && o.def.splice && (o.def.splice.onto === 'arcane' ? arcane : true) && this.optPartsOk(o.def.splice.cost, obj)
       && this.targetsAvailable(o.def.statics.flatMap(r => r.a.effects || []), obj));
+  }
+  /** K8b: untapped creatures this player could tap for `obj`'s conspire (702.78a: sharing a color with the spell). */
+  conspireCands(obj, def) {
+    const cols = ((def || obj.def).colors || []).filter(c => /^[WUBRG]$/.test(c));
+    if (obj.isCopy || !cols.length) return [];
+    return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o) && (this.chars(o).colors || o.def.colors || []).some(c => cols.includes(c)));
   }
   /** Creatures this player could sacrifice for `obj`'s casualty (702.153a: power N or greater; Casualty X: any, X its power). */
   casualtyCands(obj, def) {
@@ -5402,6 +5433,12 @@ class Game {
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
     obj.casualtyPaid = false; obj.casualtyX = 0;
+    // Conspire (702.78a, K8b): the two creatures are tapped as the cost is paid
+    obj.conspired = 0;
+    if (info.conspire && RKW.kw(d, 'conspire')) {
+      const tp = info.conspire.filter(o => o.zone === 'battlefield' && !o.tapped && this.isCreature(o));
+      if (tp.length === 2) { for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); obj.conspired = RKW.kw(d, 'conspire').n || 1; this.note(`    conspire: taps ${tp.map(o => o.def.name).join(' and ')}`); }
+    }
     if (info.casualty && d.casualty) {
       const c = info.casualty, pw = c.zone === 'battlefield' && (c.home || this) === this && this.isCreature(c) ? this.chars(c).power : -1;
       if (pw >= (d.casualty.n === 'X' ? 0 : d.casualty.n)) {
@@ -5559,6 +5596,8 @@ class Game {
       { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
+      // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
+      if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
@@ -5973,6 +6012,7 @@ class Game {
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (this.table && this.table.cantActivateWhy(this, obj, a)) return null;                          // Linvala, Karn, Cursed Totem, Grand Abolisher
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    if (a.onlyAttached && !(obj.attachedTo && obj.attachedTo.zone === 'battlefield')) return null;   // K8b reconfigure's unattach (702.151a): only while attached
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
@@ -8094,6 +8134,19 @@ const ENLIST_REC = { a: { kind: 'triggered', trigger: { event: 'attack', control
     const x = c.zone === 'battlefield' ? (c.home || g).chars(c).power : (c.lastPower || 0);
     g.addMod(o, { p: x, t: 0, until: 'eot' });
     g.note(`    enlist: ${o.def.name} gets +${x}/+0`);
+  } };
+const AFTERLIFE_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Afterlife' }, idx: 'afterlife', keyword: true,
+  run: (g, ctx) => {
+    const n = ctx.evt.n || 0;
+    for (let i = 0; i < n && !g.over; i++) g.createToken(tokenDef({ name: 'Spirit', types: 'Creature — Spirit', pt: '1/1', colors: ['W', 'B'], abilities_text: 'Flying' }), {});
+    g.note(`    afterlife ${n}: ${n} Spirit token${n === 1 ? '' : 's'} with flying`);
+  } };
+const HIDEAWAY_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Hideaway' }, idx: 'hideaway', keyword: true,
+  run: (g, ctx) => {
+    const src = ctx.src, top = g.you.library.slice(0, ctx.evt.n || 0);
+    const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
+    if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; src.hidden = pick; (src.hiddenAll = src.hiddenAll || []).push(pick); g.note(`    hideaway ${ctx.evt.n}: a card is exiled face down under ${src.def.name}`); }
+    for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });
   } };
 // Training (702.149a): "… put a +1/+1 counter on this creature."
 const TRAINING_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Training' }, idx: 'training', keyword: true,

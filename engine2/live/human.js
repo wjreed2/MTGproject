@@ -451,6 +451,9 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${what}?`, cands, min: 1, max: 1, dflt: d && cands.includes(d) ? [d] : [cands[0]], source: aura })[0] || null;
     },
     // ── splice / cipher costs and choices (K3) ──────────────────────────────
+    /** K8b conspire (702.78a): the person is asked as the spell is cast (driver castIntent, what 'conspire', like casualty), not
+     * while Game#castable lists what they can cast: nothing here. */
+    chooseConspire() { return null; },
     /** Cipher (702.99a): "you may exile this spell card encoded on a creature you control" — which one, or none. */
     chooseCipherHost(g, card, cands) {
       if (!cands.length) return null;

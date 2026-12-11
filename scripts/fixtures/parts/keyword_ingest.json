@@ -1,0 +1,10 @@
+{"part": "keyword:ingest (702.115)", "ops": [], "cards": "fixtures/parts/keyword-k8-cards.json", "note": "read/keyword.js DONE ingest (plain): 'Whenever this creature deals combat damage to a player, that player exiles the top card of their library.' The data's own deal_combat_damage trigger runs it (read/exile.js: that player = the damaged player).",
+"rows":[
+{"card": "Benthic Infiltrator", "variation": "unblocked: the defending player exiles their top card", "steps": [{"put": "me:Benthic Infiltrator"}, {"run": "combat:me"}, {"expect": {"op exiled 1": "exiled:op:1", "me none": "exiled:me:0", "op 39": "life:op:39"}}]},
+{"card": "Mist Intruder", "variation": "unblocked flyer", "steps": [{"put": "me:Mist Intruder"}, {"run": "combat:me"}, {"expect": {"op exiled 1": "exiled:op:1", "me none": "exiled:me:0"}}]},
+{"card": "Fathom Feeder", "variation": "unblocked", "steps": [{"put": "me:Fathom Feeder"}, {"run": "combat:me"}, {"expect": {"op exiled 1": "exiled:op:1"}}]},
+{"card": "Fathom Feeder", "variation": "blocked: no damage to a player, nothing exiled", "steps": [{"put": "me:Fathom Feeder"}, {"put": "op:Hill Giant"}, {"run": "combat:me:op:Hill Giant"}, {"expect": {"op none": "exiled:op:0"}}]},
+{"card": "Ruination Guide", "variation": "unblocked", "steps": [{"put": "me:Ruination Guide"}, {"run": "combat:me"}, {"expect": {"op exiled 1": "exiled:op:1"}}]},
+{"card": "Benthic Infiltrator", "variation": "who: three seats, the PERSON attacks seat 2: only seat 2 exiles", "seats": 3, "human": "me", "steps": [{"put": "me:Benthic Infiltrator"}, {"run": "combat:me"}, {"expect": {"op exiled 1": "exiled:op:1", "op2 none": "exiled:op2:0", "me none": "exiled:me:0"}}]},
+{"card": "Mist Intruder", "variation": "who: three seats, seat 3 attacks: only the defender exiles", "seats": 3, "steps": [{"put": "op2:Mist Intruder"}, {"run": "combat:op2"}, {"expect": {"me exiled 1": "exiled:me:1", "op none": "exiled:op:0", "op2 none": "exiled:op2:0"}}]}
+]}

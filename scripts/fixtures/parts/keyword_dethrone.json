@@ -1,0 +1,9 @@
+{"part": "keyword:dethrone (702.105)", "ops": [], "cards": "fixtures/parts/keyword-k8-cards.json", "note": "read/keyword.js DONE dethrone: 'Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.'",
+"rows":[
+{"card": "Enraged Revolutionary", "variation": "tied for most life: a counter", "steps": [{"put": "me:Enraged Revolutionary"}, {"run": "combat:me"}, {"counters": {"me:Enraged Revolutionary": {"+1/+1": 1}}}]},
+{"card": "Enraged Revolutionary", "variation": "the defender has less life: none", "steps": [{"put": "me:Enraged Revolutionary"}, {"run": "setlife:op:10"}, {"run": "combat:me"}, {"counters": {"me:Enraged Revolutionary": {"+1/+1": 0}}}]},
+{"card": "Grenzo's Cutthroat", "variation": "the defender has the most: a counter", "steps": [{"put": "me:Grenzo's Cutthroat"}, {"run": "setlife:me:10"}, {"run": "combat:me"}, {"counters": {"me:Grenzo's Cutthroat": {"+1/+1": 1}}}]},
+{"card": "Marchesa's Infiltrator", "variation": "a counter", "steps": [{"put": "me:Marchesa's Infiltrator"}, {"run": "combat:me"}, {"counters": {"me:Marchesa's Infiltrator": {"+1/+1": 1}}}]},
+{"card": "Treasonous Ogre", "variation": "who: three seats, PERSON attacks seat 2 (lower than seat 3): none", "seats": 3, "human": "me", "steps": [{"put": "me:Treasonous Ogre"}, {"run": "setlife:op:15"}, {"run": "combat:me"}, {"counters": {"me:Treasonous Ogre": {"+1/+1": 0}}}]},
+{"card": "Treasonous Ogre", "variation": "who: three seats, PERSON attacks seat 2 (tied for most; seat 3 lower): a counter", "seats": 3, "human": "me", "steps": [{"put": "me:Treasonous Ogre"}, {"run": "setlife:op2:15"}, {"run": "combat:me"}, {"counters": {"me:Treasonous Ogre": {"+1/+1": 1}}}]}
+]}
