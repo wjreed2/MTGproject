@@ -649,7 +649,7 @@ function announce(g, list, ctx) {
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
         { const dk = e.op === 'draw' && e.rd ? (e.rd.diff && e.rd.diff.tgt ? e.rd.diff : e.rd.chooserPick || null) : null;
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
-        const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
+        const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
@@ -4190,6 +4190,19 @@ const OPS = {
         g.dirty();
         return true;
       }
+      // 'It gains "If this creature would leave the battlefield [die], exile it instead …"' (614.1a): Game#move reads
+      // obj.exileInstead while the grant lasts, the object stays (entry) and it has not lost its abilities since (ts)
+      case 'leave_exile': {
+        const hosts = rd.hostIs === 'self' ? (ctx.announcing ? [] : [ctx.src].filter(o => o && o.zone === 'battlefield')) : grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const until = grantUntil(g, rd);
+        for (const o of hosts) {
+          o.exileInstead = { die: !!rd.die, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) };
+          g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "if it would ${rd.die ? 'die' : 'leave the battlefield'}, exile it instead"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
+        return true;
+      }
       case 'mana_group': {
         const hosts = eachHost(g, e, ctx);
         if (ctx.announcing) return false;
@@ -4219,6 +4232,15 @@ const OPS = {
       }
       // An emblem the kernel reads (Game#spellCost, Game#_resolveSpell): Tamiyo's free casting, Ral's storm.
       case 'emblem': {
+        // "Target player gets an emblem with …" (Will Kenrith, Rowan Kenrith): the player chosen on the stack (yourself or another)
+        if (e.target && e.target.who === 'target_player') {
+          const p = ctx.tpNow || chosenPlayer(g, e, ctx);
+          if (ctx.announcing) return false;
+          const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+          if (!h) return false;
+          h.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, null);
+          return true;
+        }
         if (ctx.announcing) return false;
         // another player's emblem (Ob Nixilis Reignited: "Target opponent gets an emblem with …")
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
@@ -5905,7 +5927,9 @@ function leadSubs(e) {
 }
 function perOppSubs(g, e) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
-  return g.livingOpps().map(p => {
+  // rd.players 'all' ("for each player, destroy up to one target creature that player controls": Demonic Junker): you too, first
+  const seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
+  return seats.map(p => {
     if (!memo.has(p.game)) memo.set(p.game, (e.sub || []).map(x => {
       const pg = p.game, f0 = x.target.object, f1 = Object.assign({}, f0, { pred: (gg, o, s) => (o.home || gg) === pg && (!f0.pred || f0.pred(gg, o, s)) });
       // a sub the data gave no words of its own has the repeat's sentence after "for each opponent," (rd.subText), read by its own reader
@@ -8347,14 +8371,15 @@ function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
   const info = { src, damage: true, noPrevent: !!rd.noPrevent };
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
-  if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return g.damageYou(n, src, info); }
-  if (p.opp) { if (p.opp.dead) return 0; return g.damageOpp(p.opp, n, info); }
+  const dealt = (who, d) => { if (d > 0 && ctx) (ctx.dealtTo = ctx.dealtTo || []).push(who); return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
+  if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return dealt(g, g.damageYou(n, src, info)); }
+  if (p.opp) { if (p.opp.dead) return 0; return dealt(p.opp, g.damageOpp(p.opp, n, info)); }
   const o = p.obj, h = o && (o.home || g);
   if (!o || !h || !damageable(g, o)) return 0;
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
-  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
-  return g.damagePermanent(o, k, src, info);
+  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return dealt(o, g.damageCreature(o, k, src, info)); }
+  return dealt(o, g.damagePermanent(o, k, src, info));
 }
 
 function dealDamage(g, e, ctx) {
@@ -8457,7 +8482,7 @@ function dealDamage(g, e, ctx) {
   const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
-  ctx.damaged = [];
+  ctx.damaged = []; ctx.dealtTo = [];
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
@@ -9274,8 +9299,11 @@ function runList(g, list, ctx) {
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();
-      const controllers = ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
-      const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: 1 } });
+      const rdr = rfeOf(e, ctx);
+      // rd.died (Mogg Infestation, "that died this way"): only those that went to a graveyard (700.4), not regenerated / exiled
+      const gone = rdr.died ? (ctx.removedAll || []).filter(o => o.zone === 'graveyard' || (o.zone === 'gone' && o.ownerCard && o.ownerCard.card && o.ownerCard.card.zone === 'graveyard')) : null;
+      const controllers = gone ? gone.map(o => o.home || g) : ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
+      const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: rdr.n || 1 } });
       const tokenCtx = { src: ctx.src, phantom: false, quiet: true };
       const frame = COV.COV.on ? COV.enter(g, e.sub[0], tokenCtx) : null;
       try {

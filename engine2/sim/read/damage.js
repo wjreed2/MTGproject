@@ -160,7 +160,7 @@ function walkAbility(effs, text, a, def, where) {
  while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); e._cl = cl[k++]; } }
   // "If that creature would die this turn, exile it instead" right after it (Lava Coil): the damage marks what it hits; the
   // exile clause does nothing on its own (rdBy)
-  const DIE_EXILE = /^if (?:that|the) creature would die this turn,?(?: exile it instead\.?)?$/;
+  const DIE_EXILE = /^if (?:that|the) creature would die this turn,?(?: exile it instead\.?)?$|^if a creature dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // P33f: Anger of the Gods, Pillar of Flame
   const holders = [];
   const top = Array.isArray(effs) ? effs : effs ? [effs] : [];
   (function walk(xs) { xs = Array.isArray(xs) ? xs : xs ? [xs] : []; for (let i = 0; i < xs.length; i++) { const x = xs[i]; if (!x || typeof x !== 'object') continue; holders.push([x, xs, i]); walk(x.sub); walk(x.then); walk(x.else); if (x.modes && x.modes.options) for (const op of x.modes.options) walk(op); } })(top);
@@ -191,6 +191,7 @@ function walkAbility(effs, text, a, def, where) {
     }
     const nx = h && h[1][h[2] + 1];
     if (rd && rd.form === 'deal' && nx && nx.op === 'exile' && nx.condition && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }
+    else if (rd && rd.form === 'deal' && nx && nx.op === 'branch' && nx.condition && Array.isArray(nx.sub) && nx.sub.length === 1 && nx.sub[0] && nx.sub[0].op === 'exile' && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }   // the same as a branch holding the exile (Pillar of Flame)
     // "Any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature." (Vexing Devil): the branch
     // holding it has the volunteer words as its condition (the handler asks each player: rdCond); what follows "if a player
     // does" is conditional on someone taking it (ctx.prevDid)

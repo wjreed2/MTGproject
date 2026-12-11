@@ -969,11 +969,287 @@
    "unreadOk": true
   },
   {
-   "card": "Mogg Infestation",
+   "card": "Declaration in Stone",
    "variation": "tail: unread (the handler records a gap and does nothing)",
-   "text": "For each creature that died this way, its controller creates two 1/1 red Goblin creature tokens.",
+   "text": "That player investigates for each nontoken creature exiled this way.",
    "steps": [],
    "unreadOk": true
+  },
+  {
+   "card": "Mogg Infestation",
+   "variation": "removed, that player: for each creature that died this way, that player creates N tokens (3 seats, WHO)",
+   "text": "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Mogg Infestation",
+     "aim": "player:op2"
+    },
+    {
+     "where": {
+      "op2:Hill Giant": "graveyard",
+      "op2:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op2:Goblin Token": 4,
+      "op:Goblin Token": 0,
+      "me:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mogg Infestation",
+   "variation": "removed, that player: an indestructible creature did not die (no tokens for it)",
+   "text": "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Mogg Infestation",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Darksteel Myr": "battlefield",
+      "op:Hill Giant": "graveyard",
+      "op2:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:Goblin Token": 2,
+      "op2:Goblin Token": 0,
+      "me:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mogg Infestation",
+   "variation": "removed, that player: exiled instead of dying (Rest in Peace) is not 'died'",
+   "text": "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
+   "seats": 2,
+   "steps": [
+    {
+     "put": "me:Rest in Peace"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Mogg Infestation",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:Goblin Token": 0,
+      "me:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Desecrate Reality",
+   "variation": "per_opp: with an even mana value (the sub's qualifier; three seats)",
+   "text": "For each opponent, exile up to one target permanent that player controls with an even mana value.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "cast": "me:Desecrate Reality",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op2:Craw Wurm": "exile",
+      "op2:Llanowar Elves": "battlefield",
+      "me:Goblin Piker": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Desecrate Reality",
+   "variation": "per_opp: an odd mana value is not a legal target (Serra Angel, MV 5)",
+   "text": "For each opponent, exile up to one target permanent that player controls with an even mana value.",
+   "seats": 2,
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Desecrate Reality"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Haytham Kenway",
+   "variation": "per_opp: until <its name> leaves the battlefield (three seats)",
+   "text": "When Haytham Kenway enters, for each opponent, exile up to one target creature that player controls until Haytham Kenway leaves the battlefield.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "put": "op2:Goblin Piker"
+    },
+    {
+     "put": "me:Haytham Kenway"
+    },
+    {
+     "fire": "me:Haytham Kenway",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op2:Craw Wurm": "exile",
+      "op2:Goblin Piker": "battlefield"
+     }
+    },
+    {
+     "leave": "me:Haytham Kenway"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op2:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Riptide Gearhulk",
+   "variation": "per_opp: into its owner's library third from the top (three seats)",
+   "text": "When this creature enters, for each opponent, put up to one target nonland permanent that player controls into its owner's library third from the top.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "put": "me:Riptide Gearhulk"
+    },
+    {
+     "fire": "me:Riptide Gearhulk",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Sol Ring"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op2:Sol Ring": "library",
+      "op2:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Demonic Junker",
+   "variation": "per_opp, every player: for each player, up to one target creature that player controls (you too; three seats)",
+   "text": "When this Vehicle enters, for each player, destroy up to one target creature that player controls. If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "put": "op2:Goblin Piker"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Demonic Junker"
+    },
+    {
+     "fire": "me:Demonic Junker",
+     "aims": [
+      "me:Llanowar Elves",
+      "op:Hill Giant",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "graveyard",
+      "op2:Craw Wurm": "graveyard",
+      "op2:Goblin Piker": "battlefield"
+     }
+    }
+   ]
   }
  ]
 }

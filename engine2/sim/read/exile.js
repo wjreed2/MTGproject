@@ -113,7 +113,10 @@ function classify(e, rd, w, at, def, a) {
   rd.may = /^(?:then )?you may (?:\w+ )?exile\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.faceDown = /\bface[- ]down\b/.test(w);
-  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)\b[a-z' ,]*? leaves the battlefield\b/.test(w) || /^until (?:this|~|it)\b[a-z ]*? leaves the battlefield$/.test(cond) ? 'leaves' : null;
+  // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
+  const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
+  const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
+  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)\b[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)\b[a-z ]*? leaves the battlefield$/.test(cond) ? 'leaves' : null;
   if (/^until (?:this|~|it)\b[a-z ]*? leaves the battlefield$/.test(cond)) rd.condRead = true;     // the data filed the duration as a condition
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;

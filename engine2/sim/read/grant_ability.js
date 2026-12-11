@@ -156,9 +156,9 @@ function structured(a, e, f, def) {
     if (/\{q\}/i.test(gr.cost_mana || '')) return null;
     const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase() || null;
     if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
-      // (a "Pay N life" cost: Game#sources keeps one option per permanent, the cheapest, so beside a free {T}: Add {C}
-      // the paid one is never used: Forgotten Monument, Lithoform Blight stay unread; TAILS)
-      if (other && !sac) return null;
+      // a "Pay N life" cost (Forgotten Monument, Lithoform Blight): the option keeps its life (Game#sources alts, P9c)
+      const lifeM = /^pay (\d+) life$/.exec(other);
+      if (other && !sac && !lifeM) return null;
       const am = sub.find(x => x.op === 'add_mana');
       if (!am || mana) return null;
       // restricted mana (Nexos: "Spend this mana only on costs that contain {X}"): granted with the restriction read
@@ -173,7 +173,7 @@ function structured(a, e, f, def) {
       if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
       const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
       // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only } : null;
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only, life: lifeM ? +lifeM[1] : 0 } : null;
     }
     // The cost and the timing are the activated reader's (read/activated.js), on the quoted words: what it cannot read,
     // or an ability the engine runs through a keyword path of its own, is not granted.
@@ -391,24 +391,31 @@ function formOf(a, e, def) {
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
-  { const src = [text, at].find(t => /\b(?:you get|target opponent gets|each opponent gets) an emblem with "/i.test(t || '')) || '';
-    const em = /\b(?:you get|target opponent gets|each opponent gets) an emblem with "([^"]+)"/i.exec(src);
+  { const src = [text, at].find(t => /\b(?:you get|target (?:opponent|player) gets|each opponent gets) an emblem with "/i.test(t || '')) || '';
+    const em = /\b(?:you get|target (?:opponent|player) gets|each opponent gets) an emblem with "([^"]+)"/i.exec(src);
     // an emblem with two abilities ('… "At the beginning of your draw step, draw two additional cards" and "At the beginning
     // of your end step, discard your hand."': Sarkhan, the Dragonspeaker): this effect's own quotation
     if (em && text.trim() && !/\bemblem\b/i.test(text)) { const want = lc(text).trim().replace(/\.$/, ''), q = (src.slice(em.index).match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)).find(x => lc(x).includes(want)); if (q) em[1] = q; }
     // (Ob Nixilis Reignited, Garruk, Apex Predator: "Target opponent gets an emblem with …": that player's emblem; only a
     // triggered one is read for another player)
-    const toOpp = /\b(target|each) opponent gets an emblem\b/i.test(src);
+    // ("Target player gets an emblem with …", Will Kenrith: the player chosen as it goes on the stack, Game#addEmblem on theirs)
+    const toOpp = /\b(?:(?:target|each) opponent|target player) gets an emblem\b/i.test(src);
     if (em && toOpp && !(gr && gr.kind === 'triggered' && gr.event && sub.length)) return null;
     if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
       if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
       if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
         return { form: 'emblem', text: em[1], how: 'static' };
+      // the group on the grant, not on each effect ('You get an emblem with "Lands you control have indestructible."', Nissa,
+      // Who Shakes the World): the same pumps and keywords, aimed at the grant's group
+      { const go = e.target && e.target.object;
+        if (gr && gr.kind === 'static' && sub.length && go && go.all && !go.text && go.controller === 'you' && !e.condition && sub.every(x => !x.target && !x.condition && ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param))))
+          return { form: 'emblem', text: em[1], how: 'static', statics: sub.map(x => Object.assign({}, x, { target: { who: 'you', object: Object.assign({}, go) } })) }; }
       // the data gave the emblem no effects: "Creatures you control get +3/+3 and have trample." (Garruk, Cursed Huntsman)
       // read from its words into the same pump and keyword effects
       if (!sub.length) { const st = groupStatic(em[1]); if (st) return { form: 'emblem', text: em[1], how: 'static', statics: st }; }
       // a triggered ability: the emblem is a trigger source (Game#addEmblem); its head and effects are their own readers'
-      if (gr && gr.kind === 'triggered' && gr.event && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
+      // (not "Whenever you activate an ability …, copy it" (Rowan Kenrith): an emblem's copy of an ability is not heard; unread)
+      if (gr && gr.kind === 'triggered' && gr.event && gr.event !== 'activates_ability' && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
       // a standing grant to a group of your permanents ("Islands you control have '{T}: Draw a card.'": Mu Yanling, Koth, Arlinn)
       if (!toOpp) { let st2 = null; try { st2 = staticOf(a, e, def); } catch (_) { st2 = null; } if (st2 && /^grant_(activated|mana|trigger)$/.test(st2.kind) && !st2.attached) return { form: 'emblem', text: em[1], how: 'grant' }; }
       return null;
@@ -425,6 +432,18 @@ function formOf(a, e, def) {
   const until = untilOf(e);
   { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(text.trim());
     if (m && gr && gr.kind === 'triggered' && gr.event === 'deal_combat_damage' && sub.length && until === 'eot') return { form: 'player_trigger', maxPower: m[1] != null ? +m[1] : null, until }; }
+  // A granted replacement 'It gains "If this creature would leave the battlefield, exile it instead of putting it anywhere
+  // else."' (Geth, Realmbreaker, Can't Stay Away "would die", Elemental Expressionist until end of turn; 614.1a): the
+  // permanent the effect before it returned (the data names it "the returned creature"), a target, or this permanent.
+  // Game#move applies it (obj.exileInstead) for as long as the grant lasts and the object stays (400.7).
+  if (gr && gr.kind === 'replacement' && sub.length === 1 && sub[0].op === 'exile') {
+    const lm = /^if this (?:creature|permanent|land|artifact|enchantment) would (leave the battlefield|die), exile it instead(?: of putting it anywhere else)?\.?$/.exec(lc(quoted(text)).trim());
+    const ot0 = lc(obj && obj.text).trim();
+    const host = !obj ? null : obj.or_self && !(e.target && e.target.n_targets) ? 'self'
+      : /^(?:it|that (?:creature|card|permanent|land)|the returned (?:creature|card|permanent|land)(?: card)?|the (?:land|creature|permanent|card) put onto the battlefield(?: this way)?)$/.test(ot0) ? 'that'
+      : (e.target && e.target.n_targets) || /\btarget\b/.test(ot0) ? 'target' : null;
+    if (lm && host) return { form: 'leave_exile', die: lm[1] === 'die', until: untilOf(e), hostIs: host, targeted: host === 'target' };
+  }
   // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
   const ot = String((obj && obj.text) || '').trim();
   const outside = at.split('"')[0];
