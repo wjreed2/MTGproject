@@ -724,7 +724,14 @@ function finishDef(def) {
     else if (a.kind === 'triggered' || (a.kind === 'ward_like' && a.trigger)) { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') def.activated.push(rec);
     else if (a.kind === 'replacement') def.replacements.push(rec);
-    else def.statics.push(rec);
+    else {
+      // P53d: a static "As long as <condition>, <effects>" the data holds as one branch (Angelic Field Marshal, Skyhunter Strike
+      // Force): each effect under the condition, as the data holds Thunderfoot Baloth's (the static path reads e.condition)
+      const b = (a.effects || []).length === 1 ? a.effects[0] : null;
+      if (b && b.op === 'branch' && b.condition && /^as long as\b/i.test(String(b.condition.text || '')) && Array.isArray(b.sub) && b.sub.length && !b.else && !b.then && !b.sub.some(x => !x || x.condition || x.op === 'branch'))
+        rec.a = Object.assign({}, a, { effects: b.sub.map(x => Object.assign({}, x, { condition: b.condition })) });
+      def.statics.push(rec);
+    }
   });
   // Equip {N} the card data names only as a keyword (Wand of Orcus): the equip ability (702.6a), "attach to target creature
   // you control; activate only as a sorcery", as the data spells it out on other Equipment.

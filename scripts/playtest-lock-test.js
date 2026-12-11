@@ -30,6 +30,21 @@ console.log('card lock');
     check('D1: a read activation condition is no gap', ug(act('{1}: Draw a card. Activate only if you have no cards in hand.')) === '');
     check('D1: an effect condition nothing reads is words:condition', ug(act('{1}: Draw a card.', { text: 'When target creature other than this creature dies this turn' })) === 'words:condition condition: When target creature other than this creature dies this turn');
     check('D1: a read effect condition is no gap', ug(act('{1}: Draw a card.', { text: 'If you control an artifact' })) === '' && !L.partsOf(act('{1}: Draw a card.', { text: 'If you control an artifact' })).has('words:condition')); }
+  // D2: words with no handler (engine2/sim/read/words_only.js): each shape gives its part words:<part>; the shapes the engine plays do not
+  { const WO = require('../engine2/sim/read/words_only');
+    const goose = sac => ({ name: 'G', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'mana', text: '{T}, Sacrifice a ' + (sac.sub || sac.types)[0] + ': Add one mana of any color.', cost: { tap: true, sacrifice: sac }, effects: [{ op: 'add_mana', mana: 'any', n: { kind: 'fixed', value: 1 }, text: 'Add one mana of any color.' }] }] });
+    check('D2(c): a mana ability that sacrifices a Food is words:add_mana', L.partsOf(goose({ sub: ['Food'], controller: 'you' })).has('words:add_mana') && WO.cardGaps(goose({ sub: ['Food'] })).length === 1);
+    check('D2(c): …an artifact too', WO.cardGaps(goose({ types: ['artifact'] })).length === 1);
+    check('D2(c): one that sacrifices a creature (Game#sacOutlets) is not', !WO.cardGaps(goose({ types: ['creature'] })).length && !WO.cardGaps(goose({ sub: ['Elf'] })).length);
+    const SW = "Creatures with flying can't attack you or planeswalkers you control.";
+    const sw = (perm, text) => ({ name: 'S', isPermanent: perm, types: new Set(['enchantment']), keywords: new Map(), abilities: [{ kind: 'static', text: text || SW, effects: [{ op: 'restriction', restriction_kind: 'cant_attack', target: { who: 'any', object: { types: ['creature'], all: true, text: "with flying; can't attack you or planeswalkers you control" } }, duration: 'while_condition' }] }] });
+    check('D2(a): a static "can\'t attack you" no rule applies is words:restriction', L.partsOf(sw(true)).has('words:restriction'), WO.cardGaps(sw(true)));
+    check('D2(a): …not on a spell (its words run as it resolves)', !WO.cardGaps(sw(false)).length);
+    { const RMN = require('../engine2/sim/read/add_mana');
+      const o = RMN.spend('Spend this mana only to cast outlaw spells or activate abilities of outlaw sources');
+      check('D2(b): "outlaw" in a spend restriction is its five subtypes (Discreet Retreat)', !o.unread && o.cast[0].subs.join(',') === 'assassin,mercenary,pirate,rogue,warlock', o);
+      check('D2(b): a word that is no subtype leaves the restriction unread, never a subtype nothing has', !!RMN.spend('Spend this mana only to cast blorp spells').unread); }
+    check('D2(a): …not with a table rule (attack tax)', !WO.cardGaps(sw(true, "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.")).length); }
   // P29: a cast trigger whose head the reader leaves unread gives the card words:trigger:cast_spell; a read one does not
   { const cs = (text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: 'cast_spell' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read cast trigger: trigger:cast_spell only', cs('Whenever you cast a noncreature spell, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you cast a noncreature spell, draw a card.'));
@@ -210,6 +225,20 @@ console.log('reading check');
   }
 }
 {
+  console.log('P51b: convoke / improvise / delve / affinity wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['affinity', { name: 'Test Widget Golem', keywords: new Map([['affinity', 'for widgets']]), text: 'Affinity for widgets', abilities: [] }, { name: 'Test Frogmite', keywords: new Map([['affinity', 'for artifacts']]), text: 'Affinity for artifacts', abilities: [] }],
+    ['convoke', { name: 'Test Odd Convoke', keywords: new Map([['convoke', null]]), text: 'This spell has convoke as long as you control a Knight.', abilities: [] }, { name: 'Test Chord', keywords: new Map([['convoke', null]]), text: 'Convoke\nSearch your library.', abilities: [] }],
+    ['delve', { name: 'Test Odd Delve', keywords: new Map([['delve', null]]), text: 'This spell has delve if you control a Wizard.', abilities: [] }, { name: 'Test Cruise', keywords: new Map([['delve', null]]), text: 'Delve\nDraw three cards.', abilities: [] }],
+    ['improvise', { name: 'Test Odd Improvise', keywords: new Map([['improvise', null]]), text: 'This spell has improvise during your turn.', abilities: [] }, { name: 'Test Whir', keywords: new Map([['improvise', null]]), text: 'Improvise\nDraw a card.', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${odd.text.split('\n')[0]} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);
+    check(`${plain.text.split('\n')[0]} is plain keyword:${k}`, !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [...L.partsOf(plain)]);
+  }
+}
+{
   console.log('P55: an explore wording read/explore.js leaves unread gives words:keyword:explore; a Map maker and a trigger head do not');
   const L = require('./playtest-card-lock');
   const ex = (t, abilities) => L.partsOf({ name: 'Test Scout', keywords: new Map([['explore', null]]), text: t, abilities: abilities || [] });
@@ -269,6 +298,11 @@ console.log('reading check');
   check('a converge line with another count is words:keyword:converge', L.partsOf({ name: 'Test Archaic', keywords: new Map([['converge', null]]), text: 'Converge \u2014 When this creature enters, exile target nonland permanent an opponent controls with mana value less than or equal to the number of colors of mana spent to cast this creature.', abilities: [] }).has('words:keyword:converge'));
   check('a strive line with no target op is words:keyword:strive', L.partsOf({ name: 'Test Strive', keywords: new Map([['strive', '{1}{G}']]), text: 'Strive \u2014 This spell costs {1}{G} more to cast for each target beyond the first.', abilities: [] }).has('words:keyword:strive'));
   check('an enrage line with no trigger is words:keyword:enrage', L.partsOf({ name: 'Test Raptor', keywords: new Map([['enrage', null]]), text: 'Enrage \u2014 Whenever this creature is dealt damage, draw a card.', abilities: [] }).has('words:keyword:enrage'));
+  // P53d: channel (an ability from the hand), imprint, formidable, undergrowth
+  check('a channel line with no ability from the hand is words:keyword:channel', L.partsOf({ name: 'Test Ronin', keywords: new Map([['channel', null]]), text: 'Channel \u2014 {1}{R}, Discard this card: Draw a card.', abilities: [] }).has('words:keyword:channel'));
+  check('an imprint line as a replacement is words:keyword:imprint', L.partsOf({ name: 'Test Taxi', keywords: new Map([['imprint', null]]), text: 'Imprint \u2014 As this Vehicle enters, exile a creature card from a graveyard.', abilities: [] }).has('words:keyword:imprint'));
+  check('a read formidable line is keyword:formidable only', !L.partsOf({ name: 'Test Herd', keywords: new Map([['formidable', null]]), text: 'Formidable \u2014 Whenever this creature attacks, if creatures you control have total power 8 or greater, draw a card.', abilities: [] }).has('words:keyword:formidable'));
+  check('an undergrowth line that counts another card is words:keyword:undergrowth', L.partsOf({ name: 'Test Foragers', keywords: new Map([['undergrowth', null]]), text: 'Undergrowth \u2014 You gain 1 life for each land card in your graveyard.', abilities: [] }).has('words:keyword:undergrowth'));
   check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
 }
 {

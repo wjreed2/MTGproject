@@ -177,6 +177,7 @@ function anyish(e, words) { const k = kindOf(e, words); return k !== 'fixed' && 
 // ── spending restrictions ("Spend this mana only to cast …") ────────────────────────────────────────────────────────────
 const CARD_TYPES = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land', 'battle', 'kindred', 'tribal'];
 const COLOUR_WORDS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+let _SUBT = null; const SUBTYPES = () => _SUBT || (_SUBT = new Set(require('../subtypes.json')));   // D2 (DET)
 const sing = w => w.replace(/ies$/, 'y').replace(/(?<=[^s])s$/, '');
 /**
  * One noun phrase naming spells or sources ("colorless Eldrazi spells", "a creature spell of the chosen type", "instant and
@@ -209,6 +210,10 @@ function nounOf(phrase) {
     else if (w === 'legendary') f.legendary = true;
     else if (CARD_TYPES.includes(w)) f.types.push(w === 'tribal' ? 'kindred' : w);
     else if (/^non/.test(w) && CARD_TYPES.includes(w.slice(3))) f.notTypes.push(w.slice(3));
+    // D2 (DET): "outlaw" is a batch of subtypes (Assassin, Mercenary, Pirate, Rogue, Warlock: Discreet Retreat); a word that is
+    // no subtype at all is not understood (null: the restriction is unread, the lock gives words:add_mana), never a subtype nothing has.
+    else if (w === 'outlaw') f.subs.push('assassin', 'mercenary', 'pirate', 'rogue', 'warlock');
+    else if (/^[a-z][a-z'-]+$/.test(w) && !SUBTYPES().has(w) && !/^(?:with|from|that|has|have|no|exactly|three|colors|kicked|anywhere|other|than|your|hand|graveyard|exile|last|card|exiled|this|devoid|flashback|freerunning|cost|costs|contain|abilities|ability|equip|door|face|up|turn|unlock|pay|mana|on|you|don't|own|one|more|without|its|in|their|face-down)$/.test(w)) return null;
     else if (/^[a-z][a-z'-]+$/.test(w) && !/^(?:with|from|that|has|have|no|exactly|three|colors|kicked|anywhere|other|than|your|hand|graveyard|exile|last|card|exiled|this|devoid|flashback|freerunning|cost|costs|contain|abilities|ability|equip|door|face|up|turn|unlock|pay|mana|on|you|don't|own|one|more|without|its|in|their|face-down)$/.test(w)) f.subs.push(w);
     else return null;
   }

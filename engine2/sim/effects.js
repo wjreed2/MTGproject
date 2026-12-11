@@ -5931,7 +5931,7 @@ function exileBy(g, e, ctx, rd) {
         if (!cands.length) continue;
         const n = rd.anyNumber ? cands.length : Math.min(cands.length, F.quantity(g, e.n, ctx, rd.n || 1) || rd.n || 1);
         let picks;
-        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [cands.filter(o => (o.def.colors || []).length).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
+        if (rd.imprint && h === g) picks = (g.pilot.chooseImprintCard ? g.pilot.chooseImprintCard(g, cands, ctx.src) : [(cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).sort((a, b) => (g.pilot.keepValue ? g.pilot.keepValue(g, a) - g.pilot.keepValue(g, b) : a.def.mv - b.def.mv))[0]]).filter(Boolean);
         else if (rd.chooser === 'you' && h !== g) picks = g.pilot.chooseCards(g, cands, n, 'exile', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to exile`) || [];
         else picks = h.pilot.chooseExileFromHand ? h.pilot.chooseExileFromHand(h, cands, n, ctx.src) : cands.slice(0, n);
         for (const c of picks.slice(0, n)) {
