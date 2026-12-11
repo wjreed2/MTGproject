@@ -720,6 +720,14 @@ function quantity0(g, n, ctx, dflt) {
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
+  // POOLB chroma (the mana symbols of a colour in mana costs; a hybrid symbol of that colour counts): of the permanents you
+  // control, or of the cards in your graveyard
+  { const ft = String((n && n.formula) || '').trim().toLowerCase().replace(/\.$/, ''); let q;
+    if (ft && (q = /^(?:x, where x is )?(?:the number of |for each )(white|blue|black|red|green) mana symbols? in the mana costs? of (permanents you control|cards in your graveyard)$/.exec(ft))) {
+      const objs = q[2] === 'permanents you control' ? g.bf : g.you.graveyard;
+      return objs.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(DEVOTION[q[1]])).length, 0);
+    }
+  }
   // P29: "for each color of mana spent to cast that spell" (Magmablood Archaic), "the number of colors of mana spent to cast it",
   // converge's "X, where X is the number of colors of mana spent to cast this spell" (Painful Truths): the colours the payment
   // spent (Game#settleSpent obj.spentAs). "that spell / it" in a cast trigger is the spell cast (ctx.evt.obj); "this spell" the spell itself.
