@@ -156,9 +156,9 @@ function structured(a, e, f, def) {
     if (/\{q\}/i.test(gr.cost_mana || '')) return null;
     const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase() || null;
     if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
-      // (a "Pay N life" cost: Game#sources keeps one option per permanent, the cheapest, so beside a free {T}: Add {C}
-      // the paid one is never used: Forgotten Monument, Lithoform Blight stay unread; TAILS)
-      if (other && !sac) return null;
+      // a "Pay N life" cost (Forgotten Monument, Lithoform Blight): the option keeps its life (Game#sources alts, P9c)
+      const lifeM = /^pay (\d+) life$/.exec(other);
+      if (other && !sac && !lifeM) return null;
       const am = sub.find(x => x.op === 'add_mana');
       if (!am || mana) return null;
       // restricted mana (Nexos: "Spend this mana only on costs that contain {X}"): granted with the restriction read
@@ -173,7 +173,7 @@ function structured(a, e, f, def) {
       if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
       const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
       // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only } : null;
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only, life: lifeM ? +lifeM[1] : 0 } : null;
     }
     // The cost and the timing are the activated reader's (read/activated.js), on the quoted words: what it cannot read,
     // or an ability the engine runs through a keyword path of its own, is not granted.
