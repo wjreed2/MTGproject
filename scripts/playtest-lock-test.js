@@ -647,7 +647,7 @@ console.log('reading check');
   const kw = new Map();
   const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard a card at random.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard a card at random.' }] };
   const plainA = { name: 'Test Rites', keywords: kw, text: 'As an additional cost to cast this spell, sacrifice a creature.', abilities: [], additional: [{ kind: 'sacrifice', n: 1, what: { types: ['creature'], controller: 'you' }, text: 'As an additional cost to cast this spell, sacrifice a creature.' }] };
-  const oddB = { name: 'Test Surger', keywords: kw, text: 'Surge {1}{R}', abilities: [], alternative: [{ name: 'surge', cost: '{1}{R}', text: 'Surge {1}{R}' }] };
+  const oddB = { name: 'Test Mayhem', keywords: kw, text: 'Mayhem {1}{R}', abilities: [], alternative: [{ name: 'mayhem', cost: '{1}{R}', text: 'Mayhem {1}{R}' }] };   // (surge is run since POOLA: mayhem is not)
   const plainB = { name: 'Test Will', keywords: kw, text: '', abilities: [], alternative: [{ name: 'substitute_cost', pay: [{ kind: 'pay_life', n: 1 }, { kind: 'exile_from_hand', n: 1, what: { colors: ['U'], other: true, zone: 'hand', controller: 'you' } }], text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost." }] };
   check('an unread additional cost line adds the part words:cost:additional', L.partsOf(oddA).has('words:cost:additional') && L.partsOf(oddA).has('cost:additional'), [...L.partsOf(oddA)]);
   check('a read one does not', !L.partsOf(plainA).has('words:cost:additional') && L.partsOf(plainA).has('cost:additional'), [...L.partsOf(plainA)]);

@@ -251,6 +251,15 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'begin_with', card: obj, dflt: true, yesWord: 'Begin with it', noWord: 'Keep it in hand',
         text: `${obj.def.name} is in your opening hand: begin the game with it on the battlefield${exileOne ? ' (then exile a card from your hand)' : ''}?` });
     },
+    /** Amplify (702.38a): which cards sharing a creature type with it to reveal (any number; POOLA, Game#_entered). */
+    chooseAmplify(g, obj, cands) {
+      return D.choose({ what: 'amplify', text: `${obj.def.name}: amplify — reveal any number of cards that share a creature type with it`, cands, min: 0, max: cands.length, dflt: cands.slice(), private: true }) || [];
+    },
+    /** Behold (701.66a): which <quality> permanent you control or card in your hand (POOLA; Game#beholdPick). */
+    chooseBehold(g, cands, obj, bc) {
+      const r = D.choose({ what: 'behold', text: `${obj.def.name}: behold ${/^[aeiou]/.test(bc.sub) ? 'an' : 'a'} ${bc.sub} (one you control or a card from your hand)${bc.exile ? ': it is exiled' : ''}`, cands, min: 1, max: 1, dflt: [cands.find(o => o.zone === 'hand') || cands[0]] });
+      return (r && r[0]) || null;
+    },
     chooseDiscard(g, n, except, opts) {
       const only = opts && opts.only;
       const cands = g.you.hand.filter(o => o !== except && (!only || only(o)));
@@ -930,6 +939,10 @@ function makeHumanPilot(D) {
       return (r && r[0]) || null;
     },
     /** K5 tribute (702.104a): the person names the opponent who decides. */
+    /** Champion (702.72a): which <quality> permanent to exile, or none (then it is sacrificed). POOLA. */
+    chooseHaunt(g, card, cands) { const r = D.choose({ what: 'haunt', text: `${card.def.name}: haunt — exile it haunting target creature`, cands, min: 1, max: 1, dflt: [cands[0]] }); return (r && r[0]) || cands[0]; },
+    chooseChampion(g, src, cands) { const r = D.choose({ what: 'champion', text: `${src.def.name}: champion — exile another one you control, or none and sacrifice ${src.def.name}`, cands, min: 0, max: 1, dflt: [cands.slice().sort((a, b) => (a.isToken ? 1 : 0) - (b.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0))[0]] }); return (r && r[0]) || null; },
+    chooseDemonstrateOpp(g, obj, opps) { const r = D.choose({ what: 'demonstrate_opponent', text: `${obj.def.name} (demonstrate): choose an opponent to also copy it`, cands: opps.map(p => p.game.name), min: 1, max: 1, dflt: [(ai.chooseDemonstrateOpp(g, obj, opps) || opps[0]).game.name], source: obj, suggest: false }); const nm = r && r[0]; return opps.find(p => p.game.name === nm) || ai.chooseDemonstrateOpp(g, obj, opps); },
     chooseTributeOpp(g, obj, opps) { const r = D.choose({ what: 'tribute_opponent', text: `${obj.def.name} (tribute): choose an opponent; they may put +1/+1 counters on it`, cands: opps.map(p => p.game.name), min: 1, max: 1, dflt: [(ai.chooseTributeOpp(g, obj, opps) || opps[0]).game.name], source: obj, suggest: false }); const nm = r && r[0]; return opps.find(p => p.game.name === nm) || ai.chooseTributeOpp(g, obj, opps); },
     /** K5 tribute (702.104a): the person, named, chooses whether to pay tribute. */
     chooseTribute(g, obj, n, og) { return D.yesno({ what: 'tribute', card: obj, text: `${obj.def.name} (tribute ${n}): put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it? (if you don't, its "tribute wasn't paid" ability happens)`, dflt: ai.chooseTribute(g, obj, n, og), yesWord: 'Pay tribute', noWord: 'Decline' }); },

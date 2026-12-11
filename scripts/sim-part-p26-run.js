@@ -27,12 +27,13 @@ const SEATS = ['me', 'op', 'op2'];
 const ZONES = ['battlefield', 'hand', 'library', 'graveyard', 'exile', 'command', 'stack'];
 
 function stubD(answers, asked) {
-  const pick = (q, dflt) => { asked.push(q.what); return Object.prototype.hasOwnProperty.call(answers, q.what) ? answers[q.what] : dflt; };
+  const pick = (q, dflt) => { const w = q.what || q.kind; asked.push(w); return Object.prototype.hasOwnProperty.call(answers, w) ? answers[w] : dflt; };   // (POOLB: a modes menu has kind, no what)
   return {
     ref: o => (o && o.def ? o.def.name : o),
+    opt: o => ({ name: o && o.def ? o.def.name : String(o) }),   // (POOLB: human.js chooseModes names the card)
     yesno: q => !!pick(q, q.dflt),
     askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
-    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
+    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : q.kind === 'modes' ? { modes: [].concat(v) } : { choose: [].concat(v) }); },
     choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); const r = q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); if (q.what === 'order') r.sort((a, b) => [].concat(v).indexOf(a.def ? a.def.name : a) - [].concat(v).indexOf(b.def ? b.def.name : b)); return r; },   // (P45) an order is the order of the answer
     chooseTargetPlayer: (g) => { const v = pick({ what: 'target_player' }, null); return v === 'me' || v == null ? { self: true } : { opp: g.opps.find(p => p.game.name === v) }; },
     chooseStack: () => null,
@@ -49,7 +50,7 @@ function runRow(r) {
   const scan = v => { if (typeof v === 'string') note(v); else if (Array.isArray(v)) v.forEach(scan); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { note(k); scan(x); } };
   scan(r.steps);
   for (const st of r.steps) if (st.handCards) for (const [seat, ns] of Object.entries(st.handCards)) for (const n of ns) note(seat + ':' + n);
-  const decks = SEATS.slice(0, r.seats || 2).map((s, i) => ((r.decks && r.decks[s]) || []).concat(i === 0 ? [r.card] : []).concat([...named[i]].filter(([n]) => !(i === 0 && n === r.card)).map(([n, k]) => (k > 1 ? n + ' x' + k : n))));
+  const decks = SEATS.slice(0, r.seats || 2).map((s, i) => ((r.decks && r.decks[s]) || []).concat(i === 0 && !((named[0].get(r.card) || 1) > 1) ? [r.card] : []).concat([...named[i]].filter(([n, k]) => !(i === 0 && n === r.card && k < 2)).map(([n, k]) => (k > 1 ? n + ' x' + k : n))));
   const asked = [];
   const seats = decks.map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: SEATS[i], pilot: r.human === SEATS[i] ? makeHumanPilot(stubD(r.answers || {}, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
@@ -118,7 +119,7 @@ function runRow(r) {
     } else if (st.cast) {
       const { g } = split(st.cast);
       aimPilot(g, st);
-      const o = put(st.cast, 'hand'); const was = t.active; if (!st.offTurn) t.active = g;   // (K8b: offTurn, cast on another player's turn)
+      const o = put(st.cast, st.from || 'hand'); const was = t.active; if (!st.offTurn) t.active = g;   // (K8b: offTurn, cast on another player's turn)
       if (st.counterOpp) {
         const og = split(st.counterOpp).g, sp = put(st.counterOpp, 'hand');
         for (let i = 0; i < 12; i++) og.you.pool.push('WUBRG');

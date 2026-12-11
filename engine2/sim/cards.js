@@ -11,10 +11,10 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm',
-  'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
+  'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
@@ -27,6 +27,7 @@ const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed
   'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
+  'increment', 'amplify', 'ripple', 'demonstrate', 'champion', 'haunt', 'web-slinging', 'beam me up', 'epic',   // POOLA (ripple: Game#ripple at cast; demonstrate: Game#cast trigger): cards.js keywordTriggers (increment), Game#_entered (amplify)
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -71,7 +72,7 @@ const KEYWORDS_UNREAD = new Map([
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
 // is recorded "keyword: <name>" by Game#audit.
 const KEYWORDS_SPELLED = new Map([
-  ['job select', 'triggered'],
+  // (POOLB: job select moved to KEYWORDS_MODELLED: Game#_entered queues the rule's trigger when the data has no spelled one)
  ['bloodrush', 'activated'],   // (craft: k7d.js runs it from read/keyword.js rdKw.craft, P40b: KEYWORDS_MODELLED)
   ['reinforce', 'activated'],
 ]);
@@ -896,6 +897,23 @@ function keywordTriggers(def) {
   // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own always-on 'enters with a +1/+1 counter'
   // replacement (Carnival Hellsteed & co.: two counters) goes.
   if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
+  // Amplify N (POOLA, 702.38a): Game#_entered reveals and counts; the data's own 'Amplify N' replacement goes.
+  if (kw.has('amplify')) kwOwnCopies(def, /^amplify\b/i);
+  // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.
+  if (kw.has('ripple')) kwOwnCopies(def, /^ripple\b/i);
+  if (kw.has('haunt')) kwOwnCopies(def, /^haunt\b/i);
+  if (kw.has('epic')) kwOwnCopies(def, /^epic\b/i);
+  // Time travel (701.55a, POOLA): the data files "Time travel." as a put_counter of time counters on some cards (Wibbly-wobbly,
+  // Timey-wimey; Time Beetle) and as the keyword action on others (Rotating Fireplace): the action, read by read/proliferate.js.
+  if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+    if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
+  }
+  // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):
+  // the spell's own effect, first as printed
+  if (kw.has('time travel') && [...(def.types || [])].some(t => t === 'instant' || t === 'sorcery') && /^time travel\.(?:\s*\(|$)/im.test(String(def.text || '')) && !(def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'proliferate')))
+    def.statics.unshift({ a: { kind: 'static', effects: [{ op: 'proliferate', keyword: 'Time Travel', text: 'Time travel.' }], text: 'Time travel.' }, idx: 'time travel' });   // POOLA: Game (resolve, upkeep) and Table#cantCastWhy run it   // POOLA: Game#hauntDies / HAUNT_REC run it
+  // Radiance (POOLA, read/radiance.js): the line's single-target effects act on each other object sharing a colour (e.rdRad).
+  if (kw.has('radiance')) require('./read/radiance').mark(def);
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
   // K4: firebending too (Game#combatPhase adds the mana from read/keyword.js; the data's own "Firebending N" attack trigger added it a second time)
@@ -952,6 +970,36 @@ function keywordTriggers(def) {
       const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
       g.addMod(s, { p: 1, t: 1, until: 'eot' }); g.note(`    prowess: ${s.def.name} gets +1/+1`);
     });
+  }
+  // Increment (702.190a, POOLA): "Whenever you cast a spell, if the amount of mana you spent to cast it is greater than this
+  // creature's power or toughness, put a +1/+1 counter on this creature." The mana spent is the spell's own record
+  // (Game#cast obj.manaSpent; a copy is not cast); the intervening if is checked as it triggers and as it resolves (603.4).
+  if (kw.has('increment')) {
+    const more = (g, ctx) => { const s = ctx && ctx.src, sp = ctx && ctx.evt && ctx.evt.obj; if (!s || !sp || ctx.evt.copy || s.zone !== 'battlefield') return false; const c = g.chars(s), m = sp.manaSpent || 0; return m > c.power || m > c.toughness; };
+    add('cast_spell', null, 'Increment', more, (g, ctx) => {
+      if (!more(g, ctx)) return;
+      g.addCounter(ctx.src, '+1/+1', 1); g.note(`    increment: a +1/+1 counter on ${ctx.src.def.name}`);
+    });
+  }
+  // Champion (702.72a, POOLA): "When this enters, sacrifice it unless you exile another <quality> you control. When this
+  // leaves the battlefield, that card returns to the battlefield under its owner's control." Two linked triggers; the exiled
+  // card is src.championed (keyed to this object: obj.moves, 400.7). The AI exiles its least valuable fit (a nontoken first);
+  // the person chooses or exiles nothing (pilot.chooseChampion).
+  if (kw.has('champion')) {
+    const rc = require('./read/keyword').kw1(def, 'champion'), q = rc && !rc.unread ? rc.param : null;
+    if (q) {
+      const F = require('./filter');
+      const fits = (g, s, o) => o !== s && o.zone === 'battlefield' && !o.phasedOut && (q.types ? g.isCreature(o) : q.subs.some(t => F.hasSub(g, o, t)));
+      add('etb', { types: [], controller: 'you' }, 'Champion', (g, ctx) => !!(ctx && ctx.src && ctx.evt && ctx.evt.obj === ctx.src), (g, ctx) => {
+        const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+        const cands = g.bf.filter(o => fits(g, s, o));
+        const pick = !cands.length ? null : g.pilot.chooseChampion ? g.pilot.chooseChampion(g, s, cands) : cands.slice().sort((a, b) => (a.isToken ? 1 : 0) - (b.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0))[0];
+        if (!pick) { g.note(`    champion: nothing exiled; ${s.def.name} is sacrificed`); g.sacrifice(s); return; }
+        g.note(`    champion: ${s.def.name} exiles ${pick.def.name}`); g.move(pick, 'exile');
+        if (pick.zone === 'exile') s.championed = { card: pick, moves: s.moves, at: pick.moves };
+      });
+      // the leaves trigger: Game#emit queues CHAMPION_BACK_REC when an object with src.championed leaves
+    }
   }
   // Frenzy N (702.68a): "Whenever this creature attacks and isn't blocked, it gets +N/+0 until end of turn." Each instance
   // triggers (a granted one too: Frenzy Sliver, Game#kwTrigRecs with its N).
