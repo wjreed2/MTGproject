@@ -1290,6 +1290,96 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Quest for Renewal",
+   "variation": "T8 untap step: as long as four or more quest counters, untap all creatures you control during each other player's untap step",
+   "seats": 3,
+   "text": "four quest counters: during the opponent's and the second opponent's untap steps, your tapped creatures untap (your land does not; the opponent's creature is theirs to untap)",
+   "steps": [
+    {
+     "put": "me:Quest for Renewal",
+     "counters": {
+      "quest": 4
+     }
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Hill Giant",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Forest": true,
+      "op2:Serra Angel": true
+     }
+    },
+    {
+     "tap": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op2"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "op2:Serra Angel": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Quest for Renewal",
+   "variation": "T8 untap step: three quest counters: not yet",
+   "seats": 3,
+   "text": "three quest counters: Hill Giant stays tapped during the opponent's untap step",
+   "steps": [
+    {
+     "put": "me:Quest for Renewal",
+     "counters": {
+      "quest": 3
+     }
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

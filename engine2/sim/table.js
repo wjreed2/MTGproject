@@ -510,8 +510,11 @@ class Table {
   /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
   spellTax(g, obj) {
     const ls = this.locksOn(g); let n = 0;
-    for (const { l } of ls) {
+    for (const { l, s } of ls) {
       if (l.kind !== 'spell_tax') continue;
+      if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
+      if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
+      if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)
       const d = obj.def, ts = l.types;
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       n += l.n;

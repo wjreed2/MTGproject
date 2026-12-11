@@ -662,10 +662,14 @@ function makeDriver(c, port, hs) {
       // creature may be its target
       let optFull = !!base.fullCost;
       if (!optFull && obj.targetIf && obj.targetIfCut && a.mode !== 'free') {
-        const cf = cloneCost(cost); cf.generic += obj.targetIfCut.generic; cf.pips.push(...obj.targetIfCut.pips);
-        if (L.payPlan(g, cf, obj)) {
-          optFull = ev.fullCost != null ? !!ev.fullCost : D.yesno({ what: 'full_cost', card: obj, text: `${def.name}: pay its full cost (${L.costText(cf)}) so it may target any creature? Otherwise it costs ${L.costText(cost)} and must target a creature that allows the reduction.`, dflt: false });
-          if (optFull) { cost.generic = cf.generic; cost.pips = cf.pips; }
+        const cf = cloneCost(cost); cf.generic += obj.targetIfCut.generic; cf.pips.push(...obj.targetIfCut.pips); if (obj.targetIfCut.life) cf.life = (cf.life || 0) + obj.targetIfCut.life;
+        if (L.payPlan(g, cf, obj) && (!cf.life || g.you.life >= cf.life)) {
+          const fullTxt = L.costText(cf) + (obj.targetIfCut.life ? ` and ${obj.targetIfCut.life} life` : '');
+          const q = obj.targetIf && obj.targetIf.tax
+            ? `${def.name}: pay the extra cost (${fullTxt}) so it may target what that cost protects? Otherwise it costs ${L.costText(cost)} and can't target it.`
+            : `${def.name}: pay its full cost (${fullTxt}) so it may target any ${obj.targetIf && obj.targetIf.perm ? 'permanent' : 'creature'}? Otherwise it costs ${L.costText(cost)} and must target one that allows the reduction.`;
+          optFull = ev.fullCost != null ? !!ev.fullCost : D.yesno({ what: 'full_cost', card: obj, text: q, dflt: false });
+          if (optFull) { cost.generic = cf.generic; cost.pips = cf.pips; if (cf.life) cost.life = cf.life; }
         }
       }
       const tappedForCost = new Set(payImp.concat(payConv));
@@ -830,7 +834,7 @@ function makeDriver(c, port, hs) {
           if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
             const costFor = h => (base ? g.equipHostCost(base, rd, h) : info.cost);
-            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), null, tapFilter));
+            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), { abilityOf: obj, rec }, tapFilter));
             if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
             const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;
             const dflt = ex.equipHost && hosts.includes(ex.equipHost) ? ex.equipHost : hosts[0];
@@ -856,7 +860,7 @@ function makeDriver(c, port, hs) {
             info.extra = Object.assign({}, info.extra, { untapOthers: picks.length === n ? picks : dflt });
           }
           if ((info.cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, info.cost, c.tap ? s => s.obj !== obj : null); if (!c2) return null; info.cost = c2; }
-          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj }, c.tap ? s => s.obj !== obj : null);
+          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj, rec }, c.tap ? s => s.obj !== obj : null);
           if (!plan) { D.refuse(`${obj.def.name}: its ability needs ${L.costText(info.cost)}`, ev); return null; }
           info.plan = plan;
           run = () => { D.pre = { targets: ev.targets || null, modes: ev.modes || null }; try { g.activate(obj, rec, info); } finally { D.pre = null; } };

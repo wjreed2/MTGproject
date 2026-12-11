@@ -130,6 +130,7 @@ function counterTax(g, e, ctx) {
       : u.per === 'domain' ? ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.types.has('land') && F.hasSub(g, o, t))).length : 0;
     n *= k;
   }
+  if (u.q) n += (u.qk || 1) * Math.max(0, F.quantity(g, u.q, ctx) || 0);
   return { n };
 }
 
@@ -589,6 +590,7 @@ function announce(g, list, ctx) {
   g.thatBound = thatOppOf(g, ctx);
   // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
   if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
+  else { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: "mana value X or less, where X is this creature's power" (read/reanimate.js rd.xAmt)
   try {
     // Modes are chosen, and every target in the chosen modes and in "then…" clauses is picked, as the spell is cast.
     const walk = (es, depth) => {
@@ -733,6 +735,7 @@ function csMv(rd, it, g, ctx) {
   const n = rd.mv.n;
   if (typeof n === 'number') return n;
   if (n === 'gy_ctl') return it.g ? it.g.you.graveyard.length : 0;
+  if (n && n.q) return Math.max(0, F.quantity(g, n.q, ctx) || 0);
   if (n === 'x') return ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : (g && g._runX) || 0;
   return null;
 }
@@ -764,6 +767,8 @@ function csFits(rd, it, g, ctx) {
     const d = it.obj.def;
     if (!rd.spells.some(alt => spellAltFits(alt, d, g))) return false;
     if (rd.mv) { const n = csMv(rd, it, g, ctx); if (n == null || !cmpMv(d.mv || 0, rd.mv.op, n)) return false; }
+    if (rd.hasX && !(d.cost && d.cost.x)) return false;
+    if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
@@ -3940,7 +3945,9 @@ const OPS = {
     // "Reveal cards from the top … until you reveal a creature card. Put that card into your hand and the rest on the bottom in
     // a random order" (Ajani, Valiant Protector): the cards up to the first that fits are revealed; that one goes, the rest go under
     if (rd.form === 'until') {
-      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, {}));
+      const uenv = {};
+      if (rd.find && rd.find.shareSac) { uenv.sacTypes = sacTypesOf(g, ctx); if (!uenv.sacTypes) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); return false; } }
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, uenv));
       const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
       if (seen.length) g.revealed(seen, 'library');
       g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
@@ -4006,6 +4013,7 @@ const OPS = {
         if (!ctx.chosenName) { g.skip(cardName(ctx), 'search: no card name chosen'); continue; }
         env.chosenName = ctx.chosenName;
       }
+      if (rd.find && rd.find.shareSac) { env.sacTypes = sacTypesOf(g, ctx); if (!env.sacTypes) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); continue; } }
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
@@ -4100,6 +4108,7 @@ const OPS = {
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
+    if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
     if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');
     if (rd.form === 'daynight') { if (ctx.announcing || !g.table) return false; g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
     const sc = rd.scope || {};
@@ -4334,6 +4343,23 @@ const OPS = {
           (o.home || g).dirty();
         }
         g.note(`    ${hosts.length} permanent${hosts.length > 1 ? 's' : ''} gain "${text.slice(0, 70)}"${until && until.by ? ' until your next turn' : ' until end of turn'}`);
+        g.dirty();
+        return true;
+      }
+      // 'Target land gains "{T}: Add {G}{G}{G}" until end of turn' (Glorious Sunrise): the targeted permanent's mana ability
+      // while the grant lasts (Game#manaRecs reads gainedMana and its until)
+      case 'mana_target': {
+        const hosts = rd.hostIs === 'self' ? (ctx.announcing ? [] : [ctx.src].filter(o => o && o.zone === 'battlefield')) : grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const cx = rd.until === 'cast_exile' ? ctx.src : null, cxN = cx ? cx.exileCasts || 0 : 0;
+        const until = cx ? null : grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: Object.assign({}, rd.a, { kind: 'mana', effects: e.sub, text }), idx: 'gained:mana:' + (ctx.src ? ctx.src.id : 0) + ':' + text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, while: cx ? () => (cx.exileCasts || 0) === cxN : null };
+          o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+          (o.home || g).dirty();
+          g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}"${cx ? ' until ' + cx.def.name + ' is cast from exile' : until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
         g.dirty();
         return true;
       }
@@ -4613,7 +4639,15 @@ const OPS = {
       }
       case 'permit': case 'permit_one': {
         if (ctx.announcing) return false;
-        const pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        // "Choose an exiled card an opponent owns with a void counter on it" (Dauthi Voidwalker; read/play_from_zone.js chooseExiled):
+        // one card from the opponents' exile, chosen as it resolves
+        if (rd.chooseExiled && g.table) {
+          const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[rd.chooseExiled.counter] || 0) > 0));
+          const val = o => (o.def.isLand ? 0.5 : o.def.mv || 0);
+          const one = cands.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands.slice().sort((a, b) => val(b) - val(a)), 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the exiled card you may play`) : null) || []).filter(o => cands.includes(o))[0] || cands.slice().sort((a, b) => val(b) - val(a))[0] : null;
+          pool = one ? [one] : [];
+        }
         // "Exile the top card of your library. You may play that card …" when the exile found nothing: nothing to play.
         if (!pool.length) return false;
         if (rd.form === 'permit_one') {
@@ -6844,6 +6878,14 @@ function pickLooked(g, e, rd, ctx) {
  * What follows ("put one of them into your hand", "the rest on the bottom in any order", "if it's a land card") reads
  * ctx.revealed / ctx.revealHit / ctx.revealHits / ctx.last, as search_library's picks (pickLooked) and the branch reader do.
  */
+/** The creature types of the creature sacrificed for this (its cost or a step before): '*' for a changeling (702.73a); null when none is on record. */
+function sacTypesOf(g, ctx) {
+  const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
+  if (!o || !o.def) return null;
+  const ts = new Set(F.subsOf(o.home || g, o) || o.def.subLc || []);
+  if (o.def.changeling) ts.add('*');
+  return ts;
+}
 function peek(g, e, ctx) {
   const rd = e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || { form: 'unread', unread: '(no reading)' };
   if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), e.op + ' not read: ' + String(rd.unread).slice(0, 80)); return false; }
@@ -8903,12 +8945,22 @@ function dealDamage(g, e, ctx) {
   return any;
 }
 
+/** T8: the X of "mana value X or less …, where X is <an amount>" (read/reanimate.js rd.xAmt) in this list, counted now; null if none. */
+function xAmtOf(g, list, ctx) {
+  for (const e of list || []) {
+    if (!e) continue;
+    if (e.rd && e.rd.xAmt) { const n = F.quantity(g, e.rd.xAmt, ctx, null); if (n == null) { g.skip(cardName(ctx), 'X not counted: ' + e.rd.xAmt.formula); return 0; } return n; }
+    const sub = e.sub && xAmtOf(g, e.sub, ctx); if (sub != null) return sub;
+  }
+  return null;
+}
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
+  if (ctx.x == null) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: an X that is an amount, counted again on resolution
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);
   try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; holder.runCtx = ctxWas; }

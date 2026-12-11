@@ -2735,13 +2735,485 @@
     }
    ]
   },
-{"card": "Obzedat, Ghost Council", "variation": "blink: back at the beginning of your next upkeep", "text": "At the beginning of your end step, you may exile Obzedat. If you do, return it to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste.", "steps": [{"put": "me:Obzedat, Ghost Council"}, {"fire": "me:Obzedat, Ghost Council", "k": 1}, {"where": {"me:Obzedat, Ghost Council": "exile"}}, {"upkeep": "me"}, {"where": {"me:Obzedat, Ghost Council": "battlefield"}}]},
-{"card": "Jailbreak", "variation": "opponent's graveyard, under their control", "text": "Return target permanent card in an opponent's graveyard to the battlefield under their control.", "steps": [{"graveyard": ["op:Hill Giant"]}, {"cast": "me:Jailbreak"}, {"where": {"op:Hill Giant": "battlefield"}}, {"controls": {"op:Hill Giant": "op"}}]},
-{"card": "Hellcat, Undying Vigilante", "variation": "dies: back under her owner's control", "text": "When Hellcat dies, return her to the battlefield under her owner's control with a +1/+1 counter on her.", "steps": [{"put": "me:Hellcat, Undying Vigilante"}, {"leave": "me:Hellcat, Undying Vigilante"}, {"where": {"me:Hellcat, Undying Vigilante": "battlefield"}}, {"controls": {"me:Hellcat, Undying Vigilante": "me"}}]},
-  {"card": "Parallax Tide", "variation": "linked: each player's cards exiled with it return to the battlefield when it leaves", "text": "Remove a fade counter from this enchantment: Exile target land. / When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.", "steps": [{"put": "op:Forest"}, {"put": "me:Parallax Tide", "counters": {"fade": 5}}, {"activate": "me:Parallax Tide", "k": 0, "aim": "op:Forest"}, {"leave": "me:Parallax Tide"}, {"where": {"op:Forest": "battlefield"}}, {"skipped": false}]},
-  {"card": "Recommission", "variation": "\"If a creature enters this way, it enters with an additional +1/+1 counter\": a creature gets it", "text": "Return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield. If a creature enters this way, it enters with an additional +1/+1 counter on it.", "steps": [{"graveyard": ["me:Savannah Lions"]}, {"cast": "me:Recommission"}, {"where": {"me:Savannah Lions": "battlefield"}}, {"counterKind": {"me:Savannah Lions": {"+1/+1": 1}}}, {"skipped": false}]},
-  {"card": "Recommission", "variation": "…an artifact that is not a creature: no counter", "text": "Return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield. If a creature enters this way, it enters with an additional +1/+1 counter on it.", "steps": [{"graveyard": ["me:Mind Stone"]}, {"cast": "me:Recommission"}, {"where": {"me:Mind Stone": "battlefield"}}, {"counterKind": {"me:Mind Stone": {"+1/+1": 0}}}, {"skipped": false}]},
-  {"card": "Heroic Return", "variation": "\"If a Hero enters this way, it enters with two additional +1/+1 counters\": a Hero gets them", "text": "This spell costs {2} less to cast if a creature is attacking you. / Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.", "steps": [{"graveyard": ["me:Agents of S.H.I.E.L.D."]}, {"cast": "me:Heroic Return"}, {"where": {"me:Agents of S.H.I.E.L.D.": "battlefield"}}, {"counterKind": {"me:Agents of S.H.I.E.L.D.": {"+1/+1": 2}}}, {"skipped": false}]},
-  {"card": "Heroic Return", "variation": "…a creature that is not a Hero: no counters", "text": "This spell costs {2} less to cast if a creature is attacking you. / Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.", "steps": [{"graveyard": ["me:Hill Giant"]}, {"cast": "me:Heroic Return"}, {"where": {"me:Hill Giant": "battlefield"}}, {"counterKind": {"me:Hill Giant": {"+1/+1": 0}}}, {"skipped": false}]}
-]
+  {
+   "card": "Obzedat, Ghost Council",
+   "variation": "blink: back at the beginning of your next upkeep",
+   "text": "At the beginning of your end step, you may exile Obzedat. If you do, return it to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste.",
+   "steps": [
+    {
+     "put": "me:Obzedat, Ghost Council"
+    },
+    {
+     "fire": "me:Obzedat, Ghost Council",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Obzedat, Ghost Council": "exile"
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "where": {
+      "me:Obzedat, Ghost Council": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jailbreak",
+   "variation": "opponent's graveyard, under their control",
+   "text": "Return target permanent card in an opponent's graveyard to the battlefield under their control.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Jailbreak"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "controls": {
+      "op:Hill Giant": "op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hellcat, Undying Vigilante",
+   "variation": "dies: back under her owner's control",
+   "text": "When Hellcat dies, return her to the battlefield under her owner's control with a +1/+1 counter on her.",
+   "steps": [
+    {
+     "put": "me:Hellcat, Undying Vigilante"
+    },
+    {
+     "leave": "me:Hellcat, Undying Vigilante"
+    },
+    {
+     "where": {
+      "me:Hellcat, Undying Vigilante": "battlefield"
+     }
+    },
+    {
+     "controls": {
+      "me:Hellcat, Undying Vigilante": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Parallax Tide",
+   "variation": "linked: each player's cards exiled with it return to the battlefield when it leaves",
+   "text": "Remove a fade counter from this enchantment: Exile target land. / When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.",
+   "steps": [
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "me:Parallax Tide",
+     "counters": {
+      "fade": 5
+     }
+    },
+    {
+     "activate": "me:Parallax Tide",
+     "k": 0,
+     "aim": "op:Forest"
+    },
+    {
+     "leave": "me:Parallax Tide"
+    },
+    {
+     "where": {
+      "op:Forest": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Guardian Scalelord",
+   "variation": "T8 battlefield: mana value X or less, where X is this creature's power (counted as it is targeted)",
+   "text": "power 3: Hill Giant (4) can't be chosen, Sol Ring (1) returns",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "put": "me:Guardian Scalelord"
+    },
+    {
+     "fire": "me:Guardian Scalelord",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Guardian Scalelord",
+   "variation": "T8 battlefield: mana value X or less, where X is this creature's power: a +1/+1 counter makes it 4",
+   "text": "power 4: Hill Giant (4) returns",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "put": "me:Guardian Scalelord",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "fire": "me:Guardian Scalelord",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Julian Bashir, Frontier Doctor",
+   "variation": "T8 battlefield: mana value X or less, where X is ~'s power",
+   "text": "power 1: Llanowar Elves (1) returns, Hill Giant (4) can't",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "put": "me:Julian Bashir, Frontier Doctor"
+    },
+    {
+     "fire": "me:Julian Bashir, Frontier Doctor",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Julian Bashir, Frontier Doctor",
+   "variation": "T8 battlefield: mana value X or less, where X is ~'s power: three counters, power 4",
+   "text": "power 4: Hill Giant returns",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "put": "me:Julian Bashir, Frontier Doctor",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "fire": "me:Julian Bashir, Frontier Doctor",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moseo, Vein's New Dean",
+   "variation": "T8 battlefield: mana value X or less, where X is the amount of life you gained this turn",
+   "text": "gained 3: Hill Giant (4) can't be chosen, Llanowar Elves returns",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "put": "me:Moseo, Vein's New Dean"
+    },
+    {
+     "gain": {
+      "me": 3
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moseo, Vein's New Dean",
+   "variation": "T8 battlefield: the amount of life you gained this turn: 1 + 3 = 4",
+   "text": "gained 1 then 3: Hill Giant (4) returns",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "put": "me:Moseo, Vein's New Dean"
+    },
+    {
+     "gain": {
+      "me": 1
+     }
+    },
+    {
+     "gain": {
+      "me": 3
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moseo, Vein's New Dean",
+   "variation": "T8 battlefield: no life gained, no trigger (603.4)",
+   "text": "no life gained: nothing returns",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "pick": {
+      "me": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "put": "me:Moseo, Vein's New Dean"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Recommission",
+   "variation": "\"If a creature enters this way, it enters with an additional +1/+1 counter\": a creature gets it",
+   "text": "Return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield. If a creature enters this way, it enters with an additional +1/+1 counter on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "cast": "me:Recommission"
+    },
+    {
+     "where": {
+      "me:Savannah Lions": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Savannah Lions": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Recommission",
+   "variation": "…an artifact that is not a creature: no counter",
+   "text": "Return target artifact or creature card with mana value 3 or less from your graveyard to the battlefield. If a creature enters this way, it enters with an additional +1/+1 counter on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "cast": "me:Recommission"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Mind Stone": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Heroic Return",
+   "variation": "\"If a Hero enters this way, it enters with two additional +1/+1 counters\": a Hero gets them",
+   "text": "This spell costs {2} less to cast if a creature is attacking you. / Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Agents of S.H.I.E.L.D."
+     ]
+    },
+    {
+     "cast": "me:Heroic Return"
+    },
+    {
+     "where": {
+      "me:Agents of S.H.I.E.L.D.": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Agents of S.H.I.E.L.D.": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Heroic Return",
+   "variation": "…a creature that is not a Hero: no counters",
+   "text": "This spell costs {2} less to cast if a creature is attacking you. / Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Heroic Return"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "counterKind": {
+      "me:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
 }

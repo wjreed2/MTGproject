@@ -381,6 +381,34 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     putIn(g, 'Thalia, Guardian of Thraben'); g.flush(); g.dirty();
     check('Thalia taxes her own controller too (noncreature spells cost {1} more)', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '3U');
   }
+  console.log('increases on one player\'s turn or from some zones: Defense Grid, Paladin Class, Aven Interrupter');
+  {
+    const { t, g, op, putIn, lands } = pod(['Divination', 'Hill Giant', 'Defense Grid'], ['Divination', 'Paladin Class']);
+    lands(g, 'Island', 8); lands(g, 'Mountain', 2); lands(op, 'Island', 8);
+    putIn(g, 'Defense Grid'); g.flush(); g.dirty(); op.dirty();
+    check('Defense Grid: on its controller\'s own turn, Divination costs {2}{U}', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '2U', cost(g.castable(named(g, 'Divination'), 'hand')));
+    check('Defense Grid: the opponent casting on another player\'s turn pays {3} more ({5}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '5U', cost(op.castable(named(op, 'Divination'), 'hand')));
+    t.active = op; g.dirty(); op.dirty();
+    check('Defense Grid: on the opponent\'s own turn, no tax for them ({2}{U})', cost(op.castable(named(op, 'Divination'), 'hand')) === '2U', cost(op.castable(named(op, 'Divination'), 'hand')));
+    check('Defense Grid: and its own controller, off turn, pays {3} more (Hill Giant {6}{R}) — every player, its controller too', cost(g.castable(putIn(g, 'Hill Giant', 'hand'), 'hand')) === '6R', cost(g.castable(named(g, 'Hill Giant'), 'hand')));
+  }
+  {
+    const { t, g, op, putIn, lands } = pod(['Divination', 'Paladin Class'], ['Divination']);
+    lands(g, 'Island', 6); lands(op, 'Island', 6);
+    putIn(g, 'Paladin Class'); g.flush(); g.dirty(); op.dirty();
+    check('Paladin Class: an opponent\'s spell during its controller\'s turn costs {1} more ({3}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '3U', cost(op.castable(named(op, 'Divination'), 'hand')));
+    check('Paladin Class: its controller\'s own spells are not taxed ({2}{U})', cost(g.castable(putIn(g, 'Divination', 'hand'), 'hand')) === '2U', cost(g.castable(named(g, 'Divination'), 'hand')));
+    t.active = op; g.dirty(); op.dirty();
+    check('Paladin Class: on the opponent\'s own turn, no tax ({2}{U})', cost(op.castable(named(op, 'Divination'), 'hand')) === '2U', cost(op.castable(named(op, 'Divination'), 'hand')));
+  }
+  {
+    const { g, op, putIn, lands } = pod(['Aven Interrupter'], ['Think Twice', 'Divination']);
+    lands(g, 'Island', 4); lands(op, 'Island', 8);
+    putIn(g, 'Aven Interrupter'); g.flush(); g.dirty(); op.dirty();
+    const tt = putIn(op, 'Think Twice', 'graveyard');
+    check('Aven Interrupter: Think Twice flashed back from a graveyard costs {2} more ({4}{U})', cost(op.castable(tt, 'flashback')) === '4U', cost(op.castable(tt, 'flashback')));
+    check('Aven Interrupter: a spell from the hand is not taxed (Divination {2}{U})', cost(op.castable(putIn(op, 'Divination', 'hand'), 'hand')) === '2U', cost(op.castable(named(op, 'Divination'), 'hand')));
+  }
 
   console.log('a cost the game names (sneak / prepared): taxes and reductions still apply');
   {
@@ -487,6 +515,98 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
     check('…four lands: {1}{W}, the tapped Hill Giant', !!i && !i.fullCost && cost(i) === '1W' && hg.zone === 'graveyard' && sa.zone === 'battlefield', [i && i.fullCost, cost(i), sa.zone, hg.zone]);
   }
+  // ── costs that follow what the spell targets (read/cost.js scope 'target'; Game#spellCost; the full-cost choice) ─────
+  console.log('costs by target: Terror of the Peaks, Charix, Esior (taxes), Killian, Price of Fame, Strong Back (cuts)');
+  {   // Terror of the Peaks: the biggest threat, the AI pays the 3 life to target it
+    const { g, op, putIn, lands } = pod(['Murder'], ['Terror of the Peaks', 'Hill Giant']);
+    lands(g, 'Swamp', 3);
+    const tp = putIn(op, 'Terror of the Peaks'), hg = putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    const m = putIn(g, 'Murder', 'hand'); g.dirty(); const life = g.you.life;
+    const i = castNow(g, m); g.flush(); if (g.table) g.table.settle();
+    check('Terror of the Peaks: Murder at it costs {1}{B}{B} and 3 life, and the AI pays to destroy it', !!i && i.fullCost && cost(i) === '1BB +3life' && tp.zone === 'graveyard' && hg.zone === 'battlefield' && g.you.life === life - 3, [cost(i), tp.zone, hg.zone, life - g.you.life, sk(g)]);
+  }
+  {   // …declined: no life paid, and the Terror may not be the target
+    const { g, op, putIn, lands } = pod(['Murder'], ['Terror of the Peaks', 'Hill Giant']);
+    lands(g, 'Swamp', 3);
+    const tp = putIn(op, 'Terror of the Peaks'), hg = putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    g.pilot.wantsOptional = (gg, o, kind) => 0;
+    const m = putIn(g, 'Murder', 'hand'); g.dirty(); const life = g.you.life;
+    const i = castNow(g, m); g.flush(); if (g.table) g.table.settle();
+    check('…the tax declined: {1}{B}{B}, no life, and Murder destroys the Hill Giant (the Terror is not a legal target)', !!i && !i.fullCost && cost(i) === '1BB' && tp.zone === 'battlefield' && hg.zone === 'graveyard' && g.you.life === life, [cost(i), tp.zone, hg.zone, life - g.you.life, sk(g)]);
+  }
+  {   // the tax is the opponents' only: Terror's controller targets it for nothing
+    const { g, putIn, lands } = pod(['Murder', 'Terror of the Peaks'], []);
+    lands(g, 'Swamp', 3);
+    putIn(g, 'Terror of the Peaks'); g.flush(); g.dirty();
+    const i = g.castable(putIn(g, 'Murder', 'hand'), 'hand');
+    check('Terror of the Peaks: its own controller\'s spells are not taxed', !!i && cost(i) === '1BB' && !(i.cost.life), cost(i));
+  }
+  {   // Charix: {2} more; with three lands the AI cannot pay it and destroys the Hill Giant
+    const { g, op, putIn, lands } = pod(['Murder'], ['Charix, the Raging Isle', 'Hill Giant']);
+    lands(g, 'Swamp', 3);
+    const cx = putIn(op, 'Charix, the Raging Isle'), hg = putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    const i = castNow(g, putIn(g, 'Murder', 'hand')); g.flush(); if (g.table) g.table.settle();
+    check('Charix: three lands cannot pay {3}{B}{B}: Murder destroys the Hill Giant', !!i && cost(i) === '1BB' && cx.zone === 'battlefield' && hg.zone === 'graveyard', [cost(i), cx.zone, hg.zone, sk(g)]);
+  }
+  {   // …with five, choosing to pay {2} more, it destroys Charix
+    const { g, op, putIn, lands } = pod(['Murder'], ['Charix, the Raging Isle', 'Hill Giant']);
+    lands(g, 'Swamp', 5);
+    const cx = putIn(op, 'Charix, the Raging Isle'), hg = putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    g.pilot.wantsOptional = (gg, o, kind) => (kind === 'full_cost' ? 1 : 0);
+    const m = putIn(g, 'Murder', 'hand'), i = castNow(g, m); g.flush(); if (g.table) g.table.settle();
+    check('Charix: five lands, the tax paid: {3}{B}{B}, and nothing bars Charix as the target', !!i && i.fullCost && cost(i) === '3BB' && !m.targetIf && (cx.zone === 'graveyard' || hg.zone === 'graveyard'), [cost(i), !!m.targetIf, cx.zone, hg.zone, sk(g)]);
+  }
+  {   // Esior: only a commander its controller controls is protected
+    const { g, op, putIn, lands } = pod(['Murder'], ['Esior, Wardwing Familiar', 'Hill Giant']);
+    lands(g, 'Swamp', 6);
+    const es = putIn(op, 'Esior, Wardwing Familiar'), hg = putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    const m = putIn(g, 'Murder', 'hand');
+    let i = g.castable(m, 'hand');
+    check('Esior: no commander on the battlefield: Murder {1}{B}{B}, any creature', !!i && cost(i) === '1BB' && !m.targetIf, [cost(i), !!m.targetIf]);
+    hg.isCommander = true; op.dirty(); g.dirty();
+    g.pilot.wantsOptional = () => 0; i = g.castable(m, 'hand');
+    check('Esior: the Hill Giant is its controller\'s commander: not paid, it may not be targeted, Esior may', !!i && cost(i) === '1BB' && !!m.targetIf && !m.targetIf.fits(hg) && m.targetIf.fits(es), [cost(i), !!m.targetIf]);
+    g.pilot.wantsOptional = () => 1; i = g.castable(m, 'hand');
+    check('Esior: paid, {4}{B}{B}', !!i && i.fullCost && cost(i) === '4BB', cost(i));
+  }
+  {   // Killian: spells you cast that target a creature cost {2} less (and must then target one)
+    const { g, op, putIn, lands } = pod(['Murder', 'Killian, Ink Duelist'], ['Hill Giant']);
+    lands(g, 'Swamp', 2);
+    putIn(g, 'Killian, Ink Duelist'); const hg = putIn(op, 'Hill Giant'); g.flush(); op.flush(); g.dirty(); op.dirty();
+    const i = castNow(g, putIn(g, 'Murder', 'hand')); g.flush(); if (g.table) g.table.settle();
+    check('Killian: Murder costs {B}{B}, cast with two Swamps, the Hill Giant destroyed', !!i && cost(i) === '0BB' && hg.zone === 'graveyard', [cost(i), hg.zone, sk(g)]);
+  }
+  {   // …an opponent's Killian cuts nothing for you
+    const { g, op, putIn, lands } = pod(['Murder'], ['Killian, Ink Duelist']);
+    lands(g, 'Swamp', 3);
+    putIn(op, 'Killian, Ink Duelist'); op.flush(); op.dirty(); g.dirty();
+    const i = g.castable(putIn(g, 'Murder', 'hand'), 'hand');
+    check('Killian: an opponent\'s Killian: Murder still {1}{B}{B}', !!i && cost(i) === '1BB', cost(i));
+  }
+  {   // Price of Fame: {2} less if it targets a legendary creature, then it must
+    const { g, op, putIn, lands } = pod(['Price of Fame'], ['Killian, Ink Duelist', 'Hill Giant']);
+    lands(g, 'Swamp', 2);
+    const kl = putIn(op, 'Killian, Ink Duelist'), hg = putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    const i = castNow(g, putIn(g, 'Price of Fame', 'hand')); g.flush(); if (g.table) g.table.settle();
+    check('Price of Fame: a legendary creature there: {1}{B}, and it destroys Killian, not the Hill Giant', !!i && cost(i) === '1B' && kl.zone === 'graveyard' && hg.zone === 'battlefield', [cost(i), kl.zone, hg.zone, sk(g)]);
+  }
+  {
+    const { g, op, putIn, lands } = pod(['Price of Fame'], ['Hill Giant']);
+    lands(g, 'Swamp', 2);
+    putIn(op, 'Hill Giant'); op.flush(); op.dirty();
+    check('Price of Fame: no legendary creature: {3}{B}, not castable with two Swamps', !g.castable(putIn(g, 'Price of Fame', 'hand'), 'hand'));
+  }
+  {   // Strong Back: Aura spells you cast that target enchanted creature cost {3} less
+    const { g, putIn, lands } = pod(['Strong Back', 'Ancestral Mask', 'Hill Giant'], []);
+    lands(g, 'Forest', 1);
+    const hg = putIn(g, 'Hill Giant'); g.flush();
+    const sb = putIn(g, 'Strong Back'); sb.attachedTo = hg; g.flush(); g.dirty();
+    const am = putIn(g, 'Ancestral Mask', 'hand');
+    const i = g.castable(am, 'hand');
+    check('Strong Back: Ancestral Mask {2}{G} targeting the enchanted Hill Giant costs {G}', !!i && cost(i) === '0G' && !!am.targetIf && am.targetIf.fits(hg), [cost(i), !!am.targetIf]);
+    sb.attachedTo = null; g.dirty();
+    check('…Strong Back on nothing: no cut', !g.castable(am, 'hand'));
+  }
   // ── "Activated abilities of creatures you control cost {2} less … not less than one mana" (Game#groupAbilityCut) ───────
   console.log('a cut to the activated abilities of a group of creatures, never below one mana');
   {
@@ -500,6 +620,60 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     putIn(op, 'Heartstone'); op.dirty(); g.dirty();
     for (const o of g.bf) if (o.def.isLand) o.tapped = true; g.dirty();
     check('…and an opponent\'s Heartstone ({1} more off): still {1}, never below one mana: not with no untapped land', !g.activatable(ww, rec()), 'activatable for nothing');
+  }
+  console.log('…of a group of artifacts (never below one mana) and of lands (no floor)');
+  {   // Forensic Gadgeteer: artifacts you control, {1} less, never below one mana
+    const { g, op, putIn, lands } = pod(['Forensic Gadgeteer', "Wayfarer's Bauble", 'Mind Stone'], ['Forensic Gadgeteer']);
+    lands(g, 'Plains', 1);
+    const wb = putIn(g, "Wayfarer's Bauble"), ms = putIn(g, 'Mind Stone'); ms.tapped = true; g.dirty();   // (its own {C} would pay)
+    const rb = () => wb.def.activated[0], rm = () => ms.def.activated.find(r => /draw/i.test(r.a.text || ''));
+    check("Wayfarer's Bauble's {2} ability: not with one land", !g.activatable(wb, rb()), 'activatable');
+    putIn(op, 'Forensic Gadgeteer'); op.dirty(); g.dirty();
+    check("…an opponent's Forensic Gadgeteer cuts nothing for it", !g.activatable(wb, rb()), 'activatable');
+    putIn(g, 'Forensic Gadgeteer'); g.dirty();
+    check("…its controller's Forensic Gadgeteer ({1} less): {1}, activatable with one land", !!g.activatable(wb, rb()), sk(g));
+    for (const o of g.bf) if (o.def.isLand) o.tapped = true; g.dirty();
+    for (const o of g.bf) if (o.def.name === 'Mind Stone') o.tapped = false;
+    check("…Mind Stone's {1}, {T}, sacrifice: still {1}, never below one mana: not with no untapped land", !g.activatable(ms, rm()), 'activatable for nothing');
+  }
+  {   // Blossoming Tortoise: lands you control, {1} less, no floor
+    const { g, putIn, lands } = pod(['Blossoming Tortoise', 'Mutavault'], []);
+    const mv = putIn(g, 'Mutavault'); g.dirty();
+    const rec = () => mv.def.activated.find(r => /\{1\}/.test(r.a.text || '') && !/add/i.test(r.a.text || ''));
+    mv.tapped = true; g.dirty();
+    check("Mutavault's {1} ability: not with no untapped mana", !g.activatable(mv, rec()), 'activatable');
+    putIn(g, 'Blossoming Tortoise'); g.dirty();
+    check('…with Blossoming Tortoise ({1} less, no floor): {0}, activatable with nothing', !!g.activatable(mv, rec()), sk(g));
+    void lands;
+  }
+  // ── "You may cast Dragon spells without paying their mana costs" (read/cost.js scope 'omni' with kinds) ──────────────────
+  console.log('Omniscience for spells of one kind only');
+  {   // Dracogenesis: Dragon spells for nothing, other spells full price
+    const { g, putIn } = pod(['Dracogenesis', 'Shivan Dragon', 'Hill Giant'], []);
+    putIn(g, 'Dracogenesis'); g.dirty();
+    const sd = putIn(g, 'Shivan Dragon', 'hand'), hg = putIn(g, 'Hill Giant', 'hand');
+    const i = g.castable(sd, 'hand');
+    check('Dracogenesis: Shivan Dragon castable for nothing with no land', !!i && cost(i) === '0', [i && cost(i)]);
+    check('…Hill Giant (no Dragon) not castable with no land', !g.castable(hg, 'hand'));
+    if (i) g.cast(sd, i); g.flush(); if (g.table) g.table.settle();
+    check('…and the Shivan Dragon resolves onto the battlefield', sd.zone === 'battlefield', sd.zone);
+  }
+  {   // Rooftop Storm: {0} for Zombie creature spells
+    const { g, op, putIn } = pod(['Rooftop Storm', 'Diregraf Colossus', 'Hill Giant'], ['Rooftop Storm']);
+    const dc = putIn(g, 'Diregraf Colossus', 'hand'), hg = putIn(g, 'Hill Giant', 'hand');
+    putIn(op, 'Rooftop Storm'); op.dirty(); g.dirty();
+    check("Rooftop Storm: an opponent's does nothing for Diregraf Colossus", !g.castable(dc, 'hand'));
+    putIn(g, 'Rooftop Storm'); g.dirty();
+    const i = g.castable(dc, 'hand');
+    check('…its controller\'s: Diregraf Colossus (Zombie) for {0}', !!i && cost(i) === '0', [i && cost(i)]);
+    check('…Hill Giant (no Zombie) still not castable', !g.castable(hg, 'hand'));
+  }
+  {   // Obscuring Haze: its own "if you control a commander" free cast (the cost_reduction line restates def.alternative)
+    const { g, putIn } = pod(['Obscuring Haze', 'Hill Giant'], []);
+    const oh = putIn(g, 'Obscuring Haze', 'hand');
+    check('Obscuring Haze: no commander, no land: not castable', !g.castable(oh, 'hand') && !g.castable(oh, 'free_condition'));
+    const hg = putIn(g, 'Hill Giant'); hg.isCommander = true; g.dirty();
+    check('…with its controller\'s commander out: castable for nothing (its free_condition alternative)', !!g.castable(oh, 'free_condition') && !g.castable(oh, 'hand'), sk(g));
   }
   // ── "Whenever this creature attacks, the next spell you cast this turn costs {1} less" (read/cost.js scope 'turn') ────
   console.log('a cut for the rest of the turn, made by a trigger: the next spell, used up as it is cast');

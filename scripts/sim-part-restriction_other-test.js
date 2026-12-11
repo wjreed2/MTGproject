@@ -30,7 +30,7 @@ const same = (o, n) => o.def.name === n || o.def.name.split(' // ')[0] === n;
 const defOf = name => sim.loadDeck(deckOf([name])).unique.find(x => same({ def: x }, name));
 
 function scene(r) {
-  const mine = (r.me || []).concat(r.card), theirs = (r.op || []).concat(r.card);
+  const mine = (r.me || []).concat(r.card, Object.keys(r.spells || {})), theirs = (r.op || []).concat(r.card);
   const seats = [0, 1, 2, 3].slice(0, r.seats || 2).map(i => ({ deck: sim.loadDeck(deckOf(i === 0 ? mine : theirs)), name: 's' + i, pilot: sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   for (const x of t.games) { x.turn = 5; x.turnSeq = 5; x.turnKey = 'y5'; x.phase = 'main1'; x.you.drawnThisTurn = 1; }
@@ -114,6 +114,25 @@ function runRow(r) {
     const out = t.declareBlocks(h, new Map([[a, opp]]));
     const bl = (out.get(a) && out.get(a).blockers) || [];
     check(`${tag}${r.blocker} ${r.ok ? 'blocks it though the AI chose no blocks' : 'need not block'}`, bl.includes(b) === r.ok, bl.map(x => x.def.name));
+    return;
+  }
+  if (r.how === 'spend') {
+    // the mana's spend rider (read/add_mana.js rdSpendText): only the card's own mana pays; r.spells { name: castable }
+    for (const [name, want] of Object.entries(r.spells)) { const o = inHand(g, name); const got = !!g.castable(o, 'hand'); check(`${tag}${name} ${want ? 'can' : "can't"} be cast with its mana`, got === want, got); }
+    return;
+  }
+  if (r.how === 'tax') {
+    // an attack tax (Table#attackTax): {N} per creature the active player's opponent (h) attacks the card's controller (g) with
+    const got = t.attackTax(h, g), own = t.attackTax(g, h);
+    check(`${tag}attacking its controller costs {${r.tax}} per creature`, got === r.tax, got);
+    check(`${tag}its controller's own attacks are not taxed`, own === 0, own);
+    return;
+  }
+  if (r.how === 'cantwin') {
+    // "your opponents can't win the game" (Table#cantWin) and "you can't lose the game" (Table#cantLose)
+    check(`${tag}an opponent can't win the game`, t.cantWin(h) === true, t.cantWin(h));
+    check(`${tag}its controller can't lose the game`, !!t.cantLose(g, 'life total 0'), !!t.cantLose(g, 'life total 0'));
+    check(`${tag}its controller can still win`, t.cantWin(g) === false, t.cantWin(g));
     return;
   }
   if (r.how === 'pair' || r.how === 'set') {
