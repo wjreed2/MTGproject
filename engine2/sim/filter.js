@@ -996,6 +996,7 @@ function evalRd(g, rd, ctx, src) {
     case 'turn': {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
         case 'died': return diedAll(g) >= rd.n;               // any player's creatures
         case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c

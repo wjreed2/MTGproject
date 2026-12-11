@@ -9,7 +9,7 @@
     { "card": "Midnight Clock", "event": "upkeep", "v": "each upkeep", "own": 1, "opp": 1 },
     { "card": "Koma, Cosmos Serpent", "event": "upkeep", "v": "each upkeep", "own": 1, "opp": 1 },
     { "card": "Roiling Vortex", "event": "upkeep", "v": "each player's upkeep", "own": 1, "opp": 1, "life": [-1, -1] },
-    { "card": "Sulfuric Vortex", "event": "upkeep", "v": "each player's upkeep", "own": 1, "opp": 1 },
+    { "card": "Sulfuric Vortex", "event": "upkeep", "v": "each player's upkeep: 2 to that player only", "own": 1, "opp": 1, "life": [-2, -2] },
     { "card": "Seizan, Perverter of Truth", "event": "upkeep", "v": "each player's upkeep", "own": 1, "opp": 1, "life": [-2, -2] },
     { "card": "Sheoldred, Whispering One", "event": "upkeep", "v": "each opponent's upkeep (and its own 'your upkeep' trigger)", "own": 1, "opp": 1 },
     { "card": "Mogis, God of Slaughter", "event": "upkeep", "v": "each opponent's upkeep", "own": 0, "opp": 1 },
@@ -51,7 +51,7 @@
     { "card": "Archfiend of Depravity", "event": "end_step", "v": "each opponent's end step", "own": 0, "opp": 1 },
     { "card": "Goblin Spymaster", "event": "end_step", "v": "each opponent's end step", "own": 0, "opp": 1 },
     { "card": "Lingering Death", "event": "end_step", "v": "the end step of enchanted creature's controller", "setup": "attach_opp", "own": 0, "opp": 1 },
-    { "card": "Insubordination", "event": "end_step", "v": "the end step of enchanted creature's controller", "setup": "attach_opp", "own": 0, "opp": 1 },
+    { "card": "Insubordination", "event": "end_step", "v": "the end step of enchanted creature's controller", "setup": "attach_opp", "own": 0, "opp": 1, "life": [0, -2] },
     { "card": "Archivist of Gondor", "event": "end_step", "v": "the monarch's end step", "setup": "monarch_opp", "own": 0, "opp": 1 },
     { "card": "Archivist of Gondor", "event": "end_step", "v": "the monarch's end step (we are the monarch)", "setup": "monarch_me", "own": 1, "opp": 0 }
   ]

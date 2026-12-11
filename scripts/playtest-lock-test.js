@@ -38,6 +38,10 @@ console.log('card lock');
     check('an unread becomes-untapped head adds words:trigger:becomes_untapped', st('becomes_untapped', 'Whenever you untap one or more permanents during your untap step, draw a card.') === 'draw,trigger:becomes_untapped,words:trigger:becomes_untapped', st('becomes_untapped', 'x'));
     check('a read tapped-for-mana trigger: trigger:tapped_for_mana only', st('tapped_for_mana', 'Whenever a player taps a land for mana, draw a card.') === 'draw,trigger:tapped_for_mana', st('tapped_for_mana', 'Whenever a player taps a land for mana, draw a card.'));
     check('a read life trigger: trigger:lifegain only', st('lifegain', 'Whenever you gain life for the first time each turn, draw a card.') === 'draw,trigger:lifegain', st('lifegain', 'Whenever you gain life for the first time each turn, draw a card.'));
+    check('a read discard trigger: trigger:discard only', st('discard', 'Whenever you discard a card, draw a card.') === 'draw,trigger:discard', st('discard', 'Whenever you discard a card, draw a card.'));   // P31d
+    check('a read main phase trigger (filed turn_begins): trigger:turn_begins only', st('turn_begins', 'At the beginning of your first main phase, draw a card.') === 'draw,trigger:turn_begins', st('turn_begins', 'At the beginning of your first main phase, draw a card.'));   // P31e
+    check('an unread main phase head adds words:trigger:main_phase', st('main_phase', 'Visit — Draw a card.') === 'draw,trigger:main_phase,words:trigger:main_phase', st('main_phase', 'Visit — Draw a card.'));
+    check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
     check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }
   // P28: the same for the combat triggers (attack, unblocked: read/trigger_attack.js; block, becomes_blocked: read/trigger_block.js)
@@ -92,7 +96,7 @@ console.log('reading check');
   check('modes_choose and modes_count', codes(modal(2), M) === 'modes_choose' && codes([ab(M, [{ op: 'modal', text: M, modes: { choose: 1, options: [[{ op: 'draw', text: 'Draw a card.' }]] } }])], M) === 'modes_count');
   check('unread_sentence: a sentence the data never quotes', codes([ab('Draw a card.', [{ op: 'draw', text: 'Draw a card.' }])], 'Draw a card.\nEach opponent loses 3 life at the beginning of your upkeep.') === 'unread_sentence');
   check('a keyword line and reminder text are not sentences to quote', codes([ab('Draw a card.', [{ op: 'draw', text: 'Draw a card.' }])], 'Flying, vigilance (This creature can fly.)\nDraw a card.', { keywords: [{ name: 'Flying' }, { name: 'Vigilance' }] }) === '');
-  check('no field: "you may" and a free-text filter are counted, not held against the card', nf([ab('You may destroy target nonland permanent.', [{ op: 'destroy', target: { who: 'any', object: { types: ['permanent'], text: 'nonland' } }, text: 'You may destroy target nonland permanent.' }])], 'You may destroy target nonland permanent.') === 'filter_text,optional');
+  check('no field: a free-text filter is counted, not held against the card; a "you may" read/optional.js reads has its field (P37)', nf([ab('You may destroy target nonland permanent.', [{ op: 'destroy', target: { who: 'any', object: { types: ['permanent'], text: 'nonland' } }, text: 'You may destroy target nonland permanent.' }])], 'You may destroy target nonland permanent.') === 'filter_text');
   check('words shared by two effects are not held against either', codes([ab('Target opponent loses 1 life and you gain 1 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'Target opponent loses 1 life and you gain 1 life.' }, { op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Target opponent loses 1 life and you gain 1 life.' }])], 'Target opponent loses 1 life and you gain 1 life.') === '');
 }
 {
@@ -186,6 +190,26 @@ console.log('reading check');
   check('a strive line with no target op is words:keyword:strive', L.partsOf({ name: 'Test Strive', keywords: new Map([['strive', '{1}{G}']]), text: 'Strive \u2014 This spell costs {1}{G} more to cast for each target beyond the first.', abilities: [] }).has('words:keyword:strive'));
   check('an enrage line with no trigger is words:keyword:enrage', L.partsOf({ name: 'Test Raptor', keywords: new Map([['enrage', null]]), text: 'Enrage \u2014 Whenever this creature is dealt damage, draw a card.', abilities: [] }).has('words:keyword:enrage'));
   check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
+}
+{
+  console.log('P47: transform / morph / disguise / manifest wordings read/keyword.js leaves unread give words:keyword:<name>; transforms / turned_face_up heads read/trigger_face.js leaves unread give words:trigger:<event>');
+  const L = require('./playtest-card-lock');
+  const morph = (line) => ({ name: 'Test Morph', keywords: new Map([['morph', null]]), text: line, abilities: [] });
+  check('Morph {2}{U} is keyword:morph only', !L.partsOf(morph('Morph {2}{U}')).has('words:keyword:morph') && L.partsOf(morph('Morph {2}{U}')).has('keyword:morph'), [...L.partsOf(morph('Morph {2}{U}'))]);
+  check('Morph\u2014Reveal a blue card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'));
+  check('Morph {X}{B}{B} is words:keyword:morph', L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'));
+  const dis = { name: 'Test Disguise', keywords: new Map([['disguise', null]]), text: 'Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.', abilities: [] };
+  check('a reduced disguise cost is words:keyword:disguise', L.partsOf(dis).has('words:keyword:disguise'));
+  const md = (text, effects) => ({ name: 'Test Dread', keywords: new Map([['manifest dread', null]]), text, abilities: [{ kind: 'triggered', text, trigger: { event: 'etb' }, effects }] });
+  const pfz = { op: 'play_from_zone', keyword: 'Manifest dread', text: 'Manifest dread.', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' }, rd: { form: 'manifest', dread: true } };
+  check('a manifest dread ability with a manifest effect is keyword:manifest dread only', !L.partsOf(md('When this creature enters, manifest dread.', [pfz])).has('words:keyword:manifest dread'));
+  check('one with no manifest effect is words:keyword:manifest dread', L.partsOf(md('When this creature enters, manifest dread twice.', [{ op: 'draw', text: 'x', rd: { form: 'x' } }])).has('words:keyword:manifest dread'));
+  const st = (ev, text) => [...L.partsOf({ name: 'Test Face', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+  check('"when this creature is turned face up" (filed as transforms) is read', st('transforms', 'When this creature is turned face up, draw a card.') === 'draw,trigger:transforms');
+  check('"whenever a permanent you control is turned face up" is read', st('turned_face_up', 'Whenever a permanent you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up');
+  check('"when equipped creature transforms" is read', st('transforms', 'When equipped creature transforms, draw a card.') === 'draw,trigger:transforms');
+  check('"transforms or enters transformed" adds words:trigger:transforms', st('transforms', 'Whenever a permanent you control transforms or a permanent you control enters transformed, draw a card.') === 'draw,trigger:transforms,words:trigger:transforms');
+  check('two heads joined by "and whenever" add words:trigger:turned_face_up', st('turned_face_up', 'Whenever another Detective you control enters and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up,words:trigger:turned_face_up');
 }
 {
   console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');

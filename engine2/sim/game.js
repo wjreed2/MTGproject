@@ -44,11 +44,14 @@ const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
+const TFACE = require('./read/trigger_face');   // P47: transforms / turned-face-up triggers, read once (rec.a.trigger.rdFace)
 const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
 const TLF = require('./read/trigger_landfall');
 const TBT = require('./read/trigger_becomes_target');
 const TDR = require('./read/trigger_draw');
 const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost triggers, read once (rec.a.trigger.rdLife)
+const TMAIN = require('./read/trigger_main_phase');   // P31e: main phase triggers (main_phase / turn_begins), read once (rec.a.trigger.rdMain)
+const TDIS = require('./read/trigger_discard');   // P31d: discard / cycle triggers, read once (rec.a.trigger.rdDiscard)
 const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
 const TATK = require('./read/trigger_attack');   // P28: attack / unblocked triggers, read once (rec.a.trigger.rdAtk)
 const RML = require('./read/mill'), RSCT = require('./read/scry');   // P46: mill / scry / surveil trigger heads
@@ -484,7 +487,7 @@ class Game {
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     // P49: a predefined-token keyword (treasure, food, …) runs nothing itself (its sentences are other parts'): its unread
     // sentence only keeps the card out of verified (the lock's words:keyword:<name>), it is not a gap in play.
-    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
@@ -837,7 +840,7 @@ class Game {
     const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
     if (this.noMaxHand() || this.you.hand.length <= maxHand) return [];
     const out = [];
-    for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand) || []) if (this.discard(o)) out.push(o);
+    out.push(...this.discardAll(this.pilot.chooseDiscard(this, this.you.hand.length - maxHand) || []));
     return out;
   }
   /** "Your maximum hand size is five" (Necrodominance): the smallest such number among this player's permanents, else seven. */
@@ -1208,9 +1211,9 @@ class Game {
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
     if (this.table && !this.table.dayNight && d.rdReps && d.rdReps.day) this.table.setDayNight('day');
-    if (this.table && (d.keywords.has('daybound') || d.keywords.has('nightbound'))) {
+    if (this.table && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound'))) {
       if (!this.table.dayNight) this.table.setDayNight('day');
-      else if (this.table.dayNight === 'night' && d.keywords.has('daybound') && d.backDef && !obj.frontDef) this.transform(obj);
+      else if (this.table.dayNight === 'night' && RKW.kw(d, 'daybound') && d.backDef && !obj.frontDef) this.transform(obj);
     }
     if ((d.keywords.has('start your engines!') || /(^|\n)start your engines!/i.test(d.text || '')) && !this.speed) { this.speed = 1; this.note('    start your engines! (speed 1)'); }
     // Devour N ("Devour Food 3"): as it enters, sacrifice any number of them; N +1/+1 counters for each.
@@ -1359,6 +1362,13 @@ class Game {
    * opponent's: "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield
    * instead", read/discard.js oppDiscardOf). Madness (702.35a): the card is discarded into exile, and a madness trigger lets
    * its owner cast it for its madness cost or put it into the graveyard (702.35b). Returns true when the card was discarded. */
+  /** P31d: discard several cards as one event batch (603.2c: "whenever you discard one or more cards" triggers once). Returns those discarded. */
+  discardAll(list, opts) {
+    const outer = this.dBatchOpen; if (!outer) this.dBatchOpen = { objs: [] };
+    const done = [];
+    try { for (const o of list || []) if (this.discard(o, opts)) done.push(o); } finally { if (!outer) this.dBatchOpen = null; }
+    return done;
+  }
   discard(obj, opts) {
     if (obj.zone !== 'hand') return false;
     const by = opts && opts.by;
@@ -1367,7 +1377,15 @@ class Game {
     this.note(`discard ${obj.def.name}${mad ? ' (madness: into exile)' : opp ? ' (an opponent made them: onto the battlefield instead)' : ''}`);
     if (opp) this.move(obj, 'battlefield', opp.counters ? { putCounters: opp.counters } : undefined);
     else this.move(obj, mad ? 'exile' : 'graveyard');
-    this.emit('discard', { obj, by: by || null, random: !!(opts && opts.random) });
+    // P31d: the cards one effect or cost discards together are one batch (Game#discardAll; "one or more cards"), numbered per turn
+    const tk = this.table ? this.table.turnId() : this.turnKey;
+    if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
+    let dBatch = this.dBatchOpen;
+    if (!dBatch) dBatch = { objs: [], nth: ++this.dTurn.batches };
+    else if (!dBatch.nth) dBatch.nth = ++this.dTurn.batches;
+    dBatch.objs.push(obj);
+    const cycled = !!(opts && opts.cycled);
+    this.emit('discard', { obj, by: by || null, random: !!(opts && opts.random), cycled, cycNth: cycled ? ++this.dTurn.cycles : 0, dBatch });
     if (this.table) this.table.markDiscard(this); else this.discardKey = this.turnKey;
     if (mad && obj.zone === 'exile') {
       const moves = obj.moves || 0;
@@ -2457,6 +2475,35 @@ class Game {
           if (!TLIFE.fits(this, rdF, evt, src, F, event)) continue;
           if (tr.once_each_turn && !rdF.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
+        // P31d: a discard trigger decides from its reading only (read/trigger_discard.js): whose discard, cycled or not, made by an
+        // opponent's spell or ability, the card itself or another, what kind of card, N or more of one batch, the first this turn.
+        const rdDi = TDIS.EVENTS.has(tr.event) && !rec.keyword ? TDIS.read(rec, src.def) : null;
+        if (rdDi) {
+          if (event !== 'discard') continue;
+          if (rdDi.unread) { this.skip(src.def.frontName || src.def.name, 'discard trigger not read: ' + rdDi.unread); continue; }
+          if (!onBf && !TDIS.offField(rdDi, evt, src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TDIS.fits(this, rdDi, evt, src)) continue;
+          if (rdDi.some) { const b = evt.dBatch || evt; src.used = src.used || {}; if (src.used['db' + rec.idx] === b) continue; src.used['db' + rec.idx] = b; }
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31e: a main phase trigger decides from its reading only (read/trigger_main_phase.js): which main phase, whose.
+        const rdMn = TMAIN.EVENTS.has(tr.event) && !rec.keyword ? TMAIN.read(rec, src.def) : null;
+        if (rdMn) {
+          if (rdMn.staticRule) continue;
+          if (rdMn.unread) { if (event === 'precombat_main' && (evt.controller !== 'opp')) this.skip(src.def.frontName || src.def.name, 'main phase trigger not read: ' + rdMn.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec))) continue;
+          if (!TMAIN.fits(this, rdMn, evt, src, event)) continue;
+        }
+        // P47: a "transforms" / "is turned face up" trigger decides from its reading only (read/trigger_face.js): this object, the
+        // creature it is attached to, or any permanent that fits; whose; which face it transforms into; "enters or …" hears both.
+        const rdFc0 = TFACE.EVENTS.has(tr.event) && !rec.keyword ? TFACE.read(rec, src.def) : null, rdFc = rdFc0 && !rdFc0.alias ? rdFc0 : null;
+        if (rdFc) {
+          if (rdFc.unread) { if (TFACE.EVENTS.has(event)) this.skip(src.def.frontName || src.def.name, 'transform / face-up trigger not read: ' + rdFc.unread); continue; }
+          if (!rdFc.hear.includes(event)) continue;
+          if (!onBf) continue;
+          if (!TFACE.fits(this, rdFc, evt, src, F)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
         // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only
         // (read/trigger_leave.js): what left, whose it was as it left (603.10a), from where to where, who sacrificed it, the batch.
         const event0 = event;
@@ -2516,7 +2563,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdFc;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; }
@@ -2697,16 +2744,20 @@ class Game {
     if (x === false) return null;
     const { src, rec, evt } = x || q;
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
+    // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
+    if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some) ctx.evt = Object.assign({}, evt, { amount: TDIS.batchCount(rec.a.trigger.rdDiscard, evt) });
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
+    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdMain && !rec.a.trigger.rdMain.unread) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
+    // P47: "…is turned face up, if it's a creature" (read/trigger_face.js ifCreature): checked again as it resolves (603.4)
+    if (rec.a.trigger.rdFace && rec.a.trigger.rdFace.ifCreature && !rec.keyword && !(evt && evt.obj && evt.obj.zone === 'battlefield' && (evt.obj.home || this).isCreature(evt.obj))) return null;
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
       const r = F.condition(this, tc, ctx);
       if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
@@ -2743,7 +2794,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -4640,7 +4691,8 @@ class Game {
       else if (p.kind === 'discard') {
         const hand = this.you.hand.filter(o => o !== obj);
         const picks = p.random ? (() => { const h = hand.slice(), out = []; for (let j = 0; j < p.n && h.length; j++) out.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); return out; })() : (this.pilot.chooseDiscard(this, p.n, obj) || []).filter(o => hand.includes(o)).slice(0, p.n);
-        for (const o of picks) { this.note(`    ${label}: discards ${o.def.name}${p.random ? ' at random' : ''}`); this.discard(o); }
+        for (const o of picks) this.note(`    ${label}: discards ${o.def.name}${p.random ? ' at random' : ''}`);
+        this.discardAll(picks);
       } else if (p.kind === 'tap') {
         const cands = this.tapCostPicks({ what: p.what }, obj);
         const tp = cands.length > p.n && this.pilot.chooseTapCost ? (this.pilot.chooseTapCost(this, cands, p.n, obj, label) || []).filter(o => cands.includes(o)).slice(0, p.n) : cands.slice(0, p.n);
@@ -5699,14 +5751,14 @@ class Game {
       if (picks.length) this.note(`    exile ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
       for (const o of picks) this.move(o, 'exile');
     }
-    if (ex0 && ex0.discardHand) for (const o of this.you.hand.slice()) this.discard(o);
+    if (ex0 && ex0.discardHand) this.discardAll(this.you.hand.slice());
     if (ex0 && ex0.discardRandom) {
       // Not a choice: the game's rng picks from the hand as the cost is paid; the card is a real discard (madness, "whenever you
       // discard") and the ability reads it (ctx.discarded: Pyromancy's mana value, Stormscale Anarch's colours).
       const hand = this.you.hand;
       if (hand.length) { const o = hand[Math.floor(this.rng() * hand.length)]; this.note(`    ${obj.def.name}: discards ${o.def.name} at random`); this.discard(o); costDiscarded = o; }
-    } else if (ex0 && ex0.discardN) for (const o of this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined)) this.discard(o);
-    else if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
+    } else if (ex0 && ex0.discardN) this.discardAll(this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined));
+    else if (c.discard) this.discardAll(this.pilot.chooseDiscard(this, c.discard));
     if (info.rc) {
       if (info.rc.energy) { this.you.pcounters.energy -= info.rc.energy; this.note(`    pays ${info.rc.energy} energy`); }
       else if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
@@ -6209,7 +6261,10 @@ class Game {
     if (rdh.t.once) obj.used['once' + rec.idx] = true;
     this.note(`discard ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
-    this.move(obj, 'graveyard'); this.emit('discard', { obj, cycled: true });
+    this.move(obj, 'graveyard');
+    { const tk = this.table ? this.table.turnId() : this.turnKey; if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
+      const cyc = !!rdh.cycling;   // P31d: cycling (702.29) is the discard that "cycle" triggers hear; channel and the like are plain discards
+      this.emit('discard', { obj, cycled: cyc, cycNth: cyc ? ++this.dTurn.cycles : 0, dBatch: { objs: [obj], nth: ++this.dTurn.batches } }); }
     this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
@@ -6419,6 +6474,12 @@ class Game {
     const shaped = LAY.lift(this, obj);                           // its real face turns; the effects on it go on applying (712.8)
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if (obj.isToken && obj.def.subLc.includes('incubator') && !this.isCreature(obj)) {
+      // P47: an Incubator token is double-faced (111.10j); "transform target Incubator token" turns it to its back face, a 0/0
+      // Phyrexian artifact creature with its counters (the token's own ability does the same: effects.js incubate_flip)
+      if (shaped) LAY.sync(this);
+      return effects.OPS.incubate_flip(this, {}, { src: obj });
+    }
     else { if (shaped) LAY.sync(this); return false; }
     obj.tfCount = (obj.tfCount || 0) + 1;
     obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
@@ -6525,7 +6586,7 @@ class Game {
   cycle(obj, cost, plan) {
     this.note(`cycle ${obj.def.name}`);
     this.pay(plan); this.turnMana += cost.generic + cost.pips.length;
-    this.discard(obj);
+    this.discard(obj, { cycled: true });   // P31d: a cycle (702.29a), which "when you cycle" triggers hear
     if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: obj.def.name + ' (cycling)', effs: [], ctx: {}, resolve: () => this.draw(1) }); else this.draw(1);
     this.flush();
   }
@@ -6631,7 +6692,7 @@ class Game {
     this._phase('main1');
     this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
     this.radStep();
-    this.emit('precombat_main'); this.flush();
+    this._mainNth = 1; this.emit('precombat_main'); this.flush();
     for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
     if (this.paradigms) for (const [name, p] of this.paradigms) {
       if (p.from === this.turnSeq || this.over) continue;
@@ -6650,7 +6711,7 @@ class Game {
       const ph = this.phaseQ.shift();
       if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
-      else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+      else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
     this.phaseQ = null;
     if (!this.over) {
@@ -7278,9 +7339,11 @@ const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for 
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
 function atkCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TATK.EVENTS.has(tr.event) && !rec.keyword && tr.rdAtk && tr.rdAtk.v && tr.rdAtk.v.condRead); }   // P28
+function faceCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TFACE.EVENTS.has(tr.event) && !rec.keyword && tr.rdFace && tr.rdFace.ifCreature && /^if it'?s a creature$/i.test(String((tr.condition && tr.condition.text) || '').trim())); }   // P47
 function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
 const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice', 'to_command']);
 function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed && !rd.later; }
+function discCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TDIS.EVENTS.has(tr.event) && !rec.keyword && tr.rdDiscard && tr.rdDiscard.condRead); }   // P31d
 function lifeCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLIFE.EVENTS.has(tr.event) && !rec.keyword && tr.rdLife && tr.rdLife.condRead); }
 function tapCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TTAP.EVENTS.has(tr.event) && !rec.keyword && tr.rdTap && tr.rdTap.condRead); }
 function drawCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'draw' && !rec.keyword && tr.rdDraw && tr.rdDraw.condRead); }
@@ -7372,14 +7435,9 @@ function faceDownForestDef() {
 // Morph / megamorph / disguise: { kind, cost } of turning it face up, from the keyword or the card's own costs.
 function morphOf(def) {
   if (!def || def._morph !== undefined) return def ? def._morph : null;
-  let out = null;
-  for (const k of ['megamorph', 'morph', 'disguise']) {
-    let p = def.keywords && def.keywords.get(k);
-    if (!(p && /\{/.test(p))) for (const a of (def.alternative || []).concat(def.additional || [])) { const m = new RegExp('^' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(String(a.text || '').trim()); if (m) { p = m[1]; break; } }
-    if (!(p && /\{/.test(p)) && def.keywords && def.keywords.has(k)) { const m = new RegExp('(?:^|\\n)' + k + ' ((?:\\{[^}]+\\})+)', 'i').exec(def.text || ''); p = m ? m[1] : null; }
-    if (p && /\{/.test(p)) { out = { kind: k, cost: parseCost(p) }; break; }
-  }
-  return (def._morph = out);
+  // P47: the cost is read/keyword.js's (rdKw.morph / megamorph / disguise); an unread cost is never offered
+  const r = RKW.faceUpKw(def);
+  return (def._morph = r ? { kind: r.kind, cost: parseCost(r.cost) } : null);
 }
 // "As this creature is turned face up, …" (Hooded Hydra's five counters).
 function faceUpReplacement(rec) { return RR.read(rec, null).form === 'face_up'; }

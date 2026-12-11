@@ -207,6 +207,7 @@ function buildDef(entry) {
     // the back face's printed power and toughness are the card row's (the card data's own figure is not always the printed one)
     { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && back.hasPT && f2 && /^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }
     def.backDef = back;
+    if (def.layout === 'transform') def.identity = Array.isArray(row.color_identity_json) ? row.color_identity_json : null;   // P47: read/keyword.js transform (a back face's colour indicator)
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
     if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
       const both = buildDef({ name: entry.name, qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });
@@ -240,6 +241,7 @@ function buildDef(entry) {
       const { text, ...rest } = sub; r.a.trigger = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { subject: rest });
     }
   }
+  require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
@@ -291,6 +293,7 @@ function buildDef(entry) {
   require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
+  require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
   return def;
 }
 
@@ -479,6 +482,7 @@ function castOptions(def, entry) {
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'saga_chapter', 'gains_ability_word_bonus']) require('./read/trigger_' + ev).parse(def);   // P53: saga chapters, the data's catch-all event   // P31: whose step each step trigger hears, read once
   require('./read/trigger_tap').parse(def);    // P31c: becomes tapped / untapped / tapped for mana triggers (rec.a.trigger.rdTap)
+  require('./read/trigger_discard').parse(def);   // P31d: discard / cycle triggers (rec.a.trigger.rdDiscard)
   require('./read/trigger_life').parse(def);   // P31c: life gained / lost triggers (rec.a.trigger.rdLife)
   require('./read/trigger_cast_spell').parse(def);   // P29: when each cast trigger fires (who cast what, from where, which spell of the turn), read once    // P12: when each enters trigger fires (who, what, how many, from where), read once
   // "Creatures attacking your opponents and/or planeswalkers they control get +2/+0" (Roar of Resistance): every such creature,

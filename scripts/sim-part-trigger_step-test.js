@@ -191,13 +191,14 @@ console.log('table: the order of the person\'s simultaneous triggers (their seat
   check('the player\'s chosen order is the order they resolve in (reversed choice, reversed resolution)', a.join() === b.slice().reverse().join(), { a, b });
 }
 
-console.log('lock witness: Fresh Start (an Aura: enchanted creature loses all abilities; its -5/-0 is a known fault)');
+console.log('lock witness: Fresh Start (an Aura: enchanted creature loses all abilities; and gets -5/-0)');
 {
   const { t, g, o, put } = pod(['Fresh Start'], ['Legion Warboss']);
   const w = put(o, 'Legion Warboss'); settle(t);
   const p0 = o.chars(w).power;
   const fs = put(g, 'Fresh Start', 'hand'); g.move(fs, 'battlefield'); g._auraLand(fs, { auraPick: { host: w } }); g.dirty(); o.dirty(); settle(t);
-  check('Fresh Start on Legion Warboss: it loses all abilities', !!w.neutered, w.neutered);   // its -5/-0 is NOT applied (Game#_auraLand neutered path; QUEUE: found, not fixed)
+  check('Fresh Start on Legion Warboss: it loses all abilities', !!w.neutered, w.neutered);
+  check('and gets -5/-0', o.chars(w).power === p0 - 5, { was: p0, now: o.chars(w).power });
   seen = []; step(t, o, 'begin_combat');
   check('it has lost its beginning-of-combat trigger', count(w) === 0, count(w));
 }
