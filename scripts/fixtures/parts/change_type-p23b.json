@@ -1,0 +1,2127 @@
+{
+ "part": "change_type",
+ "rows": [
+  {
+   "card": "RMS Titanic",
+   "variation": "crew N (the data's change_type: Game#crew)",
+   "text": "Crew 3",
+   "steps": [
+    {
+     "put": "me:RMS Titanic"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "is": {
+      "me:RMS Titanic": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "crew": {
+      "me:RMS Titanic": [
+       "me:Hill Giant"
+      ]
+     }
+    },
+    {
+     "is": {
+      "me:RMS Titanic": {
+       "creature": true
+      }
+     }
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "me:RMS Titanic": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aerial Surveyor",
+   "variation": "crew N (the data's change_type: Game#crew)",
+   "text": "Crew 2",
+   "steps": [
+    {
+     "put": "me:Aerial Surveyor"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "is": {
+      "me:Aerial Surveyor": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "crew": {
+      "me:Aerial Surveyor": [
+       "me:Hill Giant"
+      ]
+     }
+    },
+    {
+     "is": {
+      "me:Aerial Surveyor": {
+       "creature": true
+      }
+     }
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "me:Aerial Surveyor": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mobile Garrison",
+   "variation": "crew N (the data's change_type: Game#crew)",
+   "text": "Crew 2",
+   "steps": [
+    {
+     "put": "me:Mobile Garrison"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "is": {
+      "me:Mobile Garrison": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "crew": {
+      "me:Mobile Garrison": [
+       "me:Hill Giant"
+      ]
+     }
+    },
+    {
+     "is": {
+      "me:Mobile Garrison": {
+       "creature": true
+      }
+     }
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "me:Mobile Garrison": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fell Gravship",
+   "variation": "station striation: an artifact creature at N+ (k7d)",
+   "text": "8+ | ...",
+   "steps": [
+    {
+     "put": "me:Fell Gravship",
+     "quiet": true
+    },
+    {
+     "addCounters": {
+      "me:Fell Gravship": {
+       "charge": 7
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Fell Gravship": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Fell Gravship": {
+       "charge": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Fell Gravship": {
+       "creature": true,
+       "pt": "3/2",
+       "kws": [
+        "flying",
+        "lifelink"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Specimen Freighter",
+   "variation": "station striation: an artifact creature at N+ (k7d)",
+   "text": "9+ | ...",
+   "steps": [
+    {
+     "put": "me:Specimen Freighter",
+     "quiet": true
+    },
+    {
+     "addCounters": {
+      "me:Specimen Freighter": {
+       "charge": 8
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Specimen Freighter": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Specimen Freighter": {
+       "charge": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Specimen Freighter": {
+       "creature": true,
+       "pt": "4/7",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Metallic Mimic",
+   "variation": "is the chosen type in addition (chosen as it enters)",
+   "text": "This creature is the chosen type in addition to its other types.",
+   "steps": [
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "elf"
+     }
+    },
+    {
+     "put": "me:Metallic Mimic"
+    },
+    {
+     "is": {
+      "me:Metallic Mimic": {
+       "subs": [
+        "shapeshifter",
+        "elf"
+       ],
+       "notSubs": [
+        "goblin"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Adaptive Automaton",
+   "variation": "is the chosen type in addition (chosen as it enters)",
+   "text": "This creature is the chosen type in addition to its other types.",
+   "steps": [
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "elf"
+     }
+    },
+    {
+     "put": "me:Adaptive Automaton"
+    },
+    {
+     "is": {
+      "me:Adaptive Automaton": {
+       "subs": [
+        "construct",
+        "elf"
+       ],
+       "notSubs": [
+        "goblin"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Titan of Littjara",
+   "variation": "is the chosen type in addition (chosen as it enters)",
+   "text": "This creature is the chosen type in addition to its other types.",
+   "steps": [
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "elf"
+     }
+    },
+    {
+     "put": "me:Titan of Littjara"
+    },
+    {
+     "is": {
+      "me:Titan of Littjara": {
+       "subs": [
+        "illusion",
+        "elf"
+       ],
+       "notSubs": [
+        "goblin"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Xenograft",
+   "variation": "each creature you control is the chosen type (WHO: yours only)",
+   "text": "Each creature you control is the chosen type in addition to its other types.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "elf"
+     }
+    },
+    {
+     "put": "me:Xenograft"
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "subs": [
+        "giant",
+        "elf"
+       ]
+      },
+      "op:Craw Wurm": {
+       "subs": [
+        "wurm"
+       ],
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    },
+    {
+     "leave": "me:Xenograft"
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    }
+   ],
+   "seats": 2
+  },
+  {
+   "card": "Lifecraft Engine",
+   "variation": "Vehicle creatures you control are the chosen type (TAIL: crew is no layer-4 change)",
+   "text": "Vehicle creatures you control are the chosen creature type in addition to their other types.",
+   "steps": [
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "elf"
+     }
+    },
+    {
+     "put": "me:Lifecraft Engine"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "is": {
+      "me:Lifecraft Engine": {
+       "creature": false
+      },
+      "me:Hill Giant": {
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    },
+    {
+     "crew": {
+      "me:Lifecraft Engine": [
+       "me:Hill Giant"
+      ]
+     }
+    },
+    {
+     "is": {
+      "me:Lifecraft Engine": {
+       "creature": true
+      }
+     }
+    }
+   ],
+   "tail": true
+  },
+  {
+   "card": "Alloy Golem",
+   "variation": "is the chosen color (chosen as it enters)",
+   "text": "This creature is the chosen color.",
+   "steps": [
+    {
+     "chooses": {
+      "seat": "me",
+      "color": "G"
+     }
+    },
+    {
+     "put": "me:Alloy Golem"
+    },
+    {
+     "is": {
+      "me:Alloy Golem": {
+       "colors": "G"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shimmerwilds Growth",
+   "variation": "enchanted land is the chosen color",
+   "text": "Enchanted land is the chosen color.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "color": "R"
+     }
+    },
+    {
+     "put": "me:Shimmerwilds Growth",
+     "attach": "me:Forest"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "colors": "R"
+      }
+     }
+    },
+    {
+     "leave": "me:Shimmerwilds Growth"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shifting Sky",
+   "variation": "all nonland permanents are the chosen color (WHO: every player's)",
+   "text": "All nonland permanents are the chosen color.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Forest"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "color": "B"
+     }
+    },
+    {
+     "put": "me:Shifting Sky"
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "colors": "B"
+      },
+      "op:Serra Angel": {
+       "colors": "B"
+      },
+      "op2:Forest": {
+       "colors": ""
+      },
+      "me:Shifting Sky": {
+       "colors": "B"
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Imagecrafter",
+   "variation": "target creature becomes that type until end of turn (chosen as it resolves)",
+   "text": "Choose a creature type other than Wall. Target creature becomes that type until end of turn.",
+   "steps": [
+    {
+     "put": "me:Imagecrafter"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "goblin"
+     }
+    },
+    {
+     "activate": "me:Imagecrafter",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "giant"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "subs": [
+        "giant"
+       ],
+       "notSubs": [
+        "goblin"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mistform Mutant",
+   "variation": "target creature becomes that type until end of turn (chosen as it resolves)",
+   "text": "Choose a creature type other than Wall. Target creature becomes that type until end of turn.",
+   "steps": [
+    {
+     "put": "me:Mistform Mutant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "goblin"
+     }
+    },
+    {
+     "activate": "me:Mistform Mutant",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "giant"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "subs": [
+        "giant"
+       ],
+       "notSubs": [
+        "goblin"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Standardize",
+   "variation": "each creature becomes that type until end of turn (WHO: every player's)",
+   "text": "Choose a creature type other than Wall. Each creature becomes that type until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "goblin"
+     }
+    },
+    {
+     "cast": "me:Standardize"
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "giant"
+       ]
+      },
+      "op:Serra Angel": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "angel"
+       ]
+      },
+      "op2:Craw Wurm": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "wurm"
+       ]
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Unnatural Selection",
+   "variation": "target creature becomes that type until end of turn (chosen as it resolves)",
+   "text": "{1}: Choose a creature type other than Wall. Target creature becomes that type until end of turn.",
+   "steps": [
+    {
+     "put": "me:Unnatural Selection"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "goblin"
+     }
+    },
+    {
+     "activate": "me:Unnatural Selection",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "angel"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mistform Warchief",
+   "variation": "becomes the creature type of your choice until end of turn (AI)",
+   "text": "{T}: This creature becomes the creature type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Mistform Warchief"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "dragon"
+     }
+    },
+    {
+     "activate": "me:Mistform Warchief"
+    },
+    {
+     "is": {
+      "me:Mistform Warchief": {
+       "subs": [
+        "dragon"
+       ],
+       "notSubs": [
+        "illusion"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Mistform Warchief": {
+       "subs": [
+        "illusion"
+       ],
+       "notSubs": [
+        "dragon"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mistform Warchief",
+   "variation": "becomes the creature type of your choice (the person chooses)",
+   "text": "{T}: This creature becomes the creature type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Mistform Warchief"
+    },
+    {
+     "activate": "me:Mistform Warchief"
+    },
+    {
+     "asked": {
+      "pick_one": true
+     }
+    },
+    {
+     "is": {
+      "me:Mistform Warchief": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "illusion"
+       ]
+      }
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "pick_one": "Goblin"
+   }
+  },
+  {
+   "card": "Mistform Mask",
+   "variation": "enchanted creature becomes the creature type of your choice",
+   "text": "{1}: Enchanted creature becomes the creature type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Mistform Mask",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "dragon"
+     }
+    },
+    {
+     "activate": "me:Mistform Mask"
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "subs": [
+        "dragon"
+       ],
+       "notSubs": [
+        "giant"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Trickery Charm",
+   "variation": "target creature becomes the creature type of your choice (a mode)",
+   "text": "Target creature becomes the creature type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "type": "goblin"
+     }
+    },
+    {
+     "cast": "me:Trickery Charm",
+     "modes": [
+      1
+     ],
+     "aim": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "goblin"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wild Mongrel",
+   "variation": "becomes the color of your choice until end of turn (AI)",
+   "text": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Wild Mongrel"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "chooses": {
+      "seat": "me",
+      "color": "U"
+     }
+    },
+    {
+     "activate": "me:Wild Mongrel"
+    },
+    {
+     "is": {
+      "me:Wild Mongrel": {
+       "colors": "U",
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Wild Mongrel": {
+       "colors": "G",
+       "pt": "2/2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wild Mongrel",
+   "variation": "becomes the color of your choice (the person chooses)",
+   "text": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Wild Mongrel"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "activate": "me:Wild Mongrel"
+    },
+    {
+     "is": {
+      "me:Wild Mongrel": {
+       "colors": "R"
+      }
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "pick_one": "red",
+    "cards": [
+     "Craw Wurm"
+    ]
+   }
+  },
+  {
+   "card": "Tideshaper Mystic",
+   "variation": "target land becomes the basic land type of your choice until end of turn (305.7)",
+   "text": "{T}: Target land becomes the basic land type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Tideshaper Mystic"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "activate": "me:Tideshaper Mystic",
+     "aim": "op:Bojuka Bog",
+     "landType": "island"
+    },
+    {
+     "is": {
+      "op:Bojuka Bog": {
+       "subs": [
+        "island"
+       ],
+       "mana": "U"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Bojuka Bog": {
+       "notSubs": [
+        "island"
+       ],
+       "mana": "B"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pixie Illusionist",
+   "variation": "target land becomes the basic land type of your choice until end of turn (305.7)",
+   "text": "{T}: Target land becomes the basic land type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Pixie Illusionist"
+    },
+    {
+     "put": "me:Bojuka Bog"
+    },
+    {
+     "activate": "me:Pixie Illusionist",
+     "aim": "me:Bojuka Bog",
+     "landType": "island"
+    },
+    {
+     "is": {
+      "me:Bojuka Bog": {
+       "subs": [
+        "island"
+       ],
+       "mana": "U"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Bojuka Bog": {
+       "notSubs": [
+        "island"
+       ],
+       "mana": "B"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unstable Frontier",
+   "variation": "target land becomes the basic land type of your choice until end of turn (305.7)",
+   "text": "{T}: Target land becomes the basic land type of your choice until end of turn.",
+   "steps": [
+    {
+     "put": "me:Unstable Frontier"
+    },
+    {
+     "put": "me:Bojuka Bog"
+    },
+    {
+     "activate": "me:Unstable Frontier",
+     "aim": "me:Bojuka Bog",
+     "landType": "island",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Bojuka Bog": {
+       "subs": [
+        "island"
+       ],
+       "mana": "U"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Bojuka Bog": {
+       "notSubs": [
+        "island"
+       ],
+       "mana": "B"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Navigator's Compass",
+   "variation": "becomes the basic land type of your choice in addition to its other types",
+   "text": "{T}: Until end of turn, target land you control becomes the basic land type of your choice in addition to its other types.",
+   "steps": [
+    {
+     "put": "me:Navigator's Compass",
+     "quiet": true
+    },
+    {
+     "put": "me:Bojuka Bog"
+    },
+    {
+     "activate": "me:Navigator's Compass",
+     "aim": "me:Bojuka Bog",
+     "landType": "island"
+    },
+    {
+     "is": {
+      "me:Bojuka Bog": {
+       "subs": [
+        "island"
+       ],
+       "mana": "BU"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hidden Gibbons",
+   "variation": "if this permanent is an enchantment, it becomes an N/N creature (no longer an enchantment)",
+   "text": "\u2026, if this permanent is an enchantment, it becomes a 4/4 ape creature.",
+   "steps": [
+    {
+     "put": "me:Hidden Gibbons"
+    },
+    {
+     "is": {
+      "me:Hidden Gibbons": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "fire": "me:Hidden Gibbons",
+     "opp": "op"
+    },
+    {
+     "is": {
+      "me:Hidden Gibbons": {
+       "creature": true,
+       "pt": "4/4",
+       "subs": [
+        "ape"
+       ],
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "enchantment"
+       ],
+       "kws": []
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Hidden Gibbons": {
+       "creature": true,
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Opal Guardian",
+   "variation": "if this permanent is an enchantment, it becomes an N/N creature (no longer an enchantment)",
+   "text": "\u2026, if this permanent is an enchantment, it becomes a 3/4 gargoyle creature.",
+   "steps": [
+    {
+     "put": "me:Opal Guardian"
+    },
+    {
+     "is": {
+      "me:Opal Guardian": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "fire": "me:Opal Guardian",
+     "opp": "op"
+    },
+    {
+     "is": {
+      "me:Opal Guardian": {
+       "creature": true,
+       "pt": "3/4",
+       "subs": [
+        "gargoyle"
+       ],
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "enchantment"
+       ],
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Opal Guardian": {
+       "creature": true,
+       "pt": "3/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Veil of Birds",
+   "variation": "if this permanent is an enchantment, it becomes an N/N creature (no longer an enchantment)",
+   "text": "\u2026, if this permanent is an enchantment, it becomes a 1/1 bird creature.",
+   "steps": [
+    {
+     "put": "me:Veil of Birds"
+    },
+    {
+     "is": {
+      "me:Veil of Birds": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "fire": "me:Veil of Birds",
+     "opp": "op"
+    },
+    {
+     "is": {
+      "me:Veil of Birds": {
+       "creature": true,
+       "pt": "1/1",
+       "subs": [
+        "bird"
+       ],
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "enchantment"
+       ],
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Veil of Birds": {
+       "creature": true,
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Genju of the Cedars",
+   "variation": "enchanted Forest becomes N/N until end of turn (still a land)",
+   "text": "{2}: Enchanted Forest becomes a 4/4 green Spirit creature until end of turn. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Genju of the Cedars",
+     "attach": "me:Forest"
+    },
+    {
+     "activate": "me:Genju of the Cedars"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "creature": true,
+       "pt": "4/4",
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "forest",
+        "spirit"
+       ],
+       "colors": "G",
+       "mana": "G"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "creature": false,
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Genju of the Falls",
+   "variation": "enchanted Island becomes N/N until end of turn (still a land)",
+   "text": "{2}: Enchanted Island becomes a 3/2 blue Spirit creature with flying until end of turn. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Genju of the Falls",
+     "attach": "me:Island"
+    },
+    {
+     "activate": "me:Genju of the Falls"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "creature": true,
+       "pt": "3/2",
+       "kws": [
+        "flying"
+       ],
+       "colors": "U",
+       "types": [
+        "land",
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Awaken the Ancient",
+   "variation": "enchanted Mountain is N/N for as long as attached (static)",
+   "text": "Enchanted Mountain is a 7/7 red Giant creature with haste. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Awaken the Ancient",
+     "attach": "me:Mountain"
+    },
+    {
+     "is": {
+      "me:Mountain": {
+       "creature": true,
+       "pt": "7/7",
+       "kws": [
+        "haste"
+       ],
+       "colors": "R",
+       "subs": [
+        "giant",
+        "mountain"
+       ]
+      }
+     }
+    },
+    {
+     "leave": "me:Awaken the Ancient"
+    },
+    {
+     "is": {
+      "me:Mountain": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Undercover Skrull",
+   "variation": "is all creature types as long as (a condition)",
+   "text": "As long as there are two or more creature cards in your graveyard, this creature gets +2/+2 and is all creature types.",
+   "steps": [
+    {
+     "put": "me:Undercover Skrull"
+    },
+    {
+     "is": {
+      "me:Undercover Skrull": {
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "is": {
+      "me:Undercover Skrull": {
+       "subs": [
+        "elf",
+        "dragon",
+        "skrull"
+       ],
+       "pt": "3/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stalactite Dagger",
+   "variation": "equipped creature is all creature types",
+   "text": "Equipped creature gets +1/+1 and is all creature types.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Stalactite Dagger",
+     "attach": "me:Hill Giant",
+     "quiet": true
+    },
+    {
+     "is": {
+      "me:Hill Giant": {
+       "subs": [
+        "giant",
+        "elf",
+        "dragon"
+       ],
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Possessed Aven",
+   "variation": "is <colour> as long as threshold (colour set, 613.1e)",
+   "text": "Threshold \u2014 As long as there are seven or more cards in your graveyard, this creature is B ...",
+   "steps": [
+    {
+     "put": "me:Possessed Aven"
+    },
+    {
+     "is": {
+      "me:Possessed Aven": {
+       "colors": "U"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Forest",
+      "me:Forest",
+      "me:Island",
+      "me:Island",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "is": {
+      "me:Possessed Aven": {
+       "colors": "B"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Repentant Vampire",
+   "variation": "is <colour> as long as threshold (colour set, 613.1e)",
+   "text": "Threshold \u2014 As long as there are seven or more cards in your graveyard, this creature is W ...",
+   "steps": [
+    {
+     "put": "me:Repentant Vampire"
+    },
+    {
+     "is": {
+      "me:Repentant Vampire": {
+       "colors": "B"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Forest",
+      "me:Forest",
+      "me:Island",
+      "me:Island",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "is": {
+      "me:Repentant Vampire": {
+       "colors": "W"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wayward Angel",
+   "variation": "is <colour> as long as threshold (colour set, 613.1e)",
+   "text": "Threshold \u2014 As long as there are seven or more cards in your graveyard, this creature is B ...",
+   "steps": [
+    {
+     "put": "me:Wayward Angel"
+    },
+    {
+     "is": {
+      "me:Wayward Angel": {
+       "colors": "W"
+      }
+     }
+    },
+    {
+     "graveyard": [
+      "me:Forest",
+      "me:Forest",
+      "me:Forest",
+      "me:Island",
+      "me:Island",
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "is": {
+      "me:Wayward Angel": {
+       "colors": "B"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirkwood Meditator",
+   "variation": "base power and toughness become N/N until end of turn (a may)",
+   "text": "Landfall \u2014 \u2026 you may have this creature's base power and toughness become 4/2 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Mirkwood Meditator"
+    },
+    {
+     "fire": "me:Mirkwood Meditator",
+     "may": true
+    },
+    {
+     "is": {
+      "me:Mirkwood Meditator": {
+       "pt": "4/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Mirkwood Meditator": {
+       "pt": "2/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirkwood Meditator",
+   "variation": "base power and toughness become N/N: declined",
+   "text": "you may have this creature's base power and toughness become 4/2",
+   "steps": [
+    {
+     "put": "me:Mirkwood Meditator"
+    },
+    {
+     "fire": "me:Mirkwood Meditator",
+     "may": false
+    },
+    {
+     "is": {
+      "me:Mirkwood Meditator": {
+       "pt": "2/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Riddleform",
+   "variation": "becomes an N/N creature with flying in addition to its other types until end of turn",
+   "text": "you may have this enchantment become a 3/3 Sphinx creature with flying in addition to its other types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Riddleform"
+    },
+    {
+     "fire": "me:Riddleform",
+     "may": true
+    },
+    {
+     "is": {
+      "me:Riddleform": {
+       "creature": true,
+       "pt": "3/3",
+       "types": [
+        "enchantment",
+        "creature"
+       ],
+       "subs": [
+        "sphinx"
+       ],
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Riddleform": {
+       "creature": false,
+       "types": [
+        "enchantment"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Halcyon Glaze",
+   "variation": "becomes an N/N creature with flying in addition to its other types until end of turn",
+   "text": "this enchantment becomes a 4/4 Illusion creature with flying in addition to its other types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Halcyon Glaze"
+    },
+    {
+     "fire": "me:Halcyon Glaze"
+    },
+    {
+     "is": {
+      "me:Halcyon Glaze": {
+       "creature": true,
+       "pt": "4/4",
+       "types": [
+        "enchantment",
+        "creature"
+       ],
+       "subs": [
+        "illusion"
+       ],
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reptilian Reflection",
+   "variation": "becomes an N/N creature with trample and haste in addition",
+   "text": "you may have this enchantment become a 5/4 Dinosaur creature with trample and haste in addition to its other types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Reptilian Reflection"
+    },
+    {
+     "fire": "me:Reptilian Reflection",
+     "may": true
+    },
+    {
+     "is": {
+      "me:Reptilian Reflection": {
+       "creature": true,
+       "pt": "5/4",
+       "kws": [
+        "trample",
+        "haste"
+       ],
+       "types": [
+        "enchantment",
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Testament of Faith",
+   "variation": "becomes an X/X creature in addition until end of turn",
+   "text": "{X}: This enchantment becomes an X/X Wall creature with defender in addition to its other types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Testament of Faith"
+    },
+    {
+     "activate": "me:Testament of Faith",
+     "x": 3
+    },
+    {
+     "is": {
+      "me:Testament of Faith": {
+       "creature": true,
+       "pt": "3/3",
+       "kws": [
+        "defender"
+       ],
+       "subs": [
+        "wall"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swampbenders",
+   "variation": "power and toughness = Swamps on the battlefield (every player's)",
+   "text": "Swampbenders's power and toughness are each equal to the number of Swamps on the battlefield.",
+   "steps": [
+    {
+     "put": "op:Swamp"
+    },
+    {
+     "put": "op2:Swamp"
+    },
+    {
+     "put": "me:Swampbenders"
+    },
+    {
+     "is": {
+      "me:Swampbenders": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "is": {
+      "me:Swampbenders": {
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "ptIn": {
+      "op:Swamp": "0/0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Krovikan Mist",
+   "variation": "power and toughness = Illusions on the battlefield",
+   "text": "Krovikan Mist's power and toughness are each equal to the number of Illusions on the battlefield.",
+   "steps": [
+    {
+     "put": "me:Krovikan Mist"
+    },
+    {
+     "is": {
+      "me:Krovikan Mist": {
+       "pt": "1/1"
+      }
+     }
+    },
+    {
+     "put": "op:Mistform Mutant"
+    },
+    {
+     "is": {
+      "me:Krovikan Mist": {
+       "pt": "2/2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dauthi Warlord",
+   "variation": "power = creatures with shadow on the battlefield",
+   "text": "Dauthi Warlord's power is equal to the number of creatures on the battlefield with shadow.",
+   "steps": [
+    {
+     "put": "me:Dauthi Warlord"
+    },
+    {
+     "is": {
+      "me:Dauthi Warlord": {
+       "pt": "1/1"
+      }
+     }
+    },
+    {
+     "put": "op:Dauthi Slayer"
+    },
+    {
+     "is": {
+      "me:Dauthi Warlord": {
+       "pt": "2/1"
+      }
+     }
+    },
+    {
+     "ptIn": {
+      "me:Dauthi Warlord": "2/1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "An-Havva Constable",
+   "variation": "toughness = 1 plus green creatures on the battlefield",
+   "text": "An-Havva Constable's toughness is equal to 1 plus the number of green creatures on the battlefield.",
+   "steps": [
+    {
+     "put": "me:An-Havva Constable"
+    },
+    {
+     "is": {
+      "me:An-Havva Constable": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "me:An-Havva Constable": {
+       "pt": "2/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Humility",
+   "variation": "all creatures lose all abilities and are 1/1 (WHO: every player's)",
+   "text": "All creatures lose all abilities and have base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "me:Shivan Dragon"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Humility"
+    },
+    {
+     "is": {
+      "me:Shivan Dragon": {
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ],
+       "acts": 0
+      },
+      "op:Serra Angel": {
+       "pt": "1/1",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      },
+      "op2:Prodigal Sorcerer": {
+       "pt": "1/1",
+       "acts": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Humility"
+    },
+    {
+     "is": {
+      "me:Shivan Dragon": {
+       "pt": "5/5",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Dress Down",
+   "variation": "creatures lose all abilities (static, every player's)",
+   "text": "Creatures lose all abilities.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Dress Down",
+     "quiet": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "pt": "4/4",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      },
+      "me:Prodigal Sorcerer": {
+       "acts": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Dress Down"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "kws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stop Cold",
+   "variation": "enchanted permanent loses all abilities",
+   "text": "Enchanted permanent loses all abilities and doesn't untap during its controller's untap step.",
+   "steps": [
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Stop Cold",
+     "attach": "op:Prodigal Sorcerer",
+     "quiet": true
+    },
+    {
+     "is": {
+      "op:Prodigal Sorcerer": {
+       "acts": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Stop Cold"
+    },
+    {
+     "is": {
+      "op:Prodigal Sorcerer": {
+       "acts": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Merfolk Trickster",
+   "variation": "it loses all abilities until end of turn (the creature it tapped)",
+   "text": "When this creature enters, tap target creature an opponent controls. It loses all abilities until end of turn.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Shivan Dragon"
+    },
+    {
+     "cast": "me:Merfolk Trickster",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      },
+      "op2:Shivan Dragon": {
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "kws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Abigale, Eloquent First-Year",
+   "variation": "loses all abilities, then counters give keywords back (later timestamp)",
+   "text": "When Abigale enters, up to one other target creature loses all abilities. Put a flying counter, a first strike counter, and a lifelink counter on that creature.",
+   "steps": [
+    {
+     "put": "op:Shivan Dragon"
+    },
+    {
+     "cast": "me:Abigale, Eloquent First-Year",
+     "aim": "op:Shivan Dragon"
+    },
+    {
+     "is": {
+      "op:Shivan Dragon": {
+       "acts": 0,
+       "kws": [
+        "flying",
+        "first strike",
+        "lifelink"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Moon",
+   "variation": "nonbasic lands are Mountains: a land entering has no abilities (614.12: Bojuka Bog enters untapped)",
+   "text": "Nonbasic lands are Mountains.",
+   "steps": [
+    {
+     "put": "me:Blood Moon"
+    },
+    {
+     "put": "op:Bojuka Bog",
+     "asItEnters": true,
+     "quiet": true
+    },
+    {
+     "tapped": {
+      "op:Bojuka Bog": false
+     }
+    },
+    {
+     "is": {
+      "op:Bojuka Bog": {
+       "subs": [
+        "mountain"
+       ],
+       "mana": "R"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Moon",
+   "variation": "nonbasic lands are Mountains: a land entering has no abilities (614.12: Bojuka Bog enters untapped)",
+   "text": "Nonbasic lands are Mountains.",
+   "steps": [
+    {
+     "put": "me:Magus of the Moon"
+    },
+    {
+     "put": "op:Bojuka Bog",
+     "asItEnters": true,
+     "quiet": true
+    },
+    {
+     "tapped": {
+      "op:Bojuka Bog": false
+     }
+    },
+    {
+     "is": {
+      "op:Bojuka Bog": {
+       "subs": [
+        "mountain"
+       ],
+       "mana": "R"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bojuka Bog",
+   "variation": "without Blood Moon it enters tapped (control row)",
+   "text": "This land enters tapped.",
+   "steps": [
+    {
+     "put": "op:Bojuka Bog",
+     "asItEnters": true,
+     "quiet": true
+    },
+    {
+     "tapped": {
+      "op:Bojuka Bog": true
+     }
+    }
+   ]
+  }
+ ]
+}
