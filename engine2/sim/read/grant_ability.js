@@ -249,7 +249,7 @@ function staticOf(a, e, def) {
   const f = (e.target && e.target.object) || a.applies_to || {};
   const types = (f.types || []).map(lc);
   // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
-  { const ih = def && inheritOf(a.text, def); if (ih) { def.inherits = ih; return { kind: 'inherit', inherit: ih }; } }
+  { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
   // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -554,7 +554,7 @@ function parse(def) {
   if (!def) return def;
   for (const k of LISTS) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { read(e, a, def, k); readGranted(e, a, def); }
+    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { const rd = read(e, a, def, k); readGranted(e, a, def); if (rd && !rd.unread && rd.st && rd.st.kind === 'inherit') def.inherits = rd.st.inherit; }   // (the reading is cached on the card data: set the def from it each time)
   }
   return def;
 }
