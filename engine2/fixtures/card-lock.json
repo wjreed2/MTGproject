@@ -475,10 +475,6 @@
      "the deck check never saw this work: — Whenever you attack, exile cards from the top of your library until you exile a nonland card.",
      "the engine can't yet do: Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend. Timey-Wimey — {7}: Time travel three times. Activate only as a sorcery."
     ],
-    "Time Beetle": [
-     "the deck check never saw this work: Parallel Universe — Whenever this creature deals combat damage to a player, time travel.",
-     "the engine can't yet do: Skulk (This creature can't be blocked by creatures with greater power.) Parallel Universe — Whenever this creature deals combat damage to a player, time travel."
-    ],
     "Timebender": [
      "the deck check never saw this work: When this creature is turned face up, choose one —",
      "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
@@ -493,8 +489,7 @@
      "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
-     "the deck check never saw this work: Time travel.",
-     "the engine can't yet do: Time travel. Draw a card."
+     "the deck check never saw this work: Time travel."
     ],
     "Wild-Magic Sorcerer": [
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."

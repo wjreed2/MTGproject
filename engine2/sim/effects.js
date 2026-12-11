@@ -8963,9 +8963,14 @@ function runList0(g, list, ctx) {
         if (ctx.otherOnce && ctx.otherOnce.has(tk)) yes = ctx.otherOnce.get(tk);   // one payment for the sentence (two effects, one condition)
         else {
           const cost = parseCost(op.mana), plan = h && !h.eliminated ? h.planPay(cost) : null;
-          yes = !!plan && (h.pilot.chooseMayPay ? !!h.pilot.chooseMayPay(h, ctx, { mana: op.mana, life: 0 }) : true);   // the AI pays for what it gets when it can
-          if (yes) { h.pay(h.livePlan ? h.livePlan(cost, plan) : plan); g.note(`    ${h.name} pays ${op.mana}`); }
-          else g.note(`    ${h ? h.name : 'that player'} does not pay ${op.mana}`);
+          // "… pay {R}{R} or 2 life" (Emberwilde Djinn): life when the mana is not there (119.4: no more than they have)
+          const byLife = !plan && op.life > 0 && h && !h.eliminated && h.you.life > op.life && !h.lifeFrozen();
+          // (gaining control of what it already controls gets that player nothing: not paid)
+          const gains = !(e.op === 'gain_control' && ctx.src && (ctx.src.home || g) === h);
+          yes = gains && (!!plan || byLife) && (h.pilot.chooseMayPay ? !!h.pilot.chooseMayPay(h, ctx, { mana: plan ? op.mana : null, life: plan ? 0 : op.life }) : (!!plan || h.you.life > op.life + 10));   // the AI pays for what it gets when it can (life only with plenty)
+          if (yes && plan) { h.pay(h.livePlan ? h.livePlan(cost, plan) : plan); g.note(`    ${h.name} pays ${op.mana}`); }
+          else if (yes) { h.loseLife(op.life, { pay: true }); g.note(`    ${h.name} pays ${op.life} life`); }
+          else g.note(`    ${h ? h.name : 'that player'} does not pay ${op.mana}${op.life ? ' or ' + op.life + ' life' : ''}`);
           (ctx.otherOnce = ctx.otherOnce || new Map()).set(tk, yes);
         }
         ctx.otherPaid = yes;
