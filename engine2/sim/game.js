@@ -52,6 +52,7 @@ const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost trig
 const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
 const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
 const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
+const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TMAIN = require('./read/trigger_main_phase');   // P31e: main phase triggers (main_phase / turn_begins), read once (rec.a.trigger.rdMain)
 const TDIS = require('./read/trigger_discard');   // P31d: discard / cycle triggers, read once (rec.a.trigger.rdDiscard)
 const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
@@ -2513,6 +2514,13 @@ class Game {
           if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
           if (!TMON.fits(this, rdMo, evt, src)) continue;
         }
+        // P31e: "when this card becomes plotted" (read/trigger_plotted.js): the card itself, in exile
+        const rdPl = TPLOT.EVENTS.has(tr.event) && !rec.keyword ? TPLOT.read(rec) : null;
+        if (rdPl) {
+          if (event !== 'plotted') continue;
+          if (rdPl.unread) { this.skip(src.def.frontName || src.def.name, 'plotted trigger not read: ' + rdPl.unread); continue; }
+          if (!TPLOT.fits(this, rdPl, evt, src)) continue;
+        }
         // P31e: a leaves-the-graveyard trigger decides from its reading only (read/trigger_leaves_graveyard.js): whose graveyard,
         // what kind of card, one or more (once per batch) or each card, during your turn, into exile.
         const rdGl = TGYL.EVENTS.has(tr.event) && !rec.keyword ? TGYL.read(rec, src.def) : null;
@@ -2584,7 +2592,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; if (alias === 'leaves_gy') { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; } }   // P31e: once per batch
