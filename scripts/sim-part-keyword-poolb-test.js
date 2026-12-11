@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+'use strict';
+// POOLB part test: keyword:hexproof from (rows in sim-part-keyword-p38b-test.js) and the ability words grandeur, fathomless
+// descent, paradox (read/ability_word.js: the words under each are read by their own readers). Rows on real cards:
+// scripts/fixtures/parts/keyword_poolb.json (cards keyword-poolb-cards.json), run by scripts/sim-part-p26-run.js.
+const path = require('path');
+const sim = require('../engine2/sim');
+const AW = require('../engine2/sim/read/ability_word');
+const fx = require('./fixtures/parts/keyword-poolb-cards.json').cards;
+const table = require(process.argv[2] ? path.resolve(process.argv[2]) : './fixtures/parts/keyword_poolb.json');
+let passed = 0, failed = 0;
+function check(label, cond, detail) {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`); }
+}
+const extra = {
+  pt(c, st) {
+    const out = []; let ok = true;
+    for (const [k, v] of Object.entries(st.pt)) {
+      const o = c.refOf(k); if (!o) { ok = false; out.push(k + ' missing'); continue; }
+      const ch = (o.home || c.split(k).g).chars(o); const m = /^=(\d+)\/(\d+)$/.exec(v);
+      if (ch.power !== +m[1] || ch.toughness !== +m[2]) { ok = false; out.push(`${k} ${ch.power}/${ch.toughness} want ${v}`); }
+    }
+    return { ok, det: out.join('; ') };
+  },
+  canAct(c, st) {
+    const out = []; let ok = true;
+    for (const [k, want] of Object.entries(st.canAct)) {
+      const o = c.refOf(k), g = o && (o.home || c.split(k).g);
+      for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
+      const rec = o.def.activated[st.k || 0]; const got = !!g.activatable(o, rec); g.you.pool.length = 0;
+      if (got !== want) { ok = false; out.push(k + ' ' + got); }
+    }
+    return { ok, det: out.join('; ') };
+  },
+  // can this seat cast a Lightning Bolt from its hand now (its own turn, mana enough)?
+  canCast(c, st) {
+    const out = []; let ok = true;
+    for (const [seat, want] of Object.entries(st.canCast)) {
+      const g = c.G(seat); const was = c.t.active;   // ('this turn' is keyed by the active player: not changed)
+      const b = g.you.hand.concat(g.you.library).find(o => o.def.name === 'Lightning Bolt');
+      if (!b) { ok = false; out.push(seat + ' has no Lightning Bolt'); continue; }
+      if (b.zone !== 'hand') { g.you.library.splice(g.you.library.indexOf(b), 1); g.you.hand.push(b); b.zone = 'hand'; }
+      for (let i = 0; i < 4; i++) g.you.pool.push('WUBRG');
+      const got = !!g.castable(b, 'hand'); g.you.pool.length = 0; c.t.active = was;
+      if (got !== want) { ok = false; out.push(seat + ' ' + got); }
+    }
+    return { ok, det: out.join('; ') };
+  },
+  tokpt(c, st) { const out = []; let ok = true; for (const [seat, v] of Object.entries(st.tokpt)) { const g = c.G(seat); const tk = g.bf.filter(o => o.isToken); const m = /^=(\d+)\/(\d+)$/.exec(v); const bad = tk.filter(o => { const ch = g.chars(o); return ch.power !== +m[1] || ch.toughness !== +m[2]; }); if (!tk.length || bad.length) { ok = false; out.push(seat + ' ' + tk.map(o => g.chars(o).power + '/' + g.chars(o).toughness).join(',')); } } return { ok, det: out.join('; ') }; },
+  // cast a flashback card from its owner's graveyard (castFrom 'graveyard')
+  flashback(c, st) {
+    const { g } = c.split(st.card); c.aimPilot(g, st);
+    const o = c.put(st.card, 'graveyard'); c.t.active = g;
+    if (st.aim && !/^player:/.test(st.aim)) { const x = c.refOf(st.aim); g.pilot.chooseAnyTarget = () => ({ obj: x }); }   // the AI seat does not take aim for 'any target'
+    for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
+    const info = g.castable(o, 'flashback'); if (!info) throw new Error('not castable by flashback: ' + st.card);
+    g.cast(o, info); g.you.pool.length = 0; c.settle();
+  },
+};
+console.log('reader: the words under each POOLB ability word are read');
+{
+  const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
+  const used = new Set(table.rows.filter(r => !r.tail).map(r => r.card)), tails = new Set(table.rows.filter(r => r.tail).map(r => r.card)); const un = [];
+  for (const d of deck.unique) if (used.has(d.name)) for (const [w, u] of AW.unreadOf(d)) un.push(d.name + ' ' + w + ': ' + u);
+  for (const d of deck.unique) if (tails.has(d.name)) check(`${d.name}: its ability word is unread (a tail)`, AW.unreadOf(d).length > 0, AW.unreadOf(d));
+  check(`${used.size} table cards, no ability word unread`, !un.length, un);
+  const def = (text, w) => ({ name: 'A', text, keywords: new Map([[w, null]]), triggers: [], abilities: [] });
+  check('fathomless descent: another count is unread', !!AW.unreadLines(def('Fathomless descent — Draw a card for each land card in your graveyard.', 'fathomless descent'), 'fathomless descent'));
+  check('grandeur: no activated ability is unread', !!AW.unreadLines(def('Grandeur — Discard another card named A: Draw a card.', 'grandeur'), 'grandeur'));
+  check('paradox: no trigger record is unread', !!AW.unreadLines(def('Paradox — Whenever you cast a spell from anywhere other than your hand, draw a card.', 'paradox'), 'paradox'));
+}
+const { runTable } = require('./sim-part-p26-run');
+const f = runTable(table, extra);
+console.log(`\nreaders: ${passed} passed, ${failed} failed`);
+process.exit(f || failed ? 1 : 0);
