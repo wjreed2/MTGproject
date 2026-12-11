@@ -1164,6 +1164,7 @@ class Game {
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
+      if (from === 'battlefield' && to === 'graveyard') this.turnLog('gyBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), token: true });   // T10: a token reaches the graveyard before it ceases to exist (704.5d): gravestorm, "put into a graveyard from the battlefield this turn"
       if (from === 'battlefield') { const real = obj.def; if (blankLeft || backLeft) obj.def = blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); obj.def = transformedLeft || real; if (transformedLeft) obj.transformedDef = null; }
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
@@ -2286,10 +2287,22 @@ class Game {
     }
     return !!this.you.blessing;
   }
+  /**
+   * T10 storied: "If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of
+   * the game" (the keyword's own rule, like ascend): checked whenever the game checks its state, while you control a permanent
+   * with storied. Phased-out permanents don't count (702.26b).
+   */
+  storyCheck() {
+    if (!this.you.story && this.bf.some(o => !o.phasedOut && !o.neutered && RKW.kw(o.def, 'storied'))
+      && this.bf.filter(o => !o.phasedOut && (o.def.types.has('artifact') || o.def.isLegendary || F.hasSub(this, o, 'saga'))).length >= 3) {
+      this.you.story = true; this.note(`    ${this.name} has an enduring story`);
+    }
+    return !!this.you.story;
+  }
   sbaPass() {
     // 704.5b: attempted to draw from an empty library since the last check
     if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
-    this.ascendCheck();
+    this.ascendCheck(); this.storyCheck();
     for (const o of this.bf) if (o.pairedWith && (!RKW.pairedMate(o) || !this.isCreature(o) || !this.isCreature(o.pairedWith))) { const m = o.pairedWith; o.pairedWith = null; if (m && m.pairedWith === o) m.pairedWith = null; this.note(`    ${o.def.name} is no longer paired`); }   // K5: soulbond (702.95e)
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
@@ -4170,6 +4183,7 @@ class Game {
       // "{T}, Mill a card: Add {C}" (Millikin): while the library is deep enough.
       if (p.k === 'mill') { if (this.you.library.length < 15) return false; pays.push(() => { for (const c of this.you.library.slice(0, p.n)) this.move(c, 'graveyard'); }); continue; }
       if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; }); continue; }
+      if (p.k === 'kwact') { const KA = require('./kwaction'); if (!KA.can(this, p)) return false; pays.push(() => { KA.perform(this, p, obj); }); continue; }   // T10: '{T}, Forage: Add …' (Thornvault Forager)
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -5738,6 +5752,10 @@ class Game {
       { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
+      // Gravestorm (702.69a, T10): "When you cast this spell, copy it for each permanent that was put into a graveyard from the
+      // battlefield this turn" (any player's, tokens too): a trigger above the spell; the number is counted as it resolves.
+      { const k = RKW.kw(d, 'gravestorm') ? RKW.kw(d, 'gravestorm').n || 1 : 0;
+        for (let i = 0; i < k; i++) this.queueDelayed(obj, `Gravestorm — copy ${d.name} for each permanent put into a graveyard from the battlefield this turn`, { run: () => { const n = this.table.games.reduce((c, h) => c + h.turnLog('gyBf').length, 0); if (n > 0) effects.copyStackSpell(this, item, n, 'gravestorm'); else this.note(`    gravestorm: no permanent was put into a graveyard from the battlefield this turn`); } }); }
       // Demonstrate (702.144a, POOLA): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy
       // it." A trigger above the spell; the controller decides (pilot.chooseMay; the person is asked) and names the opponent
       // (pilot.chooseDemonstrateOpp), who gets a copy of their own (copies are not cast; each may have new targets).
@@ -6371,6 +6389,7 @@ class Game {
         break;
       }
       // (P11c) "Exile the top [creature] card of your graveyard": the card put there last (of that kind); none, no activation
+      case 'kwact': if (!require('./kwaction').can(this, p)) return null; X({ kwact: p }); break;   // T10: forage / collect evidence N as a cost
       case 'gy_top': { const top = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).pop(); if (!top) return null; X({ exileCard: top }); break; }
       case 'exile_top': if (this.you.library.length < p.n) return null; X({ exileTop: p.n }); break;
       case 'mill': if (this.you.library.length < p.n) return null; X({ mill: p.n }); break;
@@ -6646,6 +6665,7 @@ class Game {
     if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted`); }
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
+    if (ex && ex.kwact && !require('./kwaction').perform(this, ex.kwact, obj)) this.skip(obj.def.name, 'cost not paid: ' + (ex.kwact.act === 'forage' ? 'forage' : 'collect evidence ' + ex.kwact.n));   // T10
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)

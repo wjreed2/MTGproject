@@ -80,7 +80,7 @@ console.log('the reader, wording by wording');
   check('"Tap two untapped artifacts you control" → tap_others 2', (p => p && p.k === 'tap_others' && p.n === 2)(cp('Tap two untapped artifacts you control')), cp('Tap two untapped artifacts you control'));
   check('"Pay {E}{E}" → energy 2', (p => p && p.k === 'energy' && p.n === 2)(cp('Pay {E}{E}')), cp('Pay {E}{E}'));
   check('"Return a land you control to its owner\'s hand" → return_own 1', (p => p && p.k === 'return_own' && p.n === 1)(cp("Return a land you control to its owner's hand")), cp("Return a land you control to its owner's hand"));
-  check('an unknown cost wording is left unread, not guessed', !cp('Forage'));
+  check('an unknown cost wording is left unread, not guessed', !cp('Open an Attraction'));   // (T10: 'Forage' is read now: kwact)
   check('"costs {1} less … for each rad counter you have" → the player\'s rad counters', (c => c && c.pc === 'rad' && c.n === 1)(RA.cutOf('{5}, {T}: Draw a card. This ability costs {1} less to activate for each rad counter you have.')));
   check('"costs {1} less … for each legendary creature you control" → counted by its own words', (c => c && c.f && c.f.legendary)(RA.cutOf('{3}{B}, Discard this card: Return target creature. This ability costs {1} less to activate for each legendary creature you control.')));
 }

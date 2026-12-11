@@ -1814,6 +1814,12 @@ function makePilot(options) {
     chooseExileFromHand(g, cands, n) {
       return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
     },
+    /** T10 forage (701.61a) when both ways are open: 'exile' (three graveyard cards) unless the graveyard holds a card worth
+     * keeping there (flashback, a graveyard ability) among its three least worth, then 'food'. */
+    chooseForage(g, foods, src) {
+      const three = this.chooseExileFromGraveyard(g, g.you.graveyard.slice(), 3);
+      return three.some(o => o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length) ? 'food' : 'exile';
+    },
     chooseExileFromGraveyard(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);

@@ -150,7 +150,7 @@ console.log('protection (702.16): damage prevented, Auras and Equipment fall off
 }
 
 console.log('landwalk (702.14): unblockable only while the defending player controls a land of that kind');
-for (const [walker, land, other] of [['Sheoldred, Whispering One', 'Swamp', 'Island'], ['Chatterfang, Squirrel General', 'Forest', 'Mountain'], ['Cold-Eyed Selkie', 'Island', 'Swamp'], ['Graceful Antelope', 'Plains', 'Forest'], ['Zombie Musher', 'Snow-Covered Swamp', 'Swamp'], ['Dryad Sophisticate', 'Command Tower', 'Forest'], ['Hazezon, Shaper of Sand', 'Desert', 'Mountain'], ['Goblin Mountaineer', 'Mountain', 'Plains']]) {
+for (const [walker, land, other] of [['Sheoldred, Whispering One', 'Swamp', 'Island'], ['Chatterfang, Squirrel General', 'Forest', 'Mountain'], ['Cold-Eyed Selkie', 'Island', 'Swamp'], ['Graceful Antelope', 'Plains', 'Forest'], ['Zombie Musher', 'Snow-Covered Swamp', 'Swamp'], ['Dryad Sophisticate', 'Command Tower', 'Forest'], ['Hazezon, Shaper of Sand', 'Desert', 'Mountain'], ['Goblin Mountaineer', 'Mountain', 'Plains'], ['Ayumi, the Last Visitor', 'Urborg, Tomb of Yawgmoth', 'Swamp'], ['Livonya Silone', 'Urborg, Tomb of Yawgmoth', 'Swamp']]) {   // T10: legendary landwalk (a legendary land)
   const { t, g, op, put } = pod([walker], ['Hill Giant', land, other]);
   const w = put(g, walker), hg = put(op, 'Hill Giant');
   put(op, other);
