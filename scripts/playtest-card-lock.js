@@ -150,6 +150,9 @@ function partsOf(def) {
     let cr = null; try { cr = require('../engine2/sim/read/restriction').cardRead(r, def); } catch (_) { cr = null; }
     if (cr && cr.unread) out.add('words:restriction:' + ((r && r.kind) || 'other'));
   }
+  // P48: the choices a permanent makes as it enters (read/choose.js def.rdChoose; the data often folds that line into
+  // another ability): the part choose, and words:choose when read/choose.js leaves one unread.
+  { let RCH = null; try { RCH = require('../engine2/sim/read/choose'); } catch (_) { RCH = null; } if (RCH && def) for (const p of RCH.cardParts(def)) out.add(p); }
   if (def && (def.additional || []).length) out.add('cost:additional');
   if (def && (def.alternative || []).length) out.add('cost:alternative');
   // P32: a cost line is not an effect; an additional or alternative cost line read/cost.js leaves unread is never verified
