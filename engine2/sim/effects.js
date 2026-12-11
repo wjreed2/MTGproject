@@ -2833,6 +2833,12 @@ const OPS = {
         else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else if (rd.to === 'evt_obj_ctl' || rd.to === 'evt_src_ctl') to = givePlayerOfEvt(g, ctx, rd);   // P25c
         else if (GIVE_RULE.has(rd.to)) to = givePlayerByRule(g, rd, o);   // P25c
+        else if (rd.to === 'chosen_opp' && g.table) {   // t14: "an opponent gains control of it": the controller chooses the opponent as it resolves (not a target, 115.1)
+          const opps = g.livingOpps();
+          const p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, `${cardName(ctx)}: gains control of ${o.def.name}`) || opps[0] : opps[0];
+          to = p && !p.dead ? p.game : null;
+          if (to) g.note(`    ${cardName(ctx)}: chooses ${to.name}`);
+        }
         else { const p = rd.to === 'target_opp' ? g.thatOpp || g.targetOpp() : g.targetOpp(); to = p && !p.dead ? p.game : null; }
         if (!to || to.eliminated || to === from) return false;
         const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
