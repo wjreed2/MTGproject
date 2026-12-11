@@ -74,6 +74,9 @@ const extra = new Proxy({}, { get: (_, k) => {
   // run "untap:<seat>" that player's untap step (Game#untapStep); "tapped:<seat>:<Card>:yes|no"
   if (kind === 'untap') return x => { x.G(a).untapStep(); };
   if (kind === 'tapped') return x => { const { o } = x.bfRef(a + ':' + b); return { ok: !!o && (c === 'yes' ? !!o.tapped : !o.tapped), det: o ? o.tapped : 'gone' }; };
+  // "haskw:<seat>:<Card>:<keyword>:yes|no" it has the keyword now (Game#chars); "creature:<seat>:<Card>:yes|no" it is a creature now
+  if (kind === 'haskw') return x => { const { g, o } = x.bfRef(a + ':' + b); const h = !!o && g.chars(o).keywords.has(c); return { ok: d === 'yes' ? h : !h, det: o ? [...g.chars(o).keywords] : 'gone' }; };
+  if (kind === 'creature') return x => { const { g, o } = x.bfRef(a + ':' + b); const h = !!o && g.isCreature(o); return { ok: c === 'yes' ? h : !h, det: h }; };
   if (kind === 'exert') return x => { x.G(a).pilot.exertWanted = () => b === 'yes'; };
   if (kind === 'hcombat') return x => {
     const g = x.G(a), was = x.t.active, DR = require('../engine2/live/driver'); x.t.active = g;
