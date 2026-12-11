@@ -3351,8 +3351,8 @@ const OPS = {
         return any;
       }
       const each = rd.dblKinds === 'each';
-      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (each || k === '+1/+1' ? v : 0), 0);
-      const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub) ? e.target.object : null) || { types: ['creature'] };
+      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (each || k === rd.dblKinds ? v : 0), 0);
+      const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub || e.target.object.or_self) ? e.target.object : null) || { types: ['creature'] };   // (P55c: or_self, The Millennium Calendar)
       let ts;
       const fm = Object.assign({}, f, { controller: null, all: false, up_to: null });
       if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
@@ -3367,7 +3367,7 @@ const OPS = {
         });
         if (ctx.announcing) return false;
       }
-      for (const o of ts) { const b = {}; for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (each || k === '+1/+1')) b[k] = v; (o.home || g).putCounters(o, b, by); }
+      for (const o of ts) { const b = {}; for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (each || k === rd.dblKinds)) b[k] = v; (o.home || g).putCounters(o, b, by); }
       if (ts.length) { g.note(`    double the counters on ${ts.length > 3 ? ts.length + ' permanents' : ts.map(o => o.def.name).join(', ')}`); g.sba(); }
       return ts.length > 0;
     }
@@ -6287,7 +6287,10 @@ function removal(g, e, ctx, act) {
     const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : anyone;
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
       || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
-    const victims0 = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src) && !(spared && spared(o)));
+    // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents
+    if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, 'destroy: no player chosen for "' + xr.words + '"'); return false; }
+    const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
+    const victims0 = (tpH ? (tpH === g ? g.bf.slice() : g.foreignBf().filter(o => (o.home || g) === tpH)) : (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : [])).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src, e.op === 'destroy' && ctx.trigger && ctx.evt ? ctx.evt.obj : undefined) && !(spared && spared(o)));   // (P13c: the event's object for 'share a color with it')
     const victims = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
     if (victims.length) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }

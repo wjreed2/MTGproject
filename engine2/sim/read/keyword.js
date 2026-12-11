@@ -102,7 +102,7 @@ function renownTriggers(def) {
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
   const lines = linesOf(def), rd = def.rdKw || {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && !(n in rd)) rd[n] = readOne(def, n, lines); }
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;
 }
@@ -1360,3 +1360,41 @@ module.exports.affinityOf = affinityOf;
 module.exports.affinityCounts = affinityCounts;
 DONE.push('convoke', 'improvise', 'delve', 'affinity');
 for (const k of ['convoke', 'improvise', 'delve']) module.exports.KEEP_PLAY_KW.add(k);   // an unread line about what paid keeps the payment
+// P55c: the data's keyword 'double' (701.10, doubling; 701.11 tripling) is not printed: the card data names it on every card
+// whose text doubles something. The doubling itself is read and played by the part of the effect that holds it:
+//   pump rd.double (power / toughness, 701.10a-b), put_counter rd.form 'double' (counters, 701.10e), gain_life rd.form
+//   'double' (a life total, 701.10d), damage rd.form 'replace' / a replacement's rdRep 'damage_mod' with mult 2 ("deals
+//   double that damage instead", 614.1a), set_pt read 'by' pump (its doubling sentence).
+// An ability naming doubling is read when one of its effects is such a reading and none that names doubling is anything
+// else; the keyword is read when every ability naming doubling is. Anything else (double the value of X, mana, a doubling
+// inside a granted or chosen ability no reader reads) is unread: the lock gives the card words:keyword:double.
+const DOUBLE_WORD = /\bdoubl(?:e|ed|es|ing)\b(?! strike|-faced| team)/i;
+function dblRead(e, a, def) {
+  const rd = e.rd, own = DOUBLE_WORD.test(String(e.text || ''));
+  if (e.op === 'pump') return rd && !rd.unread && rd.double ? 'yes' : own ? 'no' : null;
+  if (e.op === 'set_pt') return rd && rd.form === 'by' && rd.by === 'pump' && !rd.unread ? 'yes' : own ? 'no' : null;
+  if (e.op === 'put_counter') return rd && !rd.unread && rd.form === 'double' ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
+  if (e.op === 'gain_life') return rd && !rd.unread && rd.form === 'double' ? 'yes' : own ? 'no' : null;
+  if (e.op === 'damage') {
+    if (a.kind === 'replacement' && a.rdRep) return a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2 && !a.rdRep.unread ? 'yes' : 'no';
+    return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 2 ? 'yes' : (own || (rd && /double/i.test(String(rd.key || '')))) ? 'no' : null;
+  }
+  if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
+  return own ? 'no' : null;
+}
+SPECIAL.double = (def) => {
+  let n = 0;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+    if (!DOUBLE_WORD.test(t)) continue;
+    if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2) { n++; continue; }
+    const vs = regenEffects(a.effects, []).map(e => dblRead(e, a, def)).filter(Boolean);
+    if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    n++;
+  }
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
+  return { unread: linesOf(def).find(l => DOUBLE_WORD.test(l)) || '(no ability names doubling)' };
+};
+DONE.push('double');

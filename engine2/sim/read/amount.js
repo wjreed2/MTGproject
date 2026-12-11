@@ -37,6 +37,7 @@ function core(w) {
   for (let i = 0; i < 3; i++) {
     const s0 = s;
     s = s.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
+      .replace(/^\{\d+\} less to cast (?=for each )/, '')   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '');
     if (s === s0) break;
   }
@@ -51,12 +52,22 @@ function unwrap(s) {
     if ((m = /^(?:twice|double) (.+)$/.exec(s)) && !/^(?:twice|double) the number of .*\bcounters?\b/.test(s)) { f.mult *= 2; s = m[1]; continue; }
     if ((m = /^half (.+?),? rounded (up|down)$/.exec(s))) { f.mult *= 0.5; f.round = m[2]; s = m[1]; continue; }
     if ((m = /^triple (.+)$/.exec(s))) { f.mult *= 3; s = m[1]; continue; }
+    // P35b: "five times X", "two times X" (Crackle with Power, Debt to the Deathless)
+    if ((m = /^(two|three|four|five|six|seven|eight|nine|ten|\d+) times (x)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // P35b: "half X" with its rounding in another sentence ("Round down each time.": Hydroid Krasis); none written: unread
+    if ((m = /^half (x)$/.exec(s)) && ROUND_TEXT) { f.mult *= 0.5; f.round = ROUND_TEXT; s = m[1]; continue; }
+    // P35b: "2 life for each creature destroyed this way", "1 damage for each …": N per thing counted
+    if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
+    if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
     break;
   }
   return Object.assign(f, { base: s });
 }
 
+// P35b: the rounding a card writes in its own sentence for its halves ("Round down each time."), set while parse(def) walks it
+let ROUND_TEXT = null;
 const STAT = { power: 'power', toughness: 'toughness', 'mana value': 'mv' };
 const WHO = [
   [/^(?:its|it's)$/, 'it'], [/^(?:this (?:creature|card|permanent|artifact|vehicle|enchantment)|~)'?s?$/, 'self'],
@@ -82,6 +93,8 @@ function family(s) {
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
   if ((m = /^(?:for each|the number of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
+  if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
+  { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
   if (/^(?:for each|the number of) spells? you'?ve cast this turn$/.test(s)) return { what: 'count', count: 'spells', whose: 'you', when: 'this turn' };
   if ((m = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of|the amount of) (.+)$/.exec(s))) {
     const w = m[1];
@@ -122,6 +135,7 @@ function readOf(n) {
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
+    if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
@@ -153,6 +167,7 @@ const OWN = [
   r => /^(?:x is )?the number of (?:non-?land )?cards milled this way$/.test(r.base || core(r.words || '')),   // a mill trigger's own card (filter.js quantity0, one event per card)
   r => r.base === 'x',
   r => r.what === 'life',
+  r => r.what === 'count' && (r.count === 'party' || (r.count === 'step' && r.step === 'removed')),   // P35b
   r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && r.of === 'self')),
   r => r.what === 'stat' && r.of === 'self' && r.named,
   r => r.what === 'among' && AMONG.test(r.among),
@@ -186,7 +201,10 @@ const KINDS = ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities'
 function each(def, fn) {
   for (const k of KINDS) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, (a.kind || (k === 'statics' ? 'static' : k)) === 'static' && def.isPermanent !== false && !(def.types && (def.types.has('instant') || def.types.has('sorcery'))) ? 'static' : 'resolve', fn); }
 }
-function parse(def) { each(def, null); }
+function parse(def) {
+  const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
+  try { each(def, null); } finally { ROUND_TEXT = null; }
+}
 
 // Parts whose handler takes its number from filter.js quantity and whose reader leaves the amount's words to this one: an
 // unread amount makes the effect unread (the handler records the gap; the lock gives words:<op>). Added part by part, each
