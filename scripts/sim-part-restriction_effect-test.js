@@ -69,6 +69,9 @@ function runRow(r) {
   if (r.how === 'hand') return handRow(r, tag);
   if (r.how === 'permit') return permitRow(r, tag);
   if (r.how === 'maxn') return maxnRow(r, tag);
+  if (r.how === 'onlyby') return onlyByRow(r, tag);
+  if (r.how === 'cap') return capRow(r, tag);
+  if (r.how === 'crew') return crewRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -224,6 +227,94 @@ function unblkRow(r, tag) {
   check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|block/.test(x))), [...g.skips].map(([n, v]) => n + ': ' + [...v].join('; ')));
   bs.forEach((b, i) => { const ok = t.canBlock(h, b, g, att); check(`${tag}${b.def.name} ${r.can[i] ? 'can' : "can't"} block ${att.def.name}${r.can[i] ? '' : ' (refused:' + t.cantBlockWhy(h, b, g, att) + ')'}`, ok === r.can[i] && (r.can[i] || !!t.cantBlockWhy(h, b, g, att))); });
   if (r.src === 'attack') { g.combat = null; t.cleanup(); for (const x of t.games) x.dirty(); t.crossDirty = true; const again = r.after !== false; check(`${tag}"this combat": after cleanup ${bs[0].def.name} ${again ? 'can block it again' : "still can't (" + t.cantBlockWhy(h, bs[0], g, att).trim() + ')'}`, t.canBlock(h, bs[0], g, att) === again); }
+}
+
+// P54g restriction:blocked_only_by with a blocker filter (blim:only:<spec> / blim:no:<spec>, read/restriction.js blockerSpec):
+// "can't be blocked except by Slivers / black creatures / legendary creatures / creatures with defender / artifact creatures
+// and/or red creatures", "can't be blocked by Humans / Vampires or Zombies / creatures with defender / creatures the monarch
+// controls". Source: the attacker's own line (self), a lord (static), an Aura / Equipment, an activation or a spell (this
+// turn: gone after cleanup). WHO: seat 2's copy of the attacker is not touched (unless the line is its own). The person's
+// refusal is Table#cantBlockWhy with the card's words (r.why).
+function onlyByRow(r, tag) {
+  const an = r.att || r.card, t = scene([r.card, an, ...r.blk, ...(r.hand || [])], 3), [g, h, k] = t.games;
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  lands(g, 3, 'Mountain'); lands(g, 2, 'Island'); lands(g, 2, 'Swamp');
+  const bs = r.blk.map(n => put(h, n));
+  const att = put(g, an), theirs = put(k, an);
+  if (r.monarch) { for (const x of t.games) x.you.monarch = false; h.you.monarch = true; }   // after the Admiral's own 'you become the monarch'
+  for (const n of r.hand || []) inHand(g, n);
+  att.attacking = true; att.defending = { turn: t.turnId(), game: h };
+  let src = r.src === 'self' ? att : null;
+  const go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  if (r.src === 'static') src = put(g, r.card);
+  if (r.src === 'aura' || r.src === 'equip') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: att }); g.flush(); if (src.attachedTo !== att) src.attachedTo = att; }
+  dirty();
+  if (r.src === 'act' || r.src === 'spell') {
+    check(`${tag}before: ${bs[0].def.name} can block ${an}`, t.canBlock(h, bs[0], g, att));
+    if (r.src === 'act') { src = src || (r.card === an ? att : put(g, r.card)); const rec = src.def.activated[r.ab || 0], info = g.activatable(src, rec); check(`${tag}activatable`, !!info, L.whyNotAbility(g, src, rec)); if (!info) return; g.activate(src, rec, Object.assign({}, info, { aim: att })); }
+    else { const sp = inHand(g, r.card), info = g.castable(sp, 'hand'); check(`${tag}castable`, !!info, L.whyNotCast ? L.whyNotCast(g, sp) : ''); if (!info) return; g.cast(sp, info, { aim: att }); }
+    go(); dirty();
+  }
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|block/.test(x))), [...g.skips].map(([n, v]) => n + ': ' + [...v].join('; ')));
+  bs.forEach((b, i) => { const ok = t.canBlock(h, b, g, att), why = t.cantBlockWhy(h, b, g, att); check(`${tag}AI and person: ${b.def.name} ${r.can[i] ? 'can' : "can't"} block ${an}${r.can[i] ? '' : ' (refused:' + why + ')'}`, ok === r.can[i] && (r.can[i] || (!!why && (!r.why || why.includes(r.why)))), why); });
+  const b0 = bs[r.can.indexOf(false)];
+  if (!b0) return;
+  const tb = t.canBlock(h, b0, k, theirs);
+  check(`${tag}WHO: ${b0.def.name} ${r.src === 'self' || r.all ? "can't block seat 2's " + an + ' either (' + (r.all ? 'the line names every one' : 'its own line') + ')' : "can block seat 2's " + an}`, r.src === 'self' || r.all ? !tb : tb);
+  if (r.src === 'act' || r.src === 'spell') { t.cleanup(); dirty(); check(`${tag}"this turn": after cleanup ${b0.def.name} can block it again`, t.canBlock(h, b0, g, att)); }
+  else if (r.src !== 'self') { g.move(src, 'graveyard'); g.flush(); dirty(); check(`${tag}gone when ${r.card} leaves`, t.canBlock(h, b0, g, att)); }
+}
+
+// P54g restriction:cant_attack attack caps (lock attack_cap / one_attacker): "No more than two creatures can attack you each
+// combat" (Crawlspace: only creatures attacking its controller count; the AI sends the rest at another player), "No more than
+// two creatures can attack each combat" (Caverns of Despair: every player, its controller too), "No more than one creature can
+// attack each combat" (Silent Arbiter). Four seats; the person is refused with the card's name; gone when the card leaves.
+function capRow(r, tag) {
+  const ns = ['Llanowar Elves', 'Craw Wurm', 'Savannah Lions', 'Serra Angel'], t = scene([r.card, ...ns], 4), [g, h, k] = t.games;
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const src = put(h, r.card), atts = ns.map(n => put(g, n)), mine = ns.slice(0, 3).map(n => put(h, n));
+  dirty();
+  const oppOf = (x, y) => x.opps.find(p => p.game === y);
+  const planAt = (x, list, y) => new Map(list.map(o => [o, oppOf(x, y)]));
+  const why = t.attackCapWhy(g, planAt(g, atts, h));
+  check(`${tag}person: four attackers at seat 1 refused with the card's name`, !!why && why.includes(r.card), why);
+  check(`${tag}person: ${r.n} attackers at seat 1 allowed`, !t.attackCapWhy(g, planAt(g, atts.slice(0, r.n), h)));
+  g.attackPlan = planAt(g, atts, h); g.walkerPlan = new Map();
+  const kept = t.capAttackers(g, atts), atH = kept.filter(o => g.attackPlan.get(o) && g.attackPlan.get(o).game === h);
+  check(`${tag}AI: at most ${r.n} attack seat 1`, atH.length <= r.n, atH.map(o => o.def.name));
+  if (r.atYou) check(`${tag}AI: the rest attack another player (WHO: only attacks at its controller count)`, kept.length === atts.length && kept.length - atH.length === atts.length - r.n, kept.map(o => o.def.name + '>' + g.attackPlan.get(o).game.name));
+  else check(`${tag}AI: at most ${r.n} attack in all (every player)`, kept.length <= r.n, kept.length);
+  const own = t.attackCapWhy(h, planAt(h, mine, g));
+  check(`${tag}WHO: its controller's three attackers ${r.atYou ? 'are not capped' : 'are capped too'}`, r.atYou ? !own : !!own, own);
+  if (r.atYou) check(`${tag}WHO: four attackers at seat 2 are not capped`, !t.attackCapWhy(g, planAt(g, atts, k)));
+  h.move(src, 'graveyard'); h.flush(); dirty();
+  check(`${tag}gone when ${r.card} leaves`, !t.attackCapWhy(g, planAt(g, atts, h)), t.attackCapWhy(g, planAt(g, atts, h)));
+}
+
+// P54g restriction:cant_attack_or_block "can't attack, block, or crew Vehicles" (Revoke Privileges, Intercessor's Arrest, Bound
+// in Gold: cant_crew, Game#crew / crewPower, so neither the AI nor the person's crew action can use it) and "can't attack, block,
+// or transform" (Bound by Moonsilver: cant_transform, Game#transform). WHO: the same creature on the same seat without the Aura
+// is untouched. Gone when the Aura leaves.
+function crewRow(r, tag) {
+  const t = scene([r.card, r.victim, 'Smuggler\'s Copter', 'Llanowar Elves'], 3), [g, h] = t.games;
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const v = put(h, r.victim), twin = put(h, r.victim), cop = put(h, 'Smuggler\'s Copter'), foe = put(g, 'Llanowar Elves');
+  foe.attacking = true; foe.defending = { turn: t.turnId(), game: h };
+  const au = inHand(g, r.card); g.move(au, 'battlefield', { attachTo: v }); g.flush(); if (au.attachedTo !== v) au.attachedTo = v; dirty();
+  check(`${tag}no gap recorded`, ![...g.skips.values(), ...h.skips.values()].some(x => [...x].some(y => /restriction/.test(y))), [...g.skips, ...h.skips]);
+  check(`${tag}AI and person: it can't attack`, !!h.cantAttackWhy(v), h.cantAttackWhy(v));
+  check(`${tag}it can't block (refused${t.cantBlockWhy(h, v, g, foe)})`, !t.canBlock(h, v, g, foe) && !!t.cantBlockWhy(h, v, g, foe));
+  check(`${tag}WHO: the other ${r.victim} may attack`, !h.cantAttackWhy(twin), h.cantAttackWhy(twin));
+  if (r.what === 'crew') {
+    check(`${tag}it crews with no power (the person's crew action and the AI's crew count it out)`, h.crewPower(v) === 0 && h.crewPower(twin) > 0, [h.crewPower(v), h.crewPower(twin)]);
+    check(`${tag}can't crew: Game#crew refuses it`, h.crew(cop, [v]) === false && !v.tapped);
+    check(`${tag}WHO: the other ${r.victim} crews`, h.crew(cop, [twin]) === true);
+  } else {
+    check(`${tag}can't transform`, h.transform(v) === false && !v.frontDef, v.def.name);
+    check(`${tag}WHO: the other ${r.victim} transforms`, h.transform(twin) === true, twin.def.name);
+  }
+  g.move(au, 'graveyard'); g.flush(); dirty();
+  check(`${tag}gone when ${r.card} leaves`, !h.cantAttackWhy(v) && (r.what === 'crew' ? h.crewPower(v) > 0 : true), h.cantAttackWhy(v));
 }
 
 // P54d restriction:loses_abilities (named keywords): a static's "loses flying" (Equipment / Aura host, "creatures your opponents

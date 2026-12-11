@@ -1035,8 +1035,11 @@ function makeDriver(c, port, hs) {
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
+        // P54g: "No more than N creatures can attack [you] each combat" (Table#attackCapWhy, the card's words)
+        const capPlan = new Map([...picks].map(([o, d]) => [o, d._.opp])), capW = D.T.attackCapWhy ? D.T.attackCapWhy(g, capPlan) : '';
+        if (capW) errs.push(capW);
         // A creature that must attack this combat and can (goad, "attacks each combat if able"; 508.1d) must be in the declaration.
-        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack this combat if able`);
+        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker')) && !(D.T.attackCapWhy && D.T.attackCapWhy(g, new Map([...capPlan, [o, null]])))) errs.push(`${o.def.name} must attack this combat if able`);
         // P44d: "can't attack alone", "unless at least two other creatures attack" … (Game#attackAllBad, 508.1c); Ekundu Cyclops
         { const bad = picks.size ? g.attackAllBad([...picks.keys()]) : null; if (bad) errs.push(bad.why); }
         if (picks.size) for (const o of able) if (!picks.has(o) && g.cardMust(o).some(x => x.ifOther) && !(D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack: a creature you control attacks`);

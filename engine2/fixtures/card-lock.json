@@ -789,7 +789,7 @@
      "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ],
     "Umbra Mystic": [
-     "the engine can't yet do: Auras attached to permanents you control have umbra armor."
+     "the deck check never saw this work: Auras attached to permanents you control have umbra armor."
     ]
    }
   },
@@ -854,10 +854,6 @@
     "Koma, Cosmos Serpent": [
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Its activated abilities can't be activated this turn."
-    ],
-    "Release to the Wind": [
-     "the deck check never saw this work: For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
-     "the engine can't yet do: For as long as that card remains exiled, its owner may cast it without paying its mana cost."
     ],
     "Selvala, Heart of the Wilds": [
      "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
@@ -3048,9 +3044,6 @@
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ],
-    "Shifting Sliver": [
-     "the engine can't yet do: Slivers can't be blocked except by Slivers."
-    ],
     "Titan of Littjara": [
      "the deck check never saw this work: If you do, discard a card.",
      "the deck check never saw this work: Whenever this creature enters or attacks, you may draw a card for each other creature you control that shares a creature type with it.",
@@ -3481,8 +3474,7 @@
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
     "Otherworldly Escort": [
-     "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn.",
-     "the engine can't yet do: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
+     "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
     ],
     "Prisoner's Dilemma": [
      "the deck check never saw this work: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
@@ -3693,9 +3685,6 @@
     "Immovable Rod": [
      "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
-    ],
-    "Midnight Pathlighter": [
-     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures."
     ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
@@ -4185,8 +4174,7 @@
      "the deck check never saw this work: If you do, untap it and it gains haste until end of turn."
     ],
     "Gomazoa": [
-     "the deck check never saw this work: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle.",
-     "the engine can't yet do: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."
+     "the deck check never saw this work: {T}: Put this creature and each creature it's blocking on top of their owners' libraries, then those players shuffle."
     ],
     "Lash Out": [
      "the deck check never saw this work: Clash with an opponent.",
@@ -4507,8 +4495,7 @@
      "the deck check never saw this work: Otherwise, that player discards a card."
     ],
     "The Darkness Crystal": [
-     "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
-     "the engine can't yet do: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
+     "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
     ],
     "Thieves' Tools": [
      "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less."

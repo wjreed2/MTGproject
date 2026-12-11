@@ -77,7 +77,7 @@ const ODD = [
   /\bthe chosen\b/, /\bblocked or (?:were|was) blocked by\b/, /\bblocking or blocked by\b/, /\bunless\b/, /\bfor each\b/,
   /\bwhere x is\b/, /\bequal to\b/, /\bif (?:it|that creature|that permanent) didn'?t\b/, /\bcounters? on (?:it|this)\b/,
   /\bcreated with\b/, /\bexcept\b/, /\bdestroy all but\b/, /\bthe rest\b/, /\bcreatures? (?:it|this creature) (?:blocked|is blocking)\b/,
-  /\bor all\b/, /\bthat isn'?t\b/, /\bthat aren'?t\b/, /\bshares?\b/, /\bthe most\b/, /\bvoted\b/, /\bguessed\b/,
+  /\bor all\b/, /\bat this turn'?s next end of combat\b/, /\bthat isn'?t\b/, /\bthat aren'?t\b/, /\bshares?\b/, /\bthe most\b/, /\bvoted\b/, /\bguessed\b/,
 ];
 
 // A noun of "chooses three nonland permanents" / "destroy all other permanents" → a filter F.matches reads.
@@ -119,7 +119,7 @@ function classify(e, rd, w0, at, def, a, own) {
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.may = /^(?:then )?you may (?:\w+ )?destroy\b/.test(w) || /^(?:then )?you may destroy\b/.test(own);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
-  rd.noRegen = NO_REGEN.test(w) || RIDER_ONLY.test(own);
+  rd.noRegen = NO_REGEN.test(w) || RIDER_ONLY.test(own) || /;? ?(?:it|they|that creature)? ?can'?t be regenerated$/.test(lc(f.text));
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
   rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
   rd.targets = /\btarget\b/.test(at);
@@ -193,16 +193,29 @@ function classify(e, rd, w0, at, def, a, own) {
   // resolves, "then you may pay any amount of {E}")
   { const mm = / with mana value less than or equal to (the number of cards in its controller'?s graveyard|the amount of \{e\} paid this way)$/.exec(w);
     if (mm && !(f.mv_cmp)) { rd.mvMax = /graveyard/.test(mm[1]) ? 'controller_gy' : 'energy_paid'; w = w.slice(0, mm.index); } }
+  // P13b: "destroy each nonland permanent with mana value equal to the number of charge counters on this artifact" (Ratchet
+  // Bomb; the data's filter holds only "nonland"): the count is read/amount.js's (P35), counted as the destroy resolves
+  { const me = / with mana value equal to (the number of [a-z0-9+\/-]+ counters on (?:this|~) ?[a-z]*)$/.exec(w);
+    if (me && !f.mv_cmp && !/equal to/.test(lc(f.text))) { const AM = require('./amount').read({ kind: 'variable', formula: me[1] });
+      if (!AM || AM.unread) return unread(w);
+      rd.mvEq = me[1]; w = w.slice(0, me.index); } }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
   { const ft = lc(f.text).replace(/\.$/, ''), rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
     for (const re of ODD) if (re.test(rest)) return unread(w); }
 
   // the event's object, later (a delayed trigger, 603.7): "destroy that creature at end of combat", "destroy it at the
   // beginning of the next end step"; the timing in the words or filed as the effect's condition
-  { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);
+  { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);
     const c = /^(?:at )?(end of combat|the beginning of the next end step)$/.exec(cond);
     if (m && (m[2] || c)) {
-      if (m[1] === 'this creature' || m[1] === 'them' || m[1] === 'those creatures' || m[1] === 'the other creature') return unread(w);
+      if (m[1] === 'them' || m[1] === 'those creatures') return unread(w);
+      // P13b: "destroy this creature / this artifact at end of combat / at the beginning of the next end step" (Arrogant
+      // Bloodlord, Crazed Armodon, Rocket Launcher): the source; "destroy the other creature at end of combat" (Venom): the
+      // other creature of the block pair (block-events.js evt.other). A later "destroyed this way" (Infinite Authority) is not read.
+      if (m[1] === 'this creature' || m[1] === 'this artifact') return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of: 'self', condRead: !!c });
+      if (m[1] === 'the other creature') {
+        if (/\bdestroyed this way\b/.test(at) || !/\bblocks or becomes blocked by\b/.test(at)) return unread(w);
+        return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of: 'other', condRead: !!c }); }
       // whose: the token the ability just made, the target it named, or the trigger's object
       const before = at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))));
       const of = m[1] === 'it' && /\bcreate\b/.test(before) ? 'made' : /\btarget\b/.test(before) ? 'target' : 'event';
