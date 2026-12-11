@@ -29,7 +29,7 @@ const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', '
   // POOLB: grandeur (an activated ability with the cost 'Discard another card named ~', read/activated.js discard_named), fathomless
   // descent (the amount 'the number of permanent cards in your graveyard'), paradox ('whenever you cast a spell from anywhere other
   // than your hand', trigger_cast_spell; or that count as an amount). Chroma is NOT listed: its amounts count the wrong thing (QUEUE TAILS)
-  'grandeur', 'fathomless descent', 'paradox'];
+  'grandeur', 'fathomless descent', 'paradox', 'eminence'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
@@ -198,6 +198,15 @@ function lineUnread(def, word, line) {
     const rd = RA.read(r.r.a, def);
     if (rd.unread) return 'grandeur: ' + String(rd.unread).slice(0, 80);
     if (!(rd.parts || []).some(p => p.k === 'discard_named')) return 'grandeur: the discard cost is not read: ' + body.slice(0, 80);
+  }
+  // POOLB eminence: a trigger or static whose condition names 'in the command zone or on the battlefield' (Game#_refresh and the
+  // trigger loops run it from the command zone while the card is its owner's commander: isEminence)
+  if (word === 'eminence') {
+    const r = recOf(def, line, ['triggers', 'statics']);
+    if (!r) return 'eminence: no trigger or static for: ' + body.slice(0, 80);
+    const tc = (r.r.a.trigger && r.r.a.trigger.condition && r.r.a.trigger.condition.text) || '', ec = (r.r.a.effects || []).map(e => (e && e.condition && e.condition.text) || '').join(' ');
+    if (!/in the command zone/i.test(tc + ' ' + ec)) return 'eminence: the command-zone condition is not on the record: ' + body.slice(0, 80);
+    if (r.kind === 'triggers') { const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null; try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'eminence filed as ' + ev + ': ' + body.slice(0, 80); } if (rd && rd.unread) return 'eminence head: ' + String(rd.unread).slice(0, 80); }
   }
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of

@@ -65,6 +65,11 @@ const extra = {
   endured(c, st) { const o = c.refOf(st.endured.card), g = c.G(st.endured.card.split(':')[0]); const k = (o && o.counters && o.counters['+1/+1']) || 0; const sp = g.bf.filter(x => x.isToken && /spirit/i.test(x.def.name)); const n = st.endured.n; const ok = (k === n && !sp.length) || (k === 0 && sp.length === 1 && g.chars(sp[0]).power === n && g.chars(sp[0]).toughness === n); return { ok, det: { counters: k, spirits: sp.map(x => g.chars(x).power + '/' + g.chars(x).toughness) } }; },
   // the AI seat picks the Spirit option (the token mode) of a choice
   spirit(c, st) { const g = c.G(st.seat); g.pilot.chooseModes = (gg, e) => { const i = e.modes.options.findIndex(l => [].concat(l).some(x => x && x.op === 'create_token')); return [i]; }; },
+  // the card is this seat's commander, in the command zone (eminence)
+  asCommander(c, st) { const [seat, name] = st.card.split(':'), g = c.G(seat); const o = ['library', 'hand', 'graveyard', 'command'].map(z => g.you[z].find(x => x.def.name === name)).find(Boolean); if (!o) throw new Error('not in deck: ' + st.card); if (o.zone !== 'command') { g.you[o.zone].splice(g.you[o.zone].indexOf(o), 1); g.you.command.push(o); o.zone = 'command'; } o.isCommander = true; g.commander = o; g.dirty(); },
+  begin(c, st) { const g = c.G(st.seat || 'me'); c.aimPilot(g, st); c.t.active = g; g.emit('begin_combat'); c.settle(); },
+  combat(c, st) { const g = c.G(st.seat || 'me'); c.t.active = g; g.pilot.chooseAttackers = (gg) => gg.bf.filter(o => gg.isCreature(o) && !o.sick); g.combatPhase(); c.settle(); },
+  castWith(c, st) { const x = st.castWith, [seat, name] = x.card.split(':'), g = c.G(seat); let o = g.you.hand.find(y => y.def.name === name); if (!o) o = c.put(x.card, 'hand'); c.t.active = g; g.you.pool.length = 0; g.you.pool.push(...x.pool); const got = !!g.castable(o, 'hand'); g.you.pool.length = 0; return { ok: got === x.want, det: got }; },
   // cast a flashback card from its owner's graveyard (castFrom 'graveyard')
   flashback(c, st) {
     const { g } = c.split(st.card); c.aimPilot(g, st);
