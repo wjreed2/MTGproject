@@ -144,6 +144,11 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'gapnot') { const w = String(k).split(':').slice(2).join(':').toLowerCase(); return () => { const gs = require('./playtest-card-lock').useGaps(defOf(a)).map(y => y.reason); return { ok: !gs.some(r => r.toLowerCase().includes(w)), det: gs }; }; }
   // T5: run "monarch:<seat>"  that player is the monarch (and no one else)
   if (kind === 'monarch') return x => { for (const h of x.t.games) h.you.monarch = h === x.G(a); };
+  // T5: expect "face:<seat>:<name start>:<face name>"  the seat's permanent whose name starts so shows that face (def.name)
+  if (kind === 'face') return x => { const o = x.G(a).bf.find(y => String(y.def.name).startsWith(b) || String((y.frontDef || y.def).name).startsWith(b)); const n = o ? o.def.name : 'none'; return { ok: n === c || String(n).split(' // ').includes(c), det: n }; };
+  // T5: run "endstep:<seat>"  that player's end step as Game#yourTurn has it: one 'end_step' event (Table forwards it to the
+  // other seats, END_EVENTS), then the delayed ones ("end:<seat>" above emits to the others a second time)
+  if (kind === 'endstep') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g._phase('end'); g.emit('end_step'); g.flush(); g.runAt(g.endStep); x.settle(); g.phase = 'main1'; x.t.active = was; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

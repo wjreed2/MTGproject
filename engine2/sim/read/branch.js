@@ -126,6 +126,12 @@ const READ = [
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   // "if its power is 3 or greater" (Tribute to the World Tree), "if that creature's toughness is 2 or less", "if it has power 4 or greater"
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
+  // T5: "if Cloud has power 7 or greater" (Cloud, Ex-SOLDIER): this creature, by its name (capitalised in the printed words)
+  [/^if (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?) has power (\w+) or (greater|less)$/, (m, t, raw) => (num(m[2]) == null || (m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: 'power', cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  // T5: "If the sacrificed creature's toughness was 4 or greater" (Witch's Oven): the creature sacrificed to pay the cost, as it last existed
+  [/^if the sacrificed creature'?s (power|toughness) was (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'sac_pt', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  // T5: "If there are four or more chorus counters on Malcolm" (Malcolm, Alluring Scoundrel): this permanent's own counters
+  [/^if there are (\w+) or more ([a-z+\/0-9-]+) counters on (this (?:creature|permanent|artifact|enchantment)|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)$/, (m, t, raw) => (num(m[1]) == null || (!/^this /.test(m[3]) && (/^(it|that|each|target|another|a|an)\b/.test(m[3]) || !nameWord(m[3].split(' ')[0], raw))) ? null : { k: 'self_ctr', kind: m[2], n: num(m[1]) })],
   [/^if (it|that creature) has (power|toughness) (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // ---- counts: graveyard, hand, what you control
   // ("card types among" and "mana values among" before the plain count, which would read them as kinds of card)
@@ -411,6 +417,12 @@ const READ_TAIL = [
   // "if defending player is poisoned" (Septic Rats), "if defending player controls no Walls" (Siege Dragon)
   [/^if (that|defending) player has (\w+) or (fewer|less) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: '<=', n: num(m[2]) })],
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
+  // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
+  // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
+  [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
+  // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
+  [/^if the player is your opponent and has (\w+) or more cards in hand$/, m => (num(m[1]) == null ? null : { k: 'that_opp_hand', n: num(m[1]) })],
+  [/^if (that|defending) player has more (cards in hand|life) than each other player$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: 'each' })],   // (not "than you": on a spell (Pulse of the Dross) "that player" is its target, which that_pl does not read)
   [/^if (that|defending) player controls (an?|no) ([a-z]+)$/, (m, t, raw) => { const w = m[2] === 'no' ? m[3].replace(/s$/, '') : m[3]; return KNOWN.has(w) || nameWord(w, raw) || nameWord(w + 's', raw) ? { k: 'that_pl', who: m[1], has: w, neg: m[2] === 'no' } : null; }],
   [/^if (that|defending) player (is the monarch|is poisoned)$/, m => ({ k: 'that_pl', who: m[1], is: /monarch/.test(m[2]) ? 'monarch' : 'poisoned' })],
   // every player / the battlefield: "if each player has 10 or less life" (Cryptolith Fragment), "if there is no monarch"
@@ -594,7 +606,7 @@ const WORDS = [
   /^a card with two or more card types$/,   // 43
   /^if that card'?s mana value is (less than or equal to|less than|greater than or equal to|greater than|equal to) the number of (\w+) counters you have$/,   // 44
   /^(\d+)\s*[—–-]\s*(\d+)$/,   // 45
-  /^(\d+)$/,   // 46
+  /^(\d+)(?:\s*\|\s*[a-z][a-z' ,!-]*)?$/,   // 46   (T5: a d20 row with a name of its own, "1 | Trapped!", Treasure Chest)
   /—|–|-/,   // 47
   /^if (it'?s|it is|that (?:creature|card|enchantment|permanent|artifact|token|spell) is|the token is|equipped creature is|enchanted creature is) an? ([a-z]+)$/,   // 48
   /^(?:if|when) (?:you|an? [a-z]+ card was|a [a-z]+ was) ?(?:sacrificed|exiled|discard(?:ed)?|put|cast|milled|destroyed)? ?(?:an?|one or more)? ?(non)?([a-z]+)?(?: card| spell| cards)? .*this way$/,   // 49
@@ -731,7 +743,7 @@ const WORDS = [
   /^(?:activate only )?if a player has one or fewer cards in hand$/,   // 180
   /^(?:activate only )?if red sources you controlled dealt (\w+) or more noncombat damage this turn$/,   // 181
   /\b(first|second|third) or (first|second|third) time this ability has resolved this turn\b/,   // 182
-  /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/,   // 183
+  /\b(first|second|third|fourth|fifth) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third|fourth|fifth) time$/,   // 183   (T5: fourth, Sephiroth)
   /enters untapped/,   // 184
   /^if (?:it'?s|that card is) an? ([a-z]+(?:(?:,| or|, or) [a-z]+)+) card$/,   // 185
   /if it'?s an? ([a-z]+)(?: (creature|permanent))? card/,   // 186

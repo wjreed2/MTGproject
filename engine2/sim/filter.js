@@ -1321,6 +1321,13 @@ function evalRd(g, rd, ctx, src) {
       if (!o || !o.def) return undefined;
       return require('./read/discard').fits(o, rd.kind);
     }
+    case 'sac_pt': {   // T5 (Witch's Oven): the creature sacrificed to pay the cost, its power / toughness as it last existed
+      const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
+      if (!o || !o.def) return undefined;
+      const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness;
+      return v == null ? undefined : CMP[rd.cmp](v, rd.n);
+    }
+    case 'self_ctr': return src ? ((src.counters || {})[rd.kind] || 0) >= rd.n : undefined;   // T5 (Malcolm)
     case 'discarded': {
       if (!(ctx && ctx.discarded)) return undefined;
       return ctx.discarded.some(o => !rd.type || (rd.neg ? !o.def.types.has(rd.type) : o.def.types.has(rd.type)));
@@ -1356,6 +1363,16 @@ function evalRd(g, rd, ctx, src) {
       if (rd.more === 'you') return stat(h) > stat(g);
       if (rd.more === 'each') return (h.table ? h.table.games : [h]).filter(x => x !== h && !x.dead).every(x => stat(h) > stat(x));
       return CMP[rd.cmp](stat(h), rd.n);
+    }
+    case 'last_chosen': {   // T5 (Gathering Stone): the card just looked at or revealed is of the chosen creature type (changeling: any)
+      const o = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed[0]) || null, t = src && src.chosenType;
+      if (!o || !o.def || !t) return undefined;
+      return (o.def.subLc || []).includes(t) || !!(o.def.keywords && o.def.keywords.has('changeling'));
+    }
+    case 'that_opp_hand': {   // T5 (Fevered Visions): the trigger's player is an opponent of yours (each player's end step) with N+ cards in hand
+      const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : null;
+      if (!h || h === g) return false;   // your own end step: you are not your opponent
+      return h.you.hand.length >= rd.n;
     }
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
     case 'bf_count': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what)).length, 0); return CMP[rd.cmp](n, rd.n); }
@@ -1900,7 +1917,7 @@ function condition(g, cond, ctx) {
   { const two = W(182);
     if (two && ctx && ctx.resolveCount != null) { const N = { first: 1, second: 2, third: 3 }; return ctx.resolveCount === N[two[1]] || ctx.resolveCount === N[two[2]]; } }
   let nth = W(183);
-  if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
+  if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 }[nth[1] || nth[2]];
   if (!!W(184)) return !!src && !src.tapped;
   const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
   // "If it's a creature or planeswalker card" about the card just revealed.

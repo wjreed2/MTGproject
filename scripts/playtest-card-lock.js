@@ -142,7 +142,7 @@ function useGaps(def) {
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
   // ctx.milled), never on a probe table; and a leveler's "LEVEL N+" / "LEVEL N-M" band is the level up keyword's (711), not a condition
-  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was']);   // (P33h sac_was: the permanent sacrificed to pay the cost)
+  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was', 'sac_pt', 'last_chosen']);   // (T5 sac_pt: its power / toughness, Witch's Oven)   // (P33h sac_was: the permanent sacrificed to pay the cost)
   // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
   // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
   const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
