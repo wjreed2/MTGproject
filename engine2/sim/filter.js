@@ -670,6 +670,15 @@ function ownAmount(g, r, ctx) {
   }
   // T6: a creature an earlier step or the event took, as it last existed (608.2h): the dies event's creature, the last card the
   // exile before it exiled (none exiled: 0), the permanent the destroy / exile before it took (else its target)
+  // T6: per player (ctx.tpNow), the creature the exile before it took from that player (last known controller, Game#move lki.g)
+  if (r.what === 'stat' && r.of === 'theyExiled') {
+    const tp = ctx && ctx.tpNow, h = tp ? (tp.self ? g : tp.opp && tp.opp.game) : null;
+    if (!h) return null;
+    const o = ((ctx.exiled || ctx.last) || []).find(x => x && x.def && x.lki && x.lki.g === h);
+    if (!o) return 0;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0);
+  }
   if (r.what === 'stat' && ['died', 'exiledWay', 'thatPerm'].includes(r.of)) {
     let o = null;
     if (r.of === 'died') o = ctx && ctx.evt && ctx.evt.obj;

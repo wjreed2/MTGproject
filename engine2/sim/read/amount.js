@@ -123,6 +123,9 @@ function family(s) {
   if ((m = /^the (power|toughness|mana value) of the (?:creature|permanent) that died$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'died', lki: true };
   if ((m = /^the (power|toughness|mana value) of the (?:creature|card|permanent) exiled this way$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'exiledWay', lki: true };
   if ((m = /^that (enchantment|artifact|land|planeswalker)'s (power|toughness|mana value)$/.exec(s))) return { what: 'stat', stat: STAT[m[2]], of: 'thatPerm', lki: true };
+  // T6: 'the power of the creature they exiled' (Olórin's Searing Light: "each opponent exiles a creature …", then damage to each
+  // opponent): per player, the one the exile before it took from that player (its last known controller)
+  if ((m = /^the (power|toughness|mana value) of the creature they exiled$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'theyExiled', lki: true, perPlayer: true };
   // T6: '<name>'s loyalty' (Nissa, Ascended Animist: the loyalty counters on the planeswalker itself, last known)
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s loyalty$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|its|their|your)\b/.test(m[1])) return { what: 'count', count: 'counters', of: 'self', kind: 'loyalty', lki: true, named: true };
   // T6: 'the greatest number of artifacts an opponent controls' (Cavern-Hoard Dragon): the most any one opponent controls
@@ -249,7 +252,7 @@ const OWN = [
   r => r.what === 'count' && r.count === 'step' && !!r.kindF,   // P35e
   r => r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed'),   // P35e
   r => r.what === 'stat' && r.of === 'self' && r.named,
-  r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm'].includes(r.of),   // T6
+  r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => r.what === 'castMv',   // T6

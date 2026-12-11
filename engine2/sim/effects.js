@@ -6411,14 +6411,16 @@ function exileBy(g, e, ctx, rd) {
     case 'edict': {
       // That player chooses the permanent(s) they exile (like a sacrifice: their own choice, no target).
       if (ctx.announcing) return false;
-      const ff = Object.assign({}, f || {}, { controller: null, all: null });
+      const ff = Object.assign({}, f || {}, { controller: null, all: null }, rd.greatest ? { text: null } : {});
       let hs = exilePlayers(g, e, ctx, rd.whose === 'target' ? 'that' : rd.whose);
       if (!hs.length && g.table) { const p = g.targetOpp && g.targetOpp(); if (p) hs = [p.game]; }
       let did = 0;
       for (const h of hs) {
-        const cands = h.bf.filter(o => F.matches(h, ff, o, ctx.src));
+        let cands = h.bf.filter(o => F.matches(h, ff, o, ctx.src));
+        // T6: "… with the greatest power among creatures that player controls" (Olórin's Searing Light): among those only
+        if (rd.greatest === 'power' && cands.length) { const top = Math.max(...cands.map(o => h.chars(o).power)); cands = cands.filter(o => h.chars(o).power === top); }
         const picks = cands.length <= rd.n ? cands : (h.pilot.chooseSacrifice(h, cands, rd.n, ctx.src) || []).slice(0, rd.n);
-        for (const o of picks) { h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile' || o.zone === 'command') { did++; g.note(`    ${h.name} exiles ${o.def.name}`); } }
+        for (const o of picks) { h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile' || o.zone === 'command') { did++; (ctx.exiled = ctx.exiled || []).push(o); g.note(`    ${h.name} exiles ${o.def.name}`); } }
       }
       return did > 0;
     }
@@ -8643,7 +8645,7 @@ function dealDamage(g, e, ctx) {
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
-  const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
+  const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
   ctx.damaged = []; ctx.dealtTo = [];

@@ -250,6 +250,11 @@ function classify(e, rd, w, at, def, a) {
   // "Target opponent exiles a creature they control" / "each opponent exiles …": that player chooses which (an edict)
   { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(w);
     if (m) return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : /^target/.test(m[1]) ? 'target' : 'that', n: num(m[2]) || 1 }); }
+  // T6: "Each opponent exiles a creature with the greatest power among creatures that player controls" (Olórin's Searing Light):
+  // the same edict, each opponent choosing among their own creatures of greatest power (filed before as one target permanent)
+  // (the data keeps only the qualifier as the effect's text, the sentence on the card)
+  if (who === 'each_opponent' && (f.types || []).join() === 'creature' && /^(?:each opponent exiles a creature )?with the greatest power among creatures that player controls$/.test(w)
+    && /\beach opponent exiles a creature with the greatest power among creatures that player controls\b/.test(lc(def && def.text))) return set('edict', { whose: 'each_opponent', n: 1, greatest: 'power' });
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;

@@ -2611,6 +2611,154 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Olórin's Searing Light",
+   "variation": "'the power of the creature they exiled': spell mastery on; one opponent exiles Hill Giant (3) and takes 3, the other exiles Colossal Dreadmaw (6) and takes 6; WHO: each opponent their own creature's power, you nothing",
+   "text": "Each opponent exiles a creature with the greatest power among creatures that player controls. Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, Olórin's Searing Light deals damage to each opponent equal to the power of the creature they exiled.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt",
+      "me:Divination"
+     ]
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Olórin's Searing Light"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Llanowar Elves": "battlefield",
+      "me:Craw Wurm": "battlefield",
+      "op2:Colossal Dreadmaw": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "-3",
+      "op2:life": "-6"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Olórin's Searing Light",
+   "variation": "no spell mastery (one sorcery in your graveyard): the creatures are exiled, no damage",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Divination"
+     ]
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Colossal Dreadmaw"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Olórin's Searing Light"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Llanowar Elves": "battlefield",
+      "me:Craw Wurm": "battlefield",
+      "op2:Colossal Dreadmaw": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "+0",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Olórin's Searing Light",
+   "variation": "an opponent with no creature exiles nothing and takes 0",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt",
+      "me:Divination"
+     ]
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Olórin's Searing Light"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Llanowar Elves": "battlefield",
+      "me:Craw Wurm": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "-3",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
   }
  ]
 }
