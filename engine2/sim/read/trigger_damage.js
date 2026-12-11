@@ -105,6 +105,7 @@ function selector(phrase, def, role) {
     const ctl = gm[2] ? (gm[2] === 'you control' ? 'you' : 'opp') : null;
     const f = {};
     if (types.length) f.types = types;
+    if (types.length > 1 && !words.some(w => w === 'or' || w === 'and/or')) f.typesAll = true;   // D6: "an artifact creature" is both types, not either (filter.matches typesAll)
     if (subs.length) f.sub = subs;
     if (colors.length) f.colors = colors;
     if (ctl) f.controller = ctl;
