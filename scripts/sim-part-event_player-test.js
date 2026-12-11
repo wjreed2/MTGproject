@@ -87,5 +87,20 @@ for (const r of table.rows) {
     check(`${tag} ${name}: no gap recorded`, !res.skips.length, res.skips);
   }
 }
+// the event's player has left the game before the trigger resolves (800.4a): "them" is no one; nothing is dealt to another
+// opponent, and no gap is recorded (the words were read)
+for (const card of ['Razorkin Needlehead', 'Underworld Dreams', 'Fate Unraveler']) {
+  const t = new Table(['me', 'op', 'op2'].map((s, i) => ({ deck: sim.loadDeck(deckOf(i === 0 ? card : null)), name: s, pilot: sim.makePilot({ interaction: 'fire' }) })), { rng: sim.mulberry32(5) });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  const g = t.games[0]; t.active = g;
+  const c = g.you.library.find(o => o.def.name === card); g.move(c, 'battlefield'); c.sick = false; for (const x of t.games) { x.queue.length = 0; x.flush(); }
+  const opp = g.opps.find(p => p.game === t.games[1]);
+  g.queue.push({ src: c, rec: c.def.triggers[0], evt: { obj: c, controller: 'opp', opp } });
+  t.games[1].eliminated = true; opp.dead = true;
+  const l2 = t.games[2].you.life;
+  for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); }
+  const skips = [...g.skips.values()].flatMap(v => [...v]);
+  check(`${card}: the drawing player left the game (800.4a): the other opponent is not dealt the damage, no gap`, t.games[2].you.life === l2 && !skips.length, { life: t.games[2].you.life, skips });
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
