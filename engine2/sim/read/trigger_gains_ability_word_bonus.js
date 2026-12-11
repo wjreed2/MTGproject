@@ -15,6 +15,14 @@ const NEEDS = [
   [/\bgive a gift\b/, 'gift event'], [/\bcomplete a dungeon\b/, 'dungeon (graveyard trigger)'], [/\bexhaust ability\b/, 'exhaust event'], [/\bbecomes crewed\b/, 'crew event'],
   [/\becho cost is paid\b/, 'echo paid event'], [/^visit\b/, 'Attractions'], [/\bunlock a room\b/, 'Rooms'], [/\bsecond main phase\b/, 'main phase step trigger'],
 ];
+/** P53c: Eerie's second head, "… and whenever you fully unlock a Room" (709.5): the data files it under this event or
+ * state_trigger with the head as its condition. Heard as 'room_unlocked' (Game#unlock emits it when a Room's last door opens). */
+function unlocksRoom(rec) {
+  const a = rec && (rec.a || rec), tr = (a && a.trigger) || {};
+  if (tr.event !== 'gains_ability_word_bonus' && tr.event !== 'state_trigger') return false;
+  const c = lc(tr.condition && tr.condition.text).trim();
+  return /^(?:whenever )?you fully unlock a room$/.test(c) && /^eerie — whenever .* and whenever you fully unlock a room, /.test(lc(a.text));
+}
 function read(rec) {
   const a = rec && (rec.a || rec), tr = (a && a.trigger) || {};
   const t = String(a.text || '').trim();
@@ -22,9 +30,10 @@ function read(rec) {
   let rd;
   const h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
   if (/^whenever you roll a die,/.test(h)) rd = { hear: 'die_roll' };
+  else if (unlocksRoom(rec)) rd = { hear: 'room_unlocked' };   // P53c: Eerie's "whenever you fully unlock a Room" (Game#unlock)
   else { const n = NEEDS.find(([re]) => re.test(h) || re.test(lc(t))); rd = { unread: t.slice(0, 100), needs: n ? n[1] : 'its own event' }; }
   try { Object.defineProperty(rd, '_k', { value: t, enumerable: false }); tr.rdAwb = rd; } catch (_) { /* frozen */ }
   return rd;
 }
 function parse(def) { for (const r of (def && def.triggers) || []) if (r.a.trigger && r.a.trigger.event === 'gains_ability_word_bonus') read(r); return def; }
-module.exports = { read, parse };
+module.exports = { read, parse, unlocksRoom };

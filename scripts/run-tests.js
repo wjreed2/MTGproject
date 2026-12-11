@@ -213,6 +213,8 @@ const TESTS = [
   "sim-part-p47-test.js",
   "sim-part-trigger_becomes_target-test.js",
   "sim-part-trigger_draw-test.js",
+  "sim-part-trigger_tap-test.js",
+  "sim-part-trigger_life-test.js",
   "sim-part-trigger_leave-test.js",
   "sim-part-trigger_attack-test.js",
   "sim-part-trigger_damage-test.js",

@@ -274,9 +274,6 @@
      "the deck check never saw this work: This creature crews Vehicles as though its power were 2 greater.",
      "the engine can't yet do: This creature crews Vehicles as though its power were 2 greater."
     ],
-    "Interface Ace": [
-     "the deck check never saw this work: Whenever this creature becomes tapped during your turn, untap it."
-    ],
     "Losheel, Clockwork Scholar": [
      "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
     ],
@@ -342,7 +339,8 @@
      "the engine can't yet do: Merfolk and Druid cards in your graveyard have retrace."
     ],
     "Deeproot Pilgrimage": [
-     "the deck check never saw this work: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."
+     "the deck check never saw this work: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof.",
+     "the engine can't yet do: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."
     ],
     "Deeproot Waters": [
      "the deck check never saw this work: Whenever you cast a Merfolk spell, create a 1/1 blue Merfolk creature token with hexproof."
@@ -510,8 +508,7 @@
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
     ],
     "The Ninth Doctor": [
-     "the deck check never saw this work: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step.",
-     "the engine can't yet do: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
+     "the deck check never saw this work: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
     ],
     "The Tenth Doctor": [
      "the deck check never saw this work: If it doesn't have suspend, it gains suspend.",
@@ -2320,7 +2317,8 @@
      "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Emet-Selch of the Third Seat": [
-     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
+     "the deck check never saw this work: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard.",
+     "the engine can't yet do: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard."
     ],
     "Fandaniel, Telophoroi Ascian": [
      "the deck check never saw this work: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard.",
