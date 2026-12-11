@@ -4112,6 +4112,19 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
     const mq = asks.find(p => p.kind === 'modes');
     check('Escalate (the person\'s) Collective Defiance: escalate 1, asked for two modes; 4 to the Giant, 3 to the opponent', !!mq && mq.min === 2 && mq.max === 2 && at(T, 1, 'Hill Giant') === 'graveyard' && T.games[1].you.life === 37, { mq: mq && [mq.min, mq.max], hg: at(T, 1, 'Hill Giant'), life: T.games[1].you.life, asks: asks.map(p => p.kind + ':' + p.what) });
   }
+  // K8b keyword:conspire at the person's seat (702.78a): asked as it is cast which two creatures sharing a color to tap (or
+  // none); tapped, a copy with a new target: both artifacts destroyed.
+  {
+    const asks = [];
+    const { T, A } = scenario(deckOf(['Gleeful Sabotage', 'Runeclaw Bear', 'Llanowar Elves'], 'Forest'), [deckOf(['Ornithopter', 'Sol Ring'], 'Island')],
+      { 0: { battlefield: ['Forest', 'Forest', 'Runeclaw Bear', 'Llanowar Elves'], hand: ['Gleeful Sabotage'] }, 1: { battlefield: ['Ornithopter', 'Sol Ring'] } },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Gleeful Sabotage' } }; },
+        ask(p) { asks.push(p); if (p.what === 'conspire') return { choose: p.options.filter(o => o.name === 'Runeclaw Bear' || o.name === 'Llanowar Elves').map(o => o.key) };
+          if (p.kind === 'choose') { const used = asks.filter(q => q !== p && q.kind === 'choose' && q.what !== 'conspire').length; const o = p.options.find(x => x.name === (used ? 'Sol Ring' : 'Ornithopter')) || p.options.find(x => x.name === 'Sol Ring'); return o ? { choose: [o.key] } : null; }
+          if (p.kind === 'yesno') return { yes: true }; return null; } }, { maxTurns: 1 });
+    const cq = asks.find(p => p.what === 'conspire');
+    check('Conspire (the person\'s) Gleeful Sabotage: asked which two creatures to tap (the Bear and the Elves offered); a copy: Ornithopter and Sol Ring both destroyed', !!cq && cq.max === 2 && cq.options.some(o => o.name === 'Runeclaw Bear') && at(T, 1, 'Ornithopter') === 'graveyard' && at(T, 1, 'Sol Ring') === 'graveyard', { cq: cq && [cq.min, cq.max, cq.options.map(o => o.name)], orn: at(T, 1, 'Ornithopter'), ring: at(T, 1, 'Sol Ring'), asks: asks.map(p => p.kind + ':' + (p.what || '') + ':' + (p.text || '').slice(0, 60)), ref: refusals(A) });
+  }
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   if (batches) reportBatches(await batches);
   console.log(`\n${passed} passed, ${failed} failed`);

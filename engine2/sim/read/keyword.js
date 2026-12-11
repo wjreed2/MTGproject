@@ -41,7 +41,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
-DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce');   // K8b
+DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
 /** The card's own printed lines, reminder text removed. */
@@ -632,6 +632,58 @@ SPECIAL.reinforce = (def, lines) => {
       && (n === 'X' ? e.n && e.n.kind === 'x' : e.n && e.n.kind === 'fixed' && e.n.value === n); });
   return i >= 0 ? { param: n, restriction: null, cost: mana, n: 1, idx: i } : { unread: ls[0] };
 };
+// K8b: recruit (a keyword action: draw a card, then discard a card; a nonland card discarded: a 1/1 white Human Soldier token).
+// Read when every ability whose words recruit holds it as read/draw.js form 'recruit' (its discard and token rdBy), or spelled
+// out as draw + discard + a branch whose condition read/branch.js reads making the token (The Queen of Dale).
+SPECIAL.recruit = (def, lines) => {
+  const ls = lines.filter(l => /\brecruits?\b/i.test(l));
+  if (!ls.length) return def.kwStub ? { param: null, restriction: null, cost: null, n: 1 } : { unread: '(no printed line)' };
+  const RB = require('./branch'), RDR = require('./draw');
+  let n = 0;
+  for (const a of def.abilities || []) {
+    if (!a || !/\brecruits?\b/i.test(String(a.text || '').replace(/\([^)]*\)/g, ' '))) continue;
+    const effs = [];
+    const walk = es => { for (const e of es || []) { if (!e) continue; effs.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+    walk(a.effects);
+    const rd = e => e.rd || (RDR.read ? RDR.read(e, a, def) : null);
+    const act = effs.find(e => e.op === 'draw' && rd(e) && rd(e).form === 'recruit' && !rd(e).unread);
+    const spelled = !act && effs.some(e => e.op === 'draw' && rd(e) && !rd(e).unread) && effs.some(e => e.op === 'discard')
+      && effs.some(e => e.op === 'branch' && RB.isRead({ text: String((e.condition && e.condition.text) || '') }) && [].concat(e.sub || []).some(x => x && x.op === 'create_token'));
+    if (!act && !spelled) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 100) };
+    n++;
+  }
+  return n ? { param: null, restriction: null, cost: null, n } : { unread: ls[0] };
+};
+// K8b: conspire (702.78a), a plain line ("Conspire"; rd.n instances): as it is cast its controller may tap two untapped
+// creatures they control that share a color with it; when they do, a copy (new targets may be chosen). Game#castable
+// (pilot.chooseConspire, the person: driver castIntent 'conspire'), Game#cast (the copy trigger) read kw() only.
+SPECIAL.conspire = (def, lines) => strictKw('conspire')(def, lines);
+// K8b: airbend (a keyword action: exile it; while it's exiled, its owner may cast it for {2}). Read when every ability whose
+// words airbend holds an exile effect read/exile.js reads as form 'airbend' (none unread), and some ability does.
+SPECIAL.airbend = (def, lines) => {
+  const ls = lines.filter(l => /\bairbend/i.test(l));
+  if (!ls.length) return def.kwStub ? { param: null, restriction: null, cost: null, n: 1 } : { unread: '(no printed line)' };
+  const RX = require('./exile');
+  let n = 0;
+  for (const a of def.abilities || []) {
+    if (!a || !/\bairbend/i.test(String(a.text || '').replace(/\([^)]*\)/g, ' '))) continue;
+    if (/\bairbend[^.]*\bor spell\b/i.test(String(a.text || ''))) return { unread: 'airbend a spell: ' + String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 80) };   // (a spell on the stack: not played)
+    const effs = [];
+    const walk = es => { for (const e of es || []) { if (!e) continue; effs.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+    walk(a.effects);
+    const ex = effs.filter(e => e.op === 'exile').map(e => e.rd || RX.read(e, a, def)).filter(r => r && r.form === 'airbend');
+    if (!ex.length || ex.some(r => r.unread)) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 100) };
+    n++;
+  }
+  return n ? { param: null, restriction: null, cost: null, n } : { unread: ls[0] };
+};
+// K8b: reconfigure (702.151a): "Reconfigure <mana>" (rd.cost); cards.js makes both its abilities from it. "Reconfigure—Pay
+// {2} or {E}{E}{E}" (Razorfield Ripper) is unread.
+SPECIAL.reconfigure = (def, lines) => {
+  const ls = lines.filter(l => /^reconfigure\b/i.test(l));
+  const m = ls.length === 1 && /^reconfigure\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0].trim());
+  return m ? { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 } : { unread: ls[0] || lines.find(l => /reconfigure/i.test(l)) || '(no printed line)' };
+};
 // K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.
 SPECIAL.ingest = strictKw('ingest');
 const INGEST_TEXT = 'Whenever this creature deals combat damage to a player, that player exiles the top card of their library.';
@@ -822,6 +874,8 @@ function ownRecord(def, a) {
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
+  // K8b: the data's own reconfigure record (cards.js runs the keyword's two records instead; keyword:reconfigure)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('reconfigure') && a && a.kind === 'activated' && /^reconfigure\b/i.test(String(a.text || '').trim()) && kw(def, 'reconfigure')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;

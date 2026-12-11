@@ -1907,6 +1907,16 @@ function makePilot(options) {
      *   fear, intimidate, can't be blocked) first, then power; a defender or a 0-power creature only when nothing else.
      * - "An opponent gains N life" (chooseLifeGiftOpp): the opponent with the most life.
      */
+    /** K8b conspire (702.78a): two creatures to tap when the copy is worth having (estimate > 0), the two least useful
+     * (not able to attack now, lowest power), never a mana source; none otherwise. */
+    chooseConspire(g, obj, cands) {
+      const d = obj.def, effs = d.statics.flatMap(r => r.a.effects || []);
+      if (effs.some(e => e.op === 'counter_spell') && !(g.table && g.table.stack.filter(it => it.kind === 'spell' && it.g !== g).length > 1)) return null;
+      if (!d.isPermanent && effects.estimate(g, effs, { src: obj, spell: true }) <= 0) return null;
+      const mana = new Set(g.sources().map(s => s.obj));
+      const ok = cands.filter(o => !mana.has(o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
+      return ok.length >= 2 ? ok.slice(0, 2) : null;
+    },
     chooseCasualty(g, obj, cands) {
       const d = obj.def, c = d.casualty;
       if (!c) return null;

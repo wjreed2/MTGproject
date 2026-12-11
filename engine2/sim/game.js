@@ -4973,6 +4973,9 @@ class Game {
       if (spareNow() >= optMv(sp) && this.optPartsOk(mergeParts(trial.map(x => x.def.splice.cost)), obj) && this.pilot.wantsOptional(this, obj, 'splice', sp, 1, o)) { addCost(cost, sp.mana); splice.push(o); }
     }
     // Casualty N (702.153): the creature to sacrifice (pilot.chooseCasualty; the person: castIntent).
+    // Conspire (702.78a, K8b): two untapped creatures of ours sharing a color with the spell, tapped as it is cast (pilot.chooseConspire)
+    let conspire = null;
+    if (RKW.kw(d, 'conspire') && this.pilot.chooseConspire) { const cands = this.conspireCands(obj, d); if (cands.length >= 2) { const pk = this.pilot.chooseConspire(this, obj, cands); if (pk && pk.length === 2 && pk[0] !== pk[1] && pk.every(c => cands.includes(c))) { conspire = pk; this._reserve = new Set([...(this._reserve || []), ...pk]); } } }
     let casualty = null;
     if (d.casualty && this.pilot.chooseCasualty) { const cands = this.casualtyCands(obj); if (cands.length) { const c = this.pilot.chooseCasualty(this, obj, cands); if (c && cands.includes(c)) casualty = c; } }
     // Strive: "costs {1}{G} more to cast for each target beyond the first" — as many targets as are worth it and the mana pays.
@@ -5118,7 +5121,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -5153,6 +5156,12 @@ class Game {
     const arcane = d.subLc.includes('arcane');
     return this.you.hand.filter(o => o !== obj && o.def.splice && (o.def.splice.onto === 'arcane' ? arcane : true) && this.optPartsOk(o.def.splice.cost, obj)
       && this.targetsAvailable(o.def.statics.flatMap(r => r.a.effects || []), obj));
+  }
+  /** K8b: untapped creatures this player could tap for `obj`'s conspire (702.78a: sharing a color with the spell). */
+  conspireCands(obj, def) {
+    const cols = ((def || obj.def).colors || []).filter(c => /^[WUBRG]$/.test(c));
+    if (obj.isCopy || !cols.length) return [];
+    return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o) && (this.chars(o).colors || o.def.colors || []).some(c => cols.includes(c)));
   }
   /** Creatures this player could sacrifice for `obj`'s casualty (702.153a: power N or greater; Casualty X: any, X its power). */
   casualtyCands(obj, def) {
@@ -5409,6 +5418,12 @@ class Game {
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
     obj.casualtyPaid = false; obj.casualtyX = 0;
+    // Conspire (702.78a, K8b): the two creatures are tapped as the cost is paid
+    obj.conspired = 0;
+    if (info.conspire && RKW.kw(d, 'conspire')) {
+      const tp = info.conspire.filter(o => o.zone === 'battlefield' && !o.tapped && this.isCreature(o));
+      if (tp.length === 2) { for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); obj.conspired = RKW.kw(d, 'conspire').n || 1; this.note(`    conspire: taps ${tp.map(o => o.def.name).join(' and ')}`); }
+    }
     if (info.casualty && d.casualty) {
       const c = info.casualty, pw = c.zone === 'battlefield' && (c.home || this) === this && this.isCreature(c) ? this.chars(c).power : -1;
       if (pw >= (d.casualty.n === 'X' ? 0 : d.casualty.n)) {
@@ -5566,6 +5581,8 @@ class Game {
       { const k = (RKW.kw(d, 'storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
         const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
         if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
+      // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
+      if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
@@ -5980,6 +5997,7 @@ class Game {
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (this.table && this.table.cantActivateWhy(this, obj, a)) return null;                          // Linvala, Karn, Cursed Totem, Grand Abolisher
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    if (a.onlyAttached && !(obj.attachedTo && obj.attachedTo.zone === 'battlefield')) return null;   // K8b reconfigure's unattach (702.151a): only while attached
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.

@@ -4311,6 +4311,15 @@ const OPS = {
       if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
       return put(src, host);
     }
+    // K8b reconfigure (702.151a): "unattach from a creature": the permanent with the ability, if attached
+    if (rd.form === 'unattach_self') {
+      const w = ctx.src;
+      if (ctx.announcing) return false;
+      if (!w || w.zone !== 'battlefield' || !w.attachedTo) return false;
+      g.note(`    ${w.def.name} becomes unattached from ${w.attachedTo.def.name}`);
+      w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      return true;
+    }
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
       const f = (e.target && e.target.object) || { types: ['creature'] };

@@ -202,12 +202,16 @@ function read(e, a, def, where, ptext, prev) {
   const aw = lc(at);
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
-  const obj = (e.target && e.target.object) || null;
+  let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
-  // K8b: "… on each creature target player controls" (Requisition Raid, Collective Effort) put nothing anywhere (the handler has
-  // no each-of-a-target-player form): a gap, not a silent no-op
-  if (/\bon each (?:creature|permanent)s? target (?:player|opponent) controls\b/.test(t)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
+  // K8b: "… on each creature target player controls" runs as Contagion Engine's (effects.js wideCounterTargets: target.object
+  // all, the player chosen as it goes on the stack). Where the data gives the player but no object (Requisition Raid) the
+  // object is the sentence's; any other shape of it is unread (it would put nothing anywhere)
+  if (/\bon each (?:creature|permanent)s? target (?:player|opponent) controls\b/.test(t)) {
+    if (e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && !obj && /\bon each creature target player controls\b/.test(t)) obj = e.target.object = { types: ['creature'], all: true };
+    if (!(e.target && e.target.object && e.target.object.all)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
+  }
 
   // ── replacements that change how many counters are put (616) ──
   if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {

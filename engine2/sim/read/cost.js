@@ -105,7 +105,7 @@ function readAdd(ac, t, def) {
   if (/^\+?\s*(?:\{[^}]+\})+\s*(?:[\u2014-]|$)/.test(t.trim()) && def && def.keywords && def.keywords.has && def.keywords.has('spree')) return { kind: 'spree' };   // K8b: a spree mode's "+ {2}{B} — …" / "{1} — …" / "+ {1}" line the data files as a cost (or kicker) of its own (Unfortunate Accident: never cast)
   if (/^tiered\b/i.test(t)) return { kind: 'tiered' };                                          // the chosen mode's own cost (P43b, 702.183)
   if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
-  if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
+  if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice|conspire)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
   if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };

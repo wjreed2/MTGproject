@@ -62,7 +62,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   // "offers:<seat>:<Card>:<mode>:yes|no" the person's seat is offered that cast (engine2/live/legal.js castCandidates)
   if (kind === 'castmode' || kind === 'offers') return x => { const g = x.G(a), f = x.find(a + ':' + b); if (!f) return { ok: false, det: 'no card' };
     if (f.z !== 'hand') x.put(a + ':' + b, 'hand'); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); const was = x.t.active; x.t.active = g; let ok;
-    if (kind === 'castmode') ok = !!g.castable(f.o, c); else ok = require('../engine2/live/legal').castCandidates(g).some(m => (m.obj || m.o || m.card) === f.o && m.mode === c);
+    if (kind === 'castmode') ok = !!g.castable(f.o, c); else { const cc = require('../engine2/live/legal').castCandidates(g); ok = cc.some(m => (m.obj || m.o || m.card) === f.o && (m.mode === c || c === '*')); if (!ok) return { ok: d !== 'yes', det: cc.filter(m => (m.obj || m.o || m.card) === f.o).map(m => m.mode) }; }
     g.you.pool.length = 0; x.t.active = was; return { ok: d === 'yes' ? ok : !ok, det: ok }; };
   // run "dealt:<seat>": an Assassin or commander of the seat dealt combat damage to a player this turn (Game#freerunKey, as
   // Game#combatPhase sets it)
@@ -101,8 +101,10 @@ const extra = new Proxy({}, { get: (_, k) => {
   // "tapped:<seat>:<Card>:yes|no"; "attached:<seat>:<Equipment>:<name of what it is attached to>"
   if (kind === 'tapped') return x => { const { o } = x.bfRef(a + ':' + b); const t = !!(o && o.tapped); return { ok: c === 'yes' ? t : !t, det: o ? t : 'gone' }; };
   if (kind === 'attached') return x => { const { o } = x.bfRef(a + ':' + b); const h = o && o.attachedTo; return { ok: !!h && (h.def.name === c || (h.def.subtypes || []).includes(c)), det: h ? h.def.name : 'nothing' }; };
-  // "canact:<seat>:<Card>:yes|no[:<k>]" Game#activatable for its k-th activated ability (8 mana in the pool)
-  if (kind === 'canact') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const was = x.t.active; x.t.active = g; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.activatable(o, o.def.activated[+d || 0]); g.you.pool.length = 0; x.t.active = was; return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
+  // "canact:<seat>:<Card>:yes|no[:<k>[:asis]]" (asis, K8b: the active player is left as it is) Game#activatable for its k-th activated ability (8 mana in the pool)
+  // "iscre:<seat>:<Card>:yes|no" it is a creature now (Game#isCreature; reconfigure 702.151b)
+  if (kind === 'iscre') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const h = !!g.isCreature(o); return { ok: c === 'yes' ? h : !h, det: h }; };
+  if (kind === 'canact') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const was = x.t.active; if (e !== 'asis') x.t.active = g; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.activatable(o, o.def.activated[+d || 0]); g.you.pool.length = 0; x.t.active = was; return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
   // run "phase:<seat>:<phase>" the seat's phase (main1, combat, end …) and it is the active player (b 'opp': another seat is active)
   if (kind === 'phase') return x => { const g = x.G(a); g.phase = b; if (c === 'opp') x.t.active = x.t.games.find(h => h !== g); };
   // "dungeon:<seat>:yes|no" the player is in a dungeon room (venture)
@@ -133,6 +135,16 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'castok') return () => ({ ok: CAST_OK.v === (a === 'yes'), det: CAST_OK.v });
   // run "aimat:<seat>:[<seat2>:]<Card>": the seat's AI aims its next spell at that permanent (the runner's aimPilot)
   if (kind === 'aimat') return x => { const ref = /^(me|op|op2)$/.test(b) && c ? b + ':' + c : a + ':' + b; x.aimPilot(x.G(a), { aim: ref }); };
+  // run "kill:<seat>:<Card>": the permanent is destroyed (it dies)
+  if (kind === 'kill') return x => { const { g, o } = x.bfRef(a + ':' + b); if (o) g.destroy(o); x.settle(); };
+  // run "consp:<seat>:<A>,<B>|none": the two creatures the seat's AI taps for conspire (pilot.chooseConspire)
+  if (kind === 'consp') return x => { const g = x.G(a), ns = String(b).split(','); g.pilot.chooseConspire = (gg, obj, cands) => { if (b === 'none') return null; const out = []; for (const n of ns) { const o = cands.find(c => c.def.name === n && !out.includes(c)); if (o) out.push(o); } return out; }; };
+  // "dmgsum:<seat>:<Card>:<n>": the seat's life lost from 40 plus the damage on (or the death of) that creature, n in all
+  if (kind === 'dmgsum') return x => { const g = x.G(a), o = x.bfRef(a + ':' + b).o; const dmg = o ? (o.damage || 0) : (x.find(a + ':' + b) || {}).z === 'graveyard' ? 99 : 0; const n = (40 - g.you.life) + Math.min(dmg, 99); return { ok: dmg === 99 ? n >= +c : n === +c, det: { life: g.you.life, dmg } }; };
+  // "offersany:<seat>:<Card>:yes|no": the seat has any cast of that card (Game#castable, any mode, with mana) wherever it is
+  if (kind === 'offersany') return x => { const g = x.G(a); const os = g.you.exile.concat(g.you.hand).filter(o => o.def.name === b); for (let i = 0; i < 6; i++) g.you.pool.push('WUBRG'); const was = x.t.active; x.t.active = g; const ok = os.some(o => ['exile', 'hand', 'free'].some(m => { try { return !!g.castable(o, m); } catch (e) { return false; } })); g.you.pool.length = 0; x.t.active = was; return { ok: c === 'yes' ? ok : !ok, det: ok }; };
+  // "offersx:<seat>:<Card>:<mode>:yes|no": the person's seat is offered that cast of the card where it is (not moved to hand)
+  if (kind === 'offersx') return x => { const g = x.G(a), f = x.find(a + ':' + b); if (!f) return { ok: false, det: 'no card' }; const was = x.t.active; x.t.active = g; const cc = require('../engine2/live/legal').castCandidates(g); x.t.active = was; const ms = cc.filter(m => (m.obj || m.o || m.card) === f.o).map(m => m.mode); const ok = ms.includes(c); return { ok: d === 'yes' ? ok : !ok, det: { zone: f.z, ms } }; };
   if (kind === 'active') return x => { x.t.active = x.G(a); };   // run "active:<seat>": that seat's turn (K8b: this turn's life loss is keyed by the active player)
   if (kind === 'lose') return x => { x.G(a).loseLife(+b); x.settle(); };
   if (kind === 'emit') return (x, st) => { const g = x.G(a), was = x.t.active; x.t.active = g; if (st && (st.aim || st.aims || st.decline)) x.aimPilot(g, st); if (c) g.phase = c; g.emit(b); g.flush(); x.settle(); x.t.active = was; };
