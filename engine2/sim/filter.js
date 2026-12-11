@@ -198,7 +198,13 @@ function interpretText(text) {
   for (const w of ['enchantment', 'planeswalker', 'instant', 'sorcery']) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !o.def.types.has(w));
   { const xm = /\bwith (power|toughness) x or less,? where x is the number of ([a-z]+?)s? you control\b/.exec(rest);
     if (xm) { preds.push((g, o) => g.chars(o)[xm[1]] <= g.bf.filter(x => x.def.subLc.includes(xm[2]) || x.def.types.has(xm[2])).length); rest = rest.replace(xm[0], ' '); } }
-  eat(/\b(an opponent controls|you don'?t control|that player controls|your opponents control|they control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
+  // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
+  // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
+  // else any other player's (no player bound: a static, an AI estimate)
+  eat(/\b(that player controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
+    return g.isForeign ? g.isForeign(o) : !!o.oppOwned; });
+  eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
+  eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
   eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);
   eat(/\blegendary\b/g, (g, o) => o.def.isLegendary);
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);
@@ -400,6 +406,7 @@ let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
 function matches(g, f, obj, src, ref, opts) {
   LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
+  if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (obj.home || g).isCreature(obj) && !src.targetIf.fits(obj)) return false;
   if (!f) return true;
@@ -426,6 +433,9 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
       else ok = ok || d.types.has(t);
     }
+    // RF3: "a creature or Vehicle" (Gastal Blockbuster, Gas Guzzler): the data files the type as creature only; a Vehicle
+    // that is not a creature right now fits the words too
+    if (!ok && /\bor vehicles?\b/i.test(String(f.text || '')) && (d.subLc || []).includes('vehicle')) ok = true;
     if (!ok) return false;
   }
   if (f.sub && f.sub.length) {
@@ -799,6 +809,11 @@ function quantity0(g, n, ctx, dflt) {
   // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
   if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
+  // RF3 (Wick's Patrol, Kraven's Last Hunt, Carrion Grub): "the greatest mana value / power among [creature] cards in your
+  // graveyard" is the largest value, not the number of cards (the line below); 0 with none
+  { const gm = /^(?:x, where x is )?(?:equal to )?(?:the )?greatest (mana value|power|toughness) among (?:(creature|artifact|land|instant|sorcery|enchantment|permanent) )?cards in your graveyard$/.exec(f.trim().replace(/\.$/, ''));
+    if (gm) { const cs = g.you.graveyard.filter(o => !gm[2] || (gm[2] === 'permanent' ? o.def.isPermanent : gm[2] === 'creature' ? o.def.isCreature : o.def.types.has(gm[2])));
+      return Math.max(0, ...cs.map(o => (gm[1] === 'mana value' ? o.def.mv : gm[1] === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); } }
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
     const om = /(?:number of )?(creature |land |instant and sorcery |)cards? in (?:your |all )?opponents'? graveyards?/.exec(f);
@@ -1156,12 +1171,13 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'paid': {
       switch (rd.what) {
-        case 'freerunning': case 'harmonize': case 'impending': return !!(src && src.castMode === rd.what);
+        case 'freerunning': case 'harmonize': case 'impending': case 'spectacle': return !!(src && src.castMode === rd.what);
         case 'bargained': return !!(src && src.bargained);
         case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
         case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
         case 'offspring': return !!(src && src.kicked > 0);
         case 'foretold': return !!src && src.castMode === 'foretell';
+        case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
         case 'escaped': { const o = (ctx && ctx.obj) || src; return rd.neg ? !(o && o.escaped) : !!(o && o.escaped); }
         case 'kicked': { const k = !!(src && (src.kicked > 0 || src.liveKicked)); return rd.neg ? !k : k; }   // the sim's kicks, or the person's (engine2/live)
       }
@@ -1236,7 +1252,7 @@ function evalRd(g, rd, ctx, src) {
         case 'left_gy': return g.turnLog('leftGy').length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
         case 'entered': {   // P33b: permanents that entered under your control this turn (Game#move turnLog('perm'))
-          const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
+          const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'nonland permanent' ? !d.types.has('land') : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
           return g.turnLog('perm').filter(x => fits(x.def)).length >= rd.n;
         }
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);

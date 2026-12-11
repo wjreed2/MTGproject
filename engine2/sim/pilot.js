@@ -1010,7 +1010,7 @@ function makePilot(options) {
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
       const retrace = !!require('./read/keyword').kw(o.def, 'retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
-      const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
+      const mode = retrace ? 'retrace' : require('./read/keyword').kw(o.def, 'jump-start') ? 'jumpstart' : g.mayhemOk && g.mayhemOk(o) ? 'mayhem' : null;   // K6b: mayhem
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
@@ -1647,6 +1647,15 @@ function makePilot(options) {
       const spare = Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)));
       return Math.min(want, spare, Math.max(0, g.you.library.length - 3));
     },
+    /** K6b: the creature a mutating spell targets (702.140a): the commander, then the biggest, ready to attack. */
+    chooseMutateHost(g, cands, obj) {
+      return cands.slice().sort((a, b) => (b.isCommander ? 3 : 0) + g.chars(b).power + (b.sick ? 0 : 2) - ((a.isCommander ? 3 : 0) + g.chars(a).power + (a.sick ? 0 : 2)))[0] || null;
+    },
+    /** K6b: put the mutating card over the host (true) or under it (702.140c): the bigger card on top. */
+    chooseMutateOnTop(g, obj, host) {
+      const card = obj.def, under = host.def;
+      return (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
+    },
     chooseDiscard(g, n, except, opts) {
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
@@ -1909,6 +1918,16 @@ function makePilot(options) {
      *   fear, intimidate, can't be blocked) first, then power; a defender or a 0-power creature only when nothing else.
      * - "An opponent gains N life" (chooseLifeGiftOpp): the opponent with the most life.
      */
+    /** K8b conspire (702.78a): two creatures to tap when the copy is worth having (estimate > 0), the two least useful
+     * (not able to attack now, lowest power), never a mana source; none otherwise. */
+    chooseConspire(g, obj, cands) {
+      const d = obj.def, effs = d.statics.flatMap(r => r.a.effects || []);
+      if (effs.some(e => e.op === 'counter_spell') && !(g.table && g.table.stack.filter(it => it.kind === 'spell' && it.g !== g).length > 1)) return null;
+      if (!d.isPermanent && effects.estimate(g, effs, { src: obj, spell: true }) <= 0) return null;
+      const mana = new Set(g.sources().map(s => s.obj));
+      const ok = cands.filter(o => !mana.has(o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
+      return ok.length >= 2 ? ok.slice(0, 2) : null;
+    },
     chooseCasualty(g, obj, cands) {
       const d = obj.def, c = d.casualty;
       if (!c) return null;
@@ -2544,6 +2563,12 @@ function makePilot(options) {
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
+    /** K5 tribute (702.104a): the opponent to name: the one with the most life (the likeliest to pay). */
+    chooseTributeOpp(g, obj, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
+    /** K5 tribute (702.104a), asked of the opponent named: put N +1/+1 counters on `obj` (its controller's game `og`)? The AI
+     *  pays up to 3 counters whenever the "if tribute wasn't paid" trigger does its owner any good (effects.estimate > 0),
+     *  and never more than 3. */
+    chooseTribute(g, obj, n, og) { const recs = (obj.def.triggers || []).filter(r => r.a && r.a.trigger && /tribute wasn'?t paid/i.test(String((r.a.trigger.condition || {}).text || ''))); let v = 0; try { for (const r of recs) v += effects.estimate(og || g, r.a.effects || [], { src: obj }); } catch (_) { v = 2; } return n <= 3 && v > 0; },
     /** K5 unleash (702.98a): enter with a +1/+1 counter (and never block while it has one)? The AI takes it unless the
      *  creature is its only blocker against a board that out-powers it. */
     chooseUnleash(g, obj) { const mine = g.bf.filter(o => o !== obj && g.isCreature(o)).length, theirs = (g.opps || []).reduce((s, p) => s + p.game.bf.filter(o => p.game.isCreature(o)).length, 0); return mine > 0 || theirs === 0 || g.you.life > 20; },

@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'unleash', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'cant_crew', 'cant_transform', 'blocked_only_by_black', 'must_attack', 'must_block', 'no_activate', 'no_activate_nonmana', 'lure_all', 'lure_one',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -99,6 +99,9 @@ function read(e, a, def) {
   if (!e || e.op !== 'grant_keyword') return null;
   if (e.rd) return e.rd;
   const text = norm(e.text), at = norm(a && a.text), kind = a && a.kind;
+  // K8b: "Creatures you control gain <kw> until end of turn." with no subject in the data (Unbreakable Formation) granted to
+  // nothing at all: its subject is every creature its controller controls.
+  if (!e.target && /^creatures you control gain [a-z ,]+ until end of turn\.?$/i.test(text)) e.target = { who: 'you', object: { types: ['creature'], controller: 'you', all: true } };
   // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
@@ -357,13 +360,17 @@ function read(e, a, def) {
     if (spells.length && spells.every(Boolean)) { rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd); }
     rd.unread = 'spells granted undaunted: ' + la; return (e.rd = rd);
   }
+  // K1: the card's own keyword line ("Protection from black; flanking", Riftmarked Knight) filed as a grant to itself: the
+  // printed keyword (read/keyword.js), not a second instance (two flanking triggers)
+  if (['flanking', 'persist', 'undying', 'evolve', 'modular', 'bloodthirst'].includes(rd.kw) && ((f && f.or_self) || (!f && a && a.applies_to && a.applies_to.or_self)) && def && def.keywords && def.keywords.has(rd.kw)
+    && (require('./keyword').keywordItems(at.trim().replace(/\s*\([^)]*\)/g, '')) || []).some(it => it === rd.kw || it.startsWith(rd.kw + ' '))) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // the card's own "Trample over planeswalkers" line filed as a grant to itself (Thrasta): the printed keyword
   if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)
-  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'frenzy') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'frenzy' || rd.kw === 'afflict') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's
   // exception, with its number and its condition, is not read here
   if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) { rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd); }
@@ -383,7 +390,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
+  if (rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
     // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
     // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
     const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;

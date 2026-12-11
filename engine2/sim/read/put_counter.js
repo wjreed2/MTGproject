@@ -172,6 +172,10 @@ function walk(effs, a, def, where, ptext) {
   let prev = null;
   for (const e of effs || []) {
     if (!e) continue;
+    // K8 (Constrictor Sage): "Tap target creature an opponent controls and put a stun counter on it": the data's counter effect
+    // has no words and no target count, so nothing was put; it is the same one target as the effect before it
+    if (e.op === 'put_counter' && !e.text && prev && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && e.target && e.target.who === 'any' && !e.target.n_targets
+      && JSON.stringify(e.target.object || null) === JSON.stringify(prev.target.object || null) && /\band put an? [^.]*?counters? on it\b/i.test(String((a && a.text) || ''))) e.target.n_targets = 1;
     if (e.op === 'put_counter') read(e, a, def, where, ptext, prev);
     prev = e;
     const pt = e.text || ptext;
@@ -198,9 +202,16 @@ function read(e, a, def, where, ptext, prev) {
   const aw = lc(at);
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
-  const obj = (e.target && e.target.object) || null;
+  let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // K8b: "… on each creature target player controls" runs as Contagion Engine's (effects.js wideCounterTargets: target.object
+  // all, the player chosen as it goes on the stack). Where the data gives the player but no object (Requisition Raid) the
+  // object is the sentence's; any other shape of it is unread (it would put nothing anywhere)
+  if (/\bon each (?:creature|permanent)s? target (?:player|opponent) controls\b/.test(t)) {
+    if (e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && !obj && /\bon each creature target player controls\b/.test(t)) obj = e.target.object = { types: ['creature'], all: true };
+    if (!(e.target && e.target.object && e.target.object.all)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
+  }
 
   // ── replacements that change how many counters are put (616) ──
   if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
@@ -276,11 +287,18 @@ function read(e, a, def, where, ptext, prev) {
     if (/\bfor each kind of counter on target (?:permanent or player|permanent)\b/.test(w) && /\banother counter of that kind\b/.test(w)) {
       rd.form = 'another_kind'; rd.scope = 'each'; rd.players = /\bor player\b/.test(w); rd.orRemove = /\bor remove one from it\b/.test(w); return rd; }
     if (/(?:^| )choose a counter on a permanent you control\. put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it\b/.test(w)) { rd.form = 'another_kind'; rd.scope = 'courier'; return rd; }
-    if (/(?:^| )choose a kind of counter on a creature you control\. put a counter of that kind on each other creature you control\b/.test(w)) { rd.form = 'another_kind'; rd.scope = 'each_other'; return rd; }
+    if (/(?:^| )choose a kind of counter on a creature you control\. put a counter of that kind on each other creature you control\b/.test(w) && !(e.counter_kind && e.counter_kind !== 'chosen')) { rd.form = 'another_kind'; rd.scope = 'each_other'; return rd; }   // (K8b: not the ability's other effect, Contractual Safeguard's shield counter)
     if (/^put a counter of that kind on either of those tokens$/.test(t)) { rd.form = 'another_kind'; rd.scope = 'pets'; return rd; } }
   // ── Promise of Loyalty: each player puts a vow counter on a creature they control ──
   if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; return rd; }
   // ── blight N ──
+  // K7: the data files "blight N" (no "target") as an effect at a creature you control chosen as a TARGET (Shadow Urchin,
+  // Chaos Spewer), or, after "you may blight N. If you do", as a wordless sub-effect (Scuzzback Scrounger, Sourbread Auntie):
+  // the player chooses one of their creatures as it resolves (701.68?: not targeted). "Target opponent blights N" (Champion
+  // of the Weird) is filed with counter_kind 'blight': that player blights (rd.players 'target').
+  if (who === 'target_opponent' && (kind === 'blight' || kind === '-1/-1') && /\btarget opponent blights (\d+)\b/.test(t || aw) && !(obj && obj.types)) { rd.kind = '-1/-1'; rd.form = 'blight'; rd.players = 'target'; return rd; }
+  if (kind === '-1/-1' && (who === 'you' || who === 'any' || !who) && obj && obj.controller === 'you' && (obj.types || []).join() === 'creature' && !/\btarget\b/.test(t)
+    && (/^(?:you may )?blight (\d+)$/.test(t) || (!t && new RegExp('\\byou may blight ' + ((e.n && e.n.kind === 'fixed' && e.n.value) || 'x') + '\\b').test(aw)))) { rd.form = 'blight'; rd.players = 'you'; return rd; }
   if (kind === '-1/-1' && /\bblights? (\d+|x)\b/.test(t) && (!obj || (obj.controller === 'you' && !(e.target && e.target.n_targets)))) { rd.form = 'blight'; rd.players = who === 'you' || !who ? 'you' : who === 'each_player' || who === 'all' ? 'each_player' : 'each_opponent'; return rd; }
   // ── counters a player gets ──
   if (kind && PLAYER_KINDS.has(kind) && !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text))))) {

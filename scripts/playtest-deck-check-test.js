@@ -85,7 +85,7 @@ function fakeDb(o) {
     check('plain reasons: a keyword is quoted from its line of the card', DC.plainReason('keyword: sneak', 'Sneak {1}{R}{R} (You may cast this…)\nFlying') === "the engine can't yet do: Sneak {1}{R}{R}");
     // steady: the same deck version gets the same verdict, every time and in every process
     const seedFrom = DC.listHash({ commander: cmd.name, cards: noIr.cards });
-    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom });
+    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom, budgetMs: Infinity }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom, budgetMs: Infinity });
     check('steady: the same deck and list hash give the same verdict (sparring order does not matter)', JSON.stringify(a.problems) === JSON.stringify(b.problems) && a.games === 6 && b.games === 6, [a.problems, b.problems]);
     // truthful: the engine's own safety caps never block, a loop still does
     check('a safety cap is not a card the engine cannot do: mana, permanents, multipliers, repeat counts', ['mana from one source capped at 60', 'permanent cap reached', 'damage multiplier capped at 64', 'repeat count capped at 50: x', 'token/counter/proliferate multiplier capped (64/64/8)'].every(r => DC.plainReason(r, 'Some text.') === null));

@@ -376,6 +376,10 @@ const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
 const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
+/** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
+const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
+/** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
+const reflexPayOf = e => RB.reflexPayEff(e);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
@@ -575,8 +579,11 @@ function announce(g, list, ctx) {
   if (!g.table) return;
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
   if (ctx.tfAt == null && ctx.src) ctx.tfAt = ctx.src.tfCount || 0;          // 701.28f: how often its source had transformed as it went on the stack
-  const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc; pinDefending(g, ctx);
+  const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc, thatWas = g.thatBound; pinDefending(g, ctx);
   ctx.announcing = true; g.announcingSrc = ctx.src || null;   // whose targets are being chosen (the person's prompt names it)
+  // RF3 (who): "target creature that player controls" in a trigger about one player (Mistblade Shinobi, Trygon Predator,
+  // Sigil of Sleep) is chosen among THAT player's objects (filter.js reads g.thatBound), as runList does on resolution
+  g.thatBound = thatOppOf(g, ctx);
   // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
   if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
   try {
@@ -629,6 +636,10 @@ function announce(g, list, ctx) {
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         // "When you do, …": a reflexive trigger (603.12), its targets chosen when it goes on the stack (runList queues it)
         if (e.op === 'branch' && e.sub && e.condition && RB.isReflexive(e.condition)) continue;
+        // RF3: the same when "When you do" is the condition of an effect itself (Gastal Blockbuster, Mount Velus Manticore):
+        // it and the rest of the ability are the reflexive trigger, chosen for later (runList queues them, reflexLeaf)
+        if (reflexLeaf(e)) break;
+        if (e.op === 'branch' && e.sub && (reflexPayOf(e) || RB.reflexAct(e))) continue;
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
@@ -678,7 +689,7 @@ function announce(g, list, ctx) {
       }
     };
     walk(list, 0);
-  } finally { ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; }
+  } finally { ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
@@ -896,6 +907,7 @@ function chosenPlayer(g, e, ctx, ai) {
   }
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
+  if (ctx.announcing && pick && pick.opp && !g.thatBound) g.thatBound = pick.opp;   // "target player … target X that player controls": the X is chosen among that player's (announce restores it)
   return pick;
 }
 // "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): the opponent is chosen as the spell
@@ -919,7 +931,11 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || null; }   // modeChooser: "An opponent chooses one — … that player controls" (pickModes)
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
+// RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
+// Siege): the step's player, the active opponent (the step events carry no player of their own)
+const STEP_EVENTS = new Set(['upkeep', 'draw_step', 'begin_combat', 'end_step', 'precombat_main', 'postcombat_main', 'end_combat']);
+function stepOpp(g, ctx) { const rec = ctx.triggerRec; const ev = rec && rec.a && rec.a.trigger && rec.a.trigger.event; if (!g.table || !ev || !STEP_EVENTS.has(ev)) return null; const act = g.table.active; return act && act !== g ? g.opps.find(p => p.game === act) || null : null; }   // modeChooser: "An opponent chooses one — … that player controls" (pickModes)
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
 /**
@@ -2206,7 +2222,9 @@ const OPS = {
       return list.length > 0;
     }
     if (rd.form === 'hand') {
-      const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : [g];
+      const tp = rd.who === 'target' ? chosenPlayer(g, e, ctx) : null;   // the targeted player's hand: that player chooses (Chimney Imp)
+      if (rd.who === 'target' && (!tp || (tp.opp && tp.opp.dead))) return false;
+      const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : rd.who === 'target' ? [tp.self ? g : tp.opp] : [g];
       ctx.amountBy = new Map(); let any = false;
       for (const seat of seats) {
         const h = seat === g ? g : seatGame(g, seat); if (!h || h.eliminated) continue;
@@ -3281,7 +3299,7 @@ const OPS = {
     // effect's own target / subject (ownTargets).
     const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
     const targets = made ? ctx.last.filter(o => o.zone === 'battlefield')
-      : rd.afterPump && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
+      : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
@@ -3523,12 +3541,14 @@ const OPS = {
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
       if (ctx.announcing) return false;
-      const games = rd.players === 'you' ? [g] : rd.players === 'each_player' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, 'opps')).map(p => p.game);
+      // K7: 'target' — "Target opponent blights N" (Champion of the Weird): the chosen opponent only
+      const games = rd.players === 'you' ? [g] : rd.players === 'each_player' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, rd.players === 'target' ? 'opp1' : 'opps')).map(p => p.game);
       let any = false;
       for (const h of games) {
         if (!h) continue;
         const cs = h.bf.filter(o => h.isCreature(o));
-        const pick = cs.length ? h.pilot.chooseSacrifice(h, cs, 1)[0] : null;
+        // the blighting player chooses one of their creatures (not a target; the person is asked: human.js chooseBlight)
+        const pick = cs.length ? (h.pilot.chooseBlight ? h.pilot.chooseBlight(h, cs, n) : h.pilot.chooseSacrifice(h, cs, 1))[0] : null;
         if (pick) { h.addCounter(pick, '-1/-1', n, { by: h }); h.note(`    ${pick.def.name} gets ${n} -1/-1 counter${n > 1 ? 's' : ''} (blight)`); h.sba(); any = true; }
       }
       return any;
@@ -4313,6 +4333,15 @@ const OPS = {
       const host = ctx.equipHost || chosen(g, e, ctx, () => (cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : []))[0];
       if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
       return put(src, host);
+    }
+    // K8b reconfigure (702.151a): "unattach from a creature": the permanent with the ability, if attached
+    if (rd.form === 'unattach_self') {
+      const w = ctx.src;
+      if (ctx.announcing) return false;
+      if (!w || w.zone !== 'battlefield' || !w.attachedTo) return false;
+      g.note(`    ${w.def.name} becomes unattached from ${w.attachedTo.def.name}`);
+      w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      return true;
     }
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
@@ -6021,7 +6050,7 @@ function tapPicks(g, e, ctx, rd, verb) {
     case 'self': if (ctx.announcing) return null; return onBf(ctx.src) ? [ctx.src] : [];
     case 'attached': if (ctx.announcing) return null; return ctx.src && onBf(ctx.src.attachedTo) ? [ctx.src.attachedTo] : ctx.src && onBf(ctx.src.pacifies) ? [ctx.src.pacifies] : [];   // (an opponent's creature an Aura shut down: Game's Pacifism path, Ringing Strike Mastery)
     case 'event': { if (ctx.announcing) return null; const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
-    case 'aimed': if (ctx.announcing) return null; return (ctx.aimed || []).filter(o => onBf(o) && legalTarget(g, o, ctx));
+    case 'aimed': if (ctx.announcing) return null; return ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).filter(o => onBf(o) && legalTarget(g, o, ctx));   // (K8b: a spell's earlier target, Code of Constraint: ctx.picked when nothing set ctx.aimed)
     case 'made': if (ctx.announcing) return null; return (ctx.last || []).filter(onBf);
     case 'those': {
       if (ctx.announcing) return null;
@@ -6296,6 +6325,8 @@ function exileBy(g, e, ctx, rd) {
       }
       for (const h of hs) {
         const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null));
+        // RF3: "target player exiles a card from their graveyard": that player chooses (read/exile.js chooser 'owner')
+        if (rd.chooser === 'owner' && !rd.whole) { const k = Math.min(count, cands.length); takeFrom(h, (h.pilot.chooseExileFromGraveyard(h, cands, k) || []).filter(c => cands.includes(c)).slice(0, k)); continue; }
         takeFrom(h, rd.whole ? cands : choose(cands, count));
       }
       return did > 0;
@@ -6438,7 +6469,9 @@ function removal(g, e, ctx, act) {
     if (ctx.announcing) return false;
     const og = ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
     const any0 = Object.assign({}, f, { controller: null });
-    const c = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv)[0];
+    const cands = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
+    // that player chooses (the person is asked; an AI gives up its least: tapped first, then the cheapest)
+    const c = cands.length > 1 && og.isHuman && og.pilot.chooseOwnTargets ? (og.pilot.chooseOwnTargets(og, cands, 1, { op: e.op, optional: false, src: ctx.src }) || [])[0] || cands[0] : cands[0];
     if (!c) return false;
     g.note(`    ${og.name} ${e.op === 'bounce' ? 'returns' : e.op + 's'} ${c.def.name}`);
     act(c, og === g ? undefined : og);
@@ -7232,8 +7265,10 @@ function gyReturn(g, e, ctx) {
       // Skullwinder: "then choose an opponent. That player returns a card from their graveyard to their hand" (chosen, not
       // targeted; that player picks the card)
       if (ctx.announcing) return false;
-      const p = g.table ? g.targetOpp() : null, h = p && p.game;
+      const opps = g.table ? g.livingOpps() : [];   // "choose an opponent": the controller chooses (not a target, 115.1)
+      const p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || opps[0] : opps[0], h = p && p.game;
       if (!h) return false;
+      g.note(`    ${cardName(ctx)}: chooses ${h.name}`);
       const f = e.target && e.target.object, cands = h.you.graveyard.filter(o => !o.isToken && (!f || F.matches(h, Object.assign({}, f, { zone: null, controller: null }), o, ctx.src)));
       if (!cands.length) return false;
       const c = (h.pilot.chooseCards(h, cands, 1, 'hand') || [])[0] || cands[0];
@@ -7285,7 +7320,8 @@ function gyReturn(g, e, ctx) {
       // The second half of a blink: the cards the exile before it took, still in exile. "Under your control" never puts an
       // opponent's card onto your battlefield here (rd.mine: only your own come back).
       if (ctx.announcing) return false;
-      const back = (ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
+      const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
+      const back = (hid || ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
       const ret = () => {
@@ -7884,7 +7920,9 @@ function seatLose(g, s, n) { if (!(n > 0)) return 0; if (s === g) return g.loseL
  */
 function lifeSeats(g, e, ctx, rd, aimDefault) {
   const dw = rd.dw, w = e.target && e.target.who;
-  if (w !== dw && (w === 'you' || w === 'target_opponent')) return w === 'you' ? [g] : oppsFor(g, 'opp1');   // rewritten by runList
+  // rewritten by runList; not when the reading names the controller / owner of the object the effect is about (K8: the data's
+  // invented target player on "that creature's controller loses 3 life" (Foolish Fate) went to the first opponent)
+  if (w !== dw && (w === 'you' || (w === 'target_opponent' && rd.who !== 'controller' && rd.who !== 'owner'))) return w === 'you' ? [g] : oppsFor(g, 'opp1');
   switch (rd.who) {
     case 'you': return [g];
     case 'opps': return g.livingOpps();
@@ -8447,6 +8485,7 @@ function dealOne(g, src, p, n, rd, ctx) {
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
   if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return dealt(o, g.damageCreature(o, k, src, info)); }
+  if ((rd.dieExile || ctx.dieExile) && o.def.isPlaneswalker) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // K5: "if that creature or planeswalker would die this turn" (dies: 700.4)
   return dealt(o, g.damagePermanent(o, k, src, info));
 }
 
@@ -8640,7 +8679,8 @@ function thoseOp(g, e, ctx) {
   if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
   return c;
 }
-function runList(g, list, ctx) {
+function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
+function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
@@ -8749,6 +8789,48 @@ function runList(g, list, ctx) {
     // "You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life": a reflexive trigger
     // (603.12). Once the action before it was done, it triggers: it goes on the stack the next time a player would receive
     // priority, its targets chosen then (not as the ability that made it was put on the stack), and it resolves on its own.
+    // RF3: "When you do" filed as the condition of an effect (no branch): that effect, with the rest of the ability after it,
+    // is the reflexive trigger (Gastal Blockbuster: "you may sacrifice a creature or Vehicle. When you do, destroy target
+    // artifact an opponent controls"; Mount Velus Manticore: its target chosen after the discard).
+    // "You may pay {2}. When you do, …" as the condition (Halana, Kessig Ranger; Snaremaster Sprite's branch): the payment is
+    // asked as the ability resolves (mayPay, the ability's words), then the reflexive trigger is queued the same way.
+    // "You may sacrifice it. When you do, …" with the action as the branch's first effect (RB.reflexAct): asked, done, then the
+    // rest of the branch is the reflexive trigger (The Falcon, Airship Restored)
+    { const act = !ctx.announcing && RB.reflexAct(e);
+      if (act) {
+        const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'you may ' + act) : true;
+        const first = Object.assign({}, e.sub[0]); COV.alias(first, e.sub[0]);
+        const did = yes && !!run(g, [first], ctx);
+        if (!did) { ctx.prevDid = false; continue; }
+        const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub.slice(1), carry: carryOf(ctx), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
+    if ((reflexLeaf(e) || (e.op === 'branch' && e.sub && e.sub.length && reflexPayOf(e))) && !ctx.announcing && list.indexOf(e) >= 0) {
+      const leaf = e.op !== 'branch';
+      let did = !!ctx.prevDid;
+      const rp = reflexPayOf(e);
+      if (rp && rp.energy) {   // "you may pay {E}{E}. When you do" (Riddle Gate Gargoyle): from the player's energy
+        const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+        did = have >= rp.energy && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: '{E}'.repeat(rp.energy), life: 0 }) : true);
+        if (did) { pc.energy = have - rp.energy; g.note(`    pays ${rp.energy} energy`); }
+      } else if (rp && rp.x) {   // "you may pay {X}. When you do" (Electro): X chosen now, the reflexive trigger's X
+        let max = 0; while (max < 60 && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
+        const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').slice(0, 80)) | 0)) : 0;
+        did = k > 0;
+        if (did) { const c = parseCost('{' + k + '}'), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays {X} = ${k}`); ctx.x = k; }
+      } else if (rp) {
+        if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
+        if (!ctx.mayPay) { skip(g, ctx, 'payment before a reflexive trigger not read: ' + e.condition.text); ctx.prevDid = false; if (leaf) break; continue; }
+        did = !!ctx.mayPay.paid;
+      }
+      if (!did) { ctx.prevDid = false; if (leaf) break; continue; }
+      // (the effects after it that repeat the same "When you do" (Lockjaw's two creatures) belong to the same trigger)
+      const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: null }); COV.alias(c, x); return c; }) : e.sub;
+      const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: carryOf(ctx), evt: ctx.evt });
+      ctx.prevDid = true; any = true; if (leaf) break; continue;
+    }
     if (e.op === 'branch' && e.sub && e.sub.length && e.condition && RB.isReflexive(e.condition) && !ctx.announcing) {
       if (!ctx.prevDid) { ctx.prevDid = false; continue; }
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
@@ -9186,6 +9268,7 @@ function runList(g, list, ctx) {
         ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
+    g.thatBound = g.thatOpp;   // RF3: the one player "that player controls" means (filter.js), restored as runList ends
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
@@ -9268,9 +9351,12 @@ function runList(g, list, ctx) {
     }
     if (e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'hideaway' && ctx.src) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
+      // K8: the N of "Hideaway N" from read/keyword.js (rd.param); a card with no read hideaway line: a gap, nothing exiled
+      const hk = require('./read/keyword').kw(ctx.src.def, 'hideaway');
+      if (!hk || !(hk.param > 0)) { skip(g, ctx, 'hideaway: no "Hideaway N" read on ' + ctx.src.def.name); ctx.prevDid = false; continue; }
+      const n = hk.param, top = g.you.library.slice(0, n);
       const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
-      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
+      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; (ctx.src.hiddenAll = ctx.src.hiddenAll || []).push(pick); g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
       // …and the rest on the bottom in a random order (702.75a): done here, so the data's own "then put the rest on the bottom"
       // clause is this one (credited, not run again)
       for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });
