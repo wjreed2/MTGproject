@@ -109,7 +109,7 @@ function compileGranted(raw) {
 // amounts to), e.rd.st (how a static one is honoured). These two read the fields.
 const RS = require('./read/restriction');
 const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'card_type']);
-function restrictionKeywords(e, a) { return e && e.op === 'restriction' && e.restriction_kind ? RS.of(e, a).kws : null; }
+function restrictionKeywords(e, a) { return e && e.op === 'restriction' && (e.restriction_kind || RS.kwsFor(e, a)) ? RS.of(e, a).kws : null; }
 /** A static restriction with a kind: how the kernel reads it, or null (a logged skip). */
 function classifyRestriction(rec, e) { return e && e.op === 'restriction' && e.restriction_kind && e.restriction_kind !== 'other' ? RS.of(e, rec.a, 'static').st : null; }
 /** "You don't lose unspent green mana …" / "… that mana becomes colorless instead": { colors, into } | null (read/add_mana.js persists). */

@@ -1615,6 +1615,15 @@ function makePilot(options) {
     },
     /** P54d: "You may choose not to untap this <permanent> during your untap step" (502.3): keep it tapped when a control effect
      * that lasts "for as long as it remains tapped" (Vedalken Shackles) would end if it untapped. */
+    /** P54j (510.1c): assign a blocked creature's combat damage as though it weren't blocked? Yes, unless its damage would kill
+     *  a blocker worth more (mana value 3 or more) and the player it attacks is not within reach of it. */
+    chooseAsUnblocked(g, att, block) {
+      const dg = block && block.dg, p = Math.max(0, g.combatPower(att));
+      const pl = att.defending && att.defending.game, life = pl && pl.you ? pl.you.life : 99;
+      if (p >= life) return true;
+      const kills = (block.blockers || []).filter(b => b.zone === 'battlefield' && dg && p >= Math.max(1, dg.chars(b).toughness - (b.damage || 0)) && (b.def.mv || 0) >= 3);
+      return !kills.length;
+    },
     chooseKeepTapped(g, obj) {
       const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
       return g.bf.some(holds);
