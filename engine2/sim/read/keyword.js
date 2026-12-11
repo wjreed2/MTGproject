@@ -603,6 +603,15 @@ for (const [nm, tapped, zone] of [['web-slinging', true, 'hand'], ['beam me up',
   return Object.assign(r, { zone, parts: [{ kind: 'return', n: 1, what: Object.assign({ types: ['creature'], controller: 'you' }, tapped ? { tapped: true } : {}), text: 'return a ' + (tapped ? 'tapped ' : '') + 'creature you control to its owner\'s hand' }] });
 };
 DONE.push('web-slinging', 'beam me up');
+// POOLA: time travel (701.55a) is a keyword action: read when the card has an effect that does it (op proliferate, read by
+// read/proliferate.js as 'time_travel'; cards.js turns the data's "Time travel." put_counter into it). A card whose data has
+// no such effect (All of History, All at Once: no spell effect at all) is unread.
+SPECIAL['time travel'] = (def, lines) => {
+  const all = [def, def.backDef].filter(Boolean).flatMap(d => ['statics', 'triggers', 'activated'].flatMap(z => (d[z] || []).flatMap(r => (r.a && r.a.effects) || [])));
+  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
+  return all.some(deep) ? { param: null, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /time travel/i.test(l)) || '(no time travel effect in the data)' };
+};
+DONE.push('time travel');
 // K8b: escalate (702.120a): "Escalate {1}" / "Escalate—Discard a card." (one printed line); its cost is def.opt.escalate (cards.js
 // parseOptCost, the K2 optional-cost reading Game#castable pays once per extra mode). No cost read there: unread.
 SPECIAL.escalate = (def, lines) => {
@@ -1072,6 +1081,8 @@ function ownRecord(def, a) {
   // K5: the data's own spelled-out cumulative upkeep (cards.js keywordTriggers drops it and runs the keyword's record from
   // rdKw; keyword:cumulative upkeep)
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
+  // POOLB: the data's static spelled out from the 'Doctor's companion' line (a deck-building rule, 702.124m: run.js pairs them)
+  if (def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && a && a.kind === 'static' && /^doctor's companion\b/i.test(String(a.text || '').trim()) && kw(def, "doctor's companion")) return true;
   // K8b: the data's own reconfigure record (cards.js runs the keyword's two records instead; keyword:reconfigure)
   if (def && def.keywords && def.keywords.has && def.keywords.has('reconfigure') && a && a.kind === 'activated' && /^reconfigure\b/i.test(String(a.text || '').trim()) && kw(def, 'reconfigure')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
@@ -1367,6 +1378,14 @@ SPECIAL['for mirrodin!'] = (def, lines) => {
   if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
   return { unread: lines.find(l => /for mirrodin/i.test(l)) || '(no printed line)' };
 };
+// POOLB job select (702.182a): a line that is exactly the keyword (Game#_entered: JOB_SELECT_REC unless the data spells it out)
+SPECIAL['job select'] = (def, lines) => {
+  const n = lines.filter(l => /^job select$/i.test(l.replace(/\([^)]*\)/g, '').trim())).length;
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => /job select/i.test(l)) || '(no printed line)' };
+};
+DONE.push('job select');
 // K7: cipher (702.99a): a plain "Cipher" line on an instant or sorcery (cards.js spliceCipherCasualty sets def.cipher from it;
 // Game#_resolveSpell encodes, Game#encodedCopy casts the copy). On anything else: unread.
 SPECIAL.cipher = (def, lines) => {
@@ -1857,8 +1876,36 @@ SPECIAL.partner = (def, lines) => {
   if (def.kwStub || !lines.length) { const p = String(def.keywords.get('partner') || '').trim().toLowerCase(); return { param: null, restriction: null, cost: null, variant: p || null, n: 1 }; }
   return { unread: lines.find(l => /\bpartner\b/i.test(l)) || '(no printed line)' };
 };
-/** Two commanders by partner (702.124c / 702.124h-i): both "Partner", or both the same "Partner—[text]". */
+// POOLB endure (701.63, a keyword action): every ability that says "endures N" must hold the data's two options as a modal
+// read/modal.js reads as form 'choice' (endure: +1/+1 counters or a white N/N Spirit, its controller chooses as it resolves).
+// An ability that holds only one of them (Warden of the Grove: the counters, no Spirit) is unread.
+SPECIAL.endure = (def) => {
+  const RM = require('./modal'); let n = 0;
+  for (const a of def.abilities || []) {
+    if (!/\bendures?\b/i.test(String((a && a.text) || ''))) continue;
+    const ms = (a.effects || []).filter(e => e && e.op === 'modal');
+    if (ms.length !== 1) return { unread: String(a.text).slice(0, 120) };
+    const rd = RM.read(ms[0], a, def);
+    if (!rd || rd.form !== 'choice' || !rd.endure) return { unread: String(a.text).slice(0, 120) };
+    n++;
+  }
+  if (!n && !def.kwStub) return { unread: '(no ability that endures)' };
+  return { param: null, restriction: null, cost: null, n: n || 1 };
+};
+DONE.push('endure');
+// POOLB doctor's companion (702.124m): "You can have two commanders if the other is the Doctor": the other is a legendary
+// creature card whose creature types are exactly Time Lord Doctor. A deck-building rule only: { n: 1 } from the printed line.
+SPECIAL["doctor's companion"] = (def, lines) => {
+  if (lines.some(l => /^doctor's companion\.?$/i.test(l.replace(/\([^)]*\)/g, '').trim()))) return { param: null, restriction: null, cost: null, n: 1 };
+  if (def.kwStub || !lines.length) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => /doctor's companion/i.test(l)) || '(no printed line)' };
+};
+DONE.push("doctor's companion");
+const isTheDoctor = d => !!(d && d.isLegendary && d.types && d.types.has('creature') && (d.subLc || []).length === 2 && d.subLc.includes('time lord') && d.subLc.includes('doctor'));
+/** Two commanders by partner (702.124c / 702.124h-i): both "Partner", or both the same "Partner—[text]"; or a "Doctor's
+ * companion" and the Doctor (702.124m). */
 function partnersPlain(a, b) {
+  if (a !== b && ((kw(a, "doctor's companion") && isTheDoctor(b)) || (kw(b, "doctor's companion") && isTheDoctor(a)))) return true;
   const ra = kw(a, 'partner'), rb = kw(b, 'partner');
   return !!(ra && rb && !ra.with && !rb.with && (ra.variant || null) === (rb.variant || null) && a !== b);
 }

@@ -95,7 +95,7 @@ const READ = [
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // ---- facts of how the spell was cast
-  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it)
+  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
   [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
   [/^if (?:it|they|he|she|this (?:spell|creature)) (?:was|were) cast using web-slinging$/, () => ({ k: 'paid', what: 'web-slinging' })],   // POOLA (Spiders-Man, Heroic Horde)
@@ -240,7 +240,7 @@ const READ = [
   // P33h payments by another player: "that player may pay {4}. If the player does, untap the creature" (Paralyze, Dance of the
   // Dead, Unifying Theory): the paying seat is asked and pays (effects.js runList, ctx.otherPaid); "that player may pay {2}. If
   // the player doesn't" (Smothering Tithe, Wandering Archaic): the opponent's tax (effects.js oppTax TAX_MAY) decided it already
-  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase() })],
+  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;

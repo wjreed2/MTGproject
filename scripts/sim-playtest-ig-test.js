@@ -156,6 +156,18 @@ console.log('Bloodline Recollector // Ancestral Craving — prepared');
   check('nothing flagged', !skipsOf(me, br.def.name).length, skipsOf(me, br.def.name));
 }
 
+// ───────────── Apathy: "that player may discard a card at random. If the player does, untap that creature" (38, 12 Dec) ─────────────
+console.log('Apathy');
+{
+  const { t, g, put } = pod([['Apathy'], ['Hill Giant', 'Memnite']]);
+  const me = g[0], op = g[1];
+  const hg = put(op, 'Hill Giant'); hg.tapped = true; put(op, 'Memnite', 'hand'); const ap = put(me, 'Apathy'); ap.attachedTo = hg; me.dirty(); op.dirty();
+  op.pilot.wantsDiscard = () => true; const h0 = op.you.hand.length; t.active = op; op.emit('upkeep'); t.settle(); me.flush(); op.flush(); t.settle();
+  check('Apathy: at its controller\'s upkeep that player discards at random and untaps the enchanted creature ("that creature": the Aura\'s host)', !hg.tapped && op.you.hand.length === h0 - 1, [hg.tapped, op.you.hand.length - h0, skipsOf(me, 'Apathy')]);
+  hg.tapped = true; op.pilot.wantsDiscard = () => false; const h1 = op.you.hand.length; op.emit('upkeep'); t.settle(); me.flush(); op.flush(); t.settle();
+  check('…declines: no discard, it stays tapped', hg.tapped && op.you.hand.length === h1, [hg.tapped, op.you.hand.length - h1]);
+  delete op.pilot.wantsDiscard;
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
