@@ -537,7 +537,7 @@ const WORDS = [
   /^(?:as long as )?(?:equipped|enchanted) creature is legendary$/,   // 0
   /^each player chooses any number of creatures they control with total power \d+ or less$/,   // 1
   /^if the exploited creature had (power|toughness) (\d+) or (greater|less)$/,   // 2
-  /^(?:if )?([a-z]+) (?:was|is) chosen$/,   // 3
+  /^(?:if |as long as )?([a-z]+) (?:was|is) chosen(?: as (?:this|~) [a-z]+ entered)?$/,   // 3 (Citadel Siege: "As long as Dragons was chosen as this enchantment entered")
   /^if (.+?) and a creature named (.+?) are attacking, and you both own and control them$/,   // 4
   /^during your turn, as long as [a-z ,'-]+ has one or more loyalty counters on (?:him|her|it|them)$/,   // 5
   /^during their turn$/,   // 6
@@ -838,6 +838,21 @@ const isOtherwise = cond => kindOf(cond) === 'otherwise';
 /** "if you do" / "when you do" / "if they do" (not the negative); who: only these subjects ("you", "they", …). */
 const isDid = (cond, who) => { const rd = read(cond); return !!rd && rd.k === 'did' && !rd.neg && (!who || who.includes(rd.who)); };
 /** A reflexive trigger (603.12): "when you do" / "when they do" / "when that player does", alone. */
+/** RF3: "you may pay {2}. When you do" as one condition (Halana, Kessig Ranger; Snaremaster Sprite): the payment, then a
+ *  reflexive trigger (603.12). Mana (no X, no energy) and life only: { mana, life }; any other action: null. */
+const reflexPay = cond => { const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
+  if (/^(?:\{e\})+$/i.test(m[1]) && !m[2]) return { energy: m[1].length / 3 };            // energy (107.14): the player's counters
+  if (/^\{x\}$/i.test(m[1]) && !m[2]) return { x: true };                                  // X chosen and paid as it resolves; X is the trigger's
+  return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0 } : null; };
+/** RF3: reflexPay of an effect: its condition, or a branch "you may pay {E}{E}" whose first effect's words begin "When you do" (Riddle Gate Gargoyle). */
+const reflexPayEff = e => { if (!e || !e.condition) return null; const r = reflexPay(e.condition); if (r) return r;
+  return e.op === 'branch' && Array.isArray(e.sub) && e.sub[0] && /^when (?:you|they|that player) do/i.test(String(e.sub[0].text || '').trim()) ? reflexPay({ text: String(e.condition.text || '').replace(/[.,\s]+$/, '') + '. When you do' }) : null; };
+/** RF3: "you may sacrifice it. When you do, …" filed as a branch whose FIRST effect is that action (The Falcon, Airship
+ *  Restored: sacrifice_forced, reanimate): the action is the branch's first effect (its verb is the condition's), the reflexive
+ *  trigger the rest. Returns the action's words, or null. */
+const reflexAct = e => { if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2) return null;
+  const m = /^you may (.+?)\. when you do,?$/i.exec(norm(e.condition.text)); if (!m || /\bpay\b|\bor\b/.test(m[1])) return null;
+  const v = REFLEX_VERB[e.sub[0] && e.sub[0].op]; return v && v.test(m[1]) && !e.sub[0].condition ? m[1] : null; };
 const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && /^when (?:you do|they do|that player does)$/.test(norm(cond.text)); };
 
 /**
@@ -874,6 +889,32 @@ function durations(def) {
   for (const a of (def && def.abilities) || []) if (a) walk(a.effects);
 }
 /** Read every condition on the card once (trigger conditions, effect conditions, nested branches and modes). */
+// RF3: "<action>. When you do, <effect>" with no condition in the data at all (Ancient Bronze Dragon: roll_die, put_counter;
+// Ziatora: sacrifice_forced, damage, create_token). The reflexive trigger (603.12) begins at the first effect of the ability
+// whose verb is in the words after "when you do" while the effect before it does what the sentence before says. Read from
+// the verbs only where both sides agree; anything else is left as it is (the reading check keeps the card flagged).
+const REFLEX_VERB = {
+  roll_die: /\broll/, sacrifice_forced: /\bsacrific/, exile: /\bexile/, mill: /\bmill/, put_counter: /\bput\b[^.]*\bcounters?\b|\bdistribute\b/,
+  draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
+  damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
+  grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
+};
+const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;
+const hasReflexMark = effs => (effs || []).some(function m(x) { return !!x && ((x.condition && (isReflexive(x.condition) || reflexPay(x.condition) || /\bwhen (?:you|they|that player) do/i.test(x.condition.text || ''))) || (x.op === 'branch' && /\bwhen (?:you|they|that player) do/i.test(x.text || '')) || (Array.isArray(x.sub) && x.sub.some(m))); });
+function reflexSplit(a) {
+  if (!a || !Array.isArray(a.effects) || a.effects.length < 2) return -1;
+  const al = lc(String(a.text || '').replace(/\([^)]*\)/g, ' '));
+  const i = al.search(WHEN_DO);
+  if (i < 0 || al.slice(i + 5).search(WHEN_DO) >= 0 || hasReflexMark(a.effects) || (a.trigger && a.trigger.condition && isReflexive(a.trigger.condition))) return -1;
+  const pre = al.slice(0, i).replace(/[.\s]+$/, ''), S = pre.slice(pre.lastIndexOf('. ') + 1), post = al.slice(i).split(/\.\s/)[0];
+  const es = a.effects;
+  for (let j = 1; j < es.length; j++) {
+    const v0 = REFLEX_VERB[es[j - 1] && es[j - 1].op], v1 = REFLEX_VERB[es[j] && es[j].op];
+    if (es.slice(0, j).some(x => x.op === 'branch' || x.condition)) return -1;
+    if (v0 && v1 && v0.test(S) && v1.test(post.replace(WHEN_DO, ' '))) return j;
+  }
+  return -1;
+}
 function parse(def) {
   let ab = null;
   // K8 (Deluge Virtuoso): a branch the data gave no words of its own ("If five or more mana was spent …, this creature gets +2/+2
@@ -883,6 +924,10 @@ function parse(def) {
     const i = c ? t.indexOf(c) : -1; if (i < 0) return false;
     const end = t.indexOf('.', i + c.length); return /\binstead\b/.test(t.slice(i, end < 0 ? undefined : end));
   };
+  for (const a of (def && def.abilities) || []) {
+    const j = reflexSplit(a);
+    if (j > 0 && !a.effects[j].rdReflex) { try { Object.defineProperty(a.effects[j], 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+  }
   const walk = effs => {
     for (let i = 0; i < (effs || []).length; i++) {
       const e = effs[i];
@@ -934,4 +979,4 @@ function parse(def) {
 }
 
 const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?:\{[^}]+\})+|pay \d+ life|sacrifice an? (?:land|creature|artifact|enchantment|permanent))$/i;
-module.exports = { UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

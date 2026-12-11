@@ -33,6 +33,7 @@
 //                        (or owner, for another card's owner): the engine gives it to the ability's controller
 //   (added by DET2, 11 Dec audit: Sentinel of the Eternal Watch, Graveyard Shovel)
 //     reflexive_lost     "… When you do, … target …" with no reflexive branch in the data (Ancient Bronze Dragon)
+//     trigger_unread     an attack trigger read/trigger_attack.js leaves unread (it never triggers in play)
 //     who_chooses        "target creature that player controls" (one player's objects; the filter can only say every
 //                        opponent's) or "target player exiles a card from their graveyard" (that player chooses; no field)
 //   (added by DET4, 11 Dec D4c audit: Raffine, Scheming Seer)
@@ -197,10 +198,36 @@ function whoChooses(e, a, leaves) {
   const at = String(a.text || '').toLowerCase();
   if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at)) {
     const m = WHO_THAT.exec(own);
+    // RF3: a trigger about the player a creature dealt combat damage to: the target is chosen among that player's objects
+    // (read/filter.js thatHits gives the filter a test, effects.js announce / runList bind g.thatBound to the event's
+    // player; a damage aim's filter is a copy of it, effects.js aimFits). Not activated abilities or spells.
+    if (m && a.kind === 'triggered' && a.trigger && (/^(deal_combat_damage|deals_damage|upkeep|draw_step|begin_combat|end_step|precombat_main|postcombat_main|end_combat)$/.test(a.trigger.event) || (a.trigger.event === 'attack' && /\battacks? (?:a player|an opponent)\b/i.test(at))) && (require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e) || /\b(?:that player|they) controls?\b/i.test(String((e.target.object && e.target.object.text) || '')))) return null;   // (in the filter's own text: filter.js reads the same binding)
+    // RF3: "target player … target X that player controls" (Yosei): an earlier effect of the ability targets the player;
+    // effects.js chosenPlayer binds g.thatBound to that pick as the ability is announced, and thatOppOf to ctx.tpLast after
+    if (m && (require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e) || /\b(?:that player|they) controls?\b/i.test(String((e.target.object && e.target.object.text) || ''))) && (a.effects || []).slice(0, (a.effects || []).indexOf(e)).some(x => x && x.target && /^target_(?:player|opponent)$/.test(x.target.who || ''))) return null;
+    // RF3: the same inside a granted trigger ('gains "Whenever this creature deals damage to an opponent, … that player
+    // controls"': Arm with Aether, Commando Raid): Game#_damageTriggers / _emit run it with the damaged player bound
+    if (m && (a.effects || []).some(g => g && g.op === 'grant_ability' && g.granted && g.granted.kind === 'triggered' && /^(deal_combat_damage|deals_damage)$/.test(g.granted.event || '') && (g === e || (g.sub || []).includes(e)) && /\bdeals? (?:combat )?damage to (?:a player|an opponent)\b/i.test(g.text || '') && (g.sub || []).some(x => x && x.target && x.target.object && /\b(?:that player|they) controls?\b/i.test(String(x.target.object.text || '') + ' ' + (g.text || ''))))) return null;
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
     const w = whoClauses(e.text || a.text).map(c => WHO_CHOOSER.exec(c)).find(Boolean);   // no words of its own: the ability's clause with that verb
+    // RF3: exile's reader names the chooser: "target player exiles a card from their graveyard / hand" (rd.chooser 'owner':
+    // that player picks, effects.js) and "target opponent exiles a creature they control" (form 'edict': that player picks)
+    if (w && e.op === 'exile' && w[2] === 'exiles') { const rx = (() => { try { return require('../engine2/sim/read/exile').read(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
+      if (rx && ((rx.chooser === 'owner' && (rx.form === 'graveyard' || rx.form === 'hand')) || rx.form === 'edict')) return null; }
+    // RF3: "choose an opponent. That player returns a card from their graveyard" (read/reanimate.js form 'opp_own': the
+    // controller chooses the opponent, that player picks the card, effects.js gyReturn)
+    if (w && e.op === 'return_from_gy') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
+      if (rx && rx.form === 'opp_own') return null; }
+    // RF3: "target opponent puts a card from their hand on top of their library" (read/tuck.js who 'target': that player's
+    // hand, that player picks, effects.js tuck)
+    // RF3: "that player returns a land they control" on a trigger about a player (read/bounce.js thatPlayer, no target):
+    // that player picks from their own side (effects.js: the person is asked; Mana Breach, Overburden, Sunken Hope)
+    if (w && e.op === 'bounce' && a.kind === 'triggered' && e.target && e.target.who === 'controller') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/bounce').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
+      if (rx && rx.thatPlayer && !rx.targets) return null; }
+    if (w && e.op === 'tuck') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/tuck').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
+      if (rx && rx.form === 'hand' && rx.who === 'target') return null; }
     if (w) return `"${w[1]} ${w[2]} …": that player chooses, the data has no chooser (${e.op}, who ${(e.target && e.target.who) || 'none'})`;
   }
   return null;
@@ -221,6 +248,7 @@ function attackAsTapped(e, a) {
   }
   return null;
 }
+const TATK = require('../engine2/sim/read/trigger_attack');
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
   let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
@@ -237,6 +265,10 @@ function checkFace(face, oracle, kwNames) {
     for (const e of all) { blobParts.push(e.text || ''); if (e.condition && e.condition.text) blobParts.push(e.condition.text); if (e.token && e.token.abilities_text) blobParts.push(e.token.abilities_text); }
     const leaves = all.filter(e => !CONTAINERS.has(e.op));
     const atext = String(a.text || '');
+    // RF3: an attack trigger the engine's reader (read/trigger_attack.js) leaves unread never triggers in play (Game#_emit skips
+    // it): the card is not verified while its trigger is not read (a head naming two events is trigger_half's)
+    if (a.kind === 'triggered' && a.trigger && TATK.EVENTS.has(a.trigger.event)) { let rd = null; try { rd = TATK.read({ a: JSON.parse(JSON.stringify(a)) }, { name: face.face_name || face.name || '' }); } catch (_) {}
+      if (rd && !rd.kw && !rd.legacy && rd.unread && !/\battacks? or (?:becomes|blocks|is)\b/.test(rd.unread)) W('trigger_unread', `attack trigger not read: ${String(rd.unread).slice(0, 120)}`); }
     const textUses = new Map(); for (const e of all) if (e.text) textUses.set(e.text, (textUses.get(e.text) || 0) + 1);
 
     for (const e of all) {
@@ -384,7 +416,13 @@ function checkFace(face, oracle, kwNames) {
     // chosen after the action; with no "when you do" branch in the data (read/branch.js isReflexive) the target is chosen as the
     // ability goes on the stack and the effect runs whether or not the action was done. Exert ("you may exert …") is Game#_exertGate's.
     { const rm = /\bwhen (?:you|they|that player) (?:do|does)\b,?\s*([^.]*)/.exec(al);
-      if (rm && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // RF3: the engine also plays as a reflexive trigger an effect (not a branch) whose condition is "When you do", a condition
+      // "you may pay {N}. When you do" (RB.reflexPay: mana and life, paid first) and, with no condition at all, the split
+      // RB.reflexSplit reads from the verbs on both sides (effects.js reflexLeaf; Game#targetsAvailable)
+      // (X paid this way bounds the trigger's amounts; an X inside a target's words ("card with mana value X": Halo Forager) is not
+      // read into the target filter, so that form stays flagged)
+      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x) && !(RB.reflexPayEff(x).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0;
+      if (rm && !rfx && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;
