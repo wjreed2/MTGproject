@@ -202,6 +202,18 @@ console.log('reading check');
   }
 }
 {
+  console.log('P55: an explore wording read/explore.js leaves unread gives words:keyword:explore; a Map maker and a trigger head do not');
+  const L = require('./playtest-card-lock');
+  const ex = (t, abilities) => L.partsOf({ name: 'Test Scout', keywords: new Map([['explore', null]]), text: t, abilities: abilities || [] });
+  check('an explores line no ability reads is words:keyword:explore', ex('At the beginning of combat on your turn, each Merfolk creature you control explores.').has('words:keyword:explore'));
+  check('a Map token maker is keyword:explore only', !ex('When this creature enters, create a Map token. (It\'s an artifact with "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.")').has('words:keyword:explore'));
+  const tx = t => L.partsOf({ name: 'Test Mite', keywords: new Map([['toxic', '2']]), text: t, abilities: [] });
+  check('a printed "Trample, toxic 2" is keyword:toxic only; "Toxic X" is words:keyword:toxic', !tx('Trample, toxic 2').has('words:keyword:toxic') && tx('Toxic X, where X is your devotion to black').has('words:keyword:toxic'));
+  const nj = t => L.partsOf({ name: 'Test Ninja', keywords: new Map([['ninjutsu', null]]), text: t, abilities: [] });
+  check('"Ninjutsu {1}{U}" is keyword:ninjutsu only; a ninjutsu line with a non-mana cost is words:keyword:ninjutsu', !nj('Ninjutsu {1}{U} (reminder)').has('words:keyword:ninjutsu') && nj('Ninjutsu\u2014Sacrifice a creature.').has('words:keyword:ninjutsu'));
+  check('"whenever a creature you control explores" is the trigger\'s, not the keyword\'s', !ex('Whenever a creature you control explores, put a +1/+1 counter on this creature.').has('words:keyword:explore'));
+}
+{
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };
@@ -394,6 +406,18 @@ async function poolTests() {
   const timed = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size, { a: 900000, b: 15000, 'owner:1:x': 30000, c: 15000, zz: 5 });
   check('…with the last run\'s times: decks never timed first, then the longest', timed.join(',') === 'owner:1:y,d,a,owner:1:x,b,c', timed);
   check('…every deck still there, once, whatever the times say', L.longestFirst(['b', 'a', 'c'], () => 0, { a: -1, b: 'x', c: null }).join(',') === 'b,a,c');
+}
+// The decks the lock leaves out (LOCK_SKIP: too slow to check) must not be anyone's sparring opponent either (Will, 11 Dec).
+// The card pass seats the first SPARRING_SEATS house decks by name; each skipped deck must sort well after them
+// (a margin of 5, so a few unreadable decks ahead of it cannot move it into the seats).
+{
+  const fs = require('fs'), path = require('path');
+  const HD = path.join(__dirname, '..', 'engine2', 'fixtures', 'decks');
+  const key = d => String(d.name || (d.commander && (d.commander.name || d.commander)) || '');
+  const names = fs.readdirSync(HD).filter(f => f.endsWith('.json')).map(f => ({ slug: f.replace(/\.json$/, ''), k: key(JSON.parse(fs.readFileSync(path.join(HD, f), 'utf8'))) }));
+  names.sort((a, b) => a.k.localeCompare(b.k));
+  const seats = require('../lib/playtest/card-pass').SPARRING_SEATS;
+  for (const s of L.LOCK_SKIP) { const i = names.findIndex(n => n.slug === s); check(`left out of the lock, never a sparring opponent: ${s}`, i >= seats + 5, { rank: i, seats }); }
 }
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -1696,7 +1696,8 @@ class Game {
   /** Total toxic value (702.164b): the printed instance plus each one granted ("gains toxic 1": Skrelv). */
   toxicTotal(o) {
     let n = 0;
-    if (o.def.keywords.has('toxic') && !o.neutered) n += parseInt(o.def.keywords.get('toxic'), 10) || parseInt((/\btoxic (\d+)/i.exec(o.def.text || '') || [])[1], 10) || 0;
+    // P55: the printed instances read once by read/keyword.js (rdKw.toxic: param N, n instances); an unread one is an audit gap
+    if (o.def.keywords.has('toxic') && !o.neutered) { const r = RKW.kw(o.def, 'toxic'); if (r) n += r.param * (r.n || 1); }
     for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
     return n;
   }
