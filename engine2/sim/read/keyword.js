@@ -1821,3 +1821,36 @@ for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
 module.exports.actions = actions;   // K3
+// ---------------------------------------------------------------------------------------------------------------------
+// K5 group 2: skulk (702.118, plain; Table#canBlock reads kw()), unleash (702.98, plain; Game#_entered asks the controller,
+// Table#canBlock reads kw()), afflict N (702.130, NUMBERED; Game#combatPhase reads rd.param), graft N (702.58, NUMBERED;
+// cards.js: the enters-with counters and the move trigger), scavenge {cost} (702.97, mana; the data's graveyard ability is the
+// keyword's), transmute {cost} (702.53, mana; transmuteRecords makes the hand ability).
+//   transmute: { cost, mv: 'same' | N }   the reminder's search ("with the same mana value as this card" / "with mana value 0")
+DONE.push('skulk', 'unleash', 'afflict', 'graft', 'scavenge', 'transmute');
+NUMBERED.add('afflict'); NUMBERED.add('graft');
+SPECIAL.scavenge = (def, lines) => kwCost(def, lines, 'scavenge');
+const TRANSMUTE_MV = /\(\s*(?:\{[^}]+\})+,\s*discard this card: search your library for a card with (the same mana value as this card|mana value (\d+)), reveal it, put it into your hand, then shuffle\. transmute only as a sorcery\.\s*\)/i;
+SPECIAL.transmute = (def, lines) => {
+  const r = kwCost(def, lines, 'transmute');
+  if (r.unread) return r;
+  const m = TRANSMUTE_MV.exec(String(def.text || ''));
+  if (!m) return def.kwStub ? Object.assign(r, { mv: 'same' }) : { unread: r.line || 'transmute (no reminder read)' };
+  return Object.assign(r, { mv: m[2] != null ? +m[2] : 'same' });
+};
+/** The search sentence of a read transmute (read/search_library.js reads it). */
+const transmuteSearch = r => 'search your library for a card with ' + (r.mv === 'same' ? 'the same mana value as this card' : 'mana value ' + r.mv) + ', reveal it, put it into your hand, then shuffle.';
+/** One hand ability for a read transmute: "{cost}, Discard this card: search …. Activate only as a sorcery." */
+function transmuteRecords(def) {
+  const r = def && def.keywords && def.keywords.has('transmute') ? kw(def, 'transmute') : null;
+  if (!r) return;
+  def.handAbilities = (def.handAbilities || []).filter(rec => !/^transmute\b/i.test(String(rec.a.text || '').trim()));
+  def.handAbilities.push({ a: { kind: 'activated', cost: { mana: r.cost, discard: 1 }, activation_limit: 'sorcery_only',
+    effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { text: 'card' } }, zone_from: 'library', zone_to: 'hand', text: transmuteSearch(r) }],
+    text: 'Transmute ' + r.cost }, idx: 'transmute', transmute: true });
+}
+/** Graft's own copies in the card data: the move trigger spelled out ("Whenever another creature enters, you may move …"). */
+const graftCopy = t => /^(?:graft\b|whenever (?:another )?creature enters, you may move a \+1\/\+1 counter from this (?:creature|land|permanent) onto it)/i.test(String(t || '').trim());
+module.exports.transmuteRecords = transmuteRecords;
+module.exports.transmuteSearch = transmuteSearch;
+module.exports.graftCopy = graftCopy;
