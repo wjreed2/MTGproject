@@ -291,8 +291,8 @@
     "test": "scripts/sim-part-activated-test.js",
     "reader": "engine2/sim/read/activated.js",
     "verified": "2026-12-09",
-    "unread_wordings": 265,
-    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:activated on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+    "unread_wordings": 191,
+    "unread_note": "P11b (11 Dec): 265 -> 191 (counters from other permanents, Pay N {E}, half your life, grandeur, hand to top, exile a creature you control, Spirit Guides and exile this card from hand, Tap X untapped, tap enchanted). Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:activated on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "trigger:etb": {
     "test": "scripts/sim-part-trigger_etb-test.js",
