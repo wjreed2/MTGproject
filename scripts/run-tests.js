@@ -209,6 +209,7 @@ const TESTS = [
   "sim-part-trigger_cast_spell-test.js",
   "sim-part-trigger_step-test.js",
   "sim-part-trigger_landfall-test.js",
+  "sim-part-ability_word-test.js",
   "sim-part-trigger_becomes_target-test.js",
   "sim-part-trigger_draw-test.js",
   "sim-part-trigger_leave-test.js",

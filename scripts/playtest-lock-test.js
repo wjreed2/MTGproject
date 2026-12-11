@@ -156,6 +156,20 @@ console.log('reading check');
   check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
 }
 {
+  console.log('P53: an ability word whose lines read/ability_word.js leaves unread gives words:keyword:<word>; saga chapters and the catch-all event have head readers');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Mongoose', keywords: new Map([['threshold', null]]), text: 'Threshold \u2014 This creature gets +2/+2 as long as the moon is full.', abilities: [] };
+  const plain = { name: 'Test Nimble', keywords: new Map([['threshold', null]]), text: 'Threshold \u2014 This creature gets +2/+2 as long as there are seven or more cards in your graveyard.', abilities: [] };
+  check('an unread threshold line is words:keyword:threshold', L.partsOf(odd).has('words:keyword:threshold') && L.partsOf(odd).has('keyword:threshold'), [...L.partsOf(odd)]);
+  check('a read threshold line is keyword:threshold only', !L.partsOf(plain).has('words:keyword:threshold') && L.partsOf(plain).has('keyword:threshold'), [...L.partsOf(plain)]);
+  check('so only the read one is verified', L.cleanState(odd, new Set(['keyword:threshold']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:threshold']), new Set(), true) === 'verified');
+  const st = (ev, text, cond) => [...L.partsOf({ name: 'Test Saga', abilities: [{ kind: 'triggered', text, trigger: { event: ev, condition: cond ? { text: cond } : null }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+  check('a read saga chapter: trigger:saga_chapter only', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II') === 'draw,trigger:saga_chapter', st('saga_chapter', 'I, II \u2014 Draw a card.', 'I, II'));
+  check('a chapter with no number adds words:trigger:saga_chapter', st('saga_chapter', 'Whenever the final chapter ability of a Saga you control triggers, draw a card.', 'the final chapter ability of a Saga you control triggers') === 'draw,trigger:saga_chapter,words:trigger:saga_chapter');
+  check('"whenever you roll a die" is read', st('gains_ability_word_bonus', 'Whenever you roll a die, draw a card.') === 'draw,trigger:gains_ability_word_bonus');
+  check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
+}
+{
   console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Dragon', keywords: new Map([['treasure', null]]), text: 'Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."', abilities: [] };
