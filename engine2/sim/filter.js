@@ -1442,7 +1442,7 @@ function condition(g, cond, ctx) {
     let em = W(132);
     if (em && num(em[1]) != null) return g.bf.filter(o => o.attachedTo === src && (em[2] === 'equipment' ? o.def.isEquipment : o.def.isAura)).length >= num(em[1]);
     em = W(133) || W(134);
-    if (em) return ((src.counters || {})[em[1]] || 0) > 0;
+    if (em) return em[1] === 'a' || em[1] === 'any' ? Object.values(src.counters || {}).some(v => v > 0) : ((src.counters || {})[em[1]] || 0) > 0;   // P54f: 'has a counter on it' is any kind (Demon Wall)
     em = W(135);
     if (em && num(em[1]) != null) return ((src.counters || {})[em[2]] || 0) >= num(em[1]);
   }
