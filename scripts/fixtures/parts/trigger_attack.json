@@ -123,6 +123,8 @@
   { "card": "Innkeeper's Talent", "v": "beginning of combat on your turn (P31's reader, here in a real combat)", "ev": "begin_combat", "me": ["Innkeeper's Talent", "Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 },
   { "card": "Xenagos, God of Revels", "v": "beginning of combat on your turn: another player's combat -> no", "ev": "begin_combat", "src": "op", "op": ["Xenagos, God of Revels"], "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0 },
   { "card": "Unnatural Growth", "v": "beginning of each combat: another player's combat too", "ev": "begin_combat", "src": "op", "op": ["Unnatural Growth"], "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 },
-  { "card": "Angelic Skirmisher", "v": "beginning of each combat: your own", "ev": "begin_combat", "me": ["Angelic Skirmisher", "Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 }
- ]
+  { "card": "Angelic Skirmisher", "v": "beginning of each combat: your own", "ev": "begin_combat", "me": ["Angelic Skirmisher", "Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 },
+  {"card": "Alacrian Jaguar", "v": "attacks while saddled (saddled this turn by Hill Giant)", "me": ["Alacrian Jaguar", "Hill Giant"], "saddle": ["Alacrian Jaguar", ["Hill Giant"]], "atk": [["Alacrian Jaguar", "op"]], "want": 1},
+  {"card": "Alacrian Jaguar", "v": "attacks while saddled: not saddled, no trigger", "me": ["Alacrian Jaguar", "Hill Giant"], "atk": [["Alacrian Jaguar", "op"]], "want": 0}
+]
 }

@@ -1,0 +1,228 @@
+'use strict';
+// Reader for the part mill (P46, 10 Dec): every wording decision about an effect the card data files as op `mill` is made
+// here, once, when the card is loaded. The handler (effects.js OPS.mill) reads only the fields under `e.rd`:
+//
+//   form   'mill'      a player mills (701.17a: puts the top N cards of their library into their graveyard; fewer if the
+//                      library has fewer, 701.17b). `who` (read/draw.js's vocabulary: 'you' | 'target_player' |
+//                      'target_opponent' | 'each_player' | 'each_opponent' | 'that' | 'controller' | 'owner'), `n` 'data'
+//                      (the data's amount, filter.js quantity; P35 marks what it cannot work out) or `half` 'up' | 'down'
+//                      (half their library), `may` (the milling player decides: "you may mill two cards")
+//          'until'     "<who> reveals cards from the top of their library until they reveal a land card, then puts those
+//                      cards into their graveyard" (Balustrade Spy, Consuming Aberration): the revealed cards (ctx.revealed,
+//                      when the reveal beside it ran) or, when the reveal is the mill's own (read/reveal.js 'by'), those
+//                      cards turned over here; `until` 'land'
+//          'looked'    the cards an earlier look / reveal of this ability left in the library go to the graveyard:
+//                      `which` 'rest' ("put the rest into your graveyard", "and the other into your graveyard", "all other
+//                      cards revealed this way") | 'it' ("you may put it / that card into your graveyard": the one card
+//                      looked at) | 'pick' (`n` of them, chosen by the looker: "put one of them into your graveyard"),
+//                      `may`
+//          'exiled'    "put them into their owner's graveyard" about the cards exiled with this permanent (Valakut
+//                      Exploration): every card it exiled, wherever, into its owner's graveyard
+//          'replace'   a replacement of opponents' mills: `mult` 2 ("they mill twice that many cards instead") or `plus` N
+//                      ("that many cards plus four instead"); parse() puts it on def.rdMillRep, Game#mill applies it
+//          'unread'    not understood: the handler records a gap and does nothing
+//   unread  the words, when not understood
+//   key, words   what it was read from
+
+const { lc, num, listOf, assign } = require('./clauses');
+const VERB = /\bmills?\b|\bgraveyards?\b/;
+
+// "<subject> mill(s)": the player, in read/draw.js's vocabulary
+const SUBJ = [
+  [/^(?:you)?$/, 'you'], [/^he|she$/, 'you'], [/^target player$/, 'target_player'], [/^target opponent$/, 'target_opponent'],
+  [/^each player$/, 'each_player'], [/^each opponent$/, 'each_opponent'],
+  [/^(?:that player|they|that opponent|defending player|enchanted player|the chosen player)$/, 'that'],
+  [/^(?:its controller|that (?:creature|spell|permanent|source)'s controller|enchanted creature's controller)$/, 'controller'],
+  [/^its owner$/, 'owner'],
+];
+const AMOUNT = /^(?:a card|(?:\w+|x) cards|that many cards|twice that many cards|twice x cards|\w+ times x cards|cards equal to .+|a card for each .+|(?:\w+|x) cards for each .+|half (?:their|your|his or her) library, rounded (up|down))(?:, where x is .+)?$/;
+
+/** Is `e` inside a branch of the ability (its "if …," is the branch's condition, read by read/branch.js)? */
+function underBranch(a, e) {
+  const walk = (effs, inB) => { for (const x of [].concat(effs || [])) { if (!x || typeof x !== 'object') continue; if (x === e) return inB; const b = x.op === 'branch' || !!x.condition; for (const k of ['sub', 'then', 'else']) { const r = walk(x[k], inB || b); if (r != null) return r; } if (x.modes && x.modes.options) for (const o of x.modes.options) { const r = walk(o, inB); if (r != null) return r; } } return null; };
+  return !!walk(a && a.effects, false);
+}
+
+/**
+ * The one clause of a sentence that does this part's action: "mill two cards, then you may return …" -> "mill two cards";
+ * "target player loses x life and mills x cards" -> "target player mills x cards" (the subject carried over). Strips the glue
+ * a branch or a die result leaves ("if you do,", "otherwise,", "10—19 |"), when the effect is in fact under a branch / table.
+ * null when there is not exactly one such clause.
+ */
+function clauseOf(w, verb, e, a) {
+  let s = w.replace(/\s+/g, ' ').trim().replace(/^\d+(?:[—–-]\d+|\+)? \| /, '');
+  const br = e && (e.condition || underBranch(a, e));
+  for (let i = 0; i < 3; i++) s = s.replace(/^(?:then|and)\s+/, '').replace(/^(?:otherwise|if [^,]+|then if [^,]+), /, m => (br ? '' : m));
+  // a granted ability in quotes ("creatures you control have \"{t}: target player mills x cards …\"", Phenax): the effect is
+  // the granted ability's own; its words are the quoted ability's, after its cost
+  { const q = /"(?:[^"]*?: )?([^"]+?)\.?"\.?$/.exec(s); if (q && verb.test(q[1])) s = q[1].trim(); }
+  if (/"/.test(s)) return null;
+  const parts = s.split(/\. |,? then |, and |,? and (?=(?:you|they|that player|he|she|each opponent|each player|target player|target opponent) )| and (?=(?:mills?|scr(?:y|ies)|surveils?|draws?|loses?|gains?|discards?|put)\b)|, (?=(?:draws?|loses?|discards?|mills?|you |target |each |that player ))/).map(x => x.trim()).filter(Boolean);
+  const hit = parts.map((x, i) => [x, i]).filter(([x]) => verb.test(x));
+  if (hit.length !== 1) return null;
+  let [c, i] = hit[0];
+  // the trailing "where x is …" of the whole sentence belongs to its amount
+  const where = /, where x is .+$/.exec(s); if (where && !c.includes('where x is')) c += where[0];
+  if (i > 0 && !/^(?:you|target|each|that|they|its|he|she|defending|enchanted)\b/.test(c) && /^(?:mills?|scr(?:y|ies)|surveils?)\b/.test(c)) {
+    const sj = /^(target player|target opponent|each player|each opponent|that player|they|its controller|defending player)\b/.exec(parts[0]);
+    if (sj) c = sj[1] + ' ' + c;
+  }
+  return c;
+}
+
+function whoOf(s) { for (const [re, w] of SUBJ) if (re.test(s)) return w; return null; }
+
+/** "target player mills three cards", "you may mill two cards", "you may have target player mill two cards". */
+function plain(w) {
+  let m = /^(?:(you may have) )?(.*?)\s*\b(may )?mills? (.+)$/.exec(w);
+  if (!m) return null;
+  const subj = m[2].trim(), amt = m[4].trim(), who = whoOf(subj);
+  if (!who) return null;
+  const a = AMOUNT.exec(amt);
+  if (!a) return null;
+  const rd = { form: 'mill', who, n: 'data', may: !!(m[1] || m[3]) || /^you may$/.test(subj) };
+  if (m[1]) rd.chooser = 'self';
+  if (a[1]) { rd.half = a[1]; delete rd.n; }
+  return rd;
+}
+
+function classify(e, rd, w0, a, def) {
+  let w = w0.replace(/\s+/g, ' ').trim().replace(/^[+−–-]?(?:\d+|x): /, ''), m0;   // (a loyalty ability's cost)
+  const set = (form, extra) => Object.assign(rd, { form }, extra || {});
+  const unread = why => set('unread', { unread: why || w || '(no words)' });
+  if (!w) return unread('(no words)');
+  // the leading glue the data keeps: "then", "and", "if you do,", an "if …," the data holds as the effect's condition
+  for (let i = 0; i < 3; i++) w = w.replace(/^(?:then|and|if you do,)\s+/, '').replace(/^if [^,]+, (?=(?:you may )?(?:put|mill))/, m => (e.condition ? '' : m));
+  // a replacement of opponents' mills (Bruvac the Grandiloquent, The Water Crystal): Game#mill reads def.rdMillRep
+  if (/^if an opponent would mill one or more cards, they mill twice that many cards instead$/.test(w)) return set('replace', { mult: 2 });
+  if ((m0 = /^if an opponent would mill one or more cards, they mill that many cards plus (\w+) instead$/.exec(w)) && num(m0[1]) != null) return set('replace', { plus: num(m0[1]) });
+  // "If this spell was kicked, instead each opponent mills half their library" (Maddening Cacophony): this mill only when
+  // kicked (parse() marks the plain mill beside it rd.kicked 'not')
+  if ((m0 = /^if this spell was kicked, instead (.+)$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { kicked: 'only' }));
+  // dredge's reminder filed as a mill ("you may mill two cards instead", Moldervine Cloak): the keyword dredge does it (Game#draw)
+  if (/^you may mill (?:a card|\w+ cards) instead$/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('dredge')) return set('by', { by: 'dredge' });
+  // "any number of target players each mill …" (Singularity Rupture, Court of Cunning): chosen as it goes on the stack
+  if ((m0 = /^any number of target players each (mill .+)$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { who: 'target_players', count: { any: true } }));
+  // "reveal the top card of your library. if it's a land card, put it into your graveyard and repeat this process" (Countryside Crusher)
+  if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');
+  // "you may put a card an opponent owns from exile into that player's graveyard" (Ruin Processor, Blight Herder's kin)
+  if ((m0 = /^(you may )?put a card an opponent owns from exile into that player's graveyard$/.exec(w))) return set('exiled_opp', { n: 1, may: !!m0[1] });
+  // "if <condition>, that player mills ten cards instead" with the condition on the effect (Exhibition Tidecaller): runList
+  // checks the condition and the "instead" (the plain mill beside it does not happen then)
+  if ((e.condition || underBranch(a, e)) && (m0 = /^if [^,]+, (.+?) instead$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { instead: true }));
+  // a replacement's "instead" (Court of Cunning's monarch line, the dredge-like riders): not this part's to do
+  if (/\binstead\b/.test(w)) return unread(w);
+  // "you may mill two cards", "target player mills three cards", "half their library, rounded down"; the one clause of a
+  // longer sentence that mills ("mill two cards, then you may return …")
+  const c = /\bmills?\b/.test(w) ? clauseOf(w, /\bmills?\b/, e, a) : null;
+  const p = plain(w) || (c ? plain(c) : null);
+  if (p) return set(p.form, p);
+  // "<who> reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard"
+  if (/^(?:then )?puts? those cards into (?:their|your) graveyard$/.test(w) && e.n && /^until (?:they|you) reveal a land card$/.test(lc(e.n.formula))) {
+    const who = whoOf(lc(revealSubject(a)) || '') || ({ target_player: 'target_player', target_opponent: 'target_opponent', each_opponent: 'each_opponent', each_player: 'each_player', controller: 'controller', you: 'you' })[(e.target && e.target.who) || ''];
+    if (!who) return unread(w);
+    return set('until', { who, until: 'land' });
+  }
+  // the looked-at / revealed cards left in the library ("otherwise, you may put it into your graveyard" under its branch)
+  if (e.condition || underBranch(a, e)) w = w.replace(/^(?:otherwise|if [^,]+), /, '');
+  w = w.replace(/^(?:that player|the player|they) puts /, 'put ').replace(/^puts /, 'put ').replace(/^put (?:one|two|a card|up to (?:one|two)) of (?:them|those cards) into your hand and (?=the rest |the other )/, 'put ');
+  let m;
+  if ((m = /^(?:(you may) )?(?:put |puts )?(all other cards revealed this way|all cards revealed this way|all cards revealed this way that weren't put onto the battlefield|the revealed cards|the rest(?: of the revealed cards)?|the other(?: pile)?|the others|the rest of them) into (?:your|their|that player's|its owner's|their owners') graveyards?$/.exec(w))) return set('looked', { which: 'rest', may: !!m[1] });
+  if ((m = /^(?:(you may) )?put (it|that card|them|those cards) into (?:your|their|that player's|its owner's) graveyard$/.exec(w)) && !(e.zone_from === 'exile')) return set('looked', { which: m[2] === 'it' || m[2] === 'that card' ? 'it' : 'rest', may: !!m[1] });
+  // "put one back and the rest into that player's graveyard" (Dimir Charm): the looker keeps `n` on top, the rest go
+  if ((m = /^put (one|two) back and the rest into (?:your|their|that player's) graveyard$/.exec(w))) return set('looked', { which: 'keep', n: num(m[1]), may: false });
+  if ((m = /^(?:(you may) )?put (a|an|one|two|three|\w+) of (?:them|those cards) into (?:your|their|that player's) graveyard$/.exec(w)) && num(m[2]) != null) return set('looked', { which: 'pick', n: num(m[2]), may: !!m[1] });
+  // Fact or Fiction: "…Put one pile into your hand and the other into your graveyard" (read/draw.js piles puts the chosen
+  // pile in hand; what is left of the revealed cards goes here)
+  if (/^an opponent separates those cards into two piles\. put one pile into your hand and the other into your graveyard$/.test(w)) return set('looked', { which: 'rest', may: false });
+  // Valakut Exploration: "put them into their owner's graveyard" about the cards exiled with this permanent
+  if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)\b/.test(lc(a && a.text))) return set('exiled');
+  return unread(w);
+}
+
+/** The subject of the "… reveals cards from the top of their library until …" sentence beside a reveal-until mill. */
+function revealSubject(a) {
+  const m = /(?:^|[.,—:] ?)((?:target|each) (?:player|opponent)|its controller|that player)? ?reveals? cards from the top of (?:their|your) library until/.exec(lc(a && a.text));
+  return m ? (m[1] || 'you') : null;
+}
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'mill') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + lc(e.n && e.n.formula) + '|' + lc(e.condition && e.condition.text);
+  if (e.rd && e.rd.key === key) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    const m = assign(a, 'mill', /\bmills?\b|\binto (?:your|their|that player's) graveyard\b/);
+    const got = m.get(e);
+    cl = got ? got.clause : null;
+  } else if (cl === undefined && a && a.text) {
+    // a copy of the effect (runList clones it, losing e.rd): the ability's one clause with the verb, if there is one
+    const cs = require('./clauses').clausesOf(a.text, /\bmills?\b/);
+    cl = cs.length === 1 ? cs[0] : null;
+  }
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const rd = { key, words, form: null };
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  if (!own && !(cl && VERB.test(cl))) {
+    // no words at all: the data's fields only (an older IR effect): a plain mill of the data's amount by the data's player
+    const who = { you: 'you', target_player: 'target_player', target_opponent: 'target_opponent', each_player: 'each_player', each_opponent: 'each_opponent' }[(e.target && e.target.who) || 'you'];
+    if (who && e.n && (e.n.kind === 'fixed' || e.n.kind === 'x' || e.n.kind === 'count')) { Object.assign(rd, { form: 'mill', who, n: 'data', fieldsOnly: true }); return rd; }
+    Object.assign(rd, { form: 'unread', unread: '(no words)' }); return rd;
+  }
+  classify(e, rd, words, a, def);
+  return rd;
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const es = listOf(a.effects, []).filter(e => e.op === 'mill');
+    for (const e of es) { const rd = read(e, a, def); if (rd && rd.form === 'replace') def.rdMillRep = { mult: rd.mult || null, plus: rd.plus || null }; }
+    if (es.some(e => e.rd && e.rd.kicked === 'only')) for (const e of es) if (e.rd && e.rd.form === 'mill' && !e.rd.kicked) e.rd.kicked = 'not';
+  }
+  // the replacement line the data keeps as words only (Bruvac the Grandiloquent, The Water Crystal: no effect of their own)
+  if (!def.rdMillRep) for (const l of lc(def.text).split(/\n|(?<=\.) /)) {
+    const t = l.replace(/\.$/, '').trim(); let m;
+    if (/^if an opponent would mill one or more cards, they mill twice that many cards instead$/.test(t)) def.rdMillRep = { mult: 2, plus: null };
+    else if ((m = /^if an opponent would mill one or more cards, they mill that many cards plus (\w+) instead$/.exec(t)) && num(m[1]) != null) def.rdMillRep = { mult: null, plus: num(m[1]) };
+  }
+  return def;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The triggers the data files under event 'mill' (Game#_emit reads these fields only, P46):
+//   hear   'mill' (a player mills: Game#mill's 'mill' events) | 'to_graveyard' (any card put into a graveyard from a library:
+//          a mill, a surveil, "the rest into your graveyard" all are; Game#move's 'to_graveyard' with from 'library')
+//   whose  'you' | 'opp' | 'any'   whose graveyard / who milled
+//   kind   null | 'creature' | 'land' | 'nonland' | 'permanent' | 'noncreature'   what kind of card
+//   some   true: "one or more …": once per event (603.2c; the cards of one action share a batch), not once per card
+//   unread the words, when not understood
+// null when the head is not one of these (the event is the data's for another head: the old path reads it).
+const KIND = '(creature|land|nonland|permanent|noncreature)';
+const WHOSE = { your: 'you', "an opponent's": 'opp', "a player's": 'any', 'a': 'any', you: 'you', 'an opponent': 'opp', 'a player': 'any' };
+function trigger(rec, def) {
+  const a = rec && (rec.a || rec); if (!a) return null;
+  if (a._rdMillT !== undefined) return a._rdMillT;
+  const head = lc(a.text).replace(/^[^—]*— /, '').split(',')[0].trim();
+  let m, r = null;
+  if ((m = new RegExp("^whenever one or more (?:" + KIND + " )?cards are put into (your|an opponent's|a player's|a) graveyards? from (?:your|their|a) library$").exec(head))) r = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: true };
+  else if ((m = new RegExp("^whenever an? (?:" + KIND + " )?card is put into (your|an opponent's|a player's|a) graveyard from (?:your|their|a) library$").exec(head))) r = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false };
+  else if ((m = new RegExp("^whenever (you|an opponent|a player) mills? one or more (?:" + KIND + " )?cards$").exec(head))) r = { hear: 'mill', whose: WHOSE[m[1]], kind: m[2] || null, some: true };
+  else if ((m = new RegExp("^whenever (you|an opponent|a player) mills? an? (?:" + KIND + " )?card$").exec(head))) r = { hear: 'mill', whose: WHOSE[m[1]], kind: m[2] || null, some: false };
+  Object.defineProperty(a, '_rdMillT', { value: r, enumerable: false, writable: true, configurable: true });
+  return r;
+}
+/** Does card `o` fit the trigger's kind? */
+function kindFits(kind, o) {
+  const d = o && o.def; if (!d) return false;
+  if (!kind) return true;
+  if (kind === 'creature') return !!d.isCreature;
+  if (kind === 'noncreature') return !d.isCreature;
+  if (kind === 'land') return !!d.isLand;
+  if (kind === 'nonland') return !d.isLand;
+  if (kind === 'permanent') return !!d.isPermanent;
+  return false;
+}
+
+module.exports = { read, parse, plain, whoOf, clauseOf, underBranch, trigger, kindFits };

@@ -193,7 +193,8 @@ function parse(def) { each(def, null); }
 // part's table run after (P34: a generic mark broke the parts that read their sentence whole).
 // (pump reads its counted amounts with its sentence, "strife counter on this enchantment": its own reader decides; draw, damage,
 // gain_life / lose_life mark their own 'draw amount: …' / 'amount: …')
-const MARK = { put_counter: rd => rd.form === 'put' || rd.form === 'enters_with', create_token: rd => rd.form === 'make' };   // draw, damage, gain_life / lose_life read their amount themselves (rd.unread 'draw amount: …')
+const MARK = { put_counter: rd => rd.form === 'put' || rd.form === 'enters_with', create_token: rd => rd.form === 'make',
+  mill: rd => rd.form === 'mill' && rd.n === 'data', scry: rd => rd.form === 'scry', surveil: rd => rd.form === 'surveil' };   // P46   // draw, damage, gain_life / lose_life read their amount themselves (rd.unread 'draw amount: …')
 function mark(def) {
   each(def, (e, r, k) => {
     if (k !== 'n' || !r || !r.unread || !MARK[e.op]) return;

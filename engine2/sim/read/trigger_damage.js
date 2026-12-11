@@ -30,6 +30,9 @@ function headOf(text) {
   t = t.replace(/\bthis token\b/g, 'this creature');
   t = t.replace(/^[^—"]*?— (?=when)/, '');
   const m = /^(?:whenever|when) (.+?)(?:,|$)/.exec(t);
+  // the head ends at the first comma after its damage verb: a list of subtypes ("Mutants, Ninjas, and/or Turtles") or a name
+  // ("Gregor, Shrewd Magistrate") has commas of its own
+  if (m && !/\b(?:deals?|dealt|damage)\b/.test(m[1])) { const ps = t.replace(/^(?:whenever|when) /, '').split(/,\s/); let h = ps[0], i = 0; while (!/\b(?:deals?|dealt)\b/.test(h) && i + 1 < ps.length) h += ', ' + ps[++i]; if (/\b(?:deals?|dealt)\b/.test(h)) return h.trim(); }
   return m ? m[1].trim() : null;
 }
 
@@ -87,10 +90,14 @@ function selector(phrase, def, role) {
   if (plural && !/^(a|an|another|any) /.test(p)) p = 'a ' + p.replace(/\b(creature|permanent|planeswalker|artifact)s\b/g, '$1').replace(/^([a-z]+?)(e?s)\b/, (w, b, e) => TYPES.has(b) || TYPES.has(b + 'e') ? w : (e === 'es' && !/(ch|sh|x|s|o)$/.test(b) ? b + 'e' : b));
   const gm = /^(?:a|an|another|any) (.+?)(?: (you control|an opponent controls|your opponents control|you don'?t control))?((?: each with | with | that | other than ).+)?$/.exec(p);   // (Kutzil: "each with power greater than its base power")
   if (gm && !/\b(source|spell|player|opponent|you)\b/.test(gm[1])) {
-    const words = gm[1].split(/\s+/), types = [], colors = [], rest = [];
+    const words = gm[1].replace(/,/g, ' ').split(/\s+/).filter(Boolean), types = [], colors = [], rest = [], subs = [];
+    const SUBS = new Set(require('../subtypes.json'));
+    const subOf = w => { for (const c of [w, w.replace(/s$/, ''), w.replace(/es$/, '')]) { const C = c.charAt(0).toUpperCase() + c.slice(1); if (SUBS.has(C)) return C; } return null; };
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
-      if (w === 'or' || w === 'and/or') continue;
+      if (w === 'or' || w === 'and/or' || w === 'and') continue;
+      // a subtype ("Kraken, Leviathan, Octopus, or Serpent"; plural "Scouts, Pirates, and/or Rogues")
+      if (!TYPES.has(w) && !COLORS[w] && subOf(w) && !/^non/.test(w)) { subs.push(subOf(w)); continue; }
       if (TYPES.has(w)) types.push(w);
       else if (COLORS[w]) colors.push(COLORS[w]);
       else rest.push(w);
@@ -98,12 +105,13 @@ function selector(phrase, def, role) {
     const ctl = gm[2] ? (gm[2] === 'you control' ? 'you' : 'opp') : null;
     const f = {};
     if (types.length) f.types = types;
+    if (subs.length) f.sub = subs;
     if (colors.length) f.colors = colors;
     if (ctl) f.controller = ctl;
     if (/^another\b/.test(p)) f.other = true;
     const txt = (rest.filter(Boolean).join(' ') + (gm[3] || '')).trim();
     if (txt) f.text = txt;
-    if (!f.types && !f.text && !f.colors) return null;
+    if (!f.types && !f.text && !f.colors && !f.sub) return null;
     return { plural, test: (g, src, s) => {
       if (!s.obj || !s.obj.def) return false;
       if (!F) F = require('../filter');
