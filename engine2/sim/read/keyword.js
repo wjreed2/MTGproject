@@ -41,7 +41,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
-DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure');   // K8b
+DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
 /** The card's own printed lines, reminder text removed. */
@@ -676,6 +676,32 @@ SPECIAL.airbend = (def, lines) => {
     n++;
   }
   return n ? { param: null, restriction: null, cost: null, n } : { unread: ls[0] };
+};
+// K8b: waterbend (TLA keyword action: "while paying a waterbend cost, you can tap your untapped artifacts and creatures to
+// help; each pays for {1}"). Every printed line that waterbends must be a form the game pays: an activated cost "[Exhaust —]
+// Waterbend {N}[, {T}]: …" (read/activated.js rd.waterbend, Game#activatable / #planActivation), "Ward—Waterbend {N}"
+// (read/ward.js, ward.js), or "… unless you waterbend {N}" (effects.js). An additional cost to cast ("As an additional cost
+// to cast this spell, [you may] waterbend {N}", paid on resolution today, or never) and Hama's "by waterbending {X} rather
+// than paying its mana cost" are unread.
+SPECIAL.waterbend = (def, lines) => {
+  const raw = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
+  const ls = raw.filter(l => /\bwaterbend/i.test(l));
+  if (!ls.length) return def.kwStub ? { param: null, restriction: null, cost: null, n: 1 } : { unread: '(no printed line)' };
+  const norm = x => String(x || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
+  const RA = require('./activated');
+  const forms = [];
+  for (const l of ls) {
+    if (/^(?:exhaust — )?waterbend \{\d+\}(?:, \{t\})?:/i.test(l)) {
+      const rec = (def.activated || []).find(r => r && r.a && norm(r.a.text) === norm(l));
+      const rd = rec && RA.read(rec.a, def);
+      if (!rd || rd.unread || !rd.waterbend) return { unread: l };
+      forms.push('activated'); continue;
+    }
+    if (/^ward—waterbend \{\d+\}\.?$/i.test(l)) { forms.push('ward'); continue; }
+    if (/\bunless you waterbend \{\d+\}\.?$/i.test(l)) { forms.push('unless'); continue; }
+    return { unread: l };
+  }
+  return { param: null, restriction: null, cost: null, n: 1, forms };
 };
 // K8b: reconfigure (702.151a): "Reconfigure <mana>" (rd.cost); cards.js makes both its abilities from it. "Reconfigure—Pay
 // {2} or {E}{E}{E}" (Razorfield Ripper) is unread.

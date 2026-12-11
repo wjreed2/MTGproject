@@ -87,7 +87,8 @@ function costPart(p, selfName) {
   if (!s) return { k: 'none' };
   if (s === 'craft') return { k: 'none' };                           // k7d.js's craft record (rec.craft pays it)
   if (/^(exhaust|exhaust \(activate only once\))$/.test(s)) return { k: 'exhaust' };
-  if (/^waterbend$/.test(s)) return { k: 'waterbend' };
+  // (K8b: the data also writes it "Waterbend {N}" beside mana {N}, or with its reminder; the mana part carries the N)
+  if (/^waterbend(?: \{\d+\}|: you can tap your artifacts and creatures to help; each one pays for \{1\})?$/.test(s)) return { k: 'waterbend' };
   if (/^activate only if this creature attacked this turn$/.test(s)) return { k: 'boast' };
   if ((m = /^exert this (land|creature|artifact|permanent)$/.exec(s))) return { k: 'exert' };
   if ((m = /^put an? -1\/-1 counter on (this creature|it|this)$/.exec(s))) return { k: 'counter_self', kind: '-1/-1' };

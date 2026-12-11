@@ -104,6 +104,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   // "canact:<seat>:<Card>:yes|no[:<k>[:asis]]" (asis, K8b: the active player is left as it is) Game#activatable for its k-th activated ability (8 mana in the pool)
   // "iscre:<seat>:<Card>:yes|no" it is a creature now (Game#isCreature; reconfigure 702.151b)
   if (kind === 'iscre') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const h = !!g.isCreature(o); return { ok: c === 'yes' ? h : !h, det: h }; };
+  // "canactp:<seat>:<Card>:yes|no:<k>:<n>" (K8b) Game#activatable for its k-th activated ability with exactly n mana in the pool
+  if (kind === 'canactp') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const was = x.t.active; x.t.active = g; g.you.pool.length = 0; for (let i = 0; i < +e; i++) g.you.pool.push('WUBRG'); const info = g.activatable(o, o.def.activated[+d || 0]); g.you.pool.length = 0; x.t.active = was; return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
   if (kind === 'canact') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const was = x.t.active; if (e !== 'asis') x.t.active = g; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.activatable(o, o.def.activated[+d || 0]); g.you.pool.length = 0; x.t.active = was; return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
   // run "phase:<seat>:<phase>" the seat's phase (main1, combat, end …) and it is the active player (b 'opp': another seat is active)
   if (kind === 'phase') return x => { const g = x.G(a); g.phase = b; if (c === 'opp') x.t.active = x.t.games.find(h => h !== g); };

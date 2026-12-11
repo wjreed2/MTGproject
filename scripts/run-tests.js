@@ -232,6 +232,7 @@ const TESTS = [
   "sim-part-k8-test.js scripts/fixtures/parts/keyword_conspire.json",
   "sim-part-k8-test.js scripts/fixtures/parts/keyword_airbend.json",
   "sim-part-k8-test.js scripts/fixtures/parts/keyword_reconfigure.json",
+  "sim-part-k8-test.js scripts/fixtures/parts/keyword_waterbend.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_explore.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_toxic.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_ninjutsu.json",
