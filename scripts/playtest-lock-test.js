@@ -247,5 +247,21 @@ console.log('reading check');
   const vp = new Set(['cost:additional', 'cost:alternative']);
   check('so the unread cards are not verified even when the cost parts are, and the read ones are', L.cleanState(oddA, vp, new Set(), true) === 'ran' && L.cleanState(oddB, vp, new Set(), true) === 'ran' && L.cleanState(plainA, vp, new Set(), true) === 'verified' && L.cleanState(plainB, vp, new Set(), true) === 'verified');
 }
+{
+  console.log('P46: a keyword action (mill / scry / surveil) whose words the part readers leave unread gives words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const mk = (name, kw, text, op, own) => { const a = { kind: 'static', text, effects: [{ op, text: own, n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }; return { name, keywords: new Map([[kw, null]]), text, abilities: [a], statics: [{ a }] }; };
+  const odd = mk('Test Morality', 'mill', 'Exchange your graveyard and library. Then mill a card.', 'mill', 'exchange your graveyard and library');
+  const plain = mk('Test Note', 'mill', 'Mill two cards, then draw a card.', 'mill', 'mill two cards');
+  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of your library, then put them back in any order.', 'scry', 'look at the top four cards of your library, then put them back in any order');
+  const sPlain = mk('Test Opt', 'scry', 'Scry 2.', 'scry', 'scry 2');
+  const vOdd = mk('Test Lantern', 'surveil', 'You may look at an additional two cards each time you surveil.', 'surveil', 'you may look at an additional two cards each time you surveil');
+  const vPlain = mk('Test Consider', 'surveil', 'Surveil 2.', 'surveil', 'surveil 2');
+  for (const [o, p, k] of [[odd, plain, 'mill'], [sOdd, sPlain, 'scry'], [vOdd, vPlain, 'surveil']]) {
+    check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
+    check(`${k}: a read one is plain keyword:${k}`, !L.partsOf(p).has('words:keyword:' + k) && L.partsOf(p).has('keyword:' + k), [...L.partsOf(p)]);
+    check(`${k}: so only the read one is verified`, L.cleanState(o, new Set(['keyword:' + k, k]), new Set(), true) === 'ran' && L.cleanState(p, new Set(['keyword:' + k, k]), new Set(), true) === 'verified', [L.cleanState(o, new Set(['keyword:' + k, k]), new Set(), true), L.cleanState(p, new Set(['keyword:' + k, k]), new Set(), true), [...L.partsOf(p)]]);
+  }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

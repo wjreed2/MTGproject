@@ -699,6 +699,10 @@ function quantity0(g, n, ctx, dflt) {
   // P18: "For each opponent who can't, you draw a card" (Refurbished Familiar, Aclazotz): the opponents the discard before it found
   // with no card (ctx.couldntDiscardWho)
   if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
+  // P46: "1 life for each land card milled this way" (Dune Chanter): what the mill before it really took (ctx.milled)
+  { const mw = ctx && ctx.milled && /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim());
+    const RDI = mw && require('./read/discard'), fk = mw && mw[2] ? RDI.cardKind(mw[2]) : null;
+    if (mw && (!mw[2] || fk)) { const per = mw[1] ? (WORD_NUM[mw[1]] || +mw[1]) : 1; return Number.isFinite(per) ? per * ctx.milled.filter(o => !fk || RDI.fits(o, fk)).length : null; } }
   // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
   // (Occult Epiphany): what the discard before it really discarded (ctx.discarded)
   { const dw = ctx && ctx.discarded && (/^for each card type among (?:([a-z ,-]+?) )?cards discarded this way$/.exec(f.trim()) || /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? discarded this way$/.exec(f.trim()));
@@ -1025,6 +1029,11 @@ function evalRd(g, rd, ctx, src) {
       if (!ctx) return undefined;
       if (!ctx.coin) flipCoins(g, ctx, src);      // one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
       return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
+    }
+    case 'milled': {      // P46: the cards the mill just before took (effects.js millOp ctx.milled)
+      if (!(ctx && ctx.milled)) return undefined;
+      const RDI = require('./read/discard'), fk = RDI.cardKind(rd.kind);
+      return !!fk && ctx.milled.some(o => RDI.fits(o, fk));
     }
     case 'discarded': {
       if (!(ctx && ctx.discarded)) return undefined;
