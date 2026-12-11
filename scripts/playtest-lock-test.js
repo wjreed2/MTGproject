@@ -155,6 +155,19 @@ console.log('reading check');
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
 }
 {
+  console.log('P51: crew / echo / cumulative upkeep wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Discard a card']]), text: 'Flying\nEcho\u2014Discard a card.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
+    ['cumulative upkeep', { name: 'Test Gorger', keywords: new Map([['cumulative upkeep', 'Sacrifice a creature']]), text: 'Cumulative upkeep\u2014Sacrifice a creature.', abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
+    ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${odd.text.split('\n').pop()} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);
+    check(`${plain.text.split('\n').pop()} is plain keyword:${k}`, !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [...L.partsOf(plain)]);
+  }
+}
+{
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };
@@ -190,6 +203,26 @@ console.log('reading check');
   check('a strive line with no target op is words:keyword:strive', L.partsOf({ name: 'Test Strive', keywords: new Map([['strive', '{1}{G}']]), text: 'Strive \u2014 This spell costs {1}{G} more to cast for each target beyond the first.', abilities: [] }).has('words:keyword:strive'));
   check('an enrage line with no trigger is words:keyword:enrage', L.partsOf({ name: 'Test Raptor', keywords: new Map([['enrage', null]]), text: 'Enrage \u2014 Whenever this creature is dealt damage, draw a card.', abilities: [] }).has('words:keyword:enrage'));
   check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
+}
+{
+  console.log('P47: transform / morph / disguise / manifest wordings read/keyword.js leaves unread give words:keyword:<name>; transforms / turned_face_up heads read/trigger_face.js leaves unread give words:trigger:<event>');
+  const L = require('./playtest-card-lock');
+  const morph = (line) => ({ name: 'Test Morph', keywords: new Map([['morph', null]]), text: line, abilities: [] });
+  check('Morph {2}{U} is keyword:morph only', !L.partsOf(morph('Morph {2}{U}')).has('words:keyword:morph') && L.partsOf(morph('Morph {2}{U}')).has('keyword:morph'), [...L.partsOf(morph('Morph {2}{U}'))]);
+  check('Morph\u2014Reveal a blue card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'));
+  check('Morph {X}{B}{B} is words:keyword:morph', L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'));
+  const dis = { name: 'Test Disguise', keywords: new Map([['disguise', null]]), text: 'Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.', abilities: [] };
+  check('a reduced disguise cost is words:keyword:disguise', L.partsOf(dis).has('words:keyword:disguise'));
+  const md = (text, effects) => ({ name: 'Test Dread', keywords: new Map([['manifest dread', null]]), text, abilities: [{ kind: 'triggered', text, trigger: { event: 'etb' }, effects }] });
+  const pfz = { op: 'play_from_zone', keyword: 'Manifest dread', text: 'Manifest dread.', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' }, rd: { form: 'manifest', dread: true } };
+  check('a manifest dread ability with a manifest effect is keyword:manifest dread only', !L.partsOf(md('When this creature enters, manifest dread.', [pfz])).has('words:keyword:manifest dread'));
+  check('one with no manifest effect is words:keyword:manifest dread', L.partsOf(md('When this creature enters, manifest dread twice.', [{ op: 'draw', text: 'x', rd: { form: 'x' } }])).has('words:keyword:manifest dread'));
+  const st = (ev, text) => [...L.partsOf({ name: 'Test Face', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+  check('"when this creature is turned face up" (filed as transforms) is read', st('transforms', 'When this creature is turned face up, draw a card.') === 'draw,trigger:transforms');
+  check('"whenever a permanent you control is turned face up" is read', st('turned_face_up', 'Whenever a permanent you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up');
+  check('"when equipped creature transforms" is read', st('transforms', 'When equipped creature transforms, draw a card.') === 'draw,trigger:transforms');
+  check('"transforms or enters transformed" adds words:trigger:transforms', st('transforms', 'Whenever a permanent you control transforms or a permanent you control enters transformed, draw a card.') === 'draw,trigger:transforms,words:trigger:transforms');
+  check('two heads joined by "and whenever" add words:trigger:turned_face_up', st('turned_face_up', 'Whenever another Detective you control enters and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up,words:trigger:turned_face_up');
 }
 {
   console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');

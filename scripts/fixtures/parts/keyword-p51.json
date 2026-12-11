@@ -1,0 +1,36 @@
+{
+ "part": "P51 keywords: devoid, changeling, crew, echo, cumulative upkeep (read/keyword.js rdKw; cards.js keywordTriggers, Game#crew)",
+ "devoid": [
+  { "card": "Sowing Mycospawn", "zone": "hand", "colors": [] },
+  { "card": "Eldrazi Displacer", "zone": "battlefield", "colors": [] },
+  { "card": "Forerunner of Slaughter", "zone": "battlefield", "colors": [] },
+  { "card": "Kozilek's Return", "zone": "graveyard", "colors": [] }
+ ],
+ "changeling": [
+  { "card": "Realmwalker", "types": ["elf", "goblin", "sliver", "dragon"] },
+  { "card": "Changeling Outcast", "types": ["human", "zombie", "rogue"] },
+  { "card": "Taurean Mauler", "types": ["minotaur", "wizard", "eldrazi"] },
+  { "card": "Mirror Entity", "types": ["cleric", "merfolk", "spirit"] }
+ ],
+ "crew": [
+  { "card": "Smuggler's Copter", "n": 1, "crewers": ["Llanowar Elves"], "short": [] },
+  { "card": "Hedge Shredder", "n": 1, "crewers": ["Llanowar Elves"], "short": [] },
+  { "card": "Esika's Chariot", "n": 4, "crewers": ["Hill Giant", "Llanowar Elves"], "short": ["Hill Giant"] },
+  { "card": "Parhelion II", "n": 4, "crewers": ["Craw Wurm"], "short": ["Llanowar Elves"] }
+ ],
+ "echo": [
+  { "card": "Karmic Guide", "cost": "{3}{W}{W}" },
+  { "card": "Mogg War Marshal", "cost": "{1}{R}" },
+  { "card": "Bone Shredder", "cost": "{2}{B}" }
+ ],
+ "cumulative upkeep": [
+  { "card": "Mystic Remora", "cost": "{1}" },
+  { "card": "Arctic Wolves", "cost": "{2}" },
+  { "card": "Glacial Chasm", "life": 2 },
+  { "card": "Gallowbraid", "life": 1 }
+ ],
+ "unread": [
+  { "card": "Deepcavern Imp", "keyword": "echo" },
+  { "card": "Phyrexian Soulgorger", "keyword": "cumulative upkeep" }
+ ]
+}

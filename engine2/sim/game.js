@@ -44,6 +44,7 @@ const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
+const TFACE = require('./read/trigger_face');   // P47: transforms / turned-face-up triggers, read once (rec.a.trigger.rdFace)
 const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
 const TLF = require('./read/trigger_landfall');
 const TBT = require('./read/trigger_becomes_target');
@@ -233,6 +234,8 @@ class Game {
     }
     // "As long as this card is in your graveyard and …" (Anger): a static that works from the graveyard.
     for (const o of this.you.graveyard) if (o.def.statics.some(isGyStatic)) c.statics.push(o);
+    // An emblem with a triggered ability (114.1, 114.4; P24): a trigger source in the command zone (its record says emblem)
+    for (const em of this.emblems || []) if (em.obj && em.obj.def.triggers.length) c.trig.push(em.obj);
     // An emblem with a static ability (114.1, 114.4): a source in the command zone for the rest of the game.
     for (const em of this.emblems || []) if (em.obj) c.statics.push(em.obj);
     return c;
@@ -486,7 +489,7 @@ class Game {
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     // P49: a predefined-token keyword (treasure, food, …) runs nothing itself (its sentences are other parts'): its unread
     // sentence only keeps the card out of verified (the lock's words:keyword:<name>), it is not a gap in play.
-    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k) && !RKW.KEEP_PLAY_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
@@ -752,6 +755,12 @@ class Game {
    * nothing removes them.
    */
   addEmblem(em, statics) {
+    // a triggered ability (P24: "You get an emblem with 'Whenever you cast a spell, this emblem deals 5 damage to any target'")
+    if (em.trigger) {
+      const name = 'Emblem (' + (em.from || '') + ')', rec = Object.assign({ emblem: true, idx: 'emblem:' + ((this.emblems || []).length) }, em.trigger);
+      em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
+        def: { name, frontName: name, text: em.text, statics: [], triggers: [rec], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
+    }
     if (statics && statics.length) {
       const name = 'Emblem (' + (em.from || '') + ')';
       const rec = { a: { kind: 'static', effects: statics, text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
@@ -1214,9 +1223,9 @@ class Game {
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
     if (this.table && !this.table.dayNight && d.rdReps && d.rdReps.day) this.table.setDayNight('day');
-    if (this.table && (d.keywords.has('daybound') || d.keywords.has('nightbound'))) {
+    if (this.table && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound'))) {
       if (!this.table.dayNight) this.table.setDayNight('day');
-      else if (this.table.dayNight === 'night' && d.keywords.has('daybound') && d.backDef && !obj.frontDef) this.transform(obj);
+      else if (this.table.dayNight === 'night' && RKW.kw(d, 'daybound') && d.backDef && !obj.frontDef) this.transform(obj);
     }
     if ((d.keywords.has('start your engines!') || /(^|\n)start your engines!/i.test(d.text || '')) && !this.speed) { this.speed = 1; this.note('    start your engines! (speed 1)'); }
     // Devour N ("Devour Food 3"): as it enters, sacrifice any number of them; N +1/+1 counters for each.
@@ -2497,6 +2506,16 @@ class Game {
           if (!onBf && !(src.zone === 'command' && isEminence(rec))) continue;
           if (!TMAIN.fits(this, rdMn, evt, src, event)) continue;
         }
+        // P47: a "transforms" / "is turned face up" trigger decides from its reading only (read/trigger_face.js): this object, the
+        // creature it is attached to, or any permanent that fits; whose; which face it transforms into; "enters or …" hears both.
+        const rdFc0 = TFACE.EVENTS.has(tr.event) && !rec.keyword ? TFACE.read(rec, src.def) : null, rdFc = rdFc0 && !rdFc0.alias ? rdFc0 : null;
+        if (rdFc) {
+          if (rdFc.unread) { if (TFACE.EVENTS.has(event)) this.skip(src.def.frontName || src.def.name, 'transform / face-up trigger not read: ' + rdFc.unread); continue; }
+          if (!rdFc.hear.includes(event)) continue;
+          if (!onBf) continue;
+          if (!TFACE.fits(this, rdFc, evt, src, F)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
         // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only
         // (read/trigger_leave.js): what left, whose it was as it left (603.10a), from where to where, who sacrificed it, the batch.
         const event0 = event;
@@ -2556,7 +2575,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdFc;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; }
@@ -2743,12 +2762,14 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdMain && !rec.a.trigger.rdMain.unread) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
+    // P47: "…is turned face up, if it's a creature" (read/trigger_face.js ifCreature): checked again as it resolves (603.4)
+    if (rec.a.trigger.rdFace && rec.a.trigger.rdFace.ifCreature && !rec.keyword && !(evt && evt.obj && evt.obj.zone === 'battlefield' && (evt.obj.home || this).isCreature(evt.obj))) return null;
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
       const r = F.condition(this, tc, ctx);
       if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
@@ -2785,7 +2806,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -6427,13 +6448,26 @@ class Game {
   crew(vehicle, crewers) {
     const need = this.crewOf(vehicle);
     if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
-    if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
-    if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
+    // P51: crew may be activated again while crewed (a "becomes crewed" trigger each time), except "Activate only once each
+    // turn" (read/keyword.js rdKw.crew.once); the crewers are untapped creatures you control, summoning sick or not (702.122a)
+    const rk = RKW.kw(vehicle.def, 'crew');
+    if (!need || vehicle.zone !== 'battlefield' || (rk && rk.once && vehicle.crewActKey === this.turnKey)) return false;
+    if (!crewers.length || crewers.some(o => o.tapped || !this.isCreature(o) || (o.home || this) !== this) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
     for (const o of crewers) o.tapped = true;
     this.tappedNow(crewers);
-    vehicle.crewedKey = this.turnKey;
-    this.dirty();
+    vehicle.crewActKey = this.turnKey;
     this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
+    // an activated ability: on the stack; as it resolves the Vehicle becomes an artifact creature until end of turn and
+    // "becomes crewed" (read/keyword.js crewedTriggers)
+    const moves = vehicle.moves || 0;
+    const done = () => {
+      if (vehicle.zone !== 'battlefield' || (vehicle.moves || 0) !== moves) return;
+      vehicle.crewedKey = this.turnKey; vehicle.crewedBy = crewers.slice();
+      this.dirty();
+      this.emit('becomes_crewed', { obj: vehicle, crewers: crewers.slice(), controller: 'you' });
+    };
+    if (this.table) { this.table.push({ kind: 'ability', g: this, src: vehicle, label: vehicle.def.name + ' (crew)', effs: [], ctx: {}, resolve: done }); this.flush(); }
+    else { done(); this.flush(); }
     return true;
   }
   /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
@@ -6465,6 +6499,12 @@ class Game {
     const shaped = LAY.lift(this, obj);                           // its real face turns; the effects on it go on applying (712.8)
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if (obj.isToken && obj.def.subLc.includes('incubator') && !this.isCreature(obj)) {
+      // P47: an Incubator token is double-faced (111.10j); "transform target Incubator token" turns it to its back face, a 0/0
+      // Phyrexian artifact creature with its counters (the token's own ability does the same: effects.js incubate_flip)
+      if (shaped) LAY.sync(this);
+      return effects.OPS.incubate_flip(this, {}, { src: obj });
+    }
     else { if (shaped) LAY.sync(this); return false; }
     obj.tfCount = (obj.tfCount || 0) + 1;
     obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
@@ -7069,7 +7109,7 @@ const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 
 const namedModes = d => require('./read/choose').namedModes(d);
 const RCH = require('./read/choose');   // P48: read/choose.js reads the words
 const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
-const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
+const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */
 function exertTrigger(q) {
@@ -7325,6 +7365,7 @@ const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for 
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
 function atkCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TATK.EVENTS.has(tr.event) && !rec.keyword && tr.rdAtk && tr.rdAtk.v && tr.rdAtk.v.condRead); }   // P28
+function faceCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TFACE.EVENTS.has(tr.event) && !rec.keyword && tr.rdFace && tr.rdFace.ifCreature && /^if it'?s a creature$/i.test(String((tr.condition && tr.condition.text) || '').trim())); }   // P47
 function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
 const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice', 'to_command']);
 function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed && !rd.later; }
@@ -7364,7 +7405,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
@@ -7420,20 +7461,15 @@ function faceDownForestDef() {
 // Morph / megamorph / disguise: { kind, cost } of turning it face up, from the keyword or the card's own costs.
 function morphOf(def) {
   if (!def || def._morph !== undefined) return def ? def._morph : null;
-  let out = null;
-  for (const k of ['megamorph', 'morph', 'disguise']) {
-    let p = def.keywords && def.keywords.get(k);
-    if (!(p && /\{/.test(p))) for (const a of (def.alternative || []).concat(def.additional || [])) { const m = new RegExp('^' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(String(a.text || '').trim()); if (m) { p = m[1]; break; } }
-    if (!(p && /\{/.test(p)) && def.keywords && def.keywords.has(k)) { const m = new RegExp('(?:^|\\n)' + k + ' ((?:\\{[^}]+\\})+)', 'i').exec(def.text || ''); p = m ? m[1] : null; }
-    if (p && /\{/.test(p)) { out = { kind: k, cost: parseCost(p) }; break; }
-  }
-  return (def._morph = out);
+  // P47: the cost is read/keyword.js's (rdKw.morph / megamorph / disguise); an unread cost is never offered
+  const r = RKW.faceUpKw(def);
+  return (def._morph = r ? { kind: r.kind, cost: parseCost(r.cost) } : null);
 }
 // "As this creature is turned face up, …" (Hooded Hydra's five counters).
 function faceUpReplacement(rec) { return RR.read(rec, null).form === 'face_up'; }
 
 const OBJECT_EVENTS = new Set(['etb', 'dies', 'ltb', 'attack', 'block', 'becomes_blocked', 'unblocked', 'deal_combat_damage',
-  'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed', 'becomes_renowned']);
+  'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed', 'becomes_renowned', 'becomes_crewed']);
 
 function summarise(names) {
   const m = new Map();

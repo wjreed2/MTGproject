@@ -129,6 +129,10 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && CHOOSE_GY_CAST.test(at)) { rd.form = 'gy_choose_cast'; rd.permOnly = /\bnonland permanent card\b/.test(at); return; }
   if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/.test(w)) { rd.form = 'extra_land'; const m = /play (an?|one|two|three|\d+) additional/.exec(w); rd.n = num(m[1]) || 1; return; }
   // ── manifest / cloak ──
+  // P47: the data's spelled-out manifest / cloak reminder (Soul Summons, Whisperwood Elemental): "put the top card of your
+  // library onto the battlefield face down as a 2/2 creature [with ward {2}]. Turn it face up any time for its mana cost …"
+  { const sp = /^put the top (card|two cards) of your library onto the battlefield face down as a 2\/2 creature( with ward \{2\})?(?:\.|$)/.exec(w);
+    if (sp && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = !!sp[2]; rd.dread = false; rd.fromHand = false; rd.two = sp[1] === 'two cards'; return; } }
   { const mt = /\b(manifest dread|manifests?|cloaks?)\b/.exec(lc(e.keyword) + ' ' + w);
     if (mt && (!to || to === 'battlefield')) { rd.form = 'manifest'; rd.cloak = /^cloak/.test(mt[1]); rd.dread = /dread/.test(mt[1]); rd.fromHand = from === 'hand'; rd.two = /\btop two\b/.test(w); return; } }
   // ── puts ──
