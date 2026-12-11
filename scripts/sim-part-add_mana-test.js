@@ -41,7 +41,7 @@ function stubD(answers, asked) {
 function pod(r) {
   const asked = [];
   const mine = [].concat(r.card ? [r.card] : [], r.me || [], r.hand || [], r.deck || [], r.graveyard || []), theirs = [].concat(r.opp || [], r.oppHand || []);
-  const seats = [mine, theirs].map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: i ? 'op' : 'me',
+  const seats = [mine, theirs].concat(r.seats === 3 ? [[]] : []).map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: i ? 'op' : 'me',
     pilot: i === 0 && r.human ? makeHumanPilot(stubD(r.answers || {}, asked)) : Object.assign(sim.makePilot({ interaction: 'fire' }), i === 0 && r.pilot ? r.pilot : {}) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   for (const x of t.games) { x.turn = 2; x.turnSeq = 2; x.turnKey = 'y2'; x.phase = 'main1'; }
@@ -342,6 +342,70 @@ SCRIPTS.merryEquipped = (r, label) => {
   eq.attachedTo = S.card; g.dirty();
   check(`${label}: Merry equipped with Bonesplitter has first strike`, g.hasKw(S.card, 'first strike'));
 };
+// ── P9c: conditions, riders, and a permanent's other mana abilities (Game#sources rm.branches / rm.riders / alts) ───────
+const handOf = (S, n) => S.hand.find(o => o.def.name === n);
+const lifeOf = t => t.games.map(x => x.you.life);
+// "If you played a land this turn, add {B} instead" (River of Tears): the condition is asked each time the mana is offered.
+SCRIPTS.riverOfTears = (r, label) => {
+  const S = scene({ card: 'River of Tears', hand: ['Forest', 'Sign in Blood'] });
+  let s = srcOf(S.g, S.card);
+  check(`${label}: no land played this turn: {U}`, !!s && sortU(s.units) === 'U', s && s.units);
+  S.g.playLand(handOf(S, 'Forest')); settle(S.t);
+  s = srcOf(S.g, S.card);
+  check(`${label}: after a land is played: {B} instead`, !!s && sortU(s.units) === 'B', s && s.units);
+};
+// Riders: what else the mana ability does as it resolves (605.3), on the AI seat paying a spell with it.
+SCRIPTS.rider = (r, label) => {
+  const S = scene(Object.assign({}, r.scene, { seats: r.seats }));
+  const life0 = lifeOf(S.t), hand0 = S.g.you.hand.length;
+  const sp = handOf(S, r.spell);
+  check(`${label}: ${r.spell} is cast with ${r.card} paying`, castNow(S, sp) && (S.card.tapped || S.card.zone !== 'battlefield'), { zone: sp.zone, tapped: S.card.tapped });
+  const d = lifeOf(S.t).map((v, i) => v - life0[i]);
+  if (r.lifeDelta) check(`${label}: life changes ${JSON.stringify(r.lifeDelta)} (seats me, op${r.seats === 3 ? ', op2' : ''})`, JSON.stringify(d) === JSON.stringify(r.lifeDelta), d);
+  if (r.counter) check(`${label}: ${r.counter[1]} ${r.counter[0]} counter(s) on it`, ((S.card.counters || {})[r.counter[0]] || 0) === r.counter[1], S.card.counters);
+  if (r.drew != null) check(`${label}: draws ${r.drew}`, S.g.you.hand.length - (hand0 - 1) === r.drew, S.g.you.hand.length - (hand0 - 1));
+  if (r.zone) check(`${label}: it is then in the ${r.zone}`, S.card.zone === r.zone, S.card.zone);
+};
+// A permanent's other {T} mana ability (Game#sources alts): used when the first does not pay, with its own cost.
+SCRIPTS.alt = (r, label) => {
+  const S = scene(r.scene);
+  const life0 = S.g.you.life;
+  if (r.notDefault) { const s = srcOf(S.g, S.card); check(`${label}: offered first: ${r.notDefault}`, !!s && sortU(s.units) === r.notDefault && !!(s.alts && s.alts.length), s && { units: s.units, alts: (s.alts || []).map(a => a.units) }); }
+  const sp = handOf(S, r.spell);
+  check(`${label}: ${r.spell} is castable`, can(S.g, sp));
+  check(`${label}: ${r.spell} is cast`, castNow(S, sp) && sp.zone !== 'hand', sp.zone);
+  if (r.life != null) check(`${label}: ${r.life} life paid`, life0 - S.g.you.life === r.life, life0 - S.g.you.life);
+  if (r.counter) check(`${label}: ${r.counter[1]} ${r.counter[0]} counter(s) left`, ((S.card.counters || {})[r.counter[0]] || 0) === r.counter[1], S.card.counters);
+  if (r.cheap) {   // the plain ability still pays what it can, at no extra cost
+    S.card.tapped = false; S.g.dirty(); const life1 = S.g.you.life, c1 = Object.assign({}, S.card.counters);
+    const sp2 = handOf(S, r.cheap);
+    check(`${label}: ${r.cheap} is paid by the first ability: no life, no counter`, castNow(S, sp2) && S.g.you.life === life1 && JSON.stringify(S.card.counters || {}) === JSON.stringify(c1), { life: life1 - S.g.you.life, counters: S.card.counters });
+  }
+};
+// The person's seat names which mana ability by the colour it wants (legal.js tapForMana), or by its number.
+SCRIPTS.personAlt = (r, label) => {
+  const L = require('../engine2/live/legal');
+  const S = scene(Object.assign({ human: true }, r.scene));
+  const life0 = lifeOf(S.t);
+  const why = L.tapForMana(S.g, S.card, r.colour, r.ability);
+  check(`${label}: the person taps ${r.card} ${r.colour ? 'for ' + r.colour : 'with ability ' + r.ability}: ${r.pool} floats`, why === null && sortU(S.g.you.pool) === r.pool, { why, pool: S.g.you.pool });
+  const d = lifeOf(S.t).map((v, i) => v - life0[i]);
+  if (r.lifeDelta) check(`${label}: life changes ${JSON.stringify(r.lifeDelta)}`, JSON.stringify(d) === JSON.stringify(r.lifeDelta), d);
+  if (r.counter) check(`${label}: ${r.counter[1]} ${r.counter[0]} counter(s) left`, ((S.card.counters || {})[r.counter[0]] || 0) === r.counter[1], S.card.counters);
+};
+// The person pays with a source whose other ability is the one that pays (legal.js payPlan -> Game#pay).
+SCRIPTS.personPayAlt = (r, label) => {
+  const L = require('../engine2/live/legal');
+  const S = scene(Object.assign({ human: true }, r.scene));
+  const sp = handOf(S, r.spell), cost = sp.def.cost;
+  const life0 = S.g.you.life;
+  const plan = L.payPlan(S.g, cost, sp);
+  check(`${label}: a payment for ${r.spell} exists, through ${r.card}'s other ability`, !!plan && !!plan.alt, plan && { tap: plan.tap, alt: !!plan.alt });
+  if (plan) S.g.pay(plan);
+  if (r.life != null) check(`${label}: ${r.life} life paid`, life0 - S.g.you.life === r.life, life0 - S.g.you.life);
+  if (r.counter) check(`${label}: ${r.counter[1]} ${r.counter[0]} counter(s) left`, ((S.card.counters || {})[r.counter[0]] || 0) === r.counter[1], S.card.counters);
+};
+
 console.log('add_mana part table (' + table.rows.length + ' rows)');
 let cur = null;
 for (const r of table.rows) {

@@ -859,5 +859,206 @@ console.log('P33d D1c: Sceptre of Eternal Glory\'s mana condition decides on a t
   const L = require('./playtest-card-lock');
   for (const n of ['Sceptre of Eternal Glory', 'Baron Strucker, HYDRA Overlord', 'Brimstone Mage']) { const d = me.bf.concat(me.you.library, me.you.hand).find(o => o.def.name === n).def; check(n + ': no words:condition from the lock (D1b / D1c)', !L.partsOf(d).has('words:condition'), L.useGaps(d)); }
 }
+console.log('P33f (DET4 D1d): "<permanents> enter tapped" is a rule on OTHER permanents (a lock), never the card\'s own enters tapped');
+{ const L = require('./playtest-card-lock');
+  const ET = ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor', 'Sol Ring', 'Raging Goblin', 'Phyrexian Revoker', 'Command Tower', 'Exotic Orchard', 'Archelos, Lagoon Mystic', 'Uphill Battle', 'Orb of Dreams'];
+  const run = (lockCard, rows, self) => { const { g } = pod([ET, ET, ET]); const lk = P(g[0], lockCard);
+    check(lockCard + ' itself enters ' + (self ? 'tapped (its own "This artifact enters tapped")' : 'untapped (614.12: the rule is not on yet)'), !!lk.tapped === !!self);
+    for (const [seat, name, want] of rows) { const o = P(g[seat], name); check(`${lockCard} (seat 0): seat ${seat}'s ${name} enters ${want ? 'tapped' : 'untapped'}`, !!o.tapped === want, o.tapped); } };
+  run('Manglehorn', [[1, 'Sol Ring', true], [2, 'Sol Ring', true], [0, 'Sol Ring', false], [1, 'Raging Goblin', false]]);
+  run('Phyrexian Censor', [[1, 'Raging Goblin', true], [0, 'Raging Goblin', true], [2, 'Phyrexian Revoker', false], [1, 'Sol Ring', false]]);
+  run('Zhao, the Moon Slayer', [[1, 'Command Tower', true], [0, 'Exotic Orchard', true], [2, 'Island', false], [1, 'Raging Goblin', false]]);
+  run('Root Maze', [[1, 'Sol Ring', true], [0, 'Sol Ring', true], [2, 'Island', true], [1, 'Raging Goblin', false]]);
+  run('Orb of Dreams', [[1, 'Sol Ring', true], [0, 'Command Tower', true], [2, 'Raging Goblin', true]]);
+  run('False Floor', [[1, 'Raging Goblin', true], [0, 'Raging Goblin', true], [2, 'Sol Ring', false]], true);
+  { const { g } = pod([ET, ET, ET]); const ar = P(g[0], 'Archelos, Lagoon Mystic'), ub = P(g[1], 'Uphill Battle');
+    check('Archelos ("other permanents enter tapped" as long as it is tapped) does not enter tapped itself', !ar.tapped);
+    check('Uphill Battle ("Creatures played by your opponents") does not enter tapped itself', !ub.tapped);
+    for (const n of ['Archelos, Lagoon Mystic', 'Uphill Battle']) check(n + ': still a gap for the lock (unread, not verified)', [...L.partsOf(ar.def.name === n ? ar.def : ub.def)].some(x => /^words:/.test(x)), [...L.partsOf(ar.def.name === n ? ar.def : ub.def)]); }
+  { const { g } = pod([ET]); for (const n of ['Manglehorn', 'Phyrexian Censor', 'Zhao, the Moon Slayer', 'Root Maze', 'False Floor']) { const d = P(g[0], n, 'hand').def; check(n + ': D1d no longer flags its scope (words:filter)', !L.partsOf(d).has('words:filter'), L.useGaps(d)); } }
+}
+console.log('P33f (DET4 D1c-b): "this way" conditions read from what the step before recorded, of the kind named');
+{ const W = ['Come Back Wrong', 'Raven Eagle', 'Deathgorge Scavenger', 'Play with Fire', 'Marauding Raptor', 'Anger of the Gods', 'Pillar of Flame', 'Warren Weirding', 'Lightning Bolt', 'Darksteel Myr', 'Ranging Raptors', 'Goblin Guide', 'Elvish Mystic', 'Grizzly Bears', 'Raging Goblin'];
+  const skipsOf = h => [...(h.skips || new Map())].flatMap(([n, st]) => [...st].map(r => n + ': ' + r));
+  const cast = (h, name, target) => { const o = P(h, name, 'hand'); if (target !== undefined) { h.pilot.chooseAnyTarget = () => target; aim(h, target && target.obj); } for (let i = 0; i < 12; i++) h.you.pool.push('WUBRG'); const info = h.castable(o, 'hand'); check(name + ' castable', !!info); if (info) h.cast(o, info); h.you.pool.length = 0; settle(h.table); return o; };
+  // Come Back Wrong: a creature CARD put into a graveyard this way comes back under the caster's control (a token is not a card; an indestructible creature is not destroyed)
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const gb = P(a, 'Grizzly Bears'); cast(me, 'Come Back Wrong', { obj: gb });
+    check("Come Back Wrong on seat 1's Grizzly Bears: back on the battlefield under seat 0", me.bf.some(o => o.def.name === 'Grizzly Bears'), [gb.zone, me.bf.map(o => o.def.name)]);
+    check('Come Back Wrong: not in seat 1\'s graveyard or battlefield', !a.bf.some(o => o.def.name === 'Grizzly Bears') && !a.you.graveyard.some(o => o.def.name === 'Grizzly Bears'));
+    check('Come Back Wrong: no gap', !skipsOf(me).some(x => /this way/.test(x)), skipsOf(me)); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; me.table = t; const dm = P(a, 'Darksteel Myr'); cast(me, 'Come Back Wrong', { obj: dm });
+    check('Come Back Wrong on an indestructible Darksteel Myr: it stays with seat 1, nothing returns', a.bf.includes(dm) && !me.bf.some(o => o.def.name === 'Darksteel Myr')); }
+  // Play with Fire: "If a player is dealt damage this way, scry 1"
+  { const { t, g } = pod([W, W, W]); const [me, a, b] = g; const l0 = a.you.life, l2 = b.you.life; let scried = 0; const s0 = me.scry; me.scry = function () { scried++; return s0.apply(this, arguments); };
+    cast(me, 'Play with Fire', { opp: me.opps.find(p => p.game === a) });
+    check('Play with Fire at seat 1: seat 1 loses 2, seat 2 does not', a.you.life === l0 - 2 && b.you.life === l2, [a.you.life, b.you.life]);
+    const c = condOf(me.you.graveyard.find(o => o.def.name === 'Play with Fire'), /player is dealt damage/);
+    side('Play with Fire, a player was dealt damage', me, c, { src: null, dealtTo: [a], prevDid: true }, true);
+    side('Play with Fire, only a creature was dealt damage', me, c, { src: null, dealtTo: [P(a, 'Grizzly Bears')], prevDid: true }, false); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; const gb = P(a, 'Grizzly Bears'); const ctx = {}; const r = require('../engine2/sim/effects');
+    const pf = P(me, 'Play with Fire', 'hand'); const effs = pf.def.abilities.find(x => x.effects).effects; me.pilot.chooseAnyTarget = () => ({ obj: gb }); aim(me, gb);
+    let sc = 0; const s0 = me.pilot.chooseScry; me.pilot.chooseScry = function () { sc++; return s0 ? s0.apply(this, arguments) : []; };
+    const ctxP = { src: pf, last: [] }; r.run(me, effs, ctxP);
+    check('Play with Fire at a creature: no player dealt damage, no scry', !(ctxP.dealtTo || []).some(x => !x.def) && sc === 0, [sc, (ctxP.dealtTo || []).map(x => x.def ? x.def.name : 'player')]);
+    me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] }); const ctxQ = { src: pf, last: [] }; r.run(me, effs, ctxQ);
+    check('Play with Fire at a player: the record names that player (dealtTo)', (ctxQ.dealtTo || []).some(x => !x.def), (ctxQ.dealtTo || []).length); }
+  // Marauding Raptor: a Dinosaur dealt damage this way -> +2/+0
+  { const { t, g } = pod([W, W, W]); const [me] = g; const mr = P(me, 'Marauding Raptor'); const p0 = me.chars(mr).power;
+    P(me, 'Elvish Mystic'); settle(t); check('Marauding Raptor, a non-Dinosaur enters: power unchanged', me.chars(mr).power === p0, me.chars(mr).power);
+    P(me, 'Ranging Raptors'); settle(t); check('Marauding Raptor, a Dinosaur enters (dealt 2): +2/+0', me.chars(mr).power === p0 + 2, me.chars(mr).power); }
+  // Raven Eagle / Deathgorge Scavenger: the card exiled this way, of the kind named
+  { const { g } = pod([W, W, W]); const [me, a] = g; const de = P(me, 'Deathgorge Scavenger', 'hand');
+    const cc = condOf(de, /^If a creature card/), cn = condOf(de, /noncreature card/), gb = P(a, 'Grizzly Bears', 'graveyard'), lb = P(a, 'Lightning Bolt', 'graveyard');
+    side('Deathgorge Scavenger, exiled Grizzly Bears: creature card', me, cc, { src: de, exiled: [gb], prevDid: true }, true);
+    side('Deathgorge Scavenger, exiled Lightning Bolt: creature card', me, cc, { src: de, exiled: [lb], prevDid: true }, false);
+    side('Deathgorge Scavenger, exiled Lightning Bolt: noncreature card', me, cn, { src: de, exiled: [lb], prevDid: true }, true);
+    side('Deathgorge Scavenger, nothing exiled (up to one, none chosen)', me, cc, { src: de, prevDid: false }, false);
+    const re = P(me, 'Raven Eagle', 'hand'), rc = condOf(re, /creature card is exiled/);
+    side('Raven Eagle, a Bears TOKEN exiled is not a card', me, rc, { src: re, exiled: [Object.assign(Object.create(Object.getPrototypeOf(gb)), gb, { isToken: true })], prevDid: true }, false);
+    side('Raven Eagle, exiled Grizzly Bears', me, rc, { src: re, exiled: [gb], prevDid: true }, true); }
+  // Warren Weirding: "If a Goblin is sacrificed this way"
+  { const { g } = pod([W, W, W]); const [me, a] = g; const ww = P(me, 'Warren Weirding', 'hand'), c = condOf(ww, /Goblin is sacrificed/);
+    side('Warren Weirding, seat 1 sacrificed Raging Goblin', me, c, { src: ww, sacrificedAll: [P(a, 'Raging Goblin')], prevDid: true }, true);
+    side('Warren Weirding, seat 1 sacrificed Grizzly Bears', me, c, { src: ww, sacrificedAll: [P(a, 'Grizzly Bears')], prevDid: true }, false); }
+  // Anger of the Gods / Pillar of Flame: a creature dealt damage this way that would die is exiled instead (read by the damage)
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; const gb = P(a, 'Grizzly Bears'), gg = P(a, 'Goblin Guide');
+    cast(me, 'Anger of the Gods');
+    check('Anger of the Gods: seat 1\'s Grizzly Bears and Goblin Guide exiled, not in the graveyard', gb.zone === 'exile' && gg.zone === 'exile' && !a.you.graveyard.some(o => /Grizzly Bears|Goblin Guide/.test(o.def.name)), [gb.zone, gg.zone]);
+    check('Anger of the Gods: no gap', !skipsOf(me).length, skipsOf(me)); }
+  { const { t, g } = pod([W, W, W]); const [me, a] = g; const gb = P(a, 'Grizzly Bears');
+    cast(me, 'Pillar of Flame', { obj: gb });
+    check('Pillar of Flame on Grizzly Bears: exiled', gb.zone === 'exile', gb.zone); check('Pillar of Flame: no gap', !skipsOf(me).length, skipsOf(me)); }
+  { const L = require('./playtest-card-lock'); const { g } = pod([W]);
+    for (const n of ['Come Back Wrong', 'Raven Eagle', 'Deathgorge Scavenger', 'Play with Fire', 'Marauding Raptor', 'Anger of the Gods', 'Pillar of Flame', 'Warren Weirding']) { const d = P(g[0], n, 'hand').def; check(n + ': D1c-b no longer flags it (words:condition)', !L.partsOf(d).has('words:condition'), L.useGaps(d)); } }
+}
+// ---- P33g: the conditions left by P7 / P33e, by the cards they free
+console.log('P33g greatest power (Thickest in the Thicket, Triumph of Cruelty), four seats');
+{ const { g, put } = pod([['Thickest in the Thicket', 'Triumph of Cruelty', 'Grizzly Bears', 'Serra Angel'], ['Serra Angel'], ['Grizzly Bears'], ['Memnite']]);
+  const me = g[0], th = put(me, 'Thickest in the Thicket'), tr = put(me, 'Triumph of Cruelty'), c = condOf(th, /greatest power/), c2 = condOf(tr, /greatest power/);
+  side('Thickest, no creature anywhere but a 1/1 Elf? (none on the battlefield)', me, c, { src: th }, false);
+  put(me, 'Grizzly Bears'); put(g[1], 'Serra Angel'); put(g[2], 'Grizzly Bears');
+  side('Thickest, my Bears (2) against seat 1\'s Serra Angel (4)', me, c, { src: th }, false);
+  side('the same words for seat 1 (it controls the 4-power Angel)', g[1], c, { src: th }, true);
+  side('the same words for seat 2 (a 2-power Bears only)', g[2], c, { src: th }, false);
+  put(me, 'Serra Angel');
+  side('Thickest, my Serra Angel ties seat 1\'s for the greatest power', me, c, { src: th }, true);
+  side('Triumph of Cruelty, the same words: tied, true', me, c2, { src: tr }, true);
+  g[1].addMod(g[1].bf.find(o => o.def.name === 'Serra Angel'), { p: 1, t: 0, until: 'eot' });
+  side('Triumph of Cruelty, seat 1\'s Angel pumped to 5: false (switches off)', me, c2, { src: tr }, false); }
+console.log('P33g "if you control <an enchanted / equipped creature / a creature with a counter on it>" (Concord with the Kami, Celestial Regulator)');
+{ const { g, put } = pod([['Concord with the Kami', 'Celestial Regulator', 'Grizzly Bears', 'Pacifism', 'Bonesplitter'], ['Grizzly Bears', 'Pacifism'], ['Memnite']]);
+  const me = g[0], ck = put(me, 'Concord with the Kami'), cr = put(me, 'Celestial Regulator'), ce = condOf(ck, /enchanted creature/), cq = condOf(ck, /equipped creature/), cc = condOf(cr, /counter on it/);
+  const gb = put(me, 'Grizzly Bears'), ob = put(g[1], 'Grizzly Bears');
+  side('Concord, nothing enchanted', me, ce, { src: ck }, false); side('Concord, nothing equipped', me, cq, { src: ck }, false); side('Celestial Regulator, no counters', me, cc, { src: cr }, false);
+  const pa = put(g[1], 'Pacifism'); pa.attachedTo = ob; g[1].dirty && g[1].dirty();
+  side('Concord, seat 1 enchanted its own Bears: not mine, false', me, ce, { src: ck }, false);
+  side('the same words for seat 1: true', g[1], ce, { src: ck }, true);
+  const mp = put(me, 'Pacifism'); mp.attachedTo = gb; me.dirty && me.dirty();
+  side('Concord, my Bears enchanted (by my Pacifism)', me, ce, { src: ck }, true);
+  const bs = put(me, 'Bonesplitter'); bs.attachedTo = gb; me.dirty && me.dirty();
+  side('Concord, my Bears equipped with Bonesplitter', me, cq, { src: ck }, true);
+  bs.attachedTo = null; me.dirty && me.dirty(); side('Concord, Bonesplitter unattached: switches off', me, cq, { src: ck }, false);
+  g[1].addCounter(ob, '+1/+1', 1); side('Celestial Regulator, only seat 1\'s Bears has a counter', me, cc, { src: cr }, false);
+  me.addCounter(gb, '+1/+1', 1); side('Celestial Regulator, my Bears has a +1/+1 counter', me, cc, { src: cr }, true); }
+console.log('P33g "if a creature you control has <keyword>" (Concerted Effort); "If a Rat is attacking" (Charging Hooligan)');
+{ const { g, put } = pod([['Concerted Effort', 'Charging Hooligan', 'Serra Angel', 'Rat Colony', 'Grizzly Bears'], ['Rat Colony'], ['Memnite']]);
+  const me = g[0], ce = put(me, 'Concerted Effort'), cf = condOf(ce, /has flying/), cv = condOf(ce, /has vigilance/), ct = condOf(ce, /has trample/), cp = condOf(ce, /has protection/);
+  side('Concerted Effort, no flyer', me, cf, { src: ce }, false);
+  const sa = put(me, 'Serra Angel');
+  side('Concerted Effort, Serra Angel: flying', me, cf, { src: ce }, true); side('Concerted Effort, Serra Angel: vigilance', me, cv, { src: ce }, true); side('Concerted Effort, Serra Angel: trample', me, ct, { src: ce }, false);
+  side('the same words for seat 1 (no flyer)', g[1], cf, { src: ce }, false);
+  me.move(sa, 'graveyard'); side('Concerted Effort, the Angel died: switches off', me, cf, { src: ce }, false);
+  check('Concerted Effort\'s "has protection" (a family) stays unread', !RB.isRead(cp) || RB.read(cp).k === 'text');
+  const ch = put(me, 'Charging Hooligan'), cr = condOf(ch, /Rat is attacking/), rat = put(me, 'Rat Colony'), gb = put(me, 'Grizzly Bears');
+  side('Charging Hooligan, nothing attacking', me, cr, { src: ch }, false);
+  gb.attacking = true; ch.attacking = true; side('Charging Hooligan, Hooligan and Bears attacking', me, cr, { src: ch }, false);
+  rat.attacking = true; side('Charging Hooligan, my Rat Colony attacking', me, cr, { src: ch }, true);
+  rat.attacking = false; const or = put(g[1], 'Rat Colony'); or.attacking = true; side('Charging Hooligan, seat 1\'s Rat attacking (any Rat)', me, cr, { src: ch }, true); }
+console.log('P33g blocks this turn (Fyndhorn Druid, Guildsworn Prowler, Inferno Hellion), 603.4, reset with the turn');
+{ const { t, g, put } = pod([['Fyndhorn Druid', 'Guildsworn Prowler', 'Inferno Hellion'], ['Grizzly Bears', 'Memnite'], ['Memnite'], ['Memnite']]);
+  const me = g[0], fd = put(me, 'Fyndhorn Druid'), gp = put(me, 'Guildsworn Prowler'), ih = put(me, 'Inferno Hellion'), ob = put(g[1], 'Grizzly Bears');
+  const cfd = fd.def.abilities.find(a => a.trigger && a.trigger.condition).trigger.condition, cgp = gp.def.abilities.find(a => a.trigger && a.trigger.condition).trigger.condition, cih = ih.def.abilities.find(a => a.trigger && a.trigger.condition).trigger.condition;
+  side('Fyndhorn Druid, not blocked this turn', me, cfd, { src: fd, evt: { obj: fd } }, false);
+  side('Inferno Hellion, neither attacked nor blocked', me, cih, { src: ih }, false);
+  me.dispatchBlocks({ ag: me, pairs: [{ att: fd, b: ob }] });
+  side('Fyndhorn Druid, blocked by seat 1\'s Bears', me, cfd, { src: fd, evt: { obj: fd } }, true);
+  me.move(fd, 'graveyard'); side('603.4 Fyndhorn Druid, as its dies trigger resolves (in the graveyard): still true', me, cfd, { src: fd, evt: { obj: fd } }, true);
+  check('Fyndhorn\'s blocker (seat 1\'s Bears) was not blocked', ev(g[1], cfd, { src: ob, evt: { obj: ob } }) === false);
+  ih.attackedKey = me.turnKey; side('Inferno Hellion, attacked this turn', me, cih, { src: ih }, true);
+  t.round = 60; for (const x of t.games) { x.turnKey = 'y60'; }
+  side('a new turn: Fyndhorn\'s block is last turn\'s', me, cfd, { src: fd, evt: { obj: fd } }, false);
+  side('a new turn: Inferno Hellion did not attack or block', me, cih, { src: ih }, false);
+  g[1].dispatchBlocks({ ag: g[1], pairs: [{ att: ob, b: ih }] }); side('Inferno Hellion blocked seat 1\'s Bears', me, cih, { src: ih }, true);
+  side('Guildsworn Prowler dies, not blocking', me, cgp, { src: gp, evt: { obj: gp } }, true);
+  gp.blocking = me.turnKey; me.move(gp, 'graveyard');
+  side('Guildsworn Prowler died while blocking (as it last existed)', me, cgp, { src: gp, evt: { obj: gp } }, false); }
+console.log('P33g the spells you cast this turn (Dream Thief, Soul Reap, Codespell Cleric), four seats, reset with the turn');
+{ const { t, g, put } = pod([['Dream Thief', 'Soul Reap', 'Codespell Cleric', 'Opt', 'Lightning Bolt'], ['Opt'], ['Memnite'], ['Memnite']]);
+  const me = g[0];
+  const castIt = (h, name) => { const o = put(h, name, 'hand'); for (let i = 0; i < 8; i++) h.you.pool.push('WUBRG'); const info = h.castable(o, 'hand'); if (info) h.cast(o, info); h.you.pool.length = 0; settle(t); return o; };
+  const dt = put(me, 'Dream Thief', 'hand'), cdt = condOf(dt, /blue spell/);
+  const sr = put(me, 'Soul Reap', 'hand'), csr = condOf(sr, /black spell/), cc = put(me, 'Codespell Cleric', 'hand'), ccc = condsOf(cc)[0];
+  t.round = 70; for (const x of t.games) x.you.castLog = [];
+  castIt(g[1], 'Opt');
+  side('Dream Thief, seat 1 cast a blue spell (not me)', me, cdt, { src: dt }, false);
+  castIt(me, 'Codespell Cleric'); const cl = me.bf.find(o => o.def.name === 'Codespell Cleric');
+  side('Codespell Cleric, my first spell this turn', me, ccc, { src: cl, evt: { obj: cl } }, false);
+  castIt(me, 'Dream Thief'); const dth = me.bf.find(o => o.def.name === 'Dream Thief');
+  side('Dream Thief, only itself cast (blue): no OTHER blue spell', me, cdt, { src: dth, evt: { obj: dth } }, false);
+  castIt(me, 'Opt');
+  side('Dream Thief, I cast Opt too: true', me, cdt, { src: dth, evt: { obj: dth } }, true);
+  side('Soul Reap, no other black spell (Opt, Cleric, Thief)', me, csr, { src: sr }, false);
+  side('Dream Thief\'s second spell was itself: Codespell words about Dream Thief true', me, ccc, { src: dth, evt: { obj: dth } }, true);
+  const s2 = me.you.castLog.length; me.you.castLog = []; me.you.spellsThisTurn = 0;
+  side('a new turn (castLog reset): Dream Thief false', me, cdt, { src: dth, evt: { obj: dth } }, false);
+  check('castLog had three spells before the reset', s2 === 3, s2); }
+console.log('P33g new turn memory: cards put into exile this turn (Ennis, Debate Moderator), any player\'s, reset with the turn');
+{ const { t, g, put } = pod([['Ennis, Debate Moderator', 'Swords to Plowshares', 'Grizzly Bears'], ['Grizzly Bears'], ['Memnite'], ['Memnite']]);
+  const me = g[0], en = put(me, 'Ennis, Debate Moderator'), c = en.def.abilities.map(a => a.trigger && a.trigger.condition).find(x => x && /exile/.test(x.text));
+  t.round = 80;
+  side('Ennis, nothing exiled this turn', me, c, { src: en }, false);
+  g[2].move(put(g[2], 'Memnite'), 'exile'); side('Ennis, seat 2 exiled its own Memnite: true (any player\'s)', me, c, { src: en }, true);
+  check('the same answer for seat 3', ev(g[3], c, { src: en }) === true);
+  t.round = 81; side('Ennis, a new turn: false', me, c, { src: en }, false);
+  const ob = put(g[1], 'Grizzly Bears'); g[1].move(ob, 'exile'); side('Ennis, seat 1\'s Bears exiled', me, c, { src: en }, true);
+  g[1].move(ob, 'graveyard'); t.round = 82; side('Ennis, leaving exile does not count', me, c, { src: en }, false); }
+console.log('P33g "if this is the Nth time this ability has resolved this turn" (Inner-Flame Igniter activated, Belladonna Took triggered)');
+{ const { t, g, put } = pod([['Inner-Flame Igniter', 'Belladonna Took', 'Grizzly Bears'], ['Memnite'], ['Memnite']]);
+  const me = g[0], ig = put(me, 'Inner-Flame Igniter'), gb = put(me, 'Grizzly Bears'); t.round = 90; me.turnKey = 'y90';
+  const rec = ig.def.activated.find(r => /third time/i.test(r.a.text || ''));
+  const go = () => { for (let i = 0; i < 4; i++) me.you.pool.push('R'); const info = me.activatable(ig, rec); if (info) me.activate(ig, rec, info); settle(t); me.you.pool.length = 0; return !!info; };
+  check('Inner-Flame Igniter activates', go()); check('first resolution: no first strike', !me.hasKw(gb, 'first strike'));
+  go(); check('second resolution: no first strike', !me.hasKw(gb, 'first strike'));
+  go(); check('third resolution: creatures gain first strike', me.hasKw(gb, 'first strike'));
+  check('Inner-Flame Igniter: no gap recorded', ![...(me.skips || new Map()).values()].some(st => [...st].some(r => /third time/.test(r))));
+  const L = require('./playtest-card-lock');
+  for (const n of ['Inner-Flame Igniter', 'Belladonna Took']) { const d = n === 'Belladonna Took' ? put(me, n, 'hand').def : ig.def; check(n + ': the lock no longer gives words:condition', !L.useGaps(d).some(u => u.part === 'words:condition' && /time/.test(u.reason)), L.useGaps(d).map(u => u.reason)); }
+  const bt = put(me, 'Belladonna Took'), cs = condsOf(bt), c1 = cs.find(x => /first time/.test(x.text)), c2 = cs.find(x => /second time/.test(x.text)), c3 = cs.find(x => /third time/.test(x.text));
+  for (const [n, want] of [[1, [true, false, false]], [2, [false, true, false]], [3, [false, false, true]]]) check('Belladonna Took, resolution ' + n + ': first / second / third', [c1, c2, c3].map(c => ev(me, c, { src: bt, resolveCount: n })).join() === want.join()); }
+console.log('P33g kinship: "If it shares a creature type with this creature" (Ink Dissolver, Leaf-Crowned Elder) on the card looked at');
+{ const { g, put } = pod([['Ink Dissolver', 'Leaf-Crowned Elder', 'Merrow Wavebreakers', 'Faerie Harbinger', 'Lys Alana Huntmaster', 'Lightning Bolt'], ['Memnite']]);
+  const me = g[0], id = put(me, 'Ink Dissolver'), le = put(me, 'Leaf-Crowned Elder'), ci = condOf(id, /shares a creature type/), cl = condOf(le, /shares a creature type/);
+  const top = n => put(me, n, 'library');
+  side('Ink Dissolver (Merfolk Wizard) looks at Merrow Wavebreakers (Merfolk)', me, ci, { src: id, last: [top('Merrow Wavebreakers')] }, true);
+  side('Ink Dissolver looks at Faerie Harbinger (Faerie Wizard)', me, ci, { src: id, last: [top('Faerie Harbinger')] }, true);
+  side('Ink Dissolver looks at Lightning Bolt (no creature type)', me, ci, { src: id, last: [top('Lightning Bolt')] }, false);
+  side('Leaf-Crowned Elder (Treefolk Shaman) looks at Lys Alana Huntmaster (Elf Warrior)', me, cl, { src: le, last: [top('Lys Alana Huntmaster')] }, false);
+  side('Leaf-Crowned Elder looks at Merrow Wavebreakers (Merfolk Wizard)', me, cl, { src: le, last: [top('Merrow Wavebreakers')] }, false); }
+console.log('P33g "If this ability has been activated four or more times this turn" (Dragon Whelp), reset with the turn');
+{ const { t, g, put } = pod([['Dragon Whelp'], ['Memnite']]);
+  const me = g[0], dw = put(me, 'Dragon Whelp'), rec = dw.def.activated.find(r => /four or more times/i.test(r.a.text || '')), c = condOf(dw, /four or more times/);
+  const cx = { src: dw, activated: true, abilityText: rec.a.text };
+  const go = () => { me.you.pool.push('R'); const info = me.activatable(dw, rec); if (info) me.activate(dw, rec, info); settle(t); me.you.pool.length = 0; return !!info; };
+  side('Dragon Whelp, not activated', me, c, cx, false);
+  go(); go(); go(); side('Dragon Whelp, activated three times', me, c, cx, false);
+  go(); side('Dragon Whelp, activated four times', me, c, cx, true);
+  me.turnKey = 'y95'; side('Dragon Whelp, a new turn', me, c, cx, false); }
+console.log('P33g the same words in four places: spell, trigger, "activate only if", cost reduction (Concord with the Kami\'s words)');
+{ const { g, put } = pod([['Concord with the Kami', 'Grizzly Bears', 'Pacifism', 'Lightning Bolt'], ['Memnite']]);
+  const me = g[0], ck = put(me, 'Concord with the Kami'), w = condOf(ck, /enchanted creature/).text, gb = put(me, 'Grizzly Bears'), lb = put(me, 'Lightning Bolt', 'hand');
+  const four = () => [ev(me, { text: w }, { src: lb }), ev(me, { text: w }, { src: ck, evt: {} }), ev(me, { text: 'Activate only ' + w.replace(/^If/i, 'if') }, { src: ck, activated: true }), ev(me, { text: w }, { src: lb, beforeCast: true })];
+  check('nothing enchanted: false in all four places', four().every(v => v === false), four());
+  const pa = put(me, 'Pacifism'); pa.attachedTo = gb; me.dirty && me.dirty();
+  check('my Bears enchanted: true in all four places', four().every(v => v === true), four()); }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

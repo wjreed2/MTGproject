@@ -102,6 +102,7 @@ function readAdd(ac, t, def) {
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
   if (/^gift\b/i.test(t)) return { kind: 'gift' };                                              // promised or not as it is cast
   if (/^spree\b/i.test(t)) return { kind: 'spree' };                                            // each mode's own cost (P43)
+  if (/^tiered\b/i.test(t)) return { kind: 'tiered' };                                          // the chosen mode's own cost (P43b, 702.183)
   if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
   if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
   if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };

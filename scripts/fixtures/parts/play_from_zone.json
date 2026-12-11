@@ -4431,6 +4431,843 @@
      }
     }
    ]
+  },
+  {
+   "card": "Zask, Skittering Swarmlord",
+   "variation": "graveyard: standing, Insect spells (any number), lands too",
+   "text": "You may play lands and cast Insect spells from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Zask, Skittering Swarmlord"
+    },
+    {
+     "graveyard": [
+      "me:Nantuko Husk",
+      "me:Hill Giant",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": true,
+      "me:Hill Giant": false,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Nantuko Husk"
+    },
+    {
+     "where": {
+      "me:Nantuko Husk": "battlefield"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "graveyard": "me:Llanowar Elves"
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Zask, Skittering Swarmlord",
+   "variation": "the person: Insect spells from the graveyard offered; ends when Zask leaves",
+   "human": "me",
+   "text": "You may play lands and cast Insect spells from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Zask, Skittering Swarmlord"
+    },
+    {
+     "graveyard": [
+      "me:Nantuko Husk",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": true,
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "leave": "me:Zask, Skittering Swarmlord"
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Untouched by Death",
+   "variation": "graveyard: Zombie spells this turn, any number",
+   "text": "−3: You may cast Zombie spells from your graveyard this turn.",
+   "steps": [
+    {
+     "put": "me:Liliana, Untouched by Death"
+    },
+    {
+     "graveyard": [
+      "me:Walking Corpse",
+      "me:Diregraf Ghoul",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Walking Corpse": false
+     }
+    },
+    {
+     "activate": "me:Liliana, Untouched by Death",
+     "loyalty": 2
+    },
+    {
+     "options": {
+      "me:Walking Corpse": true,
+      "me:Diregraf Ghoul": true,
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "play": "me:Walking Corpse"
+    },
+    {
+     "play": "me:Diregraf Ghoul"
+    },
+    {
+     "where": {
+      "me:Walking Corpse": "battlefield",
+      "me:Diregraf Ghoul": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "graveyard": "me:Nantuko Husk"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Untouched by Death",
+   "variation": "the person: Zombie spells from the graveyard offered this turn",
+   "human": "me",
+   "text": "−3: You may cast Zombie spells from your graveyard this turn.",
+   "steps": [
+    {
+     "put": "me:Liliana, Untouched by Death"
+    },
+    {
+     "graveyard": [
+      "me:Nantuko Husk",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Liliana, Untouched by Death",
+     "loyalty": 2
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": true,
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vivien, Champion of the Wilds",
+   "variation": "exile: for as long as it remains exiled, only if it's a creature spell",
+   "text": "−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+   "steps": [
+    {
+     "put": "me:Vivien, Champion of the Wilds"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Divination"
+     ]
+    },
+    {
+     "activate": "me:Vivien, Champion of the Wilds",
+     "loyalty": 1,
+     "keep": "me:Hill Giant",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vivien, Champion of the Wilds",
+   "variation": "exile: a noncreature card exiled this way may not be cast",
+   "text": "−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+   "steps": [
+    {
+     "put": "me:Vivien, Champion of the Wilds"
+    },
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Vivien, Champion of the Wilds",
+     "loyalty": 1,
+     "keep": "me:Divination",
+     "pickCard": "Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Divination": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Dressed to Kill",
+   "variation": "exile: red spells from among them this turn",
+   "text": "−7: Exile the top five cards of your library. You may cast red spells from among them this turn.",
+   "steps": [
+    {
+     "put": "me:Chandra, Dressed to Kill",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Divination",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Dressed to Kill",
+     "loyalty": 2
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile",
+      "me:Divination": "exile",
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true,
+      "me:Hill Giant": true,
+      "me:Divination": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Dressed to Kill",
+   "variation": "the person: only the red cards offered",
+   "human": "me",
+   "text": "−7: Exile the top five cards of your library. You may cast red spells from among them this turn.",
+   "steps": [
+    {
+     "put": "me:Chandra, Dressed to Kill",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Divination",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Dressed to Kill",
+     "loyalty": 2
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": false,
+      "me:Opt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "graveyard: the dead card as an Adventure until the end of your next turn (sorcery timing)",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "where": {
+      "me:Mosswood Dreadknight // Dread Whispers": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "play": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "where": {
+      "me:Mosswood Dreadknight // Dread Whispers": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "graveyard: the permission ends after your next turn",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "the person: the Adventure offered from the graveyard, as a sorcery (not on an opponent's turn)",
+   "human": "me",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hildibrand Manderville // Gentleman's Rise",
+   "variation": "the person: the dead card as an Adventure (an instant: on an opponent's turn too)",
+   "text": "When Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "leave": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Hildibrand Manderville // Gentleman's Rise",
+   "variation": "graveyard: it left the graveyard, the permission is gone",
+   "text": "When Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "leave": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise",
+     "zone": "graveyard"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "graveyard: lands and spells this turn (a land with the land play)",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true,
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "graveyard: the permission ends with the turn",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": false,
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "the person: graveyard lands and spells offered this turn",
+   "human": "me",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Will",
+   "variation": "graveyard: lands and spells this turn (activated)",
+   "text": "{2}{B}, {T}, Exile this creature: Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "put": "me:Magus of the Will"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Magus of the Will"
+    },
+    {
+     "where": {
+      "me:Magus of the Will": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gaea's Will",
+   "variation": "graveyard: lands and spells this turn (cast without paying)",
+   "text": "Suspend 4—{G}. Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Gaea's Will",
+     "mode": "free"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "exile: until your next turn, only an instant or sorcery (on an opponent's turn too)",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Lightning Bolt"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "exile: a creature card exiled this way may not be cast",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "the person: the instant offered from exile",
+   "human": "me",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanoth",
+   "variation": "library top: free now, only an instant or sorcery",
+   "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Galvanoth"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Galvanoth"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Galvanoth",
+   "variation": "library top: a creature stays on top",
+   "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Galvanoth"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Galvanoth"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
   }
  ]
 }

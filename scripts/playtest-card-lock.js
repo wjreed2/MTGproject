@@ -129,30 +129,54 @@ function useGaps(def) {
   const F = require('../engine2/sim/filter');
   let g; try { g = useGame(); } catch (_) { return out; }
   const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
-  const nul0 = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (_) { return false; } };
+  // D15 (DET5, D4d audit: Hellhole Rats): a condition the engine's reader THROWS on is a gap in play too (the card pass and
+  // --catalog passed over it): words:condition 'throws: …'
+  const thrown = new Set();
+  const nul0 = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (e) { thrown.add((cond && cond.text) + ' (' + (e && e.message) + ')'); return false; } };
   // D1c (DET3, D4b: Sceptre of Eternal Glory): the same question on a table with permanents on it (popGame): a condition that
   // reads false on an empty board can be null in play, whatever branch.js isRead says (it matched the words, the engine cannot answer)
   const pnul = (cond, ctx) => { let p; try { p = popGame(); } catch (_) { return false; }
     const po = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
-    try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (_) { return false; } };
+    try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (e) { thrown.add((cond && cond.text) + ' (' + (e && e.message) + ')'); return false; } };
   const nul = (cond, ctx) => nul0(cond, ctx) || pnul(cond, ctx);
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
   // ctx.milled), never on a probe table; and a leveler's "LEVEL N+" / "LEVEL N-M" band is the level up keyword's (711), not a condition
   const STEP_KINDS = new Set(['discarded', 'milled']);
-  const stepOnly = c => { let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && STEP_KINDS.has(r.k); };
+  // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
+  // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
+  const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
+  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && STEP_KINDS.has(r.k); };
   const levelBand = c => /^\s*level \d+(?:\+|-\d+)\s*$/i.test(c.text || '');
   // a condition read only as a FLOW pattern (branch.js FLOW: "at the beginning of the next end step", "when you next cast …")
   // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)
   const flowOnly = (c, a) => { let r; try { r = RB.read(c); } catch (_) { return true; } if (!r || r.k !== 'text' || RB.words(c).some(Boolean)) return false;
     RB.flow(c, 0); return !(a.kind === 'mana' && RB.flow(c, 31)); };
+  // D1e (DET5, D4d audit: The Last Agni Kai, Command Bridge): an instant's / sorcery's effects sit in kind 'static' abilities and
+  // run through effects.js run like any other (DET4 note 5): walked too. An "unless" condition is asked when none of effects.js
+  // run's own unless paths takes it (an opponent's tax TAX_UNLESS / TAX_MAY, a counter's rd.unless, "unless you discard / pay /
+  // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
+  // F.condition, and null there is the same 'condition: unless …' skip.
+  const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
+  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
+  // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
+  const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];
+    return ks.some(k => new RegExp('\\b' + k.split(' ').pop() + ' cost\\b', 'i').test(t)); };
+  const unlessAsked = (e, c) => { if (!/^\s*unless\b/i.test(c.text)) return true;
+    if (e.op === 'counter_spell' || kwCost(c.text) || e.rdCond || (e.rd && e.rd.condRead)) return false;
+    const tx = (e.text || '') + ' ' + c.text; if (UNLESS_OWN.some(r => r.test(tx)) || UM.test(String(c.text).trim())) return false;
+    let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } return !f; };
+  // (a spell's cost_reduction / cost_increase is Game#costOf's, read by its own part: not run by effects.js run)
+  const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
   for (const a of def.abilities) {
-    if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana')) continue;
+    if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition;
-      if (e.op !== 'branch' && c && c.text && !stepOnly(c) && !levelBand(c) && !/^\s*unless\b/i.test(c.text) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
@@ -182,12 +206,14 @@ function useGaps(def) {
     for (const e of a.effects || []) {
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
       if (/\bspells?\b|\bpaired\b/i.test(String(((a.applies_to || (e.target && e.target.object)) || {}).text || ''))) continue;
+      if (e.rd && e.rd.ownQual) continue;   // P1b: the effect's own reader read its subject whole (Teferi, Mage of Zhalfir's cast permission: Game#flashOk)
       const f = a.applies_to || (e && e.target && e.target.object);
       if (!f || !f.text || String(f.text).toLowerCase() === String(def.name).toLowerCase() || String(f.text).toLowerCase() === String(def.name).toLowerCase().split(',')[0]) continue;
       let t = null; try { t = f.rdq || F.interpretText(f.text); } catch (_) { t = null; }
       if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); break; }
     }
   }
+  for (const t of thrown) out.push({ part: 'words:condition', reason: 'throws: ' + t });   // D15
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
@@ -208,8 +234,8 @@ function thisWayGaps(def, F) {
   const { tokenDef } = require('../engine2/sim/cards');
   const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
   const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
-  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed'];
-  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
+  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo'];
+  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
   const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
     const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
     let r; try { r = F.condition(p, c, Object.assign({ src, prevDid: true, last: objs[0], activated: a.kind === 'activated', trigger: a.kind === 'triggered' }, extra)); } catch (_) { r = null; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
@@ -218,7 +244,7 @@ function thisWayGaps(def, F) {
   const FLOW_ANY = c => { for (let i = 0; i < (RB.FLOW || []).length; i++) { let m = null; try { m = RB.flow(c, i); } catch (_) { m = null; } if (m) return true; } return false; };
   const walk = (effs, a) => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
     const c = e.condition;
-    if (c && c.text && /\bthis way\b/i.test(c.text) && !/^\s*unless\b/i.test(c.text) && RB.isRead(c) && !flowOnly(c) && !(e.rd && e.rd.condRead) && !e.rdCond && prev) {
+    if (c && c.text && /\bthis way\b/i.test(c.text) && !/^\s*unless\b/i.test(c.text) && RB.isRead(c) && !flowOnly(c) && !(e.rd && e.rd.condRead) && !e.rdCond && !e.rdBy && prev) {
       if (ask(c, a, bag()) == null) out.push({ part: 'words:condition', reason: 'this way condition no record answers: ' + c.text });
       else if (WAY_RECS[prev.op] && ask(c, a, bag(WAY_RECS[prev.op])) == null) out.push({ part: 'words:condition', reason: 'this way condition the step before (' + prev.op + ') does not record: ' + c.text });
     }
@@ -244,7 +270,7 @@ function scopeGaps(def, g, F) {
     const nm = String(def.name || '').toLowerCase(), ft = String(f.text || '').toLowerCase();
     if (ft && (ft === nm || ft === nm.split(',')[0] || ft === nm.split(' // ')[0] || /^(this|it)\b/.test(ft))) continue;
     if (!(f.types || []).length && !ft) continue;
-    if (/^(?:this \w+|it|~)\b/i.test(String(a.text || '').trim()) || new RegExp('^' + nm.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(a.text || '').trim())) continue;   // its own "enters tapped"
+    if (/^(?:this \w+|it|~)(?!\w)/i.test(String(a.text || '').trim()) || new RegExp('^' + nm.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(a.text || '').trim())) continue;   // its own "enters tapped"
     let locks = []; try { locks = RS.locksIn(a.text || '').filter(l => l.kind === 'enter_tapped'); } catch (_) { locks = []; }
     if (!locks.length) { out.push({ part: 'words:filter', reason: 'replacement scope read as its own enters tapped: ' + a.text }); break; }
     let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
@@ -289,7 +315,8 @@ function sourceGaps(def) {
       const sy = String(e.mana || '').split(/,| or /)[0].match(/\{[WUBRGCS]\}/g);   // "{U}{B}": two; "{B}{B}, {B}{G}, or {G}{G}": the first choice
       made += sy && sy.length ? sy.length * (e.n && e.n.kind === 'fixed' && /^\{[WUBRGCS]\}$/.test(String(e.mana).trim()) ? +e.n.value || 1 : 1) : e.n ? +e.n.value || 0 : RMANA.count(e, a.text); }
     { const W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, wm = /\badd (two|three|four|five|six|seven|eight|nine|ten) mana\b/i.exec(String(a.text || '')); if (wm) made = Math.max(made, W[wm[1].toLowerCase()]); }
-    if (fixed && made > 0 && made <= input) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
+    // (P9c) a filter making as much as it costs is offered as an alternative (Game#sources `filter`): only less is dropped
+    if (fixed && made > 0 && made < input) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
   }
   // (b): the no-{T} ability with no cost paid on use (Game#manaExtra: other / remove_counter, which keep it usable while tapped)
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';
@@ -319,6 +346,8 @@ function sourceGapsB(def, mana, parseCost) {
     if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
     if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;
+    // (P9c) what Game#sources now plays: a condition on the mana it reads (rm.branches) and a rider it runs (rm.riders)
+    if (rm && ((rm.riders || []).includes(e) || (rm.branches || []).some(b => b.e === e))) continue;
     out.push({ part: 'words:add_mana', reason: 'mana ability effect Game#sources passes over (' + e.op + '): ' + a.text }); break;
   }
   // (b) a static view of each option Game#sources builds: units, input, life; left out when the order can change in play
@@ -345,7 +374,10 @@ function sourceGapsB(def, mana, parseCost) {
   const beats = (b, o) => { const nb = b.units - b.input, no = o.units - o.input; return nb > no || (nb === no && (b.life < o.life || (b.life === o.life && b.input < o.input))); };
   const loses = o => { const all = free.includes(o) ? free : free.concat([o]); if (all.every(x => x.simple && x.life === x.pain)) return false;
     return free.some(b => b !== o && b.steady && (beats(b, o) || (!beats(o, b) && all.indexOf(b) < all.indexOf(o)))); };
-  for (const o of os) if (loses(o)) { out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources never picks (another {T} ability on the card nets as much): ' + o.a.text }); break; }
+  // (P9c) Game#sources now offers every mana ability of the permanent: the first by this order, the others as `alts` the
+  // payment planner tries when the first does not pay (Game#planAlts). An ability is never picked only if Game#sources has no alts.
+  const offersAlts = typeof require('../engine2/sim/game').Game.prototype.planAlts === 'function';
+  if (!offersAlts) for (const o of os) if (loses(o)) { out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources never picks (another {T} ability on the card nets as much): ' + o.a.text }); break; }
   return out;
 }
 // D1c (DET3, D4b audit: Sceptre of Eternal Glory): the same questions on a table WITH permanents (lands, creatures, an
@@ -372,6 +404,16 @@ function nullOn(fn) {
   }
   return false;
 }
+/** D15: the message of an exception fn(game) throws on the empty or the populated table (gaps it records are swallowed), else null. */
+function throwsOn(fn) {
+  for (const mk of [useGame, popGame]) {
+    let g; try { g = mk(); } catch (_) { continue; }
+    const gs = g.table ? g.table.games : [g], saved = gs.map(x => x.skip);
+    for (const x of gs) x.skip = function () {};
+    try { fn(g); } catch (e) { return String((e && e.message) || e).slice(0, 120); } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
+  }
+  return null;
+}
 // D9 (DET3, D4b audit: Nissa, Ascended Animist; Aura Mutation; The Master of Lake-town; Mana Cannons; Sea Gate Colossus):
 // every amount an effect asks filter.quantity at use (its n: variable / count, a cost reduction's count, an X/X token's
 // "where X is …") is asked here, as D1 asks conditions: null (or a gap recorded) on the stand-in tables is null in play, the
@@ -393,12 +435,23 @@ function qtyGaps(def) {
     return F.quantity(g, q, { src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
+  // D15 (DET5, D4d audit: Hellhole Rats "that card's mana value", ctx.discarded an array read as a card): an amount whose
+  // reader THROWS with the ctx records play gives (arrays for discarded / died / removedAll) is a gap the card pass and
+  // --catalog never saw: words:<op> 'throws: …', whatever read/amount.js says of it
+  // (only the records the steps before it in the same ability write, as effects.js does: a discard -> ctx.discarded, ...)
+  const thr = (q, a, e, before) => { const k = 't|' + JSON.stringify(q) + '|' + before.join(','); if (seen.has(k)) return; seen.add(k);
+    const recs = {}; for (const op of before) for (const f of (WAY_RECS[op] || [])) if (f !== 'sacrificed') recs[f] = [];
+    const m = throwsOn(g => { const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+      return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, recs), null); });
+    if (m) out.push({ part: 'words:' + e.op, reason: 'throws: ' + e.op + ' amount ' + (q.formula || (q.of && q.of.text) || q.kind) + ' (' + m + ')' }); };
   for (const a of def.abilities) {
     if (!a || a.kind === 'replacement') continue;
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
       const q = (e.rd && e.rd.n) || e.n;
       let rda = null; if (q && typeof q === 'object' && Q_KINDS.has(q.kind)) try { rda = RAM.read(q); } catch (_) { rda = null; }
+      if (q && typeof q === 'object' && Q_KINDS.has(q.kind) && !q.unread) thr(q, a, e, ops.slice());   // D15
+      ops.push(e.op);
       if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
         // a count's filter words that name no subtype (filter.matches records "filter: …" only once an object passes the rest)
         const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
@@ -409,6 +462,7 @@ function qtyGaps(def) {
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+    const ops = [];
     walk(a.effects);
   }
   return out;

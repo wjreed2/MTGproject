@@ -25,7 +25,9 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P46: the keyword actions (SPECIAL actionKw)
   'mill', 'scry', 'surveil',
   // P55: toxic N (702.164; NUMBERED)
-  'toxic'];
+  'toxic',
+  // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
+  'exalted', 'shroud', 'storm', 'exert'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']);
 
@@ -534,6 +536,67 @@ function actionKw(name) {
   };
 }
 SPECIAL.explore = (def) => require('./explore').keywordOf(def);   // P55: keyword:explore (read/explore.js)
+
+// ---------------------------------------------------------------------------------------------------------------------
+// P55e: exalted (702.83a), shroud (702.18a), storm (702.40a): a plain keyword line ("Exalted", "Trample; haste; shroud").
+// A sentence that only names it ("Other creatures you control have exalted", "Enchanted creature has shroud") is a grant
+// (notPrinted: read/grant_keyword.js's); any other line naming it ("{TK}{TK} — Exalted, exalted": a sticker's cost) is
+// unread. Game#chars / Game#kwInstances (exalted, shroud) and Game#cast (storm, through kw()) read only what this vouches for.
+const strictKw = name => (def, lines) => {
+  const r = evergreen(name)(def, lines);
+  if (r.unread || r.notPrinted || def.kwStub) return r;
+  const re = new RegExp('\\b' + name + '\\b', 'i');
+  const odd = lines.find(l => re.test(l) && !SENTENCE.test(l) && !(keywordItems(l) || []).every(x => x === name || !re.test(x)));
+  return odd ? { unread: odd } : r;
+};
+SPECIAL.exalted = strictKw('exalted'); SPECIAL.shroud = strictKw('shroud'); SPECIAL.storm = strictKw('storm');
+// P55e: exert (701.43). The card's lines that name it, each one of:
+//   attack  "[If this creature hasn't been exerted this turn, ]you may exert <this creature | it | its name> as <it | he |
+//           she> attacks. [When you do, <words>.]": rd.attack, rd.once (the "hasn't been exerted" form), rd.does (the words
+//           after "When you do", shown to the person), rd.rec (the card's attack trigger that is that "when you do")
+//   cost    "<costs>, Exert <this creature | this land | its name>: …": the activated ability's cost (read/activated.js
+//           costPart 'exert' pays it); rd.cost. A cost line with no ability record in the card data is unread.
+// "Whenever you exert a creature, …" (an exert event the engine does not have) and any other wording are unread.
+SPECIAL.exert = (def, lines) => {
+  const r = exertRead(def, lines);
+  // an unread wording: the card's triggers that name exert do nothing and record the gap (Game#_exertGate: r.recs)
+  if (r.unread) Object.defineProperty(r, 'recs', { value: (def.triggers || []).filter(t => /\bexert/i.test(String((t.a && t.a.text) || ''))), enumerable: false });
+  return r;
+};
+function exertRead(def, lines) {
+  if (def.kwStub || !lines.length) return { param: null, restriction: null, cost: null, n: 1 };
+  const nm = String(def.name || '').toLowerCase().split(' // ')[0], first = nm.split(/[ ,]/)[0];
+  const self = '(?:this creature|this land|this artifact|this permanent|it|' + [nm, first].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')';
+  const ATT = new RegExp('^(if this creature hasn\'?t been exerted this turn, )?you may exert ' + self + ' as (?:it|he|she|they) attacks?\\.(?:\\s+when you do, (.+?)\\.?)?$');
+  const COST = new RegExp('^(?:(?:\\{[^}]+\\})+,\\s*)*exert ' + self + '(?:,\\s*[^:]+)?:\\s');
+  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || []) : (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
+    out = { param: null, restriction: null, cost: null, n: 1, attack: false, once: false, does: null, rec: null };
+  for (const l of lines) {
+    const lc = l.toLowerCase().trim();
+    if (!/\bexert/.test(lc)) continue;
+    let m = ATT.exec(lc);
+    if (m) {
+      out.attack = true; out.once = !!m[1]; out.does = m[2] ? l.trim().replace(/^.*?when you do,\s*/i, '').replace(/\.\s*$/, '') : null;
+      // the card's own attack trigger that holds this line (its "when you do"): the data files it as an attack trigger
+      const tr = (def.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'attack' && String(r.a.text || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() === lc.replace(/\s+/g, ' '));
+      if (m[2] && tr.length !== 1) return { unread: l.trim() };
+      out.rec = tr[0] || null;
+      if (!m[2]) return { unread: l.trim() };   // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it
+      continue;
+    }
+    if (COST.test(lc)) {
+      const head = lc.split(':')[0];
+      if (!recs.some(r => String((r.a && r.a.text) || '').toLowerCase().split(':')[0].trim() === head.trim())) return { unread: l.trim() };   // the ability is missing from the card data
+      out.cost = 'exert'; continue;
+    }
+    return { unread: l.trim() };
+  }
+  return out.attack || out.cost ? out : { unread: lines.find(l => /\bexert/i.test(l)) || '(no printed line)' };
+}
+/** P55e: an unread exert wording's trigger (rdKw.exert.recs): it records a gap and does nothing. */
+function exertUnreadRec(def, rec) { if (!def || !def.keywords || !def.keywords.has('exert')) return false; if (!def.rdKw || !('exert' in def.rdKw)) parse(def); const r = def.rdKw && def.rdKw.exert; return !!(r && r.unread && (r.recs || []).some(t => t === rec || (t.idx != null && t.idx === rec.idx && t.a === rec.a))); }
+/** P55e: is trigger record `rec` of `def` the "when you do" of its "you may exert … as it attacks" (rdKw.exert.rec)? */
+function exertRec(def, rec) { const r = kw(def, 'exert'); return !!(r && r.attack && r.rec && rec && (r.rec === rec || (r.rec.idx != null && r.rec.idx === rec.idx && r.rec.a === rec.a))); }
 DONE.push('explore');
 SPECIAL.mill = actionKw('mill'); SPECIAL.scry = actionKw('scry'); SPECIAL.surveil = actionKw('surveil');
 SPECIAL['role token'] = (def, lines) => {
@@ -669,7 +732,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -888,6 +951,20 @@ SPECIAL.buyback = (def, lines) => {
 };
 /** The read cost of an alternative-cost keyword ({ mana, parts }) or null when the card does not have it or it is unread. */
 function altCost(def, name) { const r = kw(def, name); return r ? { mana: r.cost, parts: r.parts || [], cut: r.cut || null } : null; }
+// P1b: 702.183 tiered: each mode line "• <name> — {cost} — <words>" has a name; the data files those names as keywords
+// (Thunder Magic: thunder / thundara / thundaga). They are the modes' names (read/modal.js plays them), not keywords.
+function tierNames(def, text) {
+  const out = new Set();
+  for (const l of String(text || (def && (def.faceText || def.text)) || '').split(/\n/)) { const m = /^\s*•\s*([^—–{}]+?)\s*[—–]\s*(?:\{[^}]+\})+\s*[—–]/.exec(l); if (m) out.add(m[1].trim().toLowerCase()); }
+  return out;
+}
+function dropTierNames(def, text) {
+  if (!def || !def.keywords || typeof def.keywords.has !== 'function' || !def.keywords.has('tiered')) return def;
+  for (const n of tierNames(def, text)) def.keywords.delete(n);   // the param the data gives is the tier's cost
+  return def;
+}
+module.exports.tierNames = tierNames;
+module.exports.dropTierNames = dropTierNames;
 module.exports.cyclingOf = cyclingOf;
 module.exports.cyclingRecords = cyclingRecords;
 module.exports.isCyclingRecord = isCyclingRecord;
@@ -1058,8 +1135,9 @@ function walkLand(g, o, w) {
   return false;
 }
 /** Is an attacker with keyword set `kws` (def `def`) unblockable because the defending player `dg` controls a land it walks (702.14c)? */
-function walkBlocked(dg, def, kws) {
-  for (const k of kws) for (const w of walksOf(def, k)) if (dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
+function walkBlocked(dg, def, kws, ok) {
+  // P54j: `ok(name)` true = this landwalk is ignored ("can be blocked as though they didn't have islandwalk": Table lock walk_ok)
+  for (const k of kws) for (const w of walksOf(def, k)) if (!(ok && ok(k === 'landwalk' ? (w.name || k) : k)) && dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
   return null;
 }
 // Protection (702.16): the qualities table.js protHits judges. A quality it does not know is unread.

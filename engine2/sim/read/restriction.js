@@ -58,6 +58,14 @@ const LOCKS = [
   [/(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
   // P44: Orb of Dreams, "Permanents enter tapped." (every player's, not the Orb itself: it is not on the battlefield yet).
   [/(?:^|\n|\. )permanents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true })],
+  // P33f (DET4 D1d): "Artifacts your opponents control enter tapped" (Manglehorn), "Non-Phyrexian creatures enter tapped"
+  // (Phyrexian Censor), "Nonbasic lands enter tapped" (Zhao), "Artifacts and lands enter tapped" (Root Maze), "Creatures enter
+  // tapped" (False Floor): every player's (all) unless "your opponents control"; never the permanent itself (614.12). Game#move.
+  [/(?:^|\n|\. )(non-?([a-z]+) |snow )?((?:artifacts|creatures|lands|enchantments|planeswalkers)(?:(?:,|,? and) (?:artifacts|creatures|lands|enchantments|planeswalkers))*)( your opponents control)? enter (?:the battlefield )?tapped\.?(?:$|\n| )/i, m => {
+    const types = (m[3].toLowerCase().match(/artifact|creature|land|enchantment|planeswalker/g) || []), q = (m[2] || '').toLowerCase(), TY = ['artifact', 'creature', 'land', 'enchantment', 'planeswalker'];
+    const l = { kind: 'enter_tapped', types, all: !m[4] || undefined };
+    if (/^snow/i.test(m[1] || '')) l.snow = true; else if (q === 'basic') { if (!(types.length === 1 && types[0] === 'land')) return null; l.nonbasic = true; } else if (q) { if (TY.includes(q)) l.notType = q; else l.notSub = q; }
+    return l; }],
   [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
   [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
   // P54g: attack caps (506.4 / 508.1c): "No more than two creatures can attack you each combat" (Crawlspace: binds the opponents,
@@ -76,6 +84,12 @@ const LOCKS = [
   // (attackerSpec) when they would block an attacker the card's controller controls. Table#canBlock / cantBlockWhy. A line
   // with an "unless" (Heat Wave's nonblue line) does not match and stays unread.
   [/(?:^|\n|\. )([a-z0-9 ,']+?) can'?t (?:attack you (?:or planeswalkers you control )?or )?block creatures you control\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[1]); return spec ? { kind: 'no_block_yours', spec, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
+  // P54j: "Creatures with islandwalk can be blocked as though they didn't have islandwalk" (Undertow, Gosta Dirk, Lord Magnus's two
+  // lines, Great Wall, Quagmire, Crevasse, Deadfall, Ur-Drago) and "Creatures with landwalk abilities can be blocked as though they
+  // didn't have those abilities" (Staff of the Ages): every player's blocks ignore that landwalk (Table#walkOk, read/keyword.js
+  // walkBlocked). One lock per sentence (Lord Magnus has two).
+  [/(?:^|\n|\. )creatures with ((?:plains|island|swamp|mountain|forest|desert)walk) can be blocked as though they didn'?t have \1(?:\.|$)/i, (m, t) => ({ kind: 'walk_ok', walks: [...String(t).matchAll(/creatures with ((?:plains|island|swamp|mountain|forest|desert)walk) can be blocked as though they didn'?t have \1(?:\.|$)/gim)].map(x => x[1].toLowerCase()), all: true })],
+  [/(?:^|\n|\. )creatures with landwalk abilities can be blocked as though they didn'?t have those abilities/i, () => ({ kind: 'walk_ok', walks: ['*'], all: true })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -118,6 +132,8 @@ const LOCKS = [
   // Spyglass ("… unless they're mana abilities"), Phyrexian Revoker; Nevermore ("Spells with the chosen name can't be cast").
   [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
+  // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach
+  [/(?:^|\n|\. )players can'?t cast spells of the chosen type\./i, () => ({ kind: 'no_cast_chosen_type', all: true })],
 ];
 /** P54h: the creatures a "can't attack you" lock binds, in words: a spec (fitsSpec), or null (unread). */
 function attackerSpec(w) {
@@ -137,6 +153,14 @@ function locksIn(text) { const out = [], t = String(text || ''); if (!t) return 
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
 // "… or block creatures you control" stays unread).
 function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind === 'no_block_yours' ? k === 'cant_block' || k === 'cant_attack_or_block' : l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
+// P33f (DET4 D1d): "enter tapped" words about OTHER permanents, not this one's own: a plural subject ("Creatures played by your
+// opponents enter tapped", Archelos' "other permanents enter tapped"), every lock above, "that artifact enters tapped" (Edgar),
+// "each creature … enters tapped" (Ashling's Prerogative), "if a creature you control would enter …" (Kira Nerys).
+function othersEnterTapped(text) {
+  const t = lc(text);
+  return locksIn(text).some(l => l.kind === 'enter_tapped') || /\b(?:[a-z]+s|other permanents) enter (?:the battlefield )?tapped\b/.test(t.replace(/\bhave (?:this|it|~)[a-z ]* enter\b/g, '')) ||
+    /\bthat (?:artifact|creature|land|permanent|card|token) enters (?:the battlefield )?tapped\b/.test(t) || /(?:^|[.\n] *)each (?:other )?(?:creature|permanent|land|artifact|nonland permanent)\b[^.]* enters (?:the battlefield )?tapped\b/.test(t) || /\bwould enter\b[^.]*\benters (?:the battlefield )?tapped\b/.test(t);
+}
 function lockKinds(text) { return locksIn(text).map(l => l.kind); }
 
 // ── pseudo-keywords (rules.restrictionKeywords) ──────────────────────────────────────────────────────────────────────
@@ -150,6 +174,7 @@ const KW_RE = {
   cant_attack: new RegExp("can'?t attack" + KW_TAIL), cant_attack_or_block: new RegExp("can'?t attack or block" + KW_TAIL),
 };
 function kwsFor(e, a) {
+  if (e && e.op === 'restriction' && !e.restriction_kind && AS_UNB.test(asUnbWords(a && a.text))) return ['as_unblocked'];   // P54j (no kind in the data)
   const k = e && e.op === 'restriction' && e.restriction_kind;
   if (!k) return null;
   const t = lc(e.text || (a && a.text));
@@ -161,6 +186,10 @@ function kwsFor(e, a) {
   // than its power" (Arcades, Bedrock Tortoise, Gauntlets of Light): the keyword flags defender_ok / by_toughness that
   // Game#defenderMayAttack and Game#combatPower read (the same flags read/grant_ability.js gives a granted line).
   { const p = permitKw(t); if (p) return [p]; }
+  // P54j (510.1c): "You may have this creature assign its combat damage as though it weren't blocked" (Thorn Elemental, Lone Wolf,
+  // Wolverine, Indomitable Might's host, Gurzigost / Predatory Focus this turn): the flag as_unblocked Table#duel reads (the
+  // creature's controller chooses: pilot.chooseAsUnblocked). A condition or a filter before it (Siege Behemoth, Ruxa) is not this.
+  if (k === 'other' && AS_UNB.test(asUnbWords(a && a.text))) return ['as_unblocked'];
   // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
   if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
   // P54g: the data files the last verb of "can't attack, block, or crew Vehicles / or transform" as its own 'other' effect
@@ -199,6 +228,9 @@ function kwsFor(e, a) {
     default: return null;
   }
 }
+const AS_UNB = /^(?:you may have (?:this creature|creatures you control|[a-z][a-z' ,-]{0,40}?)|enchanted creature's controller may have it) assign (?:its|his|her|their) combat damage (?:this turn )?as though (?:it|he|she|they) (?:weren'?t|wasn'?t) blocked(?: this turn)?\.?$/;
+/** An ability's words with its cost ("{G}{G}, Discard a card: ") taken off: the sentence AS_UNB reads. */
+function asUnbWords(at) { return lc(at).trim().replace(/^[^"]*?:\s+(?=you may have|enchanted creature's)/, ''); }
 const PERMIT_DEF = /^(?:(?:this creature|it|they|~) )?can attack (?:this turn )?as though (?:it|they) didn'?t have defender(?: this turn)?\.?$/;
 const PERMIT_TOUGH = /^(?:(?:this creature|it|they|~) )?assigns? combat damage equal to (?:its|their) toughness rather than (?:its|their) power(?: this turn)?\.?$/;
 function permitKw(t) { t = lc(t).trim(); return PERMIT_DEF.test(t) ? 'defender_ok' : PERMIT_TOUGH.test(t) ? 'by_toughness' : null; }
@@ -299,6 +331,7 @@ function staticOf(e, a) {
   { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(et || at); if (m) return { kind: 'extra_land', n: NUM[m[1]] || 1 }; }
   // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line (def.rdr.blockedPowerLe).
   if (/^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  if (!k && kwsFor(e, a)) return { kind: 'kw_restriction' };   // P54j as_unblocked with no kind
   if (!k || k === 'other') {
     if (!k && manaPersists(e, at)) return Object.assign({ kind: 'mana_persists' }, manaPersists(e, at));
     if (k === 'other' && kwsFor(e, a)) return { kind: 'kw_restriction' };         // "can block an additional creature" (Game#continuous)
@@ -389,7 +422,7 @@ function blockReqOf(e, a, at, t, def) {
   else if (/^(it|that [a-z]+)$/.test(w)) {
     const i = a && Array.isArray(a.effects) ? a.effects.indexOf(e) : -1, prev = i > 0 ? a.effects[i - 1] : null;
     if (prev && prev.target && prev.target.n_targets && !trig) who = 'prev';
-    else if (trig && /^(when|whenever) (?:a|an|another|this|equipped|enchanted|~)\b[^,]*\b(attacks|enters)\b/i.test(at.trim())) who = 'evt';
+    else if (trig && /^(when|whenever) (?:a|an|another|this|equipped|enchanted|~)(?!\w)[^,]*\b(attacks|enters)\b/i.test(at.trim())) who = 'evt';
   }
   if (!who) return null;
   if (who === 'prev') { const p = a.effects[a.effects.indexOf(e) - 1]; if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); }
@@ -402,6 +435,10 @@ function onceOf(e, a, at, t, def) {
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
   // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
   if (k === 'other' && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:max_n:/.test(x))) return { form: 'kw', harm: false };
+  // P54j: "<target creature / this creature> can block an additional creature / any number of creatures this turn" (Act of
+  // Heroism, Valor Made Real, Mounted Archers) and "assign its combat damage this turn as though it weren't blocked" (Gurzigost,
+  // Predatory Focus) filed as other: the flag on what it names until the turn ends (Table#blockCap, Table#duel).
+  if (!k || k === 'other') { const xk = kwsFor(e, { text: at }); if (xk && xk.length && xk.every(x => x === 'block_any' || x === 'as_unblocked' || /^extra_block:\d+$/.test(x))) return { form: 'kw', harm: false }; }
   if (k && permitKw(t)) return /^backup \d+$/i.test(at.trim()) ? { form: 'by', by: 'keyword:backup' } : { form: 'kw', harm: false };
   if (!k || k === 'other') return null;
   if (k === 'must_block') { const br = blockReqOf(e, a, at, t, def); if (br) return br; }
@@ -415,14 +452,14 @@ function onceOf(e, a, at, t, def) {
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
   // the target is one creature (rd.lureOne: OPS.restriction aims at it).
   if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock target creature\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'target' };
-  if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
+  if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)(?!\w)/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
   if (kws) return { form: 'kw', harm: !kws.some(k => /^lure_/.test(k)) && (kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k))) };
   switch (k) {
     case 'cant_untap': return {
       form: 'untap',
       // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
-      tapFreeze: /\btap\b/i.test(at) && /(doesn'?t|don'?t) untap/i.test(at) && !/^(this|~)\b/i.test(t.trim()),
-      self: /^(this|~)\b/i.test(t.trim()),
+      tapFreeze: /\btap\b/i.test(at) && /(doesn'?t|don'?t) untap/i.test(at) && !/^(this|~)(?!\w)/i.test(t.trim()),
+      self: /^(this|~)(?!\w)/i.test(t.trim()),
       // "during their controller's next untap step" is one untap step, not a lock
       lasting: (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(t)) && !/\bnext untap steps?\b/i.test(t),
     };
@@ -445,7 +482,7 @@ function onceOf(e, a, at, t, def) {
 function bindsOf(e, a) {
   const who = e.target && e.target.who, f = e.target && e.target.object, t = lc(e.text || (a && a.text));
   if (/^enchanted player\b/.test(lc(a && a.text).trim())) return 'enchanted_player';
-  if (f && (f.or_self || /^(this|~)\b/.test(lc(f.text)))) return 'self';
+  if (f && (f.or_self || /^(this|~)(?!\w)/.test(lc(f.text)))) return 'self';
   if (f) return 'object';
   if (who === 'you') return 'you';
   if (who === 'each_opponent' || /\b(your opponents|each opponent)\b/.test(t)) return 'opponents';
@@ -485,7 +522,7 @@ function read(e, a, def, where) {
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
-  rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at));
+  rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
   rd.st = staticOf(e, a);
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
@@ -498,6 +535,10 @@ function read(e, a, def, where) {
   // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
   { const u = (!where || where === 'spell' || where === 'triggered' || where === 'activated') && require('./prevent_damage').readUnprev(e.text || at, def);
     if (u && u.dur === 'turn' && !u.by && !u.combat) rd.form = 'unprev'; else if (u && u.dur === 'this' && /\bdeals?\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'damage'; } }   // the same ability deals it (Volcano Hellion; not Banefire's "if X is 5 or more")
+  // P54j: a deck-building rule filed on an ability ("Daretti, Scrap Savant can be your commander", "A deck can have any number of
+  // cards named Tempest Hawk", partner variants, "Choose a Background"): no part in a game (CR 903.3 / 702.124; the deck is taken
+  // as built), as the card-level 'other' entries (DECK_RULE).
+  if (!rd.form && rd.k === 'other' && DECK_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'deck'; }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
@@ -648,7 +689,7 @@ function printed(def) {
   // effect's or a keyword reminder's words the data also filed as the card's rule (Frontier Guide, Turncoat Kunoichi, Narfi).
   const hasK = k => (def.restrictions || []).some(r => r.kind === k);
   const et = (def.restrictions || []).filter(r => r.kind === 'enters_tapped' && cardRead(r, def).self).map(r => r.text);
-  if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
+  if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped') && !othersEnterTapped(rec.a.text)) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
   return {
     mayNotUntap: mnu || undefined,
@@ -1115,6 +1156,8 @@ function fitsSpec(spec, g, o, vg, vs, by) {
 // form 'deck'; the deck is taken as built). A rule on attacking, blocking or targeting is read by the sibling reader of that kind
 // (rd.blk / att / atk / must / mblk / tgt: Table#cardRules reads them whatever the kind). The rest is unread.
 const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion)$/;
+const DECK_EFF = /^(?:(?:~ )?can be your commander(?: alongside another commander that has partner(?:—| - |-)[a-z &',]+)?|a deck can have any number of cards named ~|partner(?:—| - |-)[a-z &',]+: can be one of two commanders (?:if both have this ability|with another [a-z &',]+ commander)|choose a background)$/;
+function deckWords(text, def) { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); const n = def && lc(def.name); return n ? w.split(n).join('~').split(lc(String(def.name).split(',')[0])).join('~') : w.replace(/^[a-z][a-z' ,-]*? (?=can be your commander$)/, '~ ').replace(/cards named [a-z][a-z' ,-]*$/, 'cards named ~'); }
 function otherCard(r, def) {
   const text = String(r.text || '');
   const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');

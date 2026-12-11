@@ -472,9 +472,69 @@ for (const name of ['Season of Weaving', 'Season of Gathering', 'Season of the B
   fire(p.g, o, k, {}); p.settle();
   check('Merrow Reejerey: tap or untap asked as it resolves, and taps the untapped target', p.asked.filter(x => x.seat === 0).length === 1 && giant.tapped, { tapped: giant.tapped });
 }
-for (const name of ['Balor', 'Shadrix Silverquill']) {
+// ── 9b. "Each mode must target a different player" (P43b): three seats, each chosen mode's player is another seat ────
+/** A three-seat table (seat 0 the caster; seats 1, 2 opponents with a Hill Giant and three cards in hand each). */
+function pod3(name, all) {
+  const seats = [[name], ['Hill Giant'], ['Hill Giant']].map((l, i) => ({ deck: sim.loadDeck(deckOf(l)), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = t.games[0]; const g = t.games[0];
+  for (const x of t.games.slice(1)) { const c = x.you.library.find(y => y.def.name === 'Hill Giant'); x.move(c, 'battlefield'); for (let i = 0; i < 3; i++) x.move(x.you.library[0], 'hand'); x.flush(); }
+  if (all) g.pilot.chooseModes = (gg, e) => (e.modes.legal || []).slice(0, e.modes.max);
+  const o = g.you.library.find(x => x.def.name === name); g.move(o, 'battlefield'); g.flush(); o.sick = false;
+  const k = o.def.triggers.findIndex(r => (r.a.effects || []).some(e => e.op === 'modal'));
+  const e = o.def.triggers[k].a.effects.find(x => x.op === 'modal');
+  // announce as the trigger goes on the stack: the players each mode targets
+  const ctx = { src: o, trigger: true, rec: o.def.triggers[k], abilityText: o.def.triggers[k].a.text || '', evt: {} };
+  E.announce(g, o.def.triggers[k].a.effects, ctx);
+  const seatOf = pk => (!pk ? null : pk.self ? 0 : t.games.indexOf(pk.opp.game));
+  const perMode = (ctx.modeLists.get(e) || []).map(l => [...new Set(l.map(x => ctx.tpPick && ctx.tpPick.get(x)).filter(Boolean).map(seatOf))]);
+  return { t, g, o, e, ctx, picks: ctx.modePicks.get(e), perMode, resolve: () => { E.run(g, o.def.triggers[k].a.effects, ctx); for (const x of t.games) x.flush(); t.settle(); } };
+}
+console.log('"each mode must target a different player": the reader, and three seats');
+for (const [name, n] of [['Balor', 3], ['Vindictive Lich', 3], ['Shadrix Silverquill', 3], ['Donnie & April, Adorkable Duo', 2], ['Casey & Raph, Hotheads', 2], ['Mikey & Mona, Mutant Sitters', 2], ['Splinter & Leo, Father & Son', 2]]) {
   const d = defOf(name); const e = modalsOf(d)[0];
-  check(`${name} (tail: "each mode must target a different player"): parked, not blocked (plays as before; words:modal keeps it unverified)`, e.rd.form === 'unread' && e.rd.parked === true && !RM.blocked(e), e.rd);
+  check(`${name}: read (modes, diffPlayer), not unread`, e.rd.form === 'modes' && e.rd.diffPlayer === true && e.rd.modes.length === n && !RM.blocked(e), e.rd.unread || e.rd.form);
+}
+{
+  const d = defOf('Shadrix Silverquill'); const e = modalsOf(d)[0];
+  check('Shadrix Silverquill: "you may choose two" = none or exactly two (rd.may, min 2 max 2)', e.rd.may === true && e.rd.min === 2 && e.rd.max === 2, e.rd);
+}
+{
+  // two opponents: Balor's / Vindictive Lich's modes target opponents only, so at most two modes, each a different opponent
+  for (const name of ['Balor', 'Vindictive Lich']) {
+    const p = pod3(name, true);
+    const seats = p.perMode.map(s => s[0]);
+    check(`${name} (opponents only, two opponents): two modes chosen, never three; each targets a different opponent (seats ${JSON.stringify(seats)})`, p.picks.length === 2 && seats.length === 2 && new Set(seats).size === 2 && !seats.includes(0) && p.perMode.every(s => s.length === 1), { picks: p.picks, perMode: p.perMode });
+  }
+  // Vindictive Lich resolved: modes 1 and 2: one opponent sacrifices the Giant, the OTHER discards two; the caster is untouched
+  const p = pod3('Vindictive Lich', true); const [s1, s2] = p.perMode.map(s => s[0]);
+  const h1 = p.t.games[s2].you.hand.length; p.resolve();
+  check(`Vindictive Lich resolves: seat ${s1} sacrifices its Hill Giant, seat ${s2} discards two (hand ${h1} -> ${p.t.games[s2].you.hand.length}); seat ${s2}'s Giant stays, seat ${s1}'s hand stays`, !p.t.games[s1].bf.some(o => o.def.name === 'Hill Giant') && p.t.games[s2].bf.some(o => o.def.name === 'Hill Giant') && p.t.games[s2].you.hand.length === h1 - 2 && p.t.games[s1].you.hand.length === 3 && p.g.you.life === 40);
+}
+for (const name of ['Shadrix Silverquill', 'Donnie & April, Adorkable Duo', 'Casey & Raph, Hotheads', 'Mikey & Mona, Mutant Sitters']) {
+  // "target player": you are one of the players; every chosen mode targets another one
+  const p = pod3(name, true); const seats = p.perMode.map(s => s[0]);
+  check(`${name} (target player, three seats): modes ${JSON.stringify(p.picks.map(i => i + 1))} target seats ${JSON.stringify(seats)}: all different`, p.picks.length >= 2 && seats.length === p.picks.length && new Set(seats).size === seats.length && p.perMode.every(s => s.length === 1), p.perMode);
+}
+{
+  // Shadrix resolved: three different seats get the token / the draw and life loss
+  const p = pod3('Shadrix Silverquill', true); const seats = p.perMode.map(s => s[0]);
+  const life = p.t.games.map(x => x.you.life), hand = p.t.games.map(x => x.you.hand.length);
+  p.resolve();
+  const tok = p.t.games.map(x => x.bf.filter(o => o.def.name === 'Inkling').length);
+  check(`Shadrix Silverquill resolves (modes 1, 2): seat ${seats[0]} gets the Inkling, seat ${seats[1]} draws one and loses 1 life; the third seat nothing`, tok[seats[0]] === 1 && tok.reduce((a, b) => a + b, 0) === 1 && p.t.games[seats[1]].you.hand.length === hand[seats[1]] + 1 && p.t.games[seats[1]].you.life === life[seats[1]] - 1 && p.t.games.every((x, i) => i === seats[1] || x.you.life === life[i]), { tok, seats });
+}
+{
+  // the person's seat: the player prompt for the second mode does not offer the player the first mode targets
+  const seen = [];
+  const p = (() => { const seats = [['Donnie & April, Adorkable Duo'], ['Hill Giant'], ['Hill Giant']].map((l, i) => ({ deck: sim.loadDeck(deckOf(l)), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+    const t = new Table(seats, { rng: sim.mulberry32(5) }); for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; } t.active = t.games[0]; return { t, g: t.games[0] }; })();
+  p.g.pilot.chooseModes = () => [0, 1];
+  p.g.pilot.chooseTargetPlayer = (gg, ctx, e, hint) => { const ex = (hint && hint.exclude) || []; seen.push(ex.map(x => (x.self ? 0 : p.t.games.indexOf(x.opp.game)))); return ex.some(x => x.self) ? { opp: gg.livingOpps()[0] } : { self: true }; };
+  // its enters trigger goes on the stack as it enters (announced then: 603.3c)
+  const o = p.g.you.library.find(x => x.def.name === 'Donnie & April, Adorkable Duo'); p.g.move(o, 'battlefield'); p.g.flush(); p.t.settle();
+  check('Donnie & April on the person\'s seat: asked for mode 1\'s player with nothing excluded, then mode 2\'s with that player (you) excluded', JSON.stringify(seen) === '[[],[0]]', seen);
 }
 {
   const LOCK = require('./playtest-card-lock.js');
@@ -483,6 +543,51 @@ for (const name of ['Balor', 'Shadrix Silverquill']) {
   check('the card lock: a tail card (Master of Ceremonies, "each opponent chooses") uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
 }
 
+// ── 9c. tiered (702.183, P43b): exactly one mode, its cost added to the spell's as it is cast ─────────────────────
+console.log('tiered: one mode, its cost paid with the cast');
+for (const [name, costs] of [['Fire Magic', '{0} {2} {5}'], ['Thunder Magic', '{0} {3} {5}{R}'], ['Ice Magic', '{0} {2} {5}{U}'], ['Restoration Magic', '{0} {1} {3}{W}'], ["Tifa's Limit Break", '{0} {2} {6}{G}'], ["Cloud's Limit Break", '{0} {1} {3}{W}']]) {
+  const d = defOf(name); const e = modalsOf(d)[0];
+  const p = pod([name], []); const o = p.put(name, 'hand');
+  const cs = p.g.spreeCosts(o.def, e).map(c => c && c.raw).join(' ');
+  check(`${name}: read as tiered (one mode, cost 'tiered'); mode costs ${cs}; the mode words without the name and cost`, e.rd.form === 'modes' && e.rd.cost === 'tiered' && e.rd.min === 1 && e.rd.max === 1 && cs === costs && !/—/.test(e.rd.modes[0].words), { rd: e.rd.form, cs });
+}
+{
+  const d = defOf("Vincent's Limit Break"); const e = modalsOf(d)[0];
+  check('Vincent\'s Limit Break (tiered, modes are characteristics: "the chosen base power and toughness"): left unread, blocked (a gap)', e.rd.form === 'unread' && RM.blocked(e), e.rd.form);
+}
+{
+  // Thunder Magic {R}: with 4 mana the AI pays {3} more for 4 damage (the Hill Giant dies); with 1 mana only the {0} tier (2 damage)
+  for (const [mana, tier, dies] of [[4, 1, true], [1, 0, false]]) {
+    const p = pod(['Thunder Magic'], ['Hill Giant']); const giant = p.putOp('Hill Giant');
+    const o = p.put('Thunder Magic', 'hand'); p.pool(mana);
+    const info = p.g.castable(o, 'hand');
+    if (info) { p.g.cast(o, info); p.settle(); }
+    check(`Thunder Magic with ${mana} mana: one tier chosen as cast (${tier + 1}), its cost added; the Hill Giant ${dies ? 'dies' : 'survives with 2 damage'}; no mode asked on resolution`, !!info && JSON.stringify(info.spree.picks) === JSON.stringify([tier]) && info.cost.generic === [0, 3][tier] && (giant.zone === 'graveyard') === dies && !p.asked.length, { picks: info && info.spree.picks, gen: info && info.cost.generic, zone: giant.zone, asked: p.asked.length });
+  }
+}
+{
+  // Fire Magic {R} with {2}: 2 damage to EACH creature, the caster's too
+  const p = pod(['Fire Magic', 'Llanowar Elves'], ['Hill Giant']); const giant = p.putOp('Hill Giant'); const elf = p.put('Llanowar Elves');
+  const o = p.put('Fire Magic', 'hand'); p.pool(3);
+  const info = p.g.castable(o, 'hand'); if (info) { p.g.cast(o, info); p.settle(); }
+  check('Fire Magic with 3 mana: tier 2 ({2}): 2 damage to each creature (the Giant survives with 2 damage, the caster\'s Elves die)', !!info && JSON.stringify(info.spree.picks) === '[1]' && giant.zone === 'battlefield' && giant.damage === 2 && elf.zone === 'graveyard', { picks: info && info.spree.picks, g: giant.damage, elf: elf.zone });
+}
+{
+  // Cloud's Limit Break {1}{W}: only a tapped creature is a legal target for tier 1; the tier is fixed as cast
+  const p = pod(["Cloud's Limit Break"], ['Hill Giant']); const giant = p.putOp('Hill Giant'); giant.tapped = true;
+  const o = p.put("Cloud's Limit Break", 'hand'); p.pool(2);
+  const info = p.g.castable(o, 'hand'); if (info) { p.g.cast(o, info); p.settle(); }
+  check('Cloud\'s Limit Break with 2 mana: tier 1 ({0}): destroys the tapped Hill Giant', !!info && JSON.stringify(info.spree.picks) === '[0]' && giant.zone === 'graveyard', { info: !!info, zone: giant.zone });
+}
+{
+  // the person's seat: the tier asked once, as it is cast (one pick); the AI's pick is the default
+  const H = require('../engine2/live/human');
+  const P = H.makeHumanPilot({ opt: o => ({ name: o.def.name }), ask: (q, done) => done({}) });
+  const p = pod(['Restoration Magic'], []); const o = p.put('Restoration Magic', 'hand');
+  const e = modalsOf(o.def)[0];
+  const r = P.chooseSpree(p.g, o, e, 4, { one: true });
+  check('Restoration Magic on the person\'s seat (chooseSpree, tiered): exactly one tier', !!r && r.picks.length === 1, r);
+}
 // ── 10. the person's seat ──────────────────────────────────────────────────────────────────────────────────────────
 console.log('the person\'s seat: a menu of exactly the legal modes, numbered as on the card');
 {

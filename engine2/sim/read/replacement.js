@@ -83,6 +83,8 @@ function classify(rec) {
   if (effs.length && effs.every(x => x.op === 'choose' && CHOICES_ASSUMED.has(x.choice))) return { kind: 'moot' };
   // v7: "This creature enters tapped" as a restriction: Game#_entersTapped reads the text.
   if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped' && RS.of(x, a, 'replacement').etSelf)) return { kind: 'read_elsewhere' };
+  // P33f: "Permanents enter tapped" (Orb of Dreams), "Artifacts and lands enter tapped" (Root Maze): an enter_tapped lock (Game#move)
+  if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && RS.lockKinds(a.text || '').includes('enter_tapped')) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // "You may have this enter as a copy of …" / "As this enters, you may have it become a copy of …": read by

@@ -1088,7 +1088,7 @@ function makePilot(options) {
   function abilityOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
-    const anyGrants = g.rules().grantActivated.length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);
+    const anyGrants = g.grants('grantActivated').length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);   // (P24b: another player's grant too)
     for (const obj of g.bf.slice()) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
@@ -1615,6 +1615,15 @@ function makePilot(options) {
     },
     /** P54d: "You may choose not to untap this <permanent> during your untap step" (502.3): keep it tapped when a control effect
      * that lasts "for as long as it remains tapped" (Vedalken Shackles) would end if it untapped. */
+    /** P54j (510.1c): assign a blocked creature's combat damage as though it weren't blocked? Yes, unless its damage would kill
+     *  a blocker worth more (mana value 3 or more) and the player it attacks is not within reach of it. */
+    chooseAsUnblocked(g, att, block) {
+      const dg = block && block.dg, p = Math.max(0, g.combatPower(att));
+      const pl = att.defending && att.defending.game, life = pl && pl.you ? pl.you.life : 99;
+      if (p >= life) return true;
+      const kills = (block.blockers || []).filter(b => b.zone === 'battlefield' && dg && p >= Math.max(1, dg.chars(b).toughness - (b.damage || 0)) && (b.def.mv || 0) >= 3);
+      return !kills.length;
+    },
     chooseKeepTapped(g, obj) {
       const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
       return g.bf.some(holds);
@@ -1691,6 +1700,12 @@ function makePilot(options) {
     },
     chooseBasicLandType(g, land, ctx) {
       const types = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+      if (ctx && ctx.own) {   // P48b: our own land / lands take the type (Thran Portal, Multiversal Passage, Realmwright): the colour our deck needs that our lands make least
+        const col = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }, id = g.identity || [];
+        const n = t => g.bf.filter(o => o !== land && g.isLandObj(o) && F.hasSub(g, o, t)).length;
+        const ok = types.filter(t => id.includes(col[t]));
+        return (ok.length ? ok : types).slice().sort((a, b) => n(a) - n(b))[0];
+      }
       if (!land) return types[0];
       const h = land.home || g, cur = F.subsOf(h, land)[0];
       const count = t => h.bf.filter(o => o !== land && h.isLandObj(o) && F.hasSub(h, o, t)).length;
@@ -2004,7 +2019,7 @@ function makePilot(options) {
     chooseModes(g, e, ctx) {
       const rd = e.rd || {}, M = e.modes || {};
       // Spree: the modes were chosen, and paid for, as the spell was cast.
-      if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
+      if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
       const legal = M.legal || (M.options || []).map((_, i) => i);
       // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
       if (rd.diffNames && rd.form === 'choice') {
@@ -2183,8 +2198,12 @@ function makePilot(options) {
       const rank = o => { const i = PREF.findIndex(k => o === k || o.startsWith(k + ' ')); return i < 0 ? 99 : i; };
       return opts.slice().sort((a, b) => rank(a) - rank(b))[0];
     },
-    chooseCardType(g, src, opts, targets) {
+    chooseCardType(g, src, opts, targets, how) {
       const n = new Map(opts.map(o => [o, 0]));
+      if (how && how.own) {   // P48b: "spells you cast of the chosen type cost {1} less" (Cloud Key, Stenn): the type most of our spells still to cast have
+        for (const o of g.you.library.concat(g.you.hand)) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+        const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0];
+      }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       if (n.has('creature')) n.set('creature', n.get('creature') + 0.5);
       const best = [...n].sort((a, b) => b[1] - a[1])[0];
@@ -2776,8 +2795,9 @@ function makePilot(options) {
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
     castSuspended(g, obj) { return true; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
-    chooseSpree(g, obj, e, spare) {
+    chooseSpree(g, obj, e, spare, opt) {
       const costs = g.spreeCosts(obj.def, e);
+      const one = !!(opt && opt.one);   // tiered: exactly one mode (702.183)
       const opts = e.modes.options.map((o, i) => {
         const c = costs[i];
         return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) : -Infinity };
@@ -2787,8 +2807,14 @@ function makePilot(options) {
       let left = spare;
       for (const o of opts.filter(o => o.v > 0.5).sort((a, b) => b.v - a.v)) {
         const n = o.c.generic + o.c.pips.length;
-        if (n > left) continue;
+        if (n > left || (one && picks.length)) continue;
         left -= n; picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips);
+      }
+      // tiered: one mode must be chosen; when the estimate cannot tell them apart, the dearest one it can pay whose target is there
+      if (one && !picks.length) {
+        const legal = effects.legalModes(g, e, { src: obj, spell: true }) || opts.map(o => o.i);
+        const o = opts.filter(o => legal.includes(o.i) && o.c.generic + o.c.pips.length <= spare).sort((a, b) => (b.c.generic + b.c.pips.length) - (a.c.generic + a.c.pips.length))[0];
+        if (o) { picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips); }
       }
       return { picks: picks.sort((a, b) => a - b), cost };
     },

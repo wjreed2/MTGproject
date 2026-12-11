@@ -927,6 +927,555 @@
   {
    "script": "merryEquipped",
    "variation": "lock proof: Merry's equipped static (not a mana wording)"
+  },
+  {
+   "card": "Urza's Tower",
+   "variation": "a condition on the mana (\"\u2026 instead\"): with Mine and Power Plant, {C}{C}{C} instead",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "C,C,C"
+   },
+   "me": [
+    "Urza's Mine",
+    "Urza's Power Plant"
+   ]
+  },
+  {
+   "card": "Urza's Tower",
+   "variation": "a condition on the mana (\"\u2026 instead\"): without the set, {C}",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "C"
+   },
+   "me": [
+    "Urza's Mine"
+   ]
+  },
+  {
+   "card": "Urza's Mine",
+   "variation": "a condition on the mana (\"\u2026 instead\"): with Power Plant and Tower, {C}{C} instead",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "C,C"
+   },
+   "me": [
+    "Urza's Tower",
+    "Urza's Power Plant"
+   ]
+  },
+  {
+   "card": "Urza's Power Plant",
+   "variation": "a condition on the mana (\"\u2026 instead\"): with Mine and Tower, {C}{C} instead",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "C,C"
+   },
+   "me": [
+    "Urza's Tower",
+    "Urza's Mine"
+   ]
+  },
+  {
+   "card": "Leafkin Druid",
+   "variation": "a condition on the mana (\"\u2026 instead\"): four creatures: {G}{G} instead",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "G,G"
+   },
+   "me": [
+    "Llanowar Elves",
+    "Elvish Mystic",
+    "Fyndhorn Elves"
+   ]
+  },
+  {
+   "card": "Leafkin Druid",
+   "variation": "a condition on the mana (\"\u2026 instead\"): two creatures: {G}",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "G"
+   },
+   "me": [
+    "Llanowar Elves"
+   ]
+  },
+  {
+   "card": "Ilysian Caryatid",
+   "variation": "a condition on the mana (\"\u2026 instead\"): a creature with power 4 or greater: two mana of any one colour instead",
+   "reads": "any",
+   "kind": "units",
+   "me": [
+    "Colossal Dreadmaw"
+   ],
+   "expect": {
+    "oneColour": "WUBRG"
+   }
+  },
+  {
+   "card": "Ilysian Caryatid",
+   "variation": "a condition on the mana (\"\u2026 instead\"): no such creature: one mana of any colour",
+   "reads": "fixed",
+   "kind": "units",
+   "expect": {
+    "units": "WUBRG"
+   }
+  },
+  {
+   "script": "riverOfTears",
+   "card": "River of Tears",
+   "variation": "a condition on the mana (\"\u2026 instead\"): River of Tears, played a land this turn: {B} instead"
+  },
+  {
+   "script": "rider",
+   "card": "The Great Henge",
+   "variation": "a rider as the mana is made: The Great Henge, you gain 2 life",
+   "scene": {
+    "card": "The Great Henge",
+    "hand": [
+     "Runeclaw Bear"
+    ]
+   },
+   "spell": "Runeclaw Bear",
+   "seats": 3,
+   "lifeDelta": [
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Pristine Talisman",
+   "variation": "a rider as the mana is made: Pristine Talisman, you gain 1 life",
+   "scene": {
+    "card": "Pristine Talisman",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "seats": 3,
+   "lifeDelta": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Grove of the Burnwillows",
+   "variation": "a rider as the mana is made: Grove of the Burnwillows, {G} for Llanowar Elves: EACH OPPONENT gains 1 life, not you",
+   "scene": {
+    "card": "Grove of the Burnwillows",
+    "hand": [
+     "Llanowar Elves"
+    ]
+   },
+   "spell": "Llanowar Elves",
+   "seats": 3,
+   "lifeDelta": [
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Grove of the Burnwillows",
+   "variation": "a rider as the mana is made: Grove of the Burnwillows, {C} for Sol Ring: nobody gains life",
+   "scene": {
+    "card": "Grove of the Burnwillows",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "seats": 3,
+   "lifeDelta": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Cryptolith Fragment // Aurora of Emrakul",
+   "variation": "a rider as the mana is made: Cryptolith Fragment, EACH PLAYER loses 1 life",
+   "scene": {
+    "card": "Cryptolith Fragment // Aurora of Emrakul",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "seats": 3,
+   "lifeDelta": [
+    -1,
+    -1,
+    -1
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Twitching Doll",
+   "variation": "a rider as the mana is made: Twitching Doll, a nest counter on it",
+   "scene": {
+    "card": "Twitching Doll",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "counter": [
+    "nest",
+    1
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Hourglass of the Lost",
+   "variation": "a rider as the mana is made: Hourglass of the Lost, a time counter on it",
+   "scene": {
+    "card": "Hourglass of the Lost",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "counter": [
+    "time",
+    1
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Glittering Stockpile",
+   "variation": "a rider as the mana is made: Glittering Stockpile, a stash counter on it",
+   "scene": {
+    "card": "Glittering Stockpile",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "counter": [
+    "stash",
+    1
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Darkwater Egg",
+   "variation": "a rider as the mana is made: Darkwater Egg, sacrificed, you draw a card (and Opt draws one: 2)",
+   "scene": {
+    "card": "Darkwater Egg",
+    "hand": [
+     "Opt"
+    ],
+    "me": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Opt",
+   "drew": 2,
+   "zone": "graveyard"
+  },
+  {
+   "script": "rider",
+   "card": "Sungrass Egg",
+   "variation": "a rider as the mana is made: Sungrass Egg, sacrificed, you draw a card",
+   "scene": {
+    "card": "Sungrass Egg",
+    "hand": [
+     "Llanowar Elves"
+    ],
+    "me": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Llanowar Elves",
+   "drew": 1,
+   "zone": "graveyard"
+  },
+  {
+   "script": "rider",
+   "card": "Saprazzan Skerry",
+   "variation": "a rider as the mana is made: Saprazzan Skerry, the last depletion counter removed: sacrificed",
+   "scene": {
+    "card": "Saprazzan Skerry",
+    "hand": [
+     "Opt"
+    ],
+    "counters": {
+     "depletion": 1
+    }
+   },
+   "spell": "Opt",
+   "zone": "graveyard"
+  },
+  {
+   "script": "rider",
+   "card": "Peat Bog",
+   "variation": "a rider as the mana is made: Peat Bog, a depletion counter left: it stays",
+   "scene": {
+    "card": "Peat Bog",
+    "hand": [
+     "Sol Ring"
+    ],
+    "counters": {
+     "depletion": 2
+    }
+   },
+   "spell": "Sol Ring",
+   "zone": "battlefield",
+   "counter": [
+    "depletion",
+    1
+   ]
+  },
+  {
+   "script": "rider",
+   "card": "Altar of the Pantheon",
+   "variation": "a rider as the mana is made: Altar of the Pantheon, no God: no life",
+   "scene": {
+    "card": "Altar of the Pantheon",
+    "hand": [
+     "Sol Ring"
+    ]
+   },
+   "spell": "Sol Ring",
+   "seats": 3,
+   "lifeDelta": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "script": "alt",
+   "card": "Vivid Creek",
+   "variation": "another mana ability of the permanent: Vivid Creek, red from the charge-counter ability",
+   "scene": {
+    "card": "Vivid Creek",
+    "hand": [
+     "Lightning Bolt",
+     "Opt"
+    ],
+    "counters": {
+     "charge": 2
+    },
+    "opp": [
+     "Hill Giant"
+    ]
+   },
+   "notDefault": "U",
+   "spell": "Lightning Bolt",
+   "counter": [
+    "charge",
+    1
+   ],
+   "cheap": "Opt"
+  },
+  {
+   "script": "alt",
+   "card": "Vivid Marsh",
+   "variation": "another mana ability of the permanent: Vivid Marsh, green from the charge-counter ability",
+   "scene": {
+    "card": "Vivid Marsh",
+    "hand": [
+     "Llanowar Elves",
+     "Sol Ring"
+    ],
+    "counters": {
+     "charge": 1
+    }
+   },
+   "notDefault": "B",
+   "spell": "Llanowar Elves",
+   "counter": [
+    "charge",
+    0
+   ],
+   "cheap": "Sol Ring"
+  },
+  {
+   "script": "alt",
+   "card": "Starting Town",
+   "variation": "another mana ability of the permanent: Starting Town, pay 1 life for a colour",
+   "scene": {
+    "card": "Starting Town",
+    "hand": [
+     "Llanowar Elves",
+     "Sol Ring"
+    ]
+   },
+   "notDefault": "C",
+   "spell": "Llanowar Elves",
+   "life": 1,
+   "cheap": "Sol Ring"
+  },
+  {
+   "script": "alt",
+   "card": "Hashep Oasis",
+   "variation": "another mana ability of the permanent: Hashep Oasis, pay 1 life for {G}",
+   "scene": {
+    "card": "Hashep Oasis",
+    "hand": [
+     "Llanowar Elves",
+     "Sol Ring"
+    ]
+   },
+   "notDefault": "C",
+   "spell": "Llanowar Elves",
+   "life": 1,
+   "cheap": "Sol Ring"
+  },
+  {
+   "script": "alt",
+   "card": "Twilight Mire",
+   "variation": "another mana ability of the permanent: Twilight Mire with a Swamp, {B}{B} for Sign in Blood",
+   "scene": {
+    "card": "Twilight Mire",
+    "me": [
+     "Swamp"
+    ],
+    "hand": [
+     "Sign in Blood"
+    ]
+   },
+   "notDefault": "C",
+   "spell": "Sign in Blood"
+  },
+  {
+   "script": "alt",
+   "card": "Interplanar Beacon",
+   "variation": "another mana ability of the permanent: Interplanar Beacon, Forest and Island: two colours pay Jace Beleren",
+   "scene": {
+    "card": "Interplanar Beacon",
+    "me": [
+     "Forest",
+     "Island"
+    ],
+    "hand": [
+     "Jace Beleren"
+    ]
+   },
+   "spell": "Jace Beleren"
+  },
+  {
+   "script": "personAlt",
+   "card": "Vivid Creek",
+   "variation": "the person names the mana ability: Vivid Creek, the person asks for red: a charge counter goes",
+   "scene": {
+    "card": "Vivid Creek",
+    "counters": {
+     "charge": 2
+    }
+   },
+   "colour": "R",
+   "pool": "R",
+   "counter": [
+    "charge",
+    1
+   ]
+  },
+  {
+   "script": "personAlt",
+   "card": "Vivid Creek",
+   "variation": "the person names the mana ability: Vivid Creek, the person asks for blue: no counter",
+   "scene": {
+    "card": "Vivid Creek",
+    "counters": {
+     "charge": 2
+    }
+   },
+   "colour": "U",
+   "pool": "U",
+   "counter": [
+    "charge",
+    2
+   ]
+  },
+  {
+   "script": "personAlt",
+   "card": "Starting Town",
+   "variation": "the person names the mana ability: Starting Town, the person names the second ability: 1 life, any colour",
+   "scene": {
+    "card": "Starting Town",
+    "seats": 3
+   },
+   "ability": 1,
+   "pool": "WUBRG",
+   "lifeDelta": [
+    -1,
+    0,
+    0
+   ]
+  },
+  {
+   "script": "personAlt",
+   "card": "Hashep Oasis",
+   "variation": "the person names the mana ability: Hashep Oasis, the person asks for green: 1 life",
+   "scene": {
+    "card": "Hashep Oasis"
+   },
+   "colour": "G",
+   "pool": "G",
+   "lifeDelta": [
+    -1,
+    0
+   ]
+  },
+  {
+   "script": "personAlt",
+   "card": "Grove of the Burnwillows",
+   "variation": "the person names the mana ability: Grove of the Burnwillows, the person asks for red: each opponent gains 1",
+   "scene": {
+    "card": "Grove of the Burnwillows",
+    "seats": 3
+   },
+   "colour": "R",
+   "pool": "R",
+   "lifeDelta": [
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "script": "personPayAlt",
+   "card": "Twilight Mire",
+   "variation": "the person names the mana ability: Twilight Mire, the person pays Sign in Blood: the filter ability",
+   "scene": {
+    "card": "Twilight Mire",
+    "me": [
+     "Swamp"
+    ],
+    "hand": [
+     "Sign in Blood"
+    ]
+   },
+   "spell": "Sign in Blood",
+   "life": 0
+  },
+  {
+   "script": "personPayAlt",
+   "card": "Starting Town",
+   "variation": "the person names the mana ability: Starting Town, the person pays Llanowar Elves: 1 life",
+   "scene": {
+    "card": "Starting Town",
+    "hand": [
+     "Llanowar Elves"
+    ]
+   },
+   "spell": "Llanowar Elves",
+   "life": 1
   }
  ]
 }

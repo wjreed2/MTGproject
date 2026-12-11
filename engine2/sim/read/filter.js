@@ -36,18 +36,33 @@ function stamp(f) {
   if (!f || !f.text || Object.prototype.hasOwnProperty.call(f, 'rdq')) return;
   Object.defineProperty(f, 'rdq', { value: read(f), enumerable: false, writable: true });
 }
-function walk(effs) {
+// P31j (D13): "attacking" / "blocking" the data holds as tapped: true with no attacking / blocking field (Raffine, Scheming
+// Seer's "target attacking creature connives X, where X is the number of attacking creatures"; Immolating Glare): a vigilance
+// attacker is attacking and untapped, a tapped creature need not attack. f.rdCombat 'attacking' | 'blocking' | 'in_combat'
+// tells filter.js to ask combat instead of tapped. Words that also say "tapped" (Sonar Strike) keep tapped; untap is left as is.
+function combatWord(f, e, a) {
+  if (!f || typeof f !== 'object' || f.tapped !== true || f.attacking != null || f.blocking != null || (e && e.op === 'untap')) return null;
+  const words = lc(f.text || (e && e.text) || (a && a.text));
+  if (/\btapped\b/.test(words)) return null;
+  return /\battacking or blocking\b/.test(words) ? 'in_combat' : /\battacking\b/.test(words) ? 'attacking' : /\bblocking\b/.test(words) ? 'blocking' : null;
+}
+function combatOf(f, e, a) {
+  const v = combatWord(f, e, a);
+  if (v && !Object.prototype.hasOwnProperty.call(f, 'rdCombat')) Object.defineProperty(f, 'rdCombat', { value: v, enumerable: false, writable: true });
+}
+function walk(effs, a) {
   for (const e of effs || []) {
     if (!e || typeof e !== 'object') continue;
+    combatOf(e.target && e.target.object, e, a); combatOf(e.n && e.n.of, e, a);
     if (e.target && e.target.object) stamp(e.target.object);
     if (e.filter) stamp(e.filter);
-    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
-    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o));
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a);
   }
 }
 function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) {
-    for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects); }
+    for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a); }
   }
 }
 
@@ -88,4 +103,4 @@ function mark(def) {
   }
 }
 
-module.exports = { read, qualifierUnread, unreadQualifier, parse, mark, isSub };
+module.exports = { read, qualifierUnread, unreadQualifier, parse, mark, isSub, combatWord };

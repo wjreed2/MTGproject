@@ -188,10 +188,10 @@ class HumanGame extends Game {
  */
 function exertGate(g, q) {
   const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
+  const RKW = require('../sim/read/keyword');   // P55e: rdKw.exert (the card's exert line, read once)
+  if (rec && src && src.def && RKW.exertUnreadRec(src.def, rec)) { g.skip(src.def.name, 'exert not read: ' + String(rec.a.text || '').slice(0, 80)); return false; }
   if (!tr || tr.event !== 'attack' || !src || !src.def) return null;
-  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
-  const own = /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
-  if (!own) return null;
+  if (!RKW.exertRec(src.def, rec)) return null;
   if (src.exertNow !== g.turnKey + ':' + (g.combat ? g.combat.index : 0)) return false;
   return Object.assign({}, q, { rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, tr, { condition: null }) }) }) });
 }
@@ -234,6 +234,7 @@ function makeHumanPilot(D) {
     chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
     castCascade(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `Cascade: cast ${obj.def.name} without paying its mana cost?`, dflt: true }); },
     castSuspended(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `${obj.def.name}: the last time counter is gone. Cast it without paying its mana cost?`, dflt: true }); },
+    chooseAsUnblocked(g, att, block) { return D.yesno({ what: 'as_unblocked', card: att, text: `${att.def.name} is blocked: assign its combat damage as though it weren't blocked (all of it to the player or planeswalker it attacks)?`, dflt: ai.chooseAsUnblocked(g, att, block), yesWord: 'Assign to the player', noWord: 'Assign to the blockers' }); },
     chooseKeepTapped(g, obj) { return D.yesno({ what: 'keep_tapped', card: obj, text: `${obj.def.name}: you may choose not to untap it during your untap step. Keep it tapped?`, dflt: ai.chooseKeepTapped(g, obj), yesWord: 'Keep it tapped', noWord: 'Untap it' }); },
     wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
     // ── cards the rules make the person choose ─────────────────────────────
@@ -381,7 +382,7 @@ function makeHumanPilot(D) {
      */
     chooseModes(g, e, ctx) {
       const rd = e.rd || {}, M = e.modes || {};
-      if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
+      if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
       const opts = M.options || [];
       const legal = M.legal || opts.map((_, i) => i);                    // the modes with a legal target: only these are shown
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), lo = M.min != null ? Math.min(M.min, max) : max;
@@ -419,8 +420,8 @@ function makeHumanPilot(D) {
     },
     // Spree: the person picks the modes as the spell is cast (driver castIntent). Here — when the engine asks whether the
     // card can be cast at all — the AI's modes, else the cheapest one the spare mana pays, so the card is offered.
-    chooseSpree(g, obj, e, spare) {
-      const r = ai.chooseSpree(g, obj, e, spare);
+    chooseSpree(g, obj, e, spare, opt) {
+      const r = ai.chooseSpree(g, obj, e, spare, opt);
       if (r && r.picks.length) return r;
       const cs = g.spreeCosts(obj.def, e);
       if (cs.some(c => !c)) return null;
@@ -1130,8 +1131,8 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },
-    chooseCardType(g, src, opts, targets) {
-      const dflt = ai.chooseCardType(g, src, opts, targets);
+    chooseCardType(g, src, opts, targets, how) {
+      const dflt = ai.chooseCardType(g, src, opts, targets, how);
       const i = D.pickOne({ card: src, text: `${src.def.name}: choose a card type${targets && targets.length ? ' (protection for ' + targets.map(o => o.def.name).join(', ') + ')' : ''}`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },

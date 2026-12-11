@@ -249,7 +249,10 @@ function interpretText(text) {
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
-  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
+  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
+    const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
+  // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
+  eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
   eat(/\bwith the chosen name\b|\bwith that name\b|\bnamed the chosen name\b/g, (g, o, src) => !!(src && src.chosenName) && o.def.name === src.chosenName);   // P48: read/choose.js (obj.chosenName)
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   let m;
@@ -286,6 +289,8 @@ function interpretText(text) {
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
   // Alesha: "…with mana value less than or equal to Alesha's power"
+  // P26r: "with an even / odd mana value" (Desecrate Reality; 202.3: zero is even; a split card's combined value)
+  eat(/\bwith an? (even|odd) mana value\b/g, (g, o) => ((o.def.mv || 0) % 2 === 0) === /\beven mana value\b/.test(key));
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
@@ -427,7 +432,10 @@ function matches(g, f, obj, src, ref, opts) {
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
     if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
   }
-  if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
+  if (f.rdCombat) {   // P31j (D13): "attacking" / "blocking" held as tapped: true (read/filter.js combatOf)
+    const blk = !!obj.blocking && !!g.table && !!g.table.active && obj.blocking === g.table.active.turnKey && !!g.table.active.combat;
+    if (f.rdCombat === 'attacking' ? !obj.attacking : f.rdCombat === 'blocking' ? !blk : !(obj.attacking || blk)) return false;
+  } else if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
   if (f.named && lc(f.named) !== lc(d.name)) return false;
   if (f.colors && f.colors.length) {
@@ -483,12 +491,16 @@ function controlClause(g, clause, src) {
     else if ((m = /^exactly (\w+) /.exec(t)) && num(m[1]) != null) { op = '='; n = num(m[1]); t = t.slice(m[0].length); }
     else if ((m = /^no /.exec(t))) { op = '='; n = 0; t = t.slice(m[0].length); }
     else if ((m = /^(an?|another) /.exec(t))) { t = (m[1] === 'another' ? 'other ' : '') + t.slice(m[0].length); }
+    // (P9c) "creatures named Mine Worker and Power Plant Worker" (Tower Worker): one of each name
+    if ((m = /^creatures named (.+) and (.+)$/.exec(t))) { if (![m[1], m[2]].every(nm => g.bf.some(o => g.isCreature(o) && lc(o.def.name) === nm.trim()))) return false; continue; }
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     if ((m = / with different names$/.exec(t))) { distinct = true; t = t.slice(0, m.index); }
     else if ((m = / with different powers$/.exec(t))) { distinct = 'power'; t = t.slice(0, m.index); }   // P53 coven: creatures whose powers differ
     if ((m = / with (power|toughness) (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2], stat: m[1] }; t = t.slice(0, m.index); }
     if (t === 'your commander') { if (!cmp(controlsCommander(g) ? 1 : 0, { op, n })) return false; continue; }   // P33b (T'Chaka)
+    let ctr = false;
+    if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
     const alts = t.split(/\s+or\s+(?:an? )?|,\s*(?:or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
@@ -507,18 +519,21 @@ function controlClause(g, clause, src) {
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
+        else if (w === 'enchanted' || w === 'equipped') { const aura = w === 'enchanted'; preds.push(o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (aura ? x.def.isAura : x.def.isEquipment)))); }   // P33g (Concord with the Kami)
         else if (/^\d+\/\d+$/.test(w)) { const [pp, tt] = w.split('/').map(Number); preds.push(o => g.isCreature(o) && g.chars(o).power === pp && g.chars(o).toughness === tt); }   // P44d: Lovestruck Beast "a 1/1 creature"
         else if (CARD_TYPES.has(sing)) preds.push(sing === 'permanent' ? () => true : sing === 'token' ? o => !!o.isToken : sing === 'creature' ? o => g.isCreature(o) : o => o.def.types.has(sing));
-        else if (subWord(g, w)) { const sw = subWord(g, w); preds.push(o => o.def.subLc.includes(sw)); }
+        else if (subWord(g, w)) { const sw = subWord(g, w); preds.push(o => o.def.subLc.includes(sw) || o.def.subLc.some(x => x.split(' ').includes(sw))); }   // (P9c) "urza's tower" held as one: Urza's and Tower
         else ok = false;
       }
       // Not types or subtypes: a card name ("Urza's Mine").
-      if (!ok) { const nm = a.replace(/^an? /, ''); if (!g.knownNames || !g.knownNames.has(nm)) return null; tests.push(o => lc(o.def.name) === nm); }
+      // (P9c) "an Urza's Power-Plant" names Urza's Power Plant: a hyphen in the words is a space in the name
+      if (!ok) { const nm = a.replace(/^an? /, ''), sp = nm.replace(/-/g, ' '); if (!g.knownNames || !(g.knownNames.has(nm) || g.knownNames.has(sp))) return null; tests.push(o => lc(o.def.name) === nm || lc(o.def.name) === sp); }
       else tests.push(o => preds.every(p => p(o)));
     }
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
+    if (ctr) objs = objs.filter(o => Object.values(o.counters || {}).some(v => v > 0));
     const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
   }
@@ -619,6 +634,21 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && (r.upTo || r.energy)) return r.value;
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
+  // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
+  if (r.what === 'count' && r.count === 'step' && r.kindF) {
+    const L = !ctx ? null : r.step === 'revealed' ? ctx.revealed : r.step === 'exiled' ? ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay : null;
+    if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
+    const f = r.kindF; if (r.step === 'tapped') return L.filter(o => f.types[0] === 'permanent' || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
+    const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
+  }
+  // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
+  if (r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed')) {
+    const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
+    if (!o) return null;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'power') return o.lastPower != null ? o.lastPower : o.def.basePower || 0;
+    return o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0;
+  }
   if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
@@ -646,6 +676,7 @@ function turnTally(g, r, ctx) {
   const per = h => {
     if (r.tally === 'lost') return h.lostThisTurn();
     if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;
+    if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
@@ -1033,6 +1064,39 @@ function evalRd(g, rd, ctx, src) {
       const o = os[0], v = rd.stat === 'power' ? (o.home || g).chars(o).power : o.def.mv;
       return v <= new Set(sp.spentAs.filter(c => 'WUBRG'.includes(c))).size;
     }
+    // ---- P33g (read/branch.js)
+    case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
+      if (!all.length) return false;
+      const top = Math.max(...all.map(([h, o]) => h.chars(o).power));
+      return all.some(([h, o]) => h === g && h.chars(o).power === top);
+    }
+    case 'sub_attacking': return (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.attacking && h.isCreature(o) && hasSub(h, o, rd.sub)));
+    case 'ctl_kw': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && g.hasKw(o, rd.kw));
+    case 'lk_blocking': {   // the object as it last existed on the battlefield (603.10a: a dies trigger's creature)
+      const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
+      const b = o.zone === 'battlefield' ? !!o.blocking : !!(o.lki && o.lki.blocking);
+      return rd.neg ? !b : b;
+    }
+    case 'nth_spell': {   // the object was cast this turn as your Nth spell (castLog, in order)
+      const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
+      if (!o.wasCast) return false;
+      const h = o.home || g, i = (h.you.castLog || []).findIndex(e => e.def === o.def);
+      return i >= 0 && i + 1 === rd.n;
+    }
+    case 'shares_ctype': {   // kinship: the card it is about shares a creature type with this creature (changeling: every type)
+      const o = itOf(g, ctx, src); if (!o || !src || o === src) return o ? false : undefined;
+      const ct = (x, sub) => !!(x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) && (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : sub);
+      const a = ct(o, (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' ? subsOf(src.home || g, src) : (src.def.subLc || []).slice());
+      if (!a || !b) return false;
+      if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
+      return a.some(x => b.includes(x));
+    }
+    case 'act_times': {   // this activated ability's activations this turn (Game#activate counts obj.used 'n<idx>:<turnKey>')
+      if (!src || !ctx || !ctx.activated) return undefined;
+      const rec = (src.def.activated || []).find(r => r && r.a && (r.a.text || '') === (ctx.abilityText || '')); if (!rec) return undefined;
+      return ((src.used || {})['n' + rec.idx + ':' + (src.home || g).turnKey] || 0) >= rd.n;
+    }
     case 'die_result': { const r = ctx && ctx.dieResult; return r == null ? undefined : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
@@ -1064,6 +1128,15 @@ function evalRd(g, rd, ctx, src) {
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'otherwise': return !(ctx && ctx.prevDid);
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
+    case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
+      if (!ctx) return undefined;
+      const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died
+        : rd.v === 'exiled' ? (ctx.exiled || ctx.removedAll ? (ctx.exiled || []).concat((ctx.removedAll || []).filter(o => o.zone === 'exile' && !(ctx.exiled || []).includes(o))) : null)
+        : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo : null;
+      if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
+      const RDI = require('./read/discard');
+      return rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)));
+    }
     case 'paid': {
       switch (rd.what) {
         case 'freerunning': case 'harmonize': case 'impending': return !!(src && src.castMode === rd.what);
@@ -1163,6 +1236,18 @@ function evalRd(g, rd, ctx, src) {
         case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
         case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
         case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
+        // ---- P33g
+        case 'was_blocked': case 'fought': {   // Game#dispatchBlocks (blockedKey on the attacker, blockingKey on the blocker); o.attackedKey
+          const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return rd.who === 'it' ? false : undefined;
+          const h = o.home || g, k = h.table ? h.table.turnId() : h.turnKey;
+          return rd.what === 'was_blocked' ? o.blockedKey === k : (o.attackedKey === h.turnKey || o.blockingKey === k);
+        }
+        case 'colour_spell': {   // the spells you cast this turn of that colour, less the spell this is about when it is one of them
+          const L = (g.you.castLog || []).filter(e => e.def && (e.def.colors || []).includes(rd.colour)).length;
+          const self = src && src.wasCast && (src.def.colors || []).includes(rd.colour) && (g.you.castLog || []).some(e => e.def === src.def) ? 1 : 0;
+          return L - (rd.other ? self : 0) >= 1;
+        }
+        case 'exiled': { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return (T.exiledKey === k ? T.exiledN || 0 : 0) >= rd.n; }
       }
       return undefined;
     }

@@ -328,7 +328,7 @@ function makeDriver(c, port, hs) {
           // by name only: an untapped source of that name (the first one found may be tapped already)
           const byName = r && typeof r === 'object' && !r.key && !r.id && r.name ? g.sources().map(x => x.obj).find(x => x.zone === 'battlefield' && nameMatches(x, r.name)) : null;
           const o = byName || D.findOwn(g, r, ['battlefield']);
-          const why = o ? L.tapForMana(g, o, ev.color) : `You don't control ${(r && r.name) || 'that'}`;
+          const why = o ? L.tapForMana(g, o, ev.color, ev.ability) : `You don't control ${(r && r.name) || 'that'}`;
           if (why) D.refuse(why, ev);
         }
         T.run();
@@ -566,8 +566,10 @@ function makeDriver(c, port, hs) {
           const texts = m.modes.options.map((o, i) => `+ ${L.costText(cs[i])} — ${(o.map(z => z.text).filter(Boolean).join(' ') || o.map(z => z.op).join(' ')).trim()}`.slice(0, 140));
           const ok = picks => { const c = cloneCost(cost); for (const i of picks) { c.generic += cs[i].generic; c.pips.push(...cs[i].pips); } return L.payPlan(g, c, obj) ? c : null; };
           let picks = ev.modes ? [].concat(ev.modes).map(Number).filter(i => i >= 0 && i < cs.length) : null;
-          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: cs.length, options: texts.map((text, index) => ({ index, text })), default: { modes: spree.picks },
-            text: `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && ok(p) ? p : spree.picks; });
+          const tier = def.keywords.has('tiered');   // tiered (702.183): exactly one mode
+          if (tier && picks && picks.length !== 1) picks = null;
+          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: tier ? 1 : cs.length, options: texts.map((text, index) => ({ index, text: tier ? text.replace(/^\+ /, '') : text })), default: { modes: spree.picks },
+            text: tier ? `${def.name}: choose one mode (tiered: its cost is added)` : `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && (!tier || p.length === 1) && ok(p) ? p : spree.picks; });
           picks = [...new Set(picks)].sort((x, y) => x - y);
           const c2 = ok(picks) || ok(spree.picks);
           if (c2) { cost.generic = c2.generic; cost.pips = c2.pips; spree = { picks: ok(picks) ? picks : spree.picks, cost: null }; }
@@ -1556,8 +1558,9 @@ function makeDriver(c, port, hs) {
      * (themselves for what helps — draw, gain life — an opponent for what hurts). Returns { self } | { opp }.
      */
     chooseTargetPlayer(g, ctx, e, hint) {
-      const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
-      const shroud = g.playerShroud();                 // "You have shroud" (702.18): not even yourself
+      const ex = (hint && hint.exclude) || [];         // "Each mode must target a different player": earlier modes' players
+      const opps = g.targetableOpps().filter(p => !ex.some(x => x && x.opp === p));                 // an opponent with hexproof can't be targeted (702.11b)
+      const shroud = g.playerShroud() || ex.some(x => x && x.self);                 // "You have shroud" (702.18): not even yourself
       if (shroud && !opps.length) return null;
       const good = !shroud && (hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life');
       const dflt = good || !opps.length ? 'player:' + g.seat : 'player:' + (opps.find(p => p === g.focusOpp()) || opps[0]).game.seat;
@@ -1722,11 +1725,11 @@ function normStops(x) {
 const KW_SHOWN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'menace', 'reach', 'indestructible', 'hexproof', 'haste', 'infect', 'wither', 'unblockable', 'shadow', 'fear', 'intimidate', 'defender']);
 /** Does this attacker have "you may exert it as it attacks" (and may it now)? { does: what "when you do" does } or null. */
 function exertOption(g, o) {
-  const t = String(o.def.text || '');
-  if (!/\byou may exert (?:this creature|it|[^.]{1,40}?) as it attacks\b/i.test(t)) return null;
-  if (/if this creature hasn'?t been exerted this turn/i.test(t) && o.exertedKey === g.turnKey) return null;
-  const m = /when you do, ([^.]+(?:\.[^.(]*)?)/i.exec(t);
-  return { does: m ? m[1].replace(/\.\s*$/, '').trim().slice(0, 160) : '' };
+  // P55e: "you may exert … as it attacks" read once by read/keyword.js (rdKw.exert: attack, once, does)
+  const r = require('../sim/read/keyword').kw(o.def, 'exert');
+  if (!r || !r.attack) return null;
+  if (r.once && o.exertedKey === g.turnKey) return null;
+  return { does: String(r.does || '').slice(0, 160) };
 }
 function summ(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, k]) => (k > 1 ? `${k}× ${n}` : n)).join(', '); }
 
