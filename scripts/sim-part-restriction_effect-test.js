@@ -58,6 +58,7 @@ function runRow(r) {
     check(`${tag}binds seats ${r.bound.join(',')} of four`, JSON.stringify(bound) === JSON.stringify(r.bound), bound);
     return;
   }
+  if (r.how === 'lure') return lureRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -78,6 +79,7 @@ function runRow(r) {
   }
   if (r.how === 'trap' || r.how === 'dovin' || r.how === 'spell') {
     const v = put(h, r.victim);
+    if (r.victimMana) lands(h, r.victimMana, 'Island');
     if (r.how === 'trap') { const o = put(g, r.card); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 2 }); const rec = o.def.activated[0], info = g.activatable(o, rec); check(`${tag}activatable`, !!info); g.activate(o, rec, info); }
     else if (r.how === 'dovin') { const o = put(g, r.card); o.counters = Object.assign(o.counters || {}, { loyalty: 5 }); const rec = g.loyaltyOptions(o).find(x => x.loyalty === 1); check(`${tag}+1 can be activated`, !!rec); g.activateLoyalty(o, rec); }
     else { lands(g, 6, 'Island'); lands(g, 2, 'Plains'); const o = inHand(g, r.card); const info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); }
@@ -108,6 +110,31 @@ function runRow(r) {
     check(`${tag}AI: can't cast ${r.victim} (its sacrifice can't be paid)`, !info);
     check(`${tag}person: refused with "${r.why}"`, !!why && why.includes(r.why), why);
   }
+}
+
+// P54c lures (509.1c; pseudo-keywords lure_all / lure_one, Table#lures): the AI's blocks are moved onto the lured attacker
+// (Table#declareBlocks) and the person's are refused with the card's words (driver.js reads Table#lures); "this turn" ends at
+// cleanup, a static lure ends when its Aura / Equipment leaves.
+function lureRow(r, tag) {
+  const blockers = ['Llanowar Elves', 'Prodigal Sorcerer'];
+  const t = scene([r.card, r.att || r.card, 'Craw Wurm', ...blockers]), [g, h] = t.games;
+  for (const b of blockers) put(h, b);
+  const att = put(g, r.att || r.card);
+  let src = null;
+  if (r.src === 'aura' || r.src === 'equip') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: att }); g.flush(); if (src.attachedTo !== att) src.attachedTo = att; for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; }
+  else if (r.src === 'spell') { lands(g, 6, 'Forest'); lands(g, 2, 'Plains'); const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+  else if (r.src === 'act') { lands(g, 6, 'Forest'); const rec = att.def.activated[0], info = g.activatable(att, rec); check(`${tag}activatable`, !!info); g.activate(att, rec, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+  const L1 = t.lures(att);
+  check(`${tag}${att.def.name} is lured (${r.lure})`, L1.some(x => x.x.lure === r.lure), L1);
+  check(`${tag}person: a refused block names "${r.why || r.card}"`, L1.some(x => x.text.includes(r.why || r.card)), L1.map(x => x.text));
+  const blocks = () => { for (const b of h.bf) { b.blocking = null; b.blockingAtts = null; } const out = t.declareBlocks(g, new Map([[att, g.opps.find(p => p.game === h)]])); const x = out.get(att); return x ? x.blockers.map(b => b.def.name).sort() : []; };
+  const got = blocks();
+  if (r.lure === 'all') check(`${tag}AI: every creature able to block it does`, JSON.stringify(got) === JSON.stringify(blockers.slice().sort()), got);
+  else check(`${tag}AI: at least one creature blocks it`, got.length >= 1, got);
+  // the lure ends: cleanup ("this turn"), or its Aura / Equipment leaves
+  if (r.src === 'aura' || r.src === 'equip') { g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; }
+  else if (r.src === 'spell' || r.src === 'act') t.cleanup();
+  if (r.src !== 'self') check(`${tag}${r.src === 'spell' || r.src === 'act' ? 'next turn' : 'after it leaves'}: no lure`, !t.lures(att).length, t.lures(att));
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
