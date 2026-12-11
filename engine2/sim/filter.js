@@ -1350,6 +1350,11 @@ function evalRd(g, rd, ctx, src) {
       return CMP[rd.cmp](g.chars(about)[rd.stat], rd.n);
     }
     // ---- P33c: the trigger's player, every player, the battlefield, this creature against that one
+    case 'excess_way': {   // T5 (Bottle-Cap Blast): excess damage the step before dealt; "that many" reads it (ctx.amount)
+      const x = (ctx && ctx.excessDealt) || 0;
+      if (x > 0 && ctx) ctx.amount = x;
+      return x > 0;
+    }
     case 'that_pl': {
       const ev = (ctx && ctx.evt) || {};
       const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player);

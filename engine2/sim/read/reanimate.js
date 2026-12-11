@@ -346,6 +346,14 @@ function classify(e, rd, w, at, def, a) {
       if (/\bwould leave the battlefield\b/.test(xw) || /^exile it instead of putting it anywhere else\b/.test(lc(x.text))) x.rdBy = 'reanimate';
     }
   }
+  // T5 (Teferi's Time Twist): "Return that card to the battlefield … If it enters as a creature, it enters with an additional
+  // +1/+1 counter on it." — the branch after it is this return's (effects.js putBack0: rd.creatureCounters, only a creature)
+  if (rd.to === 'battlefield' && a && Array.isArray(a.effects)) {
+    const x = a.effects[a.effects.indexOf(e) + 1], sub = x && x.op === 'branch' && x.sub && x.sub.length === 1 ? x.sub[0] : null;
+    const cm = sub && sub.op === 'put_counter' && x.condition && /^if it enters as a creature$/i.test(String(x.condition.text || '').trim())
+      && /^if it enters as a creature, it enters with (a|an|one|two|three) (?:additional )?(\+1\/\+1) counters? on it\.?$/i.exec(String(x.text || '').trim());
+    if (cm) { rd.creatureCounters = { [cm[2]]: { a: 1, an: 1, one: 1, two: 2, three: 3 }[cm[1].toLowerCase()] }; x.rdBy = 'reanimate'; }
+  }
   // "…to the battlefield. Put a +1/+1 counter on each of those creatures." (Smile at Death): the put_counter after it lands on
   // what this returned, after it entered (not "enters with")
   if (rd.to === 'battlefield' && /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.test(at)) rd.thenCounters = /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.exec(at)[1];

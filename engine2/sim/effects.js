@@ -7186,6 +7186,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   }
   const opts = Object.assign({}, extra || {});
   if (rd.tapped) opts.tapped = true;
+  if (rd.creatureCounters && o.def.isCreature) opts.putCounters = Object.assign({}, opts.putCounters || {}, rd.creatureCounters);   // T5 (Teferi's Time Twist)
   const ctl = owner !== g && rd.control !== 'owner' ? g : owner;
   // Grafdigger's Cage / Soulless Jailer (def.gyEnterLock): a card in a graveyard of the type it names can't enter the battlefield
   if (o.zone === 'graveyard') {
@@ -8517,6 +8518,14 @@ function dmgPlayerRef(g, e, rd, ctx) {
  * dealt by the source (its lifelink, deathtouch, infect, wither apply: Game#damageCreature / damageOpp / damageYou /
  * damagePermanent). Returns the damage dealt.
  */
+// T5 excess damage (120.4a): what was left before lethal on a creature (1 with deathtouch, read after: the damage's source) or a
+// planeswalker's loyalty; what was dealt beyond it is ctx.excessDealt ("If excess damage was dealt to a permanent this way",
+// Bottle-Cap Blast)
+function exPre(h, o) { return h.isCreature(o) ? { cr: true, left: Math.max(0, h.chars(o).toughness - (o.damage || 0)) } : o.def.isPlaneswalker ? { cr: false, left: Math.max(0, (o.counters || {}).loyalty || 0) } : null; }
+function exPost(pre, d, ctx, g, src) {
+  if (pre && d > 0 && ctx) { const need = pre.cr && pre.left > 0 && src && g.srcKw && g.srcKw(src).has('deathtouch') ? 1 : pre.left; if (d > need) ctx.excessDealt = (ctx.excessDealt || 0) + (d - need); }
+  return d;
+}
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
   const info = { src, damage: true, noPrevent: !!rd.noPrevent };
@@ -8528,9 +8537,11 @@ function dealOne(g, src, p, n, rd, ctx) {
   if (!o || !h || !damageable(g, o)) return 0;
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
-  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return dealt(o, g.damageCreature(o, k, src, info)); }
+  // T5 excess damage (120.4a): beyond lethal damage on a creature (1 with deathtouch) or the loyalty a planeswalker has (ctx.excessDealt:
+  // "If excess damage was dealt to a permanent this way", Bottle-Cap Blast)
+  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); const pre = exPre(h, o); return dealt(o, exPost(pre, g.damageCreature(o, k, src, info), ctx, g, src)); }
   if ((rd.dieExile || ctx.dieExile) && o.def.isPlaneswalker) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // K5: "if that creature or planeswalker would die this turn" (dies: 700.4)
-  return dealt(o, g.damagePermanent(o, k, src, info));
+  { const pre = exPre(h, o); return dealt(o, exPost(pre, g.damagePermanent(o, k, src, info), ctx, g, src)); }
 }
 
 function dealDamage(g, e, ctx) {
@@ -8636,7 +8647,7 @@ function dealDamage(g, e, ctx) {
   const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
-  ctx.damaged = []; ctx.dealtTo = [];
+  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0;
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
