@@ -65,7 +65,12 @@ function readSubject(s, rd) {
   else if ((x = /^one or more (other )?(.+)$/.exec(s))) { rd.n = 'some'; if (x[1]) rd.other = true; s = x[2]; }
   else if ((x = /^(\w+) or more (other )?(.+)$/.exec(s)) && num(x[1])) { rd.n = num(x[1]); if (x[2]) rd.other = true; s = x[3]; }
   else return false;
-  if ((x = /^(.+) (?:your opponents control)$/.exec(s))) { rd.whose = 'opp'; s = x[1]; }
+  if ((x = /^(.+) (?:your opponents control|an opponent controls)$/.exec(s))) { rd.whose = 'opp'; s = x[1]; }
+  // K5: "a goaded creature" (701.15), "one or more modified creatures you control" (700.9: counters, Equipment or your Auras on
+  // it), "a creature you control that's enchanted or equipped"
+  if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
+  if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
+  if ((x = /^(.+?) that'?s enchanted or equipped$/.exec(s))) { rd.adj.enchOrEquip = true; s = x[1]; }
   if (/^(?:your commander|commanders? you control|your commanders)$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
   // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
   if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
@@ -88,6 +93,7 @@ const AT = [
   [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
+  [/^one or more of your opponents$/, 'yourOpp'], [/^another one of your opponents$/, 'yourOpp'],   // K5 (Jolene, Karazikar)
 ];
 const atOf = s => { for (const [re, v] of AT) if (re.test(s)) return v; return null; };
 
@@ -120,6 +126,9 @@ function readHead(text, def, ev, keyword) {
   if ((m = /^(.*) for the first time each turn$/.exec(head))) { rd.first = true; head = m[1]; }
   // "whenever this creature attacks while saddled" (702.171c, Game#isSaddled): the Mount was saddled this turn
   if ((m = /^(.*\battacks) while saddled$/.exec(head))) { rd.saddled = true; head = m[1]; }
+  // K5: "whenever ~ attacks while you control a creature with power 4 or greater", "whenever an opponent attacks you while
+  // you're the monarch": a condition on the trigger (an intervening one: checked as it triggers), read by read/branch.js
+  else if ((m = /^(.*\battacks?(?: you)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
   if ((m = /^(.*\battacks?) or (enters?|blocks?|dies|becomes the target of a spell)$/.exec(head))) {
     rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
@@ -141,6 +150,9 @@ function readHead(text, def, ev, keyword) {
       const f = TE.readFilter(x[1]); if (f.unread || f.whose) return { unread: head };
       rd.hear = ['you_attack']; rd.withSelf = true; rd.alts = f.alts; Object.assign(rd.adj, f.adj); return rd;
     }
+    if (/^with (?:this creature|~) or your commander$/.test(r2)) { rd.hear = ['you_attack']; rd.selfOrCommander = true; return rd; }   // K5 (Ainok Strike Leader)
+    if ((x = /^with creatures with total power (\w+) or greater$/.exec(rest)) && num(x[1])) { rd.hear = ['you_attack']; rd.totalPower = num(x[1]); return rd; }   // K5 (Ugin's Mastery)
+    if ((x = /^a player with one or more equipped creatures$/.exec(rest))) { rd.hear = ['player_attacked']; rd.at = 'player'; rd.n = 1; rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.equipped = true; return rd; }   // K5 (Akiri)
     if (rest === 'with your commander' || rest === 'with one or more commanders') { rd.hear = ['you_attack']; rd.n = 'some'; rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; return rd; }
     const at = atOf(rest);
     if (at && at !== 'you' && at !== 'youOrPw' && at !== 'pw') { rd.hear = ['player_attacked']; rd.at = at; return rd; }
@@ -161,7 +173,7 @@ function readHead(text, def, ev, keyword) {
     if (!m[2]) { rd.hear = ['player_attacks']; return rd; }
     const at = atOf(m[2]);
     if (!at || at === 'player' || at === 'pw' || at === 'monarch' || at === 'mostLife') return { unread: head };
-    if (at === 'yourOpp' && rd.by === 'opp') return { unread: head };
+    if (at === 'yourOpp' && rd.by === 'opp' && !/^another one of your opponents$/.test(m[2])) return { unread: head };
     rd.hear = ['player_attacked']; rd.at = at; return rd;
   }
   // ---- a creature: "whenever <subject> attacks [what]"
@@ -191,7 +203,8 @@ function read(rec, def) {
     const c = lc(tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
     const h = lc(String(rec.a.text || '').replace(/\s*\([^)]*\)/g, '')).split(/,\s/)[0];
     const hw = new Set(h.split(/[\s,—]+/));
-    if (v.saddled && /^while saddled$/.test(c)) v.condRead = true;   // the data's copy of "while saddled": read here
+    if (v.saddled && /^while saddled$/.test(c)) v.condRead = true;
+    if (v.whileCond && /^while /.test(c) && v.whileCond.endsWith(c.slice(6))) v.condRead = true;   // K5: the data's copy of the head's "while …" (read into rd.whileCond)   // the data's copy of "while saddled": read here
     if (c && !/^(?:if|as long as|unless|only|during|while)\b/.test(c) && (h.includes(c) || c.split(/\s+/).every(w => hw.has(w) || /^(?:a|an|the|it|this|creature)$/.test(w)))) v.condRead = true;
   }
   Object.defineProperty(tr, RDKEY, { value: { k, v }, enumerable: false, configurable: true, writable: true });
@@ -228,6 +241,9 @@ function objOk(G, rd, o, src, F) {
   if (rd.other && o === src) return false;
   const a = rd.adj || {};
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
+  if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5
+  if (a.modified && !((o.counters && Object.values(o.counters).some(v => v > 0)) || (G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))) return false;   // 700.9
+  if (a.enchOrEquip && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))) return false;
   if (a.counter && !((o.counters || {})[a.counter] > 0)) return false;
   if (a.notKws && a.notKws.some(k => G.hasKw(o, k))) return false;
   return TE.objFits(G, { alts: rd.alts, adj: rd.adj }, o, src, F);
@@ -240,6 +256,7 @@ function objOk(G, rd, o, src, F) {
  */
 function fits(g, rd, evt, src, F, event) {
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.whileCond && F && F.condition(g, { text: rd.whileCond }, { src }) !== true) return false;   // K5: "… attacks while <condition>"
   const mine = evt.controller !== 'opp';
   const ag = mine ? g : ((evt.opp && evt.opp.game) || null);         // the attacking player
   if (!ag) return false;
@@ -274,6 +291,8 @@ function fits(g, rd, evt, src, F, event) {
   if (event === 'you_attack') {
     if (!mine) return false;
     if (rd.withSelf) { const d = declared(ag); return d.includes(src) && d.some(x => x !== src && objOk(ag, rd, x, src, F)); }
+    if (rd.selfOrCommander) return declared(ag).some(x => x === src || !!x.isCommander);   // K5
+    if (rd.totalPower) return declared(ag).reduce((s, x) => s + Math.max(0, ag.chars(x).power), 0) >= rd.totalPower;   // K5
     if (rd.n === 1 && !rd.alts) return true;
     const fit = declared(ag).filter(x => objOk(ag, rd, x, src, F)).length;
     return rd.exact ? fit === rd.n : fit >= (rd.n === 'some' ? 1 : rd.n);
@@ -297,9 +316,9 @@ function fits(g, rd, evt, src, F, event) {
     else if (rd.at === 'yourOpp') { if (D === g) return false; }
     else if (rd.at === 'monarch') { if (!D.you.monarch || !atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'mostLife') { if (!atFits(g, rd, ag, atD.find(x => !pwOf(ag, x)), D, src)) return false; }
-    if (typeof rd.n === 'number' && rd.n > 1) {
+    if ((typeof rd.n === 'number' && rd.n > 1) || rd.alts) {   // (K5: "with one or more equipped creatures": n 1 with a filter)
       const n = atD.filter(x => (rd.at === 'you' || rd.at === 'player' ? !pwOf(ag, x) : true) && (!rd.alts || objOk(ag, rd, x, src, F))).length;
-      if (n < rd.n) return false;
+      if (n < (typeof rd.n === 'number' ? rd.n : 1)) return false;
     }
     return true;
   }
