@@ -305,7 +305,14 @@ function read(e, a, def) {
   // spell you cast [from exile] each turn"). An ability: form 'spell_next' ("The next [noncreature] spell you cast this turn
   // has cascade": Game#spellNext) or 'spell_turn' ("as you cast spells from your hand this turn, they gain cascade").
   // Storm granted to spells the same ways (702.40b: each instance triggers; Prismari, Storm, Force of Nature).
-  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'improvise' && kind !== 'static')) {
+  // P55b: rebound granted to spells (702.88a; Cast Through Time "Instant and sorcery spells you cast from your hand have
+  // rebound"): form 'spell_kw', read at resolution (Game#resolve: spellKwCount(obj, 'rebound', castFrom)). Instances are
+  // redundant (702.88b). Grants to one spell by a trigger ("it gains rebound") are grant_ability's.
+  if (rd.kw === 'rebound' && kind === 'static') {
+    const m = /^(?:(instant|sorcery|instant and sorcery) )?spells you (?:cast|control) have rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, sub: null, commander: false, mvMin: null, from: null }; return (e.rd = rd); }
+  }
+  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static')) {
     const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;

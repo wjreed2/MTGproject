@@ -1254,6 +1254,8 @@ const ninjaKw = name => (def, lines) => {
 };
 SPECIAL.ninjutsu = ninjaKw('ninjutsu'); SPECIAL['commander ninjutsu'] = ninjaKw('commander ninjutsu');
 DONE.push('ninjutsu', 'commander ninjutsu');
+// P55b: rebound (702.88a): a plain keyword line "Rebound" (n instances, redundant: 702.88b); Game#resolve reads rdKw.rebound.
+DONE.push('rebound');
 /**
  * P51: "Whenever this Vehicle becomes crewed, …" (Mobilizer Mech, Ghost Ark's "Repair Barge —") triggers on
  * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.
