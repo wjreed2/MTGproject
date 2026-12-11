@@ -584,7 +584,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players' && rda.count !== 'party')) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && rda.count !== 'players' && rda.count !== 'party' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);

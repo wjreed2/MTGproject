@@ -135,6 +135,10 @@ function readOf(n) {
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
+    // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
+    if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };
+    // P35c: "card types among cards in your graveyard" / "charge counters on it" filed as a count: the family reads them, not the filter
+    { const fc = of.text && family(core('the number of ' + of.text)); if (fc && fc.what === 'count' && ((fc.count === 'types' && /^card types? among cards in (?:your|all|your opponents'?) graveyards?$/i.test(of.text)) || (fc.count === 'counters' && /^(?:[a-z+/0-9-]+ )?counters? on (?:it|~|this [a-z]+)$/i.test(of.text)))) return Object.assign(fc, { words: of.text, of: fc.count === 'counters' ? 'self' : undefined }); }
     if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
