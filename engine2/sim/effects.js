@@ -4252,6 +4252,36 @@ const OPS = {
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
+    if (rd.form === 'equip_to' && rd.gen) {
+      // P25c: target wearers (Equipment / Aura of rd.wKinds, yours or anyone's; one, up to one or any number) onto a target
+      // creature or a named one (the card itself, "that creature", "it"). Each target is checked again on resolution
+      // (608.2b); a wearer that can't go there stays where it is (701.3b). The wearer's controller does not change.
+      const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && legalTarget(g, o, ctx));
+      const named = () => {
+        if (rd.host === 'self') return ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null;
+        const last = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj) ? ctx.evt.obj : null;
+        const me = ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g).isCreature(ctx.src) ? ctx.src : null;
+        return rd.host === 'that' ? evo || last : last || evo || me;
+      };
+      const hPool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!rd.hq || o.attacking) && legalTarget(g, o, ctx));
+      const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
+      if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
+      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
+      if (ctx.announcing) return false;
+      const host = rd.host === 'target' ? (hs || []).find(o => hc().includes(o)) : named();
+      if (!host) { if (rd.host !== 'target') g.note('    attach: the creature is gone, nothing is attached'); return false; }
+      const legal = wc();
+      const wear = ((ctx.picked && ctx.picked.get(wk)) || ws || []).filter(o => o && legal.includes(o) && o !== host && fits(o, host));
+      if (!wear.length) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${wear.map(o => o.def.name).join(', ')} to ${host.def.name}`)) return false;
+      let any = false; for (const w of wear) any = put(w, host) || any;
+      return any;
+    }
     if (rd.form === 'equip_to') {
       // two targets (Brass Squire): an Equipment you control, and the creature it goes onto; both chosen as it goes on the stack
       const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'equipment' }));

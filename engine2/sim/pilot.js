@@ -1913,6 +1913,8 @@ function makePilot(options) {
      *  so the one with the least life (the least able to turn it against us). */
     // "As this enters, choose a player" whose damage it is (Stuffy Doll): the opponent with the least life
     chooseDamagedPlayer(g, seats) { const opps = seats.filter(s => s !== g); return opps.sort((a, b) => a.game.you.life - b.game.you.life)[0] || seats[0] || null; },
+    // P25c: target Equipment / Auras to attach ("any number of target Equipment"): the AI moves its own, unattached ones first
+    chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g); const free = c.filter(o => !o.attachedTo).concat(c.filter(o => o.attachedTo)); return free.slice(0, n === Infinity ? free.length : n); },
     // P25c: players tied for a rule ("the player with the lowest life total … you choose one of them", Loxodon Peacekeeper)
     // gain control of o: keep it if you are among them, else the opponent with the most life
     chooseTiedPlayer(g, seats) { return seats.includes(g) ? g : seats.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },

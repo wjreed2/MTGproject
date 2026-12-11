@@ -80,6 +80,7 @@ function runRow(r) {
     P.chooseOwnTargets = (gg, c, n) => pickN(c, n);
     P.chooseEnemyTargets = (gg, c, n, why, legal) => pickN(legal ? legal() : c, n);
     P.chooseCreatures = (gg, c, n) => pickN(c, n);
+    P.chooseWearers = (gg, c, n) => pickN(c, n === Infinity ? 0 : n);   // (P25c) target Equipment / Auras to attach
     P.chooseGraveyardTargets = (gg, c, n) => pickN(c, n);
     P.chooseExileFromGraveyard = (gg, c, n) => pickN(c, n);
     if (aims.length || decline) P.chooseGoad = (gg, c, n) => pickN(c, n);
