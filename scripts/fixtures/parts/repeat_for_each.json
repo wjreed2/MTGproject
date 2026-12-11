@@ -962,13 +962,6 @@
    "unreadOk": true
   },
   {
-   "card": "Ad Nauseam",
-   "variation": "tail: unread (the handler records a gap and does nothing)",
-   "text": "you may repeat this process any number of times",
-   "steps": [],
-   "unreadOk": true
-  },
-  {
    "card": "Declaration in Stone",
    "variation": "tail: unread (the handler records a gap and does nothing)",
    "text": "That player investigates for each nontoken creature exiled this way.",
