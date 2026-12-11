@@ -42,7 +42,8 @@
 //   leave      { act: 'sacrifice'|'exile', when: 'end'|'combat', unless: null|'blessing' }: "Sacrifice / exile it (them) at
 //              the beginning of the next end step / at end of combat" — a delayed trigger for the tokens made (603.7)
 //   perOpp     "For each opponent, create … attacking that player" (Adeline): YOU create one per opponent
-//   who        'exiled_owner': the owner of the card exiled with this permanent creates them (Skyclave Apparition)
+//   who        'exiled_owner': the owner of the card exiled with this permanent creates them (Skyclave Apparition); 'enchanted': the player
+//              this Aura enchants (Overencumbered)
 //   n          the amount when the data's is wrong: "X, the number of …" (the prefix dropped); incubate N / X
 //   mod        { kind: 'mult', k, creatures, scope: 'you'|'any' } | { kind: 'extra', token, per|n } (those plus more) |
 //              { kind: 'replace', type, token } (tokens of that type become this one) | { kind: 'set', only, tokens, plus }
@@ -358,6 +359,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/^(?:then )?for each opponent, (?:you )?create\b/.test(sentence)) rd.perOpp = true;
   // ── who: "the exiled card's owner creates …" (Skyclave Apparition): the owner of the card exiled with this permanent ──
   if (/^the exiled card'?s owner creates\b/.test(t)) rd.who = 'exiled_owner';
+  // "enchanted opponent creates a Clue token, a Food token, and a Junk token" (Overencumbered): the player this Aura enchants
+  else if (/^enchanted (?:opponent|player) creates\b/.test(t) || /^enchanted (?:opponent|player)$/.test(String((e.target && e.target.object && e.target.object.text) || '').toLowerCase())) rd.who = 'enchanted';
   // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──
   { const f = norm(e.n && e.n.formula); const m = /^x,? (?:where x is )?(the number of .+|the amount of .+|equal to .+)$/i.exec(f); if (e.n && e.n.kind === 'variable' && m) rd.n = { kind: 'variable', formula: m[1] }; }
   // ── how many: a die roll ──

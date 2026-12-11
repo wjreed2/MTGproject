@@ -61,6 +61,7 @@ function stubD(answers, asked) {
     chooseStack: () => null,
     pickOne: q => { const v = pick(q, null); if (v == null) return q.dflt || 0; const i = q.options.findIndex(o => String(o).startsWith(v)); return i < 0 ? q.dflt || 0 : i; },
     priority: () => null,
+    ninjutsuStep: () => {},   // (the person's ninjutsu window in combat: none here)
   };
 }
 

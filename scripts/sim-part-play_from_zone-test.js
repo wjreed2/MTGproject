@@ -135,6 +135,8 @@ function runRow(r) {
       const { g, o } = bfRef(st.lore); g._lore(o); settle();
     } else if (st.costIs) {                  // the mana it costs its owner to cast from exile now (P15c: "costs {2} more", free)
       for (const [k, n] of Object.entries(st.costIs)) { const { g } = split(k), f = find(k); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); const info = f && f.z === 'exile' && g.castable(f.o, 'exile'); g.you.pool.length = 0; const c = info ? info.cost.generic + info.cost.pips.length : null; check(`${r.card} [${r.variation}]: ${k} costs ${n} from exile`, c === n, c); }
+    } else if (st.hasKw) {                   // T8: a permanent has (or lacks) a keyword now: { "me:Card": { "haste": true } }
+      for (const [k, want] of Object.entries(st.hasKw)) { const { g, o } = bfRef(k); for (const [kw, v] of Object.entries(want)) check(`${r.card} [${r.variation}]: ${k} ${v ? 'has' : 'lacks'} ${kw}`, !!o && g.hasKw(o, kw) === v); }
     } else if (st.permIs) {                  // a permanent's counters and tapped state (P15c)
       for (const [k, want] of Object.entries(st.permIs)) { const { o } = bfRef(k); const got = o ? { tapped: !!o.tapped, counters: Object.assign({}, ...Object.keys(want.counters || {}).map(c => ({ [c]: (o.counters || {})[c] || 0 }))) } : null; check(`${r.card} [${r.variation}]: ${k} is ${JSON.stringify(want)}`, !!o && (want.tapped == null || got.tapped === want.tapped) && Object.entries(want.counters || {}).every(([c, n]) => got.counters[c] === n), got); }
     } else if (st.handActivate) {          // P15d: an ability activated from the hand
@@ -150,6 +152,8 @@ function runRow(r) {
       for (const [seat, n] of Object.entries(st.energy)) { const g = G(seat); g.you.pcounters = g.you.pcounters || {}; g.you.pcounters.energy = n; }
     } else if (st.lifeIs) {
       for (const [seat, n] of Object.entries(st.lifeIs)) check(`${r.card} [${r.variation}]: ${seat} is at ${n} life`, G(seat).you.life === n, G(seat).you.life);
+    } else if (st.loseLife) {
+      for (const [seat, n] of Object.entries(st.loseLife)) G(seat).loseLife(n);   // a loss of life this turn (Game#markLoss)
     } else if (st.life) {
       for (const [seat, n] of Object.entries(st.life)) G(seat).you.life = n;
     } else if (st.cast) {
