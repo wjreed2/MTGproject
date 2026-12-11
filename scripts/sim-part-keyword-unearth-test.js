@@ -61,8 +61,8 @@ const toGy = (g, n) => { const o = g.you.library.find(x => x.def.name === n); g.
   const k = kinds(g, ms);
   check('Dregscape Sliver: Muscle Sliver in the graveyard has unearth {2}', k.length === 1 && k[0].kind === 'unearth' && k[0].cost.generic === 2, k.map(x => [x.kind, x.cost]));
   check('…a non-Sliver creature card does not', kinds(g, gb).length === 0);
-  g.useGraveyardKeyword(k[0]); g.flush();
-  check('…unearthed: on the battlefield, can attack, marked to be exiled', ms.zone === 'battlefield' && !ms.sick && ms.unearthed, [ms.zone, ms.sick, ms.unearthed]);
+  g.useGraveyardKeyword(k[0]); g.flush(); t.run(); g.flush();   // (P50: unearth goes on the stack)
+  check('…unearthed: on the battlefield, can attack (haste), marked to be exiled', ms.zone === 'battlefield' && g.chars(ms).keywords.has('haste') && ms.unearthed, [ms.zone, ms.sick, ms.unearthed]);
 }
 {
   const { t, g } = pod(['Sedris, the Traitor King', 'Grizzly Bears', 'Opt']);
