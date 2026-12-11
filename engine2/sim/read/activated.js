@@ -445,7 +445,7 @@ function othersCuts(d) {
   const out = [];
   for (const rec of d.statics || []) for (const e of rec.a.effects || []) {
     if (e.op !== 'cost_reduction') continue;
-    const m = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
+    const m = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim().replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.'));   // (Auriok Steelshaper's words)
     if (m) out.push({ kind: m[1].toLowerCase(), n: +m[2] });
   }
   return (d._actCuts = out);
