@@ -3569,10 +3569,6 @@
      "the engine can't yet do: Draw cards equal to that result.",
      "the engine can't yet do: Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost."
     ],
-    "Bucknard's Everfull Purse": [
-     "the deck check never saw this work: The player to your right gains control of this artifact.",
-     "the engine can't yet do: The player to your right gains control of this artifact."
-    ],
     "Clay Golem": [
      "the deck check never saw this work: {6}, Roll a d8: Monstrosity X, where X is the result.",
      "the engine can't yet do: {6}, Roll a d8: Monstrosity X, where X is the result.",
@@ -4170,10 +4166,6 @@
      "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan.",
      "the engine can't yet do: {1}{W}: Attach all Equipment you control to Balan."
     ],
-    "Codsworth, Handy Helper": [
-     "the deck check never saw this work: {T}: Attach target Aura or Equipment you control to target creature you control.",
-     "the engine can't yet do: {T}: Attach target Aura or Equipment you control to target creature you control."
-    ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
     ],
@@ -4268,10 +4260,6 @@
     "Loki Laufeyson": [
      "the deck check never saw this work: You may choose new targets for the copy.",
      "the engine can't yet do: {1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell."
-    ],
-    "Raubahn, Bull of Ala Mhigo": [
-     "the deck check never saw this work: Whenever Raubahn attacks, attach up to one target Equipment you control to target attacking creature.",
-     "the engine can't yet do: Whenever Raubahn attacks, attach up to one target Equipment you control to target attacking creature."
     ],
     "Spreading Insurrection": [
      "the deck check never saw this work: Untap that creature."

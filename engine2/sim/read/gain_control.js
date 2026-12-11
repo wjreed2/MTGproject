@@ -73,6 +73,20 @@ function readWords(s0, at, def) {
   // untaps ~ and gains control of it" (Karona): to the player the ability names (its trigger's player, else the one chosen)
   if ((m = /^(?:that player|they|that opponent) (untaps ~ and )?gains? control of (it|this (?:creature|permanent|artifact|enchantment|land)|~)$/.exec(s))) return { form: 'give', to: 'that', of: m[2] === 'it' && !m[1] ? 'last' : 'self', dur: 'perm', untap: !!m[1] };
   if ((m = /^have (that player|that opponent) gain control of (~|this (?:creature|permanent|artifact)|equipped creature) (until end of turn)$/.exec(s))) return { form: 'give', to: 'that', of: m[2] === 'equipped creature' ? 'equipped' : 'self', dur: 'eot' };   // ("you may": read/optional.js)
+  // P25c: a player picked by a rule gains control of this permanent: "the player with the most life" (Wild Dogs; a tie: no
+  // such player, nothing happens), "the player with the lowest life total … if two or more players are tied …, you choose one
+  // of them" (Loxodon Peacekeeper), "the player who controls the most creatures / Wizards" (Wild Mammoth, Thoughtbound
+  // Primoc), "the player to your right" (Bucknard's Everfull Purse: turn order passes left, 101.4 / 801.6, so the seat before
+  // yours); "that creature's / that source's controller" (Contested War Zone, Crag Saurian: the trigger event's)
+  { const SELF = "(?:this (?:creature|artifact|permanent|land|enchantment)|~)";
+    if ((m = new RegExp('^the player (with the most life|with the lowest life total|who controls the most ([a-z]+)|to your right) gains control of ' + SELF + '(\\. if two or more players are tied for lowest life total, you choose one of them, and that player gains control of ' + SELF + ')?$').exec(s))) {
+      if (m[2] && m[2] !== 'creatures' && !require('./filter').isSub(m[2].replace(/s$/, ''))) return null;
+      const to = /most life/.test(m[1]) ? 'most_life' : /lowest life/.test(m[1]) ? 'least_life' : /right/.test(m[1]) ? 'right' : 'most_count';
+      if (to === 'least_life' && !m[3]) return null;   // (a tie must say what happens)
+      return Object.assign({ form: 'give', to, of: 'self', dur: 'perm', tie: m[3] ? 'choose' : 'none' }, m[2] ? { count: m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') } } : {});
+    }
+    if ((m = new RegExp("^that (creature|source)'s controller gains control of " + SELF + '$').exec(s))) return { form: 'give', to: m[1] === 'source' ? 'evt_src_ctl' : 'evt_obj_ctl', of: 'self', dur: 'perm' };
+  }
   // P25b: "target opponent gains control of target creature" (Wrong Turn: anyone's creature)
   if ((m = /^target opponent gains control of target (creature|permanent|artifact)$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', any: true, noun: m[1], dur: 'perm' };
   if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };

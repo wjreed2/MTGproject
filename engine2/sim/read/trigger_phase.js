@@ -12,6 +12,11 @@
 //     first     "enchanted player's first upkeep each turn" (Paradox Haze): only the first such step of a turn
 //     keyword   a keyword's trigger (echo, cumulative upkeep, vanishing, fading, impending): run by its own code
 //     condRead  the data's trigger condition only restates the head: not evaluated again
+//     delayed   P31h: a delayed trigger (603.7) the card's data files as an ability of its own, "at the beginning of your next
+//               upkeep" / "of the next end step" (Casey Jones, Firecat Blitz): { whose: 'you' | 'next' }. It never fires from the
+//               card's own scan; the ability (or spell) before it arms it as that resolves (Game#armLater, kind 'step').
+//               Read only when such an ability exists (an instant / sorcery, or a triggered ability just before it on the
+//               same line); otherwise unread
 //     unread    the words not understood (a "next" / "first" step is a delayed trigger, "at end of combat" another event,
 //               a different event filed under this one): the trigger never fires and Game#skip records the gap
 //   }
@@ -36,8 +41,16 @@ function whoseOf(w) { for (const [re, k] of WHOSE) if (re.test(w)) return k; ret
  * spec = { step, names: regex source of the step's name ("upkeep", "draw step", "end step"), combat: true for combat }
  * Returns rd.
  */
+const NEXT = /\bat the beginning of (your|the) next (upkeep|turn's upkeep|end step)\b/i;
 function readText(text, spec) {
   const lines = String(text || '').split('\n');
+  // "at the beginning of your next upkeep" / "exile them at the beginning of the next end step": a delayed trigger (603.7)
+  { const m = NEXT.exec(lines[0] || ''); const st = m && (/end step/i.test(m[2]) ? 'end_step' : 'upkeep');
+    if (m && st === spec.step && !/^(?:[^—|\n]*[—|]\s*)?(?:when|whenever)\b/i.test(lines[0].trim()) && !/^at the beginning of (?!(?:your|the) next\b)/i.test(lines[0].trim())) {
+      const rd = { step: spec.step, whose: 'each', delayed: { whose: /^your$/i.test(m[1]) ? 'you' : 'next' } };
+      Object.defineProperty(rd, 'head', { value: lc(m[0]), enumerable: false, configurable: true });
+      return rd;
+    } }
   // the clause: from "at the beginning of" to its comma, on the line that has it; ability words / striations before it are dropped
   let cl = null;
   for (const l of lines) { const m = /^(?:[^—|\n]*[—|]\s*)?(?:when [^,]*? and )?at the beginning of ([^,.]+)/i.exec(l.trim()); if (m) { cl = lc(m[1]).trim(); break; } }
@@ -80,12 +93,26 @@ function read(rec, def, spec) {
   let rd;
   if (rec.keyword || KW_LINE.test(String(rec.a.text || '').trim())) rd = { step: spec.step, keyword: true };
   else rd = readText(rec.a.text, spec);
+  if (rd.delayed && !maker(rec, def)) rd = { unread: rd.head + ' (a delayed trigger no ability of the card makes)' };
+  if (rd.delayed) rd.condRead = true;   // the data's condition "your next upkeep" is the head itself
   if (!rd.unread && !rd.keyword && condRestated(tr, rd.head)) rd.condRead = true;
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, 'rdStep', { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;
 }
 
+/** A delayed step trigger is made by the spell itself (an instant / sorcery) or by the triggered ability just before it on
+ *  the same line of the card ("When Casey Jones enters, draw three cards. At the beginning of your next upkeep, …"). */
+function maker(rec, def) {
+  if (!def) return false;
+  const ty = def.types;
+  if (ty && (ty.has ? (ty.has('instant') || ty.has('sorcery')) : false)) return true;
+  const ab = def.abilities || [], t = String(rec.a.text || '');
+  let i = ab.indexOf(rec.a); if (i < 0) i = ab.findIndex(a => a && a.kind === 'triggered' && a.text === t);
+  const p = i > 0 ? ab[i - 1] : null;
+  if (!p || p.kind !== 'triggered' || !p.text) return false;
+  return String(def.text || '').split('\n').some(l => l.includes(p.text) && l.includes(t) && l.indexOf(p.text) < l.indexOf(t));
+}
 // ---------------------------------------------------------------------------------------------------- deciding (fields only)
 /** The player whose step it is: this seat (its own step) or the opponent the event came from. */
 function activeOf(G, evt) { return evt.controller === 'opp' ? (evt.opp && evt.opp.game) || null : G; }

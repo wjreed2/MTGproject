@@ -53,6 +53,15 @@ function readWords(s, def, a) {
   // "attach [up to one] target Equipment you control to [up to one] target creature you control" (Brass Squire, Kor
   // Outfitter, Blacksmith's Talent): two targets, the Equipment and the creature (form 'equip_to')
   if ((m = /^attach (up to one )?target equipment you control to (up to one )?target creature( you control)?$/.exec(s))) return { form: 'equip_to', upToW: !!m[1], upTo: !!m[2], whose: m[3] ? 'you' : 'any', may };
+  // P25c, the general form of it: the wearers are targets ("[up to one | any number of] target Equipment / Aura / Aura or
+  // Equipment [you control]"), the host a target ("target [attacking] creature [you control]") or named ("it", "that
+  // creature", "~", "this creature", "her") (Codsworth, Magnetic Theft, Aura Finesse, Raubahn, Weapons Vendor, Amy Rose,
+  // Armory Automaton, Super-Soldier Serum, Kemba, Sokka, Kazuul's Toll Collector). wKinds, wWhose, wN (Infinity: any
+  // number), upToW; host 'target' (whose, hq qualifier) | 'self' | 'that' | 'it'
+  if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control)? to (?:(up to one )?target (attacking )?creature( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
+    const host = m[7] ? (m[7] === 'that creature' ? 'that' : m[7] === 'it' ? 'it' : 'self') : 'target';
+    return { form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] ? 'you' : 'any', wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[6] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true };
+  }
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
   if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };

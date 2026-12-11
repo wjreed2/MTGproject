@@ -495,6 +495,20 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
         text: `${obj.def.name}: choose a player` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
     },
+    /** P25c: the target Equipment / Auras to attach (one, up to one, or any number). */
+    chooseWearers(g, cands, n, info) {
+      if (!cands.length || n <= 0) return [];
+      const min = info && info.min != null ? info.min : 1, max = n === Infinity ? cands.length : n;
+      if (min && cands.length === 1) return cands.slice();
+      return D.choose({ what: 'targets', purpose: 'attach', text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'the Equipment or Aura' : 'any number of Equipment or Auras'} to attach`, cands, min, max, dflt: ai.chooseWearers(g, cands, n, info), source: info && info.src });
+    },
+    /** P25c: you choose one of the players tied for a rule (Loxodon Peacekeeper); that player gains control of obj. */
+    chooseTiedPlayer(g, seats, obj) {
+      if (seats.length <= 1) return seats[0] || null;
+      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat), dflt = ai.chooseTiedPlayer(g, seats, obj) || seats[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
+        text: `${obj ? obj.def.name : 'Tie'}: players are tied, choose the one who gains control` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
+    },
     chooseNamedOpp(g, opps, label) {
       if (opps.length <= 1) return opps[0] || null;
       const dflt = ai.chooseNamedOpp(g, opps) || opps[0];
