@@ -3275,7 +3275,7 @@ const OPS = {
       return true;
     }
     if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
-    if (rd.form === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
+    if (rd.form === 'prepared') return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
     const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
@@ -4074,6 +4074,7 @@ const OPS = {
   },
   // P24: what is given, to what and for how long is read once (read/grant_ability.js); this reads `rd` only.
   grant_ability(g, e, ctx) {
+    if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "it becomes prepared" (read/keyword.js SPECIAL.prepared)
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
@@ -4707,6 +4708,7 @@ const OPS = {
   // "Copy that spell": a copy goes on the stack above the original (copyStackSpell). P21: every wording decision is
   // read/copy_spell.js's (e.rd); this reads fields only.
   copy_spell(g, e, ctx) {
+    if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "this creature becomes prepared" filed as its reminder (read/keyword.js SPECIAL.prepared)
     const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
     // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter): the
@@ -5921,6 +5923,12 @@ function earthbendRead(g, e, ctx) {
   ctx.last = [land];
   g.bend('earth');
   return true;
+}
+/** 722.3a: this permanent becomes prepared: only one with a prepare spell, on the battlefield, not prepared already (K4). */
+function prepareSelf(g, ctx) {
+  const o = ctx.src;
+  if (ctx.announcing || !o || o.zone !== 'battlefield' || !o.def.prepDef || o.prepared) return false;
+  o.prepared = true; g.note(`    ${o.def.name} becomes prepared`); g.dirty(); return true;
 }
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;
 /** Earthbend N (a wording read/earthbend.js leaves unread): a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters. */

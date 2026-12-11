@@ -460,5 +460,39 @@ for (const [name, why] of [['The Legend of Kyoshi // Avatar Kyoshi', 'That land 
   check(`${name}: ${why}: unread (parked)`, !!(v && v.unread), v);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+console.log('\nprepared (722.3): enters prepared, becomes prepared, casts a copy of its prepare spell and is unprepared');
+const SFY = 'Studious First-Year // Rampant Growth', ABI = 'Abigale, Poet Laureate // Heroic Stanza', KIR = 'Kirol, History Buff // Pack a Punch';
+for (const who of ['AI', 'person']) {
+  const { t, g, put } = pod([SFY, 'Forest', 'Forest', 'Forest', 'Forest'], [], [], { human: who === 'person' });
+  lands(g, put, 'Forest', 2);
+  const o = put(g, SFY);
+  check(`${who}: Studious First-Year enters prepared (722.3a; its "enters prepared" read, not a words:replacement)`, o.prepared === true && !(defOf(SFY).rdKw.prepared || {}).unread, defOf(SFY).rdKw.prepared);
+  const offered = () => LIVE.legalActions(g).some(a => a.ability === 'prepared' && a.card && a.card.name === o.def.name);
+  if (who === 'person') check('person\'s seat: "Cast Rampant Growth (prepared …)" is a legal action', offered());
+  const lands0 = g.bf.filter(x => x.def.isLand).length;
+  g.castPrepared(o); resolveAll(t);
+  check(`${who}: the copy of Rampant Growth is cast and resolves (a land onto the battlefield); the creature is unprepared (722.3c)`, g.bf.filter(x => x.def.isLand).length === lands0 + 1 && !o.prepared, { lands: g.bf.filter(x => x.def.isLand).length - lands0, prepared: o.prepared });
+  if (who === 'person') check('person\'s seat: no longer offered once unprepared', !offered());
+}
+{ // becomes prepared: "Whenever you cast a creature spell" (grant_keyword form prepared) — WHO: only its controller's spells
+  const { t, g, op, put } = pod([ABI, 'Grizzly Bears', 'Forest', 'Forest'], ['Grizzly Bears', 'Forest', 'Forest'], []);
+  const a = put(g, ABI);
+  lands(op, put, 'Forest', 2); t.active = op; castHand(op, 'Grizzly Bears');
+  check('WHO: an opponent casts a creature spell: Abigale is not prepared (3 seats)', !a.prepared);
+  t.active = g; lands(g, put, 'Forest', 2); castHand(g, 'Grizzly Bears');
+  check('Abigale: you cast a creature spell: it becomes prepared', a.prepared === true);
+}
+{ // the data files "becomes prepared" as its reminder (copy_spell 'by'): read and played (e.rdPrep)
+  const { t, g, put } = pod([KIR, 'Grizzly Bears'], [], []);
+  const k = put(g, KIR); const b = g.you.library.find(x => x.def.name === 'Grizzly Bears'); g.move(b, 'graveyard'); g.flush(); resolveAll(t);
+  check('Kirol: before, not prepared', !k.prepared);
+  g.move(b, 'hand'); resolveAll(t);
+  check('Kirol: a card leaves your graveyard: it becomes prepared (its copy_spell reminder, read)', k.prepared === true && !(defOf(KIR).rdKw.prepared || {}).unread);
+}
+for (const name of ['Skycoach Waypoint', 'Leech Collector // Bloodletting']) {
+  const v = defOf(name).rdKw.prepared; check(`${name}: a "becomes prepared" wording not read is unread (parked)`, !!(v && v.unread), v);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

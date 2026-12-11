@@ -333,6 +333,7 @@ console.log('reading check');
   { const eb = (t, effs) => ps('earthbend', t, [{ kind: 'triggered', trigger: { event: 'etb' }, text: t, effects: effs }], '2');
     check('"Earthbend 2. That land becomes an Island ..." is words:keyword:earthbend', eb('When this creature enters, earthbend 2. That land becomes an Island in addition to its other types.', [{ op: 'put_counter', text: 'earthbend 2' }, { op: 'change_type', text: '' }]).has('words:keyword:earthbend'));
     check('an earthbend with no effect holding it is words:keyword:earthbend', eb('When this creature enters, earthbend 2.', []).has('words:keyword:earthbend')); }
+  check('"Target creature becomes prepared." is words:keyword:prepared', ps('prepared', '{3}, {T}: Target creature becomes prepared.').has('words:keyword:prepared'));
   check('"cast this card from your graveyard using its warp ability" is words:keyword:warp', ps('warp', 'You may cast this card from your graveyard using its warp ability.\nWarp {2}{B}', [], '{2}{B}').has('words:keyword:warp'));
 }
 {

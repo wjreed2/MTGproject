@@ -110,7 +110,7 @@ function renownTriggers(def) {
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
   const lines = linesOf(def), rd = def.rdKw || {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'heal' || n === 'discover' || n === 'earthbend')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'heal' || n === 'discover' || n === 'earthbend' || n === 'prepared')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;
 }
@@ -1423,6 +1423,33 @@ DONE.push('power-up');
 // ("You may cast this card from your graveyard using its warp ability", Timeline Culler) is unread.
 // K4: earthbend N (701.66a): read/earthbend.js marks, per ability, the head effect (rdEb { n, x }) and claims the pieces the
 // data cut the reminder into (rdBy); effects.js earthbend reads those fields. Unread: any earthbend it cannot place.
+// K4: prepared (722.3a): "~ enters prepared" (cards.js def.entersPrepared; read/replacement.js 'by'), "~ becomes prepared" read by
+// read/grant_keyword.js form 'prepared' on the card itself (effects.js: only a card with a prepare spell, not already
+// prepared). Unread: "target creature becomes [un]prepared" (another creature's designation) and any other line.
+SPECIAL.prepared = (def, lines) => {
+  const ls = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
+  let self = 0;
+  const recs = ['triggers', 'statics', 'activated'].flatMap(k => def[k] || []);
+  for (const r of recs.length ? recs : (def.abilities || [])) for (const e of (r.a || r).effects || []) {
+    if (!e) continue;
+    if (e.op === 'grant_keyword' && /prepared/i.test(String(e.keyword || ''))) { let rd = e.rd; try { rd = rd || require('./grant_keyword').read(e, r.a || r, def); } catch (_) { rd = null; } if (rd && rd.form === 'prepared' && !/\btarget\b/i.test(String(e.text || ''))) self++; continue; }
+    // the data's other spellings of "this creature becomes prepared": a copy_spell holding the reminder (read/copy_spell.js
+    // 'by' prepared) or a grant_ability "it becomes prepared": marked e.rdPrep, effects.js prepares the source
+    let cr = null; if (e.op === 'copy_spell') { try { cr = e.rd || require('./copy_spell').read(e, r.a || r, def); } catch (_) { cr = null; } }
+    if ((cr && cr.form === 'by' && cr.by === 'prepared' && def.prepDef) || (e.op === 'grant_ability' && /^prepared$/i.test(String(e.keyword || '')) && /^(?:it|this creature|~) becomes prepared\.?$/i.test(String(e.text || '').trim()))) { e.rdPrep = true; self++; }
+  }
+  let need = 0;
+  for (const l of ls) {
+    if (/\btarget creature becomes (?:un)?prepared\b|\bunprepared\b/i.test(l)) return { unread: l };
+    if (/\benters prepared\.?$/i.test(l) && def.prepDef && def.entersPrepared) continue;
+    if (/\bbecomes prepared\.?$/i.test(l) && def.prepDef) { need++; continue; }
+    return { unread: l };
+  }
+  if (need > self) return { unread: ls.find(l => /becomes prepared/i.test(l)) || '(becomes prepared not read)' };
+  if (!ls.length && !def.prepDef) return { unread: '(no printed line)' };
+  return { param: null, restriction: null, cost: null, n: ls.length };
+};
+DONE.push('prepared');
 SPECIAL.earthbend = (def) => {
   const all = require('./earthbend').ofDef(def);
   const bad = all.find(r => r.unread);
