@@ -252,10 +252,6 @@
     "Cybership": [
      "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
     ],
-    "Cynical Loner": [
-     "the deck check never saw this work: Survival — At the beginning of your second main phase, if this creature is tapped, you may search your library for a card, put it into your graveyard, then shuffle.",
-     "the engine can't yet do: Survival — At the beginning of your second main phase, if this creature is tapped, you may search your library for a card, put it into your graveyard, then shuffle."
-    ],
     "Demonic Junker": [
      "the deck check never saw this work: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
      "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls.",
@@ -4786,10 +4782,6 @@
     "Motivated Pony": [
      "the deck check never saw this work: If a Food entered the battlefield under your control this turn, untap those creatures and they get an additional +2/+2 until end of turn.",
      "the deck check never saw this work: Whenever this creature attacks, attacking creatures get +1/+1 until end of turn."
-    ],
-    "Ninja Pizza": [
-     "the deck check never saw this work: At the beginning of your second main phase, create a Food token.",
-     "the engine can't yet do: At the beginning of your second main phase, create a Food token."
     ],
     "Path of the Ghosthunter": [
      "the deck check never saw this work: If chaos gets more votes or the vote is tied, chaos ensues.",

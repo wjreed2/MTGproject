@@ -85,7 +85,7 @@ const cantBlock = (t, h, o, att, ag) => !t.canBlock(h, o, ag, att);
   const o = g.you.library.find(x => x.def.name === 'Caught Red-Handed'); g.move(o, 'hand');
   const info = g.castable(o, 'hand'); if (info) { g.cast(o, info); settle(t); }
   const mine = g.bf.find(x => x.def.name === 'Hill Giant');
-  // ("Untap that creature" misses the stolen creature's stand-in: an untap-part fault, reported, not this part's)
+  check('Caught Red-Handed: "Untap that creature" untaps the creature taken', !!mine && !mine.tapped, mine && mine.tapped);
   check('Caught Red-Handed: the creature taken has haste and is suspected', !!mine && g.hasKw(mine, 'haste') && isSus(g, mine), mine && [!!mine.suspected]);
 }
 {

@@ -76,6 +76,7 @@ function runRow(r) {
     const pickN = (c, n) => (decline ? [] : aims.length ? aims.filter(a => c.includes(a)).slice(0, n || aims.length) : c.slice(0, n || 1));
     const P = g.pilot;
     if (g.isHuman) return;
+    if (st.ai) return;   // the AI's own choices (a row about what the pilot picks)
     P.chooseOwnTargets = (gg, c, n) => pickN(c, n);
     P.chooseEnemyTargets = (gg, c, n, why, legal) => pickN(legal ? legal() : c, n);
     P.chooseCreatures = (gg, c, n) => pickN(c, n);
