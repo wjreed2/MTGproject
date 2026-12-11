@@ -534,6 +534,12 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });
     },
     /** A cost "Return a land you control to its owner's hand" (Meloku, the Soratami): which land (a tapped one first by default). */
+    /** "Return three creatures you control to their owner's hand" (Dust Elemental): the person picks which. */
+    chooseReturnOwn(g, cands, n, src) {
+      const d = ai.chooseReturnOwn(g, cands, n, src);
+      const r = D.choose({ what: 'return', text: `${src ? src.def.name + ': ' : ''}return ${n} of these to their owner's hand`, cands, min: n, max: n, dflt: d, source: src });
+      return r && r.length === n ? r : d;
+    },
     chooseReturnLand(g, cands, obj) {
       if (forced(cands, 1)) return cands[0];
       const d = ai.chooseReturnLand(g, cands, obj);

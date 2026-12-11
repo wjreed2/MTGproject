@@ -1725,6 +1725,8 @@ function makePilot(options) {
     },
     /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
     chooseUnlessDamage(g, ctx, w) { return false; },
+    /** "Return three creatures you control to their owner's hand" (Dust Elemental): the ones a sacrifice would give up first. */
+    chooseReturnOwn(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).
