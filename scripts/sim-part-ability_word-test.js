@@ -34,6 +34,13 @@ const extra = {
   attacked(c, st) { c.G(st.seat || 'me').attackedThisTurn = true; },
   combat(c, st) { const g = c.G(st.seat || 'me'); c.t.active = g; g.pilot.chooseAttackers = (gg) => gg.bf.filter(o => gg.isCreature(o) && !o.sick); g.combatPhase(); c.settle(); },
   roll(c, st) { const g = c.G(st.seat || 'me'); for (let i = 0; i < (st.n || 1); i++) g.emit('die_roll', { amount: 3, controller: 'you' }); c.settle(); },
+  // P53b: damage dealt to a creature (enrage), poison counters for an opponent (corrupted), a creature tapped (battalion false)
+  dmg(c, st) { const { g, o } = c.bfRef(st.card); (o.home || g).damageCreature(o, st.n || 1, null, {}); c.settle(); },
+  poison(c, st) { c.G(st.seat || 'op').you.poison = st.n; },
+  tapIt(c, st) { const { o } = c.bfRef(st.card); o.tapped = true; },
+  // P53c: a Room's other door unlocked (Game#unlock: fully unlocked, eerie), tokens a seat controls
+  unlock(c, st) { const g = c.G(st.seat || 'me'); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const os = g.unlockOptions(); c.t.active = g; if (!os.length) throw new Error('no door to unlock'); g.unlock(os[0]); g.you.pool.length = 0; c.settle(); c.t.active = c.G('me'); },
+  ntok(c, st) { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken).length; return { ok: n === st.ntok, det: n }; },
   eot(c, st) { const g = c.G(st.seat || 'me'); c.t.active = g; g.emit('end_step', { controller: 'you' }); c.settle(); },
   pt(c, st) {
     const out = []; let ok = true;
@@ -84,11 +91,17 @@ console.log('reader: the words under each ability word');
     [def('A', 'Heroic — Whenever you cast a spell that targets this creature, draw a card.', ['heroic']), 'heroic', false],   // no trigger record: unread
     [def('A', 'Ferocious — When this creature enters, draw a card.', ['ferocious']), 'ferocious', true],
     [def('A', 'Flying', ['threshold']), 'threshold', false],   // no line under the word
+    // P53b
+    [def('A', 'Corrupted — This creature has double strike as long as an opponent has three or more poison counters.', ['corrupted']), 'corrupted', true],
+    [def('A', 'Corrupted — Unless an opponent has three or more poison counters, this spell costs {2} more.', ['corrupted']), 'corrupted', true],
+    [def('A', 'Enrage — Whenever this creature is dealt damage, draw a card.', ['enrage']), 'enrage', false],   // no trigger record: unread
+    [def('A', 'Constellation — Whenever an enchantment you control enters, draw a card.', ['constellation'], { triggers: [{ a: { text: 'Constellation — Whenever an enchantment you control enters, draw a card.', trigger: { event: 'dies' } } }] }), 'constellation', false],   // filed under another event
   ];
   for (const [d, w, want] of cases) { const u = AW.unreadLines(d, w); check(`${w}: "${d.text.slice(0, 80)}" ${want ? 'read' : 'unread'}`, !u === want, u); }
   // revolt and coven: read by the condition reader, not by the WORDS catch-all
   const RB = require('../engine2/sim/read/branch');
   check('revolt condition read as turn left_yours', RB.read({ text: 'if a permanent left the battlefield under your control this turn' }).what === 'left_yours');
+  check('corrupted condition read as opp_poison', RB.read({ text: 'if an opponent has three or more poison counters' }).k === 'opp_poison');
   check('revolt "as long as" read as turn left_yours', RB.read({ text: 'as long as a permanent left the battlefield under your control this turn' }).what === 'left_yours');
 }
 
