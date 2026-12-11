@@ -456,7 +456,7 @@ function cardWordsOk(words, o) {
 const COST_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
 function counterPlan(rc) {
   const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
-  const rank = (o, k, c) => COST_BAD.has(k) ? 0 : k === 'loyalty' ? (c <= 1 ? 9 : 5) : k === '+1/+1' ? 3 : 1;
+  const rank = (o, k, c) => COST_BAD.has(k) ? 0 : k === 'loyalty' ? (c <= 1 ? 9 : 5) : k === 'lore' ? 7 : k === '+1/+1' ? 3 : 1;   // (a Saga's lore counters: its later chapters wait)
   const units = o => Object.entries(o.counters || {}).filter(([k, c]) => c > 0 && ok(k)).sort((a, b) => rank(o, a[0], a[1]) - rank(o, b[0], b[1]) || b[1] - a[1]);
   const take = (list, n) => { const out = []; for (const [o, k, c] of list) { if (n <= 0) break; const m = Math.min(c, n); out.push([o, k, m]); n -= m; } return n > 0 ? null : out; };
   const score = plan => plan.reduce((s, [o, k, m]) => s + m * rank(o, k, (o.counters || {})[k] || 0), 0);
