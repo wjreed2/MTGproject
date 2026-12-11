@@ -125,6 +125,33 @@ const twoObjects = tl => (tl.match(/\b(?:target|each|all)\b/g) || []).length >= 
 /** Keyword abilities a card has only when a line prints them (the data's keyword list also names keyword actions,
  *  "Treasure", "Mill", "Scry", which no line need print). */
 const EVERGREEN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance', 'defender', 'flash', 'shroud', 'fear', 'intimidate', 'prowess', 'horsemanship', 'skulk', 'shadow', 'changeling', 'infect', 'wither', 'flanking', 'banding']);
+// rf1 (11 Dec): in a triggered ability, "that player" / "that opponent" / "they" / "them" / "defending player" / "enchanted
+// player" is the player the event names (or the enchanted player), not a target (115.1: only "target" makes one). The engine
+// never targets it (effects.js playerTargeted needs "target player / opponent" in the effect's words; the op's reader takes the
+// event's player, thatOppOf): a target_* who on such an effect is not an invented target. Read only after the trigger's head
+// ("Whenever an opponent draws a card, they ..."); "each opponent / each player" and a chosen player ("choose an opponent")
+// stay flagged. Proven: scripts/sim-part-event_player-test.js (three seats, the event's player only, through hexproof).
+const EVENT_PLAYER = /\b(?:that player|that opponent|(?:the )?defending player|enchanted player|they|them)\b/;
+function eventPlayer(a, e) {
+  if (!a || a.kind !== 'triggered' || !a.trigger) return false;
+  const bodyOf = t => unquote(String(t || '')).toLowerCase().replace(/^[^—]*—\s*(?=when|whenever|at\b)/, '').replace(/^(?:when|whenever|at)\b[^,]*,\s*/, '');
+  const body = bodyOf((e && e.text) || a.text), all = bodyOf(a.text);   // the effect's clause; the whole ability after its head
+  return EVENT_PLAYER.test(body) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\bof your choice\b/.test(body + ' ' + all);
+}
+// rf1 (11 Dec), effect_type: two wordings the engine reads from the words, whatever the op says.
+//  - "Put one of them into your hand" filed as draw: read/draw.js reads it as cards moved, not drawn (form to_hand / piles:
+//    effects.js drawToHand / drawPiles move them, no draw event, 121.1 / 121.6): not a draw in play. Only "into your hand"
+//    (the reader's who 'you'): "that player puts it into their hand" (Goblin Guide) stays flagged.
+//  - "This ability costs {N} less to activate ..." filed as the ability's own cost_reduction effect: read/activated.js cutOf
+//    reads it as the ability's cost (Game#abilityCost, 602.2b / 601.2f), and OPS.cost_reduction does nothing on resolution.
+//    Only the cut cutOf reads ({N} less, for each / if / during your turn): "{4}{B} less", "{X} less" stay flagged.
+// Proven in play: scripts/sim-part-draw-test.js (to_hand rows: no draw event) and scripts/sim-part-activated-test.js (channel cuts).
+const RA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'activated'));
+function drawMoves(e, a, face, oracle) {
+  try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
+    const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
+    return !!rd && !rd.unread && (rd.form === 'to_hand' || rd.form === 'piles') && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
+}
 /** Check one face: { wrong: [{code, detail}], nofield: [{code, detail}] }. */
 // D3 (DET): the clause words that say who an effect is done to / by, against target.who (see checkFace).
 const WHO_OTHER = /^(?:then\s+)?(that opponent|that player|its owner|its controller|(?:the|that) (?:exiled |sacrificed |destroyed |returned )?(?:card|creature|permanent|spell)'s (?:owner|controller)|the attacking player|(?:the )?defending player|each opponent)\b(?!'s)/;
@@ -342,9 +369,9 @@ function checkFace(face, oracle, kwNames) {
     // the effect type: an op whose verb the words never say
     for (const e of all) {
       cur = e;
-      if (e.op === 'draw' && !kwLine && !/\bdraws?\b|\bdrawn\b|\bconniv|\bcycl/.test(al) && /\binto (?:your|their|its owner's) hand\b/.test(al)) W('effect_type', `draw, but the words put cards into a hand without drawing: ${at.trim().slice(0, 90)}`);
+      if (e.op === 'draw' && !kwLine && !/\bdraws?\b|\bdrawn\b|\bconniv|\bcycl/.test(al) && /\binto (?:your|their|its owner's) hand\b/.test(al) && !drawMoves(e, a, face, oracle)) W('effect_type', `draw, but the words put cards into a hand without drawing: ${at.trim().slice(0, 90)}`);
       if (e.op === 'destroy' && !/\bdestroy/.test(al) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
-      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text))) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
@@ -360,7 +387,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || ''))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

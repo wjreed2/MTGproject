@@ -203,6 +203,7 @@ const TESTS = [
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_double.json",
   "sim-part-p55-test.js scripts/fixtures/parts/extra_trigger.json",
   "sim-part-p55-test.js scripts/fixtures/parts/attack_who.json",
+  "sim-part-event_player-test.js",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_exert.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_exalted.json",
   "sim-part-p55-test.js scripts/fixtures/parts/keyword_shroud.json",
