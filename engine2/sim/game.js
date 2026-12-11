@@ -1184,7 +1184,7 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = null;
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
@@ -1192,6 +1192,7 @@ class Game {
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : obj, { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      else if (c.kind === 'parity') { const k = this.pilot.chooseParity ? this.pilot.chooseParity(this, obj, c) : null; obj.chosenParity = k === 'odd' || k === 'even' ? k : 'even'; this.note(`    ${obj.def.name}: chooses ${obj.chosenParity}`); }   // P48c
       else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
       else if ((c.kind === 'opponent' || c.kind === 'player') && !obj.def.choosePlayer) this.skip(obj.def.name, 'player chosen as it enters: nothing keeps it (def.choosePlayer)');   // P48b: never a silent no-choice
       else if (c.kind !== 'opponent' && c.kind !== 'player' && c.kind !== 'named') this.skip(obj.def.name, 'choice as it enters not modelled: ' + c.kind);   // opponent / player: def.choosePlayer below; named: def._named
@@ -1199,7 +1200,7 @@ class Game {
     // "As this enters, choose a player / an opponent" (read/damage.js def.choosePlayer): remembered on the permanent
     if (obj.def.choosePlayer) {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
-      const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj) : opps[0];
+      const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj, RCH.enterChoices(obj.def).find(c => c.kind === 'opponent' || c.kind === 'player')) : opps[0];   // P48c: its purpose (c.prefer)
       obj.chosenPlayer = p === this ? this : p || null;
       if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
     }

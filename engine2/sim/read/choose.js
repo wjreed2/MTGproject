@@ -27,6 +27,7 @@
 //   number         { lo, hi }                                          "a number between 0 and 10" (hi null: any number)
 //   card_type      { opts: [...] }                                     "a card type" / "artifact, creature, or land"
 //   opponent       { random, secret }
+//   parity         { own }                                             "odd or even" (own: the quality helps its controller's cards)
 const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const lc = s => String(s || '').toLowerCase();
@@ -54,6 +55,7 @@ function phrase(p) {
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
   if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
+  if (/^odd or even$/.test(p)) return { kind: 'parity' };   // P48c: "choose odd or even. (Zero is even.)" (obj.chosenParity / ctx.chosenParity; filter.js 'of the chosen quality')
   // "choose artifact, creature, enchantment, instant, or sorcery" (Cloud Key, Archon of Valor's Reach): a card type from a list
   if ((m = /^([a-z]+(?:, [a-z]+)+,? or [a-z]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); if (ws.every(w => CARD_TYPES.includes(w))) return { kind: 'card_type', opts: ws }; }
   // "a card type other than creature or land" (Stenn), "a card type other than creature" (Arachne)
@@ -88,6 +90,12 @@ function enterChoices(def) {
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
     if (r && r.kind === 'basic_land_type') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
     if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)
+    // P48c: what the choice counts as it enters (the AI's purpose). "enters with a -1/-1 counter on it for each creature that
+    // player controls" (Canker Abomination): the opponent with the fewest creatures; "… for each creature you control of the
+    // chosen type" (Banner of Kinship): the type with the most creatures on our battlefield now.
+    if (r && (r.kind === 'opponent' || r.kind === 'player')) { const cm = /\benters with an? ([+-]1\/[+-]1|[a-z]+) counters? on it for each creature (?:that player|the chosen (?:player|opponent)) controls\b/.exec(lc(def.text)); if (cm) r.prefer = cm[1] === '-1/-1' ? 'fewest_creatures' : 'most_creatures'; }
+    if (r && r.kind === 'parity') r.own = /\bwith mana value of the chosen quality ha(?:s|ve)\b/.test(lc(def.text));   // P48c: a benefit to that quality (Ashling's Prerogative's haste): our own creatures' parity; else the opponents'
+    if (r && r.kind === 'creature_type' && /\benters with an? [a-z+\/1-]+ counters? on it for each creature you control of the chosen type\b/.test(lc(def.text))) r.count = 'battlefield';
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;
@@ -147,6 +155,7 @@ function read(e, a, def) {
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)
   if (rd.form === 'value' && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e); rd.spare = a.effects.slice(i + 1).some(x => x && /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(lc(x.target && x.target.object && x.target.object.text))); rd.harm = a.effects.slice(i + 1).some(x => x && HARM.has(x.op) && !/\baren'?t of\b|\bnot of\b/.test(lc(x.target && x.target.object && x.target.object.text))); }
+  if (rd.kind === 'parity') rd.blockers = /\bcan'?t block\b/.test(lc(a && a.text));   // P48c: the choice stops blockers (Twins of Discord): the AI counts their creatures
   e.rd = rd;
   return rd;
 }

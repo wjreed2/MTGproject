@@ -122,7 +122,10 @@ function classify(e, rd, w, at, def, a) {
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
   if (e.target && e.target.n_targets) rd.n = e.target.n_targets;
-  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {});
+    // P35f (detector, wrong WHO): "from defending player's graveyard" read as your own graveyard (Rysorian Badger): a gap
+    if (form === 'graveyard' && rd.whose === 'you' && /\bdefending player'?s graveyard\b/.test(w)) { rd.form = 'unread'; rd.unread = w; }
+    return rd; };
 
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
@@ -177,7 +180,7 @@ function classify(e, rd, w, at, def, a) {
   { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\b(?:from|in) (a|any|a single|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);   // "in a graveyard": Surgical Extraction (P17b)
     if (m && !f.all && (from === 'graveyard' || from == null || from === 'battlefield')) {
       const gy = /your/.test(m[1]) ? 'you' : /opponent|player/.test(m[1]) ? 'opp' : /single|one graveyard/.test(m[1]) ? 'single' : 'any';
-      const nm = /\bup to (\w+) (?:other )?target\b/.exec(w), nn = /\b(\w+) target cards?\b/.exec(w);
+      const nm = /\bup to (\w+) (?:other )?target\b/.exec(w), nn = /\b(\w+) target (?:[a-z]+ )?cards?\b/.exec(w);   // P35f: "x target creature cards" (Midnight Ritual: X, not one)
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       return set('gy_target', { gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) });
     } }
@@ -217,6 +220,8 @@ function classify(e, rd, w, at, def, a) {
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
+    // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
+    if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
     const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);
     return set('graveyard', { whose, whole });
   }

@@ -1,0 +1,302 @@
+{
+ "part": "amount",
+ "ops": [
+  "gain_life",
+  "pump",
+  "damage",
+  "put_counter",
+  "add_mana"
+ ],
+ "cards": "./fixtures/parts/p35f-cards.json",
+ "rows": [
+  {
+   "card": "Jasmine Seer",
+   "variation": "'2 life for each card revealed this way': two white cards revealed from the hand",
+   "steps": [
+    {
+     "put": "me:Jasmine Seer"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Savannah Lions",
+       "Serra Angel",
+       "Island"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Jasmine Seer"
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jasmine Seer",
+   "variation": "no white card in hand: 0 revealed, no life",
+   "steps": [
+    {
+     "put": "me:Jasmine Seer"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Island"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Jasmine Seer"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ivy Seer",
+   "variation": "'+X/+X where X is the cards revealed this way' (pump): two green cards",
+   "steps": [
+    {
+     "put": "me:Ivy Seer"
+    },
+    {
+     "put": "me:Savannah Lions"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Llanowar Elves",
+       "Craw Wurm",
+       "Island"
+      ]
+     }
+    },
+    {
+     "activate": "me:Ivy Seer",
+     "aim": "me:Savannah Lions"
+    },
+    {
+     "expect": {
+      "Lions 4/3": "pt"
+     },
+     "pt": {
+      "me:Savannah Lions": "4/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cinder Seer",
+   "variation": "'X damage, X = cards revealed this way' (damage): one red card revealed, 3 seats, only the aimed creature is dealt it",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Cinder Seer"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Lightning Bolt",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "anyAim",
+     "anyAim": {
+      "me": "op:Serra Angel"
+     }
+    },
+    {
+     "activate": "me:Cinder Seer"
+    },
+    {
+     "expect": {
+      "1 damage on op's Angel, none on op2's Wurm": "dmg"
+     },
+     "dmg": {
+      "op:Serra Angel": 1,
+      "op2:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Honor the Fallen",
+   "variation": "'1 life for each card exiled this way' (ctx.exiled): creature cards from all graveyards, 3 seats, only the caster gains",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Savannah Lions",
+      "op:Craw Wurm",
+      "op2:Serra Angel",
+      "op2:Island"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Honor the Fallen"
+    },
+    {
+     "count": {
+      "me:life": "+3",
+      "op:life": "+0",
+      "op2:life": "+0",
+      "op2:graveyard": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crypt Incursion",
+   "variation": "'3 life for each card exiled this way': target player's graveyard only (3 seats: op2's card stays, only the caster gains)",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "op:Craw Wurm",
+      "op:Serra Angel",
+      "op:Island",
+      "op2:Savannah Lions"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Crypt Incursion",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+6",
+      "op:life": "+0",
+      "op2:life": "+0",
+      "op:graveyard": 1,
+      "op2:graveyard": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Midnight Ritual",
+   "variation": "X = 2 as paid: two creature cards exiled, a Zombie for each card exiled this way (token effect, 3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Craw Wurm",
+      "me:Savannah Lions",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Midnight Ritual",
+     "x": 2,
+     "aims": [
+      "me:Craw Wurm",
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "count": {
+      "me:graveyard": 2,
+      "me:Zombie Token": 2,
+      "op:Zombie Token": 0,
+      "op2:Zombie Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Midnight Ritual",
+   "variation": "X = 0: nothing exiled, no Zombie",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "cast": "me:Midnight Ritual",
+     "x": 0
+    },
+    {
+     "count": {
+      "me:Zombie Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hour of Eternity",
+   "variation": "X = 2: two creature cards exiled, a token copy for each card exiled this way (4/4 Zombies, 3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Craw Wurm",
+      "me:Savannah Lions",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Hour of Eternity",
+     "x": 2,
+     "aims": [
+      "me:Craw Wurm",
+      "me:Savannah Lions"
+     ]
+    },
+    {
+     "count": {
+      "me:exile": 2,
+      "op:exile": 0
+     }
+    },
+    {
+     "run": "tokCount",
+     "tokCount": {
+      "me": 2,
+      "op": 0,
+      "op2": 0
+     }
+    }
+   ]
+  }
+ ]
+}
