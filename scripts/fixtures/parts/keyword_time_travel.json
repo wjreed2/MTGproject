@@ -3,6 +3,6 @@
 {"card":"Time Beetle","variation":"combat damage to a player: time travel","steps":[{"put":"me:Rotating Fireplace"},{"put":"me:Time Beetle"},{"fire":"me:Time Beetle"},{"counters":{"me:Rotating Fireplace":{"time":2}}}]},
 {"card":"Wibbly-wobbly, Timey-wimey","variation":"WHO: an opponent's permanent with time counters is untouched (3 seats)","seats":3,"steps":[{"put":"op:Rotating Fireplace"},{"put":"op2:Rotating Fireplace"},{"cast":"me:Wibbly-wobbly, Timey-wimey"},{"counters":{"op:Rotating Fireplace":{"time":1},"op2:Rotating Fireplace":{"time":1}}}]},
 {"card":"Wibbly-wobbly, Timey-wimey","variation":"PERSON'S seat: removes a counter","human":"me","answers":{"time_travel":"Remove"},"steps":[{"put":"me:Rotating Fireplace","counters":{"time":1}},{"cast":"me:Wibbly-wobbly, Timey-wimey"},{"asked":{"time_travel":true}},{"counters":{"me:Rotating Fireplace":{"time":1}}}]},
-{"card":"All of History, All at Once","variation":"no time travel effect in its data: unread","steps":[{"expect":{"unread":"kw:All of History, All at Once:time travel:unread"}}]},
+{"card":"All of History, All at Once","variation":"its data had no effect: the printed Time travel. is its spell effect now (a time counter added)","steps":[{"put":"me:Rotating Fireplace"},{"cast":"me:All of History, All at Once"},{"counters":{"me:Rotating Fireplace":{"time":2}}}]},
 {"card":"Time Beetle","variation":"read","steps":[{"expect":{"read":"kw:Time Beetle:time travel:read"}}]}
 ]}
