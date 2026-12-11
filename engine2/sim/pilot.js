@@ -2079,7 +2079,9 @@ function makePilot(options) {
       const CH = require('./read/choose'), fits = o => o && o.def && !o.isToken && CH.nameFits(rd || {}, o.def);
       const locks = src && src.def ? (require('./read/restriction').rdr(src.def).locks || []) : [];
       const ban = locks.find(l => l.kind === 'no_activate_named' || l.kind === 'no_cast_named');
-      const opps = g.table ? g.livingOpps().map(p => p.game) : [];
+      // a name chosen against one player (Memoricide: ctx.nameFrom, the searched player): that player's cards
+      const opps = ctx && ctx.nameFrom && ctx.nameFrom !== g ? [ctx.nameFrom] : g.table ? g.livingOpps().map(p => p.game) : [];
+      const harm = !!(ctx && ctx.nameFrom && ctx.nameFrom !== g) || !!(rd && rd.against);   // a name for searching an opponent's zones (read/search_library.js): their card
       const mine = new Set(g.bf.concat(g.you.hand, g.you.command).map(o => o.def.name));
       const worth = o => (o.isCommander ? 20 : 0) + (o.def.mv || 0) + threat(g, o);
       if (ban || !(ctx && ctx.spell) || opps.length) {
@@ -2088,7 +2090,7 @@ function makePilot(options) {
         const stops = o => !ban || ban.kind === 'no_cast_named' ? true : (o.def.activated || []).concat(o.def.loyaltyAbilities || []).length > 0 || (!ban.nonmana && (o.def.manaAbilities || []).length > 0);
         const pool = seen.filter(stops);
         if (ban && pool.length) return pool.sort((a, b) => worth(b) - worth(a))[0].def.name;
-        if (!ban && ctx && ctx.spell) { /* fall through to our library */ } else if (seen.length) return seen.sort((a, b) => worth(b) - worth(a))[0].def.name;
+        if (!ban && ctx && ctx.spell && !harm) { /* fall through to our library */ } else if (seen.length) return seen.sort((a, b) => worth(b) - worth(a))[0].def.name;
       }
       const lib = g.you.library.filter(fits);
       if (lib.length) return lib.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0].def.name;

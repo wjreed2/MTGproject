@@ -171,7 +171,7 @@ function classify(e, rd, w, at, def, a) {
     return set('self_spell');
 
   // target card(s) in a graveyard
-  { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\bfrom (a|any|a single|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);
+  { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\b(?:from|in) (a|any|a single|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);   // "in a graveyard": Surgical Extraction (P17b)
     if (m && !f.all && (from === 'graveyard' || from == null || from === 'battlefield')) {
       const gy = /your/.test(m[1]) ? 'you' : /opponent|player/.test(m[1]) ? 'opp' : /single|one graveyard/.test(m[1]) ? 'single' : 'any';
       const nm = /\bup to (\w+) (?:other )?target\b/.exec(w), nn = /\b(\w+) target cards?\b/.exec(w);

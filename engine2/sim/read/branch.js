@@ -328,6 +328,69 @@ const READ_TAIL = [
   [/^if you have (more|fewer) (cards in hand|life) than each opponent$/, m => ({ k: 'versus', who: 'you', stat: STAT[m[2]], less: m[1] === 'fewer', each: true })],
   // "if ~ is on the battlefield or in your graveyard" (Skyblade's Boon): the ability's own card, where it is now
   [/^if ([a-z][a-z' ,-]*?) is on the battlefield or in your graveyard$/, m => ({ k: 'self_zone', name: m[1], zones: ['battlefield', 'graveyard'] })],
+  // P33c (the trigger conditions D1b asks). The player the trigger is about ("that player": the event's player; "defending
+  // player": the one the source attacks): "if that player has one or fewer cards in hand" (Bandit's Talent), "if defending
+  // player has two or fewer cards in hand" (Reaper of Night), "if that player has 5 or less life" (Razor Pendulum), "if that
+  // player controls more lands than each other player" (Rivalry), "if that player controls more creatures than you" (Keeper
+  // of the Accord), "if that player controls a Plains" (Spiritual Sanctuary), "if that player is the monarch" (M'Baku),
+  // "if defending player is poisoned" (Septic Rats), "if defending player controls no Walls" (Siege Dragon)
+  [/^if (that|defending) player has (\w+) or (fewer|less) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: '<=', n: num(m[2]) })],
+  [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
+  [/^if (that|defending) player controls (an?|no) ([a-z]+)$/, (m, t, raw) => { const w = m[2] === 'no' ? m[3].replace(/s$/, '') : m[3]; return KNOWN.has(w) || nameWord(w, raw) || nameWord(w + 's', raw) ? { k: 'that_pl', who: m[1], has: w, neg: m[2] === 'no' } : null; }],
+  [/^if (that|defending) player (is the monarch|is poisoned)$/, m => ({ k: 'that_pl', who: m[1], is: /monarch/.test(m[2]) ? 'monarch' : 'poisoned' })],
+  // every player / the battlefield: "if each player has 10 or less life" (Cryptolith Fragment), "if there is no monarch"
+  // (Crown of Gondor), "if no creatures are on the battlefield" (Pestilence), "if there are fifteen or more lands on the
+  // battlefield" (Impending Disaster), "if there are no Zombies on the battlefield" (Sarcomancy), "if your opponents control
+  // no creatures" (Kezzerdrix), "if an opponent has no cards in hand" (Rekindled Flame), "if you have a card in hand"
+  [/^if each player has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'all_life', n: num(m[1]) })],
+  [/^if there is no monarch$/, () => ({ k: 'monarch', who: 'none' })],
+  [/^if no (creatures|lands) are on the battlefield$/, m => ({ k: 'bf_count', what: m[1].slice(0, -1), cmp: '=', n: 0 })],
+  [/^if there are (\w+) or more (creatures|lands) on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2].slice(0, -1), cmp: '>=', n: num(m[1]) })],
+  [/^if there are no ([a-z]+?)s on the battlefield$/, (m, t, raw) => (nameWord(m[1] + 's', raw) ? { k: 'bf_count', sub: m[1], cmp: '=', n: 0 } : null)],
+  [/^if your opponents control no (creatures|lands|artifacts|enchantments)$/, m => ({ k: 'opp_none', what: m[1].slice(0, -1) })],
+  [/^if an opponent has no cards in hand$/, () => ({ k: 'opp_hand0' })],
+  [/^if you have (?:a|one or more) cards? in hand$/, () => ({ k: 'hand', cmp: '>=', n: 1 })],
+  [/^if you have (\w+) or more cards in your library$/, m => (num(m[1]) == null ? null : { k: 'library', n: num(m[1]) })],
+  // the source itself: "if this creature has defender" (Guardian of the Ages), "if it doesn't have first strike" (Momentum
+  // Rumbler: the source), "if it's not suspected" (Rubblebelt Braggart), "if this creature is on the battlefield" (Myr Servitor)
+  [/^if this creature has (defender|flying|trample|haste|vigilance|reach|menace|first strike|double strike|deathtouch|lifelink)$/, m => ({ k: 'has_kw', who: 'self', kw: m[1] })],
+  [/^if it doesn'?t have (defender|flying|trample|haste|vigilance|reach|menace|first strike|double strike|deathtouch|lifelink)$/, m => ({ k: 'has_kw', who: 'it', kw: m[1], neg: true })],
+  [/^if it'?s not suspected$/, () => ({ k: 'state', who: 'it', what: 'suspected', neg: true })],
+  [/^if this creature is on the battlefield$/, () => ({ k: 'on_bf' })],
+  // P/T of the event's creature against this creature's: "if that creature's power is greater than this creature's" (Pelt
+  // Collector), "if that creature has greater power or toughness than this creature" (Evolving Adaptive), "if it has greater
+  // power or toughness than Hulkling", "if its power is greater than this creature's power or its toughness is greater than
+  // this creature's toughness" (Sharp-Eyed Rookie)
+  [/^if that creature'?s power is greater than this creature'?s$/, () => ({ k: 'pt_vs', stats: ['power'] })],
+  [/^if (?:that creature|it) has greater power or toughness than (?:this creature|[a-z][a-z' ,-]*)$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
+  [/^if its power is greater than this creature'?s power or its toughness is greater than this creature'?s toughness$/, () => ({ k: 'pt_vs', stats: ['power', 'toughness'] })],
+  // the object's P/T as it last existed: "if its power was 2 or greater" (Deathknell Berserker), "if its toughness was less
+  // than 1" (Massacre Girl), "if that creature had power 2 or less" (Driftgloom Coyote), "if that creature is 1/1" (Sigil Captain)
+  [/^if its (power|toughness) was (?:(\w+) or (greater|less)|less than (\w+))$/, m => { const n = num(m[2] || m[4]); return n == null ? null : { k: 'pt', who: 'it', was: true, stat: m[1], cmp: m[4] ? '<' : m[3] === 'greater' ? '>=' : '<=', n }; }],
+  [/^if that creature had (power|toughness) (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'it', was: true, stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  [/^if that creature is (\d+)\/(\d+)$/, m => ({ k: 'pt_is', p: +m[1], t: +m[2] })],
+  // this turn, from the records the game keeps: "if you didn't attack with a creature this turn" (Curious Obsession), "if no
+  // creatures attacked this turn" (Charging Cinderhorn), "if this creature didn't attack this turn" (Erg Raiders), "if you
+  // discarded a card this turn" (Mysterio's Mirage), "if you didn't play a land this turn" (Mercadian Atlas), "if this
+  // creature was dealt damage this turn" (Wall of Resistance), "if no creatures died this turn" (Titan Hunter), "if you were
+  // dealt 4 or more damage this turn" (Boarded Window), "if you gained or lost life this turn" (Starseer Mentor), "if you
+  // gained and lost life this turn" (Lunar Convocation), "if you've cast three or more instant and sorcery spells this turn"
+  // (Arclight Phoenix), "if Hixus entered this turn" / "if this creature didn't enter the battlefield this turn" (Cactuar)
+  [/^if you didn'?t attack with a creature this turn$/, () => ({ k: 'turn', what: 'attacked', neg: true })],
+  [/^if no creatures attacked this turn$/, () => ({ k: 'turn', what: 'any_attacked', neg: true })],
+  [/^if this creature (did|didn'?t) attack this turn$/, m => ({ k: 'turn', what: 'self_attacked', neg: m[1] !== 'did' })],
+  [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
+  [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],
+  [/^if this creature was dealt damage this turn$/, () => ({ k: 'turn', what: 'hurt', who: 'self' })],
+  [/^if no creatures died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, neg: true })],
+  [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
+  [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
+  [/^if you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
+  [/^if (this creature|that creature|[a-z][a-z'-]*) (entered|didn'?t enter the battlefield) this turn$/, (m, t, raw) => {
+    const plain = /^(this|that) creature$/.test(m[1]);
+    if (!plain && (/^(it|that|this|a|an)$/.test(m[1]) || !nameWord(m[1], raw))) return null;   // a name: capitalised in the printed words
+    return { k: 'turn', what: 'self_entered', who: m[1] === 'that creature' ? 'it' : 'self', neg: /didn/.test(m[2]) };
+  }],
 ];
 // "a Bird, Frog, Otter, or Rat" / "creature" / "Angel or Berserker" -> { k: 'turn', what: 'entered', n, kinds } (null: a word not read)
 function entered(n, phrase, raw) {

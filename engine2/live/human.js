@@ -1172,7 +1172,7 @@ function makeHumanPilot(D) {
       names.sort();
       if (dflt) { const i = names.indexOf(dflt); if (i >= 0) names.splice(i, 1); names.unshift(dflt); }
       if (!names.length) return dflt;
-      const i = D.pickOne({ card: src, text: `${src ? src.def.name + ': ' : ''}choose a card name`, options: names, dflt: 0 });
+      const i = D.pickOne({ what: 'card_name', card: src, text: `${src ? src.def.name + ': ' : ''}choose a card name`, options: names, dflt: 0 });
       return names[i] || dflt;
     },
     /** "Enchant player" (a curse): which player it enchants. */
