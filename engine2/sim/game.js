@@ -1295,6 +1295,9 @@ class Game {
       if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
       else { entAdd('+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
     }
+    // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked).
+    // 702.98b, it can't block while it has a +1/+1 counter: Table#canBlock.
+    if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered && this.pilot.chooseUnleash && this.pilot.chooseUnleash(this, obj)) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); }
     // Exploit (702.110a): "When this creature enters, you may sacrifice a creature." One trigger per instance, a granted one
     // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
     if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !this.etbLocked(obj))
@@ -7984,7 +7987,7 @@ const MENTOR_REC = { a: { kind: 'triggered', trigger: { event: 'attack', control
   idx: 'mentor', keyword: true, check: (g, ctx) => require('./effects').mentorTargets(g, ctx.src).length > 0 };
 // Afflict N (702.130a): the defending player (the one whose creatures blocked it) loses N life.
 /** Afflict N's number: the keyword's parameter, else the printed "Afflict N". */
-function afflictN(d) { return parseInt(d.keywords.get('afflict'), 10) || parseInt((/\bafflict (\d+)/i.exec(d.text || '') || [])[1], 10) || 0; }
+function afflictN(d) { const r = RKW.kw(d, 'afflict'); return r ? r.param * (r.n || 1) : 0; }   // K5: read/keyword.js (702.130b: each instance triggers; one trigger for the sum)
 /** Damage dealt to a player (its record `r`) this turn `k`: the fact and the total (bloodthirst). */
 function hurt(r, k, n) { if (r.hurtKey !== k) { r.hurtKey = k; r.hurtN = 0; } r.hurtN += n; }
 /**

@@ -15,6 +15,8 @@
 //   "paired:<seat>:<Card>:<Card>|none"  soulbond: who it is paired with (702.95)
 //   "zone:<seat>:<Card>:<zone>"
 //   run "upkeep:<seat>"                 that player's upkeep triggers go on the stack and resolve
+//   "canblock:<seat>:<Blocker>:<seat>:<Attacker>:yes|no"  run "fight:<seat>:<Attacker>:<seat>:<Blocker>|none" (one combat)
+//   run "handact:<seat>:<Card>" / "gyact:<seat>:<Card>" (its first hand / graveyard ability), expect "handok" / "gyok" / "hand:<seat>:<Card>:yes|no"
 //   run "pad:<seat>:<n>"                n Ornithopter tokens onto the seat's battlefield (permanents to count)
 const { runTable } = require('./sim-part-p26-run');
 const tablePath = (() => { const P = require('path'), fs = require('fs'), a = process.argv[2]; const tries = [P.resolve(a), P.resolve(__dirname, '..', a), P.resolve(__dirname, a), P.resolve(__dirname, a.replace(/^(\.\/)?scripts\//, ''))]; return tries.find(f => fs.existsSync(f)) || tries[0]; })();
@@ -59,6 +61,25 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'upkeep') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g.phase = 'upkeep'; g.emit('upkeep'); if (g._upkeepTriggers) g._upkeepTriggers(); g.runAt(g.atUpkeep || []); x.settle(); g.phase = 'main1'; x.t.active = was; };
   // run "mill:<seat>:<n>" the player mills n cards (Game#mill, one event); "millc:<seat>:<n>" the same with n creature cards on top
   if (kind === 'mill' || kind === 'millc') return x => { const g = x.G(a); if (kind === 'millc') { const cs = g.you.library.filter(o => o.def.isCreature).slice(0, +b); const rest = g.you.library.filter(o => !cs.includes(o)); g.you.library.length = 0; g.you.library.push(...cs, ...rest); } g.mill(+b); x.settle(); };
+  // "canblock:<seat>:<Blocker>:<seat>:<Attacker>:yes|no"  Table#canBlock
+  if (kind === 'canblock') { const e = String(k).split(':')[5]; return x => { const B = x.bfRef(a + ':' + b), A = x.bfRef(c + ':' + d); if (!B.o || !A.o) return { ok: false, det: 'missing' }; const can = !!x.t.canBlock(B.g, B.o, A.g, A.o); return { ok: e === 'yes' ? can : !can, det: can }; }; }
+  // run "fight:<seat>:<Attacker>:<seat>:<Blocker>|none"  one combat: the attacker attacks that seat, blocked by the blocker
+  if (kind === 'fight') return x => {
+    const A = x.bfRef(a + ':' + b), ag = A.g, dg = x.G(c), p = ag.opps.find(q => q.game === dg), B = d === 'none' ? null : x.bfRef(c + ':' + d).o;
+    for (const y of x.t.games) y.pilot.chooseBlocks = () => new Map(B ? [[A.o, [B]]] : []);
+    let once = true;
+    ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[A.o, p]]); return [A.o]; };
+    ag.pilot.chooseDefender = (h, o) => h.attackPlan && h.attackPlan.get(o);
+    A.o.sick = false; A.o.tapped = false;
+    const was = x.t.active; x.t.active = ag; ag.extraCombats = 0; ag.phase = 'combat'; ag.combatPhase(0); x.settle(); ag.phase = 'main1'; x.t.active = was;
+  };
+  // run "handact:<seat>:<Card in hand>"  activate its first hand ability (Game#handActivatable / #activateFromHand), plenty of mana
+  // expect "handok:<seat>:<Card in hand>:yes|no"  may it be activated now
+  if (kind === 'handact' || kind === 'handok') return x => { const g = x.G(a), o = g.you.hand.find(y => y.def.name === b); if (!o) return { ok: false, det: 'not in hand' }; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const rec = o.def.handAbilities[0], info = rec && g.handActivatable(o, rec); if (kind === 'handok') { g.you.pool.length = 0; return { ok: c === 'yes' ? !!info : !info, det: !!info }; } if (info) g.activateFromHand(o, rec, info); g.you.pool.length = 0; x.settle(); };
+  // run "gyact:<seat>:<Card in graveyard>"  activate its first graveyard ability; expect "gyok:<seat>:<Card>:yes|no"
+  if (kind === 'gyact' || kind === 'gyok') return x => { const g = x.G(a), o = g.you.graveyard.find(y => y.def.name === b); if (!o) return { ok: false, det: 'not in graveyard' }; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const rec = o.def.gyAbilities[0], info = rec && g.graveyardActivatable(o, rec); if (kind === 'gyok') { g.you.pool.length = 0; return { ok: c === 'yes' ? !!info : !info, det: !!info }; } if (info) g.activateFromGraveyard(o, rec, info); g.you.pool.length = 0; x.settle(); };
+  // expect "hand:<seat>:<Card>:yes|no"  the card is in the seat's hand
+  if (kind === 'hand') return x => { const h = x.G(a).you.hand.some(y => y.def.name === b); return { ok: c === 'yes' ? h : !h, det: x.G(a).you.hand.map(y => y.def.name).join(', ') }; };
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
   return undefined;
 } });

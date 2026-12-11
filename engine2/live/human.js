@@ -905,6 +905,10 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
     },
+    /** K5 unleash (702.98a): the person chooses whether it enters with a +1/+1 counter. */
+    chooseUnleash(g, obj) { return D.yesno({ what: 'unleash', card: obj, text: `${obj.def.name} (unleash): have it enter with a +1/+1 counter? (it can't block as long as it has one)`, dflt: ai.chooseUnleash(g, obj), yesWord: 'With a counter', noWord: 'Without' }); },
+    /** K5 graft (702.58a): the person chooses whether to move a +1/+1 counter onto the creature that entered. */
+    chooseGraft(g, src, onto) { return D.yesno({ what: 'graft', card: src, text: `${src.def.name} (graft): move a +1/+1 counter from it onto ${onto.def.name}?`, dflt: ai.chooseGraft(g, src, onto), yesWord: 'Move it', noWord: 'Keep it' }); },
     /** K5 soulbond (702.95a): the person chooses the creature to pair with, or none (may). */
     chooseSoulbond(g, src, cands) {
       const r = D.choose({ what: 'soulbond', text: `${src.def.name} (soulbond): you may pair it with ${cands.length === 1 ? cands[0].def.name : 'one of these creatures'} (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseSoulbond(g, src, cands)].filter(Boolean), source: src, suggest: false });

@@ -766,13 +766,15 @@ async function catalog() {
       const missing = [...ps].filter(p => !vp.has(p));
       if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { verified++; if (isTop) topVerified++; } }
       else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
+      else if (missing.length === 2 && process.env.CATALOG_PAIRS) { const k = missing.sort().join(' + '); (global.__pairs = global.__pairs || new Map()).set(k, (global.__pairs.get(k) || 0) + 1); }   // K5: pairs of missing parts (CATALOG_PAIRS=1)
     }
   }
   await db.end();
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
   console.log(readingKnown ? `…and not flagged by the reading check = VERIFIED: ${verified} (${topVerified} of the ${top} most played)` : 'the reading check has not been run (engine2/fixtures/reading-flags.json is missing): no card counts as verified yet');
-  console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([p, c]) => `${p} ${c}`).join(', '));
+  if (global.__pairs) console.log('pairs of missing parts, by cards they would complete together: ' + [...global.__pairs].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
+  console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
 }
 
 // ── compare, report ─────────────────────────────────────────────────────────────────────────────────────────────
