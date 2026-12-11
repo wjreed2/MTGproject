@@ -2549,6 +2549,9 @@ class Game {
     }
   }
   emit(event, payload) {
+    // Haunt (702.55a, POOLA): a creature card with haunt that dies is exiled haunting a creature (HAUNT_REC); "When the creature
+    // it haunts dies" (read/trigger_leave.js rd.haunt) triggers from exile for the card haunting the creature that died (702.55c).
+    if (event === 'dies' && payload && payload.obj && !payload.fwd) this.hauntDies(payload.obj);
     // Champion (702.72a, POOLA; cards.js): the linked leaves trigger of a champion that exiled a card (src.championed)
     if (event === 'ltb' && payload && payload.obj && payload.obj.championed && !payload.fwd) { const o = payload.obj; this.queue.push({ src: o, rec: CHAMPION_BACK_REC, evt: { obj: o, c: o.championed } }); o.championed = null; }
     if ((event === 'etb' || event === 'landfall') && payload && !payload.fwd) { const T = this.table || this; if (T.etbHold) { T.etbHold.list.push([this, event, payload]); return; } }
@@ -5960,7 +5963,36 @@ class Game {
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) { this.move(obj, 'library'); this.shuffle(this.you.library); }
       // (K2: an escaped instant or sorcery goes to its owner's graveyard like any other, 702.138a: escape has no exile clause)
-      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
+      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
+      // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."
+      if (!fizzled && !obj.isCopy && !obj.castCopy && d.keywords.has('haunt') && obj.zone === 'graveyard') this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });   // a card played from exile (impulse draw) goes to the graveyard like any other
+    }
+  }
+  /** Haunt (702.55a, POOLA): "exile it haunting target creature" (any creature that can be targeted). The AI haunts an
+   *  opponent's creature most likely to die (least toughness), else its own; the person chooses (pilot.chooseHaunt). */
+  haunt(card) {
+    if (card.zone !== 'graveyard') return;
+    const T = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    const cands = T.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !h.hasKw(o, 'shroud') && !(h !== this && h.hasKw(o, 'hexproof')) && !h.hasKw(o, 'protection')));
+    if (!cands.length) { this.note(`    haunt: no creature to haunt (${card.def.name} stays in the graveyard)`); return; }
+    const tough = o => (o.home || this).chars(o).toughness;
+    const pick = this.pilot.chooseHaunt ? this.pilot.chooseHaunt(this, card, cands) : cands.slice().sort((a, b) => ((a.home || this) === this ? 1 : 0) - ((b.home || this) === this ? 1 : 0) || tough(a) - tough(b))[0];
+    if (!pick || !cands.includes(pick)) return;
+    this.move(card, 'exile'); if (card.zone !== 'exile') return;
+    card.haunts = { o: pick, entry: pick.bfEntries || 0 };
+    this.note(`    ${card.def.name} is exiled haunting ${pick.home && pick.home !== this ? pick.home.name + "'s " : ''}${pick.def.name}`);
+  }
+  hauntDies(obj) {
+    if (obj.def && obj.def.keywords && obj.def.keywords.has('haunt') && !obj.isToken) this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });
+    const TL = require('./read/trigger_leave');
+    for (const h of this.table ? this.table.games : [this]) for (const c of h.you.exile) {
+      if (!c.haunts || c.haunts.o !== obj || c.haunts.entry !== (obj.bfEntries || 0)) continue;
+      c.haunts = null;
+      // the data files "When this creature enters or the creature it haunts dies" as a dies record, or only as the etb one
+      // (Blind Hunter): one record per printed line, the dies one first
+      const recs = (c.def.triggers || []).filter(rec => rec.a && rec.a.trigger && !rec.keyword && /\bthe creature (?:it|this card) haunts dies\b/i.test(String(rec.a.text || '')) && (rec.a.trigger.event !== 'dies' || TL.read(rec, c.def).haunt));
+      const seen = new Set();
+      for (const rec of recs.sort((x, y) => (y.a.trigger.event === 'dies') - (x.a.trigger.event === 'dies'))) { if (seen.has(rec.a.text)) continue; seen.add(rec.a.text); h.queue.push({ src: c, rec, evt: { obj } }); }
     }
   }
   /**
@@ -8253,6 +8285,8 @@ const CHAMPION_BACK_REC = { a: { kind: 'triggered', trigger: { event: 'ltb', con
  *  player firebends as it resolves (Game#bend). */
 const FIREBEND_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Firebending' }, idx: 'firebending', keyword: true,
   run: (g, ctx) => { const n = ctx.evt.n; if (n > 0) { for (let i = 0; i < n; i++) g.you.pool.push('R'); g.dirty(); g.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); } g.bend('fire'); } };
+const HAUNT_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Haunt' }, idx: 'haunt', keyword: true,
+  run: (g, ctx) => { const c = ctx.evt.card; if (c && c.zone === 'graveyard' && c.moves === ctx.evt.at) (c.home || g).haunt(c); } };
 const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', controller_scope: 'you' }, effects: [], text: 'Persist / undying' }, idx: 'comeback', keyword: true,
   run: (g, ctx) => { const { ck, h, card, gyLeft } = ctx.evt; const kw = ck === '-1/-1' ? 'persist' : 'undying';
     if (!card || card.zone !== 'graveyard' || (card.gyLeft || 0) !== gyLeft || h.eliminated) { g.note(`    ${card ? card.def.name : kw}: it is no longer in the graveyard (${kw} does nothing)`); return; }
