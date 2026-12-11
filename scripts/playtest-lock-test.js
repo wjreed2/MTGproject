@@ -50,7 +50,8 @@ console.log('card lock');
     check('D9: a cost reduction count whose filter words name no subtype is words:quantity (Sea Gate Colossus)', /^filter: party/.test(ug(cr('party — up to one each of Cleric, Rogue, Warrior, and Wizard'))), ug(cr('party — up to one each of Cleric, Rogue, Warrior, and Wizard'))); }
   // D1c (DET3): a condition read false on an empty table but null with permanents on it (Sceptre of Eternal Glory)
   { const sc = t => ({ name: 'Sc', isPermanent: true, types: new Set(['artifact']), keywords: new Map(), abilities: [{ kind: 'mana', cost: { tap: true }, text: '{T}: Add three mana of any one color. ' + t, effects: [{ op: 'add_mana', mana: 'any one color', n: { kind: 'fixed', value: 3 }, condition: { text: t } }] }] });
-    check('D1c: a mana condition null on a populated table is words:condition', L.partsOf(sc('Activate only if you control three or more lands with the same name.')).has('words:condition'), L.useGaps(sc('Activate only if you control three or more lands with the same name.')));
+    check('D1c: a mana condition null on a populated table is words:condition', L.partsOf(sc("Activate only if kitsa's power is 3 or greater.")).has('words:condition'), L.useGaps(sc("Activate only if kitsa's power is 3 or greater.")));   // (another card's name: read, null in play)
+    check('D1c: Sceptre of Eternal Glory\'s condition, read by P33d, is no gap', !L.partsOf(sc('Activate only if you control three or more lands with the same name.')).has('words:condition'), L.useGaps(sc('Activate only if you control three or more lands with the same name.')));
     check('D1c: …a read one is not', !L.partsOf(sc('Activate only if you control three or more lands.')).has('words:condition')); }
   // D10 (DET3): mana abilities Game#sources drops: net zero (Cascading Cataracts) and a no-{T} one beside a {T} one (Skull of Ramos)
   { const ma = (text, cost, mana, n) => ({ kind: 'mana', text, cost, effects: [{ op: 'add_mana', mana, n: n == null ? undefined : { kind: 'fixed', value: n } }] });
@@ -515,6 +516,17 @@ async function poolTests() {
   names.sort((a, b) => a.k.localeCompare(b.k));
   const seats = require('../lib/playtest/card-pass').SPARRING_SEATS;
   for (const s of L.LOCK_SKIP) { const i = names.findIndex(n => n.slug === s); check(`left out of the lock, never a sparring opponent: ${s}`, i >= seats + 5, { rank: i, seats }); }
+}
+{
+  console.log('P55c: the data keyword double (701.10) is read when every ability naming doubling holds a doubling another part reads; else words:keyword:double');
+  const L = require('./playtest-card-lock');
+  const ab = (text, effects) => ({ kind: 'activated', text, cost: '{3}', effects });
+  const oddA = ab('{3}, {T}: Double the amount of each type of unspent mana you have.', [{ op: 'add_mana', text: 'Double the amount of each type of unspent mana you have.' }]);
+  const plainA = ab('{2}: Double target creature\'s power until end of turn.', [{ op: 'pump', text: '', rd: { key: 'k', double: { power: true, toughness: false, scope: 'one', k: 1 } } }]);
+  const odd = { name: 'Test Cube', keywords: new Map([['double', null]]), text: oddA.text, abilities: [oddA], activated: [{ a: oddA }] };
+  const plain = { name: 'Test Fury', keywords: new Map([['double', null]]), text: plainA.text, abilities: [plainA], activated: [{ a: plainA }] };
+  check('mana doubling (no reader) is words:keyword:double', L.partsOf(odd).has('words:keyword:double') && L.partsOf(odd).has('keyword:double'), [...L.partsOf(odd)]);
+  check('a pump that doubles power is plain keyword:double', !L.partsOf(plain).has('words:keyword:double') && L.partsOf(plain).has('keyword:double'), [...L.partsOf(plain)]);
 }
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);

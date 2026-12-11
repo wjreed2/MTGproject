@@ -470,4 +470,18 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
     check('Luminous Rebuke, only its own creature tapped: full cost, and it destroys the opponent\'s creature', !!i && cost(i) === '4W' && sa.zone === 'graveyard' && mine.zone === 'battlefield', [cost(i), sa.zone, mine.zone]);
   }
+  // ── "Activated abilities of creatures you control cost {2} less … not less than one mana" (Game#groupAbilityCut) ───────
+  console.log('a cut to the activated abilities of a group of creatures, never below one mana');
+  {
+    const { g, op, putIn, lands } = pod(['Training Grounds', 'Walking Wall'], ['Heartstone']);
+    lands(g, 'Plains', 1);
+    const ww = putIn(g, 'Walking Wall');
+    const rec = () => ww.def.activated.find(r => /\{3\}/.test(r.a.text || ''));
+    check('Walking Wall\'s {3} ability: not with one land and no cut', !g.activatable(ww, rec()), 'activatable');
+    putIn(g, 'Training Grounds'); g.dirty();
+    check('…with Training Grounds ({2} less): {1}, activatable with one land', !!g.activatable(ww, rec()), sk(g));
+    putIn(op, 'Heartstone'); op.dirty(); g.dirty();
+    for (const o of g.bf) if (o.def.isLand) o.tapped = true; g.dirty();
+    check('…and an opponent\'s Heartstone ({1} more off): still {1}, never below one mana: not with no untapped land', !g.activatable(ww, rec()), 'activatable for nothing');
+  }
 };

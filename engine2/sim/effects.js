@@ -3351,8 +3351,8 @@ const OPS = {
         return any;
       }
       const each = rd.dblKinds === 'each';
-      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (each || k === '+1/+1' ? v : 0), 0);
-      const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub) ? e.target.object : null) || { types: ['creature'] };
+      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (each || k === rd.dblKinds ? v : 0), 0);
+      const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub || e.target.object.or_self) ? e.target.object : null) || { types: ['creature'] };   // (P55c: or_self, The Millennium Calendar)
       let ts;
       const fm = Object.assign({}, f, { controller: null, all: false, up_to: null });
       if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
@@ -3367,7 +3367,7 @@ const OPS = {
         });
         if (ctx.announcing) return false;
       }
-      for (const o of ts) { const b = {}; for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (each || k === '+1/+1')) b[k] = v; (o.home || g).putCounters(o, b, by); }
+      for (const o of ts) { const b = {}; for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (each || k === rd.dblKinds)) b[k] = v; (o.home || g).putCounters(o, b, by); }
       if (ts.length) { g.note(`    double the counters on ${ts.length > 3 ? ts.length + ' permanents' : ts.map(o => o.def.name).join(', ')}`); g.sba(); }
       return ts.length > 0;
     }
@@ -4764,6 +4764,12 @@ const OPS = {
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
     if (rd.form === 'by' && rd.by === 'damage') return false;   // another part plays these words (read/damage.js noPrevent)
+    // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
+    // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).
+    if (rd.form === 'shape' && rd.shape) {
+      if (rd.shape.part) return !ctx.announcing && !!(ctx.shapeDid && ctx.shapeDid.size);
+      return shapeOp(g, e, ctx, Object.assign({ form: 'shape' }, rd.shape));
+    }
     // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
     if (rd.form === 'emblem_nomax') {
       if (ctx.announcing) return false;
@@ -5499,8 +5505,8 @@ function shapeRead(e, ctx) {
  * effect with one timestamp (layers.js). Targets are chosen as the spell or ability goes on the stack; a group is found
  * on resolution; "it" is what the step before acted on.
  */
-function shapeOp(g, e, ctx) {
-  const rd = shapeRead(e, ctx);
+function shapeOp(g, e, ctx, rdOver) {
+  const rd = rdOver || shapeRead(e, ctx);
   if (rd.form === 'part') {
     // said in the same sentence as the change before it ("becomes an X/X creature"), and applied with it as one effect:
     // the deck check's coverage hears that this half was done too (it changes nothing more by itself)
@@ -5567,6 +5573,30 @@ function shapeOp(g, e, ctx) {
   };
   let one = sp;
   if (sp.chosenLand) { const ty = ctx.chosenLandType; if (!ty) return false; one = Object.assign({}, sp, { subs: { set: [ty], kind: 'land' } }); }   // the type chosen as it resolves
+  // P23b: the choice the change names (read/change_type.js): the source's as it entered ('src'), the one this ability made
+  // just before ('that': ctx), or one made now as it resolves ('pick', 608.2d; the person is asked through human.js)
+  if (sp.chosen || sp.chosenC || sp.chosenL) {
+    const subIn = (sb, k, v) => (sb && (sb.set || sb.add || []).includes(k) ? Object.assign({}, sb, sb.set ? { set: sb.set.map(x => (x === k ? v : x)) } : { add: sb.add.map(x => (x === k ? v : x)) }) : sb);
+    if (sp.chosen) {
+      let t = sp.chosen === 'src' ? src && src.chosenType : ctx.chosenType;
+      if (!t && sp.chosen === 'pick' && g.pilot.chooseCreatureType) { t = g.pilot.chooseCreatureType(g, src, { harm: sp.harm }); if (t) { ctx.chosenType = t; g.note(`    ${cardName(ctx)}: chooses ${t}`); } }
+      if (!t) return skip(g, ctx, e.op + ': no creature type was chosen: ' + String(e.text || ctx.abilityText || '').slice(0, 60));
+      one = Object.assign({}, one, { subs: subIn(one.subs, '$type', String(t).toLowerCase()) });
+    }
+    if (sp.chosenC) {
+      let c = sp.chosenC === 'src' ? src && src.chosenColor : ctx.chosenColor;
+      if (!c && sp.chosenC === 'pick' && g.pilot.chooseColor) { c = g.pilot.chooseColor(g, src, Object.assign({}, ctx, { forShape: objs })); if (/^[WUBRG]$/.test(c || '')) { ctx.chosenColor = c; g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[c]}`); } }
+      if (!/^[WUBRG]$/.test(c || '')) return skip(g, ctx, e.op + ': no colour was chosen: ' + String(e.text || ctx.abilityText || '').slice(0, 60));
+      const cs = one.colors; one = Object.assign({}, one, { colors: cs.set ? { set: cs.set.map(x => (x === '$color' ? c : x)) } : { add: cs.add.map(x => (x === '$color' ? c : x)) } });
+    }
+    if (sp.chosenL) {
+      let t = sp.chosenL === 'src' ? src && src.chosenLandType : ctx.chosenLandType;
+      if (!t && sp.chosenL === 'pick' && g.pilot.chooseBasicLandType) { t = g.pilot.chooseBasicLandType(g, objs[0], ctx); if (t) { ctx.chosenLandType = String(t).toLowerCase(); g.note(`    ${cardName(ctx)}: chooses ${t}`); } }
+      if (!t) return skip(g, ctx, e.op + ': no basic land type was chosen: ' + String(e.text || ctx.abilityText || '').slice(0, 60));
+      one = Object.assign({}, one, { subs: subIn(one.subs, '$land', String(t).toLowerCase()) });
+    }
+    one = Object.assign({}, one, { chosen: null, chosenC: null, chosenL: null });
+  }
   if (sp.pt) { const p = lock(sp.pt.p), t = lock(sp.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(sp.pt)); one = Object.assign({}, one, { pt: { p, t } }); }
   const d = rd.dur;
   const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : 'perm';
@@ -5596,6 +5626,7 @@ function shapeOp(g, e, ctx) {
 function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
+  if (rd.by === 'crew' || rd.by === 'station') return true;                  // P23b: Game#crew; k7d.js (Game#isCreature at N+)
   return rd.parked ? false : skip(g, ctx, e.op + ' (' + rd.by + ') not modelled: ' + String(e.text || ctx.abilityText || '').slice(0, 70));
 }
 

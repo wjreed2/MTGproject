@@ -745,7 +745,7 @@ class Game {
     // 616.1: the player dealt the damage (or the permanent's controller) chooses the order of the replacements: the "+N"
     // first or the doubling first (the AI takes the lesser; the person is asked)
     const opts = [n * mult + add, (n + add) * mult];
-    const who = to && to.pilot ? to : null;
+    const who = to && to.pilot && !o.peek ? to : null;   // (a combat prediction, Table#duel peek: no question)
     const pick = who && who.pilot.chooseDamageOrder ? who.pilot.chooseDamageOrder(who, opts, { n, add, mult, src: srcObj }) : null;
     return opts.includes(pick) ? pick : Math.min(...opts);
   }
@@ -1325,6 +1325,7 @@ class Game {
     const forms = RS.rdr(obj.def).entersTapped;   // read/restriction.js entersTappedForm, one per sentence
     if (!forms) return false;
     if (obj.def.isLand && this.rules().landsUntapped) return false;
+    if (LAY.lostAsEnters(this, obj)) return false;   // P23b, 614.12: it enters with no abilities (Blood Moon on Bojuka Bog)
     for (const f of forms) {
       switch (f.kind) {
         // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
@@ -5984,6 +5985,7 @@ class Game {
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
       } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     }
+    { const gc = this.groupAbilityCut(obj); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
       x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
@@ -6602,6 +6604,20 @@ class Game {
   // ── abilities used from other zones ───────────────────────────────────────
   /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
   /** "Ninjutsu / equip abilities you activate cost {1} less": the total cut for that kind of ability. */
+  /** "Activated abilities of creatures [you control] cost {N} less" (read/cost.js by 'group'): the cut for this object's ability, any seat's. */
+  groupAbilityCut(obj) {
+    if (!this.isCreature(obj)) return 0;
+    let n = 0;
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered) continue;
+      for (const r of o.def.statics) for (const e of r.a.effects || []) {
+        if (e.op !== 'cost_reduction') continue;
+        const rd = RC.read(e, r.a, o.def);
+        if (rd.by === 'group' && (!rd.mine || h === this)) n += rd.n;
+      }
+    }
+    return n;
+  }
   abilityCut(kind) {
     let n = 0;
     for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind) n += k.n;
