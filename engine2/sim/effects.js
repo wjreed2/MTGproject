@@ -2496,6 +2496,7 @@ const OPS = {
     players = players.filter(Boolean);
     const candsOf = h => {
       let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));
+      if (rd.anyOf) cs = cs.filter(o => rd.anyOf.some(x => F.matches(h, Object.assign({ types: ['permanent'] }, x), o, ctx.src)));   // "a Plains or a white permanent" (Omen of Fire)
       if (rd.other && ctx.src) cs = cs.filter(o => o !== ctx.src);
       if (rd.notHost && ctx.src) cs = cs.filter(o => o !== ctx.src.attachedTo);
       if (rd.notOwn) cs = cs.filter(o => o.owner && o.owner !== h);
@@ -2511,6 +2512,7 @@ const OPS = {
     const amount = h => {
       if (rd.half) { const k = candsOf(h).length / 2; return rd.half === 'up' ? Math.ceil(k) : Math.floor(k); }
       if (rd.n != null) return rd.n;
+      if (rd.nPer) return h.bf.filter(o => F.matches(h, rd.nPer, o, null)).length;   // "for each white permanent they control": that player's own count
       return F.quantity(g, e.n, ctx, 1);
     };
     if (!rd.half && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
