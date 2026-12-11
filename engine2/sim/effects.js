@@ -4012,11 +4012,11 @@ const OPS = {
         // "Until end of turn, whenever target creature deals damage" (Spiritualize): the creature, a target of this spell
         if (rd.bound === 'target') { const tg = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1) || []).slice(0, 1) : []; }); if (ctx.announcing) return false; ctx.boundTo = tg; }
         if (ctx.announcing) return false;
-        if (rd.bound !== 'target' && side(e, ctx, 'you') !== 'you') break;   // (bound to a target: the target is the creature watched)
+        if (rd.bound !== 'target' && !rd.scope && side(e, ctx, 'you') !== 'you') break;   // (a scoped head, "whenever a player …": the caster's trigger, whoever the data names)   // (bound to a target: the target is the creature watched)
         // bound to one creature: the target of this effect, or the creature an earlier part chose ("that creature")
         let bound = null;
         if (rd.bound) { bound = (rd.bound === 'target' ? ctx.boundTo || [] : ctx.aimed && ctx.aimed.length ? ctx.aimed : ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!bound.length) return skip(g, ctx, 'turn trigger: no creature to watch'); }
-        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, bound, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: rd.head } } }, null);
+        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, bound, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: rd.scope || 'you' }, effects: e.sub, text: rd.head } } }, null);
         return true;
       }
       case 'player_trigger': {
@@ -4307,6 +4307,12 @@ const OPS = {
         }
         // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
+        // P15c: "its owner may play it": the permission is the owner's, on the card in the owner's exile
+        if (rd.owner) {
+          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; }
+          g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+          return true;
+        }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const grp = rd.oneOf ? {} : null;
@@ -7312,6 +7318,27 @@ function putOf(g, e, ctx, rd, f) {
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     return picks.length > 0;
+  }
+  if (rd.pool === 'exiled_with') {
+    // P15c: a card exiled with the source, from any player's exile, onto the battlefield under this player's control (another
+    // player's card through a stand-in, Game#borrow): the target (announced), a random one, one with mana value X, or one chosen
+    const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && o.def.isPermanent && (!rd.types || rd.types.some(t => t === 'permanent' || o.def.types.has(t))) && (!rd.mvX || o.def.mv === (ctx.x || 0))));
+    let one = null;
+    if (rd.targeted) {
+      const pick = chosen(g, e, ctx, () => { const c = all(); return c.length ? (g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o)).slice(0, 1) : []; });
+      if (ctx.announcing) return false;
+      one = (pick || []).find(o => o && o.zone === 'exile' && o.exiledWith === ctx.src);
+    } else {
+      const c = all();
+      one = !c.length ? null : rd.random ? c[Math.floor(g.rng() * c.length)] : ((g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o))[0] || c[0]);
+    }
+    if (!one) return false;
+    const h = one.home || g, it = h === g ? one : g.borrow(h, one, 'quiet');
+    if (!it) return false;
+    g.note(`    put ${one.def.name} onto the battlefield${h === g ? '' : ' from ' + h.name + "'s exile"}`);
+    g.move(it, 'battlefield', { tapped, withCounters: rd.withCounters || undefined });
+    ctx.last = it.zone === 'battlefield' ? [it] : [];
+    return it.zone === 'battlefield';
   }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.

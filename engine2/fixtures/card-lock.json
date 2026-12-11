@@ -855,10 +855,6 @@
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Its activated abilities can't be activated this turn."
     ],
-    "Release to the Wind": [
-     "the deck check never saw this work: For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
-     "the engine can't yet do: For as long as that card remains exiled, its owner may cast it without paying its mana cost."
-    ],
     "Selvala, Heart of the Wilds": [
      "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
     ],
@@ -4507,8 +4503,7 @@
      "the deck check never saw this work: Otherwise, that player discards a card."
     ],
     "The Darkness Crystal": [
-     "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
-     "the engine can't yet do: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
+     "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
     ],
     "Thieves' Tools": [
      "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less."
