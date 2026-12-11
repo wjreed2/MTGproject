@@ -2496,7 +2496,7 @@ class Game {
         }
         // P31e: a counter trigger decides from its reading only (read/trigger_counter_placed.js): what kind, on what, put by whom,
         // once per event or per counter, the Nth counter, the first time this turn; "whenever you proliferate".
-        const rdCt = TCTR.EVENTS.has(tr.event) && !rec.keyword ? TCTR.read(rec, src.def) : null;
+        const rdCt0 = TCTR.EVENTS.has(tr.event) && !rec.keyword ? TCTR.read(rec, src.def) : null, rdCt = rdCt0 && !rdCt0.foreign ? rdCt0 : null;
         if (rdCt) {
           if (rdCt.unread) { if (event === 'counter_placed' && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, 'counter trigger not read: ' + rdCt.unread); continue; }
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(src.zone === 'graveyard' && (rec.gy || (tr.condition && tr.condition.rd && tr.condition.rd.k === 'self_in_gy')))) continue;

@@ -35,7 +35,8 @@ function nameForms(def) {
 function headOf(text) {
   const l0 = String(text || '').split('\n')[0];
   const l = lc(l0).trim().replace(/^[^—]*—\s*/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : ''));
-  const m = /^(?:whenever|when) ([^,.]*)/.exec(l);
+  // the head ends at the comma that does not continue a list ("a Goblin, Orc, or Army you control, ~ deals ...")
+  const m = /^(?:whenever|when) ([^.]*?)(?:, (?![a-z-]+(?:,| or ))(?!or [a-z-]+ )|\.|$)/.exec(l);
   return m ? m[1].trim() : null;
 }
 const KIND = '(\\+1\\/\\+1|-1\\/-1|[a-z]+)';
@@ -49,8 +50,12 @@ function readSubj(s, def, rd) {
   rd.subj = f;
   return true;
 }
+// heads of other events the data files under counter_placed: not this part's; Game keeps its older path for them (rd.foreign),
+// and the lock keeps the card unverified (unread)
+const FOREIGN = /^(?:you win a coin flip|you roll\b|the ring tempts you|you put one or more counters on a permanent or player)/;
 function readHead(h, def) {
   if (!h) return { unread: '(no head)' };
+  if (FOREIGN.test(h)) return { unread: h, foreign: true };
   if (/^you proliferate$/.test(h)) return { hear: 'proliferated', who: 'you' };
   let m, rd = { hear: 'counter_placed', kind: null, who: null };
   let cnt, subj;
@@ -129,6 +134,25 @@ function fits(G, rd, evt, src, F, event) {
   return true;
 }
 /** How many times one event sets it off: "a +1/+1 counter is put" once per counter. */
+/** The card pass: a counter event at the table that sets it off (or null). */
+function synth(g, src, rec, F) {
+  const rd = read(rec, src.def);
+  if (rd.unread) return null;
+  if (rd.hear === 'proliferated') return { h: g, ev: 'proliferated', payload: { controller: 'you' } };
+  const opp = (g.opps.find(p => p.game && !p.game.eliminated) || {}).game || null;
+  let h = g, o = null;
+  if (rd.self) o = src;
+  else {
+    const seats = rd.theirOwn || (rd.subj && rd.subj.whose === 'opp') ? [opp] : rd.subj && rd.subj.whose === 'you' ? [g] : [g, opp];
+    for (const s of seats.filter(Boolean)) { o = s.bf.find(x => x !== src && require('./trigger_etb').objFits(s, rd.subj, x, src, F)); if (o) { h = s; break; } }
+  }
+  if (!o) return null;
+  h = o.home || h;
+  const kind = rd.kind || '+1/+1', amount = 1;
+  if (rd.reach) { o.counters = Object.assign({}, o.counters, { [kind]: rd.reach }); }
+  const by = rd.who === 'you' ? g : rd.who === 'opp' ? (rd.theirOwn ? h : opp) : h;
+  return { h, ev: 'counter_placed', payload: { obj: o, kind, amount, bundle: { [kind]: amount }, first: true, by, controller: 'you' } };
+}
 function times(rd, evt) { return rd.each && rd.hear === 'counter_placed' ? Math.max(1, evt.amount || 1) : 1; }
 
-module.exports = { read, parse, fits, times, readHead, EVENTS };
+module.exports = { read, parse, fits, times, synth, readHead, EVENTS };
