@@ -324,5 +324,57 @@ console.log('reading check');
     check(`${k}: so only the read one is verified`, L.cleanState(o, new Set(['keyword:' + k, k]), new Set(), true) === 'ran' && L.cleanState(p, new Set(['keyword:' + k, k]), new Set(), true) === 'verified', [L.cleanState(o, new Set(['keyword:' + k, k]), new Set(), true), L.cleanState(p, new Set(['keyword:' + k, k]), new Set(), true), [...L.partsOf(p)]]);
   }
 }
-console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+// The lock reads only the house decks the card pass seats (lib/playtest/decks.js housePoolFirst), not the whole pool: they
+// must be the very snapshots the whole pool's first ones by name are, whatever the files' order, with an unreadable deck
+// skipped and decks of the same name in file order. (Card rows from the sim fixtures; no database.)
+async function poolTests() {
+  console.log('the lock\'s sparring decks');
+  const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+  const D = require('../lib/playtest/decks');
+  const CP = require('../lib/playtest/card-pass');
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'engine2', 'sim', 'fixtures', 'talrand-spellslinger.json'), 'utf8'));
+  const cmd = fx.cards.find(c => c.commander);
+  const rows = new Map(fx.cards.filter(c => c.row).map(c => [c.row.name, Object.assign({}, c.row, { ir_json: c.ir ? JSON.stringify(c.ir) : null, status: 'valid' })]));
+  let asked = 0, broken = false;
+  const db = { async query(sql, p) { if (broken) throw new Error('no database'); if (/LIKE \?/.test(sql)) return [[]]; asked++; return [[].concat(p[0]).map(n => rows.get(n)).filter(Boolean)]; } };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-lockpool-'));
+  const house = path.join(tmp, 'house'); fs.mkdirSync(house);
+  const list = (name, extra) => ({ name, commander: cmd.name, cards: [{ name: cmd.name, qty: 1 }, { name: 'Island', qty: extra ? 98 : 99 }].concat(extra ? [{ name: extra, qty: 1 }] : []) });
+  const put = (f, d) => fs.writeFileSync(path.join(house, f + '.json'), JSON.stringify(d));
+  put('a', list('Zed')); put('b', list('Alpha')); put('c', list('Mid')); put('d', list('Beta', 'No Such Card At All')); put('e', list('Mid')); put('weak-f', list('Aaa')); put('g', list('Yak'));
+  try {
+    D._setPaths({ houseDir: house });
+    const byName = (a, b) => String(a.name || a.commander).localeCompare(String(b.name || b.commander));
+    const whole = (await D.housePoolSnapshots(db, { all: true })).slice().sort(byName);   // as cardPassRecords sorts it
+    check('the whole pool: every readable house deck, the unreadable one left out', whole.length === 6 && whole.every(s => s.origin === 'house') && !whole.some(s => s.slug === 'd'), whole.map(s => s.slug));
+    check('the card pass seats three', CP.SPARRING_SEATS === 3, CP.SPARRING_SEATS);
+    asked = 0;
+    const first = await D.housePoolFirst(db, CP.SPARRING_SEATS);
+    check('the first three by name: the weak list, then file b, then the first of the two decks named Mid', !!first && first.map(s => s.slug).join(',') === 'weak-f,b,c', first && first.map(s => s.slug));
+    let same = !!first; try { assert.deepStrictEqual(first, whole.slice(0, CP.SPARRING_SEATS)); } catch (_) { same = false; }
+    check('…the same snapshots the whole pool gives, weak mark and all', same && first[0].weak === true && !('weak' in first[1]));
+    check('…as new objects each call (a deck\'s process shares nothing)', first[0] !== whole[0] && first[0].cards !== whole[0].cards);
+    check('…reading only the decks up to the third readable one (four of seven)', asked === 4, asked);
+    for (const n of [1, 2, 4, 6]) { const got = await D.housePoolFirst(db, n); let ok = !!got; try { assert.deepStrictEqual(got, whole.slice(0, n)); } catch (_) { ok = false; } check(`the first ${n}: the whole pool's first ${n}`, ok, got && got.map(s => s.slug)); }
+    check('more seats than readable decks: not told this way (the caller reads the whole pool)', await D.housePoolFirst(db, 7) === null);
+    broken = true;
+    check('a database that fails: not told this way either', await D.housePoolFirst(db, 3) === null);
+    broken = false;
+    fs.writeFileSync(path.join(house, 'h.json'), '{ not json');
+    check('a house deck file that cannot be read: not told this way (the whole pool decides, as before)', await D.housePoolFirst(db, 3) === null);
+  } finally {
+    D._setPaths({ houseDir: path.join(__dirname, '..', 'engine2', 'fixtures', 'decks') });
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  // the order the lock starts its decks in: the account's first, then the house decks with the most cards; ties keep their order
+  const size = s => ({ a: 60, b: 80, c: 80, d: 70 })[s];
+  const order = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size);
+  check('longest first, no deck timed yet: the account\'s decks, then by size, ties in their order', order.join(',') === 'owner:1:x,owner:1:y,b,c,d,a', order);
+  const timed = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size, { a: 900000, b: 15000, 'owner:1:x': 30000, c: 15000, zz: 5 });
+  check('…with the last run\'s times: decks never timed first, then the longest', timed.join(',') === 'owner:1:y,d,a,owner:1:x,b,c', timed);
+  check('…every deck still there, once, whatever the times say', L.longestFirst(['b', 'a', 'c'], () => 0, { a: -1, b: 'x', c: null }).join(',') === 'b,a,c');
+}
+poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+});
