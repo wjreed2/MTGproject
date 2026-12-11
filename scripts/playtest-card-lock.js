@@ -170,6 +170,9 @@ function useGaps(def) {
     let r = null; try { r = RB.read(c); } catch (_) { r = null; } return !(r && r.k === 'other_sac'); };   // (T5: "unless they sacrifice a … of their choice": effects.js runList asks that player)
   // (a spell's cost_reduction / cost_increase is Game#costOf's, read by its own part: not run by effects.js run)
   const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
+  // T5 (Hearthhull, the Worldseed): a station striation's counter condition ("2 or more charge counters") on the data's ability;
+  // k7d.js parse strips it from the records it gates (rec.stationN: Game#active), and def.abilities still holds it
+  const stationCond = c => !!(def.stationTiers && def.stationTiers.length) && require('../engine2/sim/read/keyword').stationCondN(c) != null;
   for (const a of def.abilities) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
@@ -182,7 +185,7 @@ function useGaps(def) {
     const walk = effs => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition, wl = wayLater(c, prev); prev = e;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
