@@ -26,7 +26,7 @@
 // Game#_untapLocks, Game#mayAttackAt, Game#_entersTapped, Game#castTimingOk …): see printed() below.
 
 const lc = s => String(s || '').toLowerCase();
-const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
 // "Green spells you control" / "Creature and enchantment spells you control" (Table#uncounterable): {types, colours}, any one of
 // each list; both empty = every spell. A qualifier word outside those is not read ({unread}).
 const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -413,6 +413,7 @@ function readByPrinted(e, a, def) {
     if (r.entersTapped && /enters? (the battlefield )?tapped/.test(t)) return true;
     if (r.noLegendRule && /legend rule/.test(t)) return true;
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
+    if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if (r.noCountersSelf && /can'?t have counters put on/.test(t)) return true;
@@ -563,6 +564,8 @@ function printed(def) {
     // Mirror Box, Sakashima: Game#sba's legend rule (704.5j) skips this player's permanents.
     noLegendRule: /the "legend rule" doesn'?t apply to permanents you control/i.test(text),
     // Necrodominance: "Your maximum hand size is five" (Game#maxHandSize).
+    // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
+    maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),

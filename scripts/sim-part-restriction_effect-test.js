@@ -63,6 +63,7 @@ function runRow(r) {
   if (r.how === 'lose') return loseRow(r, tag);
   if (r.how === 'land') return landRow(r, tag);
   if (r.how === 'untap') return untapRow(r, tag);
+  if (r.how === 'hand') return handRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -208,6 +209,16 @@ function untapRow(r, tag) {
   else g.untapStep();
   check(`${tag}${r.keep ? 'stays tapped' : 'untaps'}`, o.tapped === !!r.keep);
   if (r.steal) { g.sba && g.sba(); check(`${tag}${r.keep ? 'still controls' : 'gives back'} ${r.victim}`, mine() === !!r.keep); }
+}
+
+// P54d "Your maximum hand size is N / reduced by N / increased by N" (402.2; printed maxHand / maxHandDelta, Game#maxHandSize): the
+// latest set size, then the changes; only its controller's (the other seat keeps seven); the cleanup discard goes down to it.
+function handRow(r, tag) {
+  const t = scene([...r.cards, 'Island']), [g, h] = t.games;
+  for (const c of r.cards) put(g, c);
+  check(`${tag}maximum hand size ${r.max}`, g.maxHandSize() === r.max, g.maxHandSize());
+  check(`${tag}the other seat keeps seven`, h.maxHandSize() === 7, h.maxHandSize());
+  if (r.max < 10) { while (g.you.hand.length < r.max + 2) { const o = g.you.library[0]; g.move(o, 'hand'); } g.flush(); t.active = g; const n0 = g.you.hand.length; g.cleanupHand(); check(`${tag}cleanup discards down to ${r.max}`, g.you.hand.length === r.max, [n0, g.you.hand.length]); }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

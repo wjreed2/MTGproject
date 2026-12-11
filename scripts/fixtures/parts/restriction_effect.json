@@ -71,6 +71,13 @@
   {"v": "may_not_untap", "card": "Vedalken Shackles", "how": "untap", "victim": "Craw Wurm", "steal": false, "keep": false, "note": "false: nothing held, it untaps"},
   {"v": "may_not_untap", "card": "Coffin Queen", "how": "untap", "victim": "Craw Wurm", "steal": false, "keep": false, "note": "false: nothing held, it untaps"},
   {"v": "may_not_untap", "card": "Rubinia Soulsinger", "how": "untap", "victim": "Craw Wurm", "steal": true, "person": false, "keep": false, "note": "person chooses to untap: the creature goes back"},
-  {"v": "may_not_untap", "card": "Vedalken Shackles", "how": "untap", "victim": "Llanowar Elves", "steal": false, "person": true, "keep": true, "note": "person keeps it tapped"}
+  {"v": "may_not_untap", "card": "Vedalken Shackles", "how": "untap", "victim": "Llanowar Elves", "steal": false, "person": true, "keep": true, "note": "person keeps it tapped"},
+  {"v": "max_hand_delta", "card": "Thought Eater", "how": "hand", "cards": ["Thought Eater"], "max": 4},
+  {"v": "max_hand_delta", "card": "Thought Devourer", "how": "hand", "cards": ["Thought Devourer"], "max": 3},
+  {"v": "max_hand_delta", "card": "Trusted Advisor", "how": "hand", "cards": ["Trusted Advisor"], "max": 9},
+  {"v": "max_hand_delta", "card": "Minamo Scrollkeeper", "how": "hand", "cards": ["Minamo Scrollkeeper", "Thought Eater"], "max": 5, "note": "+1 and -3"},
+  {"v": "max_hand_set", "card": "Twenty-Toed Toad", "how": "hand", "cards": ["Twenty-Toed Toad"], "max": 20},
+  {"v": "max_hand_set", "card": "Cecily, Haunted Mage", "how": "hand", "cards": ["Cecily, Haunted Mage"], "max": 11},
+  {"v": "max_hand_set", "card": "Necrodominance", "how": "hand", "cards": ["Necrodominance", "Thought Eater"], "max": 2, "note": "five, then -3"}
  ]
 }
