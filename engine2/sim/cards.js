@@ -291,6 +291,7 @@ function buildDef(entry) {
   require('./read/grant_ability').parse(def);
   require('./read/cost').parse(def);            // P32: the card's additional / alternative cost lines and every cost_reduction / cost_increase (ac.rd, a.rd, e.rd)
   require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
+  require('./read/branch').durations(def);     // P33b: "for as long as you control ~ / ~ remains tapped" on pump, grant_keyword, restriction (e.rdDur)
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
   require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
@@ -478,7 +479,7 @@ function castOptions(def, entry) {
   require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
-  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends']) require('./read/trigger_' + ev).parse(def);   // P31f
+  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger']) require('./read/trigger_' + ev).parse(def);   // P31f
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)

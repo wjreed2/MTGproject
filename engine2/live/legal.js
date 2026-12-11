@@ -189,6 +189,7 @@ function castCandidates(g) {
     const back = o.def.backDef;
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
   }
+  if (g.syncExiledWith) g.syncExiledWith();
   for (const o of g.you.exile) {
     if (o.foretold) { add(o, 'foretell'); continue; }
     if (o.plotted) { add(o, 'plot'); continue; }
@@ -432,6 +433,7 @@ function landCandidates(g) {
     if (o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc') out.push({ obj: o, back: true });
     else if (!o.def.isLand && o.def.backDef && o.def.backDef.isLand) out.push({ obj: o, back: true });
   }
+  if (g.syncExiledWith) g.syncExiledWith();
   for (const o of g.you.exile) if (o.def.isLand && g.exilePlayable(o)) out.push({ obj: o });
   const top = g.you.library[0];
   if (top && g.topLand() === top) out.push({ obj: top });
