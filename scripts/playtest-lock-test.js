@@ -173,6 +173,8 @@ console.log('reading check');
   const ex = (t, abilities) => L.partsOf({ name: 'Test Scout', keywords: new Map([['explore', null]]), text: t, abilities: abilities || [] });
   check('an explores line no ability reads is words:keyword:explore', ex('At the beginning of combat on your turn, each Merfolk creature you control explores.').has('words:keyword:explore'));
   check('a Map token maker is keyword:explore only', !ex('When this creature enters, create a Map token. (It\'s an artifact with "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.")').has('words:keyword:explore'));
+  const tx = t => L.partsOf({ name: 'Test Mite', keywords: new Map([['toxic', '2']]), text: t, abilities: [] });
+  check('a printed "Trample, toxic 2" is keyword:toxic only; "Toxic X" is words:keyword:toxic', !tx('Trample, toxic 2').has('words:keyword:toxic') && tx('Toxic X, where X is your devotion to black').has('words:keyword:toxic'));
   check('"whenever a creature you control explores" is the trigger\'s, not the keyword\'s', !ex('Whenever a creature you control explores, put a +1/+1 counter on this creature.').has('words:keyword:explore'));
 }
 {

@@ -23,9 +23,11 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P40b
   'role token', 'craft',
   // P46: the keyword actions (SPECIAL actionKw)
-  'mill', 'scry', 'surveil'];
+  'mill', 'scry', 'surveil',
+  // P55: toxic N (702.164; NUMBERED)
+  'toxic'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
-const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
+const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']);
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {

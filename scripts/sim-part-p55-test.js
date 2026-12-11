@@ -6,6 +6,9 @@
 //   "part:<Card>:<keyword>:has|not"     the card lock gives the card words:keyword:<keyword> (playtest-card-lock.js partsOf)
 //   "zone:<seat>:<Card>:<zone>"         where the card is
 //   run "map:<seat>:<Creature>"         the seat's first Map token's ability (111.10l), aimed at that creature of the seat
+//   run "combat:<seat>[:<blocker seat>:<Blocker>]"  the seat attacks with every untapped non-sick creature; the defenders
+//                                       block nothing (or that blocker blocks the first attacker)
+//   "poison:<seat>:<n>" / "life:<seat>:<n>"  the player's poison counters / life total
 //   "tokens:<seat>:<Name>:<n>"          that many tokens named <Name> on the seat's battlefield
 const { runTable } = require('./sim-part-p26-run');
 const table = require(require('path').resolve(process.argv[2] || './fixtures/parts/keyword_explore.json'));
@@ -24,6 +27,14 @@ const extra = new Proxy({}, { get: (_, k) => {
     const rec = o.def.activated[0], info = g.activatable(o, rec); if (!info) throw new Error('the Map cannot be activated');
     g.activate(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was;
   };
+  if (kind === 'combat') return x => {
+    const g = x.G(a), was = x.t.active; x.t.active = g;
+    g.pilot.chooseAttackers = gg => gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
+    for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const { o } = x.bfRef(b + ':' + c); if (o) m.set(atts[0], [o]); } return m; };
+    g.combatPhase(); x.settle(); x.t.active = was;
+  };
+  if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
+  if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
   return undefined;
 } });
