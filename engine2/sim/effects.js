@@ -4059,7 +4059,7 @@ const OPS = {
       case 'emblem': {
         if (ctx.announcing) return false;
         if (side(e, ctx, 'you') !== 'you') break;
-        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [] }, rd.how === 'static' ? e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
       // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
@@ -5133,7 +5133,9 @@ const OPS = {
  * A v7 restriction on resolution ("target creature can't block this turn", "spells you control can't be countered this turn",
  * "that creature doesn't untap during its controller's next untap step"). What the kernel does not model is a logged skip.
  */
+const LURE_ONE_E = new Map();   // P54c rd.lureOne: the effect aimed at its one target creature (one object per wording: copies share it)
 function restrictOnce(g, e, ctx, rd) {
+  if (rd.lureOne) { const key = JSON.stringify(e.target) + '|' + (e.text || ''); if (!LURE_ONE_E.has(key)) LURE_ONE_E.set(key, Object.assign({}, e, { rd, target: rd.lureOne === 'self' ? { who: 'you', object: { or_self: true } } : { who: 'any', n_targets: 1, object: { types: ['creature'] } } })); e = LURE_ONE_E.get(key); }
   const text = e.text || ctx.abilityText || '', k = rd.k;
   if (rd.form === 'kw') {
     const kws = rd.kws, f0 = (e.target && e.target.object) || {};
@@ -5142,9 +5144,9 @@ function restrictOnce(g, e, ctx, rd) {
     if (pk && ctx.announcing) return false;
     // (a spell's effects may be copies of the parsed ones: the earlier effect is found by its op and target words)
     const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
-    const hit = pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, kws.some(k => /^no_activate/.test(k)) && (f0.types || []).some(t => t !== 'creature'));
+    const hit = pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
-    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: untilOf(e) }, /^no_activate/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
+    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: untilOf(e) }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
     return hit.length > 0;
   }
@@ -6049,7 +6051,7 @@ function removal(g, e, ctx, act) {
     const picks = chosen(g, e, ctx, () => {
       const opposing = cands.filter(o => g.isForeign(o));
       if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
-      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx);
+      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
     });
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
@@ -7128,6 +7130,7 @@ function manifestOf(g, e, ctx, rd) {
     const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
     const made = g.manifest(pick, false);
     for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
+    if (made) { ctx.last = [made]; ctx.blinked = [made]; }      // "manifest dread, then attach this Equipment to / put counters on that creature" (P47)
     return !!made;
   }
   if (rd.fromHand) {
@@ -7136,7 +7139,9 @@ function manifestOf(g, e, ctx, rd) {
   }
   const n = Math.max(1, (e.n && F.quantity(g, e.n, ctx, 1)) || (rd.two ? 2 : 1));
   let any = false;
-  for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, rd.cloak)) any = true;
+  const made = [];
+  for (let i = 0; i < n && g.you.library.length; i++) { const o = g.manifest(null, rd.cloak); if (o) { any = true; made.push(o); } }
+  if (made.length) { ctx.last = made; ctx.blinked = made.slice(); }   // "… and attach this enchantment to it", "then put a +1/+1 counter on it" (P47)
   return any;
 }
 /** Put cards onto the battlefield (from hand, from what was revealed, a land from hand or graveyard, the cards exiled this way). */

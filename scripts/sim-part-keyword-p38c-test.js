@@ -186,8 +186,10 @@ for (const r of table.equip) {
   const extra = r.kind === 'sacrifice' ? ['Memnite'] : r.kind === 'sacrifice_artifact' ? ['Ornithopter'] : r.kind === 'discard' ? ['Opt'] : [];
   const { t, g, op, put, lands } = pod([r.eq, 'Hill Giant', 'Troll Ascetic', ...extra], ['Memnite']);
   lands(g, BASICS, 2);
-  const e = put(g, r.eq), A = put(g, 'Hill Giant'), B = put(g, 'Troll Ascetic'), theirs = put(op, 'Memnite');
+  // (P47: the creatures first: Dissection Tools now manifests dread as it enters, from the top of the library)
+  const A = put(g, 'Hill Giant'), B = put(g, 'Troll Ascetic');
   for (const n of extra) put(g, n, r.kind === 'discard' ? 'hand' : 'battlefield');
+  const e = put(g, r.eq), theirs = put(op, 'Memnite');
   const rec = (e.def.activated || []).find(x => isEquipRec(x));
   // only at sorcery speed: not on another player's turn, not with something on the stack
   t.active = op; g.phase = 'opp';
@@ -204,7 +206,7 @@ for (const r of table.equip) {
   if (r.kind === 'mana') check(`${r.eq}: its cost {${r.cost}} is paid`, avail0 - g.available() === r.cost, [avail0, g.available()]);
   if (r.kind === 'life') check(`${r.eq}: its cost (pay ${r.n} life) is paid`, life0 - g.you.life === r.n, [life0, g.you.life]);
   if (r.kind === 'discard') check(`${r.eq}: its cost (discard a card) is paid`, g.you.hand.length === hand0 - 1, [hand0, g.you.hand.length]);
-  if (r.kind === 'sacrifice') check(`${r.eq}: its cost (sacrifice a creature) is paid`, g.bf.filter(o => g.isCreature(o)).length === 2 && A.zone === 'battlefield', g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
+  if (r.kind === 'sacrifice') check(`${r.eq}: its cost (sacrifice a creature) is paid`, g.bf.filter(o => g.isCreature(o) && !o.faceDown).length === 2 && A.zone === 'battlefield', g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
   if (r.kind === 'sacrifice_artifact') check(`${r.eq}: its cost (sacrifice an artifact) is paid`, !g.bf.some(o => o.def.name === 'Ornithopter'));
   // the opponent's creature is never a candidate
   const seen = []; g.pilot.chooseCreatures = (gg, c) => { seen.push(...c); return c.filter(o => o === B); };
