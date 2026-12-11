@@ -671,7 +671,7 @@ class Game {
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
-          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
+          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
@@ -5514,6 +5514,13 @@ class Game {
    * Lands this player may play from the graveyard now: every one under a standing permission (Crucible of Worlds; one a
    * turn for Muldrotha), and those a narrower one allows (Kagha: a land milled this turn, sharing its once a turn).
    */
+  /** P15b: the top card of the library when a standing permission lets this player play it as a land ("you may play lands
+   * from the top of your library"; "historic lands" only those: Crystal Skull), else null. */
+  topLand() {
+    const r = this.rules(), top = this.you.library[0];
+    if (!top || !top.def.isLand) return null;
+    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) ? top : null;
+  }
   gyLands() {
     const r = this.rules(), out = new Set();
     if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);
@@ -6036,7 +6043,7 @@ class Game {
       if (k.zone === 'exile_with') continue;                               // Game#exilePlayable offers those
       const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
       for (const o of pool) {
-        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this))) continue;
+        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this, k.src))) continue;
         const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
         const key = keys.find(x => src.used[x] !== this.turnKey);
         if (keys.length && !key) continue;

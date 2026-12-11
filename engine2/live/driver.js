@@ -370,7 +370,7 @@ function makeDriver(c, port, hs) {
       const zones = ev.type === 'activate' ? ['battlefield', 'hand', 'graveyard'] : ['hand', 'command', 'graveyard', 'exile', 'library'];
       const o = D.findOwn(g, r, zones);
       const name = (o && o.def.name) || r.name || 'that card';
-      if (!o || (o.zone === 'library' && !(g.rules().landsFromTop && g.you.library[0] === o))) return `You don't have ${name} where you could ${ev.type === 'play_land' ? 'play' : ev.type === 'activate' ? 'activate' : 'cast'} it`;
+      if (!o || (o.zone === 'library' && !((g.rules().landsFromTop && g.you.library[0] === o) || g.topLand() === o))) return `You don't have ${name} where you could ${ev.type === 'play_land' ? 'play' : ev.type === 'activate' ? 'activate' : 'cast'} it`;
       if (ev.type === 'play_land') {
         if (!(o.def.isLand || (o.def.backDef && o.def.backDef.isLand))) return `${name} is not a land: cast it instead`;
         if (T.active !== g) return `You can play a land only on your own turn`;

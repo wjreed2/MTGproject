@@ -247,12 +247,38 @@ function classify(e, rd, w, at, def, a) {
   rd.form = 'unread'; rd.unread = (w || at).slice(0, 160);
 }
 
+// P15b: a standing permission on the top card of the library with qualifiers on what may be cast (and which lands may be
+// played): "[Once each turn, ]you may [play [historic] lands and ]cast [a|an] <types> spell[s] [with power N or greater |
+// with mana value N or less | with flash or flying | of the chosen type] from the top of your library" (Glarb, Crystal
+// Skull, Realmwalker, Errant and Giada, Assemble the Players), and "[you may] play lands from the top of your library"
+// (Radha). Fields on st: words (types / subtypes, 'historic'), powCmp / mvCmp {op, n}, kws (keywords, any of), chosen (the
+// source's chosen creature type), landWords (which lands), once. A rider on the spells cast this way ("If you cast a
+// creature spell this way, it gains haste") is another sentence: the caller refuses it (rider).
+function topQualified(t, at) {
+  const s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
+  if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
+  const m = /^(once each turn, )?you may (play (historic )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
+  if (!m) return null;
+  if (/\bif you cast [^.]* this way\b/.test(at)) return { unread: 'rider' };   // the rider on what was cast this way: not read
+  const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
+  if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
+  const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null, once: !!m[1], landWords: m[3] ? ['historic'] : null };
+  const q = m[5].trim();
+  let c;
+  if (!q) return st;
+  if ((c = /^with (power|mana value) (\d+) or (greater|less)$/.exec(q))) { st[c[1] === 'power' ? 'powCmp' : 'mvCmp'] = { op: c[3] === 'greater' ? '>=' : '<=', n: +c[2] }; return st; }
+  if ((c = /^with ([a-z]+)(?: or ([a-z]+))?$/.exec(q)) && ['flash', 'flying', 'haste', 'trample', 'deathtouch', 'lifelink', 'vigilance', 'reach', 'defender'].includes(c[1])) { st.kws = [c[1], c[2]].filter(Boolean); return st; }
+  if (q === 'of the chosen type') { st.chosen = true; return st; }
+  return null;
+}
+
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
 function staticOf(w, at, dt) {
   const t = w || at;
   let m;
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
   if ((m = /^you may play ([a-z]+?)(?:s| lands) from your graveyard\.?$/.exec(t)) && m[1] !== 'land') return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: [], landSub: m[1] };
+  { const tq = topQualified(t, at); if (tq && !tq.unread) return tq; }
   if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
     const words = m[2].replace(/ spells\b/g, '').split(/,? and |, | or |\/| and\/or /).map(x => x.trim()).filter(Boolean);
     if (words.some(x => !/^[a-z]+$/.test(x))) return null;
