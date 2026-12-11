@@ -2334,9 +2334,9 @@ function disturbFaceUnread(back) {
 module.exports.disturbFaceUnread = disturbFaceUnread;
 // Overload (702.96a): "target" becomes "each" (game.js overloaded: target.object.all). Read only when every targeted
 // effect of the spell is an effect type whose 'each' form the K2 table proves (scripts/fixtures/parts/keyword_overload.json);
-// any other ('each creature you don't control' damage / tap reach one opponent, 'each player' discards, doubling,
+// damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
-const OVERLOAD_OK = new Set(['bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
+const OVERLOAD_OK = new Set(['damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
 function overloadWhy(def) {
   const bad = [];
   const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
