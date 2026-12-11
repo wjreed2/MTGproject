@@ -25,6 +25,9 @@
 //             'random' ("Choose one at random").
 //   cost      null | 'spree' (702.172: each mode's "+ {cost}") | 'entwine' (702.42) | 'escalate' (702.120: the cost for
 //             each mode beyond the first).
+//   may       "you may choose two": no mode, or exactly the count (min 0; one alone is filled up to the count).
+//   diffPlayer "Each mode must target a different player": each chosen mode's player target is another player (announce);
+//             no more modes than players who can be targeted.
 //   more      "If <cond>, [you may] choose two / both / any number / one or more instead": { cond, max, may } with the
 //             condition read by read/branch.js (filter.js condition), or { control: '<type>', max, may } for "if you
 //             control a Wizard / commander as you cast this spell".
@@ -85,10 +88,12 @@ function readHead(head, n) {
   // the last line that has it (a keyword line before it: "Escalate {2} (…)\nChoose one or more —")
   const lines = String(head || '').split(/\n/).filter(l => /\bchooses?\b/i.test(l.replace(/\([^)]*\)/g, ' ')));
   let h = lc(lines.length ? lines[lines.length - 1] : head).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*[—–:]\s*$/, '').replace(/\.$/, '');
-  const at = h.search(/(?:^|[,.:—–]\s*|\bthen\s+)(?:(?:an|each|target) opponent chooses|choose)\b(?! (?:a|an|target|new|odd|creature|artifact|land)\b)/);
+  const at = h.search(/(?:^|[,.:—–]\s*|\bthen\s+)(?:(?:an|each|target) opponent chooses|(?:you may )?choose)\b(?! (?:a|an|target|new|odd|creature|artifact|land)\b)/);
   if (at < 0) return { unread: head };
   h = h.slice(at).replace(/^[,.:—–]\s*|^then\s+/, '');
   const out = { chooser: 'you', repeat: false, unchosen: null, more: null };
+  // "you may choose two" (Shadrix Silverquill): none, or exactly the count (rd.may)
+  if (/^you may choose /.test(h)) { out.may = true; h = h.replace(/^you may /, ''); }
   let m = /^(an|each|target) opponent chooses (.*)$/.exec(h);
   if (m) { if (m[1] !== 'an') return { unread: head, part: 'modal: ' + m[1] + ' opponent chooses' }; out.chooser = 'opponent'; h = 'choose ' + m[2]; }
   // sentences after the count: "You may choose the same mode more than once." / "If …, choose both instead." / "Activate only …"
@@ -98,7 +103,9 @@ function readHead(head, n) {
   Object.assign(out, c);
   for (const s of ss.slice(1)) {
     if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
-    if (/^activate only\b/.test(s)) continue;                                    // the activated reader's (read/activated.js)
+    if (/^activate only\b/.test(s)) continue;
+    // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
+    if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
     if ((m = MORE.exec(s))) {
       const max = m[3] === 'two' || m[3] === 'both' ? 2 : n, min = m[3] === 'any number' ? 0 : m[3] === 'one or more' ? 1 : max;
       const cm = CONTROL.exec(m[1]);
@@ -107,7 +114,7 @@ function readHead(head, n) {
       if (!cm && !require('./branch').isRead({ text: 'if ' + m[1] })) return { unread: head, part: 'condition (P33): ' + m[1] };
       continue;
     }
-    return { unread: head, part: /each mode must target a different player/.test(s) ? 'target: each mode a different player' : 'modal' };
+    return { unread: head, part: 'modal' };
   }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
@@ -187,7 +194,7 @@ function readAll(e, text, def) {
   if (cost === 'spree') return { form: 'modes', modes, min: 1, max: n, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'spree', at: 'cast', diffNames };
   if (cost === 'tiered') return { form: 'unread', modes, unread: head || text, part: 'keyword:tiered', parked: true };
   const hd = readHead(head || text, n);
-  if (hd.unread) { const dp = /each mode must target a different player/i.test(hd.unread); return { form: 'unread', modes, unread: hd.unread, part: dp ? 'target: each mode a different player' : hd.part || 'modal', parked: dp }; }   // "each mode a different player": parked (plays as before; the lock keeps Balor, Shadrix)
+  if (hd.unread) return { form: 'unread', modes, unread: hd.unread, part: hd.part || 'modal', parked: false };
   // an escalate cost whose words cards.js could not read (def.optUnread): one mode only would be a guess
   if (kws.has('escalate') && def && def.opt && !def.opt.escalate) return { form: 'unread', modes, unread: 'escalate cost: ' + String((def.optUnread || []).find(x => /^escalate/.test(x)) || ''), part: 'cost: escalate', parked: false };
   return Object.assign({ form: 'modes', modes, at: 'cast', diffNames, cost: kws.has('escalate') ? 'escalate' : kws.has('entwine') ? 'entwine' : null }, hd);
