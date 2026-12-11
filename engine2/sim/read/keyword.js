@@ -1506,3 +1506,76 @@ SPECIAL.modular = numKw('modular', 'sunburst');
 SPECIAL.bloodthirst = numKw('bloodthirst', 'x');
 SPECIAL.flanking = evergreen('flanking'); SPECIAL.persist = evergreen('persist'); SPECIAL.undying = evergreen('undying'); SPECIAL.evolve = evergreen('evolve');
 DONE.push('bushido', 'flanking', 'persist', 'undying', 'modular', 'evolve', 'bloodthirst');
+// ---------------------------------------------------------------------------------------------------------------------
+// K2 (11 Dec): the cast / graveyard keywords entwine (702.42), splice (702.47), overload (702.96), escape (702.138),
+// disturb (702.146), dash (702.109), encore (702.141), embalm (702.128), blitz (702.152). Every wording decision is made
+// here; cards.js, game.js, pilot.js and live/legal.js read the fields only.
+//   rdKw[name] = { cost: '{2}{R}' (the mana part, '{0}' when none), parts: [parseOptCost parts], n: 1, line }
+//   escape also: exileN (the "Exile N other cards from your graveyard" part, 702.138a)
+//   splice also: onto: 'arcane' | 'instant or sorcery' (702.47a), words: the cost words (cards.js parseOptCost)
+// A keyword the data lists for a card that only names it in sentences ("Dash costs you pay cost {2} less", "has encore {X}")
+// and has no line of its own is { notPrinted: true }. Any other wording (a cost part parseOptCost does not read, X, two
+// lines) is unread: the card keeps its old play, the lock gives it words:keyword:<name> and never counts it.
+const K2_KW = ['entwine', 'splice', 'overload', 'escape', 'disturb', 'dash', 'encore', 'embalm', 'blitz'];
+const K2_NUMW = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+/** "{2}{R}" or "{2}{B}{B}, Pay 2 life" -> { cost, parts } (parts read by cards.js parseOptCost); null when not read. */
+function k2Cost(words, name) {
+  const w = String(words || '').trim().replace(/\.$/, '').trim();
+  if (!w) return null;
+  const mana = manaWords(w);
+  if (mana) return /\{X\}/i.test(mana) ? null : { cost: mana, parts: [] };
+  const bits = w.split(/,\s*/), ms = bits.filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())), rest = bits.filter(s => !/^(?:\{[^}]+\})+$/.test(s.trim()));
+  if (ms.some(s => /\{X\}/i.test(s))) return null;
+  let exileN = null;
+  const other = [];
+  for (const p of rest) {
+    const m = name === 'escape' && /^exile (\w+) other cards? from your graveyard$/i.exec(p.trim());
+    if (m && (K2_NUMW[m[1].toLowerCase()] || /^\d+$/.test(m[1])) && exileN == null) { exileN = K2_NUMW[m[1].toLowerCase()] || +m[1]; continue; }
+    other.push(p.trim());
+  }
+  let parts = [];
+  if (other.length) { const pc = require('../cards').parseOptCost(other.join(', ')); if (!pc || pc.mana.generic || pc.mana.pips.length) return null; parts = pc.parts; }
+  if (name === 'escape' && exileN == null) return null;   // 702.138a: an escape cost always exiles other cards
+  return Object.assign({ cost: ms.length ? ms.join('').toUpperCase() : '{0}', parts }, exileN != null ? { exileN } : {});
+}
+function k2Read(name) {
+  return (def, lines) => {
+    const head = name === 'splice' ? /^splice onto (arcane|instant or sorcery)(?:\s*[—–-]\s*|\s+)(.+)$/i : new RegExp('^' + name + '(?:\\s*[—–-]\\s*|\\s+(?=\\{))(.+)$', 'i');   // ("Dash costs you pay cost {2} less" is a sentence)
+    const own = lines.filter(l => head.test(l.trim()));
+    if (own.length > 1) return { unread: own.join(' / ') };
+    if (own.length) {
+      const l = own[0].trim(), m = head.exec(l), words = name === 'splice' ? m[2] : m[1];
+      if (/\.\s+\S/.test(words.trim())) return { unread: l };   // the line goes on after its cost
+      const c = k2Cost(words, name);
+      if (!c) return { unread: l };
+      return Object.assign({ param: null, restriction: null, n: 1, line: l.replace(/\.$/, '') }, c, { words: words.trim().replace(/\.$/, '') }, name === 'splice' ? { onto: m[1].toLowerCase() } : {});
+    }
+    const named = lines.filter(l => l.toLowerCase().includes(name));
+    // a granted stub, or a card with no printed text (a test card): the data's parameter
+    if (def.kwStub || !named.length) {
+      const c = name === 'splice' ? null : k2Cost(def.keywords.get(name), name);
+      return c ? Object.assign({ param: null, restriction: null, n: 1, line: name + ' ' + c.cost, words: String(def.keywords.get(name)).trim() }, c) : { unread: '(' + name + ' with no printed line and no readable cost)' };
+    }
+    // the card only names the keyword in sentences: not its own
+    if (named.every(l => SENTENCE.test(l))) return { param: null, restriction: null, cost: null, parts: [], n: 0, notPrinted: true };
+    return { unread: named[0] };
+  };
+}
+/**
+ * A disturb back face the card data does not carry whole, or that this engine would play wrongly: the card is never cast
+ * with disturb (Game#audit names it). Sinner's Judgment ("…enchanted player loses the game" is missing from its effects),
+ * Ghastly Mimicry (a token copy of enchanted creature), Spectral Binding (an Aura that weakens what it enchants: an
+ * opponent's creature would be played as one that cannot attack or block).
+ */
+function disturbFaceUnread(back) {
+  if (!back) return null;
+  for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !(rec.a.effects || []).some(e => e.op === 'lose_game')) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
+  if (/token that'?s a copy of enchanted creature/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): a token copy of enchanted creature';
+  if (back.isAura && /enchanted creature gets -\d/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants';
+  return null;
+}
+module.exports.disturbFaceUnread = disturbFaceUnread;
+for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
+/** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
+module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
+module.exports.K2_KW = K2_KW;
