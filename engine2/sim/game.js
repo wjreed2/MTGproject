@@ -487,7 +487,7 @@ class Game {
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     // P49: a predefined-token keyword (treasure, food, …) runs nothing itself (its sentences are other parts'): its unread
     // sentence only keeps the card out of verified (the lock's words:keyword:<name>), it is not a gap in play.
-    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k) && !RKW.KEEP_PLAY_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read

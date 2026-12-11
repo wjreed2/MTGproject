@@ -655,15 +655,15 @@ function finishDef(def) {
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
   // P51: changeling (702.73a) and devoid (702.114a) from read/keyword.js (rdKw); "is every creature type" is a static of its own
-  if ((def.keywords.has('changeling') && require('./read/keyword').kw(def, 'changeling')) || /\b(this (creature|card|token) )?is every creature type\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
-  if (def.keywords.has('devoid') && require('./read/keyword').kw(def, 'devoid')) def.colors = [];
+  if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || /\b(this (creature|card|token) )?is every creature type\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
+  if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
   // "Thranduil has all activated abilities of all Elf cards in your graveyard" / Mirran Safehouse's "…of all land cards in all graveyards".
   { const m = /\bhas all activated abilities of all ([a-z]+) cards in (your graveyard|all graveyards)/i.exec(def.text || ''); def.inherits = m ? { what: m[1].toLowerCase(), all: /^all/i.test(m[2]) } : null; }
   def.isPlaneswalker = def.types.has('planeswalker');
-  { const rc = def.isVehicle && def.keywords.has('crew') ? require('./read/keyword').kw(def, 'crew') : null; def.crew = rc ? rc.param || null : null; }   // P51: read/keyword.js rdKw.crew
+  { const rc = def.isVehicle && def.keywords.has('crew') ? require('./read/keyword').kw1(def, 'crew') : null; def.crew = rc ? rc.param || null : null; }   // P51: read/keyword.js rdKw.crew
   // Sneak {cost}: cast for it by returning an unblocked attacker you control to hand during the declare blockers step;
   // it enters tapped and attacking — the ninjutsu swap (Game#ninjutsu), cast.
   if (def.keywords.has('sneak') && def.keywords.get('sneak')) def.ninjutsu = { cost: parseCost(def.keywords.get('sneak')), sneak: true };
@@ -883,7 +883,7 @@ function keywordTriggers(def) {
   }
   // P51: echo's cost from read/keyword.js (rdKw.echo.cost, mana only); an unread "Echo—Discard a card." keeps its old play
   if (kw.has('echo')) {
-    const re = require('./read/keyword').kw(def, 'echo');
+    const re = require('./read/keyword').kw1(def, 'echo');
     const cost = re ? parseCost(re.cost) : kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
     add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
   }
@@ -999,7 +999,7 @@ function keywordTriggers(def) {
   // cost once for each age counter or sacrifice it. The cost from read/keyword.js: rdKw['cumulative upkeep'].cost (mana) or
   // .life (N life each); an unread payment keeps its old play (sacrificed: nothing is paid).
   if (kw.has('cumulative upkeep')) {
-    const rc = require('./read/keyword').kw(def, 'cumulative upkeep');
+    const rc = require('./read/keyword').kw1(def, 'cumulative upkeep');
     const each = parseCost((rc && rc.cost) || (rc ? '' : kw.get('cumulative upkeep')) || '');
     add('upkeep', null, 'Cumulative upkeep', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
       const s = ctx.src; if (s.zone !== 'battlefield') return;

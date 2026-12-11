@@ -888,6 +888,18 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
   return { unread: lines.find(l => /^cumulative upkeep\b/i.test(l)) || '(no printed line)' };
 };
 DONE.push('devoid', 'changeling', 'crew', 'echo', 'cumulative upkeep');
+/** P51: keywords whose unread payment keeps its old play (cards.js keywordTriggers): the unread wording only keeps the card
+ * out of verified (the lock's words:keyword:<name>), it is not a new gap in play (P32's rule for unread cost lines). */
+module.exports.KEEP_PLAY_KW = new Set(['echo', 'cumulative upkeep']);
+/** P51: the reading of keyword `name` alone, for code that runs before the card is fully built (cards.js finishDef): it
+ * does not parse (and so fix) the card's other keywords early. */
+function kw1(def, name) {
+  if (!def || !def.keywords || !def.keywords.has(name)) return null;
+  const rd = def.rdKw || (def.rdKw = {});
+  if (!(name in rd)) rd[name] = readOne(def, name, linesOf(def));
+  return rd[name] && !rd[name].unread ? rd[name] : null;
+}
+module.exports.kw1 = kw1;
 /**
  * P51: "Whenever this Vehicle becomes crewed, …" (Mobilizer Mech, Ghost Ark's "Repair Barge —") triggers on
  * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.
