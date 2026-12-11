@@ -30,6 +30,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'tok' || kind === 'nontok') return c => { const g = c.G(p[1]); const n = g.bf.filter(o => o.def.name === p[2] && !!o.isToken === (kind === 'tok')).length; return { ok: n === +p[3], det: n }; };
   if (kind === 'sub') return c => { const { g, o } = at(c, p[1], p[2]); return { ok: !!o && require('../engine2/sim/filter').hasSub(o.home || g, o, p[3].toLowerCase()), det: o ? o.def.subLc : 'gone' }; };
   if (kind === 'type') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && o.def.types.has(p[3]), det: o ? [...o.def.types] : 'gone' }; };
+  if (kind === 'legendary') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && !!o.def.isLegendary, det: o ? 'not legendary' : 'gone' }; };   // T2
+  if (kind === 'notType') return c => { const { g, o } = at(c, p[1], p[2]); const h = o && (o.home || g); return { ok: !!o && !o.def.types.has(p[3]) && !(p[3] === 'creature' && h.isCreature(o)), det: o ? [...o.def.types] : 'gone' }; };   // T2
   if (kind === 'notLegendary') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && !o.def.isLegendary && !(o.def.supertypes && o.def.supertypes.has('legendary')), det: o ? 'legendary' : 'gone' }; };
   if (kind === 'kw' || kind === 'noKw') return c => { const { g, o } = at(c, p[1], p[2]); const has = !!o && (o.home || g).hasKw(o, p[3]); return { ok: !!o && has === (kind === 'kw'), det: o ? has : 'gone' }; };
   if (kind === 'tapped') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && o.tapped, det: o ? 'untapped' : 'gone' }; };

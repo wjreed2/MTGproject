@@ -50,6 +50,10 @@ function enterOf(text, def) {
   // "an artifact or creature you control", "any artifact or enchantment on the battlefield"
   let wh = what;
   if (/ that entered this turn$/.test(wh)) { rd.thisTurn = true; wh = wh.replace(/ that entered this turn$/, ''); }   // Sakashima's Protege
+  // T2: "a creature you control with power 4 or greater" (Deceptive Frostkite); "any creature on the battlefield with mana value
+  // less than or equal to the amount of mana spent to cast this creature" (Mockingbird): Game#_entered's candidates
+  { const pm = / with power (\d+) or greater$/.exec(wh); if (pm) { rd.powerMin = +pm[1]; wh = wh.slice(0, pm.index); } }
+  if (/ with mana value less than or equal to the amount of mana spent to cast (?:this creature|~)$/.test(wh)) { rd.mvSpent = true; wh = wh.replace(/ with mana value less than or equal to the amount of mana spent to cast (?:this creature|~)$/, ''); }
   const w = /^(?:a|an|any|another) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
   if (!w || !w[2].split(/, or |, | or /).every(x => TYPES.has(x))) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   const ts = w[2].split(/, or |, | or /), CARD = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker'];
@@ -80,10 +84,20 @@ function exceptEnter(x, def) {
   // Vizier of Many Faces: "if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie …": only
   // an embalmed token's exception (Game#_entered never makes a token a clone); a cast Vizier has none
   if (/^if this creature was embalmed, the token\b/.test(t)) { out.ifEmbalmed = true; return out; }
+  // T2: "it enters with X additional +1/+1 counters on it" (Altered Ego): X as it was cast (Game#cast obj.paidX)
+  t = t.replace(/(?:^|,? (?:and )?)it enters with x additional ([+\-\d/a-z]+) counters on it/, (_, k) => { out.xCounters = k; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
+  if (!t) return out;
+  // T2: "his name is …" (Chameleon), an elided subject after a comma ("it isn't legendary, is an artifact …, and has myriad":
+  // Auton Soldier)
+  t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
   // "it has "…": the quoted ability is the copy's (copies.js took it off the card as def.cloneGrants)
   const r = CT.exceptOf(t);
   if (r.unread) return r;
-  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
+  // (T2: its name, legendary, and card types that replace its own: "it's an artifact" with "(It's not a creature.)", Machine
+  // God's Effigy; Game#_entered applies them)
+  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
+  if (r.types && (r.subs || r.colors)) return { unread: 'except: ' + t.slice(0, 80) };
+  if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(x => x !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }   // "it's legendary in addition to its other types" (a supertype)
   return Object.assign(out, r);
 }
 
