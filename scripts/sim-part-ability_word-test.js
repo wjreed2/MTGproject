@@ -40,6 +40,7 @@ const extra = {
   tapIt(c, st) { const { o } = c.bfRef(st.card); o.tapped = true; },
   // P53c: a Room's other door unlocked (Game#unlock: fully unlocked, eerie), tokens a seat controls
   unlock(c, st) { const g = c.G(st.seat || 'me'); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const os = g.unlockOptions(); c.t.active = g; if (!os.length) throw new Error('no door to unlock'); g.unlock(os[0]); g.you.pool.length = 0; c.settle(); c.t.active = c.G('me'); },
+  untapNow(c, st) { const { g, o } = c.bfRef(st.card); o.tapped = false; (o.home || g).untappedNow([o]); c.settle(); },   // P53c inspired (P31c trigger_tap)
   ntok(c, st) { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken).length; return { ok: n === st.ntok, det: n }; },
   eot(c, st) { const g = c.G(st.seat || 'me'); c.t.active = g; g.emit('end_step', { controller: 'you' }); c.settle(); },
   pt(c, st) {

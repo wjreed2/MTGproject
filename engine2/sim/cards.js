@@ -293,6 +293,7 @@ function buildDef(entry) {
   require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
+  require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
   return def;
 }
 
@@ -481,6 +482,7 @@ function castOptions(def, entry) {
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'saga_chapter', 'gains_ability_word_bonus']) require('./read/trigger_' + ev).parse(def);   // P53: saga chapters, the data's catch-all event   // P31: whose step each step trigger hears, read once
   require('./read/trigger_tap').parse(def);    // P31c: becomes tapped / untapped / tapped for mana triggers (rec.a.trigger.rdTap)
+  require('./read/trigger_discard').parse(def);   // P31d: discard / cycle triggers (rec.a.trigger.rdDiscard)
   require('./read/trigger_life').parse(def);   // P31c: life gained / lost triggers (rec.a.trigger.rdLife)
   require('./read/trigger_cast_spell').parse(def);   // P29: when each cast trigger fires (who cast what, from where, which spell of the turn), read once    // P12: when each enters trigger fires (who, what, how many, from where), read once
   // "Creatures attacking your opponents and/or planeswalkers they control get +2/+0" (Roar of Resistance): every such creature,
