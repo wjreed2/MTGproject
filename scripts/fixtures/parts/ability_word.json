@@ -4843,6 +4843,200 @@
      }
     }
    ]
+  },
+  {
+   "card": "Sphinx's Disciple",
+   "variation": "P53c inspired true: it untaps, draw",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Sphinx's Disciple"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Sphinx's Disciple"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:Sphinx's Disciple"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sphinx's Disciple",
+   "variation": "P53c inspired false: another creature untaps",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Sphinx's Disciple"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Memnite"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:Memnite"
+    },
+    {
+     "count": {
+      "me:library": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oreskos Sun Guide",
+   "variation": "P53c inspired true: gain 2",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Oreskos Sun Guide"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Oreskos Sun Guide"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:Oreskos Sun Guide"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oreskos Sun Guide",
+   "variation": "P53c inspired false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Oreskos Sun Guide"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Memnite"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:Memnite"
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pheres-Band Tromper",
+   "variation": "P53c inspired true: +1/+1 counter",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Pheres-Band Tromper"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Pheres-Band Tromper"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:Pheres-Band Tromper"
+    },
+    {
+     "counters": {
+      "me:Pheres-Band Tromper": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pheres-Band Tromper",
+   "variation": "P53c inspired false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Pheres-Band Tromper"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:Memnite"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:Memnite"
+    },
+    {
+     "counters": {
+      "me:Pheres-Band Tromper": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "King Macar, the Gold-Cursed",
+   "variation": "P53c inspired (its name as ~) true: exile a creature, a Gold",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:King Macar, the Gold-Cursed"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "tapIt",
+     "card": "me:King Macar, the Gold-Cursed"
+    },
+    {
+     "run": "untapNow",
+     "card": "me:King Macar, the Gold-Cursed"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Gold Token": 1
+     }
+    }
+   ]
   }
  ]
 }
