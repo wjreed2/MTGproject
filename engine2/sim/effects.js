@@ -7210,6 +7210,13 @@ function castPaidNow(g, o, rd, ctx) {
   g.cast(o, info);
   return true;
 }
+/** P15d: the X of "with mana value X or less": this spell's X, the trigger's damage, or the mana value of the spell cast (Sunbird's Invocation). */
+function mvCapOf(rd, ctx) {
+  if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
+  if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
+  if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
+  return rd.mvMax != null ? rd.mvMax : null;
+}
 function castNow(g, e, ctx, rd, ff) {
   // "you may cast target instant card from your graveyard …" (Torrential Gearhulk, Dreadhorde Arcanist, Memory Plunder): the
   // card is the target, chosen as the spell or ability goes on the stack (601.2c / 603.3d) and still there on resolution
@@ -7251,7 +7258,9 @@ function castNow(g, e, ctx, rd, ff) {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
-      return castFreeNow(g, seen.filter(o => !o.def.isLand && F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw)), rd.max) > 0;
+      const cap = rd.mvCap ? mvCapOf(rd, ctx) : null;
+      if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
+      return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || o.def.mv <= cap)), rd.max) > 0;
     }
     case 'last': {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
@@ -7272,6 +7281,8 @@ function castNow(g, e, ctx, rd, ff) {
       }
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
+      // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
+      if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
       return castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter }) > 0;
     }
     case 'opp_hand': {
@@ -7444,6 +7455,11 @@ function putOf(g, e, ctx, rd, f) {
     g.move(it, 'battlefield', { tapped, withCounters: rd.withCounters || undefined });
     ctx.last = it.zone === 'battlefield' ? [it] : [];
     return it.zone === 'battlefield';
+  }
+  if (rd.pool === 'self_hand') {
+    // P15d: "Put this card from your hand onto the battlefield" (Talon Gates of Madara): the card the ability was activated from
+    const o = ctx.src; if (!o || o.zone !== 'hand') return false;
+    g.note(`    put ${o.def.name} onto the battlefield from hand`); g.move(o, 'battlefield', { tapped }); return o.zone === 'battlefield';
   }
   if (rd.pool === 'each_hand') {
     // P15d: Show and Tell: each player in turn order chooses up to one card of those types from their hand; all enter at once

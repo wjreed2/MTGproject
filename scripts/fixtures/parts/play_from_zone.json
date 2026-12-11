@@ -4192,6 +4192,158 @@
      "Sol Ring"
     ]
    }
+  },
+  {
+   "card": "Talon Gates of Madara",
+   "variation": "activated from hand: put this card from your hand onto the battlefield",
+   "text": "{4}: Put this card from your hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Talon Gates of Madara"
+      ]
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "handActivate": "me:Talon Gates of Madara"
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "where": {
+      "me:Talon Gates of Madara": "battlefield"
+     }
+    },
+    {
+     "landsPlayedIs": {
+      "me": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Villainous Wealth",
+   "variation": "free casts from an opponent's exiled cards, mana value X or less",
+   "seats": 3,
+   "text": "Target opponent exiles the top X cards of their library. You may cast any number of spells with mana value X or less from among them without paying their mana costs.",
+   "steps": [
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Divination",
+      "op:Sol Ring"
+     ]
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Villainous Wealth",
+     "x": 3,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "me:hand": "+2",
+      "op2:Sol Ring": 0
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Divination",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Sunbird's Invocation",
+   "variation": "revealed: one free spell, mana value at most the cast spell's",
+   "text": "Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value. You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Sunbird's Invocation"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "me:Divination"
+     ]
+    },
+    {
+     "fire": "me:Sunbird's Invocation",
+     "evtObj": "me:Opt",
+     "event": "cast"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 0,
+      "me:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunbird's Invocation",
+   "variation": "a three-mana spell: the Sol Ring among the three is cast",
+   "text": "Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value. You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Sunbird's Invocation"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "me:Opt"
+     ]
+    },
+    {
+     "fire": "me:Sunbird's Invocation",
+     "evtObj": "me:Divination",
+     "event": "cast"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 0
+     }
+    }
+   ]
   }
  ]
 }

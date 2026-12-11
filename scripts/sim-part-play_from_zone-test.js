@@ -137,6 +137,14 @@ function runRow(r) {
       for (const [k, n] of Object.entries(st.costIs)) { const { g } = split(k), f = find(k); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); const info = f && f.z === 'exile' && g.castable(f.o, 'exile'); g.you.pool.length = 0; const c = info ? info.cost.generic + info.cost.pips.length : null; check(`${r.card} [${r.variation}]: ${k} costs ${n} from exile`, c === n, c); }
     } else if (st.permIs) {                  // a permanent's counters and tapped state (P15c)
       for (const [k, want] of Object.entries(st.permIs)) { const { o } = bfRef(k); const got = o ? { tapped: !!o.tapped, counters: Object.assign({}, ...Object.keys(want.counters || {}).map(c => ({ [c]: (o.counters || {})[c] || 0 }))) } : null; check(`${r.card} [${r.variation}]: ${k} is ${JSON.stringify(want)}`, !!o && (want.tapped == null || got.tapped === want.tapped) && Object.entries(want.counters || {}).every(([c, n]) => got.counters[c] === n), got); }
+    } else if (st.handActivate) {          // P15d: an ability activated from the hand
+      const { g } = split(st.handActivate), f = find(st.handActivate), o = f && f.z === 'hand' ? f.o : null;
+      if (!o) { check(`${tag}${st.handActivate} is in hand`, false); continue; }
+      for (let i = 0; i < (st.pool || 8); i++) g.you.pool.push('WUBRG');
+      const rec = o.def.handAbilities[st.k || 0], info = rec && g.handActivatable(o, rec);
+      check(`${tag}${st.handActivate}'s ability can be activated from hand`, !!info);
+      if (info) g.activateFromHand(o, rec, info);
+      g.you.pool.length = 0; settle();
     } else if (st.untap) { const { o } = bfRef(st.untap); if (o) o.tapped = false;   // P15d
     } else if (st.energy) {                  // P15d: a player's energy counters
       for (const [seat, n] of Object.entries(st.energy)) { const g = G(seat); g.you.pcounters = g.you.pcounters || {}; g.you.pcounters.energy = n; }

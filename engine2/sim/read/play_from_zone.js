@@ -184,6 +184,8 @@ function classify(e, rd, w, at, def, a) {
     const upTo = /\bup to (two|three|four|five|seven|\d+)\b/.exec(w);
     rd.form = 'put'; rd.pool = 'hand'; rd.anyNum = /\bany number of\b/.test(w); rd.k = upTo ? (num(upTo[1]) || ({ seven: 7 })[upTo[1]]) : 1; rd.upTo = !!upTo;
     rd.tapped = /\btapped\b/.test(w) || /onto the battlefield tapped/.test(at);
+    // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): the source itself (pool self_hand)
+    if (/^(?:\{[^}]*\}: )?put this card from your hand onto the battlefield\.?$/.test(w || at) && f.or_self && a && a.kind === 'activated') { rd.pool = 'self_hand'; return; }
     if (/\b(?:each player|each opponent|who received)\b/.test(w)) { rd.form = 'unread'; rd.unread = 'each player puts: ' + w; }
     else if (/\bthis card\b/.test(w + ' ' + at) && !/\bcard from your hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'this card from hand: ' + (w || at); }
     return;
@@ -207,6 +209,10 @@ function classify(e, rd, w, at, def, a) {
     if (!rd.mvCap && /mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
     return;
   }
+  // P15d: "reveal the top X cards …, where X is that spell's mana value. You may cast a spell with mana value X or less from
+  // among cards revealed this way without paying its mana cost" (Sunbird's Invocation): pool seen, capped at the cast spell's
+  if (from === 'library' && rd.free && /^you may cast an? spell with mana value x or less from among cards revealed this way without paying its mana cost$/.test(w) && /where x is that spell'?s mana value/.test(at)) {
+    rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.mvCap = 'evt_mv'; return; }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = /\bany number of\b/.test(w) ? Infinity : 1;
     rd.pwCap = /mana value less than or equal to [^.]*?'s power/.test(at);
@@ -300,6 +306,13 @@ function classify(e, rd, w, at, def, a) {
       rd.copyAfter = /\bcast (the|that) cop(y|ies)\b/.test(at);
       rd.dur = durOf(w, '', e);   // "Until end of turn, you may cast that card without paying" (Urza): a free permission
       if (rd.dur) { rd.form = 'permit'; rd.free = true; }
+      // P15d: "… any number of spells with mana value X or less from among them …": X of this spell (Villainous Wealth), or
+      // "where X is the amount of damage dealt" (Kotis: the trigger's damage)
+      if (rd.form === 'cast_now' && /^you may cast (?:any number of spells|an? spell) with mana value x or less from among them without paying (?:its|their) mana costs?$/.test(w)) {
+        rd.mvCap = /where x is the amount of damage dealt\b/.test(at) ? 'damage' : /\bwhere x is\b/.test(at) ? null : 'x';
+        if (rd.mvCap && e.condition && /^mana value x or less$/.test(lc(e.condition.text))) rd.condRead = true;
+        if (rd.mvCap) return;
+      }
       if (/mana value (?:x|less than or equal to)|if (?:that spell'?s|its) mana value/.test(w)) { rd.form = 'unread'; rd.unread = 'free cast, mana value cap: ' + w; }
       return;
     }
