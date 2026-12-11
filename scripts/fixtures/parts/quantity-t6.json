@@ -2314,6 +2314,174 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Hateful Eidolon",
+   "variation": "'each Aura you controlled that was attached to it': your Unholy Strength and Holy Strength on an opponent's Hill Giant: you draw 2; WHO: its controller and the third seat draw nothing",
+   "text": "Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.",
+   "steps": [
+    {
+     "put": "me:Hateful Eidolon"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Unholy Strength",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "me:Holy Strength",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Murder",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Hateful Eidolon",
+   "variation": "an opponent's Holy Strength and your Unholy Strength on their creature: only yours counts, draw 1",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hateful Eidolon"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Unholy Strength",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Holy Strength",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Murder",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Hateful Eidolon",
+   "variation": "your own creature with your Holy Strength: draw 1",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hateful Eidolon"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Holy Strength",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Murder",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Hateful Eidolon",
+   "variation": "a creature with no Aura dies: not enchanted, no trigger",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hateful Eidolon"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Murder",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "seats": 3
   }
  ]
 }
