@@ -282,6 +282,7 @@ function mentorTargets(g, src) {
   if (pw == null) return [];
   return g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && o.attacking && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < pw && legalTarget(g, o));
 }
+function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
@@ -3913,7 +3914,7 @@ const OPS = {
         lib.shuffle(L);
         // "then shuffle and put that card on top" (701.24b): the found cards are not shuffled; in the order the searcher chose
         const order = keep.length > 1 && rd.anyOrder && who.pilot.chooseOrder ? who.pilot.chooseOrder(who, keep, 'library_top') || keep : keep;
-        L.unshift(...order);
+        if (rd.depth) L.splice(Math.min(rd.depth - 1, L.length), 0, ...order); else L.unshift(...order);   // "third from the top" (Long-Term Plans)
         if (keep.length) ctx.last.push(...keep);
         lib.dirty();
       } else if (to === 'top') { const L = lib.you.library; for (const o of picks.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); } ctx.last.push(...picks); }
@@ -4823,6 +4824,9 @@ const OPS = {
   restriction(g, e, ctx) {
     // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
+    // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
+    if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
+    if (rd.form === 'by' && rd.by === 'damage') return false;   // another part plays these words (read/damage.js noPrevent)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
     // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).
     if (rd.form === 'shape' && rd.shape) {
@@ -5398,6 +5402,13 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
+    { const rd = RC_READ(e, ctx);
+      if (rd && rd.scope === 'turn') {   // (read/cost.js: the next spell / spells of a kind, this turn)
+        if (ctx.announcing) return false;
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, n: rd.n, from: cardName(ctx) });
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.kind ? rd.kind + ' ' : ''}spell${rd.next ? '' : 's'} cast this turn: {${rd.n}} less`);
+        return true;
+      } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
     if (!m || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
     return OPS.play_from_zone(g, { op: 'play_from_zone', zone_from: 'hand', target: { who: 'you', object: { mv_cmp: { op: '<=', n: +m[1] } } }, text: e.text }, ctx);
@@ -8291,7 +8302,7 @@ function dealOne(g, src, p, n, rd, ctx) {
   if (!o || !h || !damageable(g, o)) return 0;
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
-  if (h.isCreature(o)) { if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
+  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
   return g.damagePermanent(o, k, src, info);
 }
 

@@ -726,8 +726,7 @@
      "the engine can't yet do: Wheel of Misfortune deals damage equal to the highest number to each player who chose that number."
     ],
     "Wild Magic Surge": [
-     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent."
+     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
     ]
    }
   },
@@ -883,9 +882,6 @@
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
-    ],
-    "Roaming Throne": [
-     "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time."
     ],
     "Three Tree Mascot": [
      "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
@@ -1512,7 +1508,6 @@
     "Calix, Destiny's Hand": [
      "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand.",
      "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
-     "the engine can't yet do: You may reveal an enchantment card from among them and put that card into your hand.",
      "the engine can't yet do: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield."
     ],
     "Clash of the Eikons": [
@@ -4078,6 +4073,7 @@
      "the engine can't yet do: An opponent chooses one of them."
     ],
     "Pollen Lullaby": [
+     "the deck check never saw this work: Clash with an opponent.",
      "the deck check never saw this work: If you win, creatures that player controls don't untap during the player's next untap step.",
      "the deck check never saw this work: Prevent all combat damage that would be dealt this turn. Clash with an opponent. If you win, creatures that player controls don't untap during the player's next untap step."
     ],
@@ -4289,8 +4285,7 @@
      "the engine can't yet do: When this creature enters, attach all Equipment on the battlefield to it."
     ],
     "Wild Magic Surge": [
-     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent."
+     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
     ]
    }
   },

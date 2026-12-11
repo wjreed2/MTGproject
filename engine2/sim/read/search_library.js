@@ -243,13 +243,16 @@ function actions(r, rd, form) {
   const ZONE = '(into (?:your|their|his or her|its owner\'s|that player\'s) hand|onto the battlefield(?: tapped)?(?: under (?:your|their|its owner\'s) control)?|into (?:your|their|its owner\'s|that player\'s) graveyard|on the bottom of (?:your|their) library|on top of (?:your|their) library)';
   if (eat(new RegExp('\\b(?:and )?reveals? ' + OBJ + '\\b'))) rd.reveal = true;
   if ((m = eat(/\b(?:and |, )?(?:then )?(?:that player |they )?shuffles?(?: (?:your|their) library)?(?:,? and puts? (?:that card|it|them|those cards|the card) on top(?: of (?:your|their) library)?( in any order)?)/))) { rd.shuffle = true; rd.to = 'top'; rd.toWhose = 'owner'; if (m[1]) rd.anyOrder = true; }
+  // "then shuffle and put that card third from the top" (Long-Term Plans): rd.depth
+  if ((m = eat(/\b(?:and |, )?(?:then )?shuffles?(?: (?:your|their) library)?,? and puts? (?:that card|it) (second|third|fourth|fifth) from the top(?: of (?:your|their) library)?/))) { rd.shuffle = true; rd.to = 'top'; rd.toWhose = 'owner'; rd.depth = { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]]; }
   if ((m = eat(new RegExp('\\b(?:and )?puts? ' + OBJ + ' into your hand or (?:into your )?graveyard')))) { rd.to = 'choice'; rd.choices = ['hand', 'graveyard']; rd.toWhose = 'owner'; }
   else if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three|\\w+) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
     const z1 = zoneOf(m[2]), z2 = zoneOf(m[3]);
     rd.split = { n: numOf(m[1]), to: z1.to, tapped: z1.tapped, rest: z2.to, restTapped: z2.tapped }; rd.to = 'split'; rd.toWhose = z1.whose;
-  } else if ((m = eat(new RegExp('\\b(?:and )?(?:then )?puts? ' + OBJ + ' ' + ZONE)))) { const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = z.tapped; rd.toWhose = z.whose; }
+  } else if ((m = eat(new RegExp('\\b(?:and )?(?:then )?puts? ' + OBJ + ' ' + ZONE)))) { const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = z.tapped; rd.toWhose = z.whose;
+ }
   else if ((m = eat(new RegExp('\\b(?:and )?exiles? ' + OBJ + '( face down)?')))) { rd.to = 'exile'; rd.faceDown = !!m[1]; rd.toWhose = 'owner'; }
-  if (eat(/\b(?:and |, )?(?:then )?(?:that player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
+  if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
   void HAND;
   for (const t of rd._sib || []) if (t && s.includes(t)) s = s.replace(t, ' ');
   delete rd._sib;
@@ -403,7 +406,7 @@ function read(e, a, def, done) {
     if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
     // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")
     let j = i + 1;
-    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
+    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? target\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
     if (done && i >= 0) for (let k = i; k < j; k++) done.add(k);
     if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
@@ -412,6 +415,8 @@ function read(e, a, def, done) {
     // a draw step the data holds without words ("That player shuffles, then draws a card for each card exiled from their hand
     // this way": The End): the draw op's
     if (all.some(x => x.op === 'draw' && !x.text && x.n && /\bexiled from their hand\b/.test(x.n.formula || ''))) rd._sib.push('then draws a card for each card exiled from their hand this way');
+    // "…, then shuffle and you gain 1 life" (the Courtyards): the data's gain_life holds no words; it is that step
+    for (const x of all) if (x.op === 'gain_life' && !x.text && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')) rd._sib.push('you gain ' + x.n.value + ' life');
     searchWords(s.replace(/^then /, ''), rd, e);
     delete rd._sib; delete rd._sibPre;
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle

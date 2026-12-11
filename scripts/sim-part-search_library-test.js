@@ -251,6 +251,8 @@ function runRow(r) {
       for (const [k, seat] of Object.entries(st.controls)) { const nm = split(k).name; const h = G(seat); const o = h.bf.find(x => nameIs(x, nm)); check(`${tag}${seat} controls ${nm}`, !!o, h.bf.map(x => x.def.name).slice(-5)); }
     } else if (st.libTop) {
       for (const [seat, names] of Object.entries(st.libTop)) { const L = G(seat).you.library.slice(0, names.length).map(o => o.def.name); check(`${tag}${seat}'s library starts ${names.join(', ')}`, JSON.stringify(L) === JSON.stringify(names), L); }
+    } else if (st.libNth) {
+      for (const [seat, [k, nm]] of Object.entries(st.libNth)) { const o = G(seat).you.library[k - 1]; check(`${tag}${seat}'s library has ${nm} at ${k} from the top`, !!o && nameIs(o, nm), o ? o.def.name : 'none'); }
     } else if (st.libBottom) {
       for (const [seat, names] of Object.entries(st.libBottom)) { const lib = G(seat).you.library; const L = lib.slice(lib.length - names.length).map(o => o.def.name); check(`${tag}${seat}'s library ends ${names.join(', ')}`, JSON.stringify(L) === JSON.stringify(names), L); }
     } else if (st.logHas) {
