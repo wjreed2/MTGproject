@@ -1337,7 +1337,7 @@ console.log('keyword mechanics closed in the tenth round');
   const scary = card('Test Wraith', { mana_cost: '{1}{B}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '2', toughness: '2' }, keywords: [kw('Fear')] });
   const draw2 = { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' };
   const retr = card('Test Retrace', { mana_cost: '{1}{U}', types: T(['Sorcery']), colors: ['U'], keywords: [kw('Retrace')], abilities: [draw2] });
-  const jump = card('Test Jumper', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Jump-start')], abilities: [draw2] });
+  const jump = card('Test Jumper', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Jump-start')], abilities: [draw2] }, { row: { oracle_text: 'Draw two cards.\nJump-start' } });   // K5: the printed line read/keyword.js reads
   const rebound = card('Test Rebound', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Rebound')], abilities: [draw2] });
   const deck = Object.assign({}, synth, { cards: synth.cards.concat([shape, glutton, swampwalker, scary, retr, jump, rebound, cr('Test Ox', '{G}', 1, 1)]) });
   const tb = table(deck), g = tb.g;

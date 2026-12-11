@@ -67,8 +67,11 @@ const READ = [
   // ---- did / didn't
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],   // Nether Spirit
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
-  [/^if (they|that player|he or she) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] })],
+  // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
+  [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
+  [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
+  [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
   [/^if one or more opponents had the highest result$/, () => ({ k: 'opp_highest' })],
@@ -98,6 +101,7 @@ const READ = [
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
+  [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if this spell was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],
@@ -873,6 +877,20 @@ function parse(def) {
       const e = effs[i];
       if (!e || typeof e !== 'object') continue;
       thoseTargets(e, i ? effs[i - 1] : null);
+      // K5: "<one effect> unless you pay {E}{E} / {2} / N life / discard a card / sacrifice a land" filed as a branch holding the
+      // effect (Liberty Prime, Rush of Inspiration): the effect itself with that condition, as the data files the same words on
+      // other cards (effects.js asks the payer: energy, mana, life, discard, sacrifice)
+      if (e.op === 'branch' && e.condition && UNLESS_COST.test(String(e.condition.text || '').trim().replace(/\s*\((?:one|two|three|four|five|\w+) energy counters?\)/i, '')) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op && e.sub[0].op !== 'branch' && !e.sub[0].condition && !e.else && !e.then) {
+        effs[i] = Object.assign(e.sub[0], { condition: e.condition });
+        i--; continue;
+      }
+      // K5: "If that player has more cards in hand than you, draw cards equal to the difference" (Sandstone Oracle, Slithermuse):
+      // the draw of the difference (read/draw.js rd.diff, never below 0) is the whole of it: the condition only says when it is
+      // more than 0, so the draw stands alone
+      if (e.op === 'branch' && e.condition && /^if that player has more cards in hand than you$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'draw' && e.sub[0].n && /^the difference$/i.test(String(e.sub[0].n.formula || '')) && !e.else) {
+        effs[i] = e.sub[0];
+        i--; continue;
+      }
       if (e.condition) {
         words(e.condition);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
@@ -892,4 +910,5 @@ function parse(def) {
   }
 }
 
-module.exports = { durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?:\{[^}]+\})+|pay \d+ life|sacrifice an? (?:land|creature|artifact|enchantment|permanent))$/i;
+module.exports = { UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

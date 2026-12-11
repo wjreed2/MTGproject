@@ -8447,6 +8447,7 @@ function dealOne(g, src, p, n, rd, ctx) {
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
   if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return dealt(o, g.damageCreature(o, k, src, info)); }
+  if ((rd.dieExile || ctx.dieExile) && o.def.isPlaneswalker) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // K5: "if that creature or planeswalker would die this turn" (dies: 700.4)
   return dealt(o, g.damagePermanent(o, k, src, info));
 }
 

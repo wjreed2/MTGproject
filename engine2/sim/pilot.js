@@ -1010,7 +1010,7 @@ function makePilot(options) {
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
       const retrace = !!require('./read/keyword').kw(o.def, 'retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
-      const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
+      const mode = retrace ? 'retrace' : require('./read/keyword').kw(o.def, 'jump-start') ? 'jumpstart' : null;
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
@@ -2544,6 +2544,12 @@ function makePilot(options) {
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
+    /** K5 tribute (702.104a): the opponent to name: the one with the most life (the likeliest to pay). */
+    chooseTributeOpp(g, obj, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
+    /** K5 tribute (702.104a), asked of the opponent named: put N +1/+1 counters on `obj` (its controller's game `og`)? The AI
+     *  pays up to 3 counters whenever the "if tribute wasn't paid" trigger does its owner any good (effects.estimate > 0),
+     *  and never more than 3. */
+    chooseTribute(g, obj, n, og) { const recs = (obj.def.triggers || []).filter(r => r.a && r.a.trigger && /tribute wasn'?t paid/i.test(String((r.a.trigger.condition || {}).text || ''))); let v = 0; try { for (const r of recs) v += effects.estimate(og || g, r.a.effects || [], { src: obj }); } catch (_) { v = 2; } return n <= 3 && v > 0; },
     /** K5 unleash (702.98a): enter with a +1/+1 counter (and never block while it has one)? The AI takes it unless the
      *  creature is its only blocker against a board that out-powers it. */
     chooseUnleash(g, obj) { const mine = g.bf.filter(o => o !== obj && g.isCreature(o)).length, theirs = (g.opps || []).reduce((s, p) => s + p.game.bf.filter(o => p.game.isCreature(o)).length, 0); return mine > 0 || theirs === 0 || g.you.life > 20; },

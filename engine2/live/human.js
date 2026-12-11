@@ -911,6 +911,10 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
     },
+    /** K5 tribute (702.104a): the person names the opponent who decides. */
+    chooseTributeOpp(g, obj, opps) { const r = D.choose({ what: 'tribute_opponent', text: `${obj.def.name} (tribute): choose an opponent; they may put +1/+1 counters on it`, cands: opps.map(p => p.game.name), min: 1, max: 1, dflt: [(ai.chooseTributeOpp(g, obj, opps) || opps[0]).game.name], source: obj, suggest: false }); const nm = r && r[0]; return opps.find(p => p.game.name === nm) || ai.chooseTributeOpp(g, obj, opps); },
+    /** K5 tribute (702.104a): the person, named, chooses whether to pay tribute. */
+    chooseTribute(g, obj, n, og) { return D.yesno({ what: 'tribute', card: obj, text: `${obj.def.name} (tribute ${n}): put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it? (if you don't, its "tribute wasn't paid" ability happens)`, dflt: ai.chooseTribute(g, obj, n, og), yesWord: 'Pay tribute', noWord: 'Decline' }); },
     /** K5 unleash (702.98a): the person chooses whether it enters with a +1/+1 counter. */
     chooseUnleash(g, obj) { return D.yesno({ what: 'unleash', card: obj, text: `${obj.def.name} (unleash): have it enter with a +1/+1 counter? (it can't block as long as it has one)`, dflt: ai.chooseUnleash(g, obj), yesWord: 'With a counter', noWord: 'Without' }); },
     /** K5 graft (702.58a): the person chooses whether to move a +1/+1 counter onto the creature that entered. */

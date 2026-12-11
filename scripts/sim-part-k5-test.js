@@ -80,6 +80,15 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'gyact' || kind === 'gyok') return x => { const g = x.G(a), o = g.you.graveyard.find(y => y.def.name === b); if (!o) return { ok: false, det: 'not in graveyard' }; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const rec = o.def.gyAbilities[0], info = rec && g.graveyardActivatable(o, rec); if (kind === 'gyok') { g.you.pool.length = 0; return { ok: c === 'yes' ? !!info : !info, det: !!info }; } if (info) g.activateFromGraveyard(o, rec, info); g.you.pool.length = 0; x.settle(); };
   // expect "hand:<seat>:<Card>:yes|no"  the card is in the seat's hand
   if (kind === 'hand') return x => { const h = x.G(a).you.hand.some(y => y.def.name === b); return { ok: c === 'yes' ? h : !h, det: x.G(a).you.hand.map(y => y.def.name).join(', ') }; };
+  // run "altcast:<seat>:<Card in graveyard>:<mode>" cast it from the graveyard that way (Game#castable(o, mode)); expect
+  // "altok:<seat>:<Card>:<mode>:yes|no"
+  if (kind === 'altcast' || kind === 'altok') { const e = String(k).split(':')[4]; return x => { const g = x.G(a), o = g.you.graveyard.find(y => y.def.name === b); if (!o) return { ok: false, det: 'not in graveyard' }; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.castable(o, c); if (kind === 'altok') { g.you.pool.length = 0; return { ok: e === 'yes' ? !!info : !info, det: !!info }; } const was = x.t.active; x.t.active = g; if (info) g.cast(o, info); g.you.pool.length = 0; x.settle(); x.t.active = was; }; }
+  // run "draws:<seat>:<n>"  the player draws n cards, one at a time
+  if (kind === 'draws') return x => { const g = x.G(a); for (let i = 0; i < +b; i++) { g.draw(1); x.settle(); } };
+  // expect "nocond:<Card>"  the lock gives the card neither words:condition nor words:branch
+  if (kind === 'nocond') return () => { const p = require('./playtest-card-lock').partsOf(defOf(a)); return { ok: !p.has('words:condition') && !p.has('words:branch'), det: [...p].filter(x => /words/.test(x)).join(', ') }; };
+  if (kind === 'handmax') return x => { const n = x.G(a).you.hand.length; return { ok: n >= 1 && n <= +b, det: n }; };   // expect "handmax:<seat>:<n>" (1..n)
+  if (kind === 'handn') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };   // expect "handn:<seat>:<n>"
   if (kind === 'pad') return x => { const dd = defOf('Ornithopter'); for (let i = 0; i < +b; i++) x.G(a).createToken(dd); x.settle(); };
   return undefined;
 } });
