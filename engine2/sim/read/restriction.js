@@ -371,8 +371,12 @@ function extraLandN(text) { const m = /play (an?|one|two|three|\d+|up to (?:two|
 // creature blocks it this turn if able" after a spell's first target (Monstrous Step). rd.blockReq: whom it must block:
 // 'self' (the source), 'evt' (the trigger's object), 'prev' (what the effect before it targeted). Table#blockReqs reads the mod.
 const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature |(?:up to one (?:other )?|another )?target (?:[a-z]+ )?creature (?:defending player controls |an opponent controls )?)?blocks? (this creature|~|it|that creature|that [a-z]+|[a-z][a-z ,'-]*?) (?:this turn|this combat) if able\.?$/;
+// P54i: "Target creature blocks target creature this turn if able" (Hunt Down, Rimehorn Aurochs): two targets in one effect,
+// the first must block the second (rd.blockReq 'tgt2'; OPS.restriction picks a blocker and an attacker).
+const BLOCK_REQ2 = /^target creature blocks target creature this turn if able\.?$/;
 function blockReqOf(e, a, at, t, def) {
   const m = BLOCK_REQ.exec(lc(t).trim()), f = e.target && e.target.object;
+  if (f && e.target.n_targets === 2 && BLOCK_REQ2.test(lc(t).trim())) return { form: 'block_req', blockReq: 'tgt2', harm: true, subject: { anaphor: false, theirs: false, textTheirs: false, ftext: null } };
   if (!m || !f || e.target.n_targets !== 1 || (f.text && !/^(artifact creature|defending player controls)(; blocks it)?$/.test(lc(f.text)))) return null;
   const w = m[1], trig = a && a.kind === 'triggered' || /^(when|whenever)\b/i.test(at.trim());
   let who = null;

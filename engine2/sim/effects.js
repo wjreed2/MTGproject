@@ -4908,6 +4908,27 @@ const OPS = {
     // P54e: "Target creature blocks this creature / it / that Wolf this turn if able" (509.1c): the target gets a requirement to
     // block ONE attacker (rd.blockReq: 'self' the source, 'evt' the trigger's object, 'prev' the earlier effect's target);
     // Table#blockReqs reads it in the AI's and the person's block declarations.
+    if (rd.form === 'block_req' && rd.blockReq === 'tgt2') {
+      // P54i: "Target creature blocks target creature this turn if able" (Hunt Down): two targets, the first must block the
+      // second. The AI aims an opponent's creature at one of its own; the person picks both from any creature (115.1).
+      if (!g.table) return false;
+      const all = [g.bf, g.foreignBf()].flat().filter(o => (o.home || g).isCreature(o));
+      const pick = () => {
+        const ok = o => !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud');
+        const own = g.bf.filter(o => g.isCreature(o)), foe = g.foreignBf().filter(o => (o.home || g).isCreature(o) && ok(o));
+        const b = g.pilot.chooseEnemyTargets(g, g.isHuman ? all.filter(o => o.home ? ok(o) : true) : foe, 1, 'tap')[0];
+        const a = b && g.pilot.chooseOwnTargets(g, (g.isHuman ? all : own).filter(o => o !== b), 1, { op: 'block_req', src: ctx.src })[0];
+        return b && a ? [b, a] : [];
+      };
+      if (ctx.announcing) { chosen(g, e, ctx, pick); return false; }
+      const raw = ctx.picked && ctx.announced && ctx.announced.has(e) ? (ctx.picked.get(e) || []) : pick();
+      const [blk, att] = raw;
+      if (!blk || !att || !raw.every(x => x.zone === 'battlefield' && legalTarget(g, x, ctx))) return false;
+      const m = { blockReq: true, until: 'eot', src: cardName(ctx) }; Object.defineProperty(m, 'att', { value: att, enumerable: false });
+      (blk.home || g).addMod(blk, m);
+      g.note(`    ${blk.def.name} must block ${att.def.name} this turn if able`); g.table.crossDirty = true;
+      return true;
+    }
     if (rd.form === 'block_req') {
       let att = null;
       if (rd.blockReq === 'prev') {
