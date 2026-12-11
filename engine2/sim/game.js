@@ -3614,7 +3614,7 @@ class Game {
     return this.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura));
   }
   /** May `o` attack player `p`? A vow (Promise of Loyalty) bars the player who made it while the counter stays. */
-  mayAttackAt(o, p) {
+  mayAttackAt(o, p, w) {
     // Weathered Sentinels: with defender, only a player who attacked this player during their last turn.
     if (p && this.hasKw(o, 'defender') && !this._rdFlag('defAttack') && RS.rdr(o.def).defAttackers && !this.attackedMeLast(p)) return false;
     const v = o.vowAgainst;
@@ -3625,7 +3625,22 @@ class Game {
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
     if (p && this.cardAttackWhy(o, p)) return false;                           // P44d: "can't attack unless defending player controls an Island" …
+    if (p && this.lockAttackWhy(o, p, w)) return false;                        // P54h: "Creatures with flying can't attack you"
     return true;
+  }
+  /**
+   * P54h: why `o` can't attack player `p` (an opp entry; `w`: the planeswalker of theirs it attacks, if any) by a "<creatures>
+   * can't attack you [or planeswalkers you control]" lock of p's (read/restriction.js lock no_attack_you, fields only): the
+   * card's name and words, or ''.
+   */
+  lockAttackWhy(o, p, w) {
+    const T = this.table, vg = p && (p.game || null);
+    if (!T || !T.locked || !vg) return '';
+    for (const x of T.locked(this, 'no_attack_you') || []) {
+      if (x.s !== vg || (w && !x.l.pw) || (x.l.monarch && !(x.s.you && x.s.you.monarch))) continue;
+      if (RS.fitsSpec(x.l.spec, this, o, null, null, { src: x.o, s: x.s })) return `${x.o.def.name}: ${x.l.words}`;
+    }
+    return '';
   }
   /** P44d: the table whose rule helpers (Table#cardRules / ruleOn) read the card-level rules; a lone Game gets a stand-in. */
   _rulesT() {
@@ -3713,6 +3728,11 @@ class Game {
     if (this.hasKw(o, 'cant_attack')) return "it can't attack";
     if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
     { const w = this.cardAttackWhy(o); if (w) return w; }                     // P44d: its own printed rules (read/restriction.js atkCard)
+    if (this.table) {                                                           // P54h: every player it could attack (and their planeswalkers) is barred by a lock
+      const opps = this.livingOpps(); let why = '';
+      for (const q of opps) { const w = this.lockAttackWhy(o, q); if (!w) { why = ''; break; } const pw = (q.game ? q.game.bf : []).find(x => this.attackable(x)); if (pw && !this.lockAttackWhy(o, q, pw)) { why = ''; break; } why = why || w; }
+      if (opps.length && why) return why;
+    }
     return null;
   }
   /** How many spells this player has cast this turn (any player's turn) that fit `ok(def)`. */
@@ -3745,11 +3765,11 @@ class Game {
     if (!this.attackPlan) return attackers;
     return attackers.filter(o => {
       const p = this.attackPlan.get(o);
-      if (!p || this.mayAttackAt(o, p)) return true;
+      if (!p || this.mayAttackAt(o, p, this.walkerPlan && this.walkerPlan.get(o))) return true;
       const alt = this.livingOpps().filter(q => this.mayAttackAt(o, q)).sort((a, b) => a.life - b.life)[0];
       if (alt) { this.attackPlan.set(o, alt); if (this.walkerPlan) this.walkerPlan.delete(o); return true; }
       this.attackPlan.delete(o); if (this.walkerPlan) this.walkerPlan.delete(o);
-      this.note(`    ${o.def.name} can't attack ${p.name || p.game.name} (${this.cardAttackWhy(o, p) || 'vow'})`);
+      this.note(`    ${o.def.name} can't attack ${p.name || p.game.name} (${this.cardAttackWhy(o, p) || this.lockAttackWhy(o, p) || 'vow'})`);
       return false;
     });
   }
@@ -3761,7 +3781,7 @@ class Game {
     // Trench Behemoth's landfall: "attacks during its controller's next combat phase if able" — the first combat phase begun after it was chosen.
     const nextCombat = o => o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter;
     const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
-      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack') && !this.cardAttackWhy(o));
+      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack') && !this.cardAttackWhy(o) && !(this.table && this.cantAttackWhy(o)));   // P54h: a lock on every player beats the requirement (101.2)
     // Ekundu Cyclops: "If a creature you control attacks, this creature also attacks if able" (P44d, rd.must.ifOther).
     if (attackers.length) for (const o of this.bf) if (!goaded.includes(o) && !attackers.includes(o) && this.cardMust(o).some(x => x.ifOther) && !this.cantAttackWhy(o)) goaded.push(o);
     // Encore: each token copy attacks the opponent it was made for, if able.
@@ -4431,6 +4451,8 @@ class Game {
       const rd = RC.read(e, rec.a, d);
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
+      // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
+      if (rd.targetIf) { const fits = o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking); const any = this.foreignBf().some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any ? { fits } : null; if (!any) continue; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }

@@ -3294,10 +3294,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Harper Recruiter": [
-     "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand.",
-     "the engine can't yet do: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand."
-    ],
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
     ],
@@ -4069,9 +4065,7 @@
     ],
     "Genesis Hydra": [
      "the deck check never saw this work: Then shuffle the rest into your library.",
-     "the deck check never saw this work: You may put a nonland permanent card with mana value X or less from among them onto the battlefield.",
-     "the engine can't yet do: Then shuffle the rest into your library.",
-     "the engine can't yet do: You may put a nonland permanent card with mana value X or less from among them onto the battlefield."
+     "the engine can't yet do: Then shuffle the rest into your library."
     ],
     "Hour of Promise": [
      "the deck check never saw this work: Search your library for up to two land cards, put them onto the battlefield tapped, then shuffle.",

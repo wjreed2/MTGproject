@@ -1027,8 +1027,8 @@ function makeDriver(c, port, hs) {
           const t = x.target, tk = typeof t === 'number' ? 'player:' + t : typeof t === 'string' ? (/^\d+$/.test(t) ? 'player:' + t : t) : t && t.key ? t.key : t && t.seat != null ? 'player:' + t.seat : null;
           const d = tk ? defs.find(y => y.key === tk || (y.kind === 'player' && tk === 'player:' + y.seat)) || defs.find(y => y.name.toLowerCase() === String(tk).toLowerCase()) : defs.length === 1 || defs.filter(y => y.kind === 'player').length === 1 ? defs.find(y => y.kind === 'player') : null;
           if (!d) { errs.push(`${o.def.name}: attack whom? (${tk || 'no target'} is not a player or planeswalker you can attack)`); continue; }
-          if (d._.opp && !g.mayAttackAt(o, d._.opp)) {
-            const cw = g.cardAttackWhy(o, d._.opp);                       // P44d: its printed rule (read/restriction.js atkCard), in its words
+          if (d._.opp && !g.mayAttackAt(o, d._.opp, d._.walker)) {
+            const cw = g.cardAttackWhy(o, d._.opp) || (g.lockAttackWhy ? g.lockAttackWhy(o, d._.opp, d._.walker) : '');   // P44d: its printed rule (atkCard); P54h: a "can't attack you" lock
             errs.push(cw ? `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'} (${cw})` : o.vowAgainst ? `${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter` : `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'}`);
             continue;
           }

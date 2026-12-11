@@ -2649,7 +2649,7 @@ const OPS = {
         // this permanent (or the creature the trigger names) goes to another player, for good
         // (Zedruu: a target permanent you control, chosen with the target opponent)
         if (rd.of === 'target') {
-          const mine = g.bf.filter(o => o.zone === 'battlefield' && nounOk(o) && legalTo(o));
+          const mine = (rd.any ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => o.zone === 'battlefield' && nounOk(o) && legalTo(o));   // (P25b rd.any: anyone's, Wrong Turn)
           const pk = chosen(g, e, ctx, () => { const c = mine.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
           if (ctx.announcing) return false;
           const o = pk[0], p = g.thatOpp || g.targetOpp(), to = p && !p.dead ? p.game : null;
@@ -2708,13 +2708,27 @@ const OPS = {
         };
         let A, B;
         if (rd.two) {
-          const cands = all.filter(o => (o.home || g).isCreature(o) && (!rd.other || o !== src) && legalTo(o));
+          // P25b: of the kind named (rd.noun2), nonlegendary, not yours, sharing a card / permanent type (checked again on resolution)
+          const kind2 = o => { const h = o.home || g; const n2 = rd.noun2 || 'creature'; return n2 === 'permanent' ? true : n2 === 'creature' ? h.isCreature(o) : o.def.types.has(n2); };
+          const ok2 = o => kind2(o) && (!rd.nonleg || !(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!rd.notYours || (o.home || g) !== g);
+          const TYPES = rd.share === 'permanent' ? ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'] : ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'];
+          const share = (x, y) => !rd.share || TYPES.some(t => (t === 'creature' ? (x.home || g).isCreature(x) : x.def.types.has(t)) && (t === 'creature' ? (y.home || g).isCreature(y) : y.def.types.has(t)));
+          const cands = all.filter(o => ok2(o) && (!rd.other || o !== src) && legalTo(o));
           const picks = chosen(g, e, ctx, () => {
+            if (rd.notYours || rd.share) {
+              // the best pair under two different controllers (yours first, unless it may not be yours)
+              const val = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0) + (o.def.mv || 0);
+              const mine = rd.notYours ? [] : cands.filter(o => (o.home || g) === g).sort((a, b) => val(a) - val(b));
+              const theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => val(b) - val(a));
+              for (const a of (mine.length ? mine : theirs)) for (const b of theirs) if (a !== b && (a.home || g) !== (b.home || g) && share(a, b)) return [a, b];
+              return [];
+            }
             const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => g.chars(a).power - g.chars(b).power), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
             return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
           });
           if (ctx.announcing) return false;
           [A, B] = picks;
+          if (A && B && (!ok2(A) || !ok2(B) || !share(A, B))) { g.note('    the exchange does not happen (the targets no longer fit)'); return false; }
         } else {
           const bs = all.filter(o => o !== src && fitsSide(o, rd.b) && legalTo(o));
           if (rd.self) {
@@ -2751,9 +2765,9 @@ const OPS = {
         // "gain control of it / that creature": the object an earlier part of the ability acted on, or the trigger's
         // object — never a new choice (Willbreaker)
         if (ctx.announcing) return false;
-        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src ? ctx.evt.obj : null;
+        const evo = rd.of === 'enchanted' ? (src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' && !src.attachedTo.kind ? src.attachedTo : null) : ctx.evt && ctx.evt.obj && ctx.evt.obj !== src ? ctx.evt.obj : null;
         const last = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
-        const objs = rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
+        const objs = rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
         if (rd.may && g.pilot.chooseMay && objs.length && !g.pilot.chooseMay(g, ctx, 'Gain control of ' + objs[0].def.name)) return false;
         ctx.last = [];
         for (const o of objs) if (o.zone === 'battlefield' && (o.home || g) !== g) { const n = take(g, o); if (n) ctx.last.push(n); }
@@ -3760,14 +3774,20 @@ const OPS = {
       const h = tp ? (tp.self ? g : tp.opp && !tp.opp.dead && tp.opp.game) : s === 'you' ? g : (oppsFor(g, s)[0] || {}).game;
       libs = h && !h.eliminated ? [h] : [];
     } else if (rd.whose === 'controller') {
-      const o = ctx.removed || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
-      const h = ctx.thatController || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
+      const o = ctx.removed || (ctx.countered && ctx.countered.obj) || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
+      // a card off the battlefield (exiled from a graveyard, a countered spell): its owner, the seat whose zone holds it
+      const holder = o && !o.home && o.zone !== 'battlefield' && T ? T.games.find(h => ['graveyard', 'exile', 'hand', 'library'].some(z => (h.you[z] || []).includes(o))) : null;
+      const h = ctx.thatController || holder || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
       if (ctx.phantom || !h) return false;
       libs = h.eliminated ? [] : [h];
     } else if (rd.whose === 'that') {
-      const h = ctx.thatController || (ctx.removed && ctx.removed.home) || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game) || null;
+      const h = ctx.thatController || (ctx.removed && ctx.removed.home) || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game)
+        || (ctx.trigger && ctx.evt && ctx.evt.controller !== 'opp' ? g : null);   // "that player" of a trigger on this player's own event (Maralen: their draw step)
       libs = h && !h.eliminated ? [h] : [];
     } else return skip(g, ctx, 'search: whose library');
+    // "that card" of a same-name search (read/search_library.js rd.sameRef), taken before this search's own ctx.last
+    const prior = (ctx.last || []).slice();
+    const sameRef = rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
     ctx.last = []; let did = false, searchers = 0;
     for (const lib of libs) {
       const who = rd.searcher === 'you' ? g : lib;
@@ -3777,13 +3797,25 @@ const OPS = {
         const m = rd.find.mv;
         const ref = m.ref === 'selfCounters' ? (ctx.src ? { mv: (ctx.src.counters || {})[m.kind] || 0 } : null) : m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
-        env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
+        env.mv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
-      // "with the same name as that creature" (Remembrance): the trigger's object
+      // "with the same name as that creature / card / spell": the trigger's object, or what the step before exiled, destroyed or
+      // countered; "for each card exiled this way": each of them (env.sameNames)
       if (rd.find && rd.find.sameName) {
-        const ref = ctx.evt && ctx.evt.obj;
-        if (!ref || !ref.def) { g.skip(cardName(ctx), 'search: no "that creature" on record for the same name'); continue; }
-        env.sameName = (ref.frontDef || ref.def).name;
+        if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
+        else {
+          if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
+          env.sameName = (sameRef.frontDef || sameRef.def).name;
+        }
+      }
+      // "with that name": the name chosen before it, or chosen now ("Choose a nonland card name. Search …": Memoricide)
+      if (rd.find && rd.find.nameOf === 'chosen') {
+        if (rd.chooseName && !ctx.chosenName) {
+          ctx.chosenName = g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, Object.assign({ harm: true }, rd.chooseName), Object.assign({}, ctx, { nameFrom: lib })) : null;
+          if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
+        }
+        if (!ctx.chosenName) { g.skip(cardName(ctx), 'search: no card name chosen'); continue; }
+        env.chosenName = ctx.chosenName;
       }
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
@@ -3804,7 +3836,7 @@ const OPS = {
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
       if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
-      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n;
+      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       let to = rd.to === 'split' ? rd.split.to : rd.to;
@@ -6291,7 +6323,10 @@ function pickLooked(g, e, rd, ctx) {
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
-    picks = n > 0 && cands.length ? g.pilot.chooseSearch(g, cands, Math.min(n, cands.length), { to: rd.to, must, src: ctx.src, reveal: !!rd.reveal, looked: true }) : [];
+    if (rd.find && rd.find.each) {
+      // "an Angel card, a Demon card, and/or a Dragon card" (Kaalia, Harper Recruiter): up to one card for each description
+      for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, {})); if (cs.length) picks = picks.concat([...new Set(g.pilot.chooseSearch(g, cs, 1, { to: rd.to, must: 0, src: ctx.src, reveal: !!rd.reveal, looked: true }) || [])].filter(o => cs.includes(o)).slice(0, 1)); }
+    } else picks = n > 0 && cands.length ? g.pilot.chooseSearch(g, cands, Math.min(n, cands.length), { to: rd.to, must, src: ctx.src, reveal: !!rd.reveal, looked: true }) : [];
     picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
     if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
   }
