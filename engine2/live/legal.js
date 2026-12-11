@@ -510,6 +510,11 @@ function legalActions(g, opts) {
       const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + g.crewPower(x), 0);
       if (pow >= g.crewOf(obj)) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${g.crewOf(obj)})`, cost: `tap creatures with power ${g.crewOf(obj)}`, speed: 'instant', crew: g.crewOf(obj), _: { kind: 'crew', obj } });
     }
+    // K4: Saddle N (702.171a): tap other creatures with total power N or more, only as a sorcery (Game#saddle).
+    if (sorcery && g.saddleOf(obj) && !g.isSaddled(obj)) {
+      const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + g.crewPower(x), 0);
+      if (pow >= g.saddleOf(obj)) out.push({ id: 'act:' + keyOf(obj) + '#saddle', type: 'activate', card: card(obj), ability: 'saddle', label: `Saddle ${obj.def.name} (saddle ${g.saddleOf(obj)})`, cost: `tap creatures with power ${g.saddleOf(obj)}`, speed: 'sorcery', crew: g.saddleOf(obj), _: { kind: 'saddle', obj } });
+    }
     // A prepared creature's spell.
     if (obj.prepared && obj.def.prepDef) {
       const pd = obj.def.prepDef, inst = instantSpell(g, pd);

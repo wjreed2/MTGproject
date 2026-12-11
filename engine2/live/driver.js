@@ -863,6 +863,19 @@ function makeDriver(c, port, hs) {
           run = () => { if (g.crew(obj, crew)) g.flush(); };
           break;
         }
+        case 'saddle': {   // K4: Saddle N (702.171a): the person picks the creatures to tap, as for crew
+          const need = g.saddleOf(obj);
+          const cands = g.bf.filter(o => o !== obj && g.isCreature(o) && !o.tapped && g.crewPower(o) > 0);
+          const power = xs => xs.reduce((n, o) => n + g.crewPower(o), 0);
+          let riders = ev.crew ? [].concat(ev.crew).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield'])).filter(o => o && cands.includes(o)) : null;
+          if (!riders || power(riders) < need) {
+            const dflt = []; for (const o of cands.slice().sort((p, q) => g.crewPower(p) - g.crewPower(q))) { if (power(dflt) >= need) break; dflt.push(o); }
+            riders = D.choose({ what: 'saddle', text: `Saddle ${obj.def.name}: tap other creatures with total power ${need} or more`, cands, min: 1, max: cands.length, dflt, source: obj });
+            if (power(riders) < need) { D.refuse(`Saddle ${need}: those creatures have power ${power(riders)}`, ev); return null; }
+          }
+          run = () => { if (g.saddle(obj, riders)) g.flush(); };
+          break;
+        }
         case 'prepared': run = () => g.castPrepared(obj, a.plan); break;
         case 'unlock': run = () => g.unlock(a.u); break;
         case 'hand': run = () => g.activateFromHand(obj, a.rec, a.info); break;

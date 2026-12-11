@@ -9329,20 +9329,24 @@ function runList(g, list, ctx) {
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
     { const dm = (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd)
-        || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd);   // "Discover 4." filed as a search (read/search_library.js)
+        || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd)   // "Discover 4." filed as a search (read/search_library.js)
+        || (e.op === 'exile' && e.rd && e.rd.by === 'discover' && e.rd.runs && e.rd);   // K4: the three steps spelled out (read/exile.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;
-        if (n == null && /that creature'?s toughness/i.test((e.n && e.n.formula) || '') && ctx.evt && ctx.evt.obj) n = g.chars(ctx.evt.obj).toughness;
+        if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;
         while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
-        for (const c of seen) if (c.zone === 'exile') g.move(c, 'library', { bottom: true });
         if (hit) {
           const info = (g.pilot.mayCast ? g.pilot.mayCast(g, hit, 'free') : g.pilot.priority(g, hit) > 0) ? g.castable(hit, 'free') : null;
           g.note(`    discover ${n}: ${hit.def.name}`);
           if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
         }
+        // 701.57a: then the rest go to the bottom in a random order
+        const rest = seen.filter(c => c.zone === 'exile');
+        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+        for (const c of rest) g.move(c, 'library', { bottom: true });
         ctx.prevDid = !!hit; any = any || !!hit; continue;
       } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).

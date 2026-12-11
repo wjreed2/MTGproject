@@ -1869,7 +1869,7 @@ function makePilot(options) {
     saddle(g) {
       if (!g.saddle) return;
       for (const m of g.bf.filter(o => g.saddleOf(o) && !o.tapped && canAttack(g, o) && !g.isSaddled(o))) {
-        const wants = m.def.triggers.some(r => /\bwhile saddled\b|\bif it'?s saddled\b/i.test(String(r.a.text || ''))) || (m.def.statics || []).some(r => /\bsaddled\b/i.test(String((r.a && r.a.text) || '')));
+        const rk = require('./read/keyword').kw(m.def, 'saddle'), wants = !!(rk && rk.wants);   // K4: read/keyword.js
         if (!wants) continue;
         const idle = g.bf.filter(o => o !== m && g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.crewPower(b) - g.crewPower(a));
         const riders = []; let sum = 0;

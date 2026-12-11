@@ -104,7 +104,7 @@ function renownTriggers(def) {
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
   const lines = linesOf(def), rd = def.rdKw || {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'heal' || n === 'discover')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;
 }
@@ -1208,6 +1208,110 @@ SPECIAL.regenerate = (def) => {
   if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
   return { unread: linesOf(def).find(l => REGEN_WORD.test(l)) || '(no ability names regeneration)' };
 };
+// K4: the data's keyword 'heal' is not a keyword or a keyword action: it tags every card whose text (reminder included)
+// says "heal" / "healed". On a regeneration ability it is regeneration's own reminder (701.19a: "remove all damage marked
+// on it"), read and played by keyword:regenerate. An ability naming heal is read when it names regeneration and the
+// regenerate reading above reads it; any other (Wolverine, Fierce Fighter's "all other damage already dealt to him is
+// healed", a damage removal of its own) is unread: the lock gives the card words:keyword:heal.
+const HEAL_WORD = /\bheal(?:s|ed)?\b/i;
+SPECIAL.heal = (def) => {
+  // every printed line (reminder text included) naming heal: a regeneration line, and the card's regeneration is read
+  const ls = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.trim()).filter(l => HEAL_WORD.test(l));
+  if (!ls.length) return def.kwStub || !String(def.text || '').trim() ? { param: null, restriction: null, cost: null, n: 0 } : { unread: '(no printed line names healing)' };
+  const regen = def.keywords && def.keywords.has('regenerate') && !SPECIAL.regenerate(def).unread;   // read now, as heal is (parse)
+  for (const l of ls) if (!(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
+  return { param: null, restriction: null, cost: null, n: ls.length };
+};
+DONE.push('heal');
+// K4: firebending N (702.189? "Whenever this creature attacks, add N {R}. This mana lasts until end of combat."): rd.param N,
+// or "Firebending X, where X is <amount>" rd.x the amount's words (read/amount.js must read them; filter.quantity counts
+// them as the trigger resolves). Game#kwParams reads rd.param / rd.x only. Any other wording is unread.
+SPECIAL.firebending = (def, lines) => {
+  let param = null, x = null, n = 0;
+  for (const l of lines) {
+    const mx = /^firebending x, where x is (.+?)\.?$/i.exec(l.trim());
+    if (mx) { const a = require('./amount').read({ kind: 'variable', formula: mx[1] }); if (!a || a.unread || a.what === 'probe') return { unread: l }; x = mx[1]; n++; continue; }
+    for (const it of keywordItems(l) || []) { const m = /^firebending (\d+)$/.exec(it); if (m) { if (param != null && +m[1] !== param) return { unread: l }; param = +m[1]; n++; } else if (/^firebending\b/.test(it)) return { unread: l }; }
+  }
+  if (n && param != null && x != null) return { unread: lines.find(l => /firebending/i.test(l)) };
+  if (n) return { param, x, restriction: null, cost: null, n: 1 };
+  if (def.kwStub && /^\d+$/.test(String(def.keywords.get('firebending') || '').trim())) return { param: +String(def.keywords.get('firebending')).trim(), x: null, restriction: null, cost: null, n: 1 };
+  if (!lines.some(l => /firebending/i.test(l)) && /^\d+$/.test(String(def.keywords.get('firebending') || '').trim())) return { param: +String(def.keywords.get('firebending')).trim(), x: null, restriction: null, cost: null, n: 1 };   // a card built from data only
+  return { unread: lines.find(l => /firebending/i.test(l)) || '(no printed line)' };
+};
+DONE.push('firebending');
+// K4: saddle N (702.171a): rd.param N (Game#saddleOf); rd.wants: the card has an ability that asks whether it is saddled
+// ("attacks while saddled", "if it's saddled", "becomes saddled"), the AI's reason to saddle it (pilot.js saddle).
+SPECIAL.saddle = (def, lines) => {
+  let param = null, n = 0;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    const m = /^saddle (\d+)$/.exec(it);
+    if (m) { if (param != null && +m[1] !== param) return { unread: l }; param = +m[1]; n++; } else if (/^saddle\b/.test(it)) return { unread: l };
+  }
+  if (!n && /^\d+$/.test(String(def.keywords.get('saddle') || '').trim()) && (def.kwStub || !lines.some(l => /^saddle\b/i.test(l)))) { param = +String(def.keywords.get('saddle')).trim(); n = 1; }
+  if (!n) return { unread: lines.find(l => /\bsaddle\b/i.test(l)) || '(no printed line)' };
+  const wants = lines.some(l => !/^saddle \d+$/i.test(l.trim()) && /\bsaddled\b/i.test(l));
+  // "a creature that saddled it this turn" (Giant Beaver, Fortune, Calamity, The Gitrog, Rambling Possum): Game#saddle keeps
+  // mount.saddledBy, but no filter reads it yet: unread
+  const riders = lines.find(l => /\bthat saddled (?:it|this|~)\b/i.test(l));
+  if (riders) return { unread: riders };
+  return { param, restriction: null, cost: null, n, wants };
+};
+DONE.push('saddle');
+// K4: discover N (701.57): the data's keyword on every card whose text discovers. The discovering itself is played by the
+// effect that holds it (effects.js run: play_from_zone rd.by 'discover' / search_library rd.form 'discover', rd.n N or 'x'
+// with the amount's words in e.n, rd.nOf 'evt_toughness'; or the three steps spelled out, read/exile.js rd.runs). An ability naming discover is read when it holds such an effect, read, with an amount the engine counts; any
+// other ("you may discover" / "that player discovers": a choice or a player the handler does not take, an X no reader
+// counts, a discover filed as a reveal or an exile) is unread: the lock gives the card words:keyword:discover.
+const DISC_WORD = /\bdiscover(?:s|ed)?\b/i;
+function discRead(a, def) {
+  const es = regenEffects(a.effects, []), t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+  if (/\b(?:you may|that player|each player|target player|they) discovers?\b/i.test(t)) return false;
+  const RPZ = require('./play_from_zone');
+  const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs));
+  if (disc.length) return disc.every(e => { const rd = e.rd || {}; if (rd.unread) return false; if (rd.n !== 'x') return Number.isFinite(rd.n); if (rd.nOf) return true; const x = require('./amount').read(e.n || {}); return !!(x && !x.unread && x.what !== 'probe'); });
+  return false;
+}
+SPECIAL.discover = (def) => {
+  let n = 0;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+    if (!DISC_WORD.test(t)) continue;
+    if (/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    n++;
+  }
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
+  return { unread: linesOf(def).find(l => DISC_WORD.test(l)) || '(no ability names discover)' };
+};
+DONE.push('discover');
+// K4: exhaust (702.177a: "Exhaust — [Cost]: [Effect]" means "[Cost]: [Effect]. Activate this ability only once."): every
+// printed "Exhaust — " line is an activated ability read/activated.js reads with rd.exhaust (Game#activatable refuses a
+// second activation by the same object, 400.7; Game#activate marks it). Lines that only name exhaust abilities ("whenever
+// you activate an exhaust ability", Elvish Refueler, Boom Scholar) are their own parts' (trigger, restriction, cost_reduction).
+SPECIAL.exhaust = (def) => {
+  const printed = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').filter(l => /^\s*exhaust\s*[\u2014-]/i.test(l)).length;
+  const RA = require('./activated');
+  const recs = (def.abilities || []).filter(a => a && a.kind === 'activated' && RA.read(a, def).exhaust);
+  if (printed && recs.length >= printed) return { param: null, restriction: null, cost: null, n: printed };
+  if (!printed && (def.kwStub || !String(def.text || '').trim())) return { param: null, restriction: null, cost: null, n: 0 };
+  if (!printed && !/\bexhaust\b/i.test(String(def.text || ''))) return { param: null, restriction: null, cost: null, n: 0 };
+  return { unread: String(def.text || '').split('\n').find(l => /\bexhaust\b/i.test(l)) || '(no printed line)' };
+};
+DONE.push('exhaust');
+// K4: gift (702.174): "Gift a card / a Food / a Treasure / a tapped Fish / an extra turn / an Octopus": rd.kind the gift
+// (gift.js kindOf; gift.js parse puts it on def.gift, Game#cast asks for the promise and the opponent, gift.js give() gives
+// it). A gift line naming anything else is unread. "If the gift was promised" is read/branch.js's.
+SPECIAL.gift = (def, lines) => {
+  const G = require('../gift');
+  let kind = null, n = 0;
+  for (const l of lines) { const m = /^gift\s+(.+?)\.?$/i.exec(l.trim()); if (!m) continue; const k = G.kindOf(m[1]); if (!k || (kind && k !== kind)) return { unread: l }; kind = k; n++; }
+  if (!n) { const k = G.kindOf(def.keywords.get('gift')); if (k && (def.kwStub || !lines.some(l => /^gift\b/i.test(l)))) return { param: null, restriction: null, cost: null, kind: k, n: 1 }; }
+  if (n) return { param: null, restriction: null, cost: null, kind, n };
+  return { unread: lines.find(l => /\bgift\b/i.test(l)) || '(no printed line)' };
+};
+DONE.push('gift');
 SPECIAL.partner = (def, lines) => {
   for (const l of lines) for (const it of keywordItems(l) || []) {
     if (it === 'partner') return { param: null, restriction: null, cost: null, variant: null, n: 1 };

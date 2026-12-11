@@ -16,6 +16,7 @@ const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 const { parseCost, cloneCost, phyWay, twoWay, planPayment, spentNeeds, costsFor } = require('./mana');
 const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
+const RD_KW_K4 = require('./read/keyword');
 const RPC = require('./read/put_counter');
 const DE = require('./damage-events');
 const DMG_EVENTS = require('./read/trigger_damage').EVENTS;   // P30
@@ -3620,7 +3621,10 @@ class Game {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
-    if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
+    const rk = o.def.keywords.has(k) && !o.neutered && RD_KW_K4.DONE.includes(k) ? RD_KW_K4.kw(o.def, k) : null;   // K4: the printed number as read/keyword.js read it
+    if (rk && (rk.param != null || rk.x)) { const v = rk.param != null ? rk.param : F.quantity(this, { kind: 'variable', formula: rk.x }, { src: o, g: this }); out.push(Number.isFinite(v) ? v : null); }
+    else if (o.def.keywords.has(k) && !o.neutered && RD_KW_K4.DONE.includes(k)) out.push(null);   // an unread printed instance: a gap below
+    else if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
     // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
     for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : v && v.x ? this.kwX(o, v.x) : null);
     while (out.length < n) out.push(null);
@@ -5843,7 +5847,7 @@ class Game {
       const twice = rd.boast && this.isCreature(obj) && this.bf.some(o => !o.neutered && RA.boastTwice(o.def));
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
-    if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
+    if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
     return null;
   }
   /** A remove-counter cost (rd.counter) against this permanent: { kind, n } to remove, { energy } , or null when it can't be paid. */
@@ -6280,7 +6284,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
-    if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = true; this.exhaustKey = this.turnKey; }
+    if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (rd.equip) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
@@ -7073,7 +7077,7 @@ class Game {
   }
   /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
    *  of turn (or until it leaves the battlefield). Only as a sorcery: your main phase, the stack empty. */
-  saddleOf(o) { const n = o && o.def.keywords ? parseInt(o.def.keywords.get('saddle'), 10) : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }
+  saddleOf(o) { const r = o && o.zone === 'battlefield' && o.def.keywords && this.hasKw(o, 'saddle') ? RD_KW_K4.kw(o.def, 'saddle') : null, n = r ? r.param : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }   // K4: read/keyword.js rd.param
   isSaddled(o) { return !!o && o.saddledKey === this.turnKeyOf() && o.saddledMoves === (o.moves || 0); }
   turnKeyOf() { return this.table ? this.table.turnId() : this.turnKey; }
   saddle(mount, riders) {
@@ -7516,10 +7520,8 @@ class Game {
       // granted with its N (Fire Nation Palace "gains firebending 4", Sozin's Comet), on its own (Game#kwParams).
       for (const o of attackers) {
         if (!this.hasKw(o, 'firebending')) continue;
-        for (const n of this.kwParams(o, 'firebending')) {
-          if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
-          this.bend('fire');
-        }
+        // K4: a triggered ability (702.189a): one trigger per instance on the stack; the mana is added as it resolves
+        for (const n of this.kwParams(o, 'firebending')) this.queue.push({ src: o, rec: FIREBEND_REC, evt: { obj: o, n, controller: 'you', event: 'attack' } });
       }
       this.emit('you_attack', { amount: attackers.length, attackers: attackers.slice() });   // (attackers: "those creatures", Game#armLater)
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
@@ -7917,6 +7919,11 @@ const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controlle
   } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+/** K4: Firebending N (702.189a): "Whenever this creature attacks, add N {R}. Until end of combat, you don't lose this mana as
+ *  steps and phases end." (combat steps never empty the pool here: Game#_phase empties it as main 2 begins); 702.189b: the
+ *  player firebends as it resolves (Game#bend). */
+const FIREBEND_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Firebending' }, idx: 'firebending', keyword: true,
+  run: (g, ctx) => { const n = ctx.evt.n; if (n > 0) { for (let i = 0; i < n; i++) g.you.pool.push('R'); g.dirty(); g.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); } g.bend('fire'); } };
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
   run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
 const POISONOUS_REC = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', controller_scope: 'you' }, effects: [], text: 'Poisonous' }, idx: 'poisonous', keyword: true,

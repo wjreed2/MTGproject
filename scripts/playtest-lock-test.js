@@ -310,6 +310,20 @@ console.log('reading check');
   check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
+  console.log('K4: heal / firebending / saddle / discover / exhaust / gift wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text, abilities, param) => L.partsOf({ name: 'Test K4', keywords: new Map([[k, param === undefined ? null : param]]), text, abilities: abilities || [] });
+  check('"Firebending 2" is keyword:firebending only', !ps('firebending', 'Firebending 2', [], '2').has('words:keyword:firebending') && ps('firebending', 'Firebending 2', [], '2').has('keyword:firebending'));
+  check('"Firebending X, where X is <no amount>" is words:keyword:firebending', ps('firebending', 'Firebending X, where X is the number of times the moon rose.', [], 'X').has('words:keyword:firebending'));
+  check('"Saddle 2" is keyword:saddle only', !ps('saddle', 'Saddle 2', [], '2').has('words:keyword:saddle'));
+  check('"...target creature that saddled it this turn" is words:keyword:saddle', ps('saddle', 'Whenever this creature attacks while saddled, put a +1/+1 counter on target creature that saddled it this turn.\nSaddle 3', [], '3').has('words:keyword:saddle'));
+  check('"Gift a card" is keyword:gift only', !ps('gift', 'Gift a card\nDraw two cards.', [], 'a card').has('words:keyword:gift'));
+  check('"Gift a unicorn" is words:keyword:gift', ps('gift', 'Gift a unicorn\nDraw two cards.', [], 'a unicorn').has('words:keyword:gift'));
+  check('heal only in a regeneration line with no regeneration read is words:keyword:heal', ps('heal', 'If damage would be dealt to this creature, all other damage already dealt to it is healed.').has('words:keyword:heal'));
+  check('"you may discover X" (a choice the discover code does not ask) is words:keyword:discover', ps('discover', 'When this creature dies, you may discover X, where X is its toughness.', [{ kind: 'triggered', trigger: { event: 'dies' }, text: 'When this creature dies, you may discover X, where X is its toughness.', effects: [{ op: 'play_from_zone', text: 'you may discover X, where X is its toughness', n: { kind: 'variable', formula: 'its toughness' } }] }]).has('words:keyword:discover'));
+  check('an "Exhaust — " line with no exhaust ability in the data is words:keyword:exhaust', ps('exhaust', 'Exhaust \u2014 {3}: Draw a card.').has('words:keyword:exhaust'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };
