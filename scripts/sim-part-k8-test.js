@@ -27,9 +27,9 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'canattack') return x => { const { g, o } = x.bfRef(a + ':' + b); const why = o && g.cantAttackWhy ? g.cantAttackWhy(o) : 'gone'; const ok = !why; return { ok: c === 'yes' ? ok : !ok, det: why }; };
   if (kind === 'combat') return x => {
     const g = x.G(a), was = x.t.active; x.t.active = g;
-    g.pilot.chooseAttackers = gg => { const out = gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped); if (gg.isHuman) gg.attackPlan = new Map(out.map(o => [o, gg.opps[0]])); return out; };
+    g.pilot.chooseAttackers = gg => { const out = gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped && !o.k8Stay); if (gg.isHuman) gg.attackPlan = new Map(out.map(o => [o, gg.opps[0]])); return out; };
     if (g.isHuman) g.pilot.ninjutsu = () => {};   // (the person's ninjutsu window: driver ninjutsuStep, not in this stub)
-    for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const { o } = x.bfRef(b + ':' + c); if (o) m.set(atts[0], [o]); } return m; };
+    for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const os = String(c).split(',').map(n => x.bfRef(b + ':' + n).o).filter(Boolean); if (os.length) m.set(atts[0], os); } return m; };   // (K8: several blockers, 'A,B')
     g.combatPhase(); x.settle(); x.t.active = was;
   };
   // run "unleash:<seat>:yes|no": the seat's AI pilot's unleash answer (pilot.chooseUnleash)
@@ -49,6 +49,13 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'encoded') return x => { const { g, o } = x.bfRef(a + ':' + c); const f = x.find(a + ':' + b); const on = !!o && !!f && g.encodedOn(o).includes(f.o) && f.z === 'exile'; return { ok: d === 'yes' ? on : !on, det: { zone: f && f.z, on } }; };
   // "tokens:<seat>:<Name>:<n>"; "hand:<seat>:<n>"; "lib:<seat>:<n>"
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
+  // "bfcount:<seat>:<n>" permanents on the seat's battlefield; "ctl:<seat>:<Card>" the card is on the battlefield under that seat (K8)
+  // run "stay:<seat>:<Card>" that creature does not attack in the next "combat" (K8: left home to be enlisted)
+  if (kind === 'sick') return x => { const o = x.bfRef(a + ':' + b).o; if (o) { o.sick = true; o.k8Stay = true; } };
+  if (kind === 'exiled') return x => { const n = x.G(a).you.exile.length; return { ok: n === +b, det: n }; };
+  if (kind === 'stay') return x => { const o = x.bfRef(a + ':' + b).o; if (o) o.k8Stay = true; };
+  if (kind === 'bfcount') return x => { const n = x.G(a).bf.length; return { ok: n === +b, det: n }; };
+  if (kind === 'ctl') return x => { const ok = x.G(a).bf.some(o => o.def.name === b); return { ok, det: ok ? 'there' : 'not there' }; };
   if (kind === 'hand') return x => { const n = x.G(a).you.hand.length; return { ok: n === +b, det: n }; };
   // "castmode:<seat>:<Card>:<mode>:yes|no" Game#castable(card, mode) (the AI's path; the card in hand, mana in the pool);
   // "offers:<seat>:<Card>:<mode>:yes|no" the person's seat is offered that cast (engine2/live/legal.js castCandidates)

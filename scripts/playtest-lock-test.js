@@ -323,6 +323,9 @@ console.log('reading check');
   check('"Renew — {B}, Exile this card from your graveyard: …" with no graveyard ability in the data is words:keyword:renew', ps('renew', 'Renew — {B}, Exile this card from your graveyard: Put a +1/+1 counter on target creature. Activate only as a sorcery.').has('words:keyword:renew'));
   check('"Flurry — … copy that spell if it targets a permanent or player" (a condition no reader reads) is words:keyword:flurry', ps('flurry', 'Flurry — Whenever you cast your second spell each turn, copy that spell if it targets a permanent or player.').has('words:keyword:flurry'));
   check('a word with no line under it ("Kinship" alone) is words:keyword:kinship', ps('kinship', 'Flying').has('words:keyword:kinship'));
+  { const pk = (k, text, v) => L.partsOf({ name: 'Test K8', keywords: new Map([[k, v == null ? null : v]]), text, abilities: [] });
+    check('"Rampage 2" / "Hideaway 3, hideaway 3" / "For Mirrodin!" / "Enlist" are their keyword parts only', ['rampage|Rampage 2|2', 'hideaway|Hideaway 3, hideaway 3|3', 'for mirrodin!|For Mirrodin!|', 'enlist|Enlist|', 'afterlife|Afterlife 2|2', 'annihilator|Annihilator 1|1'].every(x => { const [k, t, v] = x.split('|'); const p = pk(k, t, v || null); return p.has('keyword:' + k) && !p.has('words:keyword:' + k); }));
+    check('a granted "has afterlife 1" (Indebted Spirit) and "Rampage X" are words:keyword:<name>', pk('afterlife', 'Enchanted creature gets +1/+1 and has afterlife 1.').has('words:keyword:afterlife') && pk('rampage', 'Rampage X', 'X').has('words:keyword:rampage')); }
 }
 {
   console.log('K5: split second / vanishing / soulbond / ascend / bargain wordings read/keyword.js leaves unread give words:keyword:<name>');

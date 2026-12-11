@@ -35,6 +35,13 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'choose a background'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']);
+// K8: rampage N (702.23), annihilator N (702.86), afterlife N (702.135), hideaway N (702.75) (NUMBERED: rd.param, rd.n the
+// printed instances); dethrone (702.105), training (702.149), enlist (702.154) (plain); for mirrodin! (702.163, SPECIAL: its
+// line ends in '!'). The code that runs them (Game#kwParams / kwInstances, cards.js keywordTriggers, effects.js hideaway) reads
+// rd.param / rd.n only.
+const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
+DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
+for (const k of K8_NUMBERED) NUMBERED.add(k);
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {
@@ -1024,6 +1031,13 @@ SPECIAL.flashback = (def, lines) => {
   const vis = lines.map(l => /^flashback ((?:\{[^}]+\})+)\. this spell costs \{x\} less to cast this way, where x is the greatest mana value of a commander you own on the battlefield or in the command zone\.?$/i.exec(l)).find(Boolean);
   if (vis) return { param: null, restriction: null, cost: vis[1].toUpperCase(), parts: [], cut: 'commanderMv', n: 1, line: vis[0] };
   return kwCost(def, lines, 'flashback', { parts: true, x: true });
+};
+// K8: "For Mirrodin!" (702.163a): a line that is exactly the keyword (keywordItems takes a line ending in "!" for a sentence)
+SPECIAL['for mirrodin!'] = (def, lines) => {
+  const n = lines.filter(l => /^for mirrodin!$/i.test(l.trim())).length;
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => /for mirrodin/i.test(l)) || '(no printed line)' };
 };
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');

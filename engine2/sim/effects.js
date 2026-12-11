@@ -7266,7 +7266,8 @@ function gyReturn(g, e, ctx) {
       // The second half of a blink: the cards the exile before it took, still in exile. "Under your control" never puts an
       // opponent's card onto your battlefield here (rd.mine: only your own come back).
       if (ctx.announcing) return false;
-      const back = (ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
+      const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
+      const back = (hid || ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
       const ret = () => {
@@ -9248,9 +9249,12 @@ function runList(g, list, ctx) {
     }
     if (e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'hideaway' && ctx.src) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
+      // K8: the N of "Hideaway N" from read/keyword.js (rd.param); a card with no read hideaway line: a gap, nothing exiled
+      const hk = require('./read/keyword').kw(ctx.src.def, 'hideaway');
+      if (!hk || !(hk.param > 0)) { skip(g, ctx, 'hideaway: no "Hideaway N" read on ' + ctx.src.def.name); ctx.prevDid = false; continue; }
+      const n = hk.param, top = g.you.library.slice(0, n);
       const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
-      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
+      if (pick) { g.move(pick, 'exile'); pick.exiledFaceDown = true; ctx.src.hidden = pick; (ctx.src.hiddenAll = ctx.src.hiddenAll || []).push(pick); g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
       // …and the rest on the bottom in a random order (702.75a): done here, so the data's own "then put the rest on the bottom"
       // clause is this one (credited, not run again)
       for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });
