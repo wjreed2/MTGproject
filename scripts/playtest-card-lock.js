@@ -289,7 +289,8 @@ function sourceGaps(def) {
       const sy = String(e.mana || '').split(/,| or /)[0].match(/\{[WUBRGCS]\}/g);   // "{U}{B}": two; "{B}{B}, {B}{G}, or {G}{G}": the first choice
       made += sy && sy.length ? sy.length * (e.n && e.n.kind === 'fixed' && /^\{[WUBRGCS]\}$/.test(String(e.mana).trim()) ? +e.n.value || 1 : 1) : e.n ? +e.n.value || 0 : RMANA.count(e, a.text); }
     { const W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, wm = /\badd (two|three|four|five|six|seven|eight|nine|ten) mana\b/i.exec(String(a.text || '')); if (wm) made = Math.max(made, W[wm[1].toLowerCase()]); }
-    if (fixed && made > 0 && made <= input) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
+    // (P9c) a filter making as much as it costs is offered as an alternative (Game#sources `filter`): only less is dropped
+    if (fixed && made > 0 && made < input) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
   }
   // (b): the no-{T} ability with no cost paid on use (Game#manaExtra: other / remove_counter, which keep it usable while tapped)
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';
@@ -319,6 +320,8 @@ function sourceGapsB(def, mana, parseCost) {
     if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
     if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;
+    // (P9c) what Game#sources now plays: a condition on the mana it reads (rm.branches) and a rider it runs (rm.riders)
+    if (rm && ((rm.riders || []).includes(e) || (rm.branches || []).some(b => b.e === e))) continue;
     out.push({ part: 'words:add_mana', reason: 'mana ability effect Game#sources passes over (' + e.op + '): ' + a.text }); break;
   }
   // (b) a static view of each option Game#sources builds: units, input, life; left out when the order can change in play
@@ -345,7 +348,10 @@ function sourceGapsB(def, mana, parseCost) {
   const beats = (b, o) => { const nb = b.units - b.input, no = o.units - o.input; return nb > no || (nb === no && (b.life < o.life || (b.life === o.life && b.input < o.input))); };
   const loses = o => { const all = free.includes(o) ? free : free.concat([o]); if (all.every(x => x.simple && x.life === x.pain)) return false;
     return free.some(b => b !== o && b.steady && (beats(b, o) || (!beats(o, b) && all.indexOf(b) < all.indexOf(o)))); };
-  for (const o of os) if (loses(o)) { out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources never picks (another {T} ability on the card nets as much): ' + o.a.text }); break; }
+  // (P9c) Game#sources now offers every mana ability of the permanent: the first by this order, the others as `alts` the
+  // payment planner tries when the first does not pay (Game#planAlts). An ability is never picked only if Game#sources has no alts.
+  const offersAlts = typeof require('../engine2/sim/game').Game.prototype.planAlts === 'function';
+  if (!offersAlts) for (const o of os) if (loses(o)) { out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources never picks (another {T} ability on the card nets as much): ' + o.a.text }); break; }
   return out;
 }
 // D1c (DET3, D4b audit: Sceptre of Eternal Glory): the same questions on a table WITH permanents (lands, creatures, an

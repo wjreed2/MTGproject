@@ -65,6 +65,17 @@ const KINDS = [
 function fixedOnce(mana) {
   const s = String(mana == null ? '' : mana).trim();
   if (/^[WUBRGC](\s+and\s+[WUBRGC])+$/i.test(s)) return s.toUpperCase().match(/\b[WUBRGC]\b/g);
+  // (P9c) "{B}{B}, {B}{G}, or {G}{G}" (Twilight Mire and the other filter lands): a choice among groups of k symbols that is
+  // every mix of k of those colours: k units, each any of them. A choice among groups that is not every mix is not read.
+  const groups = s.split(/\s*,\s*(?:or\s+)?|\s+or\s+/).map(x => (x.match(/\{([WUBRGC])\}/gi) || []).map(t => t[1].toUpperCase()));
+  if (groups.length > 1 && groups.some(gr => gr.length > 1)) {
+    const k = groups[0].length, cs = [...new Set([].concat(...groups))];
+    if (!groups.every(gr => gr.length === k)) return null;
+    const key = gr => gr.slice().sort().join(''), have = new Set(groups.map(key));
+    const mixes = n => (n === 0 ? [[]] : [].concat(...cs.map((c, i) => mixes(n - 1).filter(m => !m.length || cs.indexOf(m[0]) >= i).map(m => [c].concat(m)))));
+    const all = new Set(mixes(k).map(key));
+    return all.size === have.size && [...all].every(x => have.has(x)) ? Array(k).fill(cs.join('')) : null;
+  }
   const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
   let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
   if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/i.test(s)) letters = s.toUpperCase().match(/\b[WUBRGC]\b/g);
@@ -334,9 +345,47 @@ function ability(a) {
   for (const e of effs) if (e && e.op === 'branch' && e.condition && /^if that mana is spent on an? (creature|artifact|instant|sorcery|enchantment) spell$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'grant_keyword' && ((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword)) {
     grant = { on: /spent on an? ([a-z]+) spell/i.exec(e.condition.text)[1].toLowerCase(), kw: lc((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword), branch: e };
   }
-  const out = { only: sentence ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\bwhen(?:ever)? you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  const out = { only: sentence ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  Object.assign(out, extras(a, out));
   try { a.rdMana = out; } catch (_) { /* frozen */ }
   return out;
+}
+
+// ── what else a mana ability does as it resolves (605.3) ────────────────────────────────────────────────────────────
+// P9c. `branches`: "If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead" (Urza's lands, River of
+// Tears, Ilysian Caryatid, Leafkin Druid): [{ e, instead }], a branch whose effects are all adds, its condition read by
+// read/branch.js (Game#sources asks filter.condition; true: its mana replaces (instead) or adds to what came before).
+// `riders`: the other effects that happen as the mana is made (The Great Henge's "You gain 2 life", Twitching Doll's nest
+// counter, the Eggs' draw, Grove of the Burnwillows' "Each opponent gains 1 life", depletion lands' "If there are no depletion
+// counters on this land, sacrifice it"): run by Game#pay / legal.js tapForMana with the source as `src`. Only ops that do what
+// their words say at once (RIDER_OPS) with no condition or an "If …" one branch.js reads. `unreadRider`: the words of an effect
+// that is neither (a delayed "at the beginning of the next turn's upkeep", "when you next cast", "doesn't untap", a lose_life
+// whose words say damage): Game#sources makes the mana and records a gap for it; the card lock keeps the card out of verified.
+const RIDER_OPS = new Set(['gain_life', 'lose_life', 'put_counter', 'draw', 'mill', 'sacrifice_forced']);
+const DELAYED = /\b(?:at the beginning of the next|when you next|until (?:your next|end of)|next untap step|when you do\b)/i;
+function extras(a, rd) {
+  let RB = null; try { RB = require('./branch'); } catch (_) { RB = null; }
+  const txt = lc(a.text), branches = [], riders = [];
+  let unreadRider = null;
+  const condOk = c => !c || (/^if\b/i.test(String(c.text || '').trim()) && !DELAYED.test(c.text || '') && !!RB && RB.isRead(c));
+  const plain = e => RIDER_OPS.has(e.op) && !DELAYED.test(e.text || '') && condOk(e.condition) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt));
+  for (const e of a.effects || []) {
+    if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
+    if (e.op === 'restriction' && (rd.only || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
+    if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && x.op === 'add_mana')) {
+      if (RB && RB.flow(e.condition, 35)) continue;          // the counter form ("If it has a luck counter on it"): Game#sources reads it
+      if (!condOk(e.condition)) { unreadRider = unreadRider || ('mana condition: ' + (e.condition.text || '')); continue; }
+      const c = lc(e.condition.text).trim(), i = c ? txt.indexOf(c) : -1, sent = i >= 0 ? txt.slice(i, (txt.indexOf('.', i) + 1 || txt.length + 1) - 1) : lc(e.text);
+      branches.push({ e, instead: /\binstead\b/.test(sent) || /\binstead\b/.test(lc(e.text)) });
+      continue;
+    }
+    if (rd.rider) continue;                                  // "when you spend this mana": read by branch.js W(72)/W(73), not a rider
+    if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
+    if (plain(e)) { riders.push(e); continue; }
+    unreadRider = unreadRider || (e.op + ': ' + String(e.text || a.text || '').slice(0, 120));
+  }
+  return { branches, riders, unreadRider };
 }
 
 /** Read every add_mana effect of a card definition as it is loaded (cards.js castOptions). */
