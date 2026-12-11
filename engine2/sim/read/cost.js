@@ -322,7 +322,12 @@ function readReduction(e, a, def) {
     const perEach = /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text + ' ' + at);
     if (cs && perEach) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
     if (cs) out.cut = cs;
-    if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
+    // "This spell costs {3} less to cast if it targets a tapped / an attacking creature" (Luminous Rebuke, Ephara's Dispersal):
+    // the cut holds while such a creature can be targeted, and then the spell must target one (Game#spellCost targetIf,
+    // effects.js legalTarget)
+    const ti = e.condition && /^if it targets an? (tapped|attacking) creature\.?$/i.exec(String(e.condition.text || '').trim());
+    if (ti) out.targetIf = ti[1].toLowerCase();
+    else if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
     return out;
