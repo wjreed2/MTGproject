@@ -1039,8 +1039,7 @@
    "hash": "300798d27624ce10632f08cda6a14979593408a4",
    "problems": {
     "Balemurk Leech": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, each opponent loses 1 life.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, each opponent loses 1 life."
+     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, each opponent loses 1 life."
     ],
     "Bottomless Pool // Locker Room": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, draw a card."
@@ -1057,12 +1056,10 @@
      "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
     ],
     "Entity Tracker": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, draw a card.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, draw a card."
+     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, draw a card."
     ],
     "Fear of Sleep Paralysis": [
      "the deck check never saw this work: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it.",
-     "the engine can't yet do: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it.",
      "the engine can't yet do: Stun counters can't be removed from permanents your opponents control."
     ],
     "Funeral Room // Awakening Hall": [
@@ -1074,7 +1071,6 @@
     "Ghostly Dancers": [
      "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white Spirit creature token with flying.",
      "the deck check never saw this work: When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white Spirit creature token with flying.",
      "the engine can't yet do: When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control."
     ],
     "Ghostly Keybearer": [
@@ -1090,8 +1086,7 @@
      "the deck check never saw this work: When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand."
     ],
     "Gremlin Tamer": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 1/1 red Gremlin creature token.",
-     "the engine can't yet do: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 1/1 red Gremlin creature token."
+     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 1/1 red Gremlin creature token."
     ],
     "Inquisitive Glimmer": [
      "the engine can't yet do: Unlock costs you pay cost {1} less."
@@ -1863,7 +1858,6 @@
      "the engine can't yet do: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost."
     ],
     "The Balrog of Moria": [
-     "the deck check never saw this work: When you cycle this card, create two Treasure tokens.",
      "the deck check never saw this work: When you do, for each opponent, exile up to one target creature that player controls.",
      "the engine can't yet do: When you do, for each opponent, exile up to one target creature that player controls."
     ],
@@ -2632,9 +2626,6 @@
     "Conspicuous Snoop": [
      "the engine can't yet do: As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."
     ],
-    "Gempalm Incinerator": [
-     "the deck check never saw this work: When you cycle this card, you may have it deal X damage to target creature, where X is the number of Goblins on the battlefield."
-    ],
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
     ],
@@ -2748,9 +2739,6 @@
      "the deck check never saw this work: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life.",
      "the engine can't yet do: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life."
     ],
-    "Fractured Sanity": [
-     "the deck check never saw this work: When you cycle this card, each opponent mills four cards."
-    ],
     "Mind Funeral": [
      "the deck check never saw this work: That player puts all cards revealed this way into their graveyard.",
      "the engine can't yet do: Target opponent reveals cards from the top of their library until four land cards are revealed."
@@ -2773,6 +2761,7 @@
     ],
     "The Ancient One": [
      "the deck check never saw this work: When you discard a card this way, target player mills cards equal to its mana value.",
+     "the deck check never saw this work: {2}{U}{B}: Draw a card, then discard a card.",
      "the engine can't yet do: When you discard a card this way, target player mills cards equal to its mana value."
     ],
     "Visions of Beyond": [
