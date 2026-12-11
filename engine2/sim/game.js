@@ -6791,6 +6791,13 @@ class Game {
   /** Take another player's permanent. It joins this battlefield as it is (no enters-triggers); `temp` gives it back at end of turn. */
   takeControl(o, opts) {
     const h = o.home;
+    // a permanent another player already took (Emberwilde Djinn passing from seat to seat): the newest control effect wins
+    // (613.7): it goes back to its owner's side, then to this player (or stays with the owner, if that is this player)
+    if (h && h !== this && o.zone === 'battlefield' && o.stolen && o.stolen.back && o.stolen.from && !o.stolen.from.eliminated) {
+      const owner = o.stolen.from, card = o.stolen.card; o.stolen.back();
+      if (!card || card.zone !== 'battlefield') return null;
+      return owner === this ? card : this.takeControl(card, opts);
+    }
     if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
     this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
     h._remove(o); o.zone = 'limbo';

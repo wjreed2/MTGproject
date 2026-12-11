@@ -1061,7 +1061,7 @@ console.log('P33g the same words in four places: spell, trigger, "activate only 
   const pa = put(me, 'Pacifism'); pa.attachedTo = gb; me.dirty && me.dirty();
   check('my Bears enchanted: true in all four places', four().every(v => v === true), four()); }
 // ---- P33h: 'this way' records (countered abilities, destroyed under your control) and payments by another player
-{ const W = ['Green Slime', "Teferi's Response", 'Trickbind', 'Break the Spell', 'Demonic Junker', 'Paralyze', 'Unifying Theory', 'Dance of the Dead', 'Smothering Tithe', 'Wandering Archaic', 'Mind Stone', 'Glorious Anthem', 'Sol Ring', 'Grizzly Bears', 'Memnite', 'Rhystic Study', 'Mind Whip'];
+{ const W = ['Emberwilde Djinn', 'Green Slime', "Teferi's Response", 'Trickbind', 'Break the Spell', 'Demonic Junker', 'Paralyze', 'Unifying Theory', 'Dance of the Dead', 'Smothering Tithe', 'Wandering Archaic', 'Mind Stone', 'Glorious Anthem', 'Sol Ring', 'Grizzly Bears', 'Memnite', 'Rhystic Study', 'Mind Whip'];
   const E = require('../engine2/sim/effects');
   const skipsOf = h => [...(h.skips || new Map())].flatMap(([n, st]) => [...st].map(r => n + ': ' + r));
   const mana = (h, n) => { for (let i = 0; i < n; i++) h.you.pool.push('WUBRG'); };
@@ -1127,6 +1127,18 @@ console.log('P33g the same words in four places: spell, trigger, "activate only 
     const ut = me.bf.find(o => o.def.name === 'Unifying Theory'), cu = condOf(ut, /may pay/);
     side('Unifying Theory, the player paid', me, cu, { src: ut, otherPaid: true }, true);
     side('Unifying Theory, the player did not pay', me, cu, { src: ut, otherPaid: false }, false); }
+  console.log('38 (12 Dec) "that player may pay {R}{R} or 2 life. If the player does, they gain control" (Emberwilde Djinn), three seats');
+  { const { t, g } = pod([W, W, W]); const [me, a, b] = g; P(me, 'Emberwilde Djinn'); const ctl = () => [me, a, b].find(h => h.bf.some(o => o.def.name === 'Emberwilde Djinn')) || me;
+    const up = h => { t.active = h; h.emit('upkeep'); settle(t); };
+    const life0 = me.you.life; up(me);
+    check('Emberwilde Djinn: on its controller\'s own upkeep nothing is paid, it stays', ctl() === me && me.you.life === life0, [ctl().name, me.you.life - life0]);
+    mana(a, 2); up(a);
+    check('Emberwilde Djinn: seat 1 pays {R}{R} on its upkeep and gains control', ctl() === a && a.you.pool.length === 0, [ctl().name, a.you.pool.length]);
+    const lb = b.you.life; up(b);
+    check('Emberwilde Djinn: seat 2, no mana, pays 2 life instead and gains control', ctl() === b && b.you.life === lb - 2, [ctl().name, b.you.life - lb]);
+    let asked = null; me.pilot.chooseMayPay = (h, cx, w) => { asked = w; return false; }; mana(me, 2); up(me);
+    check('Emberwilde Djinn: seat 0 asked (mana offered) and declines: Djinn stays with seat 2, the mana stays', ctl() === b && !!asked && asked.mana === '{R}{R}' && me.you.pool.length === 2, [ctl().name, asked, me.you.pool.length]);
+    me.you.pool.length = 0; delete me.pilot.chooseMayPay; }
   { const { t, g } = pod([W, W, W]); const [me, a, b] = g; const gb = P(a, 'Grizzly Bears'), pz = P(me, 'Paralyze'); pz.attachedTo = gb; gb.tapped = true; me.dirty(); a.dirty();
     const up = () => { const h = t.active; h.emit('upkeep'); settle(t); };
     t.active = a; mana(a, 4); up();
