@@ -405,6 +405,16 @@ class Table {
     this._lk.by.set(g, out);
     return out;
   }
+  /** P54k: why `obj` can't enter the battlefield from zone `from` under seat `g` ("Creature cards in graveyards can't enter the
+   * battlefield": lock no_enter, read/restriction.js), or null. */
+  enterBanWhy(g, obj, from) {
+    const d = obj && obj.def; if (!d) return null;
+    for (const { l, o } of this.locksOn(g)) {
+      if (l.kind !== 'no_enter' || (l.from && (obj.isToken || !l.from.includes(from)))) continue;
+      if (l.types.some(t => t === 'permanent' ? d.isPermanent : t === 'nonland' ? d.isPermanent && !d.isLand : t === 'land' ? d.isLand : d.types.has(t))) return `${o.def.name}: ${l.words}`;
+    }
+    return null;
+  }
   locked(g, kind) { const ls = this.locksOn(g); if (!ls.length) return null; const f = ls.filter(x => x.l.kind === kind); return f.length ? f : null; }
   /**
    * Split second (702.61a): the topmost spell on the stack with split second (a copy of one has it too, 707.10), or null.

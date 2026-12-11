@@ -80,6 +80,8 @@ function runRow(r) {
   if (r.how === 'xblk') return xblkRow(r, tag);
   if (r.how === 'walk') return walkRow(r, tag);
   if (r.how === 'deck') return deckRow(r, tag);
+  if (r.how === 'enter') return enterRow(r, tag);
+  if (r.how === 'legend') return legendRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -686,6 +688,43 @@ function deckRow(r, tag) {
   check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|commander|deck/.test(x))), [...g.skips]);
 }
 
+// P54k: "<cards> in graveyards [and libraries] can't enter the battlefield" (lock no_enter, Table#enterBanWhy, Game#move): every
+// seat of four, from each zone the words name (refused, the card stays, the reason carries the card's words) and from a zone they
+// don't (enters); and once the lock leaves, the same card enters. r.victim: the card tried; r.zones {zone: true (barred) | false}.
+function enterRow(r, tag) {
+  const t = scene([r.card, r.victim, 'Zombify'], 4), [g] = t.games;
+  put(g, r.card); t.epoch = (t.epoch || 0) + 1;
+  for (const [i, x] of t.games.entries()) for (const [z, barred] of Object.entries(r.zones)) {
+    const o = x.you.library.find(c => same(c, r.victim)); if (z !== 'library') { x.move(o, z); x.flush(); }
+    const why = t.enterBanWhy(x, o, z), ok = x.move(o, 'battlefield'); x.flush();
+    check(`${tag}seat ${i}: ${r.victim} from ${z} ${barred ? "can't enter" : 'enters'}`, barred ? ok === false && o.zone === z : o.zone === 'battlefield', o.zone);
+    if (barred) check(`${tag}seat ${i}: the reason is the card's words`, !!why && why.includes(r.card) && why.includes(r.words), why);
+  }
+  // the AI's reanimation spell resolves and does nothing while the lock is there (seat 1 casts Zombify on its own creature card)
+  if (r.zombify) {
+    const h = t.games[1]; t.active = h; h.phase = 'main1';
+    const v = h.you.library.find(c => same(c, r.victim)); h.move(v, 'graveyard'); h.flush(); lands(h, 4, 'Swamp');
+    const z = h.you.library.find(c => same(c, 'Zombify')); h.move(z, 'hand'); h.flush();
+    const info = h.castable(z, 'hand'); check(`${tag}AI can cast Zombify`, !!info); if (info) { h.cast(z, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+    check(`${tag}Zombify's creature stays in the graveyard (${r.zombify})`, v.zone === r.zombify, v.zone);
+  }
+  // false: the lock gone, the same move succeeds
+  const lock = g.bf.find(o => same(o, r.card)); g.move(lock, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1;
+  const z0 = Object.keys(r.zones).find(z => r.zones[z]); if (!z0) return;
+  const o = g.you[z0].find(c => same(c, r.victim)) || g.you.library.find(c => same(c, r.victim));
+  if (o.zone !== z0) { g.move(o, z0); g.flush(); }
+  check(`${tag}false: with ${r.card} gone, ${r.victim} enters from the ${z0}`, g.move(o, 'battlefield') !== false && o.zone === 'battlefield', o.zone);
+}
+// P54k: 'The "legend rule" doesn't apply [to <x> you control]' (rdr.noLegendRule, Game#sba, 704.5j). r.copies: the legendary
+// card put twice on seat r.seat (r.token: both tokens); r.keeps: how many stay after state-based actions.
+function legendRow(r, tag) {
+  const t = scene([r.card, r.legend], 4), [g] = t.games;
+  put(g, r.card); const x = t.games[r.seat || 0];
+  const two = [0, 1].map(() => { const o = put(x, r.legend); if (r.token) o.isToken = true; return o; });
+  for (const y of t.games) { y.dirty(); y.sba(); }
+  const n = two.filter(o => o.zone === 'battlefield').length;
+  check(`${tag}seat ${r.seat || 0}: ${r.keeps} of two ${r.token ? 'token ' : ''}${r.legend} stay${r.keeps === 2 ? ' (legend rule does not apply)' : ' (legend rule)'}`, n === r.keeps, n);
+}
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
