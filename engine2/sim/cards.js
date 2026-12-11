@@ -27,7 +27,7 @@ const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed
   'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
-  'increment', 'amplify', 'ripple', 'demonstrate', 'champion', 'haunt',   // POOLA (ripple: Game#ripple at cast; demonstrate: Game#cast trigger): cards.js keywordTriggers (increment), Game#_entered (amplify)
+  'increment', 'amplify', 'ripple', 'demonstrate', 'champion', 'haunt', 'web-slinging', 'beam me up',   // POOLA (ripple: Game#ripple at cast; demonstrate: Game#cast trigger): cards.js keywordTriggers (increment), Game#_entered (amplify)
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),

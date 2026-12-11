@@ -590,6 +590,19 @@ SPECIAL.surge = (def, lines) => {
   return alt && dc === r.cost ? r : { unread: lines.find(l => /^surge\b/i.test(l)) || '(no surge cost in the data)' };
 };
 DONE.push('surge');
+// POOLA: web-slinging (702.188a) "Web-slinging <mana cost>": cast it for that cost and return a tapped creature you control to
+// its owner's hand; beam me up "Beam me up <mana cost>": cast it from your graveyard for that cost and return a creature you
+// control to its owner's hand, then exile it. rd = { cost, parts (the return, Game#optPartsOk / payOptParts), zone }; the
+// data's alternative cost (named 'other') must be the printed one. Game#castable / #spellCost / #cast read only these fields.
+for (const [nm, tapped, zone] of [['web-slinging', true, 'hand'], ['beam me up', false, 'graveyard']]) SPECIAL[nm] = (def, lines) => {
+  const r = costOf(def, lines, nm, true); if (r.unread) return r;
+  const bag = c => (String(c || '').match(/\{[^}]+\}/g) || []).sort().join('');   // the same symbols in any order ({R}{G} / {G}{R})
+  const alt = (def.alternative || []).find(a => { const t = String(a.text || '').toLowerCase(); return t.startsWith(nm) || (a.name === 'other' && bag(String(a.cost || '').toUpperCase()) === bag(r.cost) && new RegExp('return a ' + (tapped ? 'tapped ' : '') + 'creature you control to its owner').test(t)); });
+  const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
+  if (!alt || !dc || bag(dc) !== bag(r.cost)) return { unread: lines.find(l => l.toLowerCase().startsWith(nm)) || '(no ' + nm + ' cost in the data)' };
+  return Object.assign(r, { zone, parts: [{ kind: 'return', n: 1, what: Object.assign({ types: ['creature'], controller: 'you' }, tapped ? { tapped: true } : {}), text: 'return a ' + (tapped ? 'tapped ' : '') + 'creature you control to its owner\'s hand' }] });
+};
+DONE.push('web-slinging', 'beam me up');
 // K8b: escalate (702.120a): "Escalate {1}" / "Escalate—Discard a card." (one printed line); its cost is def.opt.escalate (cards.js
 // parseOptCost, the K2 optional-cost reading Game#castable pays once per extra mode). No cost read there: unread.
 SPECIAL.escalate = (def, lines) => {
