@@ -28,15 +28,15 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'toxic',
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
   'exalted', 'shroud', 'storm', 'exert',
-  // K7: skulk (702.118; plain)
-  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher', 'freerunning', 'transmute', 'blight',
+  // K7: cipher (702.99), freerunning (702.173), blight (keyword action)
+  'cipher', 'freerunning', 'blight',
   // K5: split second (702.61, plain; Table#splitSecond reads kw()), vanishing (702.63, SPECIAL), soulbond (702.95, plain), ascend
   // (702.131, plain), bargain (702.166, plain)
   'split second', 'vanishing', 'soulbond', 'ascend', 'bargain',
   // K5: choose a background (702.124k, plain): a deck-building rule (a second commander); nothing in play (Game#audit skips it)
   'choose a background'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
-const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft', 'afflict']);
+const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']);
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {
@@ -1029,21 +1029,6 @@ SPECIAL.flashback = (def, lines) => {
   if (vis) return { param: null, restriction: null, cost: vis[1].toUpperCase(), parts: [], cut: 'commanderMv', n: 1, line: vis[0] };
   return kwCost(def, lines, 'flashback', { parts: true, x: true });
 };
-// K7: scavenge (702.97a): "Scavenge [cost]" — the card data's graveyard ability ("[cost], Exile this card from your graveyard:
-// put +1/+1 counters equal to this card's power on target creature", a sorcery) runs it; read when that ability is there with
-// the printed cost (rd.cost, rd.idx its index in def.abilities); otherwise unread.
-SPECIAL.scavenge = (def, lines) => {
-  const r = kwCost(def, lines, 'scavenge');
-  if (r.unread) return r;
-  const idx = (def.abilities || []).findIndex(a => a && /^scavenge\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost
-    && /exile this card from your graveyard/i.test(String(a.cost.other || '')) && (a.effects || []).length === 1 && a.effects[0].op === 'put_counter' && a.effects[0].counter_kind === '+1/+1'
-    && /this card'?s power/i.test(String((a.effects[0].n || {}).formula || '')));
-  if (idx < 0) return { unread: r.line + ' (no graveyard ability in the card data)' };
-  // a power that is not a printed number (Dodgy Jalopy's '*': a characteristic-defining ability, 604.3) is not counted in the
-  // graveyard (it put no counters): unread
-  if (typeof def.basePower !== 'number') return { unread: r.line + " (this card's power is not a printed number)" };
-  return Object.assign(r, { idx });
-};
 // K7: cipher (702.99a): a plain "Cipher" line on an instant or sorcery (cards.js spliceCipherCasualty sets def.cipher from it;
 // Game#_resolveSpell encodes, Game#encodedCopy casts the copy). On anything else: unread.
 SPECIAL.cipher = (def, lines) => {
@@ -1055,16 +1040,6 @@ SPECIAL.cipher = (def, lines) => {
 // once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
 // a blue creature you control to its owner's hand", Escape Detection) is unread.
 SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
-// K7: transmute (702.53a): "Transmute [cost]" — the card data's hand ability ("[cost], Discard this card: Search your library for
-// a card with the same mana value as this card, reveal it, put it into your hand, then shuffle", a sorcery: read/activated.js)
-// runs it; read when that ability is there with the printed cost and a search first (rd.idx); otherwise unread.
-SPECIAL.transmute = (def, lines) => {
-  const r = kwCost(def, lines, 'transmute');
-  if (r.unread) return r;
-  const idx = (def.abilities || []).findIndex(a => a && /^transmute\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost
-    && (a.cost.discard || /discard this card/i.test(String(a.cost.other || ''))) && (a.effects || [])[0] && a.effects[0].op === 'search_library');
-  return idx < 0 ? { unread: r.line + ' (no hand ability in the card data)' } : Object.assign(r, { idx });
-};
 // K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
 //   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
 //           "<costs>, Blight N[, …]: …" (read/activated.js, part activated), "Ward—Blight N." (read/ward.js, keyword:ward):
@@ -1784,3 +1759,47 @@ for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
+// ---------------------------------------------------------------------------------------------------------------------
+// K5 group 2: skulk (702.118, plain; Table#canBlock reads kw()), unleash (702.98, plain; Game#_entered asks the controller,
+// Table#canBlock reads kw()), afflict N (702.130, NUMBERED; Game#combatPhase reads rd.param), graft N (702.58, NUMBERED;
+// cards.js: the enters-with counters and the move trigger), scavenge {cost} (702.97, mana; the data's graveyard ability is the
+// keyword's), transmute {cost} (702.53, mana; transmuteRecords makes the hand ability).
+//   transmute: { cost, mv: 'same' | N }   the reminder's search ("with the same mana value as this card" / "with mana value 0")
+DONE.push('skulk', 'unleash', 'afflict', 'graft', 'scavenge', 'transmute');
+NUMBERED.add('afflict'); NUMBERED.add('graft');
+SPECIAL.scavenge = (def, lines) => kwCost(def, lines, 'scavenge');
+const TRANSMUTE_MV = /\(\s*(?:\{[^}]+\})+,\s*discard this card: search your library for a card with (the same mana value as this card|mana value (\d+)), reveal it, put it into your hand, then shuffle\. transmute only as a sorcery\.\s*\)/i;
+SPECIAL.transmute = (def, lines) => {
+  const r = kwCost(def, lines, 'transmute');
+  if (r.unread) return r;
+  const m = TRANSMUTE_MV.exec(String(def.text || ''));
+  if (!m) return def.kwStub ? Object.assign(r, { mv: 'same' }) : { unread: r.line || 'transmute (no reminder read)' };
+  return Object.assign(r, { mv: m[2] != null ? +m[2] : 'same' });
+};
+/** The search sentence of a read transmute (read/search_library.js reads it). */
+const transmuteSearch = r => 'search your library for a card with ' + (r.mv === 'same' ? 'the same mana value as this card' : 'mana value ' + r.mv) + ', reveal it, put it into your hand, then shuffle.';
+/** One hand ability for a read transmute: "{cost}, Discard this card: search …. Activate only as a sorcery." */
+function transmuteRecords(def) {
+  const r = def && def.keywords && def.keywords.has('transmute') ? kw(def, 'transmute') : null;
+  if (!r) return;
+  def.handAbilities = (def.handAbilities || []).filter(rec => !/^transmute\b/i.test(String(rec.a.text || '').trim()));
+  def.handAbilities.push({ a: { kind: 'activated', cost: { mana: r.cost, discard: 1 }, activation_limit: 'sorcery_only',
+    effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { text: 'card' } }, zone_from: 'library', zone_to: 'hand', text: transmuteSearch(r) }],
+    text: 'Transmute ' + r.cost }, idx: 'transmute', transmute: true });
+}
+/** Graft's own copies in the card data: the move trigger spelled out ("Whenever another creature enters, you may move …"). */
+const graftCopy = t => /^(?:graft\b|whenever (?:another )?creature enters, you may move a \+1\/\+1 counter from this (?:creature|land|permanent) onto it)/i.test(String(t || '').trim());
+module.exports.transmuteRecords = transmuteRecords;
+module.exports.transmuteSearch = transmuteSearch;
+module.exports.graftCopy = graftCopy;
+// K7 on K5's scavenge (kwCost): the card data's graveyard ability must be there with the printed cost (Boneyard Mycodrax has
+// none: it did nothing), and a '*' power (Dodgy Jalopy, a characteristic-defining ability) is not counted from the graveyard.
+{ const k5 = SPECIAL.scavenge;
+  SPECIAL.scavenge = (def, lines) => {
+    const r = k5(def, lines);
+    if (!r || r.unread) return r;
+    const ok = (def.abilities || []).some(a => a && /^scavenge\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost && (a.effects || []).some(e => e.op === 'put_counter'));
+    if (!ok && (def.abilities || []).length) return { unread: r.line + ' (no graveyard ability in the card data)' };
+    if (def.basePower !== undefined && typeof def.basePower !== 'number') return { unread: r.line + " (this card's power is not a printed number)" };
+    return r;
+  }; }

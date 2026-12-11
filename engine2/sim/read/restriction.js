@@ -735,8 +735,7 @@ function printed(def) {
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
-    // (K7: reminder text is not a rule of its own: unleash's "(... It can't block as long as it has a +1/+1 counter on it.)"
-    // made every unleash creature never block; Table#canBlock reads unleash itself, 702.98b)
+    // (K5: reminder text is not the card's rule: unleash's "(… It can't block as long as it has a +1/+1 counter on it.)" is Table#canBlock's)
     cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(text.replace(/\([^)]*\)/g, '')) && !/can'?t block (creatures|more)/i.test(text),
     unblockableSelf: !hasK('cant_be_blocked') && !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(text),          // a leveler's is a level-gated keyword (k7e.js)
     blockedPowerLe: pw && !hasK('cant_be_blocked') ? +pw[1] : null,

@@ -1295,14 +1295,9 @@ class Game {
       if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
       else { entAdd('+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
     }
-    // Graft N (702.58a, K7): enters with N +1/+1 counters per printed instance (read/keyword.js rd.param, rd.n).
-    { const rk = !obj.neutered && RKW.kw(obj.def, 'graft'); if (rk) { entAdd('+1/+1', rk.param * rk.n); this.note(`    graft: ${obj.def.name} enters with ${rk.param * rk.n} +1/+1 counter${rk.param * rk.n === 1 ? '' : 's'}`); } }
-    // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked). More
-    // instances are redundant (702.98c). It can't block while it has a +1/+1 counter (Table#canBlock, 702.98b).
-    if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered) {
-      const yes = this.pilot.chooseUnleash ? this.pilot.chooseUnleash(this, obj) : true;
-      if (yes) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); } else this.note(`    unleash: ${obj.def.name} enters without a counter`);
-    }
+    // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked).
+    // 702.98b, it can't block while it has a +1/+1 counter: Table#canBlock.
+    if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered && this.pilot.chooseUnleash && this.pilot.chooseUnleash(this, obj)) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); }
     // Exploit (702.110a): "When this creature enters, you may sacrifice a creature." One trigger per instance, a granted one
     // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
     if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !this.etbLocked(obj))
@@ -2819,10 +2814,11 @@ class Game {
         }
         // P46: a mill / "put into your graveyard from your library" trigger and a scry / surveil trigger decide from their
         // reading only (read/mill.js trigger, read/scry.js trigger): what was heard, whose, what kind of card, once per event.
-        const rdM = tr.event === 'mill' && !rec.keyword ? RML.trigger(rec, src.def) : null;
+        const rdM0 = tr.event === 'mill' && !rec.keyword ? require('./read/trigger_mill').read(rec) : null, rdM = rdM0 && !rdM0.unread ? rdM0 : null;   // K5: an unread head keeps its old path (the lock: words:trigger:mill)
         if (rdM) {
           if (event !== rdM.hear || !evt.obj) continue;
-          if (rdM.hear === 'to_graveyard' && evt.from !== 'library') continue;
+          if (rdM.hear === 'to_graveyard' && rdM.from !== 'any' && evt.from !== 'library') continue;
+          if (rdM.hear === 'to_graveyard' && evt.obj.isToken) continue;   // a token is not a card
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
           if (!RML.kindFits(rdM.kind, evt.obj)) continue;
@@ -8036,8 +8032,7 @@ const MENTOR_REC = { a: { kind: 'triggered', trigger: { event: 'attack', control
   idx: 'mentor', keyword: true, check: (g, ctx) => require('./effects').mentorTargets(g, ctx.src).length > 0 };
 // Afflict N (702.130a): the defending player (the one whose creatures blocked it) loses N life.
 /** Afflict N's number: the keyword's parameter, else the printed "Afflict N". */
-/** Afflict N (K7): the printed N times its instances, read by read/keyword.js (NUMBERED); 0 when unread. */
-function afflictN(d) { const r = RKW.kw(d, 'afflict'); return r ? r.param * r.n : 0; }
+function afflictN(d) { const r = RKW.kw(d, 'afflict'); return r ? r.param * (r.n || 1) : 0; }   // K5: read/keyword.js (702.130b: each instance triggers; one trigger for the sum)
 /** Damage dealt to a player (its record `r`) this turn `k`: the fact and the total (bloodthirst). */
 function hurt(r, k, n) { if (r.hurtKey !== k) { r.hurtKey = k; r.hurtN = 0; } r.hurtN += n; }
 /**

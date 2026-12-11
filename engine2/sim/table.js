@@ -770,6 +770,7 @@ class Table {
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (b.has('decayed')) return false;                         // decayed: can't block
+    if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
@@ -817,7 +818,6 @@ class Table {
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;                          // 702.36b
     if (a.has('intimidate') && !isArt && !bc.some(x => colourNow(attacker).includes(x))) return false;   // 702.13b
     if (a.has('skulk') && dg.chars(blocker).power > ag.chars(attacker).power) return false;
-    if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // K7: unleash (702.98b)
     if (a.has('shadow') !== b.has('shadow')) return false;
     return true;
   }
