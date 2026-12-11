@@ -3565,6 +3565,7 @@ class Game {
       const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
       if (ws && !ws.some(fit)) continue;
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
+      if (rd.youOwn && obj && obj.home && obj.home !== this) continue;   // P1b: "cards you own" (Teferi, Mage of Zhalfir): not a card of another's cast from exile
       if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
       return true;
     }
@@ -3608,13 +3609,19 @@ class Game {
       || this.bf.some(o => (o.mods || []).some(m => KW_TRIG.has(m.kw)));
     return c.kwTrig;
   }
+  /** P1b: the X of a granted "<keyword> X, where X is …" (read/grant_keyword.js rd.nX), counted now. */
+  kwX(o, x) {
+    if (x === 'counters') return (o.counters && o.counters['+1/+1']) || 0;
+    if (x === 'attacking') { const a = this.table ? this.table.active : this; return ((a && a.combat && a.combat.attackers) || []).filter(c => c.attacking && c.zone === 'battlefield').length; }
+    return null;
+  }
   kwParams(o, k) {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
     if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
     // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
-    for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : null);
+    for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : v && v.x ? this.kwX(o, v.x) : null);
     while (out.length < n) out.push(null);
     for (const v of out) if (v == null) this.skip(o.def.name, k + ': the number of a granted or unread instance is not read');
     return out.filter(v => v != null);
@@ -4974,7 +4981,7 @@ class Game {
       const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && (this.isHuman || (!mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'))));
       improvised = idle.slice(0, cost.generic); convoke = convoke.concat(improvised); cost.generic -= improvised.length;
     }
-    if ((kwOn('convoke') || this.spellKw(obj, 'convoke')) && !payKw.convoke) payKw.convoke = true;
+    if ((kwOn('convoke') || this.spellKw(obj, 'convoke') || this.spellGrantsNow(obj, 'convoke', obj.zone, true)) && !payKw.convoke) payKw.convoke = true;   // P1b: a "next spell" convoke grant too
     if (payKw.convoke) {
       // (the AI keeps its attackers and mana creatures; the person's seat may tap any untapped creature: castIntent asks which)
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && !improvised.includes(o) && (this.isHuman || ((this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o))));
@@ -5430,7 +5437,7 @@ class Game {
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
     { const used = this.turnCutsFor(obj).filter(t => t.next); if (used.length) this.turnCuts = this.turnCuts.filter(t => !used.includes(t)); }   // a "next spell" cut is used up
-    this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
+    this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom); this.spellGrantsNow(obj, 'convoke', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
