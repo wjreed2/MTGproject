@@ -1,0 +1,27 @@
+{ "part": "spend_any (grant_ability / restriction / cost_reduction)", "rows": [
+ { "v": "you: every cost, any color", "card": "Chromatic Orrery", "lands": { "me": [1, "Island"], "op": [1, "Island"] }, "checks": [
+   { "seat": "me", "cast": "Llanowar Elves", "ok": true, "note": "{G} with an Island", "pay": true },
+   { "seat": "op", "cast": "Llanowar Elves", "ok": false, "note": "the other seat is not bound" } ] },
+ { "v": "you: every cost, any color", "card": "Chromatic Orrery", "me": ["Shivan Dragon"], "lands": { "me": [1, "Island"] }, "checks": [
+   { "seat": "me", "act": "Shivan Dragon", "ok": true, "note": "{R} with an Island" } ] },
+ { "v": "you: every cost, any color", "card": "Chromatic Orrery", "lands": { "me": [4, "Island"] }, "checks": [
+   { "seat": "me", "cast": "Lightning Bolt", "ok": true, "note": "an instant too" } ] },
+ { "v": "control: no such permanent", "card": "Chromatic Orrery", "with": false, "me": ["Shivan Dragon"], "lands": { "me": [2, "Island"] }, "checks": [
+   { "seat": "me", "cast": "Llanowar Elves", "ok": false }, { "seat": "me", "act": "Shivan Dragon", "ok": false } ] },
+ { "v": "players: every player's costs", "card": "Mycosynth Lattice", "lands": { "me": [4, "Island"], "op": [1, "Island"] }, "checks": [
+   { "seat": "me", "cast": "Thought-Knot Seer", "ok": false, "note": "{C} still needs colorless mana (an Island's {U} is not)" },
+   { "seat": "me", "cast": "Llanowar Elves", "ok": true }, { "seat": "op", "cast": "Llanowar Elves", "ok": true, "note": "an opponent too", "pay": true } ] },
+ { "v": "you: creature spells, any type", "card": "Vizier of the Menagerie", "lands": { "me": [4, "Island"], "op": [1, "Island"] }, "checks": [
+   { "seat": "me", "cast": "Thought-Knot Seer", "ok": true, "note": "{C} too: any type", "pay": true },
+   { "seat": "me", "cast": "Lightning Bolt", "ok": false, "note": "not a creature spell" },
+   { "seat": "op", "cast": "Llanowar Elves", "ok": false, "note": "the other seat is not bound" } ] },
+ { "v": "you: spells of a kind, any color", "card": "Oath of Nissa", "lands": { "me": [3, "Forest"] }, "checks": [
+   { "seat": "me", "cast": "Jace Beleren", "ok": true, "note": "{1}{U}{U} with Forests", "pay": true },
+   { "seat": "me", "cast": "Lightning Bolt", "ok": false, "note": "not a planeswalker spell" } ] },
+ { "v": "you: spells of a kind, any color", "card": "Case File Auditor", "lands": { "me": [3, "Island"] }, "checks": [
+   { "seat": "me", "cast": "Case of the Burning Masks", "ok": true, "note": "a Case with Islands" },
+   { "seat": "me", "cast": "Lightning Bolt", "ok": false, "note": "not a Case" } ] },
+ { "v": "you: abilities of creatures you control", "card": "Agatha's Soul Cauldron", "me": ["Shivan Dragon"], "op": ["Shivan Dragon"], "lands": { "me": [1, "Island"], "op": [1, "Island"] }, "checks": [
+   { "seat": "me", "act": "Shivan Dragon", "ok": true }, { "seat": "op", "act": "Shivan Dragon", "ok": false, "note": "not the Cauldron's controller's" },
+   { "seat": "me", "cast": "Llanowar Elves", "ok": false, "note": "spells are not covered" } ] }
+]}

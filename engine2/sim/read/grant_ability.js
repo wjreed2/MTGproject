@@ -252,6 +252,9 @@ function staticOf(a, e, def) {
   const types = (f.types || []).map(lc);
   // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
   { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
+  // "You may spend mana as though it were mana of any color [to …]" (Chromatic Orrery, Agatha's Soul Cauldron): read/spend_any.js,
+  // Game#spendAnyFor (a rule of what may pay, not a granted ability)
+  { const sp = require('./spend_any').read(e.text || a.text); if (sp && !sp.unread) return { kind: 'spend_any', spend: sp }; }
   // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);

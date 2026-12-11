@@ -598,6 +598,9 @@ function read(e, a, def, where) {
   // "This artifact can't be sacrificed" / "Spells and abilities your opponents control can't cause you to sacrifice
   // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
   if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && require('./sacrifice_forced').protectLine(e.text || at, def)) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }
+  // "Players may spend mana as though it were mana of any color" (Mycosynth Lattice), "You can spend mana of any type to cast
+  // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
+  if (rd.unread && where === 'static') { const sp = require('./spend_any').read(e.text || at); if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
   if (rd.unread === '') rd.unread = '(no words)';
   return (e.rd = rd);
 }

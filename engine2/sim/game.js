@@ -68,6 +68,7 @@ const PD = require('./read/prevent_damage');
 const RR = require('./read/replacement');   // P22: replacement abilities read once (a.rdRep, def.rdReps)
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
+const SA = require('./read/spend_any');   // T1: "spend mana as though it were mana of any color" (Game#spendAnyFor)
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
@@ -4828,7 +4829,31 @@ class Game {
     cost.generic = cost.x ? generic : Math.max(0, generic);
     // each coloured symbol off one pip of that colour (a hybrid pip that can be paid with it), if there is one; else nothing
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
+    // "You may spend mana as though it were mana of any color [to cast <kind> spells]" (609.4b; read/spend_any.js): after the
+    // cuts, each coloured symbol may be paid with any mana ({C} too for "mana of any type")
+    { const sa = this.spendAnyFor('cast', d, obj); if (sa) return SA.widen(cost, sa.anyType); }
     return cost;
+  }
+  /**
+   * T1: the "spend mana as though it were mana of any color / of any type" rule that covers this cost, or null: a static of a
+   * permanent this player controls ("You may …", Chromatic Orrery, Vizier of the Menagerie, Oath of Nissa) or of any player's
+   * ("Players may …", Mycosynth Lattice). how 'cast' (def: the spell) or 'activate' (obj: the permanent whose ability it is).
+   * { anyType } when one applies (any type wins over any colour).
+   */
+  spendAnyFor(how, def, obj) {
+    const seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    let out = null;
+    for (const h of seats) for (const o of h.bf) {
+      if (o.phasedOut || o.neutered || o.blank) continue;
+      const list = o.def._spendAny || (o.def._spendAny = spendAnyRecs(o.def));
+      for (const { rec, sp } of list) {
+        if (sp.who === 'you' && h !== this) continue;
+        if (!h.active(o, rec)) continue;
+        if (!SA.fits(sp, how, def, obj, this)) continue;
+        if (!out || sp.anyType) out = { anyType: !!sp.anyType, src: o };
+      }
+    }
+    return out;
   }
   /** Can `obj` be cast now? Returns { cost, plan, x, mode } or null. */
   /**
@@ -6475,6 +6500,8 @@ class Game {
         if (!this.isHuman && x < 1) return null;           // (the AI: an ability for X = 0 is not worth it)
         if (x > 0) { tapOther = [].concat(tapOther || [], tx.cands.slice(0, x)); tapCands = { n: x, cands: tx.all }; }
       } }
+    // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
+    { const sa = this.spendAnyFor('activate', obj.def, obj); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj });
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
@@ -8079,6 +8106,16 @@ function beholdCost(ac) {
   return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
+/** The statics of a card that are a read "spend mana as though it were mana of any color" rule: [{ rec, sp }] (read/spend_any.js). */
+function spendAnyRecs(d) {
+  const out = [];
+  for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+    if (!e || !['grant_ability', 'restriction', 'cost_reduction'].includes(e.op)) continue;
+    const sp = SA.read(e.text || rec.a.text);
+    if (sp && !sp.unread) { out.push({ rec, sp }); break; }
+  }
+  return out;
+}
 function striveCost(d) {
   if (d._strive !== undefined) return d._strive;
   const c = require('./read/ability_word').striveOf(d);   // P53c: the strive cost, read once (additional, the static line, or the keyword's parameter)

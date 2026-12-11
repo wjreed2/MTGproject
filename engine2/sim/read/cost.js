@@ -313,6 +313,9 @@ function read(e, a, def) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (KARI_ZEV.test(text.trim())) return { scope: 'by', by: 'play_from_zone', mv: +KARI_ZEV.exec(text.trim())[1] };
+  // "You may spend mana as though it were mana of any color to cast planeswalker spells" (Oath of Nissa): not a cut, a rule of
+  // what may pay (read/spend_any.js; Game#spendAnyFor)
+  if (a.kind === 'static') { const sp = require('./spend_any').read(text || at); if (sp && !sp.unread) return { scope: 'by', by: 'spend_any', spend: sp }; }
   // a triggered / activated ability or a chapter that cuts spells for the rest of the turn: "the next spell you cast this turn
   // costs {1} less to cast" (Hardened Berserker), "the next instant or sorcery spell …", "Artifact spells you cast this turn
   // cost {1} less to cast" (Armor Wars II): OPS.cost_reduction records it (Game#turnCuts), Game#spellCost applies it
