@@ -54,8 +54,27 @@ const num = w => (WORD[w] != null ? WORD[w] : /^\d+$/.test(w || '') ? +w : null)
 // (an ability word before the condition is only a name: "Metalcraft — If you control three or more artifacts", 207.2c)
 const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z][a-z' -]*? — (?=if |as long as |unless |there |you )/, '');
 
+/** T16: the event of a "whenever <h> this turn" delayed trigger, or null (not read: the condition stays words). */
+function turnWhen(once, h, raw) {
+  if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(h)) return null;
+  let event = null;
+  if (once) { if (h === 'attack') event = 'you_attack'; }
+  else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
+  else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
+  else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature dies$/.test(h)) event = 'dies';
+  else if (h === 'you gain life') event = 'lifegain';
+  else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
+  const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
+  return event && rm ? { k: 'turn_when', event, head: 'Whenever ' + (once ? 'you ' : '') + rm[1], once } : null;
+}
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
+  // T16: "Whenever a creature or enchantment you control enters this turn, draw a card" (Rite of Harmony), "When you next attack
+  // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
+  // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
+  // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
+  [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
@@ -1020,6 +1039,8 @@ function parse(def) {
       }
       if (e.condition) {
         words(e.condition);
+        // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
+        if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.

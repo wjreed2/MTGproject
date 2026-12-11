@@ -594,6 +594,7 @@ function announce(g, list, ctx) {
     const walk = (es, depth) => {
       for (const e of es || []) {
         if (ctx.announced.has(e) || (e && e.rdBy)) continue;
+        if (e && e.rdCond === 'turn_when') continue;   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
@@ -8954,6 +8955,26 @@ function thoseOp(g, e, ctx) {
   if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
   return c;
 }
+/**
+ * T16: a delayed triggered ability "whenever <event> this turn" (or "when you next attack this turn": once) that this effect
+ * makes for its controller (603.7c), kept as a turn-long trigger source in the command zone (Game#addEmblem until 'eot', the
+ * P24 turn_trigger way): its head is read by the trigger reader of its event (read/trigger_<event>.js), its effect is this one.
+ */
+function turnWhen(g, e, ctx, rd) {
+  const words = String(e.text || '').trim(), m = /^(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words);
+  const eff = Object.assign({}, e, { condition: null, text: m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : e.text });
+  // the effect's words: its own, else the rest of the condition's sentence in the ability's (or the spell's) words
+  let said = m ? m[1] : null;
+  if (!said) { const all = String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || ''), i = all.toLowerCase().indexOf(String(e.condition.text || '').toLowerCase().trim());
+    const tail = i >= 0 ? all.slice(i + String(e.condition.text).trim().length).replace(/^,\s*/, '') : ''; said = (/^[^.]*\.?/.exec(tail) || [''])[0].trim(); }
+  if (!said) return skip(g, ctx, 'whenever … this turn: no words for its effect');
+  const text = rd.head + ', ' + said;
+  const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot',
+    trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
+  const rec = em.obj.def.triggers[0]; rec.carry = carryOf(ctx);   // what the effect knew (Song of Blood's milled cards)
+  if (rd.once) rec.once = true;
+  return true;
+}
 function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
 function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
@@ -9557,6 +9578,13 @@ function runList0(g, list, ctx) {
       // it took effect only when a second mode was chosen (and the modes ran): coverage sees the clause then
       const pm = list[list.indexOf(e) - 1], mp = pm && ctx.modePicks && ctx.modePicks.get(pm);
       if (COV.COV.on && !ctx.announcing && pm && pm.op === 'modal' && mp && mp.length > Math.max(1, (pm.modes && pm.modes.choose) || 1)) COV.paid(e, g);
+      continue;
+    }
+    // T16: "Whenever <event> this turn, <effect>" / "When you next attack this turn, <effect>" (read/branch.js turn_when): the
+    // effect makes a delayed triggered ability (603.7c) of its controller's for the rest of the turn; nothing happens now.
+    if (e.condition && RB.read(e.condition).k === 'turn_when') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      ctx.prevDid = turnWhen(g, e, ctx, RB.read(e.condition)); any = any || ctx.prevDid;
       continue;
     }
     if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && !!RB.flow(e.condition, 31))) {   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)

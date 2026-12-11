@@ -300,6 +300,7 @@ const TESTS = [
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_time_travel.json",
   "sim-part-poola-test.js scripts/fixtures/parts/condition_named_mode.json",
   "sim-part-t5-test.js scripts/fixtures/parts/condition_t5.json",
+  "sim-part-t16-test.js scripts/fixtures/parts/t16-turn-when.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_demonstrate.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_vanishing.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_soulbond.json",

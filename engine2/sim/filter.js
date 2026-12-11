@@ -948,7 +948,8 @@ function quantity0(g, n, ctx, dflt) {
   // with no card (ctx.couldntDiscardWho)
   if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
   // P46: "1 life for each land card milled this way" (Dune Chanter): what the mill before it really took (ctx.milled)
-  { const mw = ctx && ctx.milled && /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim());
+  // (T16: "for each creature card put into your graveyard this way" after "Mill four cards", Song of Blood: the same cards)
+  { const mw = ctx && ctx.milled && (/^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim()) || (ctx.milled.every(o => o.zone === 'graveyard' && (o.owner || o.home || g) === g) ? /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? put into your graveyard this way$/.exec(f.trim()) : null));
     const RDI = mw && require('./read/discard'), fk = mw && mw[2] ? RDI.cardKind(mw[2]) : null;
     if (mw && (!mw[2] || fk)) { const per = mw[1] ? (WORD_NUM[mw[1]] || +mw[1]) : 1; return Number.isFinite(per) ? per * ctx.milled.filter(o => !fk || RDI.fits(o, fk)).length : null; } }
   // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
@@ -1190,6 +1191,7 @@ function evalRd(g, rd, ctx, src) {
       const vs = live.map(val), top = Math.max(...vs);
       return vs.filter(v => v === top).length === 1;
     }
+    case 'turn_when': return null;   // T16: a delayed trigger effects.js runList makes; asked anywhere else it is not a true/false
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
