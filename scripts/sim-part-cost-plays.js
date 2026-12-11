@@ -441,4 +441,17 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     check('Divination under Thalia, Thorn and Electromancer: charged {3}{U}', cost(charged) === '3U', cost(charged));
     check('…and the person\'s seat lists it with that cost', acts.length > 0 && acts.some(a => a.cost === '{3}{U}'), acts.map(a => a.cost));
   }
+  // ── "This spell costs {3} less to cast if it targets a tapped creature" (read/cost.js targetIf; Game#spellCost) ──────────
+  console.log('a cut that needs a target of a kind: only while one is there, and then the spell targets it');
+  {
+    const { g, op, putIn, lands } = pod(['Luminous Rebuke'], ['Serra Angel', 'Hill Giant']);
+    lands(g, 'Plains', 3);
+    const sa = putIn(op, 'Serra Angel'), hg = putIn(op, 'Hill Giant'); op.dirty();
+    const lr = putIn(g, 'Luminous Rebuke', 'hand'); g.dirty();
+    check('Luminous Rebuke: no tapped creature, full cost {4}{W}: not castable with three lands', !g.castable(lr, 'hand'), cost(g.castable(lr, 'hand')));
+    hg.tapped = true; op.dirty(); g.dirty();
+    const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
+    check('Luminous Rebuke: an opponent\'s creature is tapped: {1}{W}, cast', !!i && cost(i) === '1W', [cost(i), sk(g)]);
+    check('…and it destroys the tapped creature, not the bigger untapped one', hg.zone === 'graveyard' && sa.zone === 'battlefield', [hg.zone, sa.zone, sk(g), logOf(g).slice(-6)]);
+  }
 };
