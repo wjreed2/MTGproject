@@ -200,7 +200,7 @@ function castCandidates(g) {
     if (o.onAdventure) add(o, 'hand');
     if (o.def.castSelfFrom && o.def.castSelfFrom.includes('exile') && !o.stolen) add(o, 'hand');
   }
-  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : 'hand', { mark: c.mark, permit: c }); });
+  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : c.info && c.info.mode === 'back' ? 'back' : 'hand', { mark: c.mark, permit: c }); });
   return out;
 }
 
