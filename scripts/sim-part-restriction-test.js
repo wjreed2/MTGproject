@@ -237,6 +237,22 @@ S.no_draw = (tag, r) => {
   for (const p of r.puts || []) put(p.ref, p.zone, p);
   for (const [s, n, want] of r.draws) { const g = G(s); g.you.drawnThisTurn = r.firstDone ? 1 : 0; g.phase = 'main1'; const h0 = g.you.hand.length; g.draw(n); check(`${tag}${s} asked to draw ${n} draws ${want}`, g.you.hand.length - h0 === want, g.you.hand.length - h0); }
 };
+// "You have no maximum hand size for the rest of the game / until your next turn" cast as a spell (402.2): at cleanup the caster
+// keeps every card, another seat discards down to seven; r.after: after the caster's next turn begins, the limit is back for
+// 'next_turn' and still gone for 'game'.
+S.no_max_hand = (tag, r) => {
+  const P = pod(r.decks); const { t, G, put } = P;
+  for (const p of r.puts || []) put(p.ref, p.zone, p);
+  const g = G(r.castRef.split(':')[0]), o = put(r.castRef, 'hand');
+  check(`${tag}${o.def.name} is cast`, !!cast(t, g, o));
+  const fill = h => { while (h.you.hand.length < 10 && h.you.library.length) { h.move(h.you.library[0], 'hand'); h.flush(); } };
+  for (const s of ['me', 'op']) { const h = G(s); fill(h); const n = h.cleanupHand().length; const want = s === 'me' ? 0 : 3; check(`${tag}${s} with 10 cards discards ${want} at cleanup`, n === want, n); }
+  if (r.after) {
+    nextTurn(t, g); fill(g);
+    const n = g.cleanupHand().length, want = r.dur === 'game' ? 0 : 3;
+    check(`${tag}after ${g.name}'s next turn begins, 10 cards at cleanup discard ${want}`, n === want, n);
+  }
+};
 // Enters tapped unless: the land enters tapped or untapped as the condition says; the person is asked to pay life.
 S.enters_tapped = (tag, r) => {
   const P = pod(r.decks); const { t, G, put, bf } = P;

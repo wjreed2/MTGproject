@@ -19,6 +19,7 @@ const { creatureExileEffect, exileCreatureTargets, spellOnly } = require('../sim
 
 const RA = require('../sim/read/activated');
 const RC = require('../sim/read/cost');       // P32: cost lines read once   // P11: an ability's cost and timing (a.rd)
+const RSX = require('../sim/read/restriction');   // "X can't be 0": xMinOf
 /** Sorcery-speed ability ("Activate only as a sorcery", equip, level up, …): read in read/activated.js. */
 const slowAbility = (rec, def) => !!rec.levelUp || RA.read(rec.a, def).t.sorcery;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'overload'];
@@ -487,7 +488,7 @@ function legalActions(g, opts) {
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic = Math.max(0, base.generic - xMax * c.def.cost.x);
     const xZero = !xMax && !special && !fd && c.def && c.def.cost && c.def.cost.x;      // only X = 0 is affordable (a warp for {G})
     out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: c.mode === 'plot_exile' ? `Plot ${name} (pay ${c.obj.def.plot}, exile it face up; cast it free on a later turn)` : special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
-      x: xMax ? { min: g.xMin != null ? g.xMin : 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), offspring: optText(c, 'offspring', fd), squad: optText(c, 'squad', fd), splice: !fd && c.def && g.spliceCands ? spliceText(g, c) : undefined, casualty: !fd && c.def && c.def.casualty ? String(c.def.casualty.n) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
+      x: xMax ? { min: Math.max(g.xMin != null ? g.xMin : 1, RSX.xMinOf(c.def)), max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), offspring: optText(c, 'offspring', fd), squad: optText(c, 'squad', fd), splice: !fd && c.def && g.spliceCands ? spliceText(g, c) : undefined, casualty: !fd && c.def && c.def.casualty ? String(c.def.casualty.n) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
   }
   // Turning a face-down permanent face up: a special action, any time they have priority.
   for (const f of quietly(g, () => (g.faceUpOptions ? g.faceUpOptions() : []))) {
@@ -703,7 +704,7 @@ function whyNotCast(g, obj, mode) {
     if (ac.kind === 'sacrifice') { if (typeof g.addlPayable === 'function' && !g.addlPayable(ac, obj)) { const w = g.table && g.table.costBanWhy(g, 'sac'); if (w) return `you can't cast ${name} (${w})`; } if (typeof g.addlPayable === 'function' && !g.addlPayable(ac, obj)) return `${name} needs you to ${t.replace(/^as an additional cost to cast this spell, /, '').replace(/\.$/, '')}`; continue; }
     if (!['discard', 'pay_life', 'sacrifice'].includes(ac.kind)) return `Engine can't pay ${name}'s additional cost (${String(ac.text || ac.kind).slice(0, 60)}) — cast it by hand`;
   }
-  const xMin = g.xMin != null ? g.xMin : 1;
+  const xMin = Math.max(g.xMin != null ? g.xMin : 1, RSX.xMinOf(obj.def));   // "X can't be 0" (read/restriction.js xMinOf)
   if (cost.x && xMin > 0) { const spare = g.available(obj) - cost.generic - cost.pips.length; if (spare < cost.x * xMin) return `${name}: X must be at least ${xMin} — ${manaReason(g, Object.assign(cloneCost(cost), { generic: cost.generic + cost.x * xMin }), obj)}`; }
   if (!g.planPay(cost, obj)) return `${name} ${manaReason(g, cost, obj)}`;
   return null;

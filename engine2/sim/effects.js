@@ -4966,6 +4966,14 @@ const OPS = {
       if (rd.shape.part) return !ctx.announcing && !!(ctx.shapeDid && ctx.shapeDid.size);
       return shapeOp(g, e, ctx, Object.assign({ form: 'shape' }, rd.shape));
     }
+    // "You have no maximum hand size for the rest of the game / until your next turn" (Wisdom of Ages, Enter the Infinite;
+    // 402.2): Game#noMaxHand reads g.noMaxGame / g.noMaxUntil (the turnSeq it lasts through, as lifeLock).
+    if (rd.form === 'nomax') {
+      if (ctx.announcing) return false;
+      if (rd.until === 'game') { g.noMaxGame = true; g.note('    you have no maximum hand size for the rest of the game'); }
+      else { g.noMaxUntil = Math.max(g.noMaxUntil == null ? -1 : g.noMaxUntil, g.turnSeq || 0); g.note('    you have no maximum hand size until your next turn'); }
+      return true;
+    }
     // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
     if (rd.form === 'emblem_nomax') {
       if (ctx.announcing) return false;

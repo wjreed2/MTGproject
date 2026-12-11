@@ -232,8 +232,9 @@ function parse(def) {
     if (rd.enterCost) out.enterCost = rd.enterCost;
     if (rd.day) out.day = true;
   }
-  // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns)
-  if (!out.openingHand) for (const a of def.abilities || []) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
+  // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns; a card-level restriction of kind
+  // 'other' on Leyline Axe, Leyline of Sanctity: read/restriction.js otherCard reads that entry as this part's, form 'by')
+  if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
   def.rdReps = out.gy.length || out.draw.length || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
@@ -251,4 +252,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { read, parse, unreadOf, readRow, classify };
+module.exports = { read, parse, unreadOf, readRow, classify, OPENING };
