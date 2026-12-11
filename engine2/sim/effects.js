@@ -3759,7 +3759,7 @@ const OPS = {
         const m = rd.find.mv;
         const ref = m.ref === 'selfCounters' ? (ctx.src ? { mv: (ctx.src.counters || {})[m.kind] || 0 } : null) : m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
-        env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
+        env.mv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
       // "with the same name as that creature / card / spell": the trigger's object, or what the step before exiled, destroyed or
       // countered; "for each card exiled this way": each of them (env.sameNames)
@@ -3798,7 +3798,7 @@ const OPS = {
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
       if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
-      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n;
+      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       let to = rd.to === 'split' ? rd.split.to : rd.to;

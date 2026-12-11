@@ -102,6 +102,8 @@ function descOf(desc) {
 /** The words after "card(s)": "with mana value 3 or less", "named ~", "with different names" … → fields, or null. */
 // printed keywords a search may ask for ("a creature card with flash"): read off the card's own keywords (def.keywords)
 const FIND_KW = new Set(['flash', 'flying', 'defender', 'flashback', 'disturb', 'eternalize', 'embalm', 'deathtouch', 'hexproof', 'reach', 'trample', 'haste', 'vigilance', 'lifelink', 'menace', 'indestructible', 'first strike', 'double strike']);
+/** Can read/amount.js (P35) and filter.js quantity work out these words? */
+function amountOk(w) { const r = require('./amount').read({ kind: 'variable', formula: w }); return !!r && !r.unread && r.what !== 'special'; }
 function qualOf(q, find) {
   let s = ' ' + q.trim();
   let m;
@@ -116,6 +118,9 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+(?:with|that have) mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   else if ((m = eat(/\s+with mana value (\d+) or (\d+)\b/))) find.mvIn = [+m[1], +m[2]];   // Transit Mage
   else if (eat(/\s+with mana value x\b(?! or)/)) find.mv = { op: '=', n: 'x' };   // Night Dealings: the X paid
+  // "with mana value less than or equal to the number of lands you control" (Beseech the Queen, Mausoleum Secrets, Bring to
+  // Light): an amount read by read/amount.js (P35), counted as the search resolves
+  else if ((m = /\s+with mana value less than or equal to ((?:the number of|your devotion to) [a-z ,'-]+)$/.exec(s)) && amountOk(m[1])) { s = s.slice(0, m.index); find.mv = { op: '<=', amt: { kind: 'variable', formula: m[1] } }; }
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
   else if ((m = eat(/\s+with power or toughness (\d+) or (less|greater)/))) find.statOr = { op: m[2] === 'less' ? '<=' : '>=', n: +m[1] };   // Rootless Yew
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
@@ -214,7 +219,10 @@ function searchWords(s, rd, e) {
   // "up to X basic land cards, where X is the number of lands you control" (Boundless Realms, Nightmare Incursion, Traverse
   // the Outlands): X is the data's amount (e.n, F.quantity), for the wordings it is known to count
   { const wx = /^,? where x is (the number of (?:[a-z]+ )?[a-z]+ you control|the number of cards in your hand|the greatest power among creatures you control)$/.exec((f[5] || '').trim());
-    if (wx && f[2] === 'x' && e.n && e.n.kind) { rd.n = 'data'; f[5] = ''; } }
+    if (wx && f[2] === 'x' && e.n && e.n.kind) { rd.n = 'data'; f[5] = ''; }
+    // any other "where X is …" read by read/amount.js (Rampant Rejuvenator: "this creature's power"): counted as it resolves
+    const wy = !wx && f[2] === 'x' && /^,? where x is ([a-z0-9 ,'-]+?)$/.exec((f[5] || '').trim());
+    if (wy && amountOk(wy[1])) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: wy[1] }; f[5] = ''; } }
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (rd._byNameOnly) { delete rd._byNameOnly; if (!find.nameOf && !find.sameName) { rd.unread = 'search zones: ' + zoneW; return rd; } }
   if (each) find.each = each;

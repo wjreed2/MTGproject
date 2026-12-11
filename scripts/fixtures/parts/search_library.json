@@ -5564,6 +5564,112 @@
      "Plains"
     ]
    }
+  },
+  {
+   "card": "Beseech the Queen",
+   "variation": "find: mana value <= a count (lands you control), counted as it resolves",
+   "text": "Search your library for a card with mana value less than or equal to the number of lands you control, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "search": {
+      "me": [
+       "Gray Merchant of Asphodel",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Beseech the Queen"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Gray Merchant of Asphodel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mausoleum Secrets",
+   "variation": "find: black, mana value <= creature cards in your graveyard",
+   "text": "Search your library for a black card with mana value less than or equal to the number of creature cards in your graveyard, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Gray Merchant of Asphodel",
+       "Murder",
+       "Sol Ring",
+       "Doom Blade"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mausoleum Secrets"
+    },
+    {
+     "where": {
+      "me:Doom Blade": "hand",
+      "me:Murder": "library",
+      "me:Sol Ring": "library",
+      "me:Gray Merchant of Asphodel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rampant Rejuvenator",
+   "variation": "how many: up to X, where X is its power (as it last existed) (0/0 with two counters, one more put on it: 3)",
+   "text": "When this creature dies, search your library for up to X basic land cards, where X is this creature's power, put them onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Rampant Rejuvenator",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest#2",
+       "Forest#3",
+       "Forest#4",
+       "Forest#5",
+       "Forest#6"
+      ]
+     }
+    },
+    {
+     "leave": "me:Rampant Rejuvenator"
+    },
+    {
+     "count": {
+      "me:Forest": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
