@@ -216,6 +216,8 @@ function useGaps(def) {
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
+  for (const u of targetGaps(def)) out.push(u);   // D16: a target chosen outside its own filter
+  for (const u of sacCostGaps(def)) out.push(u);   // D17: a sacrifice cost naming more than is read
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
   return out;
@@ -402,6 +404,114 @@ function nullOn(fn) {
     if (r === null || r === undefined || (typeof r === 'number' && !Number.isFinite(r)) || skipped) return true;
   }
   return false;
+}
+// D16 (DET5, D4d audit: Animal Sanctuary "target Bird, Cat, Dog, Goat, Ox, or Snake" offered every creature): each targeted
+// ability's targets are announced (effects.announce, as Game#_ability / cast do) on a populated three-seat table of its own (lands,
+// a Bear, a Human Soldier, a Clue each); every permanent a handler picks must pass the target's own filter (F.matches on
+// target.object; "you" / "an opponent" as the controller). A pick that fails is a target the engine chose outside the words:
+// words:target. Filters F.matches cannot read (a 'filter: …' skip) are D1b's and left out here.
+let _tgtG = null;
+function tgtGame() {
+  if (_tgtG) return _tgtG;
+  const sim = require('../engine2/sim'), { Table } = require('../engine2/sim/table'), { tokenDef } = require('../engine2/sim/cards');
+  const t = new Table([0, 1, 2].map(i => ({ deck: { unique: [], cards: [], defs: [] }, name: 'seat' + i, pilot: sim.makePilot({}) })), { rng: sim.mulberry32(1) });
+  for (const x of t.games) { x.turn = 1; x.turnKey = 'y1'; x.phase = 'main1'; x.quietSkips = true;
+    for (const td of [{ name: 'Forest', types: 'Basic Land — Forest' }, { name: 'Island', types: 'Basic Land — Island' }, { name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, { name: 'Soldier', types: 'Creature — Human Soldier', pt: '1/1', colors: ['W'] }, { name: 'Clue', types: 'Artifact — Clue' }]) try { x.createToken(tokenDef(td), { tapped: false }); } catch (_) { /* a token the stand-in cannot make */ }
+    x.quietSkips = false; }
+  t.active = t.games[0]; _tgtG = t.games[0];
+  return _tgtG;
+}
+function targetGaps(def) {
+  const out = [];
+  if (!def || !(def.abilities || []).length) return out;
+  // (an effect holding two targets of different kinds in one object, "Target creature you control fights target creature you
+  // don't control", "Attach target Equipment you control to target creature": the object describes only the first: left out)
+  const twoKinds = e => e.target.n_targets > 1 && ((String(e.text || '').match(/\btarget\b/gi) || []).length > 1 || (String(e.target.object.text || '').match(/\btarget\b/gi) || []).length > 0);
+  const targeted = e => e && e.target && e.target.n_targets && e.target.object && !e.target.object.or_self && !e.target.object.all && !twoKinds(e);
+  const anyT = effs => (effs || []).some(e => e && (targeted(e) || ['sub', 'then', 'else'].some(k => e[k] && anyT([].concat(e[k]))) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyT([].concat(o))))));
+  const abil = def.abilities.filter(a => a && (a.kind === 'activated' || a.kind === 'triggered' || (a.kind === 'static' && def.isPermanent === false)) && anyT(a.effects));
+  if (!abil.length) return out;
+  const F = require('../engine2/sim/filter'), E = require('../engine2/sim/effects');
+  let g; try { g = tgtGame(); } catch (_) { return out; }
+  const gs = g.table.games, saved = gs.map(x => [x.skip, x.note]), pilot0 = g.pilot;
+  const seen = new Set();
+  // the person's seat (g.isHuman: the handlers offer a list, live/human.js asks): a stand-in pilot records every list of
+  // permanents a choose* call offers and takes the first ones; the AI seat: what it picked
+  let offered = [];
+  const human = new Proxy(pilot0, { get(t, k) { const v = t[k]; if (typeof k !== 'string' || !/^choose/.test(k) || typeof v !== 'function') return v;
+    return function (...args) { const arr = args.find(x => Array.isArray(x) && x.some(o => o && o.def && o.zone === 'battlefield'));
+      if (!arr) return v.apply(t, args); offered.push(arr.slice()); const n = args.find(x => typeof x === 'number') || 1;
+      const bad = arr.filter(x => curTs.length && curTs.every(e => fails(e, x, curSrc)));   // a person who clicks the wrong one
+      return bad.concat(arr.filter(x => !bad.includes(x))).slice(0, n); }; } });
+  let curTs = [], curSrc = null;
+  const fails = (e, x, src) => { if (!x || x.kind || !x.def || x.zone !== 'battlefield') return false;
+    const f = e.target.object, h = x.home || g; let sk = false; for (const y of gs) y.skip = function () { sk = true; };
+    if (f.controller === 'you' && h !== g) return true;
+    if ((f.controller === 'opp' || f.controller === 'opponent') && h === g) return true;
+    // (filter words about a controller, "that player controls", "you don't control", are read from one side or the other: a
+    // pick that fits from either the source's or its own controller's side is not counted)
+    const fm = Object.assign({}, f, { controller: null });
+    let ok = true; try { ok = F.matches(h, fm, x, src) || (h !== g && F.matches(g, fm, x, src)); } catch (_) { ok = true; }
+    return !ok && !sk; };
+  const flag = (e, a, x, how) => { const k = (e.text || a.text || '') + '|' + x.def.name; if (seen.has(k)) return; seen.add(k);
+    out.push({ part: 'words:target', reason: 'target ' + how + ' outside its filter: ' + x.def.name + ' for ' + JSON.stringify(e.target.object).slice(0, 120) }); };
+  const each = (effs, fn) => { for (const e of effs || []) { if (!e) continue; if (targeted(e)) fn(e);
+    for (const k of ['sub', 'then', 'else']) if (e[k]) each([].concat(e[k]), fn);   // (inside targetGaps)
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) each([].concat(o), fn); } };
+  try {
+    for (const x of gs) { x.note = function () {}; x.skip = function () {}; }
+    for (const a of abil) {
+      const src = { def, zone: def.isPermanent === false ? 'stack' : 'battlefield', id: -3, counters: {}, owner: g, controller: g, home: g };
+      const mk = () => ({ src, abilityText: a.text || '', ability: a, activated: a.kind === 'activated', trigger: a.kind === 'triggered' });
+      // the AI seat: the whole ability announced, each pick checked
+      const ctx = mk();
+      try { E.announce(g, a.effects, ctx); } catch (_) { /* D15's, not this one's */ }
+      const ts = []; each(a.effects, e => ts.push(e));
+      // (a handler may keep both picks of a two-target sentence under its first effect, "fights": a pick must fail EVERY targeted
+      // effect of the ability; and an ability whose words say "target" more often than its data has targets is left out: the
+      // handler picks the one the data dropped, "Attach target Equipment … to target creature")
+      const words = (String(a.text || '').replace(/\([^)]*\)/g, '').match(/\btarget\b/gi) || []).length, have = ts.reduce((k, e) => k + (e.target.n_targets || 1), 0);
+      if (words > have) continue;
+      const failsAll = x => ts.every(e => fails(e, x, src));
+      for (const [e, xs] of (ctx.picked || new Map())) if (targeted(e) && Array.isArray(xs)) for (const x of xs) if (failsAll(x)) flag(e, a, x, 'picked');
+      // the person's seat: the whole ability announced; a permanent offered that fits NONE of its targeted effects' filters
+      // (which list belongs to which effect is not known here)
+      // the stand-in person takes a permanent outside every target filter when one is offered: kept as a pick -> the gap
+      // (a list a later check filters is no fault)
+      curTs = ts; curSrc = src;
+      g.isHuman = true; g.pilot = human; offered = []; const hctx = mk();
+      try { E.announce(g, a.effects, hctx); } catch (_) { /* D15's */ } finally { g.isHuman = false; g.pilot = pilot0; }
+      for (const [e, xs] of (hctx.picked || new Map())) if (targeted(e) && Array.isArray(xs)) for (const x of xs) if (failsAll(x)) flag(e, a, x, 'taken');
+    }
+  } finally { gs.forEach((x, i) => { x.skip = saved[i][0]; x.note = saved[i][1]; }); g.isHuman = false; g.pilot = pilot0; }
+  return out;
+}
+// D17 (DET5, D4d audit: Jarad, Golgari Lich Lord "Sacrifice a Swamp and a Forest"): a sacrifice cost's words name more
+// permanents than read/activated.js's sacrifice requirements (a.cost.sacrifice: one permanent, unless rd.sacN / sac_distinct;
+// each sac_* part of the cost words) -> Game#activate / activateFromGraveyard sacrifice fewer: words:cost. The words are the
+// cost before ':' (the card's own name read as "this"); each piece of "Sacrifice A, B and C" counts its number word (a / an /
+// another / one = 1, two = 2, …; "this …" = 1); a piece with no number (X, "any number of") leaves the ability out.
+const SAC_NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, this: 1 };
+function sacCostGaps(def) {
+  const out = [];
+  const nm = String((def && def.name) || '').split(' // ')[0];
+  for (const a of (def && def.abilities) || []) {
+    if (!a || (a.kind !== 'activated' && a.kind !== 'mana') || !a.cost) continue;
+    let head = String(a.text || '').split(/:\s/)[0].replace(/\([^)]*\)/g, '');
+    if (nm) head = head.split(nm).join('this').split(nm.split(',')[0]).join('this');
+    const m = /\bsacrifice ((?:(?!,\s*(?:pay|tap|untap|exile|discard|remove|return|put|mill|reveal|\{)).)+)/i.exec(head); if (!m) continue;
+    const words = m[1].replace(/\s*(?:,|and)\s*(?=(?:pay|tap|untap|exile|discard|remove|return|put|mill|reveal)\b).*$/i, '').trim();
+    let n = 0, ok = true;
+    for (const p of words.split(/\s*,\s*(?:and\s+)?|\s+and\s+/)) { const w = (/^(\w+)\b/.exec(p.trim()) || [])[1]; const k = w && SAC_NUM[w.toLowerCase()]; if (k) n += k; else { ok = false; break; } }
+    if (!ok || n < 2) continue;
+    let rd; try { rd = RA.read(a, def); } catch (_) { continue; }
+    if (!rd || rd.unread) continue;
+    const parts = rd.parts || []; let req = 0;
+    for (const p of parts) if (/^sac_/.test(p.k)) req += (p.k === 'sac_n' || p.k === 'sac_distinct') ? (p.n || 1) : p.k === 'sac_x' ? 99 : 1;
+    if (a.cost.sacrifice && !rd.sacN && !parts.some(p => p.k === 'sac_distinct' || (p.k === 'sac_self' && !p.paidHere && rd.sacSelf))) req += 1;
+    if (n > req) out.push({ part: 'words:cost', reason: 'sacrifice cost names ' + n + ', reads ' + req + ': sacrifice ' + words });
+  }
+  return out;
 }
 /** D15: the message of an exception fn(game) throws on the empty or the populated table (gaps it records are swallowed), else null. */
 function throwsOn(fn) {
