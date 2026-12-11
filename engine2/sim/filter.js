@@ -10,7 +10,7 @@ const diedAll = g => (g.table ? g.table.games.reduce((k, x) => k + (x.eliminated
 const lc = s => String(s || '').toLowerCase();
 const RB = require('./read/branch');   // P7: a condition's words, read once (cond.rd)
 
-const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
+const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
 const SUPERTYPES = new Set(['basic', 'legendary', 'snow', 'world']);
 const KW_SUB = new Set(['flying', 'shadow', 'trample', 'haste', 'reach', 'vigilance', 'defender', 'lifelink', 'deathtouch', 'menace', 'first strike', 'double strike', 'infect', 'wither', 'toxic', 'horsemanship', 'flanking', 'fear', 'intimidate', 'skulk', 'hexproof', 'indestructible', 'flash', 'exalted', 'persist', 'undying']);
