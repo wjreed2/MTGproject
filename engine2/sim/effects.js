@@ -4061,6 +4061,20 @@ const OPS = {
         g.dirty();
         return true;
       }
+      case 'mana_group': {
+        const hosts = eachHost(g, e, ctx);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const until = grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: Object.assign({}, rd.a, { kind: 'mana', effects: e.sub, text }), idx: 'gained:mana:' + (ctx.src ? ctx.src.id : 0) + ':' + text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0 };
+          o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+          (o.home || g).dirty();
+        }
+        g.note(`    ${hosts.length} permanent${hosts.length > 1 ? 's' : ''} gain "${text.slice(0, 70)}"${until && until.by ? ' until your next turn' : ' until end of turn'}`);
+        g.dirty();
+        return true;
+      }
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
       // for as long as it stays on the battlefield.
       case 'self_ability': {
@@ -4314,6 +4328,16 @@ const OPS = {
         if (!o || o.zone !== 'graveyard') return false;
         o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyExileAfter = !!rd.exileAfter;
         g.note(`    may cast ${o.def.name} from the graveyard this turn`);
+        return true;
+      }
+      case 'gy_permit': {
+        // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery): the cards the effect before it put into
+        // the graveyard; a spell is cast later for its cost (Game#castFromOptions), a land played with the land play (gyLands)
+        if (ctx.announcing) return false;
+        const pool = [].concat(ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));
+        if (!pool.length) return false;
+        for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
+        g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
         return true;
       }
       case 'gy_one_turn': {
@@ -7126,7 +7150,10 @@ function castNow(g, e, ctx, rd, ff) {
   switch (rd.pool) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
-      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (rd.mvMax == null || o.def.mv <= rd.mvMax) && F.matches(g, ff, o, ctx.src)), 1) > 0;
+    { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
+      if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
+      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), 1) > 0; }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');

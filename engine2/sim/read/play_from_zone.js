@@ -154,10 +154,16 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   // ── cast now from hand / from the cards looked at ──
-  if (from === 'hand' && (to === 'stack' || !to) && /from your hand without paying its mana cost/.test(w || at)) {
+  if (from === 'hand' && (to === 'stack' || !to) && /from your hand(?: with mana value [a-z0-9 ]+?)? without paying its mana cost/.test(w || at)) {
     rd.form = 'cast_now'; rd.pool = 'hand'; rd.free = true; rd.max = 1; rd.nc = /\bnoncreature spell\b/.test(w || at);
     const mv = /with mana value (\d+) or less/.exec(w); if (mv) rd.mvMax = +mv[1];
-    if (/mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
+    // P15b: "with mana value X or less" (X of this spell: Electrodominance), "less than or equal to that damage" (the damage
+    // the trigger's event dealt: Buster Sword, Glamdring); any other amount is unread
+    if (/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value x or less (?:from your hand )?without paying its mana cost$/.test(w)) rd.mvCap = 'x';
+    else if (/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to that damage (?:from your hand )?without paying its mana cost$/.test(w)) rd.mvCap = 'damage';
+    // the data's condition that only restates the cap ("a spell with mana value X or less") is read here
+    if (rd.mvCap && e.condition && /^an? [a-z ]*?spell with mana value (?:x or less|less than or equal to that damage)$/.test(lc(e.condition.text))) rd.condRead = true;
+    if (!rd.mvCap && /mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
     return;
   }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
@@ -188,6 +194,9 @@ function classify(e, rd, w, at, def, a) {
   // your graveyard, exile it instead." (Mission Briefing): chosen on resolution, not targeted
   if (from === 'graveyard' && !rd.free && /^(?:then )?choose an? [a-z ]+ card in your graveyard\. you may cast it this turn\b/.test(w)) { rd.form = 'gy_target'; rd.chooseOnly = true; rd.exileAfter = /exile it instead/.test(w + ' ' + at); return; }
   if (from === 'graveyard' && !rd.free && /^you may cast an? ([a-z ]+?) spell from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_one_turn'; return; }
+  // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the
+  // graveyard, this turn, a land with the land play (Game#gyLands), a spell for its cost as its type allows (castFromOptions)
+  if (from === 'graveyard' && !rd.free && /^you may (play|cast) (?:that card|it|those cards|them) this turn$/.test(w)) { rd.form = 'gy_permit'; rd.verb = /^you may play/.test(w) ? 'play' : 'cast'; rd.dur = 'turn'; return; }
   // "You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into
   // a graveyard, exile it instead." (Chandra, Acolyte of Flame): cast now, during resolution, paying its cost
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card(?: with mana value \d+ or less)? from your graveyard$/.test(w)) {
@@ -247,12 +256,40 @@ function classify(e, rd, w, at, def, a) {
   rd.form = 'unread'; rd.unread = (w || at).slice(0, 160);
 }
 
+// P15b: a standing permission on the top card of the library with qualifiers on what may be cast (and which lands may be
+// played): "[Once each turn, ]you may [play [historic] lands and ]cast [a|an] <types> spell[s] [with power N or greater |
+// with mana value N or less | with flash or flying | of the chosen type] from the top of your library" (Glarb, Crystal
+// Skull, Realmwalker, Errant and Giada, Assemble the Players), and "[you may] play lands from the top of your library"
+// (Radha). Fields on st: words (types / subtypes, 'historic'), powCmp / mvCmp {op, n}, kws (keywords, any of), chosen (the
+// source's chosen creature type), landWords (which lands), once. A rider on the spells cast this way ("If you cast a
+// creature spell this way, it gains haste") is another sentence: the caller refuses it (rider).
+function topQualified(t, at) {
+  const s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
+  if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
+  const m = /^(once each turn, )?you may (play (historic )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
+  if (!m) return null;
+  if (/\bif you cast [^.]* this way\b/.test(at)) return { unread: 'rider' };   // the rider on what was cast this way: not read
+  const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
+  if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
+  const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null };
+  if (m[1]) st.once = true;
+  if (m[3]) st.landWords = ['historic'];
+  const q = m[5].trim();
+  let c;
+  if (!q) return st;
+  if ((c = /^with (power|mana value) (\d+) or (greater|less)$/.exec(q))) { st[c[1] === 'power' ? 'powCmp' : 'mvCmp'] = { op: c[3] === 'greater' ? '>=' : '<=', n: +c[2] }; return st; }
+  if ((c = /^with ([a-z]+)(?: or ([a-z]+))?$/.exec(q)) && ['flash', 'flying', 'haste', 'trample', 'deathtouch', 'lifelink', 'vigilance', 'reach', 'defender'].includes(c[1])) { st.kws = [c[1], c[2]].filter(Boolean); return st; }
+  if (q === 'of the chosen type') { st.chosen = true; return st; }
+  return null;
+}
+
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
 function staticOf(w, at, dt) {
   const t = w || at;
   let m;
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
   if ((m = /^you may play ([a-z]+?)(?:s| lands) from your graveyard\.?$/.exec(t)) && m[1] !== 'land') return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: [], landSub: m[1] };
+  { const tq = topQualified(t, at); if (tq && !tq.unread) return tq; }
   if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
     const words = m[2].replace(/ spells\b/g, '').split(/,? and |, | or |\/| and\/or /).map(x => x.trim()).filter(Boolean);
     if (words.some(x => !/^[a-z]+$/.test(x))) return null;

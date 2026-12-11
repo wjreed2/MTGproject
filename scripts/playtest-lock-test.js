@@ -77,6 +77,8 @@ console.log('card lock');
     check('P31f: an unread exile trigger: words:trigger:exiled', st('exiled', 'When this creature is exiled from the battlefield while you\'re activating a craft ability, draw a card.').includes('words:trigger:exiled'));
     check('P31f: a read activation trigger: trigger:activates_ability only', st('activates_ability', 'Whenever you activate an exhaust ability, draw a card.') === 'draw,trigger:activates_ability');
     check('P31f: an unread activation trigger: words:trigger:activates_ability', st('activates_ability', 'Whenever you face a dilemma, draw a card.').includes('words:trigger:activates_ability'));
+    check('P31g: a read state trigger: trigger:state_trigger only', st('state_trigger', 'When you control no Islands, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'When you control no Islands, draw a card.'));
+    check('P31g: an unread state_trigger head: words:trigger:state_trigger', st('state_trigger', 'Whenever you win a coin flip, draw a card.').includes('words:trigger:state_trigger'));
     check('P31f: an unread turn_ends head: words:trigger:turn_ends', st('turn_ends', 'When there are no creatures on the battlefield, draw a card.').includes('words:trigger:turn_ends'));
     check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
@@ -248,6 +250,8 @@ console.log('reading check');
   check('a printed "Trample, toxic 2" is keyword:toxic only; "Toxic X" is words:keyword:toxic', !tx('Trample, toxic 2').has('words:keyword:toxic') && tx('Toxic X, where X is your devotion to black').has('words:keyword:toxic'));
   const nj = t => L.partsOf({ name: 'Test Ninja', keywords: new Map([['ninjutsu', null]]), text: t, abilities: [] });
   check('"Ninjutsu {1}{U}" is keyword:ninjutsu only; a ninjutsu line with a non-mana cost is words:keyword:ninjutsu', !nj('Ninjutsu {1}{U} (reminder)').has('words:keyword:ninjutsu') && nj('Ninjutsu\u2014Sacrifice a creature.').has('words:keyword:ninjutsu'));
+  const rb = t => L.partsOf({ name: 'Test Rebound', keywords: new Map([['rebound', null]]), text: t, abilities: [] });
+  check('P55b: a printed "Rebound" is keyword:rebound only; rebound the card never prints as a keyword line is words:keyword:rebound', !rb('Draw a card.\nRebound (reminder)').has('words:keyword:rebound') && rb('Draw a card.\nRebound (reminder)').has('keyword:rebound') && rb('Spells you cast have rebound.').has('words:keyword:rebound'));
   check('"whenever a creature you control explores" is the trigger\'s, not the keyword\'s', !ex('Whenever a creature you control explores, put a +1/+1 counter on this creature.').has('words:keyword:explore'));
 }
 {
