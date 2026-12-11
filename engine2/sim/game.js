@@ -105,7 +105,7 @@ const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
 const P50_ALT = new Set(['flashback', 'madness', 'foretell', 'miracle']);   // K6: miracle   // P50: their costs from read/keyword.js (Game#spellCost)
 const K2_ALT = new Set(['dash', 'blitz', 'overload', 'escape']);   // K2: their costs from read/keyword.js k2Cost (Game#spellCost); unread: the data's (play kept, the lock keeps the card out)   // P50: their costs from read/keyword.js (Game#spellCost)
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
 const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
 // Overload: every "target" becomes "each".
@@ -4952,6 +4952,7 @@ class Game {
     if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
+    if (mode === 'surge' && !((this.you.spellsThisTurn || 0) > 0)) return null;   // (POOLA, 702.117a: you cast another spell this turn; no teammates in this format)
     if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;

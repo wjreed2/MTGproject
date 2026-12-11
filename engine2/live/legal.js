@@ -21,7 +21,7 @@ const RA = require('../sim/read/activated');
 const RC = require('../sim/read/cost');       // P32: cost lines read once   // P11: an ability's cost and timing (a.rd)
 /** Sorcery-speed ability ("Activate only as a sorcery", equip, level up, …): read in read/activated.js. */
 const slowAbility = (rec, def) => !!rec.levelUp || RA.read(rec.a, def).t.sorcery;
-const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
+const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'overload'];
 
 const costText = c => {
   if (!c) return '{0}';
@@ -211,7 +211,7 @@ function castCandidates(g) {
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
 const ALT_LIVE = ['emerge', 'warp', 'alt'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', mayhem: 'mayhem', mutate: 'mutate', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', retrace: 'retrace, from your graveyard discarding a land card', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile' };
+const MODE_WORD = { plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', mayhem: 'mayhem', mutate: 'mutate', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', surge: 'surge', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', retrace: 'retrace, from your graveyard discarding a land card', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when

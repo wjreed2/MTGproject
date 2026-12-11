@@ -581,6 +581,15 @@ SPECIAL.spectacle = (def, lines) => {
   const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
   return alt && dc === r.cost ? r : { unread: lines.find(l => /^spectacle\b/i.test(l)) || '(no spectacle cost in the data)' };
 };
+// POOLA: surge (702.117a): "Surge <mana cost>" (rd.cost), read as spectacle is; Game#castable's mode 'surge' pays the data's
+// alternative cost once you cast another spell this turn.
+SPECIAL.surge = (def, lines) => {
+  const r = costOf(def, lines, 'surge', true); if (r.unread) return r;
+  const alt = (def.alternative || []).find(a => a.name === 'surge');
+  const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
+  return alt && dc === r.cost ? r : { unread: lines.find(l => /^surge\b/i.test(l)) || '(no surge cost in the data)' };
+};
+DONE.push('surge');
 // K8b: escalate (702.120a): "Escalate {1}" / "Escalate—Discard a card." (one printed line); its cost is def.opt.escalate (cards.js
 // parseOptCost, the K2 optional-cost reading Game#castable pays once per extra mode). No cost read there: unread.
 SPECIAL.escalate = (def, lines) => {

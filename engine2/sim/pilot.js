@@ -887,7 +887,7 @@ function makePilot(options) {
     return true;
   }
 
-  const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend']);
+  const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend']);
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;

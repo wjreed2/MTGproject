@@ -381,11 +381,12 @@
    }
   },
   {
-   "variation": "alternative, unread (tail): surge / flash for more",
+   "variation": "alternative: surge, a way to cast the kernel runs (POOLA)",
    "card": "Reckless Bushwhacker",
    "line": "alternative",
    "want": {
-    "unread": true
+    "kind": "mode",
+    "mode": "surge"
    }
   },
   {

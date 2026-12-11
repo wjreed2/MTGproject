@@ -284,6 +284,7 @@ const TESTS = [
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_awaken.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_demonstrate.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_champion.json",
+  "sim-part-poola-test.js scripts/fixtures/parts/keyword_surge.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_demonstrate.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_vanishing.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_soulbond.json",
