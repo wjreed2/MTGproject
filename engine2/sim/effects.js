@@ -5879,7 +5879,9 @@ function leadSubs(e) {
 }
 function perOppSubs(g, e) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
-  return g.livingOpps().map(p => {
+  // rd.players 'all' ("for each player, destroy up to one target creature that player controls": Demonic Junker): you too, first
+  const seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
+  return seats.map(p => {
     if (!memo.has(p.game)) memo.set(p.game, (e.sub || []).map(x => {
       const pg = p.game, f0 = x.target.object, f1 = Object.assign({}, f0, { pred: (gg, o, s) => (o.home || gg) === pg && (!f0.pred || f0.pred(gg, o, s)) });
       // a sub the data gave no words of its own has the repeat's sentence after "for each opponent," (rd.subText), read by its own reader
@@ -9247,8 +9249,11 @@ function runList(g, list, ctx) {
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();
-      const controllers = ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
-      const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: 1 } });
+      const rdr = rfeOf(e, ctx);
+      // rd.died (Mogg Infestation, "that died this way"): only those that went to a graveyard (700.4), not regenerated / exiled
+      const gone = rdr.died ? (ctx.removedAll || []).filter(o => o.zone === 'graveyard' || (o.zone === 'gone' && o.ownerCard && o.ownerCard.card && o.ownerCard.card.zone === 'graveyard')) : null;
+      const controllers = gone ? gone.map(o => o.home || g) : ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
+      const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: rdr.n || 1 } });
       const tokenCtx = { src: ctx.src, phantom: false, quiet: true };
       const frame = COV.COV.on ? COV.enter(g, e.sub[0], tokenCtx) : null;
       try {

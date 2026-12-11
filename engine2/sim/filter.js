@@ -286,6 +286,8 @@ function interpretText(text) {
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
   // Alesha: "…with mana value less than or equal to Alesha's power"
+  // P26r: "with an even / odd mana value" (Desecrate Reality; 202.3: zero is even; a split card's combined value)
+  eat(/\bwith an? (even|odd) mana value\b/g, (g, o) => ((o.def.mv || 0) % 2 === 0) === /\beven mana value\b/.test(key));
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);

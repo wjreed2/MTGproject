@@ -47,7 +47,7 @@ function wordsOf(e, a) {
   return ea.length === 1 ? ea[0] : '';
 }
 
-function readWords(s, e, a, kind) {
+function readWords(s, e, a, kind, def) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
   // the data's own fields name these (an effect built at run time has no words)
@@ -73,7 +73,14 @@ function readWords(s, e, a, kind) {
   if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
   // "For each opponent, exile up to one target nonland permanent that player controls …" (Grasp of Fate): one target per
   // opponent, among that player's permanents (the sub's own reader reads the rest of the sentence)
-  if (sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && sub0.target.up_to && /^for each opponent, (?:exile|destroy|return|gain control of|tap|put) up to one target [a-z -]+? that player controls(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand)?$/.test(s)) return { form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/^for each opponent, /i, '') };
+  // P26r: also "… that player controls with an even mana value" (Desecrate Reality: the sub's target text holds the qualifier),
+  // "until <its name> leaves the battlefield" (Haytham Kenway), "into its owner's library third from the top" (Riptide
+  // Gearhulk: the tuck reader reads the position), and "for each player" (Demonic Junker: every living player, you too)
+  { const nm = lc(def && def.name), s2 = s.replace(/\.? \((?:zero|0) is even\.?\)$/, '').split(nm && nm.length > 2 ? nm : '\u0000').join('~');
+    const re = /^for each (opponent|player), (?:exile|destroy|return|gain control of|tap|put) up to one target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
+    const m2 = re.exec(s2);
+    if (m2 && sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && sub0.target.up_to)
+      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^for each (?:opponent|player), /i, '') }, m2[1] === 'player' ? { players: 'all' } : {}); }
   // P25b: "For each opponent, gain control of up to one target creature that player controls until end of turn. Untap those
   // creatures. They gain haste until end of turn." (Molten Primordial, Hideous Taskmaster): the gain of control reads "for each
   // opponent" itself (read/gain_control.js whose 'each_opp': one target of each opponent's); the whole list runs once, so
@@ -86,6 +93,11 @@ function readWords(s, e, a, kind) {
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if ((m = /^for each colou?r, put a \+1\/\+1 counter on an? (\w+) you control of that colou?r$/.exec(s))) return { form: 'colour_counter', sub: m[1] };
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
+  // "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 …"
+  // (Mogg Infestation): only the creatures that went to a graveyard count (700.4: died; a regenerated or indestructible one
+  // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens
+  if (/^for each creature that died this way, that player creates\b/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.n && sub0.n.kind === 'fixed'
+    && /\b(?:destroy|sacrifices?) all creatures (?:target|that) player controls\b/.test(lc(a && a.text))) return { form: 'removed_ctl_token', died: true, n: sub0.n.value };
   // a plain count: "for each X, <effect>" / "<effect> for each X" / "<effect> N times"
   if (!sub.length || !sub.every(x => SAFE.has(x.op) && !x.condition)) return null;
   let rest = null, noun = null;
@@ -111,7 +123,7 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = readWords(s, e, a, a && a.kind) || { unread: s || lc(a && a.text) || '(no words)' };
+  const rd = readWords(s, e, a, a && a.kind, def) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   // a counted pump with nothing to repeat: read/pump.js turns it into a pump and gives it its own (enumerable) e.rd
   if (rd.form === 'by' && !(e.sub || []).length) return rd;
