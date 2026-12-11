@@ -1382,6 +1382,13 @@ class Game {
       if (!r) this.skip(d.name, 'living weapon not read: ' + ((d.rdKw && d.rdKw['living weapon'] && d.rdKw['living weapon'].unread) || ''));
       else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: LIVING_WEAPON_REC, evt: { obj, controller: 'you', event: 'etb' } });
     }
+    // POOLB job select (702.182a): "When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to
+    // it." The data's spelled-out trigger plays when it has one (create_token + attach); otherwise the rule's own, on the stack.
+    if (!opts.noCarrier && d.keywords.has('job select') && !obj.neutered && !(d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*job select\b/i.test(r.a.text || ''))) {
+      const r = RKW.kw(d, 'job select');
+      if (!r) this.skip(d.name, 'job select not read: ' + ((d.rdKw && d.rdKw['job select'] && d.rdKw['job select'].unread) || ''));
+      else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: JOB_SELECT_REC, evt: { obj, controller: 'you', event: 'etb' } });
+    }
     // (K8: a card whose data writes For Mirrodin! as its own enters trigger, create_token + attach, plays that one: not a second Rebel here)
     if (!opts.noCarrier && d.keywords.has('for mirrodin!') && !(d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*for mirrodin!/i.test(r.a.text || ''))) {
       const germ = false;
@@ -8125,6 +8132,14 @@ const BATTLE_CRY_REC = { a: { kind: 'triggered', trigger: { event: 'attack', con
   } };
 // Living weapon (702.92a): the Germ is made and this Equipment attached to it as the trigger resolves; if the Equipment has
 // left the battlefield by then, the Germ is still made (and dies as a 0/0, 704.5f).
+const JOB_SELECT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Job select' }, idx: 'job select', keyword: true,
+  run: (g, ctx) => {
+    const obj = ctx.src;
+    const t = g.createToken(tokenDef({ name: 'Hero', types: 'Creature — Hero', pt: '1/1', colors: [] }), { tapped: false });
+    if (t && obj.zone === 'battlefield') { obj.attachedTo = t; g.note(`    job select: a Hero token carries ${obj.def.name}`); }
+    else if (t) g.note(`    job select: a Hero token (${obj.def.name} is gone)`);
+    g.dirty();
+  } };
 const LIVING_WEAPON_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Living weapon' }, idx: 'living weapon', keyword: true,
   run: (g, ctx) => {
     const obj = ctx.src;

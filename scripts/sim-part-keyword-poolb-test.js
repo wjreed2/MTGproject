@@ -70,6 +70,7 @@ const extra = {
   begin(c, st) { const g = c.G(st.seat || 'me'); c.aimPilot(g, st); c.t.active = g; g.emit('begin_combat'); c.settle(); },
   combat(c, st) { const g = c.G(st.seat || 'me'); c.t.active = g; g.pilot.chooseAttackers = (gg) => gg.bf.filter(o => gg.isCreature(o) && !o.sick); g.combatPhase(); c.settle(); },
   castWith(c, st) { const x = st.castWith, [seat, name] = x.card.split(':'), g = c.G(seat); let o = g.you.hand.find(y => y.def.name === name); if (!o) o = c.put(x.card, 'hand'); c.t.active = g; g.you.pool.length = 0; g.you.pool.push(...x.pool); const got = !!g.castable(o, 'hand'); g.you.pool.length = 0; return { ok: got === x.want, det: got }; },
+  carried(c, st) { const o = c.refOf(st.carried); const h = o && o.attachedTo; return { ok: !!(h && h.isToken && /hero/i.test(h.def.name)), det: h ? h.def.name : 'unattached' }; },
   // cast a flashback card from its owner's graveyard (castFrom 'graveyard')
   flashback(c, st) {
     const { g } = c.split(st.card); c.aimPilot(g, st);

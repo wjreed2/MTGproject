@@ -1301,6 +1301,14 @@ SPECIAL['for mirrodin!'] = (def, lines) => {
   if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
   return { unread: lines.find(l => /for mirrodin/i.test(l)) || '(no printed line)' };
 };
+// POOLB job select (702.182a): a line that is exactly the keyword (Game#_entered: JOB_SELECT_REC unless the data spells it out)
+SPECIAL['job select'] = (def, lines) => {
+  const n = lines.filter(l => /^job select$/i.test(l.replace(/\([^)]*\)/g, '').trim())).length;
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: lines.find(l => /job select/i.test(l)) || '(no printed line)' };
+};
+DONE.push('job select');
 // K7: cipher (702.99a): a plain "Cipher" line on an instant or sorcery (cards.js spliceCipherCasualty sets def.cipher from it;
 // Game#_resolveSpell encodes, Game#encodedCopy casts the copy). On anything else: unread.
 SPECIAL.cipher = (def, lines) => {
