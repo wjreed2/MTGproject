@@ -130,7 +130,7 @@ function runRow(r) {
         if (!info) { check(`${tag}${st.cast} can be cast`, false); continue; }
         g.cast(o, info, { aim: item }); g.you.pool.length = 0; settle(); t.active = was; continue;
       }
-      for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); g.you.pool.push('C', 'C');
+      if (st.pool) g.you.pool.push(...st.pool); else { for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); g.you.pool.push('C', 'C'); }   // P53c: a row's own mana (converge, adamant, strive)
       const info = g.castable(o, st.mode || 'hand');
       if (!info) { check(`${tag}${st.cast} can be cast`, false); t.active = was; continue; }
       if (st.x != null) info.x = st.x;

@@ -158,6 +158,7 @@ const TESTS = [
   "sim-part-pump-test.js scripts/fixtures/parts/lock-witness.json",
   "sim-part-modal-legal-test.js",
   "sim-part-modal-test.js",
+  "sim-part-optional-test.js",
   "sim-part-branch-test.js",
   "sim-part-conditions-test.js",
   "sim-part-filter-test.js",
@@ -214,6 +215,8 @@ const TESTS = [
   "sim-part-trigger_draw-test.js",
   "sim-part-trigger_tap-test.js",
   "sim-part-trigger_life-test.js",
+  "sim-part-trigger_discard-test.js",
+  "sim-part-trigger_main_phase-test.js",   // P31e
   "sim-part-trigger_leave-test.js",
   "sim-part-trigger_attack-test.js",
   "sim-part-trigger_damage-test.js",

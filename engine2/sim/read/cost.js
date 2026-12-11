@@ -28,7 +28,7 @@ const REVEAL = /^(?:as an additional cost to cast this spell, )?reveal (?:a|an) 
 const BEHOLD = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i;
 /** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
 const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
-const STRIVE = /^strive\b.*costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;
+const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;   // P53c: the data drops "Strive —" (Kiora's Dismissal)
 /** The kicker cost lines the kernel pays (Game#castable kickers / multikicker): mana only. */
 const KICK_MANA = /^(?:multi)?kicker\s*[—–-]?\s*((?:\{[^}]+\})+)(?:\s+and\/or\s+(?:\{[^}]+\})+)?\.?(?:\s*\(.*)?$|^((?:\{[^}]+\})+)$/i;
 /** Plain sacrifice / discard / life / tap forms Game#castable checks and Game#cast pays (one or N things, never X). */

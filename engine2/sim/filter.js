@@ -922,6 +922,13 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
+      const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
+      const os = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
+      if (os.length !== 1) return undefined;
+      const o = os[0], v = rd.stat === 'power' ? (o.home || g).chars(o).power : o.def.mv;
+      return v <= new Set(sp.spentAs.filter(c => 'WUBRG'.includes(c))).size;
+    }
     case 'die_result': { const r = ctx && ctx.dieResult; return r == null ? undefined : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
@@ -992,6 +999,7 @@ function evalRd(g, rd, ctx, src) {
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
         case 'died': return diedAll(g) >= rd.n;               // any player's creatures
         case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
+        case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': return (g.lifeGainTurn || 0) >= rd.n;
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;

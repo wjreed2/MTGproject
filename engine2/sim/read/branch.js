@@ -188,6 +188,12 @@ const READ = [
   [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
   [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
+  // P53c converge: "if its mana value / power is less than or equal to the number of colors of mana spent to cast this spell"
+  // (Prismatic Ending, Exert Influence): the one target against the spell's colours spent (filter.js evalRd spent_cmp)
+  [/^if its (mana value|power) is less than or equal to the number of colou?rs of mana spent to cast this spell$/, m => ({ k: 'spent_cmp', stat: m[1] === 'power' ? 'power' : 'mv' })],
+  // P53c void: "if / unless / as long as a nonland permanent left the battlefield this turn or a spell was warped this turn"
+  // (any player's: Game#move table.leftNonland; a warp cast: Game#cast table.warped)
+  [/^(if|unless|as long as) a nonland permanent left the battlefield this turn or a spell was warped this turn$/, m => ({ k: 'turn', what: 'void', neg: m[1] === 'unless' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],
