@@ -18,10 +18,27 @@ function check(label, cond, detail) {
 }
 const row = name => { const c = fx.find(x => x.name === name || x.name.split(' // ')[0] === name); if (!c) throw new Error('no fixture row: ' + name); return c; };
 const deckOf = (names, cmd) => ({ name: 'T', commander: cmd || 'Grizzly Bears', cards: [...new Set([cmd || 'Grizzly Bears', 'Grizzly Bears', 'Hill Giant', 'Opt', 'Memnite', 'Ornithopter', ...names])].map(n => Object.assign({}, row(n), { qty: 1 })).concat([Object.assign({}, row('Forest'), { qty: 20 }), Object.assign({}, row('Swamp'), { qty: 10 }), Object.assign({}, row('Plains'), { qty: 10 }), Object.assign({}, row('Island'), { qty: 5 }), Object.assign({}, row('Mountain'), { qty: 5 })]) });
+// (P11b) a scripted person on seat 0 (driver stand-in): answers by `what`, records every question in g.asked
+const { makeHumanPilot } = require('../engine2/live/human');
+function stubD(answers, asked) {
+  const pick = (q, dflt) => { asked.push(q.what || q.text); const k = q.what && Object.prototype.hasOwnProperty.call(answers, q.what) ? q.what : Object.keys(answers).find(a => String(q.text || '').includes(a)); return k != null ? answers[k] : dflt; };
+  return {
+    ref: o => (o && o.def ? o.def.name : o),
+    yesno: q => !!pick(q, q.dflt),
+    askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
+    pickOne: q => { const v = pick(q, null); if (v == null) return q.dflt || 0; const i = q.options.indexOf(v); return i < 0 ? q.dflt || 0 : i; },
+    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
+    choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c) || x === c)); },
+    chooseStack: () => null,
+    priority: () => null,
+  };
+}
 function pod(names, opts) {
   opts = opts || {};
-  const seats = [names, []].map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+  const asked = [];
+  const seats = [names, []].map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: i === 0 && opts.human ? makeHumanPilot(stubD(opts.human, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
+  if (opts.human) { t.games[0].isHuman = true; t.games[0].asked = asked; }
   for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
   t.active = t.games[0];
   const g = t.games[0];
@@ -412,6 +429,271 @@ console.log('the person: a cost that cannot be paid is refused with a plain reas
   const ne = put('Necropotence'); g.you.life = 0; reasons.push(why(g, ne, recOf(ne, 2)));
   const sf = put('Survival of the Fittest'); for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush(); reasons.push(why(g, sf, recOf(sf, 0)));
   for (const r of reasons) check(`"${r}"`, typeof r === 'string' && r.length > 10 && !/[{}]\w+_\w+|undefined|null|\[object/.test(r));
+}
+
+// ── P11b: the cost wordings added on the tail ───────────────────────────────────────────────────────────────────────
+const act = (g, o, rec) => { const info = quiet(g, () => g.activatable(o, rec)); if (!info) return null; g.activate(o, rec, info); settle(g.table); return info; };
+const ctr = (o, k) => (o.counters || {})[k] || 0;
+
+console.log('P11b: removing counters from OTHER permanents you control ("from a creature you control", "from among …")');
+{
+  // Fain: "{T}, Remove a counter from a creature you control" — from a creature of yours, not from Fain or a noncreature
+  const { g, put } = pod(['Fain, the Broker', 'Hill Giant', 'Walking Ballista', 'Ion Storm']);
+  const fain = put('Fain, the Broker'); const rec = fain.def.activated.find(r => /Remove a counter/.test(r.a.text));
+  check('Fain, the Broker: no creature with a counter → not offered', !can(g, fain, rec));
+  check('  the seat says what is missing', /counter/.test(why(g, fain, rec)) && /creature/.test(why(g, fain, rec)), why(g, fain, rec));
+  const ion = put('Ion Storm'); ion.counters = { charge: 3 };
+  check('  a charge counter on an enchantment does not pay "from a creature"', !can(g, fain, rec));
+  const hg = put('Hill Giant', 'battlefield', false, { '+1/+1': 2 });
+  const info = act(g, fain, rec);
+  check('  with Hill Giant holding two +1/+1 counters: activated, one counter removed from Hill Giant', !!info && ctr(hg, '+1/+1') === 1 && fain.tapped, ctr(hg, '+1/+1'));
+  check('  Ion Storm\'s counters untouched', ctr(ion, 'charge') === 3);
+}
+{
+  // Ghave / Zameck: "Remove a +1/+1 counter from a creature you control" — only that kind
+  for (const name of ['Ghave, Guru of Spores', 'Zameck Guildmage']) {
+    const { g, put, lands } = pod([name, 'Hill Giant']);
+    const o = put(name); lands(3, name === 'Zameck Guildmage' ? 'Island' : 'Forest'); if (name === 'Zameck Guildmage') lands(2, 'Forest');
+    const rec = o.def.activated.find(r => /Remove a \+1\/\+1 counter from a creature/.test(r.a.text));
+    const ghave = name === 'Ghave, Guru of Spores';   // (Ghave is 0/0 and enters with five +1/+1 counters: they count too)
+    if (!ghave) o.counters = {};
+    const hg = put('Hill Giant', 'battlefield', false, { '-1/-1': 1 });
+    if (!ghave) check(`${name}: a -1/-1 counter does not pay for a +1/+1 counter`, !can(g, o, rec));
+    hg.counters = { '+1/+1': 1, '-1/-1': 0 };
+    const before = ctr(o, '+1/+1') + ctr(hg, '+1/+1');
+    const info = act(g, o, rec);
+    check(`  with a +1/+1 counter on Hill Giant: paid, exactly one +1/+1 counter removed from a creature of yours`, !!info && ctr(o, '+1/+1') + ctr(hg, '+1/+1') === before - 1);
+  }
+}
+{
+  // Hopeful Initiate / Iron Spider / Tayam: "from among" — counters may come from several permanents
+  const { g, put, lands } = pod(['Hopeful Initiate', 'Hill Giant', 'Grizzly Bears', 'Ion Storm', 'Memnite']);
+  const hi = put('Hopeful Initiate'); lands(2, 'Forest'); lands(1, 'Plains');
+  const rec = recOf(hi);
+  const hg = put('Hill Giant', 'battlefield', false, { '+1/+1': 1 });
+  put('Ion Storm');
+  check('Hopeful Initiate: one +1/+1 counter among your creatures is not two', !can(g, hi, rec));
+  hi.counters = { '+1/+1': 1 };
+  const info = quiet(g, () => g.activatable(hi, rec));
+  check('  one on Hill Giant and one on Hopeful Initiate itself: payable from among both', !!info && info.rc && info.rc.n === 2);
+}
+{
+  const { g, put, lands } = pod(['Tayam, Luminous Enigma', 'Hill Giant', 'Walking Ballista']);
+  const ty = put('Tayam, Luminous Enigma'); lands(3, 'Forest');
+  const rec = tyRec(ty);
+  function tyRec(o) { return o.def.activated.find(r => /Remove three counters/.test(r.a.text)); }
+  const hg = put('Hill Giant', 'battlefield', false, { '+1/+1': 1, stun: 1 }); const wb = put('Walking Ballista', 'battlefield', false, { '+1/+1': 2 });
+  const info = act(g, ty, rec);
+  const left = ctr(hg, '+1/+1') + ctr(hg, 'stun') + ctr(wb, '+1/+1');
+  check('Tayam, Luminous Enigma: three counters of any kind from among creatures (the AI takes the stun counter first)', !!info && left === 1 && ctr(hg, 'stun') === 0, { hg: hg.counters, wb: wb.counters });
+}
+{
+  // Retribution of the Ancients: "Remove X +1/+1 counters from among creatures you control" — X is what is removed
+  const { g, put, lands } = pod(['Retribution of the Ancients', 'Hill Giant', 'Walking Ballista']);
+  const ra = put('Retribution of the Ancients'); lands(1, 'Swamp');
+  put('Hill Giant', 'battlefield', false, { '+1/+1': 2 }); put('Walking Ballista', 'battlefield', false, { '+1/+1': 1 });
+  const info = quiet(g, () => g.activatable(ra, recOf(ra)));
+  check('Retribution of the Ancients: X up to the +1/+1 counters among your creatures (3)', !!info && info.x === 3 && info.rc.n === 3, info && { x: info.x, n: info.rc && info.rc.n });
+}
+{
+  // Hexavus: "from another creature you control" — not its own counters
+  const { g, put, lands } = pod(['Hexavus', 'Hill Giant']);
+  const hx = put('Hexavus', 'battlefield', false, { '+1/+1': 3 }); lands(1);
+  const rec = hx.def.activated.find(r => /another creature/.test(r.a.text));
+  check('Hexavus: its own counters do not pay "from another creature you control"', !can(g, hx, rec));
+  put('Hill Giant', 'battlefield', false, { '+1/+1': 1 });
+  check('  with Hill Giant holding one: offered', can(g, hx, rec));
+}
+{
+  // Ion Storm: "a +1/+1 counter or a charge counter from a permanent you control"
+  const { g, put, lands } = pod(['Ion Storm', 'Hill Giant']);
+  const is = put('Ion Storm'); lands(1, 'Mountain'); lands(1);
+  const rec = recOf(is);
+  put('Hill Giant', 'battlefield', false, { stun: 2 });
+  check('Ion Storm: a stun counter pays neither "+1/+1" nor "charge"', !can(g, is, rec));
+  is.counters = { charge: 1 };
+  check('  its own charge counter pays it (a permanent you control)', can(g, is, rec));
+}
+{
+  // The person's seat picks the permanent (Fain, the Broker with two creatures holding counters)
+  const { g, put } = pod(['Fain, the Broker', 'Hill Giant', 'Walking Ballista'], { human: { counters: 'Walking Ballista' } });
+  const fain = put('Fain, the Broker');
+  const hg = put('Hill Giant', 'battlefield', false, { '+1/+1': 1 }); const wb = put('Walking Ballista', 'battlefield', false, { '+1/+1': 2 });
+  const fr = fain.def.activated.find(r => /Remove a counter/.test(r.a.text)); const info = quiet(g, () => g.activatable(fain, fr));
+  g.activate(fain, fr, info);
+  check('the person (Fain): asked which permanent, the counter comes off the one named (Walking Ballista), not the AI default', g.asked.includes('counters') && ctr(wb, '+1/+1') === 1 && ctr(hg, '+1/+1') === 1, { asked: g.asked, hg: hg.counters, wb: wb.counters });
+}
+
+console.log('P11b: "Pay six {E}" — energy written with a number');
+for (const [name, n] of [['Aetherworks Marvel', 6], ['Aethersquall Ancient', 8], ['Aethertorch Renegade', 8], ['Era of Innovation', 6]]) {
+  const { g, put } = pod([name]);
+  const o = put(name); const rec = o.def.activated.find(r => /Pay (six|eight) \{E\}/.test(r.a.text));
+  g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: n - 1 });
+  check(`${name}: ${n - 1} energy is not ${n}`, !can(g, o, rec) && /energy/.test(why(g, o, rec)), why(g, o, rec));
+  const p = RA.read(rec.a, o.def).parts.find(x => x.k === 'energy');
+  check(`  read as energy ${n}`, !!p && p.n === n);
+}
+
+console.log('P11b: "Pay half your life, rounded up"');
+for (const name of ['Murderous Betrayal', 'Lurking Evil']) {
+  const { g, put, lands } = pod([name, 'Hill Giant']);
+  const o = put(name); lands(2, 'Swamp');
+  const rec = recOf(o);
+  check(`${name}: read as half the life`, RA.read(rec.a, o.def).parts.some(p => p.k === 'life_half'));
+  g.you.life = 30;
+  if (name === 'Murderous Betrayal') { const T = put('Hill Giant'); void T; }
+  const opp = g.table.games[1]; const og = opp.you.library.find(x => x.def.name === 'Hill Giant'); if (og) { opp.move(og, 'battlefield'); opp.flush(); }
+  const info = act(g, o, rec);
+  check(`  at 30 life the AI pays 15 → 15`, !!info && g.you.life === 15, g.you.life);
+  g.you.life = 17;
+  check('  the AI does not pay half of 17 (it would fall under 10)', !can(g, o, rec));
+}
+{
+  const { g, put, lands } = pod(['Lurking Evil'], { human: {} });
+  const o = put('Lurking Evil'); g.you.life = 1; lands(1);
+  const info = act(g, o, recOf(o));
+  check('the person at 1 life: half rounded up is 1, paid → 0 (119.4)', !!info && g.you.life === 0, g.you.life);
+}
+
+console.log('P11b: grandeur, "Discard another card named <this>"');
+for (const name of ['Korlash, Heir to Blackblade', 'Baru, Fist of Krosa', 'Oriss, Samite Guardian', 'Page, Loose Leaf']) {
+  const { g, put, lands } = pod([name, 'Hill Giant']);
+  lands(3, 'Swamp'); lands(3, 'Forest');   // (Korlash and Baru count Swamps / lands)
+  const o = put(name); const rec = o.def.activated.find(r => /named/.test(r.a.text));
+  for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  put('Hill Giant', 'hand');
+  check(`${name}: a card of another name in hand does not pay`, !can(g, o, rec) && /another card named/.test(why(g, o, rec)), why(g, o, rec));
+  // a second copy in hand
+  const copy = g.newObj(o.def, 'hand'); g.you.hand.push(copy); g.dirty();
+  const info = quiet(g, () => g.activatable(o, rec));
+  check(`  with another ${name.split(',')[0]} in hand: offered, and that copy is the card discarded`, !!info && (() => { g.activate(o, rec, info); return copy.zone === 'graveyard' && g.you.hand.some(x => x.def.name === 'Hill Giant'); })(), copy.zone);
+}
+
+console.log('P11b: "Put a card from your hand on top of your library"');
+for (const name of ['Penance', 'Leashling', 'Hidden Retreat']) {
+  const { g, put } = pod([name, 'Hill Giant']);
+  const o = put(name); const rec = recOf(o);
+  for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  check(`${name}: no card in hand → not offered, and said`, !can(g, o, rec) && /card in your hand/.test(why(g, o, rec)), why(g, o, rec));
+  const card = put('Hill Giant', 'hand');
+  const info = quiet(g, () => g.activatable(o, rec));
+  if (info) g.activate(o, rec, info);
+  check(`  with Hill Giant in hand it goes on top of the library (when the AI starts it)`, !info || g.you.library[0] === card, info ? card.zone : 'not started');
+}
+{
+  const { g, put } = pod(['Penance', 'Hill Giant', 'Shivan Dragon'], { human: { top: 'Shivan Dragon' } });
+  const o = put('Penance'); for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  put('Hill Giant', 'hand'); const sd = put('Shivan Dragon', 'hand');
+  const info = quiet(g, () => g.activatable(o, recOf(o))); g.activate(o, recOf(o), info);
+  check('the person (Penance): asked which card, the one named (Shivan Dragon) is on top', g.you.library[0] === sd && g.asked.includes('top'), g.asked);
+}
+
+console.log('P11b: "Exile a creature you control"');
+{
+  const { g, put, lands } = pod(['City of Shadows', 'Hill Giant', 'Memnite']);
+  const o = put('City of Shadows'); const rec = recOf(o);
+  put('Memnite');
+  check('City of Shadows: an artifact creature counts as a creature; Memnite is exiled', (() => { const info = act(g, o, rec); return !!info && g.you.exile.some(x => x.def.name === 'Memnite'); })());
+  o.tapped = false;
+  check('  no creature left → not offered, and said', !can(g, o, rec) && /creature you control to exile/.test(why(g, o, rec)), why(g, o, rec));
+}
+{
+  const { g, put, lands } = pod(['The Soul Stone', 'Hill Giant', 'Grizzly Bears']);
+  const o = put('The Soul Stone'); lands(7, 'Swamp');
+  const rec = o.def.activated.find(r => /Exile a creature/.test(r.a.text));
+  check('The Soul Stone: with no creature → not offered', !can(g, o, rec));
+  const hg = put('Hill Giant');
+  check('  with Hill Giant: offered', can(g, o, rec));
+  void hg;
+}
+{
+  const { g, put, lands } = pod(['Curie, Emergent Intelligence', 'Memnite', 'Hill Giant']);
+  const o = put('Curie, Emergent Intelligence'); lands(3, 'Island'); lands(3);
+  const rec = o.def.activated.find(r => /Exile another nontoken artifact creature/.test(r.a.text));
+  if (rec) {
+    put('Hill Giant');
+    check('Curie: Hill Giant is no artifact creature; Curie itself is not "another" → not offered', !can(g, o, rec), why(g, o, rec));
+    put('Memnite');
+    check('  with Memnite: offered', can(g, o, rec));
+  } else check('Curie: ability found', false);
+}
+{
+  const { g, put } = pod(['City of Shadows', 'Hill Giant', 'Memnite'], { human: { exile: 'Hill Giant' } });
+  const o = put('City of Shadows'); put('Memnite'); const hg = put('Hill Giant');
+  const info = quiet(g, () => g.activatable(o, recOf(o))); g.activate(o, recOf(o), info); settle(g.table);
+  check('the person (City of Shadows): asked which creature, the one named (Hill Giant) is exiled', hg.zone === 'exile' && g.asked.includes('exile'), { zone: hg.zone, asked: g.asked });
+}
+
+console.log('P11b: "Exile this card from your hand" (Spirit Guides: mana from the hand; Glamorous Outlaw\'s cycle)');
+for (const [name, col] of [['Simian Spirit Guide', 'R'], ['Elvish Spirit Guide', 'G']]) {
+  const { g, put } = pod([name, 'Lightning Bolt']);
+  const o = put(name, 'hand');
+  check(`${name}: filed as a mana ability of the hand`, (o.def.handMana || []).length === 1 && !o.def.manaAbilities.length);
+  const src = g.sources().find(s => s.obj === o);
+  check(`  in hand it is a source of {${col}}`, !!src && src.units.join() === col && src.handCard, src && src.units);
+  const plan = g.planPay({ generic: 0, pips: [col], x: 0, phy: [] });
+  g.pay(plan); settle(g.table);
+  check(`  used to pay {${col}}: exiled (not sacrificed, not discarded)`, o.zone === 'exile', o.zone);
+  const { g: g2, put: put2 } = pod([name], { human: {} });
+  const o2 = put2(name, 'hand');
+  const auto = L.payPlan(g2, { generic: 0, pips: [col], x: 0, phy: [] }, null);
+  check(`  the person: the automatic payment never exiles it (it is used only when named)`, !auto || !auto.tap.includes(o2.id));
+}
+for (const name of ['Glamorous Outlaw', 'Shattered Seraph']) {
+  const { g, put, lands } = pod([name]);
+  const o = put(name, 'hand'); lands(2);
+  const rec = o.def.handAbilities[0];
+  check(`${name}: "{2}, Exile this card from your hand" is a hand ability`, !!rec && RA.read(rec.a, o.def).handExile);
+  const info = rec && quiet(g, () => g.handActivatable(o, rec));
+  if (info) { g.activateFromHand(o, rec, info); settle(g.table); }
+  check('  activated: the card is exiled (not discarded)', o.zone === 'exile', o.zone);
+}
+
+console.log('P11b: "Tap X untapped artifacts you control"');
+{
+  const { g, put, lands } = pod(['Secluded Starforge', 'Memnite', 'Ornithopter', 'Hill Giant']);
+  const o = put('Secluded Starforge'); lands(2); const m = put('Memnite'); const orn = put('Ornithopter'); put('Hill Giant');
+  const info = quiet(g, () => g.activatable(o, recOf(o)));
+  check('Secluded Starforge: X = the two artifacts that make no mana (Memnite, Ornithopter), both tapped', !!info && info.x === 2 && [].concat(info.tapOther).length === 2, info && info.x);
+  if (info) { g.activate(o, recOf(o), info); settle(g.table); }
+  check('  both tapped as the cost', m.tapped && orn.tapped);
+}
+{
+  const { g, put, lands } = pod(['Necron Overlord', 'Memnite', 'Ornithopter']);
+  const o = put('Necron Overlord'); lands(5); put('Memnite');
+  const info = quiet(g, () => g.activatable(o, recOf(o)));
+  check('Necron Overlord: {X} and "Tap X untapped artifacts": X no more than the artifacts to tap (1), mana {1}', !!info && info.x === 1 && info.cost.generic === 1, info && { x: info.x, g: info.cost.generic });
+}
+{
+  const { g, put, lands } = pod(["Merchant's Dockhand", 'Memnite', 'Ornithopter'], { human: { x: 1, tap: 'Ornithopter' } });
+  const o = put("Merchant's Dockhand"); lands(3, 'Island'); lands(1); put('Memnite'); const orn = put('Ornithopter');
+  const info = quiet(g, () => g.activatable(o, recOf(o)));
+  check("Merchant's Dockhand, the person: X up to both artifacts (the offer's X is 2)", !!info && info.x === 2, info && info.x);
+  check('  the reader: Resonance Technician\'s X must fit a target\'s mana value → left unread', !!RA.readRow({ text: '{T}, Tap X untapped artifacts you control: Copy target instant or sorcery spell you control with mana value X.', cost: { tap: true, other: 'Tap X untapped artifacts you control' } }).unread);
+  void orn;
+}
+
+console.log('P11b: "Tap enchanted creature / land"');
+for (const name of ["Veteran's Voice", 'Krovikan Plague']) {
+  const { g, put } = pod([name, 'Hill Giant']);
+  const hg = put('Hill Giant', 'battlefield', true); const au = put(name); au.attachedTo = hg; g.dirty();
+  const rec = au.def.activated[0];
+  // ("Activate only if enchanted creature is untapped" is P33's condition reader, not read yet: the gap is recorded and the
+  // ability is not offered; the cost is checked here with the condition held true)
+  check(`${name}: its unread "only if" condition keeps it off, with a gap (P33)`, !can(g, au, rec) && [...(g.skips.get(name) || [])].some(r => /activation condition not read/.test(r)));
+  g.activationCondition = () => true;
+  check(`${name}: read as tapping the enchanted creature`, RA.read(rec.a, au.def).parts.some(p => p.k === 'tap_host'));
+  const info = quiet(g, () => g.activatable(au, rec));
+  check('  offered though the creature is summoning sick (not {T}, 302.6)', !!info);
+  if (info) { g.activate(au, rec, info); settle(g.table); }
+  check('  the enchanted creature is tapped as the cost', hg.tapped);
+  check('  tapped → not offered again, and the seat says why', !can(g, au, rec) && !!why(g, au, rec), why(g, au, rec));
+}
+{
+  const { g, put } = pod(['Earthlore', 'Forest']);
+  const f = put('Forest'); const au = put('Earthlore'); au.attachedTo = f; g.dirty();
+  f.tapped = true; g.dirty();
+  check('Earthlore: its land tapped → not offered', !can(g, au, au.def.activated[0]));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

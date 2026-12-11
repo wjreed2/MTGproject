@@ -1959,8 +1959,10 @@ const OPS = {
       let objs = [];
       if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
       else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }
+      else if (rd.of === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
+      else if (rd.of === 'other') { const o = ctx.evt && (ctx.evt.other || ctx.evt.obj); objs = o && o.zone === 'battlefield' ? [o] : []; }
       else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
-      if (!objs.length) return false;
+      if (!objs.length) { g.note('    nothing to destroy later: it has left the battlefield'); return false; }
       for (const o of objs) {
         const at = rd.of === 'event' && ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
         later(g, ctx, rd.when, () => {
@@ -4305,6 +4307,12 @@ const OPS = {
         }
         // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
+        // P15c: "its owner may play it": the permission is the owner's, on the card in the owner's exile
+        if (rd.owner) {
+          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; }
+          g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+          return true;
+        }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const grp = rd.oneOf ? {} : null;
@@ -6110,6 +6118,8 @@ function removal(g, e, ctx, act) {
     const lim = xr.mvMax === 'energy_paid' ? () => (ctx.energyPaid != null ? ctx.energyPaid : -1) : null;
     f = Object.assign({}, f, { pred: (gg, o) => (o.def.mv || 0) <= (lim ? lim() : (((o.home || gg).you || {}).graveyard || []).length) });
   }
+  // P13b: "… with mana value equal to the number of charge counters on this artifact" (Ratchet Bomb, read/destroy.js mvEq)
+  if (xr && xr.mvEq) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvEq }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) === k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
@@ -7309,6 +7319,27 @@ function putOf(g, e, ctx, rd, f) {
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     return picks.length > 0;
   }
+  if (rd.pool === 'exiled_with') {
+    // P15c: a card exiled with the source, from any player's exile, onto the battlefield under this player's control (another
+    // player's card through a stand-in, Game#borrow): the target (announced), a random one, one with mana value X, or one chosen
+    const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && o.def.isPermanent && (!rd.types || rd.types.some(t => t === 'permanent' || o.def.types.has(t))) && (!rd.mvX || o.def.mv === (ctx.x || 0))));
+    let one = null;
+    if (rd.targeted) {
+      const pick = chosen(g, e, ctx, () => { const c = all(); return c.length ? (g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o)).slice(0, 1) : []; });
+      if (ctx.announcing) return false;
+      one = (pick || []).find(o => o && o.zone === 'exile' && o.exiledWith === ctx.src);
+    } else {
+      const c = all();
+      one = !c.length ? null : rd.random ? c[Math.floor(g.rng() * c.length)] : ((g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o))[0] || c[0]);
+    }
+    if (!one) return false;
+    const h = one.home || g, it = h === g ? one : g.borrow(h, one, 'quiet');
+    if (!it) return false;
+    g.note(`    put ${one.def.name} onto the battlefield${h === g ? '' : ' from ' + h.name + "'s exile"}`);
+    g.move(it, 'battlefield', { tapped, withCounters: rd.withCounters || undefined });
+    ctx.last = it.zone === 'battlefield' ? [it] : [];
+    return it.zone === 'battlefield';
+  }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
     const fx = Object.assign({}, f, { all: null, text: null });
@@ -8070,11 +8101,12 @@ function dealDamage(g, e, ctx) {
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
-  const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef;
+  const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
+  holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);
-  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; }
+  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; holder.runCtx = ctxWas; }
 }
 /**
  * "Defending player" (508.5, 508.5a): one player, fixed as the ability goes on the stack (announce) or, at the latest, as it

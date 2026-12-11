@@ -770,8 +770,9 @@ function makeDriver(c, port, hs) {
     /** How to pay: the sources the person named, else the plan that keeps their hand castable. Floating mana goes first either way. */
     planFrom(g, ev, cost, spendOn, filter) {
       if (ev && ev.tap && [].concat(ev.tap).length) {
-        const ids = new Set([].concat(ev.tap).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield'])).filter(Boolean).map(o => o.id));
-        return L.payPlan(g, cost, spendOn, s => ids.has(s.id) && (!filter || filter(s)));
+        const ids = new Set([].concat(ev.tap).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield', 'hand'])).filter(Boolean).map(o => o.id));   // (P11b: a Spirit Guide in hand, named to pay)
+        const named = s => ids.has(s.id) && (!filter || filter(s)); named.allowHand = true;
+        return L.payPlan(g, cost, spendOn, named);
       }
       return L.payPlan(g, cost, spendOn, filter);
     },
@@ -794,7 +795,9 @@ function makeDriver(c, port, hs) {
             const want = ev.x != null ? Math.max(lo, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (${lo}–${max})${info.extra && info.extra.gyExile ? ', the number of cards exiled from your graveyard' : ''}`, min: lo, max, dflt: max });
             const xc = parseCost(c.mana).x || 0;
             info.cost = cloneCost(info.cost); info.cost.generic -= (max - want) * xc; info.x = want;
-            if (info.rc && rd.counter && rd.counter.x) info.rc = { kind: info.rc.kind, n: want };   // "Remove X ki counters": X is what is removed
+            // (P11b) "Tap X untapped artifacts you control": X of them, the person picks which below
+            if (info.extra && info.extra.tapX) { const all = info.extra.tapX.all; info.tapOther = want ? all.slice(0, want) : null; info.tapCands = want ? { n: want, cands: all } : null; }
+            if (info.rc && rd.counter && rd.counter.x) info.rc = rd.counter.from ? g.counterPay(obj, rd.counter, want) || info.rc : { kind: info.rc.kind, n: want };   // "Remove X ki counters": X is what is removed
           }
           // Equip: the person chooses the creature as they activate it (its target), and pays that creature's cost
           // (Dragonfire Blade: {1} less for each of its colours).
@@ -1032,8 +1035,11 @@ function makeDriver(c, port, hs) {
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
+        // P54g: "No more than N creatures can attack [you] each combat" (Table#attackCapWhy, the card's words)
+        const capPlan = new Map([...picks].map(([o, d]) => [o, d._.opp])), capW = D.T.attackCapWhy ? D.T.attackCapWhy(g, capPlan) : '';
+        if (capW) errs.push(capW);
         // A creature that must attack this combat and can (goad, "attacks each combat if able"; 508.1d) must be in the declaration.
-        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack this combat if able`);
+        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker')) && !(D.T.attackCapWhy && D.T.attackCapWhy(g, new Map([...capPlan, [o, null]])))) errs.push(`${o.def.name} must attack this combat if able`);
         // P44d: "can't attack alone", "unless at least two other creatures attack" … (Game#attackAllBad, 508.1c); Ekundu Cyclops
         { const bad = picks.size ? g.attackAllBad([...picks.keys()]) : null; if (bad) errs.push(bad.why); }
         if (picks.size) for (const o of able) if (!picks.has(o) && g.cardMust(o).some(x => x.ifOther) && !(D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack: a creature you control attacks`);

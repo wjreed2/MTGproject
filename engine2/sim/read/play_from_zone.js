@@ -44,6 +44,8 @@
 //   nc       noncreature spells only; `pwCap` mana value at most the source's power; `mvMax` a fixed cap
 //   oppChooses "an opponent chooses a nonland card exiled this way" (that card is taken away first)
 //   types    only cards of these card types may be cast (`oneOf`: only one of them)
+//   owner    the permission is the exiled card's owner's ("its owner may play it"); costMore {N} more (costMoreOpp: only
+//            when an opponent of the source's controller casts it)
 //   ifDid    the permission followed "If you do" (the exile before it found the card)
 //   lifeCost "pay life equal to its mana value rather than paying its mana cost"
 //   unread   the words when they are not understood
@@ -131,6 +133,25 @@ function classify(e, rd, w, at, def, a) {
   if ((who === 'owner' || who === 'controller' || who === 'target_player' || who === 'target_opponent') && /^(?:they|that player|its owner) puts? (?:it|that card) onto the battlefield\b/.test(w) && from === 'library') { rd.form = 'owner_put'; return; }
   if (/^that player may put an? .* card from their hand onto the battlefield$/.test(w.replace(/\.$/, ''))) { rd.form = 'each_put_hand'; return; }
   if (/\bmanifest the top card of (?:that player'?s|target player'?s|target opponent'?s|their) library\b/.test(w) && !/^(?:they|that player|its controller)\b/.test(w)) { rd.form = 'manifest'; rd.oppLib = true; return; }
+  // P15c: "For as long as that card remains exiled, its owner may play it" (Aerial Extortionist, Prowl, Elite Spellbinder),
+  // "For each of those cards, its owner may play it until the end of their next turn" (Suspend Aggression), "… without paying
+  // its mana cost" (Release to the Wind): a permission on the exiled card for its OWNER (rd.owner; the handler grants it in
+  // the owner's game). "A spell cast [by an opponent] this way costs {2} more to cast": costMore (costMoreOpp). The airbend
+  // reminder ("its owner may cast it for {2} rather than its mana cost") is the airbend code's.
+  { const ow = /^(?:(for as long as that card remains exiled|for each of those cards), )?its owner may (play|cast) (?:it|that card)( without paying its mana cost)?( for as long as it remains exiled| until the end of their next turn)?$/.exec(w);
+    if (/^(?:(?:for as long as that card remains exiled|while (?:it'?s|each one is) exiled), )?its owner may cast it for \{2\} rather than its mana cost$/.test(w) && /\bairbend/.test(at + ' ' + lc(e.keyword))) { rd.form = 'by'; rd.by = 'airbend'; return; }
+    if (ow && from === 'exile' && (who === 'owner' || !who || who === 'you')) {
+      rd.form = 'permit'; rd.owner = true; rd.verb = ow[2]; rd.free = !!ow[3];
+      rd.dur = ow[1] === 'for as long as that card remains exiled' || ow[4] === ' for as long as it remains exiled' ? 'exiled' : ow[4] ? 'next_turn' : durOf(w, at, null);
+      const cm = /\ba spell cast (by an opponent )?this way costs \{(\d+)\} more to cast\b/.exec(at);
+      if (cm) { rd.costMore = +cm[2]; rd.costMoreOpp = !!cm[1];
+        // the data's cost_increase for that sentence is this permission's rider: done here (runList passes over rdBy)
+        for (const x of listOf(a && a.effects, [])) if (x.op === 'cost_increase' && /\bthis way costs \{\d+\} more\b/.test(lc(x.text))) x.rdBy = 'play_from_zone'; }
+      if (e.condition && /^for as long as that card remains exiled$/.test(lc(e.condition.text))) rd.condRead = true;
+      if (!rd.dur) { rd.form = 'unread'; rd.unread = 'the owner may play it, no duration: ' + w; }
+      else if (/\bcosts? \{[^}]*\} (?:more|less)\b|\brather than\b/.test(at) && !cm) { rd.form = 'unread'; rd.unread = 'the owner may play it, another cost: ' + at.slice(0, 140); }
+      return;
+    } }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -190,6 +211,30 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'exile' && to === 'battlefield' && /^return (those cards|them|it|that card|the exiled cards?)\b/.test(w)) { rd.form = 'return'; rd.ifExiled = true; return; }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
+  // P15c: a card exiled with the source put onto the battlefield under your control: "Put target creature card exiled with
+  // The Darkness Crystal onto the battlefield tapped under your control" (targeted), "Put a creature card with mana value X
+  // exiled with Ashiok …" (mvX), "Put a creature card exiled with Sisters of Stone Death …" (one, chosen), "choose a card at
+  // random exiled with this enchantment and put it onto the battlefield tapped" (Omenpath Journey: random). From any
+  // player's exile (pool 'exiled_with'); `types` the card types it must have.
+  if (from === 'exile' && to === 'battlefield') {
+    const short = nm ? nm.split(',')[0] : null;
+    let w2 = w; if (nm) w2 = w2.split(nm).join('~'); if (short) w2 = w2.split(short).join('~');
+    const EW = '(?:this (?:artifact|creature|enchantment|permanent|saga)|~)';
+    let pm2 = new RegExp('^put (target|an?) ([a-z]+ )?card( with mana value x)? exiled with ' + EW + ' onto the battlefield( tapped)? under your control$').exec(w2), rnd = null;
+    if (!pm2) rnd = new RegExp('^choose an? ([a-z]+ )?card at random exiled with ' + EW + ' and put it onto the battlefield( tapped)?(?: under your control)?$').exec(w2);
+    const ty = pm2 ? pm2[2] : rnd ? rnd[1] : null;
+    if ((pm2 || rnd) && (!ty || ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent'].includes(ty.trim()))) {
+      rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ty ? [ty.trim()] : null;
+      rd.targeted = !!(pm2 && pm2[1] === 'target'); rd.random = !!rnd; rd.mvX = !!(pm2 && pm2[3]); rd.tapped = !!(pm2 ? pm2[4] : rnd[2]);
+      // "… under your control with two additional +1/+1 counters on it" (The Darkness Crystal): it enters with them; the data's
+      // put_counter for those words is this put's (rdBy)
+      const wc = /\bonto the battlefield [^.]*?\bwith (an?|one|two|three|four|five|\d+) (?:additional )?(\+1\/\+1|[a-z]+) counters? on it\b/.exec(at);
+      if (wc) { rd.withCounters = { [wc[2]]: num(wc[1]) }; for (const x of listOf(a && a.effects, [])) if (x.op === 'put_counter' && /^with (?:an?|one|two|three|four|five|\d+) (?:additional )?\S+ counters? on it$/.test(lc(x.text))) x.rdBy = 'play_from_zone'; }
+      // "with mana value X" on a −X loyalty ability: the loyalty X cost is not activated yet (Game#loyaltyOptions skips it)
+      if (rd.mvX) { rd.form = 'unread'; rd.unread = 'put exiled with, mana value X: ' + w; }
+      return;
+    }
+  }
   // ── another player's hand / graveyard ──
   if (from === 'hand' && rd.free && /from among those cards/.test(w)) { rd.form = 'cast_now'; rd.pool = 'opp_hand'; rd.max = 1; return; }
   if (from === 'graveyard' && OPP_ZONE.test(w + ' ' + at) && /\bcast\b/.test(w)) {
