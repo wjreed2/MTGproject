@@ -1008,6 +1008,141 @@ function manifestDreadEffects(def) {
 module.exports.manifestDreadEffects = manifestDreadEffects;
 
 // ---------------------------------------------------------------------------------------------------------------------
+// P52: evasion, protection, regenerate, infect / wither, partner, prowess. Every wording decision of these keywords is
+// made here; table.js (canBlock, protTexts), game.js (damage, prowess) and run.js (two commanders) read the fields only.
+//   fear, intimidate, shadow, horsemanship, infect, wither, prowess, and each named landwalk: plain (evergreen: a keyword
+//       only named in a sentence is notPrinted, and Game#chars drops it)
+//   landwalk (the data's umbrella over every landwalk, 702.14): { walks: [WALK…] } from the printed landwalk items
+//       WALK = { sub: 'swamp' } | { sup: 'snow' | 'legendary' } | { nonbasic: true }
+//   protection: { from: ['black', 'red'] } the qualities of each printed "Protection from X [and from Y]" (702.16a);
+//       a quality protKnown does not know (table.js protHits) is unread
+//   regenerate (the data's tag on any card that names regeneration): every ability that names it must hold an effect a
+//       reader reads as a regeneration shield, "can't be regenerated", or "if ~ would be destroyed, regenerate it"
+//   partner: { variant: null | 'friends forever' | 'character select' | … } ("Partner", "Partner—Friends forever", 702.124);
+//       a "Partner with X" card is the 'partner with' keyword's (P40): { with: true }
+const WALKS = { swampwalk: { sub: 'swamp' }, islandwalk: { sub: 'island' }, forestwalk: { sub: 'forest' }, mountainwalk: { sub: 'mountain' },
+  plainswalk: { sub: 'plains' }, desertwalk: { sub: 'desert' }, 'nonbasic landwalk': { nonbasic: true }, 'snow landwalk': { sup: 'snow' },
+  'legendary landwalk': { sup: 'legendary' } };
+const WALK_PARAM = { swamp: 'swampwalk', island: 'islandwalk', forest: 'forestwalk', mountain: 'mountainwalk', plains: 'plainswalk', desert: 'desertwalk', snow: 'snow landwalk', legendary: 'legendary landwalk', nonbasic: 'nonbasic landwalk' };
+const P52_PLAIN = ['fear', 'intimidate', 'shadow', 'horsemanship', 'infect', 'wither', 'prowess', 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk'];
+for (const k of P52_PLAIN) { DONE.push(k); SPECIAL[k] = evergreen(k); }
+DONE.push('landwalk', 'protection', 'regenerate', 'partner');
+SPECIAL.landwalk = (def, lines) => {
+  const walks = [];
+  for (const l of lines) for (const it of keywordItems(l) || []) if (/walk$/.test(it)) { if (!WALKS[it]) return { unread: l }; walks.push(Object.assign({ name: it }, WALKS[it])); }
+  if (walks.length) return { param: null, restriction: null, cost: null, walks, n: walks.length };
+  const p = String(def.keywords.get('landwalk') || '').trim().toLowerCase(), w = WALKS[p] ? p : WALK_PARAM[p];
+  if ((def.kwStub || !lines.length) && w) return { param: null, restriction: null, cost: null, walks: [Object.assign({ name: w }, WALKS[w])], n: 1 };
+  const named = lines.filter(l => /walk\b/i.test(l));
+  if (named.length && named.every(l => SENTENCE.test(l))) return { param: null, restriction: null, cost: null, walks: [], n: 0, notPrinted: true };
+  return { unread: named[0] || '(no printed line)' };
+};
+/** The landwalks keyword `k` of a permanent with def `def` gives (702.14): [WALK…]; the umbrella 'landwalk' reads the card's own items. */
+function walksOf(def, k) {
+  if (WALKS[k]) return [WALKS[k]];
+  if (k !== 'landwalk') return [];
+  const r = def && def.keywords && def.keywords.has && def.keywords.has('landwalk') ? kw(def, 'landwalk') : null;
+  return r ? r.walks : [];
+}
+/** Is land `o` (controlled by g) one that WALK `w` names? */
+function walkLand(g, o, w) {
+  if (!o.def.isLand && !(g.isLandObj && g.isLandObj(o))) return false;
+  const sup = o.def.supertypes || new Set();
+  if (w.sub) return require('../filter').hasSub(g, o, w.sub);
+  if (w.sup) return sup.has(w.sup);
+  if (w.nonbasic) return !sup.has('basic');
+  return false;
+}
+/** Is an attacker with keyword set `kws` (def `def`) unblockable because the defending player `dg` controls a land it walks (702.14c)? */
+function walkBlocked(dg, def, kws) {
+  for (const k of kws) for (const w of walksOf(def, k)) if (dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
+  return null;
+}
+// Protection (702.16): the qualities table.js protHits judges. A quality it does not know is unread.
+const PROT_Q = [/^(?:white|blue|black|red|green)$/, /^(?:everything|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|battles|multicolored|monocolored|colorless|each color|all colors|snow|arcane)$/,
+  /^mana value \d+ or (?:less|greater)$/, /^(?:odd|even) mana values$/, /^non-[a-z]+ creatures$/, /^(?:legendary|[a-z]+) creatures$/, /^[a-z-]+$/];
+const PROT_NOT = new Set(['spells', 'permanents', 'players', 'abilities', 'tokens', 'sources']);
+function protKnown(q) { return !PROT_NOT.has(q) && PROT_Q.some(re => re.test(q)); }
+/** "protection from black and from red" → ['black', 'red'], or null when a quality is not known. */
+function protQualities(words) {
+  const qs = String(words).toLowerCase().replace(/\.$/, '').split(/,?\s*(?:and\s+)?from\s+/).map(s => s.trim()).filter(Boolean);
+  return qs.length && qs.every(protKnown) ? qs : null;
+}
+SPECIAL.protection = (def, lines) => {
+  const from = []; let n = 0;
+  for (const l0 of lines) {
+    const l = l0.replace(/^[A-Z][^—.{}]{0,40} — (?=protection from\b)/i, '');   // a flavor word before it ("Void Shields — Protection from …", 207.2d)
+    const items = keywordItems(l);
+    if (!items) continue;
+    for (const it of items) {
+      if (!/^protection from /.test(it)) continue;
+      const qs = protQualities(it.slice('protection from '.length));
+      if (!qs) return { unread: l0 };
+      from.push(...qs); n++;
+    }
+  }
+  if (n) return { param: null, restriction: null, cost: null, from, n };
+  if (def.kwStub || !lines.length) {
+    const qs = protQualities(String(def.keywords.get('protection') || '').replace(/^from\s+/i, ''));
+    if (qs) return { param: null, restriction: null, cost: null, from: qs, n: 1 };
+  }
+  const named = lines.filter(l => /\bprotection\b/i.test(l));
+  if (named.length && named.every(l => SENTENCE.test(l) && !/\{TK\}|^\s*[••]/i.test(l))) return { param: null, restriction: null, cost: null, from: [], n: 0, notPrinted: true };
+  return { unread: named[0] || '(no printed line)' };
+};
+/** The qualities of `def`'s own printed protection (702.16a): [] when none; null when unread or not read (no keyword data). */
+function protFrom(def) {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('protection')) return null;
+  if (!def.rdKw || !('protection' in def.rdKw)) parse(def);
+  const r = def.rdKw && def.rdKw.protection;
+  return r && !r.unread ? (r.from || []) : [];
+}
+// Regenerate: an ability naming regeneration is read when an effect in it is one a reader reads as that.
+const REGEN_WORD = /\bregenerat/i;
+function regenEffects(effs, out) { for (const e of effs || []) { if (!e || typeof e !== 'object') continue; out.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) regenEffects([].concat(e[k]), out); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) regenEffects([].concat(o), out); } return out; }
+function regenRead(e, a, def) {
+  if (e.op === 'regenerate' && !e.rd) require('./regenerate').read(e, a, def);
+  const rd = e.rd;
+  if (e.op === 'regenerate') return rd && !rd.unread ? 'yes' : 'no';
+  if (e.op === 'grant_keyword' && rd && rd.form === 'regenerate') return 'yes';
+  if (e.op === 'destroy' && rd && rd.noRegen) return rd.unread ? 'no' : 'yes';
+  if (e.op === 'restriction' && REGEN_WORD.test(String(e.text || ''))) return rd && !rd.unread ? 'yes' : 'no';
+  return null;
+}
+SPECIAL.regenerate = (def) => {
+  let n = 0;
+  const recs = [];
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) recs.push(rec);
+  for (const rec of recs) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+    if (!REGEN_WORD.test(t)) continue;
+    if (a.rdRep && a.rdRep.form === 'regen_auto') { n++; continue; }
+    const vs = regenEffects(a.effects, []).map(e => regenRead(e, a, def)).filter(Boolean);
+    if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    n++;
+  }
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
+  return { unread: linesOf(def).find(l => REGEN_WORD.test(l)) || '(no ability names regeneration)' };
+};
+SPECIAL.partner = (def, lines) => {
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    if (it === 'partner') return { param: null, restriction: null, cost: null, variant: null, n: 1 };
+    const m = /^partner\s*[—–-]\s*(.+)$/.exec(it); if (m) return { param: null, restriction: null, cost: null, variant: m[1].trim(), n: 1 };
+    if (/^partner with\s+\S/.test(it)) return { param: null, restriction: null, cost: null, with: true, n: 1 };
+  }
+  for (const l of lines) { const m = /^partner\s*[—–-]\s*(.+?)\.?$/i.exec(l); if (m) return { param: null, restriction: null, cost: null, variant: m[1].trim().toLowerCase(), n: 1 }; }
+  if (lines.some(l => /^partner with\s+\S/i.test(l))) return { param: null, restriction: null, cost: null, with: true, n: 1 };
+  if (def.kwStub || !lines.length) { const p = String(def.keywords.get('partner') || '').trim().toLowerCase(); return { param: null, restriction: null, cost: null, variant: p || null, n: 1 }; }
+  return { unread: lines.find(l => /\bpartner\b/i.test(l)) || '(no printed line)' };
+};
+/** Two commanders by partner (702.124c / 702.124h-i): both "Partner", or both the same "Partner—[text]". */
+function partnersPlain(a, b) {
+  const ra = kw(a, 'partner'), rb = kw(b, 'partner');
+  return !!(ra && rb && !ra.with && !rb.with && (ra.variant || null) === (rb.variant || null) && a !== b);
+}
+Object.assign(module.exports, { walksOf, walkLand, walkBlocked, WALKS, protKnown, protQualities, protFrom, partnersPlain });
 // P51: devoid (702.114), changeling (702.73), crew N (702.122), echo (702.30), cumulative upkeep (702.24). Every wording
 // decision of these keywords is made here; cards.js / game.js read the fields only.
 //   devoid, changeling: plain ({ n })                 crew: { param: N, once: true|undefined } ("Activate only once each turn.")

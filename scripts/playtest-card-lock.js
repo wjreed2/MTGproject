@@ -45,6 +45,7 @@ const { execFile } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const HOUSE_DIR = path.join(ROOT, 'engine2', 'fixtures', 'decks');
+const LOCK_SKIP = ['omnath-landfall', 'edhrec-satya-energy'];
 const BASELINE = path.join(ROOT, 'engine2', 'fixtures', 'card-lock.json');
 const PARTS = path.join(ROOT, 'engine2', 'sim', 'parts-verified.json');
 const RB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'branch'));
@@ -334,6 +335,9 @@ async function main() {
   if (has('catalog')) return catalog();
   const t0 = Date.now();
   let house = fs.readdirSync(HOUSE_DIR).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, '')).sort();
+  // Left out of the lock (Will, 10 Dec): about 270 CPU-s each, which set its wall time (15 min of a ~18 min lock).
+  // --decks naming one still runs it.
+  if (!opt('decks')) house = house.filter(s => !LOCK_SKIP.includes(s));
   if (has('ready')) house = house.filter(s => READY.includes(s));
   if (opt('decks')) { const want = new Set(String(opt('decks')).split(',').map(s => s.trim())); house = house.filter(s => want.has(s)); }
   const specs = has('owner-only') ? [] : house.slice();
