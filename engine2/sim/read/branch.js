@@ -32,6 +32,7 @@
 //   turn         this turn's history: what = attacked | died | left_yours (revolt) | gained | opp_lost | player_lost | lost_none | no_spell |
 //                token | land_entered | sacrificed (word); n (at least); neg ("unless you attacked this turn")
 //   your_turn    it's your turn (neg: "unless it's your turn")
+//   attacked_you a creature is attacking you (an opponent's attacker whose plan names you)
 //   monarch      who = you | not_you | opp
 //   blessing     you have the city's blessing (neg: "unless")
 //   party        you have a full party
@@ -97,6 +98,9 @@ const READ = [
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
+  // "If a creature / Hero enters this way, it enters with N additional +1/+1 counters on it" (Recommission, Heroic Return): the
+  // return before it put them on as it entered, on the ones of that kind (effects.js withCountersOf; filter.js 'way' 'entered')
+  [/^if an? ([a-z ,-]+?) enters this way$/, m => wayOf(m[1], 'entered')],
   // ---- facts of how the spell was cast
   [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
@@ -216,6 +220,7 @@ const READ = [
   // ---- whose turn, designations
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
+  [/^if (?:a creature|one or more creatures) (?:is|are) attacking you$/, () => ({ k: 'attacked_you' })],   // Heroic Return's cost: an attacker sent at you (planeswalkers aside)
   [/you'?re not the monarch|you aren'?t the monarch/, () => ({ k: 'monarch', who: 'not_you' })],
   [/an opponent is the monarch/, () => ({ k: 'monarch', who: 'opp' })],
   [/you'?re the monarch|you are the monarch/, () => ({ k: 'monarch', who: 'you' })],
