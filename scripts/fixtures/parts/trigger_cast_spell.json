@@ -1989,14 +1989,14 @@
 "n": 0
 },
 {
-"v": "prowess-like (a keyword trigger is not doubled by the data)",
+"v": "prowess (702.108a, P52: one keyword trigger on the stack, not doubled by the data's own copy)",
 "card": "Monastery Swiftspear",
 "casts": [
 {
 "name": "Opt"
 }
 ],
-"n": 0,
+"n": 1,
 "s0": [
 "Monastery Swiftspear"
 ]

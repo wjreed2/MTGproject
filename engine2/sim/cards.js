@@ -672,6 +672,13 @@ function finishDef(def) {
   // Sneak {cost}: cast for it by returning an unblocked attacker you control to hand during the declare blockers step;
   // it enters tapped and attacking — the ninjutsu swap (Game#ninjutsu), cast.
   if (def.keywords.has('sneak') && def.keywords.get('sneak')) def.ninjutsu = { cost: parseCost(def.keywords.get('sneak')), sneak: true };
+  // P55: ninjutsu / commander ninjutsu {cost} (702.49) from read/keyword.js rdKw, whether or not the card data spelled the
+  // ability out (Fallen Shinobi's data has none); the data's own copy of the ability is dropped below (rd.elsewhere 'ninjutsu').
+  // An unread ninjutsu line: no ninjutsu, and Game#audit records the gap.
+  for (const k of ['commander ninjutsu', 'ninjutsu']) if (!def.ninjutsu && def.keywords.has(k)) {
+    const r = require('./read/keyword').kw1(def, k);
+    if (r && r.cost) def.ninjutsu = { cost: parseCost(r.cost), commander: k === 'commander ninjutsu' };
+  }
   // Ninja Teen: "Creature cards in your graveyard have sneak {3}{B}. You may cast creature spells from your graveyard using their sneak abilities."
   { const gs = /creature cards in your graveyard have sneak ((?:\{[^}]+\})+)/i.exec(def.text || ''); def.gySneak = gs ? { cost: parseCost(gs[1]) } : null; }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
@@ -692,10 +699,9 @@ function finishDef(def) {
     if (level > 1) rec.minLevel = level;
     const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
     if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }
-    if (a.kind === 'activated' && (/^(commander )?ninjutsu\b/i.test(a.text || '') || /unblocked attacker/i.test(other))) {
-      def.ninjutsu = { cost: parseCost(c.mana), commander: /commander/i.test(a.text || '') || def.keywords.has('commander ninjutsu') };
-      return;
-    }
+    // P55: the ninjutsu ability (read/activated.js rd.elsewhere 'ninjutsu'); its cost from read/keyword.js rdKw (an unread
+    // ninjutsu line: no ninjutsu, Game#audit records the gap)
+    if (a.kind === 'activated' && require('./read/activated').read(a, def).elsewhere === 'ninjutsu') return;   // the keyword's (def.ninjutsu above)
     // Where it works from (P11, read/activated.js rd.zone): "Discard this card" / cycling / channel from the hand; "Exile this card
     // from your graveyard", "{2}{B}: Return this card from your graveyard to your hand" (and Postmortem Professor's "Exile an instant or
     // sorcery card from your graveyard" with it) from the graveyard; Derevi's "Put Derevi onto the battlefield from the command zone".
@@ -854,6 +860,14 @@ function keywordTriggers(def) {
       for (const a of atts) { if (g.walkerPlan && g.walkerPlan.has(a)) continue; const p = g.table ? g.attackPlan && g.attackPlan.get(a) : g.livingOpps()[0]; if (p && !p.dead) seen.add(p); }
       const n = seen.size; if (!n) return;
       g.addMod(s, { p: n, t: n, until: 'eot' }); g.note(`    melee: ${s.def.name} gets +${n}/+${n}`);
+    });
+  }
+  // Prowess (702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn." A trigger on the
+  // stack, once per noncreature spell cast (not a copy, 707.10); each instance triggers (702.108b; a granted one: Game#kwTrigRecs).
+  if (kw.has('prowess')) {
+    add('cast_spell', null, 'Prowess', (g, ctx) => !!(ctx && ctx.evt && ctx.evt.obj && !ctx.evt.obj.def.isCreature && !ctx.evt.copy), (g, ctx) => {
+      const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+      g.addMod(s, { p: 1, t: 1, until: 'eot' }); g.note(`    prowess: ${s.def.name} gets +1/+1`);
     });
   }
   // Frenzy N (702.68a): "Whenever this creature attacks and isn't blocked, it gets +N/+0 until end of turn." Each instance

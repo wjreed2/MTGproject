@@ -116,7 +116,7 @@ function noMaxHandDef(d) {
  */
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
-const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy']);
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess']);
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
@@ -1682,7 +1682,8 @@ class Game {
   /** Total toxic value (702.164b): the printed instance plus each one granted ("gains toxic 1": Skrelv). */
   toxicTotal(o) {
     let n = 0;
-    if (o.def.keywords.has('toxic') && !o.neutered) n += parseInt(o.def.keywords.get('toxic'), 10) || parseInt((/\btoxic (\d+)/i.exec(o.def.text || '') || [])[1], 10) || 0;
+    // P55: the printed instances read once by read/keyword.js (rdKw.toxic: param N, n instances); an unread one is an audit gap
+    if (o.def.keywords.has('toxic') && !o.neutered) { const r = RKW.kw(o.def, 'toxic'); if (r) n += r.param * (r.n || 1); }
     for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
     return n;
   }
@@ -5187,7 +5188,7 @@ class Game {
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
-    if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
+    // (prowess: a keyword trigger on the stack, cards.js keywordTriggers, P52)
     if (this.table) {
       // The spell goes on the stack with its targets chosen; everyone gets priority before it resolves.
       const ctx = pre;

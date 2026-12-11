@@ -42,7 +42,31 @@ function parse(def) {
     Object.defineProperty(e, 'rd', { value: { who: rd.who, times: rd.times }, enumerable: false, writable: true, configurable: true });
     r.a.effects = [e];
   }
+  if (def.keywords && typeof def.keywords.has === 'function' && def.keywords.has('explore')) { def.rdKw = def.rdKw || {}; def.rdKw.explore = keywordOf(def); }
   return def;
 }
+// P55: keyword:explore. The card data names the keyword on every card whose text says "explores" (or makes a Map token,
+// whose reminder says it). It is read when every ability that has something explore is read above (no exploreUnread) and
+// every printed line that says "explores" outside a trigger head ("whenever a creature you control explores": that is
+// trigger:explores, its own part) belongs to such an ability. Map tokens' own explore is cards.js's Map ability (111.10l).
+const HEAD_ONLY = /^(?:[^—,]+ — )?(?:when|whenever)\b[^,]*\bexplores?\b[^,]*,(?![^]*\bexplores?\b)/;
+function scan(def) {
+  const un = [], seen = [];
+  for (const list of ['triggers', 'activated', 'statics']) for (const r of def[list] || []) {
+    const rd = r && r.a ? readBody(def, list, r) : null;
+    if (!rd) continue;
+    if (rd.unread) un.push(rd.unread); else seen.push(rd.body);
+  }
+  return { un, seen };
+}
+function keywordOf(def) {
+  const lines = String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n')
+    .map(l => lc(l.trim())).filter(l => /\bexplores?\b/.test(l) && !HEAD_ONLY.test(l));
+  const { un, seen } = def.exploreUnread ? { un: def.exploreUnread, seen: null } : scan(def);
+  if (un.length) return { unread: un[0] };
+  const n = seen ? seen.length : [].concat(...['triggers', 'activated', 'statics'].map(k => def[k] || [])).filter(r => r && r.a && [].concat(r.a.effects || []).some(e => e && e.op === 'explore' && e.rd && !e.rd.unread)).length;
+  if (lines.length && !n) return { unread: lines[0] };
+  return { param: null, restriction: null, cost: null, n };
+}
 function read(e) { if (!e || e.op !== 'explore') return null; if (e.rd) return e.rd; return e.who ? { who: e.who, times: e.times && e.times.kind === 'fixed' ? e.times.value : 'x' } : { unread: lc(e.text) || '(no words)' }; }
-module.exports = { parse, read };
+module.exports = { parse, read, keywordOf };
