@@ -205,6 +205,9 @@ function read(e, a, def, where, ptext, prev) {
   const obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // K8b: "… on each creature target player controls" (Requisition Raid, Collective Effort) put nothing anywhere (the handler has
+  // no each-of-a-target-player form): a gap, not a silent no-op
+  if (/\bon each (?:creature|permanent)s? target (?:player|opponent) controls\b/.test(t)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
 
   // ── replacements that change how many counters are put (616) ──
   if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
@@ -280,7 +283,7 @@ function read(e, a, def, where, ptext, prev) {
     if (/\bfor each kind of counter on target (?:permanent or player|permanent)\b/.test(w) && /\banother counter of that kind\b/.test(w)) {
       rd.form = 'another_kind'; rd.scope = 'each'; rd.players = /\bor player\b/.test(w); rd.orRemove = /\bor remove one from it\b/.test(w); return rd; }
     if (/(?:^| )choose a counter on a permanent you control\. put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it\b/.test(w)) { rd.form = 'another_kind'; rd.scope = 'courier'; return rd; }
-    if (/(?:^| )choose a kind of counter on a creature you control\. put a counter of that kind on each other creature you control\b/.test(w)) { rd.form = 'another_kind'; rd.scope = 'each_other'; return rd; }
+    if (/(?:^| )choose a kind of counter on a creature you control\. put a counter of that kind on each other creature you control\b/.test(w) && !(e.counter_kind && e.counter_kind !== 'chosen')) { rd.form = 'another_kind'; rd.scope = 'each_other'; return rd; }   // (K8b: not the ability's other effect, Contractual Safeguard's shield counter)
     if (/^put a counter of that kind on either of those tokens$/.test(t)) { rd.form = 'another_kind'; rd.scope = 'pets'; return rd; } }
   // ── Promise of Loyalty: each player puts a vow counter on a creature they control ──
   if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; return rd; }

@@ -1156,7 +1156,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'paid': {
       switch (rd.what) {
-        case 'freerunning': case 'harmonize': case 'impending': return !!(src && src.castMode === rd.what);
+        case 'freerunning': case 'harmonize': case 'impending': case 'spectacle': return !!(src && src.castMode === rd.what);
         case 'bargained': return !!(src && src.bargained);
         case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
         case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }

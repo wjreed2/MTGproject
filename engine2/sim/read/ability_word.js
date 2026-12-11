@@ -77,6 +77,14 @@ function lineUnread(def, word, line) {
     if (nameRe) t = t.replace(nameRe, 'this creature');
     if (!RB.isRead({ text: t })) return t;
   }
+  // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch
+  // must hold both steps, or the card does only part of it (scry after the plain draw, no second draw)
+  if (/\binstead\b[^.]*,? then\b/i.test(body)) {
+    const br = [];
+    const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'branch' && lc(e.text || '').includes(lc(body).slice(0, 30))) br.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+    for (const a of def.abilities || []) walk(a && a.effects);
+    if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
+  }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
   if (word === 'heroic') {
     const rec = (def.triggers || []).find(r => lc(r.a.text).replace(/^heroic — /, '') === lc(body) || lc(body).startsWith(lc(r.a.text).replace(/^heroic — /, '').slice(0, 40)));

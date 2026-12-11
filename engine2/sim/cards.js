@@ -38,6 +38,7 @@ const KEYWORDS_MOOT = new Set([
   'landwalk', 'enchant', 'kicker', 'multikicker', 'overload', 'foretell', 'prowl', 'exert', 'daybound', 'nightbound',
   'transform', 'changeling', 'devoid', 'manifest', 'cloak', 'disguise', 'max speed', 'start your engines!', 'gift', 'spree',
   'warp', 'emerge', 'reconfigure', 'exhaust', 'saddle', 'tiered', 'strive',
+  'ingest',   // K8b: cards.js ingestTriggers (the rule's own trigger)
   // block requirement: Game#audit records it (provoke)
   'provoke',
   // keyword actions: an op of the card's own effects
@@ -991,6 +992,11 @@ function keywordTriggers(def) {
   // Soulshift N (702.46a): "When this creature dies, you may return target Spirit card with mana value N or less from your
   // graveyard to your hand." One trigger per instance (702.46b); the return is read/reanimate.js's (a target, chosen as it goes
   // on the stack; none legal: not put on the stack, 603.3d).
+  // K8b: ingest (702.115a): "Whenever this creature deals combat damage to a player, that player exiles the top card of their
+  // library." The data files it as a deal_combat_damage trigger whose text is only the keyword ("Ingest"): its text becomes
+  // the rule's, so read/trigger_deal_combat_damage.js and read/exile.js read it ("that player" = the damaged player).
+  // One trigger per printed instance (rd.n), made from the rule's words when the data has none.
+  if (kw.has('ingest')) RK.ingestTriggers(def);
   if (kw.has('soulshift')) {
     dropKw(/^soulshift\b/i);
     const r = RK.kw(def, 'soulshift');

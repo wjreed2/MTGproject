@@ -4088,6 +4088,30 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
     check(`Ninjutsu (the person's) ${ninja}: offered after blockers; Raging Goblin back to hand, the ninja on the battlefield, ${pw} damage dealt`, !!asked && at(T, 0, 'Raging Goblin') === 'hand' && !!n && T.games[1].you.life === 40 - pw,
       { asked: !!asked, goblin: at(T, 0, 'Raging Goblin'), ninja: at(T, 0, ninja), life: T.games[1].you.life, refused: refusals(A) });
   }
+  // K8b keyword:escalate at the person's seat (702.120a; scripts/fixtures/parts/keyword_escalate.json is the kernel side): asked how
+  // many extra modes to pay for, each paying the escalate cost; then which modes (exactly 1 + that many).
+  for (const c of require('./fixtures/parts/keyword-k8-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+  {
+    const asks = [];
+    const { A } = scenario(deckOf(['Borrowed Grace', 'Hill Giant'], 'Plains'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Hill Giant'], hand: ['Borrowed Grace'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+          if (A.r) { if (!A.seen) { const g = A.T.games[0], hg = g.bf.find(o => o.def.name === 'Hill Giant'); A.seen = { pt: hg && [g.chars(hg).power, g.chars(hg).toughness], tapped: g.bf.filter(o => o.def.name === 'Plains' && o.tapped).length }; } return null; }
+          A.r = 1; return { type: 'cast', card: { name: 'Borrowed Grace' } }; },
+        ask(p) { asks.push(p); if (p.what === 'escalate') return { value: 1 }; return null; } }, { maxTurns: 1 });
+    const eq = asks.find(p => p.what === 'escalate'), sn = A.seen;   // (seen in main phase 1 after it resolved: the pump ends with the turn)
+    check('Escalate (the person\'s) Borrowed Grace: asked how many extra modes (up to 1); paid once: both modes, the Giant is 5/5 and all five Plains are tapped', !!eq && eq.max === 1 && !!sn && sn.pt && sn.pt[0] === 5 && sn.pt[1] === 5 && sn.tapped === 5, { eq: eq && [eq.min, eq.max, eq.text], sn });
+  }
+  {
+    const asks = [];
+    const { T } = scenario(deckOf(['Collective Defiance'], 'Mountain'), [deckOf(['Hill Giant'], 'Island')],
+      { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Collective Defiance'] }, 1: { battlefield: ['Hill Giant'] } },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Collective Defiance' } }; },
+        ask(p) { asks.push(p); if (p.what === 'escalate') return { value: 1 }; if (p.kind === 'modes') return { modes: [1, 2] };
+          if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Hill Giant') || p.options.find(x => x.key === 'player:1'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+    const mq = asks.find(p => p.kind === 'modes');
+    check('Escalate (the person\'s) Collective Defiance: escalate 1, asked for two modes; 4 to the Giant, 3 to the opponent', !!mq && mq.min === 2 && mq.max === 2 && at(T, 1, 'Hill Giant') === 'graveyard' && T.games[1].you.life === 37, { mq: mq && [mq.min, mq.max], hg: at(T, 1, 'Hill Giant'), life: T.games[1].you.life, asks: asks.map(p => p.kind + ':' + p.what) });
+  }
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   if (batches) reportBatches(await batches);
   console.log(`\n${passed} passed, ${failed} failed`);

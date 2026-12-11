@@ -6017,7 +6017,7 @@ function tapPicks(g, e, ctx, rd, verb) {
     case 'self': if (ctx.announcing) return null; return onBf(ctx.src) ? [ctx.src] : [];
     case 'attached': if (ctx.announcing) return null; return ctx.src && onBf(ctx.src.attachedTo) ? [ctx.src.attachedTo] : ctx.src && onBf(ctx.src.pacifies) ? [ctx.src.pacifies] : [];   // (an opponent's creature an Aura shut down: Game's Pacifism path, Ringing Strike Mastery)
     case 'event': { if (ctx.announcing) return null; const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
-    case 'aimed': if (ctx.announcing) return null; return (ctx.aimed || []).filter(o => onBf(o) && legalTarget(g, o, ctx));
+    case 'aimed': if (ctx.announcing) return null; return ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).filter(o => onBf(o) && legalTarget(g, o, ctx));   // (K8b: a spell's earlier target, Code of Constraint: ctx.picked when nothing set ctx.aimed)
     case 'made': if (ctx.announcing) return null; return (ctx.last || []).filter(onBf);
     case 'those': {
       if (ctx.announcing) return null;

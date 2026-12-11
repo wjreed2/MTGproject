@@ -16,8 +16,9 @@ if (!table.cards) table.cards = 'fixtures/parts/keyword-k8-cards.json';
 const sim = require('../engine2/sim');
 const fx = require('./fixtures/parts/keyword-k8-cards.json').cards.concat(require('./fixtures/parts/p26-cards.json').cards);
 const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); return sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique.find(d => d.name === name); };
+const CAST_OK = { v: null };   // (K8b: the last castfrom step's castable)
 const extra = new Proxy({}, { get: (_, k) => {
-  const [kind, a, b, c, d, e] = String(k).split(':');
+  const [kind, a, b, c, d, e, ...rest] = String(k).split(':');
   if (kind === 'kw') return () => { let df = defOf(a); if (df.backDef && !(df.keywords && df.keywords.has(b))) df = df.backDef; const RKW = require('../engine2/sim/read/keyword'); RKW.parse(df); const r = df.rdKw && df.rdKw[b]; const un = !r || !!r.unread; return { ok: c === 'unread' ? un : !un, det: JSON.stringify(r) }; };
   if (kind === 'part') return () => { const L = require('./playtest-card-lock'); const p = L.partsOf(defOf(a)); return { ok: c === 'not' ? !p.has('words:keyword:' + b) : p.has('words:keyword:' + b), det: [...p].join(', ') }; };
   if (kind === 'zone') return x => { const f = x.find(a + ':' + b); return { ok: !!f && f.z === c, det: f ? f.z : 'nowhere' }; };
@@ -52,7 +53,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   // "bfcount:<seat>:<n>" permanents on the seat's battlefield; "ctl:<seat>:<Card>" the card is on the battlefield under that seat (K8)
   // run "stay:<seat>:<Card>" that creature does not attack in the next "combat" (K8: left home to be enlisted)
   if (kind === 'sick') return x => { const o = x.bfRef(a + ':' + b).o; if (o) { o.sick = true; o.k8Stay = true; } };
-  if (kind === 'exiled') return x => { const n = x.G(a).you.exile.length; return { ok: n === +b, det: n }; };
+  if (kind === 'exiled') return x => { const own = x.G(a).you.exile.filter(o => !o.stolen), n = own.length; return { ok: n === +b, det: n + ' ' + own.map(o => o.def.name).join(', ') }; };   // (K8b: the seat's own cards; a stand-in for another player's card exiled by this seat (Game#borrow) is not one)
   if (kind === 'stay') return x => { const o = x.bfRef(a + ':' + b).o; if (o) o.k8Stay = true; };
   if (kind === 'bfcount') return x => { const n = x.G(a).bf.length; return { ok: n === +b, det: n }; };
   if (kind === 'ctl') return x => { const ok = x.G(a).bf.some(o => o.def.name === b); return { ok, det: ok ? 'there' : 'not there' }; };
@@ -74,7 +75,7 @@ const extra = new Proxy({}, { get: (_, k) => {
     return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
   if (kind === 'handact') return (x, st) => { const g = x.G(a), o = x.find(a + ':' + b).o, rec = o.def.handAbilities[0]; const was = x.t.active; x.t.active = g;
     x.aimPilot(g, st); if (st.pick && !g.isHuman) { const P = g.pilot, pk = st.pick; P.chooseSearch = (gg, cands, n) => cands.filter(c => c.def.name === pk).concat(cands).slice(0, n || 1); P.chooseCards = (gg, c, n) => c.filter(z => z.def.name === pk).concat(c).filter((z, i, arr) => arr.indexOf(z) === i).slice(0, n || 1); }
-    for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.handActivatable(o, rec); if (!info) throw new Error('not activatable');
+    if (st.pool) g.you.pool.push(...st.pool); else for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.handActivatable(o, rec); if (!info) throw new Error('not activatable');   // (K8b: st.pool, an exact pool)
     g.activateFromHand(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was; };
   // run "may:<seat>:yes|no": the seat's AI answers every "you may" (pilot.chooseMay) that way
   if (kind === 'may') return x => { x.G(a).pilot.chooseMay = () => b === 'yes'; };
@@ -109,6 +110,30 @@ const extra = new Proxy({}, { get: (_, k) => {
   // run "setlife:<seat>:<n>" the seat's life total is n (and its statics are looked at again, as any life change does)
   if (kind === 'setlife') return x => { const g = x.G(a); g.you.life = +b; for (const h of x.t.games) h.dirty && h.dirty(); };
   if (kind === 'gain') return x => { x.G(a).gainLife(+b); x.settle(); };
+  // run "esc:<seat>:<n>:<i,j,..>" (K8b): the seat's pilot pays escalate n times and picks those modes (0-based)
+  if (kind === 'esc') return x => { const P = x.G(a).pilot, w0 = P.wantsOptional, picks = String(c).split(',').map(Number); P.wantsOptional = function (gg, obj, k, spec, max) { return k === 'escalate' ? Math.min(max, +b) : (w0 ? w0.apply(this, arguments) : 0); }; P.chooseModes = () => picks.slice(); };
+  // run "tp:<seat>:<seat2>": the seat's AI targets that opponent ("target opponent", Game#targetOpp)
+  if (kind === 'tp') return x => { const g = x.G(a), h = x.G(b); g.targetOpp = () => g.opps.find(p => p.game === h); };
+  // run "cas:<seat>:<Card>|none": the seat's AI sacrifices that creature for casualty (pilot.chooseCasualty), or none
+  if (kind === 'cas') return x => { const g = x.G(a); g.pilot.chooseCasualty = (gg, obj, cands) => (b === 'none' ? null : cands.find(o => o.def.name === b) || null); };
+  // run "tpp:<seat>:<seat2>": the seat's AI picks that player for "target player" (pilot.chooseTargetPlayer)
+  if (kind === 'tpp') return x => { const g = x.G(a), h = x.G(b); g.pilot.chooseTargetPlayer = () => (h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) }); };
+  // "lib:<seat>:<n>" cards in the seat's library
+  if (kind === 'libn') return x => { const n = x.G(a).you.library.length; return { ok: n === +b, det: n }; };
+  // "obx:<seat>:<n>": the seat's token planeswalker has loyalty n and is not legendary (casualty X, Ob Nixilis)
+  if (kind === 'obx') return x => { const g = x.G(a), o = g.bf.find(y => y.isToken && y.def.isPlaneswalker); const l = o && (o.counters || {}).loyalty; const leg = !!o && o.def.supertypes.has('legendary'); return { ok: !!o && l === +b && !leg, det: { l, leg, sup: o && [...(o.def.supertypes || [])] } }; };
+  // run "spree:<seat>:<i,j>": the seat's AI pays for those spree modes (0-based; pilot.chooseSpree), their "+ {cost}" from Game#spreeCosts
+  if (kind === 'spree') return x => { const g = x.G(a), picks = String(b).split(',').map(Number); g.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e), cost = { generic: 0, pips: [] }; for (const i of picks) { cost.generic += cs[i].generic; cost.pips.push(...cs[i].pips); } return { picks: picks.slice(), cost }; }; };
+  // "castmode1:<seat>:<Card>:<pool letters>:yes|no": Game#castable from hand with exactly that pool
+  if (kind === 'castmode1') return x => { const g = x.G(a), f = x.find(a + ':' + b); if (!f) return { ok: false, det: 'no card' }; if (f.z !== 'hand') x.put(a + ':' + b, 'hand'); g.you.pool.length = 0; g.you.pool.push(...String(c).split(',')); const was = x.t.active; x.t.active = g; const ok = !!g.castable(f.o, 'hand'); g.you.pool.length = 0; x.t.active = was; return { ok: d === 'yes' ? ok : !ok, det: ok }; };
+  // run "harm:<seat>:<Card>|none": the creature the seat's AI taps for harmonize (pilot.chooseHarmonize)
+  if (kind === 'harm') return x => { const g = x.G(a); g.pilot.chooseHarmonize = (gg, obj, cands) => (b === 'none' ? null : cands.find(o => o.def.name === b) || null); };
+  // run "castfrom:<seat>:<Card>:<zone>:<mode>:<pool letters>[:x]": the card put in that zone and cast from it in that mode with exactly that pool
+  if (kind === 'castfrom') return x => { const g = x.G(a), f = x.find(a + ':' + b); if (f.z !== c) x.put(a + ':' + b, c); const o = x.find(a + ':' + b).o; g.you.pool.length = 0; g.you.pool.push(...String(e).split(',')); const was = x.t.active; x.t.active = g; const info = g.castable(o, d); if (info) { if (rest[0] != null) info.x = +rest[0]; g.cast(o, info); } g.you.pool.length = 0; x.settle(); x.t.active = was; CAST_OK.v = !!info; };
+  if (kind === 'castok') return () => ({ ok: CAST_OK.v === (a === 'yes'), det: CAST_OK.v });
+  // run "aimat:<seat>:[<seat2>:]<Card>": the seat's AI aims its next spell at that permanent (the runner's aimPilot)
+  if (kind === 'aimat') return x => { const ref = /^(me|op|op2)$/.test(b) && c ? b + ':' + c : a + ':' + b; x.aimPilot(x.G(a), { aim: ref }); };
+  if (kind === 'active') return x => { x.t.active = x.G(a); };   // run "active:<seat>": that seat's turn (K8b: this turn's life loss is keyed by the active player)
   if (kind === 'lose') return x => { x.G(a).loseLife(+b); x.settle(); };
   if (kind === 'emit') return (x, st) => { const g = x.G(a), was = x.t.active; x.t.active = g; if (st && (st.aim || st.aims || st.decline)) x.aimPilot(g, st); if (c) g.phase = c; g.emit(b); g.flush(); x.settle(); x.t.active = was; };
   if (kind === 'aw') return () => { const AW = require('../engine2/sim/read/ability_word'); let df = defOf(a); const u = AW.unreadLines(df, b); return { ok: c === 'unread' ? !!u : !u, det: u }; };

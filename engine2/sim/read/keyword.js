@@ -41,6 +41,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
+DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
 /** The card's own printed lines, reminder text removed. */
@@ -569,6 +570,79 @@ SPECIAL.exalted = strictKw('exalted'); SPECIAL.shroud = strictKw('shroud'); SPEC
 // artifact): rd.param = N, rd.what = the quality ('creature' when none); "Devour X, where X is the number of creatures
 // devoured this way" (Thromok): rd.param = 'devoured'. Any other wording is unread. cards.js (extort), Game#_entered
 // (living weapon, devour) and Game#combatPhase (myriad, mentor) read only these fields.
+// K8b: spectacle (702.137a): "Spectacle <mana cost>" (rd.cost). Game#castable's mode 'spectacle' pays the data's alternative
+// cost of that name: a card whose data cost is not the printed one is unread.
+SPECIAL.spectacle = (def, lines) => {
+  const r = costOf(def, lines, 'spectacle', true); if (r.unread) return r;
+  const alt = (def.alternative || []).find(a => a.name === 'spectacle');
+  const dc = alt && String(alt.cost || '').replace(/\s+/g, '').toUpperCase();
+  return alt && dc === r.cost ? r : { unread: lines.find(l => /^spectacle\b/i.test(l)) || '(no spectacle cost in the data)' };
+};
+// K8b: escalate (702.120a): "Escalate {1}" / "Escalate—Discard a card." (one printed line); its cost is def.opt.escalate (cards.js
+// parseOptCost, the K2 optional-cost reading Game#castable pays once per extra mode). No cost read there: unread.
+SPECIAL.escalate = (def, lines) => {
+  const ls = lines.filter(l => /^escalate\b/i.test(l));
+  if (ls.length === 1 && def.opt && def.opt.escalate) return { param: null, restriction: null, cost: def.opt.escalate.text || null, n: 1 };
+  if (!ls.length && def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  return { unread: ls[0] || lines.find(l => /escalate/i.test(l)) || '(no printed line)' };
+};
+// K8b: casualty (702.153a): "Casualty N" (rd.param N), or Ob Nixilis's "Casualty X. The copy isn't legendary and has starting
+// loyalty X." (rd.param 'X'); it must agree with def.casualty (cards.js spliceCipherCasualty, which Game#castable / cast run).
+SPECIAL.casualty = (def, lines) => {
+  const ls = lines.filter(l => /^casualty\b/i.test(l)), c = def.casualty;
+  if (!ls.length && def.kwStub && c) return { param: c.n, restriction: null, cost: null, n: 1 };
+  if (ls.length !== 1 || !c) return { unread: ls[0] || lines.find(l => /casualty/i.test(l)) || '(no printed line)' };
+  const m = /^casualty (\d+)\.?$/i.exec(ls[0]);
+  if (m && c.n === +m[1]) return { param: +m[1], restriction: null, cost: null, n: 1 };
+  if (/^casualty x\. the copy isn't legendary and has starting loyalty x\.?$/i.test(ls[0]) && c.n === 'X' && c.obx) return { param: 'X', restriction: null, cost: null, n: 1 };
+  return { unread: ls[0] };
+};
+// K8b: spree (702.172a): a "Spree" line and a "+ {cost} — <mode>" line per mode. Read when the data holds one modal effect
+// read as spree (read/modal.js rd.cost 'spree') with exactly as many options as printed "+" lines, each "+" cost mana only
+// (Game#spreeCosts / castable pay them). Branches "if the {2} additional cost was paid" (Insatiable Avarice) are unread.
+SPECIAL.spree = (def, lines) => {
+  const ls = lines.filter(l => /^spree$/i.test(l.trim())), plus = lines.filter(l => /^\+\s*(?:\{[^}]+\})+\s*[\u2014-]/.test(l.trim()));
+  if (!ls.length && def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+  if (ls.length !== 1 || !plus.length) return { unread: ls[0] || lines.find(l => /spree/i.test(l)) || '(no printed line)' };
+  const ms = [];
+  for (const a of def.abilities || []) for (const e of (a && a.effects) || []) if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) ms.push(e);
+  if (ms.length !== 1) return { unread: 'spree: ' + (ms.length ? 'more than one modal effect' : 'no modal effect in the data') };
+  const RM = require('./modal'); const rm = ms[0].rd || RM.read(ms[0], null, def);
+  if (!rm || rm.unread || rm.cost !== 'spree' || ms[0].modes.options.length !== plus.length) return { unread: 'spree: ' + (plus[0] || '').slice(0, 60) };
+  return { param: null, restriction: null, cost: null, n: 1, modes: plus.length };
+};
+// K8b: harmonize (702.180a): "Harmonize <mana cost>" (X allowed); must agree with def.harmonize (cards.js altKeywordOptions,
+// which Game#castable's mode 'harmonize' pays).
+SPECIAL.harmonize = (def, lines) => {
+  const ls = lines.filter(l => /^harmonize\b/i.test(l));
+  if (!ls.length && def.kwStub && def.harmonize) return { param: null, restriction: null, cost: def.harmonize, n: 1 };
+  const m = ls.length === 1 && /^harmonize\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0].trim());
+  return m && def.harmonize && m[1].toUpperCase() === def.harmonize ? { param: null, restriction: null, cost: def.harmonize, n: 1 } : { unread: ls[0] || lines.find(l => /harmonize/i.test(l)) || '(no printed line)' };
+};
+// K8b: reinforce (702.77a): "Reinforce N—<mana>" (N a number or X). Read when the data holds the hand ability it is (its text
+// starts "Reinforce", that mana cost, a discard-this-card cost and a put_counter of N +1/+1 counters, or X): Game#handActivatable
+// / activateFromHand run that ability.
+SPECIAL.reinforce = (def, lines) => {
+  const ls = lines.filter(l => /^reinforce\b/i.test(l));
+  const m = ls.length === 1 && /^reinforce (\d+|x)\s*[\u2014\u2013-]\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0].trim());
+  if (!m) return { unread: ls[0] || lines.find(l => /reinforce/i.test(l)) || '(no printed line)' };
+  const n = /^x$/i.test(m[1]) ? 'X' : +m[1], mana = m[2].toUpperCase();
+  const i = (def.handAbilities || []).findIndex(r => { const a = r.a || r, c = a.cost || {}, e = (a.effects || [])[0];
+    return /^reinforce\b/i.test(String(a.text || '')) && String(c.mana || '').toUpperCase() === mana && (c.discard || /discard this card/i.test(String(c.other || ''))) && (a.effects || []).length === 1 && e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1'
+      && (n === 'X' ? e.n && e.n.kind === 'x' : e.n && e.n.kind === 'fixed' && e.n.value === n); });
+  return i >= 0 ? { param: n, restriction: null, cost: mana, n: 1, idx: i } : { unread: ls[0] };
+};
+// K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.
+SPECIAL.ingest = strictKw('ingest');
+const INGEST_TEXT = 'Whenever this creature deals combat damage to a player, that player exiles the top card of their library.';
+function ingestTriggers(def) {
+  const r = kw(def, 'ingest'); if (!r || r.notPrinted) return;
+  const own = (def.triggers || []).filter(t => !t.keyword && /^ingest\b/i.test(String(t.a.text || '').trim()));
+  def.triggers = (def.triggers || []).filter(t => !own.includes(t));
+  for (let i = 0; i < (r.n || 1); i++) def.triggers.push({ a: { kind: 'triggered', text: INGEST_TEXT,
+    trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'exile', zone_from: 'library', zone_to: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' }, text: 'that player exiles the top card of their library' }] } });
+}
 SPECIAL.extort = strictKw('extort'); SPECIAL.myriad = strictKw('myriad'); SPECIAL.mentor = strictKw('mentor'); SPECIAL['living weapon'] = strictKw('living weapon');
 SPECIAL.devour = (def, lines) => {
   let out = null;
@@ -828,7 +902,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------
