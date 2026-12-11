@@ -598,7 +598,7 @@ const WORDS = [
   /^if a ([a-z]+)/,   // 108
   /^if that spell would be put into (your|a) graveyard(, exile it instead)?$/,   // 109
   /^from anywhere other than their hand$/,   // 110
-  /^if there are (?:one or more )?cards exiled with (?:this \w+|~)$/,   // 111
+  /^if (?:there are (?:one or more )?cards|a card is) exiled with (?:this \w+|~)$/,   // 111
   /postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/,   // 112
   /^if it'?s (white|blue|black|red|green)$/,   // 113
   /^if it'?s attacking$/,   // 114

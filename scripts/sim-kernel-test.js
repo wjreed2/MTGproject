@@ -2205,7 +2205,9 @@ console.log('combo plans: a loop found in the deck\'s semantics, run once and sh
   const COMBO = require('../engine2/sim/combo');
   const { Table } = require('../engine2/sim/table');
   const elf = (name, mana, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], ['Elf', 'Druid']), colors: ['G'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra);
-  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [] },
+  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [
+    // as the real card's data has it (read/grant_ability.js inheritOf, P24b)
+    { kind: 'static', applies_to: { or_self: true }, effects: [{ op: 'grant_ability', target: { who: 'you', object: { or_self: true } }, duration: 'while_condition', granted: { kind: 'activated' }, text: 'all activated abilities of all Elf cards in your graveyard' }], text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.' }] },
     { commander: true, row: { oracle_text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.', color_identity_json: ['B', 'G', 'U'] } });
   const druid = elf('Test Druid', '{1}{G}', [0, 2], [
     { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' },
@@ -2307,7 +2309,9 @@ console.log('combo plans: the Intruder Alarm route (a token untaps everything; t
   const COMBO = require('../engine2/sim/combo');
   const { Table } = require('../engine2/sim/table');
   const elf = (name, mana, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], ['Elf', 'Druid']), colors: ['G'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra);
-  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [] },
+  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [
+    // as the real card's data has it (read/grant_ability.js inheritOf, P24b)
+    { kind: 'static', applies_to: { or_self: true }, effects: [{ op: 'grant_ability', target: { who: 'you', object: { or_self: true } }, duration: 'while_condition', granted: { kind: 'activated' }, text: 'all activated abilities of all Elf cards in your graveyard' }], text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.' }] },
     { commander: true, row: { oracle_text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.', color_identity_json: ['B', 'G', 'U'] } });
   const dork = elf('Test Dork', '{G}', [1, 1], [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }]);
   const perfect = elf('Test Perfect', '{2}{G}', [2, 2], [

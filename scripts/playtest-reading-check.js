@@ -182,6 +182,7 @@ function attackAsTapped(e, a) {
   const fs = [['target', e.target && e.target.object], ['count', e.n && e.n.of]];
   for (const [where, f] of fs) {
     if (!f || typeof f !== 'object' || f.tapped !== true || f.attacking != null || f.blocking != null) continue;
+    if (require('../engine2/sim/read/filter').combatWord(f, e, a)) continue;   // P31j: read as combat (f.rdCombat), not tapped
     const words = String(f.text || '') || String(e.text || a.text || '');
     const m = /\b(attacking|blocking)\b/i.exec(words);
     if (m && !/\btapped\b/i.test(words)) return `"${m[1]}" but the ${where} filter has tapped: true and no ${m[1]} field (${e.op}): ${words.slice(0, 80)}`;

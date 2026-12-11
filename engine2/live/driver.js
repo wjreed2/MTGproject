@@ -328,7 +328,7 @@ function makeDriver(c, port, hs) {
           // by name only: an untapped source of that name (the first one found may be tapped already)
           const byName = r && typeof r === 'object' && !r.key && !r.id && r.name ? g.sources().map(x => x.obj).find(x => x.zone === 'battlefield' && nameMatches(x, r.name)) : null;
           const o = byName || D.findOwn(g, r, ['battlefield']);
-          const why = o ? L.tapForMana(g, o, ev.color) : `You don't control ${(r && r.name) || 'that'}`;
+          const why = o ? L.tapForMana(g, o, ev.color, ev.ability) : `You don't control ${(r && r.name) || 'that'}`;
           if (why) D.refuse(why, ev);
         }
         T.run();

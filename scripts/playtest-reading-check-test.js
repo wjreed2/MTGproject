@@ -155,7 +155,8 @@ console.log('D3: who gets it (who_other)');
 console.log('D13: attacking stored as tapped (attack_as_tapped)');
 {
   const IG = 'Destroy target attacking creature.';
-  check('"target attacking creature" held as tapped: true is attack_as_tapped (Immolating Glare)', codes([ab(IG, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], tapped: true, text: 'attacking' }, n_targets: 1 }, text: IG }], 'sorcery')], IG).split(',').includes('attack_as_tapped'));
+  // P31j: read/filter.js now reads these as combat (f.rdCombat; filter.js asks attacking / blocking, not tapped): no flag
+  check('"target attacking creature" held as tapped: true is read as attacking, not flagged (Immolating Glare)', !codes([ab(IG, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], tapped: true, text: 'attacking' }, n_targets: 1 }, text: IG }], 'sorcery')], IG).split(',').includes('attack_as_tapped') && require('../engine2/sim/read/filter').combatWord({ types: ['creature'], tapped: true, text: 'attacking' }, { op: 'destroy' }) === 'attacking');
   check('…not with an attacking field', !codes([ab(IG, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], attacking: true }, n_targets: 1 }, text: IG }], 'sorcery')], IG).split(',').includes('attack_as_tapped'));
   const TT = 'Destroy target tapped creature.';
   check('…not "target tapped creature"', !codes([ab(TT, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], tapped: true }, n_targets: 1 }, text: TT }], 'sorcery')], TT).split(',').includes('attack_as_tapped'));

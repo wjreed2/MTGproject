@@ -1682,9 +1682,6 @@
      "the deck check never saw this work: At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.",
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
-    "Marvin, Murderous Mimic": [
-     "the engine can't yet do: Marvin has all activated abilities of creatures you control that don't have the same name as this creature."
-    ],
     "Mount Doom": [
      "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.",
      "the engine can't yet do: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
@@ -2356,9 +2353,6 @@
     ],
     "Coat of Arms": [
      "the engine can't yet do: Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it."
-    ],
-    "Conspicuous Snoop": [
-     "the engine can't yet do: As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."
     ],
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."

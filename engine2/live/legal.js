@@ -443,7 +443,7 @@ function landCandidates(g) {
 
 function abilityRecs(g, obj) {
   const recs = obj.def.activated.slice();
-  if (g.rules().grantActivated.length || obj.gainedActs) for (const r of g.grantedAbilities(obj)) recs.push(r);
+  if (g.grants('grantActivated').length || obj.gainedActs || obj.def.inherits) for (const r of g.grantedAbilities(obj)) recs.push(r);   // (another player's grant too; "has all activated abilities of …", P24b)
   return recs;
 }
 const abilityId = (obj, rec) => keyOf(obj) + '#' + (rec.idx != null ? rec.idx : rec.a && rec.a.text ? rec.a.text.slice(0, 20) : '?');
@@ -772,7 +772,9 @@ function payPlan(g, cost, spendOn, srcFilter) {
     if (strong) { base = planPayment(cost, g.you.pool, srcs.filter(s => strong.tap.includes(s.id))) || strong; srcs = srcs.filter(s => strong.tap.includes(s.id)); break; }
   }
   if (!base) base = planPayment(cost, g.you.pool, srcs);
+  if (!base) base = g.planAlts ? g.planAlts(cost, srcs, s2 => planPayment(cost, g.you.pool, s2)) : null;   // (P9c) another mana ability of a source
   if (!base) return null;
+  if (base.alt) return base;
   const others = g.you.hand.filter(o => o !== spendOn && !o.def.isLand && o.def.cost);
   if (!others.length || !base.tap.length) return base;
   const score = plan => {
@@ -792,16 +794,25 @@ function payPlan(g, cost, spendOn, srcFilter) {
 }
 
 /** Tap one mana source into the pool ahead of paying for something. Returns null, or the reason it can't. */
-function tapForMana(g, obj, colour) {
-  const s = g.sources().find(x => x.obj === obj) || null;
+function tapForMana(g, obj, colour, ability) {
+  let s = g.sources().find(x => x.obj === obj) || null;
   if (!s || obj.zone !== 'battlefield') return `${obj.def.name} is not a mana source you can tap now`;
+  // (P9c) A permanent with more than one mana ability (Game#sources `alts`): the person names one by its number (0 = the
+  // first offered), or by a colour only another of them makes (Vivid Creek's "remove a charge counter: any color").
+  if (s.alts && s.alts.length) {
+    const all = [s].concat(s.alts), makes = (x, c) => x.units.some(u => u.includes(c)) || !!(x.linked && x.linked.colours.includes(c));
+    if (ability != null && all[+ability]) s = all[+ability];
+    else if (colour && !makes(s, String(colour).toUpperCase())) s = all.find(x => !(x.input || 0) && !(x.inputPips || []).length && makes(x, String(colour).toUpperCase())) || s;
+  }
   if ((s.input || 0) || (s.inputPips || []).length) return `${obj.def.name} needs mana put into it: the engine uses it when you pay`;
   if (!s.units.length) return `${obj.def.name} makes mana only for certain spells: the engine uses it when you pay for one`;
   let units = s.units.slice();
   if (colour) { const c = String(colour).toUpperCase(); units = (s.linked && s.linked.colours.includes(c) ? s.linked.build(c) : units).map(u => (u.includes(c) ? c : u)); }
   if (s.life) g.loseLife(s.life);
-  if (s.oneShot) g.sacrifice(obj); else obj.tapped = true;
+  if (s.extra) s.extra();
+  if (s.oneShot) g.sacrifice(obj); else if (!s.noTap) obj.tapped = true;
   g.you.pool = g.you.pool.concat(units);
+  if (s.riders && g.manaRiders) g.manaRiders([s]);
   g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
   g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating)`);
   if (!s.oneShot) g.manaTapped(s);
