@@ -57,6 +57,13 @@
   {"v": "lose_static_opps", "card": "Archetype of Courage", "how": "lose", "src": "static", "kw": "first strike", "seats": 4, "victims": ["Baneslayer Angel", "Akroma, Angel of Wrath", "Baneslayer Angel", "Akroma, Angel of Wrath"], "on": [0, 1, 2, 3], "loses": [false, true, true, true], "regrant": true},
   {"v": "lose_eot_spell", "card": "Smite the Deathless", "how": "lose", "src": "spell", "kw": "indestructible", "victims": ["Darksteel Colossus"], "loses": [true]},
   {"v": "lose_eot_self", "card": "Leering Gargoyle", "how": "lose", "src": "act", "kw": "flying", "victims": ["Leering Gargoyle"], "mine": [true], "loses": [true]},
-  {"v": "lose_false", "card": "Grounded", "how": "lose", "src": "attach", "kw": "vigilance", "note": "false: only the named keyword is lost", "victims": ["Serra Angel"], "loses": [false]}
+  {"v": "lose_false", "card": "Grounded", "how": "lose", "src": "attach", "kw": "vigilance", "note": "false: only the named keyword is lost", "victims": ["Serra Angel"], "loses": [false]},
+  {"v": "land_players", "card": "Worms of the Earth", "how": "land", "src": "static", "bound": [0, 1, 2, 3], "note": "players can't"},
+  {"v": "land_players", "card": "Territorial Dispute", "how": "land", "src": "static", "bound": [0, 1, 2, 3], "note": "players can't"},
+  {"v": "land_you", "card": "Aggressive Mining", "how": "land", "src": "static", "bound": [0], "note": "you can't"},
+  {"v": "land_target", "card": "Turf Wound", "how": "land", "src": "spell"},
+  {"v": "land_target", "card": "Solfatara", "how": "land", "src": "spell"},
+  {"v": "land_target", "card": "Pardic Miner", "how": "land", "src": "act"},
+  {"v": "land_false", "card": "Forest", "how": "land", "src": "none", "bound": [], "note": "false: no ban, every seat plays a land"}
  ]
 }

@@ -858,7 +858,16 @@ class Game {
     for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
+  /** P54d: why this player can't play lands now ("Players can't play lands": lock no_land; "Target player can't play lands this
+   * turn": Table landBans), or null. */
+  landBanWhy() {
+    const T = this.table; if (!T) return null;
+    const lk = T.locked(this, 'no_land'); if (lk) return `${lk[0].o.def.name}: ${lk[0].l.you ? 'you' : 'players'} can't play lands`;
+    const b = (T.landBans || []).find(x => x.turn === T.turnId() && x.seat === this.seat); if (b) return `${b.src}: you can't play lands this turn`;
+    return null;
+  }
   landPlays() {
+    if (this.landBanWhy()) return 0;
     // "Each player may play an additional land on each of their turns" (Ghirapur Orrery, Rites of Flourishing): anyone's.
     const each = o => !o.neutered && (o.def._eachLand !== undefined ? o.def._eachLand : (o.def._eachLand = /\beach player may play an additional land on each of their turns\b/i.test(o.def.text || '')));
     const k = this.bf.concat(this.foreignBf()).filter(each).length;

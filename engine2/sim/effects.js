@@ -4781,7 +4781,7 @@ const OPS = {
       if (hit.length) g.note(`    ${hit.map(o => o.def.name).join(', ')} can't be regenerated this turn`);
       return hit.length > 0;
     }
-    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
@@ -5229,6 +5229,15 @@ function restrictOnce(g, e, ctx, rd) {
       (T[list] = (T[list] || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
       g.note(`    ${seats.map(x => x.name).join(', ')} can't ${rd.form === 'life_ban' ? 'gain' : 'lose'} life this turn`);
       return seats.length > 0;
+    }
+    // P54d: "Target player can't play lands this turn" (Turf Wound): Game#landBanWhy reads T.landBans
+    case 'land_ban': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table, p = playerPickOf(g, e, ctx);
+      if (!p) return false;
+      (T.landBans = (T.landBans || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seat: p.seat, src: cardName(ctx) });
+      g.note(`    ${p.name} can't play lands this turn`);
+      return true;
     }
     case 'mana_persists': {
       if (ctx.announcing) return false;

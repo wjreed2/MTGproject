@@ -60,6 +60,7 @@ function runRow(r) {
   }
   if (r.how === 'lure') return lureRow(r, tag);
   if (r.how === 'lose') return loseRow(r, tag);
+  if (r.how === 'land') return landRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -159,6 +160,33 @@ function loseRow(r, tag) {
   if (r.regrant) { const v = vs[r.loses.indexOf(true)]; seatOf(v).addMod(v, { kw: r.kw, until: 'eot' }); dirty(); check(`${tag}a later "gains ${r.kw}" does not bring it back (can't have or gain)`, !has(v, r.kw)); v.mods = (v.mods || []).filter(m => m.kw !== r.kw); dirty(); }
   if (r.src === 'attach' || r.src === 'static') { g.move(src, 'graveyard'); g.flush(); dirty(); check(`${tag}after ${r.card} leaves: ${r.kw} is back`, has(vs[0], r.kw)); }
   else { t.cleanup(); dirty(); check(`${tag}next turn: ${r.kw} is back`, vs.every(v => v.zone !== 'battlefield' || has(v, r.kw))); }
+}
+
+// P54d restriction:cant_play_lands: "Players can't play lands" / "You can't play lands" (lock no_land) and "Target player can't
+// play lands this turn" (Table landBans): Game#landPlays is 0 for a bound seat (the AI plays none; legal.js offers the person
+// none, and driver.js refuses with Game#landBanWhy, the card's name); "this turn" ends at cleanup. Four seats.
+function landRow(r, tag) {
+  const t = scene([r.card, 'Forest'], r.src === 'static' || r.src === 'none' ? 4 : 2), [g] = t.games;
+  if (r.src === 'spell' || r.src === 'act') { t.active = t.games[1]; t.games[1].phase = 'main1'; g.phase = 'main1'; }   // an instant on the opponent's turn: the ban matters this turn
+  for (const x of t.games) { const o = x.you.library.find(c => c.def.name === 'Forest'); x.move(o, 'hand'); x.flush(); }
+  if (r.src === 'static') put(g, r.card);
+  else if (r.src === 'spell' || r.src === 'act') {
+    lands(g, 5, 'Mountain'); lands(g, 2, 'Swamp');
+    if (r.src === 'spell') { const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); if (info) g.cast(o, info); }
+    else { const o = put(g, r.card), rec = o.def.activated[0], info = g.activatable(o, rec); check(`${tag}activatable`, !!info); if (info) g.activate(o, rec, info); }
+    t.settle && t.settle(); if (t.resolveStack) t.resolveStack();
+  }
+  t.epoch = (t.epoch || 0) + 1;
+  const bound = t.games.map((x, i) => x.landPlays() === 0 ? i : -1).filter(i => i >= 0);
+  if (r.bound) check(`${tag}binds seats ${r.bound.join(',') || 'none'} of four`, JSON.stringify(bound) === JSON.stringify(r.bound), bound);
+  else check(`${tag}binds exactly the target opponent (two seats)`, bound.length === 1 && bound[0] !== 0, bound);
+  for (const i of bound) {
+    const x = t.games[i]; if (r.src === 'static' || r.src === 'none') { t.active = x; x.phase = 'main1'; }
+    if (t.active === x) { t.stack.length = 0; check(`${tag}seat ${i}: person offered no land (legal.js)`, !L.legalActions(x).some(a => a.type === 'play_land'), L.legalActions(x).filter(a => a.type === 'play_land').map(a => a.label)); }
+    check(`${tag}seat ${i}: refused with the card's name`, (x.landBanWhy() || '').includes(r.card), x.landBanWhy());
+  }
+  if (r.src === 'none') { const x = t.games[0]; t.active = x; x.phase = 'main1'; check(`${tag}the person is offered the Forest`, L.legalActions(x).some(a => a.type === 'play_land')); }
+  if (r.src !== 'static' && r.src !== 'none') { t.cleanup(); t.round = (t.round || 0) + 1; t.epoch++; check(`${tag}next turn: every seat may play a land`, t.games.every(x => x.landPlays() >= 1)); }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

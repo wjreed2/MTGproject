@@ -17,7 +17,7 @@
 //   form    how it is done ON RESOLUTION (OPS.restriction): 'emblem_nomax' | 'life_lock' | 'no_block_colour' |
 //           'no_combat_dmg' | 'attack_next_combat' | 'opps_attack_turn' | 'attack_bar' | 'tidebinder' | 'gambit_remove' |
 //           'gambit' | 'vow' | 'goad' | 'cast_ban_next' | 'extra_land' | 'kw' | 'untap' | 'uncounterable' | 'cast_ban' |
-//           'mana_persists' | 'spend_only' | 'lose_kw' | 'no_regen' | 'life_ban' | null
+//           'mana_persists' | 'spend_only' | 'lose_kw' | 'no_regen' | 'life_ban' | 'land_ban' | null
 //   (form fields) types, opps, n, lasting, thatSpell, tapFreeze, loseKw, noRegen
 //   subject { anaphor (it / that creature / those creatures), theirs (an opponent's permanents), target }
 //   unread  the words when the engine has no way to honour them: the handler records a gap and does nothing
@@ -74,6 +74,10 @@ const LOCKS = [
   // P54b: "Players can't pay life [or sacrifice creatures] to cast spells or [to] activate abilities [that aren't mana abilities]"
   // (Karn's Sylex, Angel of Jubilation): the cost can't be paid (Table#costBanWhy, Game#castable / activatable).
   [/players can'?t pay life (or sacrifice creatures )?to cast spells or (?:to )?activate abilities( that aren'?t mana abilities)?/i, m => ({ kind: 'no_pay', all: true, life: true, sac: !!m[1], nonmana: !!m[2] })],
+  // P54d: "Players can't play lands." (Worms of the Earth, Territorial Dispute), "You can't play lands." (Aggressive Mining):
+  // Game#landBanWhy (no land play; the person is refused with the card's name).
+  [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
+  [/(?:^|\n|\. )you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', you: true })],
   [/(?:^|\n|\. )players can'?t search libraries\.?(?:$|\n)/i, () => ({ kind: 'no_search', all: true })],             // Mindlock Orb (P17)
   [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
@@ -303,6 +307,8 @@ function onceOf(e, a, at, t) {
       // "during their controller's next untap step" is one untap step, not a lock
       lasting: (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(t)) && !/\bnext untap steps?\b/i.test(t),
     };
+    // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
+    case 'cant_play_lands': return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
     case 'cant_be_countered': return { form: 'uncounterable', thatSpell: /\b(it|that spell|the spell)\b/i.test(t) };
     case 'cant_cast': return { form: 'cast_ban' };
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
