@@ -1,0 +1,641 @@
+{
+ "part": "amount",
+ "ops": [
+  "damage",
+  "gain_life",
+  "lose_life",
+  "create_token",
+  "draw",
+  "put_counter",
+  "drain"
+ ],
+ "cards": "./fixtures/parts/p35d-cards.json",
+ "rows": [
+  {
+   "card": "Guide of Souls",
+   "variation": "energy {E}: one energy counter (107.14), an AI seat",
+   "text": "you gain 1 life and get {E}",
+   "steps": [
+    {
+     "put": "me:Guide of Souls"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "pcount": {
+      "me:energy": 1,
+      "op:energy": 0,
+      "op2:energy": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Eddytrail Hawk",
+   "variation": "energy {E}{E}: two, on the person's seat; nobody else gets any",
+   "text": "When this creature enters, you get {E}{E}",
+   "steps": [
+    {
+     "cast": "me:Eddytrail Hawk"
+    },
+    {
+     "pcount": {
+      "me:energy": 2,
+      "op:energy": 0,
+      "op2:energy": 0
+     }
+    }
+   ],
+   "seats": 3,
+   "human": "me"
+  },
+  {
+   "card": "Aether Meltdown",
+   "variation": "energy {E}{E} from an Aura's enters trigger",
+   "text": "When this Aura enters, you get {E}{E}",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Aether Meltdown",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "pcount": {
+      "me:energy": 2,
+      "op:energy": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aether Meltdown",
+   "variation": "energy adds to what the player has",
+   "text": "you get {E}{E}",
+   "steps": [
+    {
+     "energy": {
+      "me": 3
+     }
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Aether Meltdown",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "pcount": {
+      "me:energy": 5
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Wound Reflection",
+   "variation": "the life THEY lost this turn: each opponent its own count (3 seats)",
+   "text": "each opponent loses life equal to the life they lost this turn",
+   "steps": [
+    {
+     "put": "me:Wound Reflection"
+    },
+    {
+     "run": "lose",
+     "lose": {
+      "op": 3
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Wound Reflection",
+     "why": "the end step trigger"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Wound Reflection",
+   "variation": "nobody lost life: 0",
+   "text": "each opponent loses life equal to the life they lost this turn",
+   "steps": [
+    {
+     "put": "me:Wound Reflection"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Wound Reflection",
+     "why": "the end step trigger"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archfiend of Despair",
+   "variation": "the life THAT PLAYER lost this turn, two opponents with different counts",
+   "text": "each opponent loses life equal to the life that player lost this turn",
+   "steps": [
+    {
+     "put": "me:Archfiend of Despair"
+    },
+    {
+     "run": "lose",
+     "lose": {
+      "op": 3,
+      "op2": 2
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Archfiend of Despair",
+     "why": "the end step trigger"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "-2",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Children of Korlis",
+   "variation": "the life YOU'VE lost this turn (an opponent's Bolt)",
+   "text": "You gain life equal to the life you've lost this turn",
+   "steps": [
+    {
+     "put": "me:Children of Korlis"
+    },
+    {
+     "run": "lose",
+     "lose": {
+      "me": 3
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Children of Korlis"
+    },
+    {
+     "count": {
+      "me:life": "+3",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Children of Korlis",
+   "variation": "on the person's seat, nothing lost: 0",
+   "text": "You gain life equal to the life you've lost this turn",
+   "steps": [
+    {
+     "put": "me:Children of Korlis"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Children of Korlis"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "where": {
+      "me:Children of Korlis": "graveyard"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Tainted Sigil",
+   "variation": "the total life lost by ALL players this turn (3 seats)",
+   "text": "You gain life equal to the total life lost by all players this turn",
+   "steps": [
+    {
+     "put": "me:Tainted Sigil"
+    },
+    {
+     "run": "lose",
+     "lose": {
+      "me": 3,
+      "op2": 2
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Tainted Sigil"
+    },
+    {
+     "count": {
+      "me:life": "+5"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Rug of Smothering",
+   "variation": "for each spell THEY'VE cast this turn: the caster, its own count (3 seats)",
+   "text": "they lose 1 life for each spell they've cast this turn",
+   "steps": [
+    {
+     "put": "me:Rug of Smothering"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:op2"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "-5",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Rug of Smothering",
+   "variation": "the controller's own spells count too",
+   "text": "they lose 1 life for each spell they've cast this turn",
+   "steps": [
+    {
+     "put": "me:Rug of Smothering"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magebane Lizard",
+   "variation": "the number of NONCREATURE spells they've cast this turn (3 seats)",
+   "text": "deals damage to that player equal to the number of noncreature spells they've cast this turn",
+   "steps": [
+    {
+     "put": "me:Magebane Lizard"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "op:Llanowar Elves"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:op2"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "-5",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Thunder Salvo",
+   "variation": "X is 2 plus the number of OTHER spells you've cast this turn",
+   "text": "deals X damage to target creature, where X is 2 plus the number of other spells you've cast this turn",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Thunder Salvo",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "Craw Wurm was dealt 3": "dmg3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thunder Salvo",
+   "variation": "no other spell: 2",
+   "text": "where X is 2 plus the number of other spells you've cast this turn",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Thunder Salvo",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "Craw Wurm was dealt 2": "dmg2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cerebral Vortex",
+   "variation": "the number of cards THEY'VE drawn this turn: the target player's (3 seats)",
+   "text": "Target player draws two cards, then deals damage to that player equal to the number of cards they've drawn this turn",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Cerebral Vortex",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op:hand": "+2",
+      "op2:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Liliana's Standard Bearer",
+   "variation": "the number of creatures that died UNDER YOUR CONTROL this turn",
+   "text": "draw X cards, where X is the number of creatures that died under your control this turn",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "leave": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Liliana's Standard Bearer"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ember-Fist Zubera",
+   "variation": "the number of Zubera that died this turn, itself included",
+   "text": "deals damage to any target equal to the number of Zubera that died this turn",
+   "steps": [
+    {
+     "put": "me:Silent-Chant Zubera"
+    },
+    {
+     "put": "me:Ember-Fist Zubera"
+    },
+    {
+     "leave": "me:Silent-Chant Zubera"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "leave": "me:Ember-Fist Zubera",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Silent-Chant Zubera",
+   "variation": "2 life for each Zubera that died this turn (a multiplier)",
+   "text": "you gain 2 life for each Zubera that died this turn",
+   "steps": [
+    {
+     "put": "me:Silent-Chant Zubera"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Silent-Chant Zubera"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flesh Allergy",
+   "variation": "the number of creatures that died this turn: ANY player's, the target's controller loses it (3 seats)",
+   "text": "Its controller loses life equal to the number of creatures that died this turn",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Flesh Allergy",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Fists of Flame",
+   "variation": "+1/+0 for each card you've drawn this turn (the draw before it counts)",
+   "text": "Draw a card. Until end of turn, target creature gains trample and gets +1/+0 for each card you've drawn this turn.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Fists of Flame",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "Llanowar Elves has power 3 (1 + 2 cards drawn)": "elves3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana's Standard Bearer",
+   "variation": "on the person's seat: two of yours died, an opponent's did not count",
+   "text": "draw X cards, where X is the number of creatures that died under your control this turn",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Craw Wurm"
+    },
+    {
+     "leave": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Liliana's Standard Bearer"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+0"
+     }
+    }
+   ],
+   "human": "me"
+  }
+ ]
+}
