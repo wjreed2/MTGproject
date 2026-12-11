@@ -29,7 +29,7 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
   'exalted', 'shroud', 'storm', 'exert',
   // K7: skulk (702.118; plain)
-  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher', 'freerunning'];
+  'skulk', 'unleash', 'graft', 'scavenge', 'afflict', 'cipher', 'freerunning', 'transmute'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic', 'graft', 'afflict']);
 
@@ -966,6 +966,16 @@ SPECIAL.cipher = (def, lines) => {
 // once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
 // a blue creature you control to its owner's hand", Escape Detection) is unread.
 SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
+// K7: transmute (702.53a): "Transmute [cost]" — the card data's hand ability ("[cost], Discard this card: Search your library for
+// a card with the same mana value as this card, reveal it, put it into your hand, then shuffle", a sorcery: read/activated.js)
+// runs it; read when that ability is there with the printed cost and a search first (rd.idx); otherwise unread.
+SPECIAL.transmute = (def, lines) => {
+  const r = kwCost(def, lines, 'transmute');
+  if (r.unread) return r;
+  const idx = (def.abilities || []).findIndex(a => a && /^transmute\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost
+    && (a.cost.discard || /discard this card/i.test(String(a.cost.other || ''))) && (a.effects || [])[0] && a.effects[0].op === 'search_library');
+  return idx < 0 ? { unread: r.line + ' (no hand ability in the card data)' } : Object.assign(r, { idx });
+};
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
 SPECIAL.foretell = (def, lines) => {

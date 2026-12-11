@@ -59,6 +59,16 @@ const extra = new Proxy({}, { get: (_, k) => {
   // run "dealt:<seat>": an Assassin or commander of the seat dealt combat damage to a player this turn (Game#freerunKey, as
   // Game#combatPhase sets it)
   if (kind === 'dealt') return x => { const g = x.G(a); g.freerunKey = g.turnKey; };
+  // "handok:<seat>:<Card>:yes|no[:<phase>|opp]" Game#handActivatable for its first hand ability; run "handact:<seat>:<Card>"
+  // activates it (st.pick: the card a search finds, by name)
+  if (kind === 'handok') return x => { const g = x.G(a), f = x.find(a + ':' + b), o = f && f.o; const was = x.t.active, ph = g.phase;
+    x.t.active = d === 'opp' ? x.t.games.find(h => h !== g) : g; if (d && d !== 'opp') g.phase = d; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
+    const info = o && o.def.handAbilities[0] && g.handActivatable(o, o.def.handAbilities[0]); x.t.active = was; g.phase = ph; g.you.pool.length = 0;
+    return { ok: c === 'yes' ? !!info : !info, det: !!info }; };
+  if (kind === 'handact') return (x, st) => { const g = x.G(a), o = x.find(a + ':' + b).o, rec = o.def.handAbilities[0]; const was = x.t.active; x.t.active = g;
+    x.aimPilot(g, st); if (st.pick && !g.isHuman) { const P = g.pilot, pk = st.pick; P.chooseSearch = (gg, cands, n) => cands.filter(c => c.def.name === pk).concat(cands).slice(0, n || 1); P.chooseCards = (gg, c, n) => c.filter(z => z.def.name === pk).concat(c).filter((z, i, arr) => arr.indexOf(z) === i).slice(0, n || 1); }
+    for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const info = g.handActivatable(o, rec); if (!info) throw new Error('not activatable');
+    g.activateFromHand(o, rec, info); g.you.pool.length = 0; x.settle(); x.t.active = was; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);
