@@ -376,6 +376,10 @@ const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
 const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
+/** RF3: an effect (not a branch) whose own condition is a reflexive "when you do" (603.12). */
+const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
+/** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
+const reflexPayOf = e => (e && e.condition ? RB.reflexPay(e.condition) : null);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
@@ -629,6 +633,10 @@ function announce(g, list, ctx) {
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         // "When you do, …": a reflexive trigger (603.12), its targets chosen when it goes on the stack (runList queues it)
         if (e.op === 'branch' && e.sub && e.condition && RB.isReflexive(e.condition)) continue;
+        // RF3: the same when "When you do" is the condition of an effect itself (Gastal Blockbuster, Mount Velus Manticore):
+        // it and the rest of the ability are the reflexive trigger, chosen for later (runList queues them, reflexLeaf)
+        if (reflexLeaf(e)) break;
+        if (e.op === 'branch' && e.sub && reflexPayOf(e)) continue;
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
@@ -8727,6 +8735,26 @@ function runList(g, list, ctx) {
     // "You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life": a reflexive trigger
     // (603.12). Once the action before it was done, it triggers: it goes on the stack the next time a player would receive
     // priority, its targets chosen then (not as the ability that made it was put on the stack), and it resolves on its own.
+    // RF3: "When you do" filed as the condition of an effect (no branch): that effect, with the rest of the ability after it,
+    // is the reflexive trigger (Gastal Blockbuster: "you may sacrifice a creature or Vehicle. When you do, destroy target
+    // artifact an opponent controls"; Mount Velus Manticore: its target chosen after the discard).
+    // "You may pay {2}. When you do, …" as the condition (Halana, Kessig Ranger; Snaremaster Sprite's branch): the payment is
+    // asked as the ability resolves (mayPay, the ability's words), then the reflexive trigger is queued the same way.
+    if ((reflexLeaf(e) || (e.op === 'branch' && e.sub && e.sub.length && reflexPayOf(e))) && !ctx.announcing && list.indexOf(e) >= 0) {
+      const leaf = e.op !== 'branch';
+      let did = !!ctx.prevDid;
+      if (reflexPayOf(e)) {
+        if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
+        if (!ctx.mayPay) { skip(g, ctx, 'payment before a reflexive trigger not read: ' + e.condition.text); ctx.prevDid = false; if (leaf) break; continue; }
+        did = !!ctx.mayPay.paid;
+      }
+      if (!did) { ctx.prevDid = false; if (leaf) break; continue; }
+      // (the effects after it that repeat the same "When you do" (Lockjaw's two creatures) belong to the same trigger)
+      const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: null }); COV.alias(c, x); return c; }) : e.sub;
+      const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: carryOf(ctx), evt: ctx.evt });
+      ctx.prevDid = true; any = true; if (leaf) break; continue;
+    }
     if (e.op === 'branch' && e.sub && e.sub.length && e.condition && RB.isReflexive(e.condition) && !ctx.announcing) {
       if (!ctx.prevDid) { ctx.prevDid = false; continue; }
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');

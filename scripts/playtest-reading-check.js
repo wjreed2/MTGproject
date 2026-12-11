@@ -357,7 +357,11 @@ function checkFace(face, oracle, kwNames) {
     // chosen after the action; with no "when you do" branch in the data (read/branch.js isReflexive) the target is chosen as the
     // ability goes on the stack and the effect runs whether or not the action was done. Exert ("you may exert …") is Game#_exertGate's.
     { const rm = /\bwhen (?:you|they|that player) (?:do|does)\b,?\s*([^.]*)/.exec(al);
-      if (rm && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // RF3: the engine also plays as a reflexive trigger an effect (not a branch) whose condition is "When you do", a condition
+      // "you may pay {N}. When you do" (RB.reflexPay: mana and life, paid first) and, with no condition at all, the split
+      // RB.reflexSplit reads from the verbs on both sides (effects.js reflexLeaf; Game#targetsAvailable)
+      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || RB.reflexPay(x.condition))) || RB.reflexSplit(a) > 0;
+      if (rm && !rfx && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;

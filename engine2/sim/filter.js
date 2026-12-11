@@ -797,6 +797,11 @@ function quantity0(g, n, ctx, dflt) {
   // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
   if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
+  // RF3 (Wick's Patrol, Kraven's Last Hunt, Carrion Grub): "the greatest mana value / power among [creature] cards in your
+  // graveyard" is the largest value, not the number of cards (the line below); 0 with none
+  { const gm = /^(?:x, where x is )?(?:equal to )?(?:the )?greatest (mana value|power|toughness) among (?:(creature|artifact|land|instant|sorcery|enchantment|permanent) )?cards in your graveyard$/.exec(f.trim().replace(/\.$/, ''));
+    if (gm) { const cs = g.you.graveyard.filter(o => !gm[2] || (gm[2] === 'permanent' ? o.def.isPermanent : gm[2] === 'creature' ? o.def.isCreature : o.def.types.has(gm[2])));
+      return Math.max(0, ...cs.map(o => (gm[1] === 'mana value' ? o.def.mv : gm[1] === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); } }
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
     const om = /(?:number of )?(creature |land |instant and sorcery |)cards? in (?:your |all )?opponents'? graveyards?/.exec(f);
