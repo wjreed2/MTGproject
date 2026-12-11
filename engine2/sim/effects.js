@@ -907,6 +907,7 @@ function chosenPlayer(g, e, ctx, ai) {
   }
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
+  if (ctx.announcing && pick && pick.opp && !g.thatBound) g.thatBound = pick.opp;   // "target player … target X that player controls": the X is chosen among that player's (announce restores it)
   return pick;
 }
 // "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): the opponent is chosen as the spell
@@ -930,7 +931,7 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || stepOpp(g, ctx) || null; }
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
 // RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
 // Siege): the step's player, the active opponent (the step events carry no player of their own)
 const STEP_EVENTS = new Set(['upkeep', 'draw_step', 'begin_combat', 'end_step', 'precombat_main', 'postcombat_main', 'end_combat']);
@@ -6442,7 +6443,9 @@ function removal(g, e, ctx, act) {
     if (ctx.announcing) return false;
     const og = ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
     const any0 = Object.assign({}, f, { controller: null });
-    const c = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv)[0];
+    const cands = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
+    // that player chooses (the person is asked; an AI gives up its least: tapped first, then the cheapest)
+    const c = cands.length > 1 && og.isHuman && og.pilot.chooseOwnTargets ? (og.pilot.chooseOwnTargets(og, cands, 1, { op: e.op, optional: false, src: ctx.src }) || [])[0] || cands[0] : cands[0];
     if (!c) return false;
     g.note(`    ${og.name} ${e.op === 'bounce' ? 'returns' : e.op + 's'} ${c.def.name}`);
     act(c, og === g ? undefined : og);

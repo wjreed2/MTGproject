@@ -201,6 +201,9 @@ function whoChooses(e, a, leaves) {
     // (read/filter.js thatHits gives the filter a test, effects.js announce / runList bind g.thatBound to the event's
     // player; a damage aim's filter is a copy of it, effects.js aimFits). Not activated abilities or spells.
     if (m && a.kind === 'triggered' && a.trigger && /^(deal_combat_damage|deals_damage|upkeep|draw_step|begin_combat|end_step|precombat_main|postcombat_main|end_combat)$/.test(a.trigger.event) && (require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e) || /\b(?:that player|they) controls?\b/i.test(String((e.target.object && e.target.object.text) || '')))) return null;   // (in the filter's own text: filter.js reads the same binding)
+    // RF3: "target player … target X that player controls" (Yosei): an earlier effect of the ability targets the player;
+    // effects.js chosenPlayer binds g.thatBound to that pick as the ability is announced, and thatOppOf to ctx.tpLast after
+    if (m && (require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e) || /\b(?:that player|they) controls?\b/i.test(String((e.target.object && e.target.object.text) || ''))) && (a.effects || []).slice(0, (a.effects || []).indexOf(e)).some(x => x && x.target && /^target_(?:player|opponent)$/.test(x.target.who || ''))) return null;
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
@@ -215,6 +218,10 @@ function whoChooses(e, a, leaves) {
       if (rx && rx.form === 'opp_own') return null; }
     // RF3: "target opponent puts a card from their hand on top of their library" (read/tuck.js who 'target': that player's
     // hand, that player picks, effects.js tuck)
+    // RF3: "that player returns a land they control" on a trigger about a player (read/bounce.js thatPlayer, no target):
+    // that player picks from their own side (effects.js: the person is asked; Mana Breach, Overburden, Sunken Hope)
+    if (w && e.op === 'bounce' && a.kind === 'triggered' && e.target && e.target.who === 'controller') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/bounce').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
+      if (rx && rx.thatPlayer && !rx.targets) return null; }
     if (w && e.op === 'tuck') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/tuck').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
       if (rx && rx.form === 'hand' && rx.who === 'target') return null; }
     if (w) return `"${w[1]} ${w[2]} …": that player chooses, the data has no chooser (${e.op}, who ${(e.target && e.target.who) || 'none'})`;

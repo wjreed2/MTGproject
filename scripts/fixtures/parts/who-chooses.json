@@ -1524,6 +1524,208 @@
     ],
     "skips": 0
    }
+  },
+  {
+   "card": "Yosei, the Morning Star",
+   "variation": "target player skips their untap step; tap up to five target permanents that player controls: only the targeted player's offered",
+   "decks": {
+    "me": [
+     "Yosei, the Morning Star",
+     "Murder"
+    ],
+    "op": [
+     "Raging Goblin",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Yosei, the Morning Star",
+    "op:Raging Goblin",
+    "op:Sol Ring",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "targets": [
+     "Raging Goblin",
+     "Sol Ring"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "me:Yosei, the Morning Star"
+    }
+   ],
+   "expect": {
+    "log": [
+     "op skips the next untap step",
+     "tap op's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op2"
+    ],
+    "asked": [
+     "target_player",
+     "targets: Choose up to 5 targets to tap [Raging Goblin, Sol Ring]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Yosei, the Morning Star",
+   "variation": "target player skips their untap step; tap up to five target permanents that player controls: only the targeted player's offered (AI seat)",
+   "decks": {
+    "me": [
+     "Yosei, the Morning Star",
+     "Murder"
+    ],
+    "op": [
+     "Raging Goblin",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Yosei, the Morning Star",
+    "op:Raging Goblin",
+    "op:Sol Ring",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "me:Yosei, the Morning Star"
+    }
+   ],
+   "expect": {
+    "log": [
+     "skips the next untap step"
+    ],
+    "noLog": [
+     "tap op2"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Mana Breach",
+   "variation": "that player (the person casting) returns a land they control: the person chooses which",
+   "decks": {
+    "op": [
+     "Mana Breach"
+    ],
+    "me": [
+     "Lightning Bolt",
+     "Forest",
+     "Mountain"
+    ],
+    "op2": []
+   },
+   "put": [
+    "op:Mana Breach",
+    "me:Forest",
+    "me:Mountain"
+   ],
+   "ans": {
+    "targets": [
+     "Forest"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "targets: Mana Breach: choose one of your permanents to return to hand [Forest, Mountain]"
+    ],
+    "zone": {
+     "me:Forest": "hand",
+     "me:Mountain": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Overburden",
+   "variation": "that player (the person, a creature entering) returns a land they control: the person chooses which",
+   "decks": {
+    "op": [
+     "Overburden"
+    ],
+    "me": [
+     "Raging Goblin",
+     "Forest",
+     "Mountain"
+    ],
+    "op2": []
+   },
+   "put": [
+    "op:Overburden",
+    "me:Forest",
+    "me:Mountain"
+   ],
+   "ans": {
+    "targets": [
+     "Forest"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Raging Goblin"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "targets: Overburden: choose one of your permanents to return to hand [Forest, Mountain]"
+    ],
+    "zone": {
+     "me:Forest": "hand",
+     "me:Mountain": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mana Breach",
+   "variation": "an AI casting returns its own land (tapped / cheapest), not the controller's",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Mana Breach"
+    ],
+    "op": [
+     "Lightning Bolt",
+     "Forest",
+     "Mountain"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Mana Breach",
+    "op:Forest",
+    "op:Mountain"
+   ],
+   "do": [
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "log": [
+     "op returns (Forest|Mountain)"
+    ],
+    "skips": 0
+   }
   }
  ]
 }
