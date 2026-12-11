@@ -454,4 +454,20 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     check('Luminous Rebuke: an opponent\'s creature is tapped: {1}{W}, cast', !!i && cost(i) === '1W', [cost(i), sk(g)]);
     check('…and it destroys the tapped creature, not the bigger untapped one', hg.zone === 'graveyard' && sa.zone === 'battlefield', [hg.zone, sa.zone, sk(g), logOf(g).slice(-6)]);
   }
+  {   // full cost, no tapped creature: any creature may be the target (601.2f: the cost follows the target)
+    const { g, op, putIn, lands } = pod(['Luminous Rebuke'], ['Serra Angel', 'Hill Giant']);
+    lands(g, 'Plains', 5);
+    const sa = putIn(op, 'Serra Angel'); putIn(op, 'Hill Giant'); op.dirty();
+    const lr = putIn(g, 'Luminous Rebuke', 'hand'); g.dirty();
+    const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
+    check('Luminous Rebuke at full cost {4}{W}: an untapped creature is a legal target', !!i && cost(i) === '4W' && sa.zone === 'graveyard', [cost(i), sa.zone, sk(g)]);
+  }
+  {   // only your own creature is tapped: no cut is taken (the AI is not made to destroy its own creature); full cost
+    const { g, op, putIn, lands } = pod(['Luminous Rebuke', 'Hill Giant'], ['Serra Angel']);
+    lands(g, 'Plains', 5);
+    const mine = putIn(g, 'Hill Giant'); mine.tapped = true; const sa = putIn(op, 'Serra Angel'); op.dirty();
+    const lr = putIn(g, 'Luminous Rebuke', 'hand'); g.dirty();
+    const i = castNow(g, lr); g.flush(); if (g.table) g.table.settle();
+    check('Luminous Rebuke, only its own creature tapped: full cost, and it destroys the opponent\'s creature', !!i && cost(i) === '4W' && sa.zone === 'graveyard' && mine.zone === 'battlefield', [cost(i), sa.zone, mine.zone]);
+  }
 };
