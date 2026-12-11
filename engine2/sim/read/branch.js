@@ -421,6 +421,9 @@ const READ_TAIL = [
   // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
   // player the trigger is about may sacrifice instead (effects.js runList asks them: Table#sacInstead); never a true / false
   [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
+  // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
+  // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
+  [/^unless (target opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice or pays (\w+) life$/, m => (num(m[4]) == null ? null : { k: 'other_sac', who: m[1], n: num(m[2]), what: m[3], life: num(m[4]) })],
   // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
   [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose

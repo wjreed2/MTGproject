@@ -9018,10 +9018,17 @@ function runList0(g, list, ctx) {
     { const os = e.condition && e.condition.text && RB.read(e.condition);
       if (os && os.k === 'other_sac') {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        const opp = ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null;
+        // "unless target opponent sacrifices … or pays N life" (Indulgent Tormentor): the opponent is picked as for any target opponent
+        const tgt = os.who === 'target opponent' ? (g.targetOpp() || null) : null;
+        const opp = tgt || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
         if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
-        const amt = F.quantity(g, e.n, ctx, 0) || 0;
+        const amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
         if (g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }
+        if (os.life != null) {
+          const og = opp.game, L = os.life;
+          const pay = og && !og.eliminated && og.you.life > L && (og.isHuman ? !!(og.pilot.chooseMay && og.pilot.chooseMay(og, { src: ctx.src }, `you may pay ${L} life so ${g.name} doesn't get this`)) : og.you.life > 10 + L);
+          if (pay) { og.loseLife(L, { pay: true }); g.note(`    ${og.name} pays ${L} life`); ctx.prevDid = false; continue; }
+        }
         e = Object.assign({}, e, { condition: null });
       } }
     // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).
@@ -9353,6 +9360,13 @@ function runList0(g, list, ctx) {
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
       const d0 = !!h && !h.eliminated && !ctx.announcing && !!OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' } }), { src: ctx.src, phantom: false });
+      ctx.prevDid = d0; any = any || d0; continue;
+    }
+    // T5 Curse of Verbosity: "you draw a card. Each opponent attacking that player does the same." — the attacker draws.
+    if (e.op === 'draw' && e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim())) {
+      const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
+      const d0 = !!h && !h.eliminated && !ctx.announcing;
+      if (d0) { h.draw(1); h.flush(); g.note(`    ${h.name} draws a card`); }
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // Paradox Haze: "that player gets an additional upkeep step after this step".
