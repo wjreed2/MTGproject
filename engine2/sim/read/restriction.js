@@ -127,6 +127,13 @@ function kwsFor(e, a) {
   // "can block an additional creature each combat" / "… N additional creatures" / "can block any number of creatures" (509.1a):
   // Table#blockCap, any restriction kind the IR gave it (Iona's Blessing: other).
   { const xb = blockMore(t + ' ' + lc(a && a.text)); if (xb && /can block (an|one|two|three|\d+) additional creatures?|can block any number of creatures/.test(t)) return [xb]; }
+  // P54f: combat permissions in a restriction's words (any kind the IR gave): "can attack [this turn] as though it didn't have
+  // defender" (Assault Formation, Demon Wall, Wakestone Gargoyle) and "assigns combat damage equal to its toughness rather
+  // than its power" (Arcades, Bedrock Tortoise, Gauntlets of Light): the keyword flags defender_ok / by_toughness that
+  // Game#defenderMayAttack and Game#combatPower read (the same flags read/grant_ability.js gives a granted line).
+  { const p = permitKw(t); if (p) return [p]; }
+  // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
+  if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
   switch (k) {
     // P54e: the data keeps only the tail ("by artifact creatures", "this combat"): the ability's words say the rest
     case 'cant_be_blocked': { const aw = lc(a && a.text); if (/^(?:this|that) combat\.?$/.test(t.trim()) && /can'?t be blocked (?:this|that) combat\b/.test(aw)) return ['unblockable'];
@@ -157,6 +164,9 @@ function kwsFor(e, a) {
     default: return null;
   }
 }
+const PERMIT_DEF = /^(?:(?:this creature|it|they|~) )?can attack (?:this turn )?as though (?:it|they) didn'?t have defender(?: this turn)?\.?$/;
+const PERMIT_TOUGH = /^(?:(?:this creature|it|they|~) )?assigns? combat damage equal to (?:its|their) toughness rather than (?:its|their) power(?: this turn)?\.?$/;
+function permitKw(t) { t = lc(t).trim(); return PERMIT_DEF.test(t) ? 'defender_ok' : PERMIT_TOUGH.test(t) ? 'by_toughness' : null; }
 // P54c: a lure's words (one sentence of them), or null. "All creatures able to block <it> [this turn] do so" -> lure_all; "<it>
 // must be blocked [each combat] [this turn] if able" -> lure_one. "... by a Dalek", "this creature or enchanted creature", "all
 // Walls able to block" are other wordings (unread).
@@ -317,6 +327,10 @@ function blockReqOf(e, a, at, t, def) {
 function sibOf(a, fn) { const look = l => (l || []).some(x => x && (fn(x) || look(x.sub) || look([].concat(x.then || [])) || look([].concat(x.else || [])))); return !!a && look(a.effects); }
 function onceOf(e, a, at, t, def) {
   const k = e.restriction_kind;
+  // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
+  // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
+  if (k === 'other' && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:max_n:/.test(x))) return { form: 'kw', harm: false };
+  if (k && permitKw(t)) return /^backup \d+$/i.test(at.trim()) ? { form: 'by', by: 'keyword:backup' } : { form: 'kw', harm: false };
   if (!k || k === 'other') return null;
   if (k === 'must_block') { const br = blockReqOf(e, a, at, t, def); if (br) return br; }
   // P54e: a landwalk filed as a restriction (Mire Boa's "Swampwalk" under "as long as defending player controls a Swamp"):
