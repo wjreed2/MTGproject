@@ -981,12 +981,25 @@ function evalRd(g, rd, ctx, src) {
     case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);
     case 'opp_highest': return ctx && ctx.oppHighest ? ctx.oppHighest.length > 0 : undefined;                                   // effects.js roll_die 'each'
     case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
+    case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
+    case 'perm_parity': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.length, 0); return (n % 2 === 0) === (rd.parity === 'even'); }
+    case 'opp_ctr_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => ((o.counters || {})[rd.kind] || 0) > 0));
+    case 'tough_gt': return g.bf.filter(o => g.isCreature(o) && g.chars(o).toughness > g.chars(o).power).length >= rd.n;
+    case 'auras_on': { if (!src) return undefined; const n = (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attachedTo === src && o.def.subtypes.includes('Aura')).length, 0); return n >= rd.n; }
+    case 'from_gy': {   // P33d: the object entered from (your) graveyard, or you cast it from (your) graveyard (Game#move enterFrom / leftGyOf)
+      const o = itOf(g, ctx, src); if (!o) return false;
+      const gyOk = !rd.yours || o.leftGyOf === g;
+      return gyOk && (o.enterFrom === 'graveyard' || (!!o.wasCast && o.castFrom === 'graveyard' && (o.home || g) === g));
+    }
+    case 'was_cast': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = !!o.wasCast; return rd.neg ? !r : r; }
+    case 'spent_lt_mv': { const o = evo; if (!o || o.manaSpent == null) return undefined; return o.manaSpent < (o.def.mv || 0); }
     case 'self_in_gy': {
       // the card itself, in its owner's graveyard; "with N or more creature cards above it": put there after it (the top is the end)
       const gy = (src && (src.home || g).you && (src.home || g).you.graveyard) || g.you.graveyard;
       const i = src ? gy.indexOf(src) : -1;
       if (i < 0) return false;
       if (rd.onlyCreature) return gy.every(o => o === src || !o.def.isCreature);
+      if (rd.directly) return !!gy[i + 1] && !!gy[i + 1].def.isCreature;   // P33d: the card put there right after it (Death Spark)
       if (rd.above == null) return true;
       return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
     }
@@ -1052,7 +1065,7 @@ function evalRd(g, rd, ctx, src) {
         case 'died': { const r = diedAll(g) >= rd.n; return rd.neg ? !r : r; }               // any player's creatures (P33c: 'no creatures died')
         case 'left_yours': return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
-        case 'gained': return (g.lifeGainTurn || 0) >= rd.n;
+        case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
           return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= rd.n);
@@ -1080,6 +1093,17 @@ function evalRd(g, rd, ctx, src) {
         }
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
+        // ---- P33d (new turn memory)
+        case 'descended': return g.turnLog('gyPerm').length > 0;
+        case 'dmg_amt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; return o.dmgAmtKey === g.dmgKey() && (o.dmgAmt || 0) >= rd.n; }
+        case 'excess': { const o = itOf(g, ctx, src); if (!o) return undefined; return o.excessKey === g.dmgKey(); }
+        case 'crea_noncrea': { const L = (g.you.castLog || []).filter(e => e.def); return L.some(e => e.def.isCreature) && L.some(e => !e.def.isCreature); }
+        case 'that_pl_land2': { const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player || (ev.obj && ev.obj.home) || null, h = p ? (p.game || (p.you ? p : null)) : null; if (!h) return false; return h.turnLog('perm').some(x => x.def.isLand && x.obj !== ev.obj); }
+        case 'self_hit_opp': { if (!src) return undefined; const d = src.dmgTo; return !!d && d.key === g.dmgKey() && [...d.to].some(p => p && p !== g && p !== g.you); }
+        case 'ctr_creature': return g.ctrCreatureKey === g.dmgKey();
+        case 'p11_yours': return g.p11Key === g.dmgKey();
+        case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
+        case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
         case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
       }
       return undefined;
@@ -1129,9 +1153,10 @@ function evalRd(g, rd, ctx, src) {
     case 'that_pl': {
       const ev = (ctx && ctx.evt) || {};
       const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player);
-      const h = p ? (p.game || (p.you ? p : null)) : null;
+      const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
+      if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;
       if (rd.has) { const r = h.bf.some(o => o.def.types.has(rd.has) || hasSub(h, o, rd.has)); return rd.neg ? !r : r; }
       const stat = x => rd.stat === 'hand' ? x.you.hand.length : rd.stat === 'life' ? x.you.life : rd.stat === 'lands' ? x.bf.filter(o => o.def.isLand).length : x.bf.filter(o => x.isCreature(o)).length;

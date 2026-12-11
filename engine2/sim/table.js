@@ -742,6 +742,7 @@ class Table {
   canBlock(dg, blocker, ag, attacker) {
     if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
+    if (this.noBlockYours(dg, blocker, ag)) return false;          // P54i: "Creatures with flying can't block creatures you control"
     { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag && !x.o.neutered && !x.o.phasedOut && dg.chars(blocker).power < x.s.chars(x.o).power)) return false; }
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
@@ -797,12 +798,18 @@ class Table {
     return true;
   }
   /** Why `blocker` (dg's) can't block `attacker` (ag's), for the person: ' (the plain reason)' or ''. */
+  /** P54i: the "<creatures> can't block creatures you control" lock of ag's that stops `b` (dg's) blocking ag's attackers, or null. */
+  noBlockYours(dg, b, ag) {
+    const ls = this.locked(dg, 'no_block_yours');
+    return (ls && ls.find(x => x.s === ag && !x.o.phasedOut && RS.fitsSpec(x.l.spec, dg, b, null, null, { src: x.o, s: x.s }))) || null;
+  }
   cantBlockWhy(dg, b, ag, a) {
     const A = ag.chars(a).keywords, B = dg.chars(b).keywords;
     if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
     { const w = RKW.walkBlocked(dg, a.def, A); if (w) return ` (${w})`; }
     if (b.tapped) return ' (tapped)';
+    { const x = this.noBlockYours(dg, b, ag); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
     if (RS.rdr(a.def).unblockableSelf) return " (it can't be blocked)";
@@ -1115,8 +1122,9 @@ class Table {
   /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
   _beginTurn(g) {
     this.dayNightStep(this.active);
+    { const was = this._turnIdNow; for (const v of this.games) v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; }   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
-    this.active = g;
+    this.active = g; this._turnIdNow = this.turnId();
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here
     for (const v of this.games) {

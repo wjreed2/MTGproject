@@ -71,6 +71,11 @@ const LOCKS = [
   // the planeswalkers they control). Game#lockAttackWhy (mayAttackAt / cantAttackWhy, the driver's refusal). A subject the
   // spec cannot read gives no lock (locksIn drops null), so the card stays unread (words_only.js D2).
   [/(?:^|\n|\. )(as long as you'?re the monarch, )?([a-z0-9 ,']+?) can'?t attack you( or planeswalkers you control)?( or block creatures you control)?\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[2]); return spec ? { kind: 'no_attack_you', spec, pw: !!m[3], monarch: !!m[1] || undefined, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
+  // P54i: "<creatures> can't block creatures you control." (Bower Passage "Creatures with flying", Heat Wave's "Blue creatures" line,
+  // Storm, Windrider's "… can't attack you or block creatures you control"): binds the other players' creatures that fit `spec`
+  // (attackerSpec) when they would block an attacker the card's controller controls. Table#canBlock / cantBlockWhy. A line
+  // with an "unless" (Heat Wave's nonblue line) does not match and stays unread.
+  [/(?:^|\n|\. )([a-z0-9 ,']+?) can'?t (?:attack you (?:or planeswalkers you control )?or )?block creatures you control\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[1]); return spec ? { kind: 'no_block_yours', spec, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -131,7 +136,7 @@ function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t
 function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); const l = m && fn(m, t); if (l) out.push(l); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
 // "… or block creatures you control" stays unread).
-function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
+function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind === 'no_block_yours' ? k === 'cant_block' || k === 'cant_attack_or_block' : l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
 function lockKinds(text) { return locksIn(text).map(l => l.kind); }
 
 // ── pseudo-keywords (rules.restrictionKeywords) ──────────────────────────────────────────────────────────────────────
@@ -371,8 +376,12 @@ function extraLandN(text) { const m = /play (an?|one|two|three|\d+|up to (?:two|
 // creature blocks it this turn if able" after a spell's first target (Monstrous Step). rd.blockReq: whom it must block:
 // 'self' (the source), 'evt' (the trigger's object), 'prev' (what the effect before it targeted). Table#blockReqs reads the mod.
 const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature |(?:up to one (?:other )?|another )?target (?:[a-z]+ )?creature (?:defending player controls |an opponent controls )?)?blocks? (this creature|~|it|that creature|that [a-z]+|[a-z][a-z ,'-]*?) (?:this turn|this combat) if able\.?$/;
+// P54i: "Target creature blocks target creature this turn if able" (Hunt Down, Rimehorn Aurochs): two targets in one effect,
+// the first must block the second (rd.blockReq 'tgt2'; OPS.restriction picks a blocker and an attacker).
+const BLOCK_REQ2 = /^target creature blocks target creature this turn if able\.?$/;
 function blockReqOf(e, a, at, t, def) {
   const m = BLOCK_REQ.exec(lc(t).trim()), f = e.target && e.target.object;
+  if (f && e.target.n_targets === 2 && BLOCK_REQ2.test(lc(t).trim())) return { form: 'block_req', blockReq: 'tgt2', harm: true, subject: { anaphor: false, theirs: false, textTheirs: false, ftext: null } };
   if (!m || !f || e.target.n_targets !== 1 || (f.text && !/^(artifact creature|defending player controls)(; blocks it)?$/.test(lc(f.text)))) return null;
   const w = m[1], trig = a && a.kind === 'triggered' || /^(when|whenever)\b/i.test(at.trim());
   let who = null;
