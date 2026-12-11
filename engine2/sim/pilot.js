@@ -2011,7 +2011,7 @@ function makePilot(options) {
     chooseModes(g, e, ctx) {
       const rd = e.rd || {}, M = e.modes || {};
       // Spree: the modes were chosen, and paid for, as the spell was cast.
-      if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
+      if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
       const legal = M.legal || (M.options || []).map((_, i) => i);
       // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
       if (rd.diffNames && rd.form === 'choice') {
@@ -2787,8 +2787,9 @@ function makePilot(options) {
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
     castSuspended(g, obj) { return true; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
-    chooseSpree(g, obj, e, spare) {
+    chooseSpree(g, obj, e, spare, opt) {
       const costs = g.spreeCosts(obj.def, e);
+      const one = !!(opt && opt.one);   // tiered: exactly one mode (702.183)
       const opts = e.modes.options.map((o, i) => {
         const c = costs[i];
         return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) : -Infinity };
@@ -2798,8 +2799,14 @@ function makePilot(options) {
       let left = spare;
       for (const o of opts.filter(o => o.v > 0.5).sort((a, b) => b.v - a.v)) {
         const n = o.c.generic + o.c.pips.length;
-        if (n > left) continue;
+        if (n > left || (one && picks.length)) continue;
         left -= n; picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips);
+      }
+      // tiered: one mode must be chosen; when the estimate cannot tell them apart, the dearest one it can pay whose target is there
+      if (one && !picks.length) {
+        const legal = effects.legalModes(g, e, { src: obj, spell: true }) || opts.map(o => o.i);
+        const o = opts.filter(o => legal.includes(o.i) && o.c.generic + o.c.pips.length <= spare).sort((a, b) => (b.c.generic + b.c.pips.length) - (a.c.generic + a.c.pips.length))[0];
+        if (o) { picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips); }
       }
       return { picks: picks.sort((a, b) => a - b), cost };
     },

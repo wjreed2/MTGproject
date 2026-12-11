@@ -382,7 +382,7 @@ function makeHumanPilot(D) {
      */
     chooseModes(g, e, ctx) {
       const rd = e.rd || {}, M = e.modes || {};
-      if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
+      if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
       const opts = M.options || [];
       const legal = M.legal || opts.map((_, i) => i);                    // the modes with a legal target: only these are shown
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), lo = M.min != null ? Math.min(M.min, max) : max;
@@ -420,8 +420,8 @@ function makeHumanPilot(D) {
     },
     // Spree: the person picks the modes as the spell is cast (driver castIntent). Here — when the engine asks whether the
     // card can be cast at all — the AI's modes, else the cheapest one the spare mana pays, so the card is offered.
-    chooseSpree(g, obj, e, spare) {
-      const r = ai.chooseSpree(g, obj, e, spare);
+    chooseSpree(g, obj, e, spare, opt) {
+      const r = ai.chooseSpree(g, obj, e, spare, opt);
       if (r && r.picks.length) return r;
       const cs = g.spreeCosts(obj.def, e);
       if (cs.some(c => !c)) return null;
