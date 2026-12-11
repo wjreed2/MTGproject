@@ -967,7 +967,7 @@ class Game {
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
-    if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
+    if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
     if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -1849,6 +1849,7 @@ class Game {
     if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
     if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
+    if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
@@ -6395,10 +6396,17 @@ class Game {
     for (const p of this.gyOneTurn || []) {
       if (p.used || p.seq !== this.turnSeq || p.key !== now) continue;
       for (const o of this.you.graveyard) {
-        if (o.def.isLand || !F.matches(this, p.f, o, p.src)) continue;
+        if (o.def.isLand || (p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
         const info = this.castable(o, 'hand');
-        if (info) out.push({ obj: o, info, mark: () => { p.used = true; } });
+        if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
       }
+    }
+    // P15e: "you may cast it from your graveyard as an Adventure until the end of your next turn" (Mosswood Dreadknight)
+    for (const o of this.you.graveyard) {
+      if (!(o.gyAdvUntil >= (this.turnSeq || 0)) || o.def.layout !== 'adventure') continue;
+      const bk = o.def.backDef; if (!bk || !(this.sorceryOk() || bk.types.has('instant') || bk.keywords.has('flash'))) continue;   // as its type allows
+      const info = this.castable(o, 'back');
+      if (info) out.push({ obj: o, info, mark: null });
     }
     // "You may cast this card from your graveyard (or from exile)."
     for (const o of this.you.graveyard.concat(this.you.exile)) {
