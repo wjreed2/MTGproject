@@ -27,6 +27,7 @@ const KEYWORDS_MODELLED = new Set(['craft', 'escape', 'clash', 'sneak', 'decayed
   'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
   'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
+  'increment', 'amplify', 'ripple',   // POOLA (ripple: Game#ripple at cast): cards.js keywordTriggers (increment), Game#_entered (amplify)
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -896,6 +897,10 @@ function keywordTriggers(def) {
   // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own always-on 'enters with a +1/+1 counter'
   // replacement (Carnival Hellsteed & co.: two counters) goes.
   if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
+  // Amplify N (POOLA, 702.38a): Game#_entered reveals and counts; the data's own 'Amplify N' replacement goes.
+  if (kw.has('amplify')) kwOwnCopies(def, /^amplify\b/i);
+  // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.
+  if (kw.has('ripple')) kwOwnCopies(def, /^ripple\b/i);
   // Radiance (POOLA, read/radiance.js): the line's single-target effects act on each other object sharing a colour (e.rdRad).
   if (kw.has('radiance')) require('./read/radiance').mark(def);
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));

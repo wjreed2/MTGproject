@@ -251,6 +251,10 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'begin_with', card: obj, dflt: true, yesWord: 'Begin with it', noWord: 'Keep it in hand',
         text: `${obj.def.name} is in your opening hand: begin the game with it on the battlefield${exileOne ? ' (then exile a card from your hand)' : ''}?` });
     },
+    /** Amplify (702.38a): which cards sharing a creature type with it to reveal (any number; POOLA, Game#_entered). */
+    chooseAmplify(g, obj, cands) {
+      return D.choose({ what: 'amplify', text: `${obj.def.name}: amplify — reveal any number of cards that share a creature type with it`, cands, min: 0, max: cands.length, dflt: cands.slice(), private: true }) || [];
+    },
     /** Behold (701.66a): which <quality> permanent you control or card in your hand (POOLA; Game#beholdPick). */
     chooseBehold(g, cands, obj, bc) {
       const r = D.choose({ what: 'behold', text: `${obj.def.name}: behold ${/^[aeiou]/.test(bc.sub) ? 'an' : 'a'} ${bc.sub} (one you control or a card from your hand)${bc.exile ? ': it is exiled' : ''}`, cands, min: 1, max: 1, dflt: [cands.find(o => o.zone === 'hand') || cands[0]] });

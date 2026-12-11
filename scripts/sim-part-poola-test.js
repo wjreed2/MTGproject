@@ -105,6 +105,10 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'zmark') return x => { x.t.zmark = x.t.games.map(h => h.you[a].length); };
   if (kind === 'zsame') return x => { const ds = x.t.games.map((h, i) => h.you[a].length - x.t.zmark[i] - (c && x.G(c) === h ? 1 : 0)); return { ok: ds.every(v => v === ds[0]) && ds[0] >= +b, det: ds }; };
   if (kind === 'tokall') return x => { const ns = x.t.games.map(h => h.bf.filter(o => o.isToken && o.def.name === a).length); return { ok: ns.every(v => v === ns[0]) && ns[0] >= +b, det: ns }; };
+  if (kind === 'zcount') { const e5 = String(k).split(':')[4]; return x => { const n = x.G(a).you[b].filter(o => o.def.name === c).length; return { ok: n === +e5, det: n }; }; }   // expect "zcount:<seat>:<zone>:<Card>:<n>"
+  // POOLA ripple: expect "libbottom:<seat>:<Card>" the card is among the bottom 4 of the library; "libtop:<seat>:<Card>" it is on top
+  if (kind === 'libbottom') return x => { const L = x.G(a).you.library, i = L.findIndex(o => o.def.name === b); return { ok: i >= 0 && i >= L.length - 4, det: i + '/' + L.length }; };
+  if (kind === 'libtop') return x => { const L = x.G(a).you.library; return { ok: !!L[0] && L[0].def.name === b, det: L[0] && L[0].def.name }; };
   // POOLA: run "end:<seat>"  that player's end step as Game#yourTurn has it: 'end_step' triggers (each other seat sees it as an
   // opponent's), then the delayed ones
   if (kind === 'end') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g._phase('end'); g.emit('end_step'); g.flush();

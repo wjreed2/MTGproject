@@ -1333,6 +1333,21 @@ class Game {
         if (p && p.game.pilot.chooseTribute && p.game.pilot.chooseTribute(p.game, obj, n, this)) { entAdd('+1/+1', n); obj.tributePaid = true; this.note(`    tribute ${n}: ${p.game.name} puts ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${obj.def.name}`); }
         else if (p) this.note(`    tribute ${n}: ${p.game.name} declines; tribute wasn't paid`);
       } }
+    // Amplify N (702.38a, POOLA): as it enters, its controller reveals any number of cards in their hand that share a creature
+    // type with it; N +1/+1 counters for each (702.38b: each instance separately). The AI reveals every one; the person
+    // chooses (pilot.chooseAmplify). read/keyword.js NUMBERED: rd.param = N, rd.n = printed instances.
+    { const ra = this.isCreature(obj) && !obj.neutered ? RKW.kw(obj.def, 'amplify') : null;
+      if (ra && ra.param > 0) {
+        const mine = new Set(F.subsOf(this, obj));
+        const share = o => o !== obj && o.def.isCreature && (o.def.changeling || obj.def.changeling ? true : (o.def.subLc || []).some(t => mine.has(t)));
+        const cands = this.you.hand.filter(share);
+        for (let i = 0; i < (ra.n || 1) && cands.length; i++) {
+          const shown = this.pilot.chooseAmplify ? this.pilot.chooseAmplify(this, obj, cands) || [] : cands;
+          if (!shown.length) continue;
+          this.revealed(shown, 'hand');
+          entAdd('+1/+1', ra.param * shown.length); this.note(`    amplify ${ra.param}: reveals ${shown.map(o => o.def.name).join(', ')}; ${ra.param * shown.length} +1/+1 counter${ra.param * shown.length === 1 ? '' : 's'}`);
+        }
+      } }
     // Unleash (702.98a): its controller may have it enter with a +1/+1 counter (pilot.chooseUnleash; the person is asked).
     // 702.98b, it can't block while it has a +1/+1 counter: Table#canBlock.
     if (this.isCreature(obj) && this.hasKw(obj, 'unleash') && !obj.neutered && this.pilot.chooseUnleash && this.pilot.chooseUnleash(this, obj)) { entAdd('+1/+1', 1); this.note(`    unleash: ${obj.def.name} enters with a +1/+1 counter`); }
@@ -3207,6 +3222,21 @@ class Game {
    * declines only a card that would do nothing), then the rest go to the bottom in a random order.
    * "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped" (Averna).
    */
+  /** Ripple N (702.60a): reveal the top N (may), cast the same-named ones free (may), the rest to the bottom in any order. */
+  ripple(obj, n) {
+    const lib = this.you.library;
+    if (!lib.length) return;
+    if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `ripple ${n}: reveal the top ${n} cards of your library`)) { this.note(`    ripple: ${obj.def.name}, does not reveal`); return; }
+    const shown = lib.slice(0, n);
+    this.revealed(shown, 'library'); this.note(`    ripple ${n}: reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+    for (const c of shown) {
+      if (c.def.name !== obj.def.name || c.zone !== 'library') continue;
+      const info = this.castable(c, 'free');
+      if (info && (!this.pilot.chooseMay || this.pilot.chooseMay(this, { src: c }, `cast ${c.def.name} without paying its mana cost`))) { this.note(`    ripple: casts ${c.def.name}`); this.cast(c, info); }
+    }
+    const rest = shown.filter(c => c.zone === 'library' && lib.includes(c));
+    for (const c of rest) { lib.splice(lib.indexOf(c), 1); lib.push(c); }
+  }
   cascade(obj) {
     const mv = obj.def.mv, exiled = [];
     let hit = null;
@@ -5617,6 +5647,9 @@ class Game {
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
     { const used = this.turnCutsFor(obj).filter(t => t.next); if (used.length) this.turnCuts = this.turnCuts.filter(t => !used.includes(t)); }   // a "next spell" cut is used up
     this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom); this.spellGrantsNow(obj, 'convoke', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
+    // Ripple N (702.60a, POOLA): as it is cast (like cascade here, at once): its controller may reveal the top N cards, may
+    // cast any with the same name without paying their mana costs, and puts the rest on the bottom (Game#ripple).
+    { const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) this.ripple(obj, rr.param); }
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
