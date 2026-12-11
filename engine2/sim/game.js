@@ -2323,6 +2323,9 @@ class Game {
     for (let i = i0; i < trs.length; i++) {
       const r = trs[i], ev = r.a && r.a.trigger && r.a.trigger.event;
       let kind = null, later = null, bound = false;
+      // P31h: "at the beginning of your next upkeep / the next end step" (603.7): made as the ability resolves, after its effects
+      const rdN = STEP[ev] && !r.keyword ? STEP[ev].read(r, src.def) : null;
+      if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
       else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; } }
       if (!kind) { if (rec) break; continue; }
@@ -2341,6 +2344,22 @@ class Game {
       (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs });
       this.note(`    until end of ${later}: ${String(r.a.text || '').slice(0, 90)}`);
     }
+  }
+  /**
+   * P31h: a delayed step trigger (603.7a) "at the beginning of your next upkeep" (this player's own next upkeep) / "of the next
+   * end step" (whoever's comes first), made now by its source's spell or ability (read/trigger_phase.js rd.delayed). It goes on
+   * the stack then with what the making ability knew (ctx.last: Firecat Blitz's tokens). An effect that is itself a delayed
+   * one (its reading's form 'later': "exile them at the beginning of the next end step") is made by running it now.
+   */
+  armStep(src, r, rd, ctx) {
+    const effs = r.a.effects || [];
+    if (effs.length && effs.every(e => e && e.rd && e.rd.form === 'later')) { effects.run(this, effs, Object.assign({}, ctx, { rec: r, abilityText: r.a.text })); return; }
+    const carry = effects.carryOf ? effects.carryOf(ctx) : null, text = r.a.text, g = this;
+    const f = () => { if (!g.eliminated && !g.over) g.queueDelayed(src, text, { effects: effs, carry }); };   // runAt calls it; queueDelayed puts the trigger on the stack
+    if (r.a.trigger.event === 'end_step') (rd.delayed.whose === 'you' ? this : ((this.table && this.table.active) || this)).endStep.push(f);
+    else if (rd.delayed.whose === 'you') (this.atUpkeep = this.atUpkeep || []).push(f);
+    else (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    this.note(`    delayed trigger: ${String(text || '').slice(0, 90)}`);
   }
   /** The armed delayed triggers of a kind still alive (this turn; this combat). */
   laterTrigs(kind) {
@@ -2511,6 +2530,7 @@ class Game {
         if (rdS) {
           if (event !== tr.event) continue;
           if (rdS.unread) { this.skip(src.def.frontName || src.def.name, 'step trigger not read: ' + rdS.unread); continue; }
+          if (rdS.delayed) continue;   // P31h: "at the beginning of your next upkeep": armed by the ability that makes it (armLater)
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!STEP[tr.event].fits(this, rdS, evt, src)) continue;
           if (tr.once_each_turn && !rdS.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
