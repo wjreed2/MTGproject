@@ -198,6 +198,13 @@
    "expect": "Bears has protection from the chosen colour"
   },
   {
+   "id": "gods_willing_answer",
+   "card": "Gods Willing",
+   "variation": "AI choice: in answer to an opponent's spell, the colour of that spell",
+   "setup": "an opponent's Doom Blade on the stack targets Bears; the AI chooses the colour for Gods Willing",
+   "expect": "black (the spell's colour), not a colour of its own deck"
+  },
+  {
    "id": "skrelv",
    "card": "Skrelv, Defector Mite",
    "variation": "parameter: toxic N and hexproof from the chosen colour",

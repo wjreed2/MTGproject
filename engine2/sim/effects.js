@@ -6049,7 +6049,7 @@ function removal(g, e, ctx, act) {
     const picks = chosen(g, e, ctx, () => {
       const opposing = cands.filter(o => g.isForeign(o));
       if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
-      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx);
+      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
     });
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
@@ -7128,6 +7128,7 @@ function manifestOf(g, e, ctx, rd) {
     const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
     const made = g.manifest(pick, false);
     for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
+    if (made) { ctx.last = [made]; ctx.blinked = [made]; }      // "manifest dread, then attach this Equipment to / put counters on that creature" (P47)
     return !!made;
   }
   if (rd.fromHand) {
@@ -7136,7 +7137,9 @@ function manifestOf(g, e, ctx, rd) {
   }
   const n = Math.max(1, (e.n && F.quantity(g, e.n, ctx, 1)) || (rd.two ? 2 : 1));
   let any = false;
-  for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, rd.cloak)) any = true;
+  const made = [];
+  for (let i = 0; i < n && g.you.library.length; i++) { const o = g.manifest(null, rd.cloak); if (o) { any = true; made.push(o); } }
+  if (made.length) { ctx.last = made; ctx.blinked = made.slice(); }   // "… and attach this enchantment to it", "then put a +1/+1 counter on it" (P47)
   return any;
 }
 /** Put cards onto the battlefield (from hand, from what was revealed, a land from hand or graveyard, the cards exiled this way). */

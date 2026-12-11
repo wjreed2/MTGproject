@@ -685,6 +685,8 @@ function tokenForms(name, s) {
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   if (new RegExp('\\b(?:for each|number of|the number of) (?:[a-z]+ )?' + N + '\\b').test(s)) out.push('count');
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
+  if (name === 'incubate' && /\bincubates? (?:\d+|x) x times\b/.test(s)) return [];   // P47: 'incubate 3 X times' (Progenitor Exarch): X is not carried to the trigger
+  if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
@@ -726,3 +728,118 @@ module.exports.amassOf = amassOf;
 module.exports.TOKEN_KW = new Set(Object.keys(TOKEN_WORD));
 module.exports.tokenForms = tokenForms;
 module.exports.tokenSentences = tokenSentences;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// P47: the double-faced and face-down keywords. Every wording decision of them is made here; game.js (castable 'facedown',
+// faceUpCost, transform), table.js (day / night) and effects.js read the fields only.
+//   morph / megamorph / disguise: { cost: '{2}{U}', kind }   the cost to turn it face up (702.37, 702.168); a cost that is
+//       not plain mana ("Morph—Reveal a blue card", "Morph {X}{B}{B}", Fugitive Codebreaker's reduced cost) is unread: the
+//       card is never cast face down.
+//   transform: { back: '<back face name>', layout }   a double-faced card (712.1, 701.28); a card with no back face that
+//       the data calls "transform" (it transforms other things: Incubators, Equipment) is { back: null } (701.28c: a
+//       single-faced permanent never transforms).
+//   daybound / nightbound: plain (702.145; table.js applies day and night).
+//   manifest / manifest dread / cloak: { forms: ['manifest'] }   every ability that names the keyword must carry an effect
+//       a reader reads as that keyword (play_from_zone / create_token rd.form 'manifest', read/exile.js 'x_creatures'); an
+//       ability that names it with no such effect (the data dropped it, or filed it as look_at) is unread.
+const FACE_KW = ['morph', 'megamorph', 'disguise'];
+for (const name of FACE_KW) {
+  DONE.push(name);
+  SPECIAL[name] = (def, lines) => {
+    for (const l of lines) for (const it of keywordItems(l) || [l.toLowerCase()]) {
+      if (!it.startsWith(name)) continue;
+      const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
+      if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
+      return { unread: l };
+    }
+    // no printed line names it (a granted stub, or a card built from data only): the data's plain-mana parameter
+    if (/^(?:\{[^}x]+\})+$/i.test(String(def.keywords.get(name) || ''))) return { param: null, cost: String(def.keywords.get(name)).toUpperCase(), kind: name, n: 1 };
+    return { unread: lines.find(l => l.toLowerCase().startsWith(name)) || '(no printed line)' };
+  };
+}
+// a card with no printed text at all (a card built from data only: the engine's own test cards) is read from its keyword data
+const bare = def => !String((def.faceText || '') + (def.text || '')).trim();
+DONE.push('daybound', 'nightbound');
+SPECIAL.daybound = (def, lines) => (bare(def) ? { param: null, n: 1 } : plain('daybound')(def, lines));
+SPECIAL.nightbound = (def, lines) => (bare(def) ? { param: null, n: 1 } : plain('nightbound')(def, lines));
+DONE.push('transform');
+SPECIAL.transform = (def) => {
+  const b = def.backDef;
+  if (!b || def.layout !== 'transform') return { param: null, back: null, layout: def.layout || 'normal', n: 1 };
+  // (a back face's "*" power or toughness is its characteristic-defining ability: set_pt's part, read/set_pt.js rdCda)
+  // A back face's colour indicator (204, 712.8): the card data has none. A colour of the card's identity that neither face's
+  // colours nor any mana symbol of either face explains is that indicator's (Avacyn, the Purifier is red): unread.
+  if (Array.isArray(def.identity)) {
+    const seen = new Set([].concat(def.colors || [], b.colors || []));
+    for (const m of String((def.text || '') + ' ' + (b.text || '') + ' ' + ((def.cost && def.cost.raw) || '')).matchAll(/\{([^}]+)\}/g)) for (const c of m[1].toUpperCase().split('/')) seen.add(c);
+    const lost = def.identity.filter(c => !seen.has(c));
+    if (lost.length) return { unread: 'back face ' + b.name + ': its colour indicator (' + lost.join('') + ') is not in the card data' };
+  }
+  return { param: null, back: b.name, layout: 'transform', n: 1 };
+};
+const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || ''))));
+function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
+for (const name of Object.keys(MANIFEST_KW)) {
+  DONE.push(name);
+  SPECIAL[name] = (def) => {
+    const re = MANIFEST_KW[name];
+    let n = 0;
+    for (const a of def.abilities || []) {
+      const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();
+      if (!re.test(t)) continue;
+      if (name === 'manifest' && !/\bmanifests?(?! dread)\b/.test(t) && def.keywords.has('manifest dread')) continue;   // the data names "manifest" for manifest dread too
+      if (!anyManifest(a.effects)) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 160) };
+      n++;
+    }
+    if (!n && def.spell && anyManifest(def.spell.effects)) n = 1;
+    if (!n && name === 'manifest' && def.keywords.has('manifest dread')) return SPECIAL['manifest dread'](def);
+    return n ? { param: null, forms: ['manifest'], n } : { unread: '(no ability of the card manifests: ' + (linesOf(def).find(l => re.test(l.toLowerCase())) || 'no printed line') + ')' };
+  };
+}
+/** The P47 keywords whose unread wording the effect or the cast itself reports (Game#audit does not record them twice). */
+module.exports.FACE_KW = new Set(FACE_KW.concat(['transform', 'daybound', 'nightbound'], Object.keys(MANIFEST_KW)));
+/** Morph / megamorph / disguise of `def`: { kind, cost: '{2}{U}' } read above, or null. */
+module.exports.faceUpKw = function faceUpKw(def) { for (const k of FACE_KW) { const r = def && def.keywords && def.keywords.has(k) ? kw(def, k) : null; if (r) return { kind: k, cost: r.cost }; } return null; };
+/**
+ * P47: "Manifest dread" (701.62) as the card data files it: the reminder spelled out as look_at / reveal / mill steps, a
+ * look_at it leaves unread, a create_token, or nothing at all beside "then attach this Equipment to that creature". When the
+ * ability's printed words (reminder removed, trigger head removed) are exactly "Manifest dread." or "Manifest dread, then
+ * attach this Equipment to that creature.", its effects are the keyword's own: one manifest dread effect (play_from_zone,
+ * read as form 'manifest' dread), then the attach the data kept. Any other wording keeps the data's effects (and the
+ * keyword is unread when none of them manifests). Runs before the effect readers (cards.js buildDef).
+ */
+const MD_EFFECT = () => ({ op: 'play_from_zone', keyword: 'Manifest dread', text: 'Manifest dread.', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } });
+const M_EFFECT = text => ({ op: 'play_from_zone', keyword: null, text, zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } });
+// an effect whose own words are a manifest (the data filed it as create_token, look_at, reanimate …), and the spelled-out
+// reminder steps of a manifest dread the data split off after it
+const M_HEAD = /^(?:then )?(?:you )?(manifest dread|manifest the top (?:card|two cards) of (?:your|that player's) library)\.?$/;
+const MD_TAIL = /^(?:put )?(?:one|it|them) onto the battlefield face down as a 2\/2 creature\.?$|^(?:put )?the other into your graveyard\.?$/;
+function manifestDreadEffects(def) {
+  if (!def || !def.keywords || !def.keywords.has || !['manifest dread', 'manifest'].some(k => def.keywords.has(k))) return def;
+  for (const a of def.abilities || []) {
+    if (!a || a.rdMd) continue;
+    let t = String(a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (a.kind === 'triggered') t = t.replace(/^(?:[a-z' ]+ — )?(?:when|whenever|at)\b[^,]*, /, '');
+    const effs = a.effects || [];
+    if (/^manifest dread\.?$/.test(t)) a.effects = [MD_EFFECT()];
+    else if (/^manifest dread, then attach this equipment to that creature\.?$/.test(t)) { const at = effs.find(e => e && e.op === 'attach'); if (!at) continue; a.effects = [MD_EFFECT(), Object.assign({}, at, { keyword: null, text: 'then attach this Equipment to that creature' })]; }
+    else if (/^manifest the top (card|two cards) of your library\.?$/.test(t) && effs.length === 1) a.effects = [M_EFFECT(t)];
+    else {
+      // effect by effect: a manifest filed under another op becomes the keyword's own effect; its split-off reminder steps go
+      const lcT = e => String((e && e.text) || '').replace(/\([^)]*\)/g, ' ').replace(/:.*$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      let hit = false; const out = [];
+      for (const e of effs) {
+        const m = e && e.op !== 'play_from_zone' && M_HEAD.exec(lcT(e));
+        if (m) { hit = true; out.push(m[1] === 'manifest dread' ? MD_EFFECT() : M_EFFECT(m[1])); continue; }
+        if (hit && e && MD_TAIL.test(lcT(e))) continue;
+        out.push(e);
+      }
+      if (!hit) continue;
+      a.effects = out;
+    }
+    try { Object.defineProperty(a, 'rdMd', { value: true, enumerable: false }); } catch (_) { /* frozen */ }
+  }
+  return def;
+}
+module.exports.manifestDreadEffects = manifestDreadEffects;

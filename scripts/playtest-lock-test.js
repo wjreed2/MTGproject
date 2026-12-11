@@ -200,6 +200,26 @@ console.log('reading check');
   check('"whenever you commit a crime" adds words:trigger:gains_ability_word_bonus', st('gains_ability_word_bonus', 'Whenever you commit a crime, draw a card.') === 'draw,trigger:gains_ability_word_bonus,words:trigger:gains_ability_word_bonus');
 }
 {
+  console.log('P47: transform / morph / disguise / manifest wordings read/keyword.js leaves unread give words:keyword:<name>; transforms / turned_face_up heads read/trigger_face.js leaves unread give words:trigger:<event>');
+  const L = require('./playtest-card-lock');
+  const morph = (line) => ({ name: 'Test Morph', keywords: new Map([['morph', null]]), text: line, abilities: [] });
+  check('Morph {2}{U} is keyword:morph only', !L.partsOf(morph('Morph {2}{U}')).has('words:keyword:morph') && L.partsOf(morph('Morph {2}{U}')).has('keyword:morph'), [...L.partsOf(morph('Morph {2}{U}'))]);
+  check('Morph\u2014Reveal a blue card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'));
+  check('Morph {X}{B}{B} is words:keyword:morph', L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'));
+  const dis = { name: 'Test Disguise', keywords: new Map([['disguise', null]]), text: 'Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.', abilities: [] };
+  check('a reduced disguise cost is words:keyword:disguise', L.partsOf(dis).has('words:keyword:disguise'));
+  const md = (text, effects) => ({ name: 'Test Dread', keywords: new Map([['manifest dread', null]]), text, abilities: [{ kind: 'triggered', text, trigger: { event: 'etb' }, effects }] });
+  const pfz = { op: 'play_from_zone', keyword: 'Manifest dread', text: 'Manifest dread.', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' }, rd: { form: 'manifest', dread: true } };
+  check('a manifest dread ability with a manifest effect is keyword:manifest dread only', !L.partsOf(md('When this creature enters, manifest dread.', [pfz])).has('words:keyword:manifest dread'));
+  check('one with no manifest effect is words:keyword:manifest dread', L.partsOf(md('When this creature enters, manifest dread twice.', [{ op: 'draw', text: 'x', rd: { form: 'x' } }])).has('words:keyword:manifest dread'));
+  const st = (ev, text) => [...L.partsOf({ name: 'Test Face', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+  check('"when this creature is turned face up" (filed as transforms) is read', st('transforms', 'When this creature is turned face up, draw a card.') === 'draw,trigger:transforms');
+  check('"whenever a permanent you control is turned face up" is read', st('turned_face_up', 'Whenever a permanent you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up');
+  check('"when equipped creature transforms" is read', st('transforms', 'When equipped creature transforms, draw a card.') === 'draw,trigger:transforms');
+  check('"transforms or enters transformed" adds words:trigger:transforms', st('transforms', 'Whenever a permanent you control transforms or a permanent you control enters transformed, draw a card.') === 'draw,trigger:transforms,words:trigger:transforms');
+  check('two heads joined by "and whenever" add words:trigger:turned_face_up', st('turned_face_up', 'Whenever another Detective you control enters and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up,words:trigger:turned_face_up');
+}
+{
   console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Dragon', keywords: new Map([['treasure', null]]), text: 'Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."', abilities: [] };

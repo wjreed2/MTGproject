@@ -2609,6 +2609,29 @@
    ]
   },
   {
+   "card": "Psychic Pickpocket",
+   "variation": "connive, AI choice: nothing of an opponent's to return, the reflexive 'return up to one target nonland permanent' chooses none (never the Pickpocket itself)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Psychic Pickpocket"
+    },
+    {
+     "top": "me:Lightning Bolt"
+    },
+    {
+     "fire": "me:Psychic Pickpocket",
+     "k": 0,
+     "ai": true
+    },
+    {
+     "where": {
+      "me:Psychic Pickpocket": "battlefield"
+     }
+    }
+   ]
+  },
+  {
    "card": "Ledger Shredder",
    "variation": "connive: draws, discards a nonland card, +1/+1 counter",
    "text": "",
