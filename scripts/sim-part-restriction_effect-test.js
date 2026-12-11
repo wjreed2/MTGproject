@@ -61,6 +61,8 @@ function runRow(r) {
   }
   if (r.how === 'lure') return lureRow(r, tag);
   if (r.how === 'block_req') return blockReqRow(r, tag);
+  if (r.how === 'block_req2') return blockReq2Row(r, tag);
+  if (r.how === 'noblock') return noBlockRow(r, tag);
   if (r.how === 'unblk') return unblkRow(r, tag);
   if (r.how === 'suspect') return suspectRow(r, tag);
   if (r.how === 'lose') return loseRow(r, tag);
@@ -186,6 +188,70 @@ function blockReqRow(r, tag) {
   b.mods = b.mods.filter(m => m.kw !== 'cant_block'); h.dirty();
   t.cleanup();
   check(`${tag}"this turn": no requirement after cleanup`, !t.blockReqs(h, b).length, t.blockReqs(h, b));
+}
+
+// P54i restriction:must_block, two targets in one effect: "Target creature blocks target creature this turn if able" (Hunt Down
+// as a sorcery, Rimehorn Aurochs as an activation paid with snow mana). The AI aims an opponent's creature at its own attacker;
+// the person's seat picks both (the person is asked twice; the first pick must block the second). Four seats: only the chosen
+// blocker is bound, no creature of the caster's or the other seats; an illegal target on resolution does nothing; cleanup ends it.
+function blockReq2Row(r, tag) {
+  const blockers = ['Llanowar Elves', 'Prodigal Sorcerer'];
+  const t = scene([r.card, 'Craw Wurm', 'Snow-Covered Forest', ...blockers], 4), [g, h, k, l] = t.games;
+  const human = r.seat === 'person';
+  for (const b of blockers) { put(h, b); }
+  put(k, 'Llanowar Elves'); put(l, 'Prodigal Sorcerer');
+  const wurm = put(g, 'Craw Wurm');
+  const want = h.bf.find(x => same(x, 'Prodigal Sorcerer'));
+  const asked = [];
+  if (human) { g.pilot = makeHumanPilot({ yesno: () => true, priority: () => null, choose: q => { asked.push(q.text); return q.cands.includes(want) ? [want] : q.cands.includes(wurm) ? [wurm] : []; } }); g.isHuman = true; }
+  const go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  let src;
+  if (r.src === 'act') { src = put(g, r.card); for (let i = 0; i < 3; i++) lands(g, 1, 'Snow-Covered Forest'); const rec = src.def.activated[r.ab || 0], info = g.activatable(src, rec); check(`${tag}activatable with snow mana`, !!info, L.whyNotAbility(g, src, rec)); if (!info) return; g.activate(src, rec, info); }
+  else { lands(g, 2, 'Forest'); const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); if (!info) return; g.cast(o, info); }
+  if (r.gone) { want.zone === 'battlefield' && h.move(want, 'graveyard'); h.flush(); }
+  go();
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|block requirement/.test(x))), [...g.skips]);
+  const bound = t.games.map(x => x.bf.filter(b => t.blockReqs(x, b).length || (b.mods || []).some(m => m.blockReq)));
+  if (r.gone) { check(`${tag}a target gone on resolution: nobody is bound`, bound.every(x => !x.length), bound.map(x => x.map(b => b.def.name))); return; }
+  const n = bound.reduce((s, x) => s + x.length, 0);
+  check(`${tag}WHO: exactly one creature of an opponent is bound, none of the caster's`, n === 1 && !bound[0].length, bound.map(x => x.map(b => b.def.name)));
+  const si = bound.findIndex(x => x.length); if (si < 1) return;
+  const d = t.games[si], b = bound[si][0], m = (b.mods || []).find(x => x.blockReq);
+  if (human) check(`${tag}person: chose the blocker and the attacker (${asked.length} questions)`, b === want && m.att === wurm, asked);
+  check(`${tag}the second target is the caster's creature`, m.att && m.att.home === undefined ? g.bf.includes(m.att) : g.bf.includes(m.att), m.att && m.att.def.name);
+  const a = m.att; a.attacking = true;
+  check(`${tag}person: a refused block names "${r.card}"`, t.blockReqs(d, b)[0] && t.blockReqs(d, b)[0].src === r.card, t.blockReqs(d, b));
+  const blocks = () => { for (const x of d.bf) { x.blocking = null; x.blockingAtts = null; } const out = t.declareBlocks(g, new Map([[a, g.opps.find(p => p.game === d)]])); const x = out.get(a); return x ? x.blockers : []; };
+  check(`${tag}AI: ${b.def.name} blocks ${a.def.name}`, blocks().includes(b), blocks().map(x => x.def.name));
+  d.addMod(b, { kw: 'cant_block', until: 'eot' }); d.dirty(); t.crossDirty = true;
+  check(`${tag}can't beats can: with "can't block" it does not block`, !blocks().includes(b));
+  b.mods = b.mods.filter(x => x.kw !== 'cant_block'); d.dirty();
+  t.cleanup();
+  check(`${tag}"this turn": no requirement after cleanup`, !t.blockReqs(d, b).length, t.blockReqs(d, b));
+}
+
+// P54i restriction:cant_block, the lock "<creatures> can't block creatures you control" (Bower Passage, Heat Wave's blue line,
+// Storm, Windrider): four seats. Seat 1's creatures in r.cant can't block seat 0's attacker (the AI does not declare them, the
+// person is refused naming the card), those in r.can can; the same creatures may still block seat 2's attacker (only "creatures
+// YOU control"); a lure on the attacker does not make them block (101.2); with the card gone they can block again.
+function noBlockRow(r, tag) {
+  const t = scene([r.card, 'Craw Wurm', ...r.cant, ...r.can], 4), [g, h, k] = t.games;
+  const src = put(g, r.card), att = put(g, 'Craw Wurm'), other = put(k, 'Craw Wurm');
+  const cant = r.cant.map(n => put(h, n)), can = r.can.map(n => put(h, n));
+  for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+  for (const b of cant) {
+    check(`${tag}AI: ${b.def.name} can't block ${r.card}'s controller's attacker`, !t.canBlock(h, b, g, att));
+    const why = t.cantBlockWhy(h, b, g, att);
+    check(`${tag}person: refused with the card's words`, why.includes(r.card) && why.includes("can't"), why);
+    check(`${tag}WHO: ${b.def.name} may still block seat 2's attacker`, t.canBlock(h, b, k, other));
+  }
+  for (const b of can) check(`${tag}${b.def.name} (not named) can block`, t.canBlock(h, b, g, att), t.cantBlockWhy(h, b, g, att));
+  check(`${tag}the card's controller's own creatures are not bound`, !t.noBlockYours(g, att, k));
+  att.attacking = true; g.addMod(att, { kw: 'lure_all', until: 'eot', src: 'test' }); g.dirty(); t.crossDirty = true;
+  const out = t.declareBlocks(g, new Map([[att, g.opps.find(p => p.game === h)]])), bl = (out.get(att) || { blockers: [] }).blockers;
+  check(`${tag}can't beats can: a lure does not make ${cant.map(b => b.def.name).join(', ')} block`, !cant.some(b => bl.includes(b)), bl.map(b => b.def.name));
+  g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+  check(`${tag}with ${r.card} gone they can block`, cant.every(b => t.canBlock(h, b, g, att)));
 }
 
 // P54e: suspect filed as menace + cant_block (the restriction half read 'by' the grant's suspect form): the creature is

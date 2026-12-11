@@ -4372,7 +4372,9 @@ const OPS = {
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const grp = rd.oneOf ? {} : null;
-        for (const o of mine) grant(g, o, rd, ctx, grp);
+        // P15d: "until you exile another card with this artifact" (Unstable Amulet): the earlier card's permission ends now
+        if (rd.untilNext && ctx.src) for (const x of g.you.exile) if (x.playUntilNext === ctx.src && !mine.includes(x)) { x.playableUntil = 0; x.playUntilNext = null; }
+        for (const o of mine) { grant(g, o, rd, ctx, grp); if (rd.untilNext) o.playUntilNext = ctx.src; }
         g.note(`    may ${rd.verb} ${mine.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
         return true;
       }
@@ -4759,6 +4761,12 @@ const OPS = {
   restriction(g, e, ctx) {
     // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
+    // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
+    // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).
+    if (rd.form === 'shape' && rd.shape) {
+      if (rd.shape.part) return !ctx.announcing && !!(ctx.shapeDid && ctx.shapeDid.size);
+      return shapeOp(g, e, ctx, Object.assign({ form: 'shape' }, rd.shape));
+    }
     // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
     if (rd.form === 'emblem_nomax') {
       if (ctx.announcing) return false;
@@ -4908,6 +4916,27 @@ const OPS = {
     // P54e: "Target creature blocks this creature / it / that Wolf this turn if able" (509.1c): the target gets a requirement to
     // block ONE attacker (rd.blockReq: 'self' the source, 'evt' the trigger's object, 'prev' the earlier effect's target);
     // Table#blockReqs reads it in the AI's and the person's block declarations.
+    if (rd.form === 'block_req' && rd.blockReq === 'tgt2') {
+      // P54i: "Target creature blocks target creature this turn if able" (Hunt Down): two targets, the first must block the
+      // second. The AI aims an opponent's creature at one of its own; the person picks both from any creature (115.1).
+      if (!g.table) return false;
+      const all = [g.bf, g.foreignBf()].flat().filter(o => (o.home || g).isCreature(o));
+      const pick = () => {
+        const ok = o => !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud');
+        const own = g.bf.filter(o => g.isCreature(o)), foe = g.foreignBf().filter(o => (o.home || g).isCreature(o) && ok(o));
+        const b = g.pilot.chooseEnemyTargets(g, g.isHuman ? all.filter(o => o.home ? ok(o) : true) : foe, 1, 'tap')[0];
+        const a = b && g.pilot.chooseOwnTargets(g, (g.isHuman ? all : own).filter(o => o !== b), 1, { op: 'block_req', src: ctx.src })[0];
+        return b && a ? [b, a] : [];
+      };
+      if (ctx.announcing) { chosen(g, e, ctx, pick); return false; }
+      const raw = ctx.picked && ctx.announced && ctx.announced.has(e) ? (ctx.picked.get(e) || []) : pick();
+      const [blk, att] = raw;
+      if (!blk || !att || !raw.every(x => x.zone === 'battlefield' && legalTarget(g, x, ctx))) return false;
+      const m = { blockReq: true, until: 'eot', src: cardName(ctx) }; Object.defineProperty(m, 'att', { value: att, enumerable: false });
+      (blk.home || g).addMod(blk, m);
+      g.note(`    ${blk.def.name} must block ${att.def.name} this turn if able`); g.table.crossDirty = true;
+      return true;
+    }
     if (rd.form === 'block_req') {
       let att = null;
       if (rd.blockReq === 'prev') {
@@ -5473,8 +5502,8 @@ function shapeRead(e, ctx) {
  * effect with one timestamp (layers.js). Targets are chosen as the spell or ability goes on the stack; a group is found
  * on resolution; "it" is what the step before acted on.
  */
-function shapeOp(g, e, ctx) {
-  const rd = shapeRead(e, ctx);
+function shapeOp(g, e, ctx, rdOver) {
+  const rd = rdOver || shapeRead(e, ctx);
   if (rd.form === 'part') {
     // said in the same sentence as the change before it ("becomes an X/X creature"), and applied with it as one effect:
     // the deck check's coverage hears that this half was done too (it changes nothing more by itself)
@@ -5541,6 +5570,30 @@ function shapeOp(g, e, ctx) {
   };
   let one = sp;
   if (sp.chosenLand) { const ty = ctx.chosenLandType; if (!ty) return false; one = Object.assign({}, sp, { subs: { set: [ty], kind: 'land' } }); }   // the type chosen as it resolves
+  // P23b: the choice the change names (read/change_type.js): the source's as it entered ('src'), the one this ability made
+  // just before ('that': ctx), or one made now as it resolves ('pick', 608.2d; the person is asked through human.js)
+  if (sp.chosen || sp.chosenC || sp.chosenL) {
+    const subIn = (sb, k, v) => (sb && (sb.set || sb.add || []).includes(k) ? Object.assign({}, sb, sb.set ? { set: sb.set.map(x => (x === k ? v : x)) } : { add: sb.add.map(x => (x === k ? v : x)) }) : sb);
+    if (sp.chosen) {
+      let t = sp.chosen === 'src' ? src && src.chosenType : ctx.chosenType;
+      if (!t && sp.chosen === 'pick' && g.pilot.chooseCreatureType) { t = g.pilot.chooseCreatureType(g, src, { harm: sp.harm }); if (t) { ctx.chosenType = t; g.note(`    ${cardName(ctx)}: chooses ${t}`); } }
+      if (!t) return skip(g, ctx, e.op + ': no creature type was chosen: ' + String(e.text || ctx.abilityText || '').slice(0, 60));
+      one = Object.assign({}, one, { subs: subIn(one.subs, '$type', String(t).toLowerCase()) });
+    }
+    if (sp.chosenC) {
+      let c = sp.chosenC === 'src' ? src && src.chosenColor : ctx.chosenColor;
+      if (!c && sp.chosenC === 'pick' && g.pilot.chooseColor) { c = g.pilot.chooseColor(g, src, Object.assign({}, ctx, { forShape: objs })); if (/^[WUBRG]$/.test(c || '')) { ctx.chosenColor = c; g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[c]}`); } }
+      if (!/^[WUBRG]$/.test(c || '')) return skip(g, ctx, e.op + ': no colour was chosen: ' + String(e.text || ctx.abilityText || '').slice(0, 60));
+      const cs = one.colors; one = Object.assign({}, one, { colors: cs.set ? { set: cs.set.map(x => (x === '$color' ? c : x)) } : { add: cs.add.map(x => (x === '$color' ? c : x)) } });
+    }
+    if (sp.chosenL) {
+      let t = sp.chosenL === 'src' ? src && src.chosenLandType : ctx.chosenLandType;
+      if (!t && sp.chosenL === 'pick' && g.pilot.chooseBasicLandType) { t = g.pilot.chooseBasicLandType(g, objs[0], ctx); if (t) { ctx.chosenLandType = String(t).toLowerCase(); g.note(`    ${cardName(ctx)}: chooses ${t}`); } }
+      if (!t) return skip(g, ctx, e.op + ': no basic land type was chosen: ' + String(e.text || ctx.abilityText || '').slice(0, 60));
+      one = Object.assign({}, one, { subs: subIn(one.subs, '$land', String(t).toLowerCase()) });
+    }
+    one = Object.assign({}, one, { chosen: null, chosenC: null, chosenL: null });
+  }
   if (sp.pt) { const p = lock(sp.pt.p), t = lock(sp.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(sp.pt)); one = Object.assign({}, one, { pt: { p, t } }); }
   const d = rd.dur;
   const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : 'perm';
@@ -5570,6 +5623,7 @@ function shapeOp(g, e, ctx) {
 function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
+  if (rd.by === 'crew' || rd.by === 'station') return true;                  // P23b: Game#crew; k7d.js (Game#isCreature at N+)
   return rd.parked ? false : skip(g, ctx, e.op + ' (' + rd.by + ') not modelled: ' + String(e.text || ctx.abilityText || '').slice(0, 70));
 }
 
@@ -7222,6 +7276,13 @@ function castPaidNow(g, o, rd, ctx) {
   g.cast(o, info);
   return true;
 }
+/** P15d: the X of "with mana value X or less": this spell's X, the trigger's damage, or the mana value of the spell cast (Sunbird's Invocation). */
+function mvCapOf(rd, ctx) {
+  if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
+  if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
+  if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
+  return rd.mvMax != null ? rd.mvMax : null;
+}
 function castNow(g, e, ctx, rd, ff) {
   // "you may cast target instant card from your graveyard …" (Torrential Gearhulk, Dreadhorde Arcanist, Memory Plunder): the
   // card is the target, chosen as the spell or ability goes on the stack (601.2c / 603.3d) and still there on resolution
@@ -7258,12 +7319,20 @@ function castNow(g, e, ctx, rd, ff) {
     { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
       const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
-      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), 1) > 0; }
+      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }
+    case 'evt_gy': {
+      // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): the discarded card, if still there
+      const o = ctx.evt && ctx.evt.obj;
+      if (!o || o.zone !== 'graveyard' || o.def.isLand || !g.you.graveyard.includes(o)) return false;
+      return castPaidNow(g, o, rd, ctx);
+    }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
-      return castFreeNow(g, seen.filter(o => !o.def.isLand && F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw)), rd.max) > 0;
+      const cap = rd.mvCap ? mvCapOf(rd, ctx) : null;
+      if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
+      return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || o.def.mv <= cap)), rd.max) > 0;
     }
     case 'last': {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
@@ -7274,14 +7343,18 @@ function castNow(g, e, ctx, rd, ff) {
       if (rd.altPay) {
         // paying life / energy equal to its mana value instead of its mana cost (Bismuth Mindrender, Amped Raptor)
         const o = cands.find(x => !x.def.isLand); if (!o) return false;
-        const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : (pc.energy || 0) >= n;
+        const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 0 : (pc.energy || 0) >= n;
         if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
         const info = g.castable(o, 'free'); if (!info) return false;
-        if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); } else { pc.energy -= n; g.note(`    pay ${n} energy`); }
+        if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
+        else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x))[0] || g.you.hand[0]; g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
+        else { pc.energy -= n; g.note(`    pay ${n} energy`); }
         g.cast(o, info); return true;
       }
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
+      // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
+      if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
       return castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter }) > 0;
     }
     case 'opp_hand': {
@@ -7315,6 +7388,32 @@ function castNow(g, e, ctx, rd, ff) {
       if (rd.exileAfter) info.exileAfter = true;
       g.cast(p, info);
       return true;
+    }
+    case 'owner_exiled_with': {
+      // P15d: "the exiled card's owner may cast that card without paying its mana cost" (Spell Queller): each card exiled with
+      // the source, cast now by its owner (that player's pilot or the person's prompt)
+      let n = 0;
+      for (const h of (g.table ? g.table.games : [g])) {
+        if (h.eliminated) continue;
+        const mine = h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand);
+        if (!mine.length) continue;
+        n += rd.free ? castFreeNow(h, mine, rd.max) : (castPaidNow(h, mine[0], rd, ctx) ? 1 : 0);
+      }
+      return n > 0;
+    }
+    case 'exiled_with': {
+      // P15d: "You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that
+      // spell" (Summon: Esper Valigarmanda): one card of those types exiled with the source (in any player's exile), now, paid
+      const cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(h, ff, o, ctx.src)));
+      if (!cands.length) return false;
+      const ok = cands.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv);
+      const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cands, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast`) || [])[0] : ok[0];
+      if (!pick || !cands.includes(pick)) return false;
+      const p = pick.home && pick.home !== g ? g.borrow(pick.home, pick, 'quiet') : pick;
+      if (!p) return false;
+      if (castPaidNow(g, p, rd, ctx)) return true;
+      if (p !== pick && p.zone === 'exile') { g.you.exile.splice(g.you.exile.indexOf(p), 1); }
+      return false;
     }
     case 'gy': {
       // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If that card would
@@ -7428,6 +7527,35 @@ function putOf(g, e, ctx, rd, f) {
     g.move(it, 'battlefield', { tapped, withCounters: rd.withCounters || undefined });
     ctx.last = it.zone === 'battlefield' ? [it] : [];
     return it.zone === 'battlefield';
+  }
+  if (rd.pool === 'self_hand') {
+    // P15d: "Put this card from your hand onto the battlefield" (Talon Gates of Madara): the card the ability was activated from
+    const o = ctx.src; if (!o || o.zone !== 'hand') return false;
+    g.note(`    put ${o.def.name} onto the battlefield from hand`); g.move(o, 'battlefield', { tapped }); return o.zone === 'battlefield';
+  }
+  if (rd.pool === 'each_hand') {
+    // P15d: Show and Tell: each player in turn order chooses up to one card of those types from their hand; all enter at once
+    const order = g.table ? g.table.orderFrom(g.table.active) : [g], picks = [];
+    for (const h of order) {
+      const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
+      if (!cands.length) continue;
+      const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).filter(o => cands.includes(o))[0];
+      if (one) picks.push([h, one]);
+    }
+    for (const [h, o] of picks) { h.note(`    ${h.name} puts ${o.def.name} onto the battlefield`); h.move(o, 'battlefield'); }
+    return picks.length > 0;
+  }
+  if (rd.pool === 'among') {
+    // P15d: "Put all artifact cards from among them onto the battlefield" (Tezzeret), "You may put any number of creature and/or
+    // land cards from among them …" (Xenagos), "… land cards … tapped" from the cards just milled (Rampant Frogantua)
+    const src = [].concat(rd.zone === 'graveyard' ? (ctx.milled || ctx.last || []) : (ctx.last || []));
+    const cands = src.filter(o => o && o.zone === rd.zone && (o.home || g) === g && rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
+    if (!cands.length) return false;
+    const picks = (rd.anyNum ? (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length, 'battlefield') : g.pilot.chooseCards(g, cands, cands.length, 'battlefield')) || [] : cands).filter(o => cands.includes(o));
+    for (const o of picks) g.move(o, 'battlefield', { tapped });
+    if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+    ctx.last = picks.filter(o => o.zone === 'battlefield');
+    return picks.length > 0;
   }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
