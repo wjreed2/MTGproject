@@ -2075,7 +2075,7 @@ class Game {
 
   sba() {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
-    { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
+    { const T = this.table || this; if (T.dmgOpen || T.resolveOpen) { T.sbaWanted = true; return; } }   // 704.3: none while a spell or ability resolves (Table#run)
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
     if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
@@ -2938,6 +2938,7 @@ class Game {
     // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
     if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some) ctx.evt = Object.assign({}, evt, { amount: TDIS.batchCount(rec.a.trigger.rdDiscard, evt) });
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
+    { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (evt && evt.cycled && evt.cycleX != null && evt.obj === src) ctx.x = evt.cycleX;   // P50: "when you cycle this card, … X" (Shark Typhoon): the X of its cycling cost
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
@@ -3312,7 +3313,7 @@ class Game {
       b = T.dmgOpen; T.dmgOpen = null;
       if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
-      if (T.sbaWanted) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
+      if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }
   }
   /** A batch of damage records: every seat's "deals damage" / "is dealt damage" triggers that it sets off are queued. */
@@ -4403,6 +4404,7 @@ class Game {
     for (const p of this.opps || []) if (p.game) p.game.you.monarch = false;
     this.you.monarch = true;
     this.note('    you become the monarch');
+    this.emit('becomes_monarch', { controller: 'you' });   // P31i: "whenever you / an opponent become(s) the monarch" (forwarded)
   }
   /** Waterbend, earthbend, firebend or airbend: counted per turn, and an event of its own. */
   bend(kind) {
@@ -7860,7 +7862,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked']);
+  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

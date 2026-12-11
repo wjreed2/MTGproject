@@ -1,0 +1,154 @@
+{
+ "part": "amount",
+ "ops": [
+  "create_token",
+  "put_counter"
+ ],
+ "cards": "./fixtures/parts/p35e-cards.json",
+ "rows": [
+  {
+   "card": "Fractal Anomaly",
+   "variation": "0/0 token then X counters (X = cards drawn this turn): it lives (704.3)",
+   "steps": [
+    {
+     "run": "draw",
+     "draw": {
+      "me": 2
+     }
+    },
+    {
+     "cast": "me:Fractal Anomaly"
+    },
+    {
+     "count": {
+      "me:Fractal Token": 1
+     }
+    },
+    {
+     "expect": {
+      "the Fractal is 3/3": "tokPT"
+     },
+     "tokPT": {
+      "me": "Fractal 3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wild Hypothesis",
+   "variation": "X as paid (3): a 3/3 Fractal, on the person's seat",
+   "steps": [
+    {
+     "cast": "me:Wild Hypothesis",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:Fractal Token": 1
+     }
+    },
+    {
+     "expect": {
+      "the Fractal is 3/3": "tokPT"
+     },
+     "tokPT": {
+      "me": "Fractal 3/3"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Wild Hypothesis",
+   "variation": "X = 0: the 0/0 dies at the check after it resolves",
+   "steps": [
+    {
+     "cast": "me:Wild Hypothesis",
+     "x": 0
+    },
+    {
+     "count": {
+      "me:Fractal Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Snarl Song",
+   "variation": "two 0/0 tokens, X counters on each (converge 3) (3 seats: only the caster gets them)",
+   "steps": [
+    {
+     "cast": "me:Snarl Song",
+     "pool": [
+      "G",
+      "U",
+      "R",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "me:Fractal Token": 2,
+      "op:Fractal Token": 0,
+      "op2:Fractal Token": 0
+     }
+    },
+    {
+     "expect": {
+      "both Fractals 3/3": "tokPT"
+     },
+     "tokPT": {
+      "me": "Fractal 3/3"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Paradox Zone",
+   "variation": "trigger: double growth counters (1 -> 2), then a 0/0 with X = 2",
+   "steps": [
+    {
+     "put": "me:Paradox Zone"
+    },
+    {
+     "fire": "me:Paradox Zone"
+    },
+    {
+     "count": {
+      "me:Fractal Token": 1
+     }
+    },
+    {
+     "expect": {
+      "the Fractal is 2/2": "tokPT"
+     },
+     "tokPT": {
+      "me": "Fractal 2/2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Deekah, Fractal Theorist",
+   "variation": "magecraft: X = that spell's mana value (Wild Hypothesis X=2: MV 3)",
+   "steps": [
+    {
+     "put": "me:Deekah, Fractal Theorist"
+    },
+    {
+     "cast": "me:Wild Hypothesis",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:Fractal Token": 2
+     }
+    }
+   ]
+  }
+ ]
+}

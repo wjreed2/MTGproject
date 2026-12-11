@@ -664,9 +664,7 @@
      "the deck check never saw this work: If you win the flip, return Molten Birth to its owner's hand."
     ],
     "Okaun, Eye of Chaos": [
-     "the deck check never saw this work: Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
-     "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
-     "the engine can't yet do: Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
+     "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
     ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
@@ -690,9 +688,6 @@
     "Risky Move": [
      "the deck check never saw this work: When you gain control of this enchantment from another player, choose a creature you control and an opponent.",
      "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
-    ],
-    "Tavern Scoundrel": [
-     "the engine can't yet do: Whenever you win a coin flip, create two Treasure tokens."
     ],
     "Tibalt's Trickery": [
      "the deck check never saw this work: Choose 1, 2, or 3 at random.",
@@ -1167,9 +1162,7 @@
      "the deck check never saw this work: For each odd result, create a 1/2 blue Bird creature token with flying named Storm Crow."
     ],
     "Barbarian Class": [
-     "the deck check never saw this work: Whenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn.",
-     "the engine can't yet do: If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
-     "the engine can't yet do: Whenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn."
+     "the engine can't yet do: If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll."
     ],
     "Berserker's Frenzy": [
      "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
@@ -1246,7 +1239,6 @@
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
     ],
     "Lightfoot Rogue": [
-     "the deck check never saw this work: 1—9 | This creature gains deathtouch until end of turn.",
      "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
      "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
@@ -1317,9 +1309,7 @@
      "the engine can't yet do: 1 | Trapped!"
     ],
     "Vexing Puzzlebox": [
-     "the deck check never saw this work: Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result.",
-     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
-     "the engine can't yet do: Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result."
+     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle."
     ],
     "Wand of Wonder": [
      "the deck check never saw this work: 10—19 | X is two.",
@@ -1583,10 +1573,6 @@
     ],
     "Barad-dûr": [
      "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X."
-    ],
-    "Call of the Ring": [
-     "the deck check never saw this work: Whenever you choose a creature as your Ring-bearer, you may pay 2 life.",
-     "the engine can't yet do: Whenever you choose a creature as your Ring-bearer, you may pay 2 life."
     ],
     "Corsairs of Umbar": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, amass Orcs 3.",
@@ -3600,9 +3586,6 @@
      "the deck check never saw this work: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs.",
      "the engine can't yet do: Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
      "the engine can't yet do: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs."
-    ],
-    "Sefris of the Hidden Ways": [
-     "the deck check never saw this work: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield."
     ],
     "Sunblast Angel": [
      "the deck check never saw this work: When this creature enters, destroy all tapped creatures."
