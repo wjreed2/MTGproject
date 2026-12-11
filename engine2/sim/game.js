@@ -80,6 +80,7 @@ const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost trig
 const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
 const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
 const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
+const TEXPL = require('./read/trigger_exploits');   // K5 (rec.a.trigger.rdExploits)
 const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
 const TCRIME = require('./read/trigger_commits_crime');
@@ -1361,13 +1362,7 @@ class Game {
       }
     }
     this.putCounters(obj, ent, { entering: true, by: this });
-    // Soulbond: pair with an unpaired creature as either enters.
-    if (this.isCreature(obj)) {
-      const free = o => o.zone === 'battlefield' && this.isCreature(o) && !(o.pairedWith && o.pairedWith.zone === 'battlefield');
-      const mate = d.keywords.has('soulbond') ? this.bf.filter(o => o !== obj && free(o)).sort((a, b) => this.chars(b).power - this.chars(a).power)[0]
-        : this.bf.find(o => o !== obj && o.def.keywords.has('soulbond') && free(o));
-      if (mate) { obj.pairedWith = mate; mate.pairedWith = obj; this.dirty(); this.note(`    ${d.name} is paired with ${mate.def.name}`); }
-    }
+    obj.pairedWith = null;   // K5: soulbond pairs by its trigger (cards.js keywordTriggers, 702.95a); a new object is unpaired (400.7)
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
     obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
@@ -1658,9 +1653,10 @@ class Game {
   addCounter(obj, kind, n, opts) {
     if (obj.zone !== 'battlefield' || !n) return;
     if (n > 0) return void this.putCounters(obj, { [kind]: n }, opts);
-    const c = obj.counters = obj.counters || {};
+    const c = obj.counters = obj.counters || {}, was = c[kind] || 0;
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
+    if (kind === 'time' && was > 0 && !c[kind]) this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
   }
   /**
    * One counter event (122.6): `bundle` { kind: n } put on `obj` at once (everything a permanent enters with is one event,
@@ -2186,7 +2182,7 @@ class Game {
    * ascend, you get the city's blessing for the rest of the game. Checked whenever the game checks its state.
    */
   ascendCheck() {
-    if (!this.you.blessing && this.bf.length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && o.def.keywords && o.def.keywords.has('ascend'))) {
+    if (!this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && RKW.kw(o.def, 'ascend'))) {   // K5: read/keyword.js; phased-out permanents don't count (702.26b)
       this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`);
     }
     return !!this.you.blessing;
@@ -2195,6 +2191,7 @@ class Game {
     // 704.5b: attempted to draw from an empty library since the last check
     if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
     this.ascendCheck();
+    for (const o of this.bf) if (o.pairedWith && (!RKW.pairedMate(o) || !this.isCreature(o) || !this.isCreature(o.pairedWith))) { const m = o.pairedWith; o.pairedWith = null; if (m && m.pairedWith === o) m.pairedWith = null; this.note(`    ${o.def.name} is no longer paired`); }   // K5: soulbond (702.95e)
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
@@ -2703,6 +2700,14 @@ class Game {
           if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
           if (!TMON.fits(this, rdMo, evt, src)) continue;
         }
+        // K5: "when this creature exploits a creature" / "whenever a creature you control exploits a nontoken creature"
+        // (read/trigger_exploits.js): the exploiter and the creature it exploited, from the event
+        const rdEx = TEXPL.EVENTS.has(tr.event) && !rec.keyword ? TEXPL.read(rec, src.def) : null;
+        if (rdEx) {
+          if (event !== 'exploits') continue;
+          if (rdEx.unread) { this.skip(src.def.frontName || src.def.name, 'exploits trigger not read: ' + rdEx.unread); continue; }
+          if (!TEXPL.fits(this, rdEx, evt, src)) continue;
+        }
         // P31e: "when this card becomes plotted" (read/trigger_plotted.js): the card itself, in exile
         const rdPl = TPLOT.EVENTS.has(tr.event) && !rec.keyword ? TPLOT.read(rec) : null;
         if (rdPl) {
@@ -2828,7 +2833,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc || rdX;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc || rdX || rdEx;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; if (alias === 'leaves_gy') { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; } }   // P31e: once per batch
@@ -2875,9 +2880,6 @@ class Game {
         }
         // Nicanzil: "whenever a creature you control explores a land card / a nonland card" — the card it revealed (none: neither).
         if (event === 'explores') { const m = /\bexplores an? (non)?land card\b/i.exec(rec.a.text || ''); if (m && (!evt.card || !!m[1] === !!evt.land)) continue; }
-        // Skull Skaab, Henry Wu: "exploits a nontoken creature" / "a non-Human creature" — the creature it sacrificed.
-        if (event === 'exploits') { const m = /\bexploits an? (nontoken|non-?([a-z]+)) creature\b/i.exec(rec.a.text || '');
-          if (m && (!evt.other || (m[2] && m[2].toLowerCase() !== 'token' ? F.hasSub(this, evt.other, m[2].toLowerCase()) : evt.other.isToken))) continue; }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -5698,7 +5700,7 @@ class Game {
     const d = obj.def;
     // Ascend on an instant or sorcery (702.131a): as it resolves, ten or more permanents give the city's blessing, whether or
     // not the spell then asks about it (a later permanent's "if you have the city's blessing" sees it too).
-    if (!d.isPermanent && d.keywords && d.keywords.has('ascend') && !this.you.blessing && this.bf.length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
+    if (!d.isPermanent && RKW.kw(d, 'ascend') && !this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
     if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick, ctx)) {
       // Bestow (702.103e): not countered — it stops being bestowed and resolves as an enchantment creature spell.
@@ -8133,7 +8135,8 @@ function restatedCond(rec) {
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores' && /^explores an? (?:non)?land card$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
   // "this creature or another permanent enters from a graveyard" (River Kelpie): where it came from is not in the event's
@@ -8150,7 +8153,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip']);
+  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

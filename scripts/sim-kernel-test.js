@@ -466,7 +466,7 @@ console.log('keyword abilities that are triggers');
   const kc = (name, cost, p, t, kws, abilities) => card(name, { mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, keywords: kws.map(([n, param]) => ({ name: n, param: param || null })), abilities: abilities || [] });
   const deck = Object.assign({}, synth, { cards: synth.cards.concat([
     kc('Test Evolver', '{G}', 1, 1, [['Evolve']]), kc('Test Big', '{2}{G}', 3, 3, []), kc('Test Small', '{G}', 1, 1, []),
-    kc('Test Echoer', '{1}{U}', 2, 2, [['Echo', '{1}{U}']]), kc('Test Vanisher', '{U}', 2, 2, [['Vanishing', '2']]),
+    kc('Test Echoer', '{1}{U}', 2, 2, [['Echo', '{1}{U}']]), Object.assign(kc('Test Vanisher', '{U}', 2, 2, [['Vanishing', '2']]), { row: { oracle_text: 'Vanishing 2' } }),   // K5: the printed line read/keyword.js reads
     kc('Test Remora', '{U}', 0, 3, [['Cumulative upkeep', '{1}']], [{ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: 'age', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } } }], text: 'Cumulative upkeep {1}' }]),
     kc('Test Extorter', '{1}{B}', 1, 1, [['Extort']]) ]) });
   const t = table(deck), g = t.g;

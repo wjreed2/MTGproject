@@ -246,6 +246,7 @@ function buildDef(entry) {
     }
   }
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
+  require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
@@ -449,15 +450,15 @@ function castOptions(def, entry) {
   }
   // Bargain (702.166, K7): "You may sacrifice an artifact, enchantment, or token as you cast this spell" — an optional cost
   // (sacrifice filter { bargain: true }, filter.js); "This spell costs {N} less to cast if it's bargained" = def.bargainCut.
-  if (def.keywords.has('bargain')) {
+  // K5: the wording is read/keyword.js's (rd { n, cut }; bargainLine names the data's own copies); an unread bargain line is a
+  // gap (Game#audit) and the spell is cast with no bargain.
+  const rdBargain = def.keywords.has('bargain') ? require('./read/keyword').kw(def, 'bargain') : null;
+  if (rdBargain) {
+    const RKB = require('./read/keyword');
     def.opt.bargain = { mana: parseCost(''), parts: [{ kind: 'sacrifice', n: 1, what: { bargain: true } }], text: 'sacrifice an artifact, enchantment, or token' };
-    def.additional = def.additional.filter(ac => !/^bargain\b|sacrifice an artifact, enchantment,? or token as you cast/i.test(String(ac.text || '').trim()));
-    def.bargainCut = 0;
-    def.statics = def.statics.filter(r => {
-      const t = String(r.a.text || '').trim(), m = /^this spell costs \{(\d+)\} less to cast if it'?s bargained\.?$/i.exec(t);
-      if (m) { def.bargainCut = +m[1]; return false; }
-      return !(/^bargain\b/i.test(t) && !(r.a.effects || []).length);
-    });
+    def.additional = def.additional.filter(ac => !RKB.bargainLine(ac.text));
+    def.bargainCut = rdBargain.cut || 0;
+    def.statics = def.statics.filter(r => { const k = RKB.bargainLine(r.a.text); return !(k === 'cut' || (k === 'own' && !(r.a.effects || []).length)); });
   }
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
@@ -1032,12 +1033,34 @@ function keywordTriggers(def) {
       });
     }
   }
+  // K5 vanishing (702.63a, read/keyword.js rd { param, n }): enters with N time counters per instance (none for a bare
+  // "Vanishing"); per instance an upkeep trigger "if it has a time counter on it, remove one" (an intervening if, 603.4) and a
+  // trigger "when the last is removed, sacrifice it" (Game#addCounter emits last_time_counter, however it was removed).
   if (kw.has('vanishing')) {
-    def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
-    add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {
-      const s = ctx.src; if (s.zone !== 'battlefield') return;
-      g.addCounter(s, 'time', -1);
-      if (!((s.counters || {}).time > 0)) { g.note(`    ${s.def.name} vanishes`); g.sacrifice(s); }
+    const r = RK.kw(def, 'vanishing');
+    if (r) {
+      for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(x => x.keyword || !/^vanishing\b/i.test(String(x.a.text || '').trim()));   // the data's copy of the keyword line ('Vanishing 1' as a replacement): the keyword runs instead
+      if (r.param) def.entersWith = Object.assign({}, def.entersWith || {}, { time: ((def.entersWith || {}).time || 0) + r.param * r.n });
+      const has = (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0;
+      for (let i = 0; i < r.n; i++) {
+        add('upkeep', null, 'Vanishing', has, (g, ctx) => { if (!has(g, ctx)) return; const s = ctx.src; g.addCounter(s, 'time', -1); g.note(`    vanishing: a time counter comes off ${s.def.name} (${(s.counters || {}).time || 0} left)`); });
+        add('last_time_counter', { or_self: true }, 'Vanishing', (g, ctx) => !!ctx.evt && ctx.evt.obj === ctx.src, (g, ctx) => { const s = ctx.src; if (s.zone !== 'battlefield') return; g.note(`    vanishing: the last time counter is gone; ${s.def.name} is sacrificed`); g.sacrifice(s); });
+      }
+    }
+  }
+  // K5 soulbond (702.95a): "Whenever this creature or another unpaired creature you control enters, if you control both
+  // this creature and that creature and both are unpaired, you may pair them" (one trigger per instance, 702.95f). The
+  // intervening if is checked as it triggers and as it resolves (603.4); this creature entering chooses its partner among
+  // the other unpaired creatures (pilot.chooseSoulbond, the person's seat asked: human.js), none is allowed (may).
+  if (kw.has('soulbond') && RK.kw(def, 'soulbond')) {
+    const free = (g, o) => !!o && o.zone === 'battlefield' && g.bf.includes(o) && g.isCreature(o) && !RK.pairedMate(o);
+    const cands = (g, ctx) => { const s = ctx.src, o = ctx.evt && ctx.evt.obj; if (!free(g, s) || !o) return []; return o === s ? g.bf.filter(x => x !== s && free(g, x)) : (free(g, o) ? [o] : []); };
+    add('etb', { types: ['creature'], controller: 'you' }, 'Soulbond', (g, ctx) => cands(g, ctx).length > 0, (g, ctx) => {
+      const cs = cands(g, ctx); if (!cs.length) return;
+      const m = g.pilot.chooseSoulbond ? g.pilot.chooseSoulbond(g, ctx.src, cs) : null;
+      if (!m || !cs.includes(m)) { g.note(`    soulbond: ${ctx.src.def.name} is not paired`); return; }
+      ctx.src.pairedWith = m; m.pairedWith = ctx.src; ctx.src.pairCtl = g; m.pairCtl = g; g.dirty();
+      g.note(`    soulbond: ${ctx.src.def.name} is paired with ${m.def.name}`);
     });
   }
   // Impending (702.176a): "At the beginning of your end step, if this permanent's impending cost was paid and it has a time
