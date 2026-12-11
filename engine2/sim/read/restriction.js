@@ -126,6 +126,8 @@ const LOCKS = [
   // Spyglass ("… unless they're mana abilities"), Phyrexian Revoker; Nevermore ("Spells with the chosen name can't be cast").
   [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
+  // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach
+  [/(?:^|\n|\. )players can'?t cast spells of the chosen type\./i, () => ({ kind: 'no_cast_chosen_type', all: true })],
 ];
 /** P54h: the creatures a "can't attack you" lock binds, in words: a spec (fitsSpec), or null (unread). */
 function attackerSpec(w) {
@@ -405,7 +407,7 @@ function blockReqOf(e, a, at, t, def) {
   else if (/^(it|that [a-z]+)$/.test(w)) {
     const i = a && Array.isArray(a.effects) ? a.effects.indexOf(e) : -1, prev = i > 0 ? a.effects[i - 1] : null;
     if (prev && prev.target && prev.target.n_targets && !trig) who = 'prev';
-    else if (trig && /^(when|whenever) (?:a|an|another|this|equipped|enchanted|~)\b[^,]*\b(attacks|enters)\b/i.test(at.trim())) who = 'evt';
+    else if (trig && /^(when|whenever) (?:a|an|another|this|equipped|enchanted|~)(?!\w)[^,]*\b(attacks|enters)\b/i.test(at.trim())) who = 'evt';
   }
   if (!who) return null;
   if (who === 'prev') { const p = a.effects[a.effects.indexOf(e) - 1]; if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); }
@@ -431,14 +433,14 @@ function onceOf(e, a, at, t, def) {
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
   // the target is one creature (rd.lureOne: OPS.restriction aims at it).
   if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock target creature\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'target' };
-  if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
+  if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)(?!\w)/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
   if (kws) return { form: 'kw', harm: !kws.some(k => /^lure_/.test(k)) && (kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k))) };
   switch (k) {
     case 'cant_untap': return {
       form: 'untap',
       // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
-      tapFreeze: /\btap\b/i.test(at) && /(doesn'?t|don'?t) untap/i.test(at) && !/^(this|~)\b/i.test(t.trim()),
-      self: /^(this|~)\b/i.test(t.trim()),
+      tapFreeze: /\btap\b/i.test(at) && /(doesn'?t|don'?t) untap/i.test(at) && !/^(this|~)(?!\w)/i.test(t.trim()),
+      self: /^(this|~)(?!\w)/i.test(t.trim()),
       // "during their controller's next untap step" is one untap step, not a lock
       lasting: (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(t)) && !/\bnext untap steps?\b/i.test(t),
     };
@@ -461,7 +463,7 @@ function onceOf(e, a, at, t, def) {
 function bindsOf(e, a) {
   const who = e.target && e.target.who, f = e.target && e.target.object, t = lc(e.text || (a && a.text));
   if (/^enchanted player\b/.test(lc(a && a.text).trim())) return 'enchanted_player';
-  if (f && (f.or_self || /^(this|~)\b/.test(lc(f.text)))) return 'self';
+  if (f && (f.or_self || /^(this|~)(?!\w)/.test(lc(f.text)))) return 'self';
   if (f) return 'object';
   if (who === 'you') return 'you';
   if (who === 'each_opponent' || /\b(your opponents|each opponent)\b/.test(t)) return 'opponents';

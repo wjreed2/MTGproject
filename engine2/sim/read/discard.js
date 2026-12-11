@@ -169,7 +169,7 @@ function classify(e, rd, w0, at, def, a) {
   if (!w && /\blearn\b/.test(at) && who0 === 'you') return set('n', { who: 'you', n: 1, kw: true });
   if (!w && /^as an additional cost\b/.test(at)) return set('by', { by: 'cost' });
   if (!w) return unread('(no words)');
-  if (/^discard (?:this card|~)\b/.test(w)) return set('by', { by: 'cost' });
+  if (/^discard (?:this card|~)(?!\w)/.test(w)) return set('by', { by: 'cost' });
 
   // a granted ability's quoted text (Assassin Gauntlet: Equipped creature … has "Whenever this creature deals combat damage
   // to a player, draw a card, then discard a card."): the ability belongs to the permanent that has it

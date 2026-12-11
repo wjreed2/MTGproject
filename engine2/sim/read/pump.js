@@ -86,7 +86,7 @@ function readOne(e, abilityText) {
     if (so) rd.selfOnlyIf = so[1].charAt(0).toUpperCase() + so[1].slice(1).toLowerCase(); }
   // "Equipped creature gets +1/+1 for each +1/+1 counter on this Equipment" with no target in the data (Lion Sash): the
   // bonus is the host's, not the Equipment's or Aura's own (a static with no filter falls back to its source).
-  { const hm = !(e.target && e.target.object) && (/^(equipped|enchanted|fortified) (creature|permanent|land)\b/i.exec(own) || (!/^(?:this|it|~)\b/i.test(own) && /^(equipped|enchanted|fortified) (creature|permanent|land) gets\b/i.exec(at)));
+  { const hm = !(e.target && e.target.object) && (/^(equipped|enchanted|fortified) (creature|permanent|land)\b/i.exec(own) || (!/^(?:this|it|~)(?!\w)/i.test(own) && /^(equipped|enchanted|fortified) (creature|permanent|land) gets\b/i.exec(at)));
     if (hm) rd.host = hm[1].toLowerCase() + ' ' + hm[2].toLowerCase(); }
   rd.youControl = /\byou control\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + own);
   { const m = AURA_INSTEAD.exec(own + ' ' + at);

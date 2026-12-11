@@ -136,7 +136,7 @@ function classify(e, rd, w0, a, def) {
   // pile in hand; what is left of the revealed cards goes here)
   if (/^an opponent separates those cards into two piles\. put one pile into your hand and the other into your graveyard$/.test(w)) return set('looked', { which: 'rest', may: false });
   // Valakut Exploration: "put them into their owner's graveyard" about the cards exiled with this permanent
-  if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)\b/.test(lc(a && a.text))) return set('exiled');
+  if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)(?!\w)/.test(lc(a && a.text))) return set('exiled');
   return unread(w);
 }
 

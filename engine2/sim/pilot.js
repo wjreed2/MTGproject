@@ -1691,6 +1691,12 @@ function makePilot(options) {
     },
     chooseBasicLandType(g, land, ctx) {
       const types = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+      if (ctx && ctx.own) {   // P48b: our own land / lands take the type (Thran Portal, Multiversal Passage, Realmwright): the colour our deck needs that our lands make least
+        const col = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }, id = g.identity || [];
+        const n = t => g.bf.filter(o => o !== land && g.isLandObj(o) && F.hasSub(g, o, t)).length;
+        const ok = types.filter(t => id.includes(col[t]));
+        return (ok.length ? ok : types).slice().sort((a, b) => n(a) - n(b))[0];
+      }
       if (!land) return types[0];
       const h = land.home || g, cur = F.subsOf(h, land)[0];
       const count = t => h.bf.filter(o => o !== land && h.isLandObj(o) && F.hasSub(h, o, t)).length;
@@ -2175,8 +2181,12 @@ function makePilot(options) {
       const rank = o => { const i = PREF.findIndex(k => o === k || o.startsWith(k + ' ')); return i < 0 ? 99 : i; };
       return opts.slice().sort((a, b) => rank(a) - rank(b))[0];
     },
-    chooseCardType(g, src, opts, targets) {
+    chooseCardType(g, src, opts, targets, how) {
       const n = new Map(opts.map(o => [o, 0]));
+      if (how && how.own) {   // P48b: "spells you cast of the chosen type cost {1} less" (Cloud Key, Stenn): the type most of our spells still to cast have
+        for (const o of g.you.library.concat(g.you.hand)) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+        const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0];
+      }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       if (n.has('creature')) n.set('creature', n.get('creature') + 0.5);
       const best = [...n].sort((a, b) => b[1] - a[1])[0];

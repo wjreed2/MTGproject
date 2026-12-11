@@ -1130,8 +1130,8 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },
-    chooseCardType(g, src, opts, targets) {
-      const dflt = ai.chooseCardType(g, src, opts, targets);
+    chooseCardType(g, src, opts, targets, how) {
+      const dflt = ai.chooseCardType(g, src, opts, targets, how);
       const i = D.pickOne({ card: src, text: `${src.def.name}: choose a card type${targets && targets.length ? ' (protection for ' + targets.map(o => o.def.name).join(', ') + ')' : ''}`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },
