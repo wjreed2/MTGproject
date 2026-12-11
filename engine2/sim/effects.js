@@ -4641,6 +4641,7 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra combat: ' + String(rd.unread).slice(0, 80)); }
     if (ctx.announcing) return false;
     const ag = (ctx && ctx.removedFrom) || (g.table && g.table.active) || g;   // Illusionist's Gambit: the attacking player's turn
+    if (rd.onlyIn && rd.yours && g.table && ag !== g) return false;   // (T5: "if it's YOUR combat phase": not another player's)
     if (rd.onlyIn === 'main' && !/^main/.test(ag.phase)) return false;
     if (rd.onlyIn === 'combat' && ag.phase !== 'combat') return false;
     if (rd.onlyIn === 'first_combat' && !(ag.phase === 'combat' && ag.combat && ag.combat.index === 0)) return false;

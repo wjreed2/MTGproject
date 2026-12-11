@@ -174,7 +174,16 @@ const READ = [
   [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
   // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
   [/^(if|as long as|unless) you gained life this turn$/, m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
-  [/^if you gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
+  [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
+  // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one
+  [/^if you'?ve drawn more than (\w+) cards? this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) + 1 })],
+  // T5: "unless you control three or more artifacts" (Tezzeret, Artifice Master's "draw two instead": the plain draw's other arm)
+  [/^unless you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
+  // T5: a Siege's mode record with an intervening "if" of its own ("Mardu was chosen; if a creature died under your control this
+  // turn", Barrensteppe Siege): both, each read as it is read alone
+  [/^([a-z]+) (?:was |is )?chosen; (.+)$/, m => { const b = readText(m[2]); return b.k === 'text' ? null : { k: 'and', parts: [{ k: 'named_mode', mode: m[1] }, b] }; }],
+  // T5: "if the amount of mana spent to cast that spell is greater than <this creature>'s power" (Liberator, Urza's Battlethopter)
+  [/^if the amount of mana spent to cast (?:that|the) spell is greater than (?:this creature|[a-z][a-z' ,-]*?)'s power$/, () => ({ k: 'spent_gt_power' })],
   [/^if an opponent lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   [/^if an opponent lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_lost', n: num(m[1]) })],
   [/^if a player lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'player_lost', n: num(m[1]) })],
@@ -452,8 +461,8 @@ const READ_TAIL = [
   [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
   [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
   [/^if you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
-  [/^if (this creature|that creature|[a-z][a-z'-]*) (entered|didn'?t enter the battlefield) this turn$/, (m, t, raw) => {
-    const plain = /^(this|that) creature$/.test(m[1]);
+  [/^if (this (?:creature|land|artifact|permanent)|that creature|[a-z][a-z'-]*) (entered|didn'?t enter the battlefield) this turn$/, (m, t, raw) => {
+    const plain = /^(this|that) creature$|^this (?:land|artifact|permanent)$/.test(m[1]);   // (T5: "this land", Mirrex)
     if (!plain && (/^(it|that|this|a|an)$/.test(m[1]) || !nameWord(m[1], raw))) return null;   // a name: capitalised in the printed words
     return { k: 'turn', what: 'self_entered', who: m[1] === 'that creature' ? 'it' : 'self', neg: /didn/.test(m[2]) };
   }],
@@ -475,6 +484,9 @@ const READ_TAIL = [
   // how the object came: "if it entered from your graveyard or you cast it from your graveyard" (Prized Amalgam, Grist), "if
   // that creature entered from a graveyard or you cast it from a graveyard" (Breathless Knight), "if it wasn't cast" (Preston,
   // the Vanisher), "if he was cast" (Anti-Venom: the creature itself)
+  // T5: "Whenever one or more other creatures you control enter, if one or more of them entered from a graveyard or was cast from
+  // a graveyard" (Celes, Rune Knight): any creature of the group that entered together (Game: etbGroup), other than this one
+  [/^if one or more of them entered from (your|a) graveyard or (?:was|were) cast from (?:your|a) graveyard$/, m => ({ k: 'from_gy_group', yours: m[1] === 'your' })],
   [/^if (it|that creature) entered from (your|a) graveyard or you cast it from (?:your|a) graveyard$/, m => ({ k: 'from_gy', yours: m[2] === 'your' })],
   [/^if (it|he|she|they) (was|wasn'?t) cast$/, m => ({ k: 'was_cast', who: m[1] === 'it' ? 'it' : 'self', neg: m[2] !== 'was' })],
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
@@ -758,7 +770,7 @@ const FLOW = [
   [/^for as long as it has an? ([a-z]+) counter on it$/i, true],   // 5 (effects.js)
   [/\bhas trample\b/i, false],   // 6 (effects.js)
   [/\b(if|when) (you|they) do\b/i, false],   // 7 (effects.js)
-  [/^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana$/i, true],   // 8 (effects.js)
+  [/^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana(?:, (?:that player|you) adds? an additional \{[wubrgc]\})?$/i, true],   // 8 (effects.js)   (T5: the data's condition can hold the whole sentence: Bubbling Muck)
   [/^you may pay any amount of \{([wubrgc])\}\. when you do$/i, true],   // 9 (effects.js)
   [/^otherwise$/i, true],   // 10 (effects.js)
   [/^at the beginning of each combat this turn$/i, true],   // 11 (effects.js)
@@ -959,6 +971,16 @@ function parse(def) {
         if (km) {
           e.condition.text = String(e.condition.text).trim().slice(0, km[1].length); delete e.condition.rd;
           if (e.sub[0].op === 'reveal') e.sub[0].text = 'you may reveal it'; else e.sub.unshift({ op: 'reveal', target: { who: 'you' }, text: 'you may reveal it' });
+        }
+      }
+      // T5: "creatures you control gain first strike until end of turn if a creature you control has first strike. The same is
+      // true for flying, …" (Odric, Lunarch Marshal): each later grant of keyword X filed with "The same is true for X" is that
+      // condition for X, when an earlier effect of the same list has the ctl_kw condition (the same words mean another thing on
+      // cards whose first condition is not that one: Animus of Predation)
+      if (e.op === 'grant_keyword' && e.condition && i > 0) {
+        const sm = /^the same is true for ([a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim()), kw = lc(e.keyword || '').trim();
+        if (sm && lc(sm[1]) === kw && effs.slice(0, i).some(x => x && x.op === 'grant_keyword' && x.condition && read(x.condition).k === 'ctl_kw') && readText('if a creature you control has ' + kw).k === 'ctl_kw') {
+          e.condition = Object.assign({}, e.condition, { text: 'if a creature you control has ' + kw }); delete e.condition.rd;
         }
       }
       if (e.condition) {
