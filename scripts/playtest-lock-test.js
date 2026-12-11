@@ -330,6 +330,18 @@ console.log('reading check');
   check('a plain "Bargain" line is keyword:bargain only; a sentence about it is words:keyword:bargain', !ps('bargain', 'Bargain (You may sacrifice ...)\nThis spell costs {2} less to cast if it\'s bargained.').has('words:keyword:bargain') && ps('bargain', 'Spells you cast have bargain.').has('words:keyword:bargain'));
 }
 {
+  console.log('K3: extort / myriad / mentor / living weapon / devour wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K3', keywords: new Map([[k, p]]), text, abilities: abilities || [] });
+  check('a plain "Extort" line is keyword:extort only', !ps('extort', null, 'Extort').has('words:keyword:extort') && ps('extort', null, 'Extort').has('keyword:extort'));
+  check('"Myriad, myriad" is keyword:myriad only', !ps('myriad', null, 'Myriad, myriad').has('words:keyword:myriad'));
+  check('"{TK}{TK} — Mentor" is words:keyword:mentor', ps('mentor', null, '{TK}{TK} \u2014 Mentor').has('words:keyword:mentor'));
+  check('a plain "Living weapon" line is keyword:living weapon only', !ps('living weapon', null, 'Living weapon').has('words:keyword:living weapon'));
+  check('"Devour land 3" is keyword:devour only', !ps('devour', 'land 3', 'Devour land 3').has('words:keyword:devour'));
+  check('"Devour Elf 2" (a quality the reader does not know) is words:keyword:devour', ps('devour', 'Elf 2', 'Devour Elf 2').has('words:keyword:devour'));
+  check("the data's own 'Living weapon' trigger is not a trigger:etb part", !ps('living weapon', null, 'Living weapon', [{ kind: 'triggered', trigger: { event: 'etb' }, text: 'Living weapon', effects: [] }]).has('trigger:etb'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };

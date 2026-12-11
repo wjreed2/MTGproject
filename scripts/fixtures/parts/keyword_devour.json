@@ -1,0 +1,599 @@
+{
+"part": "keyword:devour (702.82)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL.devour: rd.param N (or 'devoured', Thromok) and rd.what (creature / land / food / artifact); Game#_entered asks pilot.chooseDevour (the person: human.js chooseDevour, any number, none allowed).",
+"rows": [
+{
+"card": "Mycoloth",
+"variation": "AI: devours its two weak creature tokens, twice that many counters (702.82a)",
+"steps": [
+{
+"put": "me:Memnite",
+"token": true
+},
+{
+"put": "me:Ornithopter",
+"token": true
+},
+{
+"cast": "me:Mycoloth"
+},
+{
+"counters": {
+"me:Mycoloth": {
+"+1/+1": 4
+}
+}
+},
+{
+"count": {
+"me:Memnite Token": 0
+}
+}
+]
+},
+{
+"card": "Ravenous Tyrannosaurus",
+"variation": "person's seat: sacrifices the creature they choose (a nontoken), three counters",
+"human": "me",
+"answers": {
+"sacrifice": [
+"Hill Giant"
+]
+},
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Ravenous Tyrannosaurus"
+},
+{
+"asked": {
+"sacrifice": true
+}
+},
+{
+"counters": {
+"me:Ravenous Tyrannosaurus": {
+"+1/+1": 3
+}
+}
+},
+{
+"where": {
+"me:Hill Giant": "graveyard",
+"me:Memnite": "battlefield"
+}
+}
+]
+},
+{
+"card": "Bloodspore Thrinax",
+"variation": "person's seat: sacrifices none: no counters (any number includes zero)",
+"human": "me",
+"answers": {
+"sacrifice": []
+},
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Bloodspore Thrinax"
+},
+{
+"counters": {
+"me:Bloodspore Thrinax": {
+"+1/+1": 0
+}
+}
+},
+{
+"where": {
+"me:Hill Giant": "battlefield"
+}
+}
+]
+},
+{
+"card": "Famished Worldsire",
+"variation": "devour land 3: the person sacrifices two lands, six counters",
+"human": "me",
+"answers": {
+"sacrifice": [
+"Forest"
+]
+},
+"steps": [
+{
+"put": "me:Forest"
+},
+{
+"put": "me:Forest#2"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Famished Worldsire"
+},
+{
+"counters": {
+"me:Famished Worldsire": {
+"+1/+1": 6
+}
+}
+},
+{
+"where": {
+"me:Hill Giant": "battlefield"
+}
+}
+]
+},
+{
+"card": "Famished Worldsire",
+"variation": "devour land: a creature is not a candidate; the AI keeps its lands with six or fewer",
+"steps": [
+{
+"put": "me:Forest"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Famished Worldsire"
+},
+{
+"where": {
+"me:Forest": "battlefield",
+"me:Hill Giant": "battlefield"
+}
+}
+]
+},
+{
+"card": "Feasting Hobbit",
+"variation": "devour Food 3: the Food made by Bake into a Pie, three counters",
+"human": "me",
+"answers": {
+"sacrifice": [
+"Food"
+]
+},
+"seats": 2,
+"steps": [
+{
+"put": "op:Hill Giant"
+},
+{
+"cast": "me:Bake into a Pie",
+"aim": "op:Hill Giant"
+},
+{
+"cast": "me:Feasting Hobbit"
+},
+{
+"counters": {
+"me:Feasting Hobbit": {
+"+1/+1": 3
+}
+}
+},
+{
+"count": {
+"me:Food Token": 0
+}
+}
+]
+},
+{
+"card": "Caprichrome",
+"variation": "devour artifact 1: an artifact creature (Ornithopter), one counter; a nonartifact creature is not offered",
+"human": "me",
+"answers": {
+"sacrifice": [
+"Ornithopter",
+"Hill Giant"
+]
+},
+"steps": [
+{
+"put": "me:Ornithopter"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Caprichrome"
+},
+{
+"counters": {
+"me:Caprichrome": {
+"+1/+1": 1
+}
+}
+},
+{
+"where": {
+"me:Ornithopter": "graveyard",
+"me:Hill Giant": "battlefield"
+}
+}
+]
+},
+{
+"card": "Thromok the Insatiable",
+"variation": "Devour X, X = the number devoured: two devoured, four counters",
+"human": "me",
+"answers": {
+"sacrifice": [
+"Hill Giant",
+"Memnite"
+]
+},
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Thromok the Insatiable"
+},
+{
+"counters": {
+"me:Thromok the Insatiable": {
+"+1/+1": 4
+}
+}
+}
+]
+},
+{
+"card": "Preyseizer Dragon",
+"variation": "who: only its controller's creatures can be devoured (3 seats)",
+"seats": 3,
+"human": "me",
+"answers": {
+"sacrifice": [
+"Memnite",
+"Hill Giant"
+]
+},
+"steps": [
+{
+"put": "op:Memnite"
+},
+{
+"put": "op2:Hill Giant"
+},
+{
+"put": "me:Ornithopter"
+},
+{
+"cast": "me:Preyseizer Dragon"
+},
+{
+"where": {
+"op:Memnite": "battlefield",
+"op2:Hill Giant": "battlefield"
+}
+},
+{
+"counters": {
+"me:Preyseizer Dragon": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Predator Dragon",
+"variation": "AI: no creature token: devours nothing",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Predator Dragon"
+},
+{
+"where": {
+"me:Hill Giant": "battlefield"
+}
+},
+{
+"counters": {
+"me:Predator Dragon": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Mycoloth",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Mycoloth:devour:read",
+"no words part": "part:Mycoloth:devour:not"
+}
+}
+]
+},
+{
+"card": "Famished Worldsire",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Famished Worldsire:devour:read",
+"no words part": "part:Famished Worldsire:devour:not"
+}
+}
+]
+},
+{
+"card": "Feasting Hobbit",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Feasting Hobbit:devour:read",
+"no words part": "part:Feasting Hobbit:devour:not"
+}
+}
+]
+},
+{
+"card": "Ravenous Tyrannosaurus",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Ravenous Tyrannosaurus:devour:read",
+"no words part": "part:Ravenous Tyrannosaurus:devour:not"
+}
+}
+]
+},
+{
+"card": "Ribtruss Roaster",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Ribtruss Roaster:devour:read",
+"no words part": "part:Ribtruss Roaster:devour:not"
+}
+}
+]
+},
+{
+"card": "Bloodspore Thrinax",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Bloodspore Thrinax:devour:read",
+"no words part": "part:Bloodspore Thrinax:devour:not"
+}
+}
+]
+},
+{
+"card": "Fell Beast of Mordor",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Fell Beast of Mordor:devour:read",
+"no words part": "part:Fell Beast of Mordor:devour:not"
+}
+}
+]
+},
+{
+"card": "Thromok the Insatiable",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Thromok the Insatiable:devour:read",
+"no words part": "part:Thromok the Insatiable:devour:not"
+}
+}
+]
+},
+{
+"card": "Skullmulcher",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Skullmulcher:devour:read",
+"no words part": "part:Skullmulcher:devour:not"
+}
+}
+]
+},
+{
+"card": "Gluttonous Slime",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Gluttonous Slime:devour:read",
+"no words part": "part:Gluttonous Slime:devour:not"
+}
+}
+]
+},
+{
+"card": "Voracious Dragon",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Voracious Dragon:devour:read",
+"no words part": "part:Voracious Dragon:devour:not"
+}
+}
+]
+},
+{
+"card": "Preyseizer Dragon",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Preyseizer Dragon:devour:read",
+"no words part": "part:Preyseizer Dragon:devour:not"
+}
+}
+]
+},
+{
+"card": "Feaster of Fools",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Feaster of Fools:devour:read",
+"no words part": "part:Feaster of Fools:devour:not"
+}
+}
+]
+},
+{
+"card": "Ravenous Gigantotherium",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Ravenous Gigantotherium:devour:read",
+"no words part": "part:Ravenous Gigantotherium:devour:not"
+}
+}
+]
+},
+{
+"card": "Predator Dragon",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Predator Dragon:devour:read",
+"no words part": "part:Predator Dragon:devour:not"
+}
+}
+]
+},
+{
+"card": "Caldera Hellion",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Caldera Hellion:devour:read",
+"no words part": "part:Caldera Hellion:devour:not"
+}
+}
+]
+},
+{
+"card": "Hellkite Hatchling",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Hellkite Hatchling:devour:read",
+"no words part": "part:Hellkite Hatchling:devour:not"
+}
+}
+]
+},
+{
+"card": "Thunder-Thrash Elder",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Thunder-Thrash Elder:devour:read",
+"no words part": "part:Thunder-Thrash Elder:devour:not"
+}
+}
+]
+},
+{
+"card": "Tar Fiend",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tar Fiend:devour:read",
+"no words part": "part:Tar Fiend:devour:not"
+}
+}
+]
+},
+{
+"card": "Marrow Chomper",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Marrow Chomper:devour:read",
+"no words part": "part:Marrow Chomper:devour:not"
+}
+}
+]
+},
+{
+"card": "Caprichrome",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Caprichrome:devour:read",
+"no words part": "part:Caprichrome:devour:not"
+}
+}
+]
+},
+{
+"card": "Thorn-Thrash Viashino",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Thorn-Thrash Viashino:devour:read",
+"no words part": "part:Thorn-Thrash Viashino:devour:not"
+}
+}
+]
+},
+{
+"card": "Gorger Wurm",
+"variation": "printed 'devour' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Gorger Wurm:devour:read",
+"no words part": "part:Gorger Wurm:devour:not"
+}
+}
+]
+}
+]
+}

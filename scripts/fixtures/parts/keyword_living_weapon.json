@@ -1,0 +1,349 @@
+{
+"part": "keyword:living weapon (702.92)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL['living weapon'] (strictKw); Game#_entered queues LIVING_WEAPON_REC per instance (a triggered ability on the stack, 603); the data's own copy is dropped (cards.js) and the lock skips it (RKW.ownRecord).",
+"rows": [
+{
+"card": "Batterskull",
+"variation": "a 0/0 black Germ, Batterskull attached: 4/4 (702.92a)",
+"steps": [
+{
+"cast": "me:Batterskull"
+},
+{
+"expect": {
+"one Germ": "tokens:me:Phyrexian Germ:1",
+"4/4": "pt:me:Phyrexian Germ:4:4"
+}
+}
+]
+},
+{
+"card": "Nettlecyst",
+"variation": "Germ carrying Nettlecyst: +1/+1 for its one artifact",
+"steps": [
+{
+"cast": "me:Nettlecyst"
+},
+{
+"expect": {
+"one Germ": "tokens:me:Phyrexian Germ:1",
+"1/1": "pt:me:Phyrexian Germ:1:1"
+}
+}
+]
+},
+{
+"card": "Flayer Husk",
+"variation": "Germ carrying Flayer Husk: 1/1",
+"steps": [
+{
+"cast": "me:Flayer Husk"
+},
+{
+"expect": {
+"one Germ": "tokens:me:Phyrexian Germ:1",
+"1/1": "pt:me:Phyrexian Germ:1:1"
+}
+}
+]
+},
+{
+"card": "Kaldra Compleat",
+"variation": "the card data's own 'Living weapon' trigger is dropped: one Germ, not two",
+"steps": [
+{
+"cast": "me:Kaldra Compleat"
+},
+{
+"expect": {
+"one Germ": "tokens:me:Phyrexian Germ:1",
+"5/5": "pt:me:Phyrexian Germ:5:5"
+}
+}
+]
+},
+{
+"card": "Batterbone",
+"variation": "the data's spelled-out living weapon trigger dropped: one Germ",
+"steps": [
+{
+"cast": "me:Batterbone"
+},
+{
+"expect": {
+"one Germ": "tokens:me:Phyrexian Germ:1",
+"1/1": "pt:me:Phyrexian Germ:1:1"
+}
+}
+]
+},
+{
+"card": "Batterskull",
+"variation": "who: an opponent's living weapon makes the Germ under that opponent (3 seats)",
+"seats": 3,
+"steps": [
+{
+"cast": "op:Batterskull"
+},
+{
+"expect": {
+"op has it": "tokens:op:Phyrexian Germ:1",
+"me none": "tokens:me:Phyrexian Germ:0",
+"op2 none": "tokens:op2:Phyrexian Germ:0"
+}
+}
+]
+},
+{
+"card": "Bonehoard",
+"variation": "person's seat: cast, the Germ under the person (no choice: 702.92a)",
+"human": "me",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"graveyard": "me:Memnite"
+},
+{
+"cast": "me:Bonehoard"
+},
+{
+"expect": {
+"one Germ": "tokens:me:Phyrexian Germ:1"
+}
+}
+]
+},
+{
+"card": "Nettlecyst",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Nettlecyst:living weapon:read",
+"no words part": "part:Nettlecyst:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Kaldra Compleat",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Kaldra Compleat:living weapon:read",
+"no words part": "part:Kaldra Compleat:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Bitterthorn, Nissa's Animus",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Bitterthorn, Nissa's Animus:living weapon:read",
+"no words part": "part:Bitterthorn, Nissa's Animus:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Batterskull",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Batterskull:living weapon:read",
+"no words part": "part:Batterskull:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Bonehoard",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Bonehoard:living weapon:read",
+"no words part": "part:Bonehoard:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Batterbone",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Batterbone:living weapon:read",
+"no words part": "part:Batterbone:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Scytheclaw",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Scytheclaw:living weapon:read",
+"no words part": "part:Scytheclaw:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Cranial Ram",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Cranial Ram:living weapon:read",
+"no words part": "part:Cranial Ram:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Lashwrithe",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Lashwrithe:living weapon:read",
+"no words part": "part:Lashwrithe:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Mandibular Kite",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Mandibular Kite:living weapon:read",
+"no words part": "part:Mandibular Kite:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Flayer Husk",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Flayer Husk:living weapon:read",
+"no words part": "part:Flayer Husk:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Tangleweave Armor",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tangleweave Armor:living weapon:read",
+"no words part": "part:Tangleweave Armor:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Colossal Dreadmask",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Colossal Dreadmask:living weapon:read",
+"no words part": "part:Colossal Dreadmask:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Drossclaw",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Drossclaw:living weapon:read",
+"no words part": "part:Drossclaw:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Skinwing",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Skinwing:living weapon:read",
+"no words part": "part:Skinwing:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Mortarpod",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Mortarpod:living weapon:read",
+"no words part": "part:Mortarpod:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Sickleslicer",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sickleslicer:living weapon:read",
+"no words part": "part:Sickleslicer:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Strandwalker",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Strandwalker:living weapon:read",
+"no words part": "part:Strandwalker:living weapon:not"
+}
+}
+]
+},
+{
+"card": "Necropouncer",
+"variation": "printed 'living weapon' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Necropouncer:living weapon:read",
+"no words part": "part:Necropouncer:living weapon:not"
+}
+}
+]
+}
+]
+}
