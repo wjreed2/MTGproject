@@ -299,6 +299,19 @@ console.log('reading check');
   check('…and without it (the ability missing from the data) words:keyword:exert', ps('exert', '{T}, Exert this creature: Draw a card.').has('words:keyword:exert'));
 }
 {
+  console.log('K1: bushido / flanking / persist / undying / modular / evolve / bloodthirst wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text) => L.partsOf({ name: 'Test K1', keywords: new Map([[k, p]]), text, abilities: [] });
+  check('"Bushido 2" is keyword:bushido only', !ps('bushido', '2', 'Bushido 2 (Whenever this creature blocks or becomes blocked, it gets +2/+2 until end of turn.)').has('words:keyword:bushido') && ps('bushido', '2', 'Bushido 2').has('keyword:bushido'));
+  check('"{TK}{TK} — Bushido 2" is words:keyword:bushido', ps('bushido', '2', '{TK}{TK} \u2014 Bushido 2').has('words:keyword:bushido'));
+  check('"Protection from black; flanking" is keyword:flanking only', !ps('flanking', null, 'Protection from black; flanking').has('words:keyword:flanking'));
+  check('"{TK}{TK}{TK} — Persist" is words:keyword:persist', ps('persist', null, '{TK}{TK}{TK} \u2014 Persist').has('words:keyword:persist'));
+  check('"Undying Vengeance — Whenever ..." (an ability word) is not words:keyword:undying', !ps('undying', null, 'Undying Vengeance \u2014 Whenever you play a land, this enchantment deals 1 damage to each opponent.').has('words:keyword:undying'));
+  check('"Modular—Sunburst" and "Modular 3" are keyword:modular only', !ps('modular', null, 'Modular\u2014Sunburst').has('words:keyword:modular') && !ps('modular', '3', 'Modular 3').has('words:keyword:modular'));
+  check('"Modular X" is words:keyword:modular', ps('modular', 'X', 'Modular X').has('words:keyword:modular'));
+  check('"Bloodthirst X" and "Evolve" are read', !ps('bloodthirst', 'X', 'Bloodthirst X').has('words:keyword:bloodthirst') && !ps('evolve', null, 'Evolve').has('words:keyword:evolve'));
+}
+{
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Kodama', keywords: new Map([['soulshift', 'X']]), text: 'Soulshift X, where X is the number of Spirits you control.', abilities: [] };

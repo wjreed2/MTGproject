@@ -357,6 +357,10 @@ function read(e, a, def) {
     if (spells.length && spells.every(Boolean)) { rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd); }
     rd.unread = 'spells granted undaunted: ' + la; return (e.rd = rd);
   }
+  // K1: the card's own keyword line ("Protection from black; flanking", Riftmarked Knight) filed as a grant to itself: the
+  // printed keyword (read/keyword.js), not a second instance (two flanking triggers)
+  if (['flanking', 'persist', 'undying', 'evolve', 'modular', 'bloodthirst'].includes(rd.kw) && ((f && f.or_self) || (!f && a && a.applies_to && a.applies_to.or_self)) && def && def.keywords && def.keywords.has(rd.kw)
+    && (require('./keyword').keywordItems(at.trim().replace(/\s*\([^)]*\)/g, '')) || []).some(it => it === rd.kw || it.startsWith(rd.kw + ' '))) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // the card's own "Trample over planeswalkers" line filed as a grant to itself (Thrasta): the printed keyword
   if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
