@@ -117,7 +117,7 @@ function classify(e, rd, w0, at, a, def) {
     if (/\bgraveyard\b/.test(w) && !gy) return unread(w);
     if (gy) { const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40)); return set('hand', { n: 'all', who: each ? 'each' : 'you', gy: true }); }
     const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40));
-    const m = /\bput (\w+|any number of|x) cards? from (?:your|their) hand\b/.exec(w);
+    const m = /\bputs? (\w+|any number of|x) cards? from (?:your|their) hand\b/.exec(w);   // ("target opponent puts a card from their hand": Chittering Rats)
     const all = !m && /\b(?:the cards from|all the cards in|the cards in|cards in) (?:your|their) hands?\b|\bshuffles? (?:your|their) hands?\b|\bput (?:your|their) hands?\b/.test(w);
     const n = all ? 'all' : m ? (m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : num(m[1])) : (e.n && e.n.kind === 'fixed' ? e.n.value : null);
     if (n == null) return unread(w);

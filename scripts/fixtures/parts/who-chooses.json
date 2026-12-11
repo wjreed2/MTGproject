@@ -1726,6 +1726,345 @@
     ],
     "skips": 0
    }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "whenever you attack a player, goad target creature that player controls (me attacks op): the attacked player's",
+   "decks": {
+    "me": [
+     "Seifer, Balamb Rival",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Seifer, Balamb Rival",
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op's Hill Giant"
+    ],
+    "noLog": [
+     "goads op2's"
+    ]
+   }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "whenever you attack a player, goad target creature that player controls (op attacks op2): the attacked player's",
+   "decks": {
+    "op": [
+     "Seifer, Balamb Rival",
+     "Raging Goblin"
+    ],
+    "op2": [
+     "Hill Giant"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Seifer, Balamb Rival",
+    "op:Raging Goblin",
+    "op2:Hill Giant",
+    "me:Serra Angel"
+   ],
+   "aim": "me:Serra Angel",
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Raging Goblin",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op2's Hill Giant"
+    ],
+    "noLog": [
+     "goads me's"
+    ]
+   }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "whenever you attack a player, goad target creature that player controls (op2 attacks me): the attacked player's",
+   "decks": {
+    "op2": [
+     "Seifer, Balamb Rival",
+     "Raging Goblin"
+    ],
+    "me": [
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op2:Seifer, Balamb Rival",
+    "op2:Raging Goblin",
+    "me:Hill Giant",
+    "op:Serra Angel"
+   ],
+   "aim": "op:Serra Angel",
+   "do": [
+    {
+     "turn": "op2",
+     "attack": [
+      [
+       "op2:Raging Goblin",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads me's Hill Giant"
+    ],
+    "noLog": [
+     "goads op's"
+    ]
+   }
+  },
+  {
+   "card": "Firkraag, Cunning Instigator",
+   "variation": "one or more Dragons attack an opponent: goad target creature that player controls (the attacked one's)",
+   "decks": {
+    "me": [
+     "Firkraag, Cunning Instigator"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Firkraag, Cunning Instigator",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Firkraag, Cunning Instigator",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op's Hill Giant"
+    ],
+    "noLog": [
+     "goads op2's"
+    ]
+   }
+  },
+  {
+   "card": "Gornog, the Red Reaper",
+   "variation": "Warriors attack a player: target creature that player controls becomes a Coward (only the attacked player's offered)",
+   "decks": {
+    "me": [
+     "Gornog, the Red Reaper"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Gornog, the Red Reaper",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Gornog, the Red Reaper",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "asked": [
+     "targets: Gornog, the Red Reaper: choose one permanent to change [Hill Giant]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chittering Rats",
+   "variation": "target opponent puts a card from their hand on top: the targeted opponent's hand, not the controller's",
+   "decks": {
+    "me": [
+     "Chittering Rats",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Lightning Bolt",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op2:Serra Angel",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Chittering Rats"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Lightning Bolt": "hand"
+    },
+    "log": [
+     "(op|op2) puts 1 card from hand into the library"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chittering Rats",
+   "variation": "target opponent puts a card from their hand on top: the targeted opponent's hand, not the controller's",
+   "decks": {
+    "me": [
+     "Chittering Rats",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Lightning Bolt",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op2:Serra Angel",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Chittering Rats"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Lightning Bolt": "hand"
+    },
+    "log": [
+     "(op|op2) puts 1 card from hand into the library"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Volrath's Dungeon",
+   "variation": "discard a card: target player puts a card from their hand on top (the targeted player's hand)",
+   "decks": {
+    "me": [
+     "Volrath's Dungeon",
+     "Lightning Bolt",
+     "Shock"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Volrath's Dungeon",
+    [
+     "me:Lightning Bolt",
+     "hand"
+    ],
+    [
+     "me:Shock",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ]
+   ],
+   "aim": "player:op",
+   "do": [
+    {
+     "activate": "me:Volrath's Dungeon",
+     "k": 1
+    }
+   ],
+   "expect": {
+    "log": [
+     "op puts 1 card from hand into the library"
+    ],
+    "zone": {
+     "op:Hill Giant": "library"
+    },
+    "skips": 0
+   }
   }
  ]
 }

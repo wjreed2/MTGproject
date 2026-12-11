@@ -221,6 +221,11 @@ console.log('D8: who chooses, and whose (who_chooses)');
   { const MB = 'Whenever a player casts a spell, that player returns a land they control to its owner\'s hand.';
     const mb = k => [ab(MB, [{ op: 'bounce', target: { who: 'controller', object: { types: ['land'] } }, zone_to: 'hand', text: 'that player returns a land they control to its owner\'s hand' }], k, k === 'triggered' ? { trigger: { event: 'cast_spell' } } : undefined)];
     check('RF3c: a trigger\'s "that player returns a land they control" (read/bounce.js thatPlayer: that player picks) is not who_chooses (Mana Breach)', !codes(mb('triggered'), MB).split(',').includes('who_chooses'), codes(mb('triggered'), MB)); }
+  { const SF = 'Whenever you attack a player, goad target creature that player controls.';
+    const sf = (t, txt) => [ab(txt, [{ op: 'goad', target: { who: 'any', object: { types: ['creature'], text: 'that player controls' }, n_targets: 1 } }], 'triggered', { trigger: { event: t } })];
+    check('RF3d: "whenever you attack a player ... that player controls" (the attacked player, evt.opp) is not who_chooses (Seifer)', !codes(sf('attack', SF), SF).split(',').includes('who_chooses'), codes(sf('attack', SF), SF));
+    const SA = 'Whenever this creature attacks, goad target creature that player controls.';
+    check('…an attack trigger that names no attacked player still is', codes(sf('attack', SA), SA).split(',').includes('who_chooses')); }
   check('RF3c: "choose an opponent. That player returns a card" (read/reanimate.js opp_own: that player picks) is not (Skullwinder)', !codes([ab(SW, [{ op: 'return_from_gy', target: { who: 'target_opponent', object: { zone: 'graveyard' } }, text: 'then choose an opponent. That player returns a card from their graveyard to their hand' }], 'triggered', { trigger: { event: 'etb' } })], SW).split(',').includes('who_chooses'));
   check('…a "that player returns" read some other way (no opponent chosen) still is', codes([ab(SW, [{ op: 'return_from_gy', target: { who: 'target_opponent', object: { zone: 'graveyard' } }, text: 'That player returns a card from their graveyard to their hand' }], 'triggered', { trigger: { event: 'etb' } })], SW).split(',').includes('who_chooses'));
   const MS = "Whenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.";
