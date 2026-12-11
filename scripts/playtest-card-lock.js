@@ -172,7 +172,8 @@ function useGaps(def) {
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition;
-      if (e.op !== 'branch' && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
