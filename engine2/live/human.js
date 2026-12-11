@@ -698,6 +698,13 @@ function makeHumanPilot(D) {
         g.pay(plan); g.note(`    pays ${w.mana}`);
         return true;
       }
+      if (w.tap) {   // "unless you tap an untapped permanent you control" (Command Bridge)
+        if (!w.tap.length || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: tap an untapped ${w.tapKind} you control? (otherwise it is sacrificed)`, dflt: true })) return false;
+        const [o] = D.choose({ what: 'tap', text: `Tap an untapped ${w.tapKind}`, cands: w.tap, min: 1, max: 1, dflt: ai.chooseSacrifice(g, w.tap, 1, ctx && ctx.src), suggest: false }) || [];
+        if (!o) return false;
+        o.tapped = true; g.dirty(); if (g.tappedNow) g.tappedNow([o]); g.note(`    taps ${o.def.name}`);
+        return true;
+      }
       if (w.sacrifice) {
         if (!w.sacrifice.length || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: sacrifice ${/^[aeiou]/.test(w.sacKind) ? 'an' : 'a'} ${w.sacKind}? (otherwise: ${w.text.replace(/^unless you [^,.]*[,.]?\s*/i, '') || 'it happens'})`, dflt: true })) return false;
         const [o] = D.choose({ what: 'sacrifice', text: `Sacrifice ${/^[aeiou]/.test(w.sacKind) ? 'an' : 'a'} ${w.sacKind}`, cands: w.sacrifice, min: 1, max: 1, dflt: ai.chooseSacrifice(g, w.sacrifice, 1, ctx && ctx.src), suggest: false }) || [];
