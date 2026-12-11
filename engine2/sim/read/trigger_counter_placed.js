@@ -84,7 +84,12 @@ function read(rec, def) {
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '') + '\u0001' + lc(def && def.name);
   if (tr.rdCtr && tr.rdCtr.key === key) return tr.rdCtr;
   const h = headOf(rec.a.text);
-  const rd = readHead(h, def);
+  // T8: a 603.8 state trigger the data files under counter_placed ("When Dark Depths has no ice counters on it", "When this
+  // artifact has twenty or more charge counters on it"): state-triggers.js reads the state, Game#stateTriggers checks it
+  // after every state-based-action check; never heard as a counter event (hear null)
+  const STR = require('../state-triggers');
+  const rd = FOREIGN.test(h || '') && STR.read(rec, def || { name: '' }) ? (STR.condRead(rec) ? { form: 'state', hear: null, condRead: true } : { unread: 'condition: ' + lc(tr.condition && tr.condition.text) }) : readHead(h, def);
+  if (rd.form === 'state') { Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdCtr', { value: rd, enumerable: false, configurable: true, writable: true }); return rd; }
   const c = tr.condition && tr.condition.text;
   if (!rd.unread && c) {
     if (/^if it'?s the first time (?:\+1\/\+1 )?counters have been put on (?:that|this) (?:creature|permanent) this turn$/.test(lc(c).trim())) rd.first = 'turn';

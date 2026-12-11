@@ -2242,7 +2242,8 @@ class Game {
     for (const src of c.trig) {
       if (src.zone !== 'battlefield' || src.phasedOut) continue;
       for (const rec of src.def.triggers) {
-        if (!rec.a.trigger || rec.a.trigger.event !== 'state_trigger' || !this.active(src, rec)) continue;
+        if (!rec.a.trigger || !this.active(src, rec)) continue;
+        if (rec.a.trigger.event !== 'state_trigger' && !(TCTR.EVENTS.has(rec.a.trigger.event) && !rec.keyword && TCTR.read(rec, src.def).form === 'state')) continue;   // T8: Dark Depths, Darksteel Reactor
         const st = ST.read(rec, src.def);
         if (!st) continue;
         if (this.queue.some(q => q.src === src && q.rec === rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec))) continue;

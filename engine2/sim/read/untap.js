@@ -56,6 +56,10 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
+  // T8: "As long as there are four or more quest counters on this enchantment, untap all creatures you control during each
+  // other player's untap step" (Quest for Renewal): the step with its condition (rd.stepCond; Game#_othersUntap asks it)
+  { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);
+    if (al) { const c = { text: 'if ' + al[1] }; if (!require('./branch').isRead(c)) return unread(w); rd.stepCond = c; w = al[2]; } }
   // "Untap … during each other player's untap step" (Seedborn Muse, Unwinding Clock, Murkfiend Liege): a static rule
   { const m = /^untap (.+?) during (each other player'?s|each opponent'?s) untap steps?$/.exec(w) || (/^during (each other player'?s|each opponent'?s) untap steps?$/.test(cond) ? [null, w.replace(/^untap /, ''), cond.replace(/^during /, '').replace(/ untap steps?$/, '')] : null);
     if (m) {
@@ -157,7 +161,7 @@ function parse(def) {
   for (const k of ['statics', 'triggers']) for (const r of (def[k] || []).slice()) {
     const a = r && (r.a || r), es = listOf(a && a.effects, []);
     const st = es.filter(e => e.op === 'untap' && e.rd && e.rd.form === 'step');
-    for (const e of st) steps.push(Object.assign({}, e.rd.step, e.condition && !/^during (?:each other player|each opponent)/.test(lc(e.condition.text)) ? { cond: e.condition } : {}));
+    for (const e of st) steps.push(Object.assign({}, e.rd.step, e.condition && !/^during (?:each other player|each opponent)/.test(lc(e.condition.text)) ? { cond: e.condition } : e.rd.stepCond ? { cond: e.rd.stepCond } : {}));
     if (k === 'triggers' && st.length && st.length === es.length) { def.triggers.splice(def.triggers.indexOf(r), 1); def.statics.push(r); }
   }
   def.rdUntapSteps = steps.length ? steps : null;

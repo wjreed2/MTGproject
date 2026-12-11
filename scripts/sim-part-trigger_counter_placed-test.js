@@ -56,7 +56,7 @@ console.log('reader: every counter trigger of the fixture cards is read (Dark De
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (TM.EVENTS.has(r.a.trigger.event) && !r.keyword) { const rd = TM.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Dark Depths is unread (Moss-Pit Skeleton: a graveyard trigger, read since P31j marks it rec.gy)', [...new Set(un)].sort().join() === 'Dark Depths', un);
+  check('none is unread (Dark Depths, Darksteel Reactor: state triggers since T8; Moss-Pit Skeleton: a graveyard trigger, read since P31j marks it rec.gy)', un.length === 0, un);
 }
 console.log('rows');
 for (const r of T.rows) {
@@ -88,6 +88,29 @@ console.log('the order of the person\'s simultaneous triggers: Simic Ascendancy 
   P.g.pilot.orderTriggers = (g, qs) => { asked = qs.map(q => q.src.def.name); qs.reverse(); };
   P.g.addCounter(W, '+1/+1', 1, { by: P.g }); settle(P.t);
   check('both triggered, the seat ordered them and its order decides', seen.length === 2 && asked && asked.length === 2 && order[order.length - 1] === asked[asked.length - 1], { asked, order });
+}
+console.log('T8: state triggers the data files under counter_placed (603.8): checked after each state-based-action check, never heard as a counter event');
+{
+  const P = pod(['Dark Depths'], ['Hill Giant']);
+  const D = P.put(P.g, 'Dark Depths'); D.counters = { ice: 1 }; P.g.dirty(); settle(P.t); seen = []; order = [];
+  check('Dark Depths: read as a state trigger', TM.read(D.def.triggers.find(r => TM.EVENTS.has(r.a.trigger.event)), D.def).form === 'state');
+  P.g.addCounter(D, 'ice', 1, { by: P.g }); settle(P.t);
+  check('  an ice counter put on it (2 now): no trigger', D.zone === 'battlefield' && !order.includes('Dark Depths'), { zone: D.zone, order });
+  D.counters.ice = 0; P.g.dirty(); P.g.sba(); settle(P.t);
+  check('  no ice counters left: sacrificed, Marit Lage (20/20 flying, indestructible) created', D.zone === 'graveyard' && P.g.bf.some(o => o.isToken && /Marit Lage/.test(o.def.name) && P.g.chars(o).power === 20), { zone: D.zone, bf: P.g.bf.map(o => o.def.name) });
+}
+{
+  const P = pod(['Darksteel Reactor'], ['Hill Giant']);
+  const R = P.put(P.g, 'Darksteel Reactor'); R.counters = { charge: 18 }; P.g.dirty(); settle(P.t);
+  P.g.addCounter(R, 'charge', 1, { by: P.g }); P.g.sba(); settle(P.t);
+  check('Darksteel Reactor: 19 charge counters: nothing', !P.t.over && !P.g.won, { over: P.t.over });
+  P.g.addCounter(R, 'charge', 1, { by: P.g }); P.g.sba(); settle(P.t);
+  check('  twenty: its controller wins the game', !!P.g.won || (P.t.winner === P.g) || !!P.o.eliminated, { won: P.g.won, over: P.t.over, elim: P.o.eliminated });
+}
+{
+  const P = pod(['Helix Pinnacle'], ['Hill Giant']);
+  const H = P.put(P.g, 'Helix Pinnacle'); H.counters = { tower: 99 }; P.g.dirty(); settle(P.t);
+  check('Helix Pinnacle (an upkeep state, not this form): 99 tower counters, no win yet', !P.g.won && !P.o.eliminated);
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
