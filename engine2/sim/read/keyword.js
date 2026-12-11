@@ -1430,7 +1430,8 @@ SPECIAL.prepared = (def, lines) => {
   const ls = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
   let self = 0;
   const recs = ['triggers', 'statics', 'activated'].flatMap(k => def[k] || []);
-  for (const r of recs.length ? recs : (def.abilities || [])) for (const e of (r.a || r).effects || []) {
+  const flat = es => (es || []).flatMap(e => (e && e.op === 'branch' && e.sub ? [e].concat(flat(e.sub)) : [e]));   // "If you do, this creature becomes prepared"
+  for (const r of recs.length ? recs : (def.abilities || [])) for (const e of flat((r.a || r).effects)) {
     if (!e) continue;
     if (e.op === 'grant_keyword' && /prepared/i.test(String(e.keyword || ''))) { let rd = e.rd; try { rd = rd || require('./grant_keyword').read(e, r.a || r, def); } catch (_) { rd = null; } if (rd && rd.form === 'prepared' && !/\btarget\b/i.test(String(e.text || ''))) self++; continue; }
     // the data's other spellings of "this creature becomes prepared": a copy_spell holding the reminder (read/copy_spell.js
