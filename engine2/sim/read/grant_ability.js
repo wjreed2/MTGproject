@@ -292,6 +292,8 @@ function combatKws(text) {
   }
   return out;
 }
+// a turn trigger's head whose whose-ness is in the words: whose events it hears (Game#_emit controller_scope)
+const SCOPE_HEAD = /^whenever (a player|an opponent|a creature an opponent controls|you) /i;
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
@@ -351,7 +353,10 @@ function formOf(a, e, def) {
   // temporary command-zone source (Game#addEmblem until); its head (without the duration) and effects are their own readers'
   if (gr && gr.kind === 'triggered' && gr.event && sub.length && !/"/.test(text)) {
     const t0 = text.trim().replace(/^(?:[+−-]?(?:\d+|x): )/i, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/i, '');
-    const m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
+    let m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
+    // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
+    // Leviathan; the effect's words begin at "whenever")
+    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && SCOPE_HEAD.test(t0) && !OBJECT_EVENTS[gr.event]) m = [t0, lw[1], t0]; }   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
@@ -367,7 +372,8 @@ function formOf(a, e, def) {
       {
         // the data names the creature the trigger is about "the entering creature": the event's object, as the effects read it
         for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
-        return { form: 'turn_trigger', head: head.charAt(0).toUpperCase() + head.slice(1), event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot' };
+        const sc = SCOPE_HEAD.exec(head), scope = !sc ? null : /opponent/i.test(sc[1]) ? 'opponent' : /player/i.test(sc[1]) ? 'any' : null;
+        return Object.assign({ form: 'turn_trigger', head: head.charAt(0).toUpperCase() + head.slice(1), event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot' }, scope ? { scope } : {});
       }
     }
   }
