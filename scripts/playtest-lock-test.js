@@ -355,6 +355,15 @@ console.log('reading check');
   check('"Bloodthirst X" and "Evolve" are read', !ps('bloodthirst', 'X', 'Bloodthirst X').has('words:keyword:bloodthirst') && !ps('evolve', null, 'Evolve').has('words:keyword:evolve'));
 }
 {
+  console.log('K7: cipher / freerunning / blight wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K7', keywords: new Map([[k, p]]), text, abilities: abilities || [], basePower: 2 });
+  check('a blight effect line with no blight effect in the data is words:keyword:blight; an additional-cost line is not (cost:additional reads it)', ps('blight', null, 'When this creature enters, blight 1.').has('words:keyword:blight') && !ps('blight', null, 'As an additional cost to cast this spell, blight 1 or pay {3}.').has('words:keyword:blight'));
+  { const sp = (types) => L.partsOf({ name: 'Test K7 cipher', keywords: new Map([['cipher', null]]), types: new Set(types), text: 'Target opponent loses 3 life.\nCipher', abilities: [] });
+    check('"Cipher" on a sorcery is keyword:cipher only; on a creature words:keyword:cipher', !sp(['sorcery']).has('words:keyword:cipher') && sp(['creature']).has('words:keyword:cipher')); }
+  check('"Freerunning {1}{B}" is keyword:freerunning only; "Freerunning—Return a blue creature ..." is words:keyword:freerunning', !ps('freerunning', '{1}{B}', 'Freerunning {1}{B}').has('words:keyword:freerunning') && ps('freerunning', null, "Freerunning\u2014Return a blue creature you control to its owner's hand.").has('words:keyword:freerunning'));
+}
+{
   console.log('K6: miracle / assist / retrace / replicate / boast / umbra armor / dredge / bloodrush / battle cry / eternalize / fuse wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, text, abilities, p) => L.partsOf({ name: 'Test K6', keywords: new Map([[k, p == null ? null : p]]), text, abilities: abilities || [] });

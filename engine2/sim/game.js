@@ -7729,8 +7729,14 @@ class Game {
       if (blocks && !this.over) {
         // Afflict N (702.130a): "Whenever this creature becomes blocked, defending player loses N life."
         for (const [o, b] of blocks) {
-          const n = o.zone === 'battlefield' && this.hasKw(o, 'afflict') ? afflictN(o.def) : 0;
-          if (n > 0) this.queue.push({ src: o, rec: AFFLICT_REC, evt: { obj: o, controller: 'you', event: 'becomes_blocked', n, dg: b.dg } });
+          // each instance triggers (702.130b): the printed ones (read/keyword.js) and granted ones (Lost Monarch of Ifnir's
+          // "Other Zombies you control have afflict 3": Game#kwParams, read/grant_keyword.js rd.n)
+          if (o.zone !== 'battlefield' || !this.hasKw(o, 'afflict')) continue;
+          const r = !o.neutered && RKW.kw(o.def, 'afflict'), ns = [];
+          if (r) for (let i = 0; i < r.n; i++) ns.push(r.param);
+          const gr = (this.chars(o).kwParam || {}).afflict || [];
+          for (const v of gr) if (typeof v === 'number') ns.push(v); else this.skip(o.def.name, 'afflict: the number of a granted instance is not read');
+          for (const n of ns) if (n > 0) this.queue.push({ src: o, rec: AFFLICT_REC, evt: { obj: o, controller: 'you', event: 'becomes_blocked', n, dg: b.dg } });
         }
         // Declare-blockers step: priority again (combat tricks), then ninjas swap in for unblocked attackers.
         this.combat.blocked = new Set(blocks.keys());

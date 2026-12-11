@@ -28,6 +28,8 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'toxic',
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
   'exalted', 'shroud', 'storm', 'exert',
+  // K7: cipher (702.99), freerunning (702.173), blight (keyword action)
+  'cipher', 'freerunning', 'blight',
   // K5: split second (702.61, plain; Table#splitSecond reads kw()), vanishing (702.63, SPECIAL), soulbond (702.95, plain), ascend
   // (702.131, plain), bargain (702.166, plain)
   'split second', 'vanishing', 'soulbond', 'ascend', 'bargain',
@@ -1297,6 +1299,40 @@ SPECIAL['for mirrodin!'] = (def, lines) => {
   if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
   return { unread: lines.find(l => /for mirrodin/i.test(l)) || '(no printed line)' };
 };
+// K7: cipher (702.99a): a plain "Cipher" line on an instant or sorcery (cards.js spliceCipherCasualty sets def.cipher from it;
+// Game#_resolveSpell encodes, Game#encodedCopy casts the copy). On anything else: unread.
+SPECIAL.cipher = (def, lines) => {
+  const r = plain('cipher')(def, lines);
+  if (r.unread) return r;
+  return def.types && (def.types.has('instant') || def.types.has('sorcery')) ? r : { unread: 'cipher on a card that is not an instant or sorcery' };
+};
+// K7: freerunning (702.173a): "Freerunning [mana cost]" (rd.cost; cards.js def.freerunning, Game#castable mode 'freerunning'
+// once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
+// a blue creature you control to its owner's hand", Escape Detection) is unread.
+SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
+// K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
+//   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
+//           "<costs>, Blight N[, …]: …" (read/activated.js, part activated), "Ward—Blight N." (read/ward.js, keyword:ward):
+//           each read by its own part, which marks it unread there if it cannot;
+//   an effect: one of the card's put_counter effects read by read/put_counter.js as form 'blight' (rd.players who blights,
+//           effects.js OPS.put_counter runs it). An effect line with no such effect (or an unread one) is unread here.
+SPECIAL.blight = (def, lines) => {
+  const ls = lines.filter(l => /\bblights?\b/i.test(l));
+  if (!ls.length) return def.kwStub ? { param: null, restriction: null, cost: null, n: 1 } : { unread: '(no printed blight line)' };
+  const { listOf } = require('./clauses'); const RPC = require('./put_counter');
+  let n = 0, bad = null;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const walk = es => { for (const e of listOf(es, [])) { if (!e || typeof e !== 'object' || /\badditional cost\b/i.test(String(e.text || ''))) continue; if (e.op === 'put_counter') { const rd = e.rd || RPC.read(e, a, def); if (rd && rd.form === 'blight') n++; else if (/\bblights?\b/i.test(String(e.text || '')) && !bad) bad = String(e.text); } if (e.sub) walk(e.sub); if (e.then) walk(e.then); if (e.else) walk(e.else); } };
+    walk(a.effects);
+  }
+  if (bad) return { unread: bad };
+  const costLine = l => /^as an additional cost to cast this spell, (?:you may )?blight \d+(?: or pay (?:\{[^}]+\})+)?\.?$/i.test(l) || /^ward\s*[\u2014-]\s*blight \d+\.?$/i.test(l)
+    || /^[^:"]*\bblight \d+\b[^:"]*:/i.test(l) && !/\bblights? \d+\b/i.test(l.slice(l.indexOf(':') + 1));
+  const eff = ls.filter(l => !costLine(l));
+  if (eff.length && !n) return { unread: eff[0] };
+  return { param: null, restriction: null, cost: null, n: Math.max(1, n) };
+};
 SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
 SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
 SPECIAL.foretell = (def, lines) => {
@@ -2135,3 +2171,14 @@ SPECIAL.mutate = (def, lines) => { const r = kwCost(def, lines, 'mutate');
   if (r.unread && !lines.some(l => /^mutate\b/i.test(l))) { const a = (def.alternative || []).find(x => x.name === 'mutate'); const m = a && manaWords(String(a.cost || '').trim()); if (m) return { param: null, restriction: null, cost: m, parts: [], n: 1 }; }
   return r; };
 if (!DONE.includes('mutate')) DONE.push('mutate');
+// K7 on K5's scavenge (kwCost): the card data's graveyard ability must be there with the printed cost (Boneyard Mycodrax has
+// none: it did nothing), and a '*' power (Dodgy Jalopy, a characteristic-defining ability) is not counted from the graveyard.
+{ const k5 = SPECIAL.scavenge;
+  SPECIAL.scavenge = (def, lines) => {
+    const r = k5(def, lines);
+    if (!r || r.unread) return r;
+    const ok = (def.abilities || []).some(a => a && /^scavenge\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost && (a.effects || []).some(e => e.op === 'put_counter'));
+    if (!ok && (def.abilities || []).length) return { unread: r.line + ' (no graveyard ability in the card data)' };
+    if (def.basePower !== undefined && typeof def.basePower !== 'number') return { unread: r.line + " (this card's power is not a printed number)" };
+    return r;
+  }; }

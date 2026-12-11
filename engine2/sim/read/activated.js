@@ -391,7 +391,7 @@ function readWith(a, line, selfName) {
   if (tm.unread) bad.push(tm.unread);
   if (rd.boast) rd.t.onceTurn = true;
   // Keyword abilities that are sorcery-speed by their own rules: equip 702.6a, reconfigure 702.151a, level up 702.87a, craft 702.167a, station 702.184a.
-  if (/^(equip|reconfigure|level up|craft with|station)\b/i.test(kwText) && !rd.t.instant) rd.t.sorcery = true;                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
+  if (/^(equip|reconfigure|level up|craft with|station|scavenge|transmute)\b/i.test(kwText) && !rd.t.instant) rd.t.sorcery = true;   // K7: scavenge 702.97a, transmute 702.53a                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
   rd.cut = cutOf(line);
   rd.equip = /^equip\b/i.test(kwText);
   rd.station = /^station\b/i.test(text.trim());

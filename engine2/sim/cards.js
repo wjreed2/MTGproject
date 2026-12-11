@@ -409,8 +409,10 @@ function altKeywordOptions(def) {
   };
   for (const k of ['harmonize', 'freerunning']) {
     if (!def.keywords.has(k)) continue;
-    const m = new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
-    def[k] = mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
+    // K7: freerunning is read/keyword.js's (rdKw.freerunning.cost); harmonize still reads its line here
+    const rk = k === 'freerunning' ? require('./read/keyword').kw(def, 'freerunning') : null;
+    const m = k === 'freerunning' ? null : new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
+    def[k] = k === 'freerunning' ? (rk ? rk.cost : null) : mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
     if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
     drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
   }
@@ -616,7 +618,9 @@ function spliceCipherCasualty(def, entry) {
   }
   if (def.keywords.has('cipher') || /(?:^|\n)cipher\b/i.test(own)) {
     strip('cipher');
-    if (def.types.has('instant') || def.types.has('sorcery')) def.cipher = true; else unread('cipher on a card that is not an instant or sorcery');
+    // K7: the keyword is read/keyword.js's (rdKw.cipher); a card whose data has no cipher keyword keeps the old reading
+    const rk = def.keywords.has('cipher') ? require('./read/keyword').kw(def, 'cipher') : null;
+    if (rk || (!def.keywords.has('cipher') && (def.types.has('instant') || def.types.has('sorcery')))) def.cipher = true; else unread('cipher not read: ' + ((def.rdKw && def.rdKw.cipher && def.rdKw.cipher.unread) || 'cipher on a card that is not an instant or sorcery'));
   }
   if (def.keywords.has('casualty') || /(?:^|\n)casualty\b/i.test(own)) {
     strip('casualty');
@@ -865,6 +869,13 @@ function keywordTriggerRecs(k, param) {
   }
   return KW_TRIG_RECS.get(key);
 }
+/** K7: drop the card data's own copies of a keyword line (records whose text starts with it) from the def, and tell the lock
+ * (def.rdKwSwap: that ability index is covered by the keyword) so their ops are not counted as the card's parts. */
+function kwOwnCopies(def, re) {
+  for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+  const swap = def.rdKwSwap || (def.rdKwSwap = new Map());
+  (def.abilities || []).forEach((a, i) => { if (a && re.test(String(a.text || '').trim())) swap.set(i, null); });
+}
 function keywordTriggers(def) {
   const kw = def.keywords;
   let idx = 900;
@@ -882,6 +893,9 @@ function keywordTriggers(def) {
   };
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
+  // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own always-on 'enters with a +1/+1 counter'
+  // replacement (Carnival Hellsteed & co.: two counters) goes.
+  if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
   for (const k of ['battle cry', 'mentor', 'training', 'myriad', 'living weapon']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
