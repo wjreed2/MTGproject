@@ -30,13 +30,18 @@ function subjectOf(s0) {
   const chosen = / you control of the chosen type$/.test(s0);   // Roaming Throne
   const s = s0.replace(/ of the chosen type$/, '');
   if (/^(?:equipped|enchanted) creature$/.test(s)) return { attached: true };
-  const items = s.replace(/ you control$/, '').split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim());
+  // Echoes of Eternity: "a colorless spell you control or another colorless permanent you control": each item may name its
+  // own "you control"; a "spell" item is read as a permanent and marked (srcFits: its triggers while it is on the stack)
+  const spells = [];
+  const items = s.replace(/ you control$/, '').split(/,\s*(?:or\s+)?|\s+or\s+(?!less\b|greater\b|more\b)/).map((x, i) => { let y = x.trim().replace(/ you control$/, ''); if (/ spell$/.test(y)) { spells.push(i); y = y.replace(/ spell$/, ' permanent'); } return y; });
   const another = [];
   const clean = items.map(it => { const m = /^(?:an?\s+)?another\s+(.+)$/.exec(it); if (m) { const one = TE.readFilter(m[1]); if (one.unread || !one.alts || one.alts.length !== 1) another.push(null); else another.push(one.alts[0].noun); return m[1]; } return it; });
   if (another.includes(null)) return null;
   const f = TE.readFilter(clean.join(' or ') + (/ you control$/.test(s) ? ' you control' : ''));
+  if (!f.unread && f.alts && f.alts.length !== items.length) return null;
   if (f.unread || !f.alts || !f.alts.length) return null;
   if (chosen) f.adj.chosenType = true;
+  for (const i of spells) if (f.alts[i]) f.alts[i] = Object.assign({}, f.alts[i], { noun: 'permanent', spell: true });
   // "another" before the first item with no other item named ("another Wolf or battle") is every item
   const all = another.length && items.length > 1 && /^(?:an?\s+)?another\s/.test(items[0]) && items.slice(1).every(x => !/^an?\s/.test(x));
   return { f, another: all ? f.alts.map(x => x.noun) : another };
@@ -83,9 +88,12 @@ function parse(def) {
 /** Does a src_trigger_extra doubler x (on x.src) apply to a triggered ability of src (g = the doubler's controller)? */
 function srcFits(g, x, src, F) {
   if (x.attached) return x.src.attachedTo === src;
-  if (!src || src.zone !== 'battlefield') return false;
-  if (x.whose === 'you' && !g.bf.includes(src)) return false;
-  const alts = src === x.src ? x.f.alts.filter(al => !(x.another || []).some(n => n === al.noun || al.all.includes(n))) : x.f.alts;
+  if (!src) return false;
+  const onStack = src.zone === 'stack';   // a spell's own triggers ("when you cast this spell"): the spell alternatives only
+  if (!onStack && src.zone !== 'battlefield') return false;
+  if (x.whose === 'you' && !onStack && !g.bf.includes(src)) return false;
+  let alts = x.f.alts.filter(al => !!al.spell === onStack);
+  if (src === x.src) alts = alts.filter(al => !(x.another || []).some(n => n === al.noun || al.all.includes(n)) && !al.anotherItem);
   if (!alts.length) return false;
   return TE.objFits(g, { alts, adj: x.f.adj }, src, x.src, F);
 }

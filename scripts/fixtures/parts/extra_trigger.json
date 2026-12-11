@@ -975,6 +975,93 @@
    ]
   },
   {
+   "card": "Echoes of Eternity",
+   "variation": "source: another colorless permanent (603.2d)",
+   "steps": [
+    {
+     "put": "me:Echoes of Eternity"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Ichor Wellspring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Ichor Wellspring"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echoes of Eternity",
+   "variation": "source: a green permanent is not colorless: once",
+   "steps": [
+    {
+     "put": "me:Echoes of Eternity"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echoes of Eternity",
+   "variation": "source: a colorless spell's own cast trigger, on the stack (603.2d)",
+   "steps": [
+    {
+     "put": "me:Echoes of Eternity"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Kozilek, Butcher of Truth"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Kozilek, Butcher of Truth"
+    },
+    {
+     "count": {
+      "me:hand": "7"
+     }
+    }
+   ]
+  },
+  {
    "card": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
    "variation": "boast twice: read by Game#activatable (sim-kernel-test)",
    "steps": [
@@ -995,18 +1082,6 @@
      }
     }
    ]
-  },
-  {
-   "card": "Echoes of Eternity",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
-   "steps": [
-    {
-     "expect": {
-      "words:extra_trigger": "wpart:Echoes of Eternity:extra_trigger:has"
-     }
-    }
-   ],
-   "unreadOk": true
   },
   {
    "card": "Cloud, Midgar Mercenary",
