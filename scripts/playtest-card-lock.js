@@ -189,13 +189,26 @@ function connect() {
 }
 
 /**
- * The order to start the decks in: the longest first, so the run does not end waiting on one long deck. The account's
- * decks (their size is not known here) first, then the house decks by how many different cards they hold. The order
- * changes nothing in a deck's result: each is tried in a process of its own.
+ * The order to start the decks in: the longest first, so the run does not end waiting on one long deck (two house decks
+ * take twenty times as long as the others). A deck's length is what it took in the last run on this machine (`took`:
+ * spec -> ms, kept in TIMES, outside the repo); a deck never timed goes before all of those, the account's decks first,
+ * then the house decks by how many different cards they hold. The order changes nothing in a deck's result: each is
+ * tried in a process of its own, and a wrong or missing time only costs time.
  */
-function longestFirst(specs, sizeOf) {
-  const size = s => (s.startsWith('owner:') ? Infinity : sizeOf(s));
-  return specs.map((s, i) => ({ s, i, n: size(s) })).sort((a, b) => (b.n === a.n ? a.i - b.i : b.n > a.n ? 1 : -1)).map(x => x.s);
+function longestFirst(specs, sizeOf, took) {
+  const t = took || {};
+  const rank = s => (t[s] > 0 ? [0, t[s]] : s.startsWith('owner:') ? [2, 0] : [1, sizeOf(s) || 0]);
+  return specs.map((s, i) => ({ s, i, r: rank(s) })).sort((a, b) => (b.r[0] - a.r[0]) || (b.r[1] - a.r[1]) || (a.i - b.i)).map(x => x.s);
+}
+const TIMES = path.join(path.dirname(OWNER_BASELINE), 'card-lock-times.json');
+/** Keep what each deck took (for the next run's order). Never fails the run. */
+function keepTimes(took) {
+  try {
+    const all = Object.assign({}, readJson(TIMES, {}), took);
+    fs.mkdirSync(path.dirname(TIMES), { recursive: true });
+    const tmp = TIMES + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(all)); fs.renameSync(tmp, TIMES);
+  } catch (_) { /* the next run orders by size */ }
 }
 const houseSize = spec => { const d = readJson(path.join(HOUSE_DIR, spec + '.json'), null); return d && Array.isArray(d.cards) ? new Set(d.cards.map(c => c && c.name)).size : 0; };
 
@@ -329,7 +342,8 @@ async function main() {
     for (const r of rows) specs.push(`owner:${acct}:${r.id}`);
   }
   const jobs = Math.max(1, +opt('jobs', Math.max(2, Math.min(8, os.cpus().length - 2))));
-  const { out, errs, took } = await runChildren(longestFirst(specs, houseSize), jobs, has('whole-pool') ? ['--whole-pool'] : []);
+  const { out, errs, took } = await runChildren(longestFirst(specs, houseSize, readJson(TIMES, {})), jobs, has('whole-pool') ? ['--whole-pool'] : []);
+  if (!errs.length) keepTimes(took);
   if (has('timing')) for (const [s, ms] of Object.entries(took).sort((a, b) => b[1] - a[1])) console.log(`  timing: ${String(Math.round(ms / 100) / 10).padStart(6)} s  ${s.startsWith('owner:') ? 'owner deck ' + s.split(':')[2] : s}`);
   const houseNow = {}, ownerNow = {};
   for (const [k, r] of Object.entries(out)) (k.startsWith('owner:') ? ownerNow : houseNow)[k] = r;

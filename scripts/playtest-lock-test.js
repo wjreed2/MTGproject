@@ -328,9 +328,12 @@ async function poolTests() {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
   // the order the lock starts its decks in: the account's first, then the house decks with the most cards; ties keep their order
-  const order = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], s => ({ a: 60, b: 80, c: 80, d: 70 })[s]);
-  check('longest first: the account\'s decks, then by size, ties in their order', order.join(',') === 'owner:1:x,owner:1:y,b,c,d,a', order);
-  check('…every deck still there, once', L.longestFirst(['b', 'a', 'c'], () => 0).join(',') === 'b,a,c');
+  const size = s => ({ a: 60, b: 80, c: 80, d: 70 })[s];
+  const order = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size);
+  check('longest first, no deck timed yet: the account\'s decks, then by size, ties in their order', order.join(',') === 'owner:1:x,owner:1:y,b,c,d,a', order);
+  const timed = L.longestFirst(['a', 'b', 'owner:1:x', 'c', 'owner:1:y', 'd'], size, { a: 900000, b: 15000, 'owner:1:x': 30000, c: 15000, zz: 5 });
+  check('…with the last run\'s times: decks never timed first, then the longest', timed.join(',') === 'owner:1:y,d,a,owner:1:x,b,c', timed);
+  check('…every deck still there, once, whatever the times say', L.longestFirst(['b', 'a', 'c'], () => 0, { a: -1, b: 'x', c: null }).join(',') === 'b,a,c');
 }
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
