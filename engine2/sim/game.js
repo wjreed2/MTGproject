@@ -5771,6 +5771,7 @@ class Game {
       if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
+    if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);   // P15e: Yawgmoth's Will
     // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
     for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
@@ -6400,6 +6401,12 @@ class Game {
         const info = this.castable(o, 'hand');
         if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
       }
+    }
+    // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): every spell there
+    if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) {
+      if (o.def.isLand || out.some(x => x.obj === o)) continue;
+      const info = this.castable(o, 'hand');
+      if (info) out.push({ obj: o, info, mark: null });
     }
     // P15e: "you may cast it from your graveyard as an Adventure until the end of your next turn" (Mosswood Dreadknight)
     for (const o of this.you.graveyard) {

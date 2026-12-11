@@ -4531,6 +4531,13 @@ const OPS = {
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
         return true;
       }
+      case 'gy_turn_all': {
+        // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
+        if (ctx.announcing) return false;
+        g.gyAllTurn = g.table ? g.table.turnId() : g.turnKey;
+        g.note(`    may play lands and cast spells from the graveyard this turn`);
+        return true;
+      }
       case 'gy_self_adventure': {
         // P15e: "you may cast it from your graveyard as an Adventure until the end of your next turn" (Mosswood Dreadknight): the
         // dead card, in this player's graveyard, its Adventure half (Game#castFromOptions casts it as 'back'); ends when it leaves
@@ -7437,8 +7444,9 @@ const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next tu
 function grant(g, o, rd, ctx, grp) {
   const T = g.table, mine = !T || T.active === g;
   const seq = g.turnSeq || 0;
-  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'next_turn' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
+  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
   playTurn(g, o);
+  if (rd.dur === 'until_next_turn') o.playTurn = null;              // P15e: through the other players' turns, until your next turn
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
@@ -7521,6 +7529,12 @@ function castNow(g, e, ctx, rd, ff) {
       const o = ctx.evt && ctx.evt.obj;
       if (!o || o.zone !== 'graveyard' || o.def.isLand || !g.you.graveyard.includes(o)) return false;
       return castPaidNow(g, o, rd, ctx);
+    }
+    case 'top': {
+      // P15e: the top card of your library, looked at (Galvanoth): of those types only, free
+      const o = g.you.library[0];
+      if (!o || o.def.isLand || (rd.types && !rd.types.some(t => o.def.types.has(t)))) return false;
+      return castFreeNow(g, [o], 1) > 0;
     }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
