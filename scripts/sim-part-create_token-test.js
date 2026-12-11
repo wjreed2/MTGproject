@@ -264,6 +264,23 @@ const SCEN = {
     check('attacks as a creature: a Map token', toks(g[0], 'Map').length === 1, toks(g[0]).map(o => o.def.name));
   },
   // ── how many: fixed, X, counted ──
+  rabblerousing() {
+    // T2: "create that many …" where that many is "creatures attacking this combat" (attacking, not tapped: a vigilance
+    // attacker counts); only its controller's attack triggers it (3 seats)
+    const { t, g, put } = pod([['Rabble Rousing', 'Grizzly Bears x3', 'Serra Angel'], ['Grizzly Bears'], []]);
+    const sa = put(g[0], 'Serra Angel', 'hand'), tb = put(g[0], 'Grizzly Bears', 'hand');   // (out of Hideaway's reach)
+    const bs = [put(g[0], 'Grizzly Bears'), put(g[0], 'Grizzly Bears')];
+    put(g[0], 'Rabble Rousing');
+    attackWith(t, g[0], [[bs[0], g[1]], [bs[1], g[2]]]);
+    check('attacks with two (at two opponents): two 1/1 green-white Citizens', toks(g[0], 'Citizen').length === 2 && pt(toks(g[0], 'Citizen')[0]).join('/') === '1/1' && toks(g[0], 'Citizen')[0].def.colors.join() === 'G,W', toks(g[0]).map(o => o.def.name));
+    const ob = put(g[1], 'Grizzly Bears');
+    attackWith(t, g[1], [[ob, g[0]]]);
+    check("another seat's attack: no Citizens for anyone", toks(g[0], 'Citizen').length === 2 && toks(g[1], 'Citizen').length === 0 && toks(g[2], 'Citizen').length === 0, [toks(g[0]).length, toks(g[1]).length]);
+    put(g[0], 'Serra Angel'); put(g[0], 'Grizzly Bears'); tb.tapped = true;
+    attackWith(t, g[0], [[sa, g[1]]]);
+    check('a vigilance attacker alone (an untapped attacker counts, a tapped non-attacker does not): one more', toks(g[0], 'Citizen').length === 3, toks(g[0], 'Citizen').length);
+    check('no gap recorded', !skipsOf(g[0], 'Rabble Rousing').length, skipsOf(g[0], 'Rabble Rousing'));
+  },
   gravetitan() {
     const { t, g, put } = pod([['Grave Titan'], []]);
     const gt = put(g[0], 'Grave Titan');
