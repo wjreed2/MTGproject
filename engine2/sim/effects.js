@@ -3998,6 +3998,12 @@ const OPS = {
       }
       // "Until end of turn, whenever a creature you control with power 2 or less deals combat damage to a player, draw a card"
       // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
+      case 'turn_trigger': {
+        if (ctx.announcing) return false;
+        if (side(e, ctx, 'you') !== 'you') break;
+        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: rd.head } } }, null);
+        return true;
+      }
       case 'player_trigger': {
         if (side(e, ctx, 'you') !== 'you') break;
         if (ctx.announcing) return false;
