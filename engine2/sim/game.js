@@ -1310,6 +1310,7 @@ class Game {
     const forms = RS.rdr(obj.def).entersTapped;   // read/restriction.js entersTappedForm, one per sentence
     if (!forms) return false;
     if (obj.def.isLand && this.rules().landsUntapped) return false;
+    if (LAY.lostAsEnters(this, obj)) return false;   // P23b, 614.12: it enters with no abilities (Blood Moon on Bojuka Bog)
     for (const f of forms) {
       switch (f.kind) {
         // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."

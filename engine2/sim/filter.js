@@ -564,6 +564,7 @@ function partySize(g) {
   go(0, new Set(), 0);
   return best;
 }
+const COLOUR_OF_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
 
@@ -871,6 +872,18 @@ function quantity0(g, n, ctx, dflt) {
       const w = /(enchantment|artifact|creature|land)/.exec(ft)[1], other = /other/.test(ft);
       return g.bf.concat(g.foreignBf()).filter(o => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) && !(other && o === src)).length;
     }
+    // P23b: "the number of Swamps / Zombies / green creatures / creatures with shadow on the battlefield": every player's
+    // permanents (a type, subtype, supertype or colour word; one keyword after "with")
+    { const pb = /^(?:for each |the number of )([a-z' -]+?) on the battlefield(?: with ([a-z]+))?$/.exec(ft);
+      if (pb && !/\b(?:and|or|you|your|opponents?|control|other|another)\b/.test(pb[1])) {
+        const ws = pb[1].split(' '), cols = []; while (ws.length > 1 && COLOUR_OF_W[ws[0]]) cols.push(COLOUR_OF_W[ws.shift()]);
+        const TBL = require('./table'); let n = 0, ok = true;
+        for (const h of g.table ? g.table.games : [g]) {
+          const objs = phraseObjs(h, ws.join(' '), src); if (!objs) { ok = false; break; }
+          n += objs.filter(o => (!/creatures?$/.test(ws[ws.length - 1]) || h.isCreature(o)) && cols.every(c => TBL.colourNow(o).includes(c)) && (!pb[2] || h.hasKw(o, pb[2]))).length;
+        }
+        if (ok) return n;
+      } }
   }
   const m = /^\s*(\d+)\s*$/.exec(f) || /^\s*(a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s*$/.exec(f);
   if (m) return WORD_NUM[m[1]] != null ? WORD_NUM[m[1]] : +m[1];
