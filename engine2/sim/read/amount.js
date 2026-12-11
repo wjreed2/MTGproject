@@ -121,7 +121,10 @@ function family(s) {
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if (s === 'x') return { what: 'x', from: 'paid' };
   if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
-  if (/^any of the exiled cards' colou?rs$/.test(s)) return { what: 'fixed', value: 1 };   // T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings: the colour is read/add_mana.js 'imprinted')
+  if (/^any of the exiled cards' colou?rs$/.test(s)) return { what: 'fixed', value: 1 };
+  // T6: "2 damage to each opponent for each of those cards that are still exiled" (Dragonhawk: the cards its ability exiled, kept
+  // by the delayed trigger, ctx.exiled), N each
+  if ((m = /^(\d+|one|two|three|four|five) damage to each opponent for each of those cards that are still exiled$/.exec(s))) return { what: 'stillExiled', per: num(m[1]) };   // T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings: the colour is read/add_mana.js 'imprinted')
   if ((m = /^up to (\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/.exec(s))) return { what: 'fixed', value: num(m[1]), upTo: true };   // the most; the effect's own reader decides the choice
   if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
   // T6: "where X is the amount of damage those creatures dealt to that player" (Quartzwood Crasher: "whenever one or more creatures
@@ -270,6 +273,7 @@ const OWN = [
   r => r.what === 'pow2',   // T6
   r => r.what === 'castMv',   // T6
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
+  r => r.what === 'stillExiled',   // T6 (Dragonhawk)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
   r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap'),   // T6
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)

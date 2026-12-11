@@ -4170,6 +4170,136 @@
      }
     }
    ]
+  },
+  {
+   "card": "Dragonhawk, Fate's Tempest",
+   "variation": "'for each of those cards that are still exiled': it (5/5) enters beside Colossal Dreadmaw and Craw Wurm (X = 3): Sol Ring, Lightning Bolt, Divination exiled; nothing played: at your end step 6 damage to each opponent (none before it); WHO: each opponent, not you",
+   "text": "Whenever Dragonhawk enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, Dragonhawk deals 2 damage to each opponent for each of those cards that are still exiled.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Lightning Bolt",
+      "me:Divination"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "put": "me:Dragonhawk, Fate's Tempest"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "exile",
+      "me:Lightning Bolt": "exile",
+      "me:Divination": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "-6",
+      "op2:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragonhawk, Fate's Tempest",
+   "variation": "one of the three played from exile (Sol Ring) before the end step: 4 damage each",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Lightning Bolt",
+      "me:Divination"
+     ]
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "put": "me:Dragonhawk, Fate's Tempest"
+    },
+    {
+     "run": "playFromExile",
+     "playFromExile": "Sol Ring"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "op2:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragonhawk, Fate's Tempest",
+   "variation": "alone (X = 1, itself): one card exiled, 2 damage each",
+   "text": "",
+   "seats": 3,
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:Dragonhawk, Fate's Tempest"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "exile"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
   }
  ]
 }

@@ -43,6 +43,8 @@ const extra = {
   mainTwo: (c, st) => { c.G(st.seat || 'me').phase = 'main2'; },
   // the counters on cards in exile (any seat's exile), by name: st.exCounters name -> { kind: n }
   exCounters: (c, st) => { const out = []; let ok = true; for (const [n, w] of Object.entries(st.exCounters)) { const o = c.t.games.flatMap(h => h.you.exile).find(x => x.def.name === n); const v = o ? JSON.stringify(o.counters || {}) : 'not in exile'; out.push(n + ' ' + v); if (v !== JSON.stringify(w)) ok = false; } return { ok, det: out }; },
+  // a card of the seat's leaves exile (put onto the battlefield, as if played from there)
+  playFromExile: (c, st) => { const g = c.G(st.seat || 'me'), o = g.you.exile.find(x => x.def.name === st.playFromExile); if (!o) throw new Error('not in exile: ' + st.playFromExile); g.move(o, 'battlefield'); c.settle(); },
   treasures: (c, st) => { const n = c.G(st.seat || 'me').bf.filter(o => o.isToken && o.def.name === 'Treasure').length; return { ok: n === st.n, det: n }; },
   bless: (c, st) => { c.G(st.seat).you.blessing = true; },
   gain: (c, st) => { c.G(st.seat).gainLife(st.n); },

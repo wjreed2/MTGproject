@@ -703,6 +703,8 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the total mana value of the spells you cast this turn (Game#cast castLog), "other": not this spell itself
   if (r.what === 'castMv') return (g.you.castLog || []).filter(c => !(r.other && src && c.obj === src)).reduce((k, c) => k + (c.mv || 0), 0);
+  // T6: the cards the ability exiled still in exile (Dragonhawk's delayed damage: what was played from there is gone), N each
+  if (r.what === 'stillExiled') return ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile').length * r.per;
   // T6: "Roll two dN and choose one result … that result … the other result" (Reckless Endeavor): rolled once as it resolves
   // (effects.js rollDiceN: roll triggers, advantage), its controller choosing which is "that result" (pilot.chooseEndeavor)
   if (r.what === 'endeavor') {
