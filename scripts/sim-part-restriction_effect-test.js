@@ -82,6 +82,7 @@ function runRow(r) {
   if (r.how === 'deck') return deckRow(r, tag);
   if (r.how === 'enter') return enterRow(r, tag);
   if (r.how === 'legend') return legendRow(r, tag);
+  if (r.how === 'nowin') return nowinRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -724,6 +725,21 @@ function legendRow(r, tag) {
   for (const y of t.games) { y.dirty(); y.sba(); }
   const n = two.filter(o => o.zone === 'battlefield').length;
   check(`${tag}seat ${r.seat || 0}: ${r.keeps} of two ${r.token ? 'token ' : ''}${r.legend} stay${r.keeps === 2 ? ' (legend rule does not apply)' : ' (legend rule)'}`, n === r.keeps, n);
+}
+// P54k: "<who> can't win the game [this turn]" filed as a restriction beside its cant_lose effect (read by read/cant_lose.js,
+// Table#cantWin): on seat 0 of four, which seats can't win (r.bound), and a spell's "this turn" over when the turn changes.
+function nowinRow(r, tag) {
+  const t = scene([r.card], 4), [g] = t.games;
+  if (r.life != null) g.you.life = r.life;
+  const o = r.src === 'static' ? put(g, r.card) : (() => { lands(g, 3, 'Plains'); const c = inHand(g, r.card), info = g.castable(c, 'hand'); check(`${tag}castable`, !!info); if (info) { g.cast(c, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); } return c; })();
+  const rd = (o.def.abilities || []).flatMap(a => a.effects || []).find(e => e.op === 'restriction' && /win the game/i.test(e.text || ''));
+  check(`${tag}the restriction is read (by cant_lose)`, rd && rd.rd && !rd.rd.unread && rd.rd.by === 'cant_lose', rd && rd.rd);
+  const bound = t.games.map((x, i) => t.cantWin(x) ? i : -1).filter(i => i >= 0);
+  check(`${tag}seats ${r.bound.join(',') || 'none'} of four can't win`, JSON.stringify(bound) === JSON.stringify(r.bound), bound);
+  if (r.src !== 'static') {
+    const real = t.turnId; t.turnId = () => 'later';
+    try { check(`${tag}"this turn": every seat can win on a later turn`, t.games.every(x => !t.cantWin(x))); } finally { t.turnId = real; }
+  } else { g.move(o, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1; check(`${tag}false: with ${r.card} gone, every seat can win`, t.games.every(x => !t.cantWin(x))); }
 }
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }
 console.log(`\n${passed} passed, ${failed} failed`);

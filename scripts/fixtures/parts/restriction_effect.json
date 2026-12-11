@@ -2083,6 +2083,75 @@
    "seat": 0,
    "token": false,
    "keeps": 1
+  },
+  {
+   "v": "no_win",
+   "card": "Platinum Angel",
+   "how": "nowin",
+   "src": "static",
+   "note": "your opponents",
+   "bound": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Abyssal Persecutor",
+   "how": "nowin",
+   "src": "static",
+   "note": "you",
+   "bound": [
+    0
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Angel's Grace",
+   "how": "nowin",
+   "src": "spell",
+   "note": "your opponents, this turn",
+   "bound": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Everybody Lives!",
+   "how": "nowin",
+   "src": "spell",
+   "note": "players, this turn",
+   "bound": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Courageous Resolve",
+   "how": "nowin",
+   "src": "spell",
+   "life": 5,
+   "note": "fateful hour met",
+   "bound": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win_false",
+   "card": "Courageous Resolve",
+   "how": "nowin",
+   "src": "spell",
+   "life": 20,
+   "note": "false: fateful hour not met",
+   "bound": []
   }
  ]
 }
