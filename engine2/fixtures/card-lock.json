@@ -73,9 +73,6 @@
      "the deck check never saw this work: Whenever you cast an artifact or creature spell using mana produced by Barracks of the Thousand, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each equal to the number of artifacts and/or creatures you control.\"",
      "the engine can't yet do: Whenever you cast an artifact or creature spell using mana produced by Barracks of the Thousand, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each equal to the number of artifacts and/or creatures you control.\""
     ],
-    "Unbreakable Formation": [
-     "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
-    ],
     "Windcrag Siege": [
      "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token.",
      "the engine can't yet do: As this enchantment enters, choose Mardu or Jeskai."
@@ -932,7 +929,6 @@
     ],
     "Karazikar, the Eye Tyrant": [
      "the deck check never saw this work: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life.",
-     "the deck check never saw this work: Whenever you attack a player, tap target creature that player controls and goad it.",
      "the engine can't yet do: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life."
     ],
     "Kazuul, Tyrant of the Cliffs": [
@@ -1222,7 +1218,6 @@
      "the deck check never saw this work: Whenever this creature attacks, roll a d20."
     ],
     "Ingenious Artillerist": [
-     "the deck check never saw this work: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
     "Iron Mastiff": [
@@ -1308,6 +1303,7 @@
      "the deck check never saw this work: 20 | X is three.",
      "the deck check never saw this work: {4}, {T}: Roll a d20.",
      "the engine can't yet do: 10—19 | X is two.",
+     "the engine can't yet do: 1—9 | X is one.",
      "the engine can't yet do: 20 | X is three."
     ],
     "Wyll, Blade of Frontiers": [
@@ -2312,8 +2308,7 @@
    "problems": {
     "Arena of Glory": [
      "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
-     "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}.",
-     "the engine can't yet do: If that mana is spent on a creature spell, it gains haste until end of turn."
+     "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
     ],
     "Castle Embereth": [
      "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
@@ -2638,10 +2633,6 @@
     "Battle of Hoover Dam": [
      "the deck check never saw this work: • Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
     ],
-    "Craig Boone, Novac Guard": [
-     "the deck check never saw this work: When you do, Craig Boone deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has Craig Boone deal that much damage to them.",
-     "the engine can't yet do: When you do, Craig Boone deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has Craig Boone deal that much damage to them."
-    ],
     "Desdemona, Freedom's Edge": [
      "the deck check never saw this work: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn.",
      "the engine can't yet do: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn."
@@ -2825,9 +2816,6 @@
      "the deck check never saw this work: If an opponent controls more creatures than you, create two 1/1 white Human creature tokens.",
      "the deck check never saw this work: If an opponent has more cards in hand than you, draw a card.",
      "the deck check never saw this work: If an opponent has more life than you, you gain 4 life."
-    ],
-    "Unbreakable Formation": [
-     "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
     ],
     "Weathered Wayfarer": [
      "the deck check never saw this work: {W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle."
@@ -3062,8 +3050,7 @@
      "the deck check never saw this work: Whenever a permanent you control is turned face up, if it's a creature, you may have it fight target creature you don't control."
     ],
     "Tesak, Judith's Hellhound": [
-     "the engine can't yet do: Unleash",
-     "the engine can't yet do: Unleash (You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.) Other Dogs you control have unleash. Creatures you control with counters on them have haste. Whenever Tesak attacks, add {R} for each attacking creature."
+     "the engine can't yet do: Unleash"
     ],
     "Thelonite Hermit": [
      "the deck check never saw this work: When this creature is turned face up, create four 1/1 green Saproling creature tokens."
@@ -3182,7 +3169,8 @@
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
+     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
@@ -3214,12 +3202,6 @@
     ],
     "Solemn Doomguide": [
      "the engine can't yet do: Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}."
-    ],
-    "Solemn Recruit": [
-     "the deck check never saw this work: Revolt — At the beginning of your end step, if a permanent left the battlefield under your control this turn, put a +1/+1 counter on this creature."
-    ],
-    "Unbreakable Formation": [
-     "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
     ],
     "Valiant Changeling": [
      "the engine can't yet do: This effect can't reduce the amount of mana this spell costs by more than {5}."
@@ -3782,9 +3764,6 @@
      "the deck check never saw this work: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery.",
      "the deck check never saw this work: Sketch and Lore — {2}{R}, {T}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card."
     ],
-    "The Falcon, Airship Restored": [
-     "the deck check never saw this work: Whenever The Falcon deals combat damage to a player, you may sacrifice it."
-    ],
     "Tragic Arrogance": [
      "the deck check never saw this work: For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker.",
      "the engine can't yet do: For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker.",
@@ -4183,8 +4162,7 @@
     ],
     "Arena of Glory": [
      "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
-     "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}.",
-     "the engine can't yet do: If that mana is spent on a creature spell, it gains haste until end of turn."
+     "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
     ],
     "Castle Embereth": [
      "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
