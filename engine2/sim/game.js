@@ -4487,6 +4487,7 @@ class Game {
       if (!this.active(src, rec)) continue;
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
       if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;

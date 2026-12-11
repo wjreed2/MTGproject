@@ -60,6 +60,7 @@ function unwrap(s) {
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
+    if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
     break;
   }
@@ -77,9 +78,29 @@ const WHO = [
 ];
 const whoOf = w => { for (const [re, k] of WHO) if (re.test(w)) return k; return null; };
 
+// P35d: "{E}{E}" (107.14: one energy counter per symbol)
+const ENERGY = /^(?:\{e\})+$/;
+// P35d: a count the turn keeps (count 'turn'): tally 'lost' (life lost), 'drawn' (cards drawn), 'spells' (spells cast; kind
+// 'noncreature' / 'creature'; other: the spell itself not counted), 'died' (creatures, or one subtype, that died; whose
+// 'you' = under your control, 'each' = anyone's), 'oppsLost' (opponents who lost life). whose 'you' | 'player' (they / that
+// player / target opponent: the player the effect is about, ctx.tpNow, else the event's) | 'opps' (your opponents together)
+// | 'each' (all players).
+const TP_WHO = "(you'?ve|you have|you|they'?ve|they have|they|that player has|that player|target opponent|target opponent has|your opponents(?: have)?|all players(?: have)?)";
+const whoTurn = w => (/^your opponents/.test(w) ? 'opps' : /^you/.test(w) ? 'you' : /^all players/.test(w) ? 'each' : 'player');
+function turnTally(s) {
+  let m;
+  if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life (?:lost by (your opponents|all players)|' + TP_WHO + ' lost) this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'lost', whose: m[1] ? whoTurn(m[1]) : whoTurn(m[2]) };
+  if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has )?drawn this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'drawn', whose: whoTurn(m[1]) };
+  if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
+  if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
+  if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
+  return null;
+}
+
 // a base's family (fields; no number yet)
 function family(s) {
   let m;
+  if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if (s === 'x') return { what: 'x', from: 'paid' };
   if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
@@ -96,6 +117,7 @@ function family(s) {
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
   { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
   if (/^(?:for each|the number of) spells? you'?ve cast this turn$/.test(s)) return { what: 'count', count: 'spells', whose: 'you', when: 'this turn' };
+  { const t = turnTally(s); if (t) return t; }   // P35d: '<x> this turn' (the turn's own record, Game#lostThisTurn / drawnThisTurn / turnLog)
   if ((m = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of|the amount of) (.+)$/.exec(s))) {
     const w = m[1];
     const count = /\bcounters?\b/.test(w) && !/\bcounters? you have$/.test(w) ? 'counters'
@@ -173,6 +195,7 @@ const OWN = [
   r => r.what === 'life',
   r => r.what === 'count' && (r.count === 'party' || (r.count === 'step' && r.step === 'removed')),   // P35b
   r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && r.of === 'self')),
+  r => r.what === 'count' && r.count === 'turn',   // P35d
   r => r.what === 'stat' && r.of === 'self' && r.named,
   r => r.what === 'among' && AMONG.test(r.among),
   r => /^(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)$/.test(r.base || core(r.words || '')),   // the payment's colours (Game#settleSpent obj.spentAs)

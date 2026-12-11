@@ -152,6 +152,17 @@ console.log('D3: who gets it (who_other)');
   check('"that player may pay …, you create" (a choice aside) is not', !codes([ab(st2, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, token: { name: 'Treasure', predefined: true } }], 'triggered', { trigger: { event: 'cast_spell' } })], st2).split(',').includes('who_other'));
 }
 
+console.log('D13: attacking stored as tapped (attack_as_tapped)');
+{
+  const IG = 'Destroy target attacking creature.';
+  check('"target attacking creature" held as tapped: true is attack_as_tapped (Immolating Glare)', codes([ab(IG, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], tapped: true, text: 'attacking' }, n_targets: 1 }, text: IG }], 'sorcery')], IG).split(',').includes('attack_as_tapped'));
+  check('…not with an attacking field', !codes([ab(IG, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], attacking: true }, n_targets: 1 }, text: IG }], 'sorcery')], IG).split(',').includes('attack_as_tapped'));
+  const TT = 'Destroy target tapped creature.';
+  check('…not "target tapped creature"', !codes([ab(TT, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], tapped: true }, n_targets: 1 }, text: TT }], 'sorcery')], TT).split(',').includes('attack_as_tapped'));
+  const HK = 'Untap all attacking creatures.';
+  check('…not untap ("untap all attacking creatures": an untapped attacker needs none)', !codes([ab(HK, [{ op: 'untap', target: { who: 'you', object: { types: ['creature'], tapped: true, text: 'attacking creatures', all: true } }, text: HK }], 'sorcery')], HK).split(',').includes('attack_as_tapped'));
+}
+
 console.log('D8: who chooses, and whose (who_chooses)');
 {
   const SE = "At the beginning of combat on each opponent's turn, tap target creature that player controls.";
