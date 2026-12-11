@@ -176,9 +176,34 @@ function useGaps(def) {
       if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); break; }
     }
   }
+  for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
+  return out;
+}
+// D1d (DET4, D4c audit: Phyrexian Censor's "Non-Phyrexian creatures enter tapped"): D1b's filter-words check on a replacement
+// ability's scope (a.replaces.scope). The scope of an "enter tapped" replacement is played only two ways: an enter_tapped lock
+// (read/restriction.js locksIn: "creatures your opponents control", "nonbasic lands", "permanents"; Game#move) or this
+// permanent's own "enters tapped" (Game#_entersTapped; read/restriction.js etSelf takes any "enter tapped" words not about
+// opponents). A scope that names other objects (types, or words, not this card) with no lock reading it is read as the card's
+// own; a lock that reads it keeps only its types, so scope words that name no subtype (filter.subWord) are dropped. Both ->
+// words:filter.
+function scopeGaps(def, g, F) {
+  const out = [];
+  let RS = null; try { RS = require('../engine2/sim/read/restriction'); } catch (_) { return out; }
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'replacement' || !a.replaces || !/\benters? (?:the battlefield )?tapped\b/i.test(a.text || '')) continue;
+    const f = a.replaces.scope; if (!f || f.or_self) continue;
+    const nm = String(def.name || '').toLowerCase(), ft = String(f.text || '').toLowerCase();
+    if (ft && (ft === nm || ft === nm.split(',')[0] || ft === nm.split(' // ')[0] || /^(this|it)\b/.test(ft))) continue;
+    if (!(f.types || []).length && !ft) continue;
+    if (/^(?:this \w+|it|~)\b/i.test(String(a.text || '').trim()) || new RegExp('^' + nm.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(a.text || '').trim())) continue;   // its own "enters tapped"
+    let locks = []; try { locks = RS.locksIn(a.text || '').filter(l => l.kind === 'enter_tapped'); } catch (_) { locks = []; }
+    if (!locks.length) { out.push({ part: 'words:filter', reason: 'replacement scope read as its own enters tapped: ' + a.text }); break; }
+    let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
+    if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'replacement scope: ' + f.text }); break; }
+  }
   return out;
 }
 // D12 (DET3, D4b audit: Flaring Pain): effects.js restriction() plays a spell's restriction by rd.form and records a gap for
