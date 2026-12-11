@@ -159,6 +159,7 @@ function trigger(caster, objs, ictx) {
     if (!x || x.kind || x.zone !== 'battlefield' || !x.def) continue;
     const h = x.home || caster;
     if (h === caster || h.eliminated) continue;
+    if (caster.table.locked(h, 'no_ward') && h.isCreature(x)) { caster.note(`    ${x.def.name}'s ward doesn't trigger (${caster.table.locked(h, 'no_ward')[0].o.def.name})`); continue; }   // P54k: Nowhere to Run
     for (const w of instances(h, x)) {
       if (!w.cost) { h.skip(x.def.frontName || x.def.name, 'ward: cost not read (' + (w.text || 'none') + ')'); continue; }
       h.queue.push({ src: x, rec: WARD_REC, evt: { obj: x, controller: 'you', event: 'becomes_target', ward: w.cost, payer: caster, itemCtx: ictx } });
