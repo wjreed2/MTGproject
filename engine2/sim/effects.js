@@ -3286,7 +3286,7 @@ const OPS = {
     // effect's own target / subject (ownTargets).
     const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
     const targets = made ? ctx.last.filter(o => o.zone === 'battlefield')
-      : rd.afterPump && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
+      : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')

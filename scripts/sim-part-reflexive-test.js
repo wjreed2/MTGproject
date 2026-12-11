@@ -51,6 +51,7 @@ for (const r of table.rows) {
       }
     }
     const x = r.expect || {};
+    for (const k of Object.keys(x.kws || {})) if (!(k in seen)) seen[k] = H.kws(k);   // no turn step: as it stands now
     for (const [s, z] of Object.entries(x.zone || {})) check(`${label}: ${s} in ${z}`, zoneOf(H, s) === z, zoneOf(H, s));
     for (const [s, n] of Object.entries(x.life || {})) check(`${label}: ${s} life ${n}`, H.G(s).you.life === n, H.G(s).you.life);
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));

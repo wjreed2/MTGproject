@@ -203,6 +203,7 @@ function interpretText(text) {
   // else any other player's (no player bound: a static, an AI estimate)
   eat(/\b(that player controls|they control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned) && !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game));
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
+  eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
   eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);
   eat(/\blegendary\b/g, (g, o) => o.def.isLegendary);
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);
@@ -430,6 +431,9 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
       else ok = ok || d.types.has(t);
     }
+    // RF3: "a creature or Vehicle" (Gastal Blockbuster, Gas Guzzler): the data files the type as creature only; a Vehicle
+    // that is not a creature right now fits the words too
+    if (!ok && /\bor vehicles?\b/i.test(String(f.text || '')) && (d.subLc || []).includes('vehicle')) ok = true;
     if (!ok) return false;
   }
   if (f.sub && f.sub.length) {

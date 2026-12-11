@@ -1,64 +1,885 @@
 {
-  "part": "reflexive (603.12)",
-  "rows": [
-    { "card": "Fireblade Artist", "variation": "leaf 'When you do': sacrifice first, then the target", "decks": { "me": ["Fireblade Artist", "Raging Goblin"] },
-      "put": ["me:Fireblade Artist", "me:Raging Goblin"], "ans": { "may": true, "sacrifice": "Raging Goblin" }, "aim": "player:op", "do": [{ "turn": "me" }],
-      "expect": { "life": { "op": 38, "op2": 40, "me": 40 }, "zone": { "me:Raging Goblin": "graveyard", "me:Fireblade Artist": "battlefield" }, "asked": ["may", "sacrifice", "any_target"], "skips": 0 } },
-    { "card": "Fireblade Artist", "variation": "leaf 'When you do': declined, no target asked, no damage", "decks": { "me": ["Fireblade Artist", "Raging Goblin"] },
-      "put": ["me:Fireblade Artist", "me:Raging Goblin"], "ans": { "may": false }, "aim": "player:op", "do": [{ "turn": "me" }],
-      "expect": { "life": { "op": 40 }, "zone": { "me:Raging Goblin": "battlefield" }, "notAsked": ["any_target"], "noLog": ["triggers \\(delayed\\)"], "skips": 0 } },
-    { "card": "Terror Ballista", "variation": "leaf 'When you do' on attack: sacrifice, then destroy target", "decks": { "me": ["Terror Ballista", "Raging Goblin"], "op": ["Hill Giant"] },
-      "put": ["me:Terror Ballista", "me:Raging Goblin", "op:Hill Giant"], "ans": { "may": true }, "aim": "op:Hill Giant", "do": [{ "turn": "me", "attack": [["me:Terror Ballista", "op2"]] }],
-      "expect": { "zone": { "me:Raging Goblin": "graveyard", "op:Hill Giant": "graveyard" }, "asked": ["may"], "skips": 0 } },
-    { "card": "Ruthless Lawbringer", "variation": "leaf 'When you do' on enter: target chosen after the sacrifice", "decks": { "me": ["Ruthless Lawbringer", "Raging Goblin"], "op": ["Sol Ring"] },
-      "put": ["me:Raging Goblin", "op:Sol Ring"], "ans": { "may": true }, "aim": "op:Sol Ring", "do": [{ "cast": "me:Ruthless Lawbringer" }],
-      "expect": { "zone": { "me:Raging Goblin": "graveyard", "op:Sol Ring": "graveyard" }, "asked": ["may", "targets"], "skips": 0 } },
-    { "card": "Ruthless Lawbringer", "variation": "leaf 'When you do' declined: nothing destroyed", "decks": { "me": ["Ruthless Lawbringer", "Raging Goblin"], "op": ["Sol Ring"] },
-      "put": ["me:Raging Goblin", "op:Sol Ring"], "ans": { "may": false }, "aim": "op:Sol Ring", "do": [{ "cast": "me:Ruthless Lawbringer" }],
-      "expect": { "zone": { "me:Raging Goblin": "battlefield", "op:Sol Ring": "battlefield" }, "notAsked": ["targets"], "skips": 0 } },
-    { "card": "Undercity Eliminator", "variation": "leaf 'When you do': exile target after the sacrifice", "decks": { "me": ["Undercity Eliminator", "Raging Goblin"], "op": ["Hill Giant"] },
-      "put": ["me:Raging Goblin", "op:Hill Giant"], "ans": { "may": true, "sacrifice": "Raging Goblin" }, "aim": "op:Hill Giant", "do": [{ "cast": "me:Undercity Eliminator" }],
-      "expect": { "zone": { "me:Raging Goblin": "graveyard", "op:Hill Giant": "exile" }, "asked": ["may", "sacrifice"], "skips": 0 } },
-
-    { "card": "Halana, Kessig Ranger", "variation": "'you may pay {2}. When you do': paid, then the target", "decks": { "me": ["Halana, Kessig Ranger", "Hill Giant"], "op": ["Raging Goblin"] },
-      "put": ["me:Halana, Kessig Ranger", "op:Raging Goblin"], "ans": { "may_pay": true }, "aim": "op:Raging Goblin", "do": [{ "cast": "me:Hill Giant" }],
-      "expect": { "zone": { "op:Raging Goblin": "graveyard" }, "asked": ["may_pay", "any_target"], "log": ["pays \\{2\\}"], "skips": 0 } },
-    { "card": "Halana, Kessig Ranger", "variation": "'you may pay {2}. When you do': not paid, no target, no damage", "decks": { "me": ["Halana, Kessig Ranger", "Hill Giant"], "op": ["Raging Goblin"] },
-      "put": ["me:Halana, Kessig Ranger", "op:Raging Goblin"], "ans": { "may_pay": false }, "aim": "op:Raging Goblin", "do": [{ "cast": "me:Hill Giant" }],
-      "expect": { "zone": { "op:Raging Goblin": "battlefield" }, "notAsked": ["any_target"], "noLog": ["pays"], "skips": 0 } },
-    { "card": "Snaremaster Sprite", "variation": "'you may pay {2}. When you do' (branch): tap + stun after paying", "decks": { "me": ["Snaremaster Sprite"], "op": ["Hill Giant"] },
-      "put": ["op:Hill Giant"], "ans": { "may_pay": true }, "aim": "op:Hill Giant", "do": [{ "cast": "me:Snaremaster Sprite" }],
-      "expect": { "ctr": { "op:Hill Giant": 1 }, "ctrKind": "stun", "asked": ["may_pay"], "log": ["pays \\{2\\}", "triggers \\(delayed\\)"], "skips": 0 } },
-    { "card": "Snaremaster Sprite", "variation": "'you may pay {2}. When you do' (branch): not paid", "decks": { "me": ["Snaremaster Sprite"], "op": ["Hill Giant"] },
-      "put": ["op:Hill Giant"], "ans": { "may_pay": false }, "aim": "op:Hill Giant", "do": [{ "cast": "me:Snaremaster Sprite" }],
-      "expect": { "ctr": { "op:Hill Giant": 0 }, "ctrKind": "stun", "noLog": ["triggers \\(delayed\\)"], "skips": 0 } },
-    { "card": "Hurska Sweet-Tooth", "variation": "'you may pay {G/W}. When you do': +X/+X, X the life gained (the event)", "decks": { "me": ["Hurska Sweet-Tooth", "Grizzly Bears"] },
-      "put": ["me:Hurska Sweet-Tooth", "me:Grizzly Bears", "me:Forest"], "ans": { "may_pay": true }, "aim": "me:Grizzly Bears", "do": [{ "gainLife": { "me": 3 } }],
-      "expect": { "pt": { "me:Grizzly Bears": "5/5" }, "asked": ["may_pay", "targets"], "skips": 0 } },
-    { "card": "Skyrider Patrol", "variation": "'you may pay {G}{U}. When you do': counter and flying on another creature", "decks": { "me": ["Skyrider Patrol", "Grizzly Bears"] },
-      "put": ["me:Skyrider Patrol", "me:Grizzly Bears", "me:Forest", "me:Island"], "ans": { "may_pay": true }, "aim": "me:Grizzly Bears", "do": [{ "turn": "me" }],
-      "expect": { "ctr": { "me:Grizzly Bears": 1 }, "kws": { "me:Grizzly Bears": ["flying"] }, "asked": ["may_pay"], "skips": 0 } },
-    { "card": "Halana, Kessig Ranger", "variation": "AI seat pays and aims", "ai": true, "decks": { "me": ["Halana, Kessig Ranger", "Hill Giant"], "op": ["Raging Goblin"] },
-      "put": ["me:Halana, Kessig Ranger", "op:Raging Goblin"], "aim": "op:Raging Goblin", "do": [{ "cast": "me:Hill Giant" }],
-      "expect": { "zone": { "op:Raging Goblin": "graveyard" }, "log": ["pays \\{2\\}"], "skips": 0 } },
-
-    { "card": "Ziatora, the Incinerator", "variation": "no condition in the data: sacrifice, then the target", "decks": { "me": ["Ziatora, the Incinerator", "Hill Giant"] },
-      "put": ["me:Ziatora, the Incinerator", "me:Hill Giant"], "ans": { "may": true }, "aim": "player:op", "do": [{ "turn": "me" }],
-      "expect": { "life": { "op": 37, "op2": 40 }, "zone": { "me:Hill Giant": "graveyard" }, "asked": ["may", "any_target"], "skips": 0 } },
-    { "card": "Ziatora, the Incinerator", "variation": "no condition in the data: declined, no target, no Treasure", "decks": { "me": ["Ziatora, the Incinerator", "Hill Giant"] },
-      "put": ["me:Ziatora, the Incinerator", "me:Hill Giant"], "ans": { "may": false }, "aim": "player:op", "do": [{ "turn": "me" }],
-      "expect": { "life": { "op": 40 }, "zone": { "me:Hill Giant": "battlefield" }, "notAsked": ["any_target"], "noLog": ["Treasure"], "skips": 0 } },
-    { "card": "Ancient Bronze Dragon", "variation": "no condition in the data: roll, then up to two targets get X counters", "decks": { "me": ["Ancient Bronze Dragon", "Grizzly Bears"] },
-      "put": ["me:Ancient Bronze Dragon", "me:Grizzly Bears"], "aim": "me:Grizzly Bears", "do": [{ "turn": "me", "attack": [["me:Ancient Bronze Dragon", "op"]] }],
-      "expect": { "ctr": { "me:Grizzly Bears": 14, "me:Ancient Bronze Dragon": 0 }, "log": ["rolled 14", "triggers \\(delayed\\)"], "skips": 0 } },
-    { "card": "Eastfarthing Farmer", "variation": "no condition in the data: the Food, then +1/+1 for each Food", "decks": { "me": ["Eastfarthing Farmer", "Grizzly Bears"] },
-      "put": ["me:Grizzly Bears"], "aim": "me:Grizzly Bears", "do": [{ "cast": "me:Eastfarthing Farmer" }],
-      "expect": { "pt": { "me:Grizzly Bears": "3/3" }, "zone": { "me:Food": "battlefield" }, "log": ["triggers \\(delayed\\)"], "skips": 0 } },
-    { "card": "Kraven's Last Hunt", "variation": "no condition in the data (saga): mill, then damage = greatest power milled", "decks": { "me": ["Kraven's Last Hunt", "Hill Giant"], "op": ["Serra Angel"] },
-      "put": ["op:Serra Angel", ["me:Hill Giant", "library"]], "aim": "op:Serra Angel", "do": [{ "cast": "me:Kraven's Last Hunt" }],
-      "expect": { "zone": { "op:Serra Angel": "battlefield", "me:Hill Giant": "graveyard" }, "log": ["3 damage to op's Serra Angel"], "skips": 0 } },
-    { "card": "Faebloom Trick", "variation": "no condition in the data (instant): the tokens, then tap target", "decks": { "me": ["Faebloom Trick"], "op": ["Hill Giant"] },
-      "put": ["op:Hill Giant"], "aim": "op:Hill Giant", "do": [{ "cast": "me:Faebloom Trick" }],
-      "expect": { "zone": { "me:Faerie": "battlefield" }, "log": ["Faebloom Trick triggers \\(delayed\\)", "op's Hill Giant.*tap|tap.*Hill Giant"], "skips": 0 } }
-  ]
+ "part": "reflexive (603.12)",
+ "rows": [
+  {
+   "card": "Fireblade Artist",
+   "variation": "leaf 'When you do': sacrifice first, then the target",
+   "decks": {
+    "me": [
+     "Fireblade Artist",
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Fireblade Artist",
+    "me:Raging Goblin"
+   ],
+   "ans": {
+    "may": true,
+    "sacrifice": "Raging Goblin"
+   },
+   "aim": "player:op",
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 38,
+     "op2": 40,
+     "me": 40
+    },
+    "zone": {
+     "me:Raging Goblin": "graveyard",
+     "me:Fireblade Artist": "battlefield"
+    },
+    "asked": [
+     "may",
+     "sacrifice",
+     "any_target"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fireblade Artist",
+   "variation": "leaf 'When you do': declined, no target asked, no damage",
+   "decks": {
+    "me": [
+     "Fireblade Artist",
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Fireblade Artist",
+    "me:Raging Goblin"
+   ],
+   "ans": {
+    "may": false
+   },
+   "aim": "player:op",
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40
+    },
+    "zone": {
+     "me:Raging Goblin": "battlefield"
+    },
+    "notAsked": [
+     "any_target"
+    ],
+    "noLog": [
+     "triggers \\(delayed\\)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Terror Ballista",
+   "variation": "leaf 'When you do' on attack: sacrifice, then destroy target",
+   "decks": {
+    "me": [
+     "Terror Ballista",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Terror Ballista",
+    "me:Raging Goblin",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Terror Ballista",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Raging Goblin": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "asked": [
+     "may"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ruthless Lawbringer",
+   "variation": "leaf 'When you do' on enter: target chosen after the sacrifice",
+   "decks": {
+    "me": [
+     "Ruthless Lawbringer",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Sol Ring"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "op:Sol Ring",
+   "do": [
+    {
+     "cast": "me:Ruthless Lawbringer"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Raging Goblin": "graveyard",
+     "op:Sol Ring": "graveyard"
+    },
+    "asked": [
+     "may",
+     "targets"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ruthless Lawbringer",
+   "variation": "leaf 'When you do' declined: nothing destroyed",
+   "decks": {
+    "me": [
+     "Ruthless Lawbringer",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Sol Ring"
+   ],
+   "ans": {
+    "may": false
+   },
+   "aim": "op:Sol Ring",
+   "do": [
+    {
+     "cast": "me:Ruthless Lawbringer"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Raging Goblin": "battlefield",
+     "op:Sol Ring": "battlefield"
+    },
+    "notAsked": [
+     "targets"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Undercity Eliminator",
+   "variation": "leaf 'When you do': exile target after the sacrifice",
+   "decks": {
+    "me": [
+     "Undercity Eliminator",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "may": true,
+    "sacrifice": "Raging Goblin"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Undercity Eliminator"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Raging Goblin": "graveyard",
+     "op:Hill Giant": "exile"
+    },
+    "asked": [
+     "may",
+     "sacrifice"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Halana, Kessig Ranger",
+   "variation": "'you may pay {2}. When you do': paid, then the target",
+   "decks": {
+    "me": [
+     "Halana, Kessig Ranger",
+     "Hill Giant"
+    ],
+    "op": [
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Halana, Kessig Ranger",
+    "op:Raging Goblin"
+   ],
+   "ans": {
+    "may_pay": true
+   },
+   "aim": "op:Raging Goblin",
+   "do": [
+    {
+     "cast": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Raging Goblin": "graveyard"
+    },
+    "asked": [
+     "may_pay",
+     "any_target"
+    ],
+    "log": [
+     "pays \\{2\\}"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Halana, Kessig Ranger",
+   "variation": "'you may pay {2}. When you do': not paid, no target, no damage",
+   "decks": {
+    "me": [
+     "Halana, Kessig Ranger",
+     "Hill Giant"
+    ],
+    "op": [
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Halana, Kessig Ranger",
+    "op:Raging Goblin"
+   ],
+   "ans": {
+    "may_pay": false
+   },
+   "aim": "op:Raging Goblin",
+   "do": [
+    {
+     "cast": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Raging Goblin": "battlefield"
+    },
+    "notAsked": [
+     "any_target"
+    ],
+    "noLog": [
+     "pays"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Snaremaster Sprite",
+   "variation": "'you may pay {2}. When you do' (branch): tap + stun after paying",
+   "decks": {
+    "me": [
+     "Snaremaster Sprite"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "may_pay": true
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Snaremaster Sprite"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "op:Hill Giant": 1
+    },
+    "ctrKind": "stun",
+    "asked": [
+     "may_pay"
+    ],
+    "log": [
+     "pays \\{2\\}",
+     "triggers \\(delayed\\)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Snaremaster Sprite",
+   "variation": "'you may pay {2}. When you do' (branch): not paid",
+   "decks": {
+    "me": [
+     "Snaremaster Sprite"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "may_pay": false
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Snaremaster Sprite"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "op:Hill Giant": 0
+    },
+    "ctrKind": "stun",
+    "noLog": [
+     "triggers \\(delayed\\)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Hurska Sweet-Tooth",
+   "variation": "'you may pay {G/W}. When you do': +X/+X, X the life gained (the event)",
+   "decks": {
+    "me": [
+     "Hurska Sweet-Tooth",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Hurska Sweet-Tooth",
+    "me:Grizzly Bears",
+    "me:Forest"
+   ],
+   "ans": {
+    "may_pay": true
+   },
+   "aim": "me:Grizzly Bears",
+   "do": [
+    {
+     "gainLife": {
+      "me": 3
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Grizzly Bears": "5/5"
+    },
+    "asked": [
+     "may_pay",
+     "targets"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skyrider Patrol",
+   "variation": "'you may pay {G}{U}. When you do': counter and flying on another creature",
+   "decks": {
+    "me": [
+     "Skyrider Patrol",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Skyrider Patrol",
+    "me:Grizzly Bears",
+    "me:Forest",
+    "me:Island"
+   ],
+   "ans": {
+    "may_pay": true
+   },
+   "aim": "me:Grizzly Bears",
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Grizzly Bears": 1
+    },
+    "kws": {
+     "me:Grizzly Bears": [
+      "flying"
+     ]
+    },
+    "asked": [
+     "may_pay"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Halana, Kessig Ranger",
+   "variation": "AI seat pays and aims",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Halana, Kessig Ranger",
+     "Hill Giant"
+    ],
+    "op": [
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Halana, Kessig Ranger",
+    "op:Raging Goblin"
+   ],
+   "aim": "op:Raging Goblin",
+   "do": [
+    {
+     "cast": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Raging Goblin": "graveyard"
+    },
+    "log": [
+     "pays \\{2\\}"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ziatora, the Incinerator",
+   "variation": "no condition in the data: sacrifice, then the target",
+   "decks": {
+    "me": [
+     "Ziatora, the Incinerator",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ziatora, the Incinerator",
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "player:op",
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 37,
+     "op2": 40
+    },
+    "zone": {
+     "me:Hill Giant": "graveyard"
+    },
+    "asked": [
+     "may",
+     "any_target"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ziatora, the Incinerator",
+   "variation": "no condition in the data: declined, no target, no Treasure",
+   "decks": {
+    "me": [
+     "Ziatora, the Incinerator",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ziatora, the Incinerator",
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "may": false
+   },
+   "aim": "player:op",
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40
+    },
+    "zone": {
+     "me:Hill Giant": "battlefield"
+    },
+    "notAsked": [
+     "any_target"
+    ],
+    "noLog": [
+     "Treasure"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ancient Bronze Dragon",
+   "variation": "no condition in the data: roll, then up to two targets get X counters",
+   "decks": {
+    "me": [
+     "Ancient Bronze Dragon",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Ancient Bronze Dragon",
+    "me:Grizzly Bears"
+   ],
+   "aim": "me:Grizzly Bears",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Ancient Bronze Dragon",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Grizzly Bears": 14,
+     "me:Ancient Bronze Dragon": 0
+    },
+    "log": [
+     "rolled 14",
+     "triggers \\(delayed\\)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Eastfarthing Farmer",
+   "variation": "no condition in the data: the Food, then +1/+1 for each Food",
+   "decks": {
+    "me": [
+     "Eastfarthing Farmer",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Grizzly Bears"
+   ],
+   "aim": "me:Grizzly Bears",
+   "do": [
+    {
+     "cast": "me:Eastfarthing Farmer"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Grizzly Bears": "3/3"
+    },
+    "zone": {
+     "me:Food": "battlefield"
+    },
+    "log": [
+     "triggers \\(delayed\\)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Kraven's Last Hunt",
+   "variation": "no condition in the data (saga): mill, then damage = greatest power milled",
+   "decks": {
+    "me": [
+     "Kraven's Last Hunt",
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Serra Angel",
+    [
+     "me:Hill Giant",
+     "library"
+    ]
+   ],
+   "aim": "op:Serra Angel",
+   "do": [
+    {
+     "cast": "me:Kraven's Last Hunt"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Serra Angel": "battlefield",
+     "me:Hill Giant": "graveyard"
+    },
+    "log": [
+     "3 damage to op's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Faebloom Trick",
+   "variation": "no condition in the data (instant): the tokens, then tap target",
+   "decks": {
+    "me": [
+     "Faebloom Trick"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Faebloom Trick"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Faerie": "battlefield"
+    },
+    "log": [
+     "Faebloom Trick triggers \\(delayed\\)",
+     "op's Hill Giant.*tap|tap.*Hill Giant"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gastal Blockbuster",
+   "variation": "'sacrifice a creature or Vehicle': a creature, then destroy target artifact",
+   "decks": {
+    "me": [
+     "Gastal Blockbuster",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Sol Ring"
+   ],
+   "ans": {
+    "may": true,
+    "sacrifice": "Raging Goblin"
+   },
+   "aim": "op:Sol Ring",
+   "do": [
+    {
+     "cast": "me:Gastal Blockbuster"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Raging Goblin": "graveyard",
+     "op:Sol Ring": "graveyard"
+    },
+    "asked": [
+     "may",
+     "sacrifice"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gastal Blockbuster",
+   "variation": "'sacrifice a creature or Vehicle': a Vehicle that is not a creature is offered",
+   "decks": {
+    "me": [
+     "Gastal Blockbuster",
+     "Smuggler's Copter"
+    ],
+    "op": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Smuggler's Copter",
+    "op:Sol Ring"
+   ],
+   "ans": {
+    "may": true,
+    "sacrifice": "Smuggler's Copter"
+   },
+   "aim": "op:Sol Ring",
+   "do": [
+    {
+     "cast": "me:Gastal Blockbuster"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Smuggler's Copter": "graveyard",
+     "op:Sol Ring": "graveyard"
+    },
+    "asked": [
+     "may",
+     "sacrifice: Gastal Blockbuster: sacrifice a permanent [Smuggler's Copter"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spined Tyrranax",
+   "variation": "'That creature gains trample' after the reflexive targeted counter",
+   "decks": {
+    "me": [
+     "Spined Tyrranax",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Spined Tyrranax",
+    "me:Grizzly Bears",
+    "me:Forest",
+    "me:Forest",
+    "me:Forest"
+   ],
+   "ans": {
+    "may_pay": true
+   },
+   "aim": "me:Grizzly Bears",
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Grizzly Bears": 1
+    },
+    "kws": {
+     "me:Grizzly Bears": [
+      "trample"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Arbor Armament",
+   "variation": "anaphor grant after a targeted counter: the target, not another creature",
+   "decks": {
+    "me": [
+     "Arbor Armament",
+     "Hill Giant",
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "me:Raging Goblin"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Arbor Armament"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Hill Giant": 1
+    },
+    "kws": {
+     "me:Hill Giant": [
+      "reach"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Battlefield Promotion",
+   "variation": "anaphor grant after a targeted counter (first strike)",
+   "decks": {
+    "me": [
+     "Battlefield Promotion",
+     "Hill Giant",
+     "Raging Goblin"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "me:Raging Goblin"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Battlefield Promotion"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Hill Giant": 1
+    },
+    "kws": {
+     "me:Hill Giant": [
+      "first strike"
+     ]
+    },
+    "life": {
+     "me": 42
+    },
+    "skips": 0
+   }
+  }
+ ]
 }
