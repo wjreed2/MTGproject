@@ -1,0 +1,166 @@
+'use strict';
+// P31c trigger:becomes_tapped / becomes_untapped / tapped_for_mana. Every wording decision about WHEN a tap trigger fires
+// ("whenever this creature becomes tapped", "whenever enchanted land becomes tapped", "whenever a creature an opponent controls
+// becomes tapped", "whenever a player taps a land for mana", "whenever ~ becomes untapped during your untap step") is read
+// here, once, into fields on the trigger (rec.a.trigger.rdTap); Game#_emit decides from those fields only (fits()).
+// The events: Game#tappedNow / #untappedNow emit becomes_tapped / becomes_untapped on the permanent's controller for each
+// permanent (forwarded to the other seats as an opponent's); Game manaTapped emits tapped_for_mana.
+//
+//   rd = {
+//     ev        the event: 'becomes_tapped' | 'becomes_untapped' | 'tapped_for_mana'
+//     hear      the engine events it listens to (a pair head "enters or becomes tapped" adds etb, "leaves the battlefield or
+//               becomes untapped" adds ltb: both of the source itself)
+//     self      this permanent itself
+//     host      the permanent the source is attached to ("enchanted creature / land / artifact / permanent", "equipped
+//               creature", "fortified land")
+//     perm      a permanent of a kind: { types: [...] any of, subs: [...] any of, whose: 'you'|'opp'|'any', other, nonbasic, snow }
+//     during    'your_turn' | 'untap_step' (your untap step)
+//     condRead  the data's trigger condition only restates the head
+//     unread    the words not understood: the trigger never fires and Game#skip records the gap
+//   }
+const SUBS = new Set(require('../subtypes.json'));
+const lc = s => String(s || '').toLowerCase();
+const TYPES = new Set(['creature', 'permanent', 'planeswalker', 'artifact', 'enchantment', 'land', 'battle']);
+const EVENTS = new Set(['becomes_tapped', 'becomes_untapped', 'tapped_for_mana']);
+
+function names(def) {
+  const out = new Set();
+  for (const n of [def && def.name, def && def.frontName, def && def.backDef && def.backDef.name]) if (n) for (const p of String(n).split(' // ')) { out.add(lc(p)); out.add(lc(p.split(',')[0])); }
+  return [...out].filter(n => n && n.length > 2).sort((a, b) => b.length - a.length);
+}
+function headOf(text, def) {
+  for (const l0 of String(text || '').split('\n')) {
+    let l = lc(l0).trim().replace(/^(?:[^—|]*[—|]\s*)/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : ''));
+    for (const n of names(def)) l = l.split(n).join('~');
+    const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*)/.exec(l);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
+/** "a creature an opponent controls", "an Island an opponent controls", "a nonbasic land", "a creature or land" */
+function readPerm(s) {
+  const m = /^(another |an? )([a-z -]+?)( you control| an opponent controls)?$/.exec(s);
+  if (!m) return null;
+  const p = { types: [], subs: [], whose: m[3] ? (/you/.test(m[3]) ? 'you' : 'opp') : 'any' };
+  if (/another/.test(m[1])) p.other = true;
+  let or = false;
+  for (const w of m[2].split(/\s+/)) {
+    if (w === 'or') { or = true; continue; }
+    if (w === 'nonbasic') { p.nonbasic = true; continue; }
+    if (w === 'snow') { p.snow = true; continue; }
+    if (TYPES.has(w)) p.types.push(w); else if (SUBS.has(w)) p.subs.push(w); else return null;
+  }
+  if (p.subs.length && p.types.length && or) return null;
+  if (!p.types.length && !p.subs.length) return null;
+  return p;
+}
+function readSubj(s, rd, def) {
+  // a short form of the card's own name ("Lieutenant Sulu" for Lieutenant Hikaru Sulu)
+  if (def && def.name && !/^(?:an?|another|this|enchanted|equipped|fortified|one|two) /.test(s) && s.split(' ').every(w => lc(def.name).split(/[ ,]+/).includes(w))) { rd.self = true; return true; }
+  if (/^(?:this (?:creature|permanent|land|artifact|enchantment)|~)$/.test(s)) { rd.self = true; return true; }
+  if (/^(?:enchanted (?:creature|land|artifact|permanent)|equipped creature|fortified land)$/.test(s)) { rd.host = true; return true; }
+  const p = readPerm(s); if (p) { rd.perm = p; return true; }
+  return false;
+}
+
+// the other half of a pair head, unless the data already holds it as a trigger of its own (Champions of the Shoal's etb)
+function pair(rd, ev, text, def) {
+  if (!((def && def.triggers) || []).some(r => r.a && r.a.trigger && r.a.trigger.event === ev && r.a.text === text)) rd.hear.push(ev);
+}
+function readHead(text, def, ev) {
+  const h = headOf(text, def);
+  if (!h) return { unread: lc(text).slice(0, 120) || '(no text)' };
+  const rd = { ev, hear: [ev] };
+  let r = h, x;
+  if ((x = / during your (turn|untap step)$/.exec(r))) { rd.during = x[1] === 'turn' ? 'your_turn' : 'untap_step'; r = r.slice(0, x.index); }
+  if (ev === 'tapped_for_mana') {
+    if ((x = /^(you|an opponent|a player) taps? (.+) for mana$/.exec(r))) {
+      rd.by = x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp';
+      if (/^this (?:land|creature|artifact)$/.test(x[2])) rd.self = true;
+      else { const p = readPerm(x[2]); if (!p) return { unread: h }; rd.perm = p; }
+    } else if ((x = /^(.+) is tapped for mana$/.exec(r))) { if (!readSubj(x[1], rd, def)) return { unread: h }; }
+    else return { unread: h };
+  } else {
+    const word = ev === 'becomes_tapped' ? 'tapped' : 'untapped';
+    // a pair head of the source itself: "this creature enters or becomes tapped", "this artifact leaves the battlefield or becomes untapped"
+    if ((x = new RegExp('^(this [a-z]+|~) (enters|leaves the battlefield) or become?s? ' + word + '$').exec(r))) { rd.self = true; pair(rd, x[2] === 'enters' ? 'etb' : 'ltb', text, def); }
+    else if ((x = new RegExp('^(this [a-z]+|~) become?s? ' + word + ' or leaves the battlefield$').exec(r))) { rd.self = true; pair(rd, 'ltb', text, def); }
+    else if ((x = new RegExp('^(.+?) become?s? ' + word + '(?: or is dealt damage)?$').exec(r))) { if (!readSubj(x[1], rd, def)) return { unread: h }; }   // Cryoshatter: its dealt-damage half is its own trigger (read/trigger_damage.js)
+    else return { unread: h };
+  }
+  Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+  return rd;
+}
+
+function condRestated(tr, head) {
+  const c = lc(tr && tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
+  if (!c) return true;
+  if (/^(?:if|as long as|unless|only|while)\b/.test(c)) return false;
+  return lc(head).includes(c.replace(/^this creature /, ''));
+}
+
+function read(rec, def) {
+  const tr = rec && rec.a && rec.a.trigger;
+  if (!tr) return { unread: '(no trigger)' };
+  const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
+  if (tr.rdTap && tr.rdTap.key === key) return tr.rdTap;
+  const rd = readHead(rec.a.text, def, tr.event);
+  // an intervening "if" (603.4) stays the trigger's condition: Game#_triggerCtx / _resolveTrigger check it on trigger and resolution
+  if (!rd.unread && tr.condition && tr.condition.text && /^if\b/.test(lc(tr.condition.text).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(tr.condition.text);
+  if (!rd.unread && tr.condition && tr.condition.text && !/^if\b/.test(lc(tr.condition.text).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(tr.condition.text); }
+  Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+  Object.defineProperty(tr, 'rdTap', { value: rd, enumerable: false, configurable: true, writable: true });
+  return rd;
+}
+function parse(def) {
+  for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event) && !rec.keyword) read(rec, d);
+}
+
+// ---------------------------------------------------------------------------------------------------- deciding (fields only)
+function objFits(G, rd, o, src, F) {
+  if (!o) return false;
+  if (rd.self) return o === src;
+  if (rd.host) return !!src.attachedTo && src.attachedTo === o;
+  const p = rd.perm; if (!p) return false;
+  const H = o.home || G, mine = H === G, d = o.def;
+  if (p.whose === 'you' && !mine) return false;
+  if (p.whose === 'opp' && mine) return false;
+  if (p.other && o === src) return false;
+  if (p.types.length && !p.types.some(t => t === 'permanent' || (d.types && d.types.has(t)) || (t === 'creature' && H.isCreature && H.isCreature(o)))) return false;
+  if (p.subs.length && !p.subs.some(s => F.hasSub(H, o, s))) return false;
+  if (p.nonbasic && d.supertypes && d.supertypes.has('basic')) return false;
+  if (p.snow && !(d.supertypes && d.supertypes.has('snow'))) return false;
+  return true;
+}
+/** G: the trigger's controller. */
+function fits(G, rd, evt, src, F, event) {
+  if (!rd.hear.includes(event)) return false;
+  if (event === 'etb' || event === 'ltb') return evt.obj === src;
+  const o = evt.obj, H = (o && o.home) || G;
+  if (rd.by === 'you' && H !== G) return false;
+  if (rd.by === 'opp' && H === G) return false;
+  if (!objFits(G, rd, o, src, F)) return false;
+  if (rd.during) {
+    const A = G.table ? G.table.active : G;
+    if (A !== G) return false;
+    if (rd.during === 'untap_step' && !evt.untapStep) return false;
+  }
+  return true;
+}
+/** The card pass: a permanent at the table that fits, as the event. */
+function synth(g, src, rec, F) {
+  const rd = read(rec, src.def);
+  if (rd.unread) return null;
+  const seats = [g].concat((g.opps || []).map(p => p.game).filter(x => x && !x.eliminated));
+  let obj = null;
+  if (rd.self) obj = src; else if (rd.host) obj = src.attachedTo || null;
+  else for (const h of seats) for (const o of h.bf) if (!obj && objFits(g, rd, o, src, F) && !(rd.by === 'you' && h !== g) && !(rd.by === 'opp' && h === g)) obj = o;
+  if (!obj) return null;
+  const h = obj.home || g;
+  if (rd.ev === 'becomes_tapped') obj.tapped = true;
+  if (rd.ev === 'becomes_untapped') obj.tapped = false;
+  return { h, ev: rd.ev, payload: { obj, controller: 'you' } };
+}
+
+module.exports = { read, parse, fits, synth, readHead, EVENTS };

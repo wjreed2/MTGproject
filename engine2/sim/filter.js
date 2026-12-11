@@ -853,6 +853,7 @@ function metricValue(g, name, src, ctx) {
     case 'life': case 'life_total': case 'your_life': return g.you.life;
     default: break;
   }
+  if (name === 'opponent_poison_counters') return g.livingOpps().reduce((k, o) => Math.max(k, o.poison || 0), 0);   // P53b corrupted: "an opponent has N or more" (was read as counters on the source: always 0)
   let m = /^devotion_(?:to_)?([a-z]+)$/.exec(name);
   if (m && DEVOTION[m[1]]) { const c = DEVOTION[m[1]]; return bf.reduce((s, o) => s + o.def.cost.pips.filter(p => p.includes(c)).length, 0); }
   m = /^(.+)_counters?(?:_on_(?:this|self|it))?$/.exec(name);
@@ -1095,6 +1096,7 @@ function evalRd(g, rd, ctx, src) {
     case 'initiative': return g.table ? g.table.initiative === g : !!g.initiative;
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'poison': { const o = itOf(g, ctx, src), h = (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
     case 'has_kw': { const o = itOf(g, ctx, src); if (!o) return undefined; return o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); }
     case 'state': {

@@ -193,6 +193,8 @@ const READ = [
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
 // reads today keeps its reading. (1) New patterns over state the game already tracks.
 const READ_TAIL = [
+  // P53b corrupted: "if an opponent has three or more poison counters", "as long as …", "unless …" (Ravenous Necrotitan)
+  [/^(if|as long as|unless) an opponent has (\w+) or more poison counters$/, m => (num(m[2]) == null ? null : { k: 'opp_poison', n: num(m[2]), neg: m[1] === 'unless' })],
   // "if X is 1" (Multiple Choice), "if X is 4 or greater" (Vision Quest), "If X is 10 or more, instead" (Finale of Revelation)
   [/^if x is (\w+)(?: or (greater|more))?(?:, instead)?$/, m => (num(m[1]) == null ? null : { k: 'x', cmp: m[2] ? '>=' : '=', n: num(m[1]) })],
   // the mana value of the object the ability is about: "If its mana value was 3 or less" (Fading Hope), "if that spell's mana
