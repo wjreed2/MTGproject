@@ -4059,7 +4059,7 @@ const OPS = {
       case 'emblem': {
         if (ctx.announcing) return false;
         if (side(e, ctx, 'you') !== 'you') break;
-        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [] }, rd.how === 'static' ? e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
       // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
