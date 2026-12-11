@@ -46,6 +46,8 @@ function readWords(s, def, a) {
   if (/^enchant [a-z ,'-]+$/.test(s) && a && a.kind === 'static') return { form: 'enchant' };
   // an equip ability, with or without its reminder
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
+  // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
+  if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // "attach that Equipment to target creature you control" (Hammer of Nazahn): the trigger's Equipment

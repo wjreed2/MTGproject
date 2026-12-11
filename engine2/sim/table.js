@@ -770,6 +770,7 @@ class Table {
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (b.has('decayed')) return false;                         // decayed: can't block
+    if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
@@ -837,6 +838,8 @@ class Table {
     { const x = this.noBlockYours(dg, b, ag); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
+    if (B.has('unleash') && ((b.counters || {})['+1/+1'] || 0) > 0) return ' (unleash: it has a +1/+1 counter)';
+    if (A.has('skulk') && dg.chars(b).power > ag.chars(a).power) return ' (skulk: greater power)';
     if (RS.rdr(a.def).unblockableSelf) return " (it can't be blocked)";
     for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour', no_artifact: 'by artifact creatures', only: 'except by ' + RS.blimWords(n), no: 'by ' + RS.blimWords(n) }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
     { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag)) return ` (${pb[0].o.def.name}: creatures with power less than its power can't block)`; }

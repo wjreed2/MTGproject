@@ -231,6 +231,8 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'mulligan', mulligans, hand: hand.map(o => D.opt(o)), private: true, default: { keep: true },
         text: `Your opening hand${mulligans ? ' after ' + mulligans + ' mulligan' + (mulligans === 1 ? '' : 's') : ''}: ${hand.map(o => o.def.name).join(', ')}. Keep it?` }, a => (a && a.keep === false ? false : true));
     },
+    chooseMutateHost(g, cands, obj) { return D.choose({ what: 'mutate_host', card: obj, text: `${obj.def.name}: mutate onto which creature?`, cands, min: 1, max: 1, dflt: [ai.chooseMutateHost(g, cands, obj)].filter(Boolean) })[0] || cands[0]; },   // K6b (702.140a)
+    chooseMutateOnTop(g, obj, host) { return D.yesno({ what: 'mutate_top', card: obj, text: `Put ${obj.def.name} on top of ${host.def.name}? (no: under it)`, dflt: ai.chooseMutateOnTop(g, obj, host) }); },   // K6b (702.140c)
     chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
     castCascade(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `Cascade: cast ${obj.def.name} without paying its mana cost?`, dflt: true }); },
     castSuspended(g, obj) { return D.yesno({ what: 'may_cast', card: obj, text: `${obj.def.name}: the last time counter is gone. Cast it without paying its mana cost?`, dflt: true }); },
@@ -457,6 +459,9 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${what}?`, cands, min: 1, max: 1, dflt: d && cands.includes(d) ? [d] : [cands[0]], source: aura })[0] || null;
     },
     // ── splice / cipher costs and choices (K3) ──────────────────────────────
+    /** K8b conspire (702.78a): the person is asked as the spell is cast (driver castIntent, what 'conspire', like casualty), not
+     * while Game#castable lists what they can cast: nothing here. */
+    chooseConspire() { return null; },
     /** Cipher (702.99a): "you may exile this spell card encoded on a creature you control" — which one, or none. */
     chooseCipherHost(g, card, cands) {
       if (!cands.length) return null;
@@ -540,6 +545,12 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });
     },
     /** A cost "Return a land you control to its owner's hand" (Meloku, the Soratami): which land (a tapped one first by default). */
+    /** "Return three creatures you control to their owner's hand" (Dust Elemental): the person picks which. */
+    chooseReturnOwn(g, cands, n, src) {
+      const d = ai.chooseReturnOwn(g, cands, n, src);
+      const r = D.choose({ what: 'return', text: `${src ? src.def.name + ': ' : ''}return ${n} of these to their owner's hand`, cands, min: n, max: n, dflt: d, source: src });
+      return r && r.length === n ? r : d;
+    },
     chooseReturnLand(g, cands, obj) {
       if (forced(cands, 1)) return cands[0];
       const d = ai.chooseReturnLand(g, cands, obj);
@@ -911,6 +922,14 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
     },
+    /** K5 tribute (702.104a): the person names the opponent who decides. */
+    chooseTributeOpp(g, obj, opps) { const r = D.choose({ what: 'tribute_opponent', text: `${obj.def.name} (tribute): choose an opponent; they may put +1/+1 counters on it`, cands: opps.map(p => p.game.name), min: 1, max: 1, dflt: [(ai.chooseTributeOpp(g, obj, opps) || opps[0]).game.name], source: obj, suggest: false }); const nm = r && r[0]; return opps.find(p => p.game.name === nm) || ai.chooseTributeOpp(g, obj, opps); },
+    /** K5 tribute (702.104a): the person, named, chooses whether to pay tribute. */
+    chooseTribute(g, obj, n, og) { return D.yesno({ what: 'tribute', card: obj, text: `${obj.def.name} (tribute ${n}): put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it? (if you don't, its "tribute wasn't paid" ability happens)`, dflt: ai.chooseTribute(g, obj, n, og), yesWord: 'Pay tribute', noWord: 'Decline' }); },
+    /** K5 unleash (702.98a): the person chooses whether it enters with a +1/+1 counter. */
+    chooseUnleash(g, obj) { return D.yesno({ what: 'unleash', card: obj, text: `${obj.def.name} (unleash): have it enter with a +1/+1 counter? (it can't block as long as it has one)`, dflt: ai.chooseUnleash(g, obj), yesWord: 'With a counter', noWord: 'Without' }); },
+    /** K5 graft (702.58a): the person chooses whether to move a +1/+1 counter onto the creature that entered. */
+    chooseGraft(g, src, onto) { return D.yesno({ what: 'graft', card: src, text: `${src.def.name} (graft): move a +1/+1 counter from it onto ${onto.def.name}?`, dflt: ai.chooseGraft(g, src, onto), yesWord: 'Move it', noWord: 'Keep it' }); },
     /** K5 soulbond (702.95a): the person chooses the creature to pair with, or none (may). */
     chooseSoulbond(g, src, cands) {
       const r = D.choose({ what: 'soulbond', text: `${src.def.name} (soulbond): you may pair it with ${cands.length === 1 ? cands[0].def.name : 'one of these creatures'} (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseSoulbond(g, src, cands)].filter(Boolean), source: src, suggest: false });

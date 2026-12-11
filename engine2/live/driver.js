@@ -556,6 +556,20 @@ function makeDriver(c, port, hs) {
           casualty = D.choose({ what: 'casualty', text: `${def.name}: casualty ${n} — sacrifice a creature with power ${n === 'X' ? 'X (the copy has starting loyalty X)' : n + ' or greater'} to copy this spell? (Choose none to cast it alone)`, cands, min: 0, max: 1, dflt: [], source: obj })[0] || null;
         }
       }
+      // Conspire (702.78a, K8b): tap two untapped creatures you control sharing a color with it to copy it (or none). Intent
+      // field `conspire`: [card, card], or false.
+      let conspire = null;
+      if (require('../sim/read/keyword').kw(def, 'conspire')) {
+        const cands = g.conspireCands(obj, def);
+        if (Array.isArray(ev.conspire)) {
+          const named = ev.conspire.map(r => cands.find(o => D.refMatches(o, r)) || null);
+          if (named.length !== 2 || named.some(o => !o) || named[0] === named[1]) { D.refuse(`${def.name}: conspire taps two untapped creatures you control that share a color with it`, ev); return null; }
+          conspire = named;
+        } else if (ev.conspire == null && cands.length >= 2) {
+          const pk = D.choose({ what: 'conspire', text: `${def.name} (conspire): tap two untapped creatures you control that share a color with it to copy it? (Choose none to cast it alone)`, cands, min: 0, max: 2, dflt: [], source: obj });
+          conspire = pk && pk.length === 2 ? pk : null;
+        }
+      }
       // Spree: which modes, each adding its cost (the AI's picks are the default); at least one.
       let spree = base.spree || null;
       if (spree && a.mode !== 'free' && a.mode !== 'plot') {
@@ -665,7 +679,7 @@ function makeDriver(c, port, hs) {
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
       if (pk.delve || pk.improvise || pk.convoke) { info.delve = (payDelve || []).length; info.delvePicks = payDelve; info.improvised = payImp; info.convoke = payImp.concat(payConv); info.convokePips = []; }
-      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.fullCost = optFull; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty;
+      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.fullCost = optFull; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty; info.conspire = conspire;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;

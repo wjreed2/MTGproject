@@ -156,6 +156,9 @@ function readOne(e, abilityText) {
   // "where X is that creature's power" / "its toughness": counted on each creature it gives the bonus to.
   { const f = String(((rd.n || e.n || {}).formula) || (/\bwhere x is ([^.]+)/i.exec(words) || [])[1] || '').trim();
     const pm = /^(?:that creature's|its) (power|toughness)$/i.exec(f); if (rd.amount && pm) rd.perTarget = pm[1].toLowerCase(); }
+  // K8 (Prismabasher): "up to X target creatures …, where X is <an amount>": the number of targets is that amount, which no
+  // targeting code counts (one target was chosen): unread
+  if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is\b/i.test(words) && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
   if (rd.amount && !e.n) {
     const wx = /\bwhere x is ([^.]+)/i.exec(words), fe = /\bfor each ([^."]+?)\.?"?$/i.exec(sentence) || /\bfor each ([^."]+?)\.?"?$/i.exec(sentenceAt(own, -1));
     if (wx) rd.n = { kind: 'variable', formula: wx[1].trim() };

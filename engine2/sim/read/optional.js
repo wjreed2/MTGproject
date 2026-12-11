@@ -43,6 +43,9 @@ const lc = s => String(s || '').toLowerCase().replace(/[‘’]/g, "'").replace(
 /** The words an effect is read from: its own, or (a lone effect of a trigger) the trigger's words after its head. */
 function wordsOf(e, a) {
   if (e && e.text) return String(e.text);
+  // K7: a wordless branch whose condition is the choice ("you may blight 1" + [put_counter, create_token], Scuzzback
+  // Scrounger): the condition's words (before, the "may" was never asked and the AI and the person always did it)
+  if (e && e.op === 'branch' && e.condition && /^you may\b/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length >= 2) return String(e.condition.text);
   const at = String((a && a.text) || '').trim().replace(/^[^—.:]{1,40}\s—\s*/, '');   // an ability word / chapter / sticker cost before a dash
   if (!a || (a.effects || []).length !== 1 || a.effects[0] !== e || e.op === 'modal' || e.op === 'branch') return '';
   if (a.kind === 'triggered') return /^(?:whenever|when|at the beginning of)\b/i.test(at) ? at.replace(/^[^,]*,\s*(?:if [^,]*,\s*)?/, '') : at;

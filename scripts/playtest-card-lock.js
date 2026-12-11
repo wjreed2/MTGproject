@@ -100,7 +100,7 @@ function unreadBy(e, a, def) {
 }
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
-const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up', 'counter_placed', 'leaves_graveyard', 'becomes_monstrous', 'plotted', 'searches_library', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'exploits'];   // K5: read/trigger_exploits.js   // P31g: read/trigger_state_trigger.js   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
+const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up', 'counter_placed', 'leaves_graveyard', 'becomes_monstrous', 'plotted', 'searches_library', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'exploits', 'mill'];   // K5: read/trigger_exploits.js   // P31g: read/trigger_state_trigger.js   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
 // P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
 const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
 // D1 (DET, 10 Dec): the skips the engine only records when an ability is used ("activation condition not read: Activate only
@@ -191,6 +191,7 @@ function useGaps(def) {
   // filter whose words name no subtype (filter.matches: "filter: …", On Wings of Gold's "that are Zombies and/or tokens").
   for (const rec of def.triggers || []) {
     if (!rec || !rec.a || !rec.a.trigger || rec.a.trigger.event === 'saga_chapter' || /creature card (?:is put into a graveyard from anywhere other than the battlefield|leaves your graveyard)/i.test(rec.a.text || '')) continue;   // a chapter triggers by Game#_lore, Syr Konrad's head by Game#_emit: neither asks it
+    if (require('../engine2/sim/read/keyword').ownRecord(def, rec.a)) continue;   // K6b: a keyword's own data copy (never run)
     let tc = null; try { tc = g.trigCond(rec); } catch (_) { tc = null; }
     if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
   }
@@ -560,7 +561,7 @@ function qtyGaps(def) {
       return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, recs), null); });
     if (m) out.push({ part: 'words:' + e.op, reason: 'throws: ' + e.op + ' amount ' + (q.formula || (q.of && q.of.text) || q.kind) + ' (' + m + ')' }); };
   for (const a of def.abilities) {
-    if (!a || a.kind === 'replacement') continue;
+    if (!a || a.kind === 'replacement' || require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // K6b: a keyword's own data copy
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
       const q = (e.rd && e.rd.n) || e.n;
@@ -587,7 +588,7 @@ const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effe
 function partsOf(def) {
   const out = new Set();
   let cur = null;
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   // P39b: a keyword that runs from the rules replaces the card data's spelled-out copies of it (k7e.js level up striations,
   // sunburst): def.rdKwSwap maps the ability's index to the record that runs instead (null: dropped, the keyword covers it).
   const swap = (def && def.rdKwSwap) || null;
@@ -771,13 +772,15 @@ async function catalog() {
       const missing = [...ps].filter(p => !vp.has(p));
       if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { verified++; if (isTop) topVerified++; } }
       else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
+      else if (missing.length === 2 && process.env.CATALOG_PAIRS) { const k = missing.sort().join(' + '); (global.__pairs = global.__pairs || new Map()).set(k, (global.__pairs.get(k) || 0) + 1); }   // K5: pairs of missing parts (CATALOG_PAIRS=1)
     }
   }
   await db.end();
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
   console.log(readingKnown ? `…and not flagged by the reading check = VERIFIED: ${verified} (${topVerified} of the ${top} most played)` : 'the reading check has not been run (engine2/fixtures/reading-flags.json is missing): no card counts as verified yet');
-  console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([p, c]) => `${p} ${c}`).join(', '));
+  if (global.__pairs) console.log('pairs of missing parts, by cards they would complete together: ' + [...global.__pairs].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
+  console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
 }
 
 // ── compare, report ─────────────────────────────────────────────────────────────────────────────────────────────

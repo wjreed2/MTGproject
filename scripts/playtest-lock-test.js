@@ -337,6 +337,55 @@ console.log('reading check');
   check('"cast this card from your graveyard using its warp ability" is words:keyword:warp', ps('warp', 'You may cast this card from your graveyard using its warp ability.\nWarp {2}{B}', [], '{2}{B}').has('words:keyword:warp'));
 }
 {
+  console.log('K8: ability words (infusion, celebration, renew, flurry, …) whose lines read/ability_word.js leaves unread give words:keyword:<word>');
+  const L = require('./playtest-card-lock');
+  const ps = (w, text, extra) => L.partsOf(Object.assign({ name: 'Test K8', keywords: new Map([[w, null]]), text, abilities: [] }, extra || {}));
+  check('"Infusion — … as long as you gained life this turn." is keyword:infusion only', !ps('infusion', 'Infusion — This creature gets +2/+0 as long as you gained life this turn.').has('words:keyword:infusion') && ps('infusion', 'Infusion — This creature gets +2/+0 as long as you gained life this turn.').has('keyword:infusion'));
+  check('"Celebration — … as long as two or more nonland permanents entered …" is read (read/branch.js)', !ps('celebration', 'Celebration — This creature gets +0/+2 as long as two or more nonland permanents entered the battlefield under your control this turn.').has('words:keyword:celebration'));
+  check('"Renew — {B}, Exile this card from your graveyard: …" with no graveyard ability in the data is words:keyword:renew', ps('renew', 'Renew — {B}, Exile this card from your graveyard: Put a +1/+1 counter on target creature. Activate only as a sorcery.').has('words:keyword:renew'));
+  check('"Flurry — … copy that spell if it targets a permanent or player" (a condition no reader reads) is words:keyword:flurry', ps('flurry', 'Flurry — Whenever you cast your second spell each turn, copy that spell if it targets a permanent or player.').has('words:keyword:flurry'));
+  check('a word with no line under it ("Kinship" alone) is words:keyword:kinship', ps('kinship', 'Flying').has('words:keyword:kinship'));
+  { const pk = (k, text, v) => L.partsOf({ name: 'Test K8', keywords: new Map([[k, v == null ? null : v]]), text, abilities: [] });
+    check('"Rampage 2" / "Hideaway 3, hideaway 3" / "For Mirrodin!" / "Enlist" are their keyword parts only', ['rampage|Rampage 2|2', 'hideaway|Hideaway 3, hideaway 3|3', 'for mirrodin!|For Mirrodin!|', 'enlist|Enlist|', 'afterlife|Afterlife 2|2', 'annihilator|Annihilator 1|1'].every(x => { const [k, t, v] = x.split('|'); const p = pk(k, t, v || null); return p.has('keyword:' + k) && !p.has('words:keyword:' + k); }));
+    check('a granted "has afterlife 1" (Indebted Spirit) and "Rampage X" are words:keyword:<name>', pk('afterlife', 'Enchanted creature gets +1/+1 and has afterlife 1.').has('words:keyword:afterlife') && pk('rampage', 'Rampage X', 'X').has('words:keyword:rampage')); }
+    // K8b: addendum "instead X, then Y" with only X in the data's branch (Precognitive Perception) is words:keyword:addendum
+    { const line = 'Addendum — If you cast this spell during your main phase, instead scry 3, then draw three cards.', br = n => ({ op: 'branch', text: line, condition: { text: 'If you cast this spell during your main phase' }, sub: [{ op: 'scry' }, { op: 'draw' }].slice(0, n) });
+      check('addendum "instead scry 3, then draw three cards" with one step in the data is words:keyword:addendum; with both, it is not', L.partsOf({ name: 'Test K8b', keywords: new Map([['addendum', null]]), text: 'Draw three cards.\n' + line, abilities: [{ kind: 'static', effects: [br(1)] }] }).has('words:keyword:addendum') && !L.partsOf({ name: 'Test K8b2', keywords: new Map([['addendum', null]]), text: 'Draw three cards.\n' + line, abilities: [{ kind: 'static', effects: [br(2)] }] }).has('words:keyword:addendum')); }
+    // K8b: harmonize must agree with def.harmonize; spree with no modal effect in the data is unread
+    check('"Harmonize {4}{R}" with def.harmonize {4}{R} is keyword:harmonize only; with none it is words:keyword:harmonize; "Spree" with no modal effect is words:keyword:spree', (() => { const h = x => L.partsOf(Object.assign({ name: 'Test K8b h', keywords: new Map([['harmonize', null]]), text: 'Harmonize {4}{R}', abilities: [] }, x)); return !h({ harmonize: '{4}{R}' }).has('words:keyword:harmonize') && h({}).has('words:keyword:harmonize') && L.partsOf({ name: 'Test K8b s', keywords: new Map([['spree', null]]), text: 'Spree\n+ {1} — Draw a card.', abilities: [] }).has('words:keyword:spree'); })());
+    check('"Reinforce 2—{1}{G}" with no hand ability in the data is words:keyword:reinforce', L.partsOf({ name: 'Test K8b r', keywords: new Map([['reinforce', '2—{1}{G}']]), text: 'Reinforce 2—{1}{G}', abilities: [] }).has('words:keyword:reinforce'));
+    // K8b: waterbend: an additional cost to cast that waterbends is words:keyword:waterbend
+    check('"As an additional cost to cast this spell, waterbend {5}." is words:keyword:waterbend', L.partsOf({ name: 'Test K8b', keywords: new Map([['waterbend', null]]), text: 'As an additional cost to cast this spell, waterbend {5}.', abilities: [] }).has('words:keyword:waterbend'));
+    // K8b: conspire, reconfigure (a read 'Reconfigure {2}' is the keyword part only, and the data's own record is the keyword's;
+    // 'Reconfigure—Pay {2} or {E}{E}{E}' is words:keyword:reconfigure)
+    check('"Conspire" and "Reconfigure {2}" are their keyword parts only; the energy reconfigure is words:keyword:reconfigure', [['conspire', 'Conspire', true], ['reconfigure', 'Reconfigure {2}', true], ['reconfigure', 'Reconfigure\u2014Pay {2} or {E}{E}{E}.', false]].every(([k, t, ok]) => { const p = L.partsOf({ name: 'Test K8b', keywords: new Map([[k, null]]), text: t, abilities: [] }); return p.has('keyword:' + k) && p.has('words:keyword:' + k) === !ok; }));
+    // K8b: ingest, spectacle, escalate, casualty
+    check('"Ingest" / "Spectacle {R}" (with its data cost) / "Escalate {1}" (def.opt) / "Casualty 2" (def.casualty) are their keyword parts only', [['ingest', 'Ingest', {}], ['spectacle', 'Spectacle {R}', { alternative: [{ name: 'spectacle', cost: '{R}' }] }], ['escalate', 'Escalate {1}', { opt: { escalate: { text: '{1}' } } }], ['casualty', 'Casualty 2', { casualty: { n: 2 } }]].every(([k, t, x]) => { const p = L.partsOf(Object.assign({ name: 'Test K8b', keywords: new Map([[k, null]]), text: t, abilities: [] }, x)); return p.has('keyword:' + k) && !p.has('words:keyword:' + k); }));
+    check('"Spectacle {R}" whose data cost differs, "Escalate {1}" with no cost read, "Casualty 2" the data reads as 3 are words:keyword:<name>', [['spectacle', 'Spectacle {R}', { alternative: [{ name: 'spectacle', cost: '{2}{R}' }] }], ['escalate', 'Escalate {1}', {}], ['casualty', 'Casualty 2', { casualty: { n: 3 } }]].every(([k, t, x]) => L.partsOf(Object.assign({ name: 'Test K8b', keywords: new Map([[k, null]]), text: t, abilities: [] }, x)).has('words:keyword:' + k)));
+}
+{
+  console.log('K1: bushido / flanking / persist / undying / modular / evolve / bloodthirst wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text) => L.partsOf({ name: 'Test K1', keywords: new Map([[k, p]]), text, abilities: [] });
+  check('"Bushido 2" is keyword:bushido only', !ps('bushido', '2', 'Bushido 2 (Whenever this creature blocks or becomes blocked, it gets +2/+2 until end of turn.)').has('words:keyword:bushido') && ps('bushido', '2', 'Bushido 2').has('keyword:bushido'));
+  check('"{TK}{TK} — Bushido 2" is words:keyword:bushido', ps('bushido', '2', '{TK}{TK} \u2014 Bushido 2').has('words:keyword:bushido'));
+  check('"Protection from black; flanking" is keyword:flanking only', !ps('flanking', null, 'Protection from black; flanking').has('words:keyword:flanking'));
+  check('"{TK}{TK}{TK} — Persist" is words:keyword:persist', ps('persist', null, '{TK}{TK}{TK} \u2014 Persist').has('words:keyword:persist'));
+  check('"Undying Vengeance — Whenever ..." (an ability word) is not words:keyword:undying', !ps('undying', null, 'Undying Vengeance \u2014 Whenever you play a land, this enchantment deals 1 damage to each opponent.').has('words:keyword:undying'));
+  check('"Modular—Sunburst" and "Modular 3" are keyword:modular only', !ps('modular', null, 'Modular\u2014Sunburst').has('words:keyword:modular') && !ps('modular', '3', 'Modular 3').has('words:keyword:modular'));
+  check('"Modular X" is words:keyword:modular', ps('modular', 'X', 'Modular X').has('words:keyword:modular'));
+  check('"Bloodthirst X" and "Evolve" are read', !ps('bloodthirst', 'X', 'Bloodthirst X').has('words:keyword:bloodthirst') && !ps('evolve', null, 'Evolve').has('words:keyword:evolve'));
+}
+{
+  console.log('K7: cipher / freerunning / blight wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K7', keywords: new Map([[k, p]]), text, abilities: abilities || [], basePower: 2 });
+  check('a blight effect line with no blight effect in the data is words:keyword:blight; an additional-cost line is not (cost:additional reads it)', ps('blight', null, 'When this creature enters, blight 1.').has('words:keyword:blight') && !ps('blight', null, 'As an additional cost to cast this spell, blight 1 or pay {3}.').has('words:keyword:blight'));
+  { const sp = (types) => L.partsOf({ name: 'Test K7 cipher', keywords: new Map([['cipher', null]]), types: new Set(types), text: 'Target opponent loses 3 life.\nCipher', abilities: [] });
+    check('"Cipher" on a sorcery is keyword:cipher only; on a creature words:keyword:cipher', !sp(['sorcery']).has('words:keyword:cipher') && sp(['creature']).has('words:keyword:cipher')); }
+  check('"Freerunning {1}{B}" is keyword:freerunning only; "Freerunning—Return a blue creature ..." is words:keyword:freerunning', !ps('freerunning', '{1}{B}', 'Freerunning {1}{B}').has('words:keyword:freerunning') && ps('freerunning', null, "Freerunning\u2014Return a blue creature you control to its owner's hand.").has('words:keyword:freerunning'));
+}
+{
   console.log('K6: miracle / assist / retrace / replicate / boast / umbra armor / dredge / bloodrush / battle cry / eternalize / fuse wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, text, abilities, p) => L.partsOf({ name: 'Test K6', keywords: new Map([[k, p == null ? null : p]]), text, abilities: abilities || [] });
@@ -350,6 +399,17 @@ console.log('reading check');
   check('"Bloodrush — …" with no hand ability in the data is words:keyword:bloodrush', ps('bloodrush', 'Bloodrush \u2014 {R}, Discard this card: Target attacking creature gets +3/+3 until end of turn.').has('words:keyword:bloodrush'));
 }
 {
+  console.log('K6b: max speed / start your engines! wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const ps = (k, text) => L.partsOf({ name: 'Test K6b', keywords: new Map([[k, null]]), text, abilities: [] });
+  check('a plain "Start your engines!" line is keyword:start your engines! only', !ps('start your engines!', 'Start your engines!').has('words:keyword:start your engines!'));
+  check('"Max speed — {T}: Add {R}{R}." with no ability in the data is words:keyword:max speed', ps('max speed', 'Start your engines!\nMax speed \u2014 {T}: Add {R}{R}.').has('words:keyword:max speed'));
+  { const pc = (k, text, alt) => L.partsOf({ name: 'Test K6b', keywords: new Map([[k, null]]), text, abilities: [], alternative: alt ? [alt] : [] });
+    check('"Mutate {2}{W}" is keyword:mutate only; "Mutate {2}{W}. …more words" is words:keyword:mutate', !pc('mutate', 'Mutate {2}{W}').has('words:keyword:mutate') && pc('mutate', 'Mutate {2}{W}. It costs {1} less.').has('words:keyword:mutate'));
+    check('"Sneak {B}" is keyword:sneak only', !pc('sneak', 'Sneak {B}').has('words:keyword:sneak'));
+    check('"Mayhem {1}{R}" is keyword:mayhem only; a bare "Mayhem" is words:keyword:mayhem', !pc('mayhem', 'Mayhem {1}{R}').has('words:keyword:mayhem') && pc('mayhem', 'Mayhem').has('words:keyword:mayhem')); }
+}
+{
   console.log('K5: split second / vanishing / soulbond / ascend / bargain wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, text, v) => L.partsOf({ name: 'Test K5', keywords: new Map([[k, v == null ? null : v]]), text, abilities: [] });
@@ -361,11 +421,21 @@ console.log('reading check');
   check('a plain "Ascend" line is keyword:ascend only; a sentence about it is words:keyword:ascend', !ps('ascend', 'Ascend (If you control ten or more permanents, ...)').has('words:keyword:ascend') && ps('ascend', 'Each permanent you control has ascend.').has('words:keyword:ascend'));
   { const ex = text => L.partsOf({ name: 'Test K5', keywords: new Map(), text, abilities: [{ kind: 'triggered', trigger: { event: 'exploits', subject: { or_self: true }, controller_scope: 'you' }, text, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 } }] }] });
     check('"When this creature exploits a creature, ..." is trigger:exploits only', ex('When this creature exploits a creature, draw a card.').has('trigger:exploits') && !ex('When this creature exploits a creature, draw a card.').has('words:trigger:exploits'));
+    { const mi = text => L.partsOf({ name: 'Test K5m', keywords: new Map(), text, abilities: [{ kind: 'triggered', trigger: { event: 'mill', controller_scope: 'any' }, text, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 } }] }] });
+      check('"Whenever a player mills a nonland card" is trigger:mill only; "a black card ... from anywhere" is words:trigger:mill', !mi('Whenever a player mills a nonland card, you gain 1 life.').has('words:trigger:mill') && mi('Whenever a black card is put into an opponent\'s graveyard from anywhere, you gain 1 life.').has('words:trigger:mill')); }
     check('a head read/trigger_exploits.js does not read is words:trigger:exploits', ex('Whenever an opponent exploits a creature, draw a card.').has('words:trigger:exploits')); }
+  check('K5 group 2: "Skulk", "Unleash", "Afflict 3", "Graft 2", "Scavenge {4}{B}", "Transmute {1}{U}{B}" are read', ['skulk', 'unleash'].every(k => !ps(k, k[0].toUpperCase() + k.slice(1) + ' (reminder)').has('words:keyword:' + k)) && !ps('afflict', 'Afflict 3 (reminder)', '3').has('words:keyword:afflict') && !ps('graft', 'Graft 2 (reminder)', '2').has('words:keyword:graft') && !ps('scavenge', 'Scavenge {4}{B} (reminder)', '{4}{B}').has('words:keyword:scavenge') && !ps('transmute', 'Transmute {1}{U}{B} ({1}{U}{B}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)', '{1}{U}{B}').has('words:keyword:transmute'));
+  check('K5 group 2: afflict behind a sticker cost and a transmute with no reminder read are words:keyword:<name>', ps('afflict', '{TK}{TK} \u2014 Afflict 2', '2').has('words:keyword:afflict') && ps('transmute', 'Transmute {1}{U}{B}', '{1}{U}{B}').has('words:keyword:transmute'));
+  check('K5 group 3: "Tribute 3" and "Jump-start" are read; a sentence naming tribute is words:keyword:tribute', !ps('tribute', 'Tribute 3 (reminder)', '3').has('words:keyword:tribute') && !ps('jump-start', 'Jump-start (reminder)').has('words:keyword:jump-start') && ps('tribute', 'Creatures you control have tribute 2.', '2').has('words:keyword:tribute'));
+  check('K5 group 3: "Jump — <a line with no static>" is words:keyword:jump; "Seek out —" with no draw trigger is words:keyword:seek out', ps('jump', 'Jump \u2014 During your turn, this creature has flying.').has('words:keyword:jump') && ps('seek out', 'Seek out \u2014 Whenever you draw your second card each turn, you gain 4 life.').has('words:keyword:seek out'));
+  { const br = (cond, sub) => L.partsOf({ name: 'Test K5b', keywords: new Map(), text: '', abilities: [{ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'any' }, text: 'x', effects: [{ op: 'sacrifice_forced', target: { who: 'any', object: { types: ['creature'] } } }, { op: 'branch', condition: { text: cond }, sub: [sub || { op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }] }] });
+    check('K5 branch: "If the player can\'t" / "If the player does" are read (did, that player)', !br("If the player can't").has('words:condition') && !br('If the player does').has('words:condition'));
+    check('K5 branch: "unless you pay {E}{E}" holding one effect is that effect with the condition (no words:branch)', !br('unless you pay {E}{E} (two energy counters)', { op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } }).has('words:branch'));
+    check('K5 branch: an unread condition still gives words:condition', br('If the moon is full').has('words:condition')); }
   check('a plain "Bargain" line is keyword:bargain only; a sentence about it is words:keyword:bargain', !ps('bargain', 'Bargain (You may sacrifice ...)\nThis spell costs {2} less to cast if it\'s bargained.').has('words:keyword:bargain') && ps('bargain', 'Spells you cast have bargain.').has('words:keyword:bargain'));
 }
 {
-  console.log('K3: extort / myriad / mentor / living weapon / devour wordings read/keyword.js leaves unread give words:keyword:<name>');
+  console.log('K3: extort / myriad / mentor / living weapon / devour / support / adapt / bolster wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const ps = (k, p, text, abilities) => L.partsOf({ name: 'Test K3', keywords: new Map([[k, p]]), text, abilities: abilities || [] });
   check('a plain "Extort" line is keyword:extort only', !ps('extort', null, 'Extort').has('words:keyword:extort') && ps('extort', null, 'Extort').has('keyword:extort'));
@@ -374,6 +444,12 @@ console.log('reading check');
   check('a plain "Living weapon" line is keyword:living weapon only', !ps('living weapon', null, 'Living weapon').has('words:keyword:living weapon'));
   check('"Devour land 3" is keyword:devour only', !ps('devour', 'land 3', 'Devour land 3').has('words:keyword:devour'));
   check('"Devour Elf 2" (a quality the reader does not know) is words:keyword:devour', ps('devour', 'Elf 2', 'Devour Elf 2').has('words:keyword:devour'));
+  { const def = (k, text, abilities) => { const d = { name: 'Test K3b', keywords: new Map([[k, null]]), text, abilities, types: new Set(['creature']) }; require('../engine2/sim/read/keyword').actions(d); return d; };
+    const pc = (n, extra) => Object.assign({ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: n }, target: { who: 'you' } }, extra || {});
+    check('"Support X." is words:keyword:support', L.partsOf(def('support', 'Support X.', [{ kind: 'static', text: 'Support X.', effects: [pc(1, { target: { who: 'any', up_to: true } })] }])).has('words:keyword:support'));
+    check('"{T}: Adapt 2." with no condition in the data: the reader adds it, keyword:adapt only', !L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [pc(2)] }])).has('words:keyword:adapt'));
+    check('"{T}: Adapt 2." with no counter effect at all is words:keyword:adapt', L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [] }])).has('words:keyword:adapt'));
+    check('"{TK}{TK} — Whenever this creature attacks, bolster 1." is words:keyword:bolster', L.partsOf(def('bolster', '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', [{ kind: 'triggered', trigger: { event: 'attack' }, text: '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', effects: [pc(1)] }])).has('words:keyword:bolster')); }
   check("the data's own 'Living weapon' trigger is not a trigger:etb part", !ps('living weapon', null, 'Living weapon', [{ kind: 'triggered', trigger: { event: 'etb' }, text: 'Living weapon', effects: [] }]).has('trigger:etb'));
 }
 {

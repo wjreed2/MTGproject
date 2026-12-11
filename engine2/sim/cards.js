@@ -38,13 +38,14 @@ const KEYWORDS_MOOT = new Set([
   'landwalk', 'enchant', 'kicker', 'multikicker', 'overload', 'foretell', 'prowl', 'exert', 'daybound', 'nightbound',
   'transform', 'changeling', 'devoid', 'manifest', 'cloak', 'disguise', 'max speed', 'start your engines!', 'gift', 'spree',
   'warp', 'emerge', 'reconfigure', 'exhaust', 'saddle', 'tiered', 'strive',
+  'ingest', 'escalate', 'conspire',   // K8b: conspire: Game#castable / #cast; cards.js ingestTriggers (the rule's own trigger); escalate: def.opt.escalate, Game#castable (it recorded 'keyword: escalate' in play)
   // block requirement: Game#audit records it (provoke)
   'provoke',
   // keyword actions: an op of the card's own effects
   'goad', 'regenerate', 'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'investigate', 'explore', 'proliferate',
   'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon', 'support', 'bolster', 'connive', 'incubate', 'discover',
   'learn', 'seek', 'role token', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'forage', 'endure',
-  'behold', 'blight', 'double', 'triple', 'heal',
+  'behold', 'blight', 'double', 'triple', 'heal', 'recruit',   // (K8b: recruit, read/draw.js form 'recruit')
   // ability words: the ability is in the card data on its own
   'landfall', 'magecraft', 'raid', 'morbid', 'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion',
   'pack tactics', 'lieutenant', 'revolt', 'ferocious', 'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven',
@@ -247,6 +248,7 @@ function buildDef(entry) {
   }
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
   require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
+  require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
@@ -407,8 +409,10 @@ function altKeywordOptions(def) {
   };
   for (const k of ['harmonize', 'freerunning']) {
     if (!def.keywords.has(k)) continue;
-    const m = new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
-    def[k] = mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
+    // K7: freerunning is read/keyword.js's (rdKw.freerunning.cost); harmonize still reads its line here
+    const rk = k === 'freerunning' ? require('./read/keyword').kw(def, 'freerunning') : null;
+    const m = k === 'freerunning' ? null : new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
+    def[k] = k === 'freerunning' ? (rk ? rk.cost : null) : mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
     if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
     drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
   }
@@ -463,7 +467,9 @@ function castOptions(def, entry) {
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
-  require('./read/keyword').cyclingRecords(def);
+  require('./read/keyword').cyclingRecords(def);   // P50: one hand ability per read cycling instance (draw, or search for its kind)
+  require('./read/keyword').transmuteRecords(def);   // K5: transmute (702.53): its hand ability
+  if (def.keywords && def.keywords.has('tribute') && require('./read/keyword').kw1(def, 'tribute')) def.replacements = (def.replacements || []).filter(r => !require('./read/keyword').tributeCopy(r));   // K5: tribute is Game#_entered's
   def.gyAbilities = (def.gyAbilities || []).filter(r => !require('./read/keyword').eternalizeOwnRecord(def, r.a));
   def.triggers = (def.triggers || []).filter(r => !require('./read/keyword').replicateOwnRecord(def, r.a));   // K6: replicate is the keyword's (Game#cast)   // K6: eternalize is the keyword's (Game#graveyardKeywordOptions)   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/activated').parse(def);     // P11: every activated ability's cost and timing, read once (a.rd)
@@ -612,7 +618,9 @@ function spliceCipherCasualty(def, entry) {
   }
   if (def.keywords.has('cipher') || /(?:^|\n)cipher\b/i.test(own)) {
     strip('cipher');
-    if (def.types.has('instant') || def.types.has('sorcery')) def.cipher = true; else unread('cipher on a card that is not an instant or sorcery');
+    // K7: the keyword is read/keyword.js's (rdKw.cipher); a card whose data has no cipher keyword keeps the old reading
+    const rk = def.keywords.has('cipher') ? require('./read/keyword').kw(def, 'cipher') : null;
+    if (rk || (!def.keywords.has('cipher') && (def.types.has('instant') || def.types.has('sorcery')))) def.cipher = true; else unread('cipher not read: ' + ((def.rdKw && def.rdKw.cipher && def.rdKw.cipher.unread) || 'cipher on a card that is not an instant or sorcery'));
   }
   if (def.keywords.has('casualty') || /(?:^|\n)casualty\b/i.test(own)) {
     strip('casualty');
@@ -694,7 +702,7 @@ function finishDef(def) {
   { const rc = def.isVehicle && def.keywords.has('crew') ? require('./read/keyword').kw1(def, 'crew') : null; def.crew = rc ? rc.param || null : null; }   // P51: read/keyword.js rdKw.crew
   // Sneak {cost}: cast for it by returning an unblocked attacker you control to hand during the declare blockers step;
   // it enters tapped and attacking — the ninjutsu swap (Game#ninjutsu), cast.
-  if (def.keywords.has('sneak') && def.keywords.get('sneak')) def.ninjutsu = { cost: parseCost(def.keywords.get('sneak')), sneak: true };
+  if (def.keywords.has('sneak')) { const rs = require('./read/keyword').kw1(def, 'sneak'); if (rs && rs.cost) def.ninjutsu = { cost: parseCost(rs.cost), sneak: true }; }   // K6b: the cost read/keyword.js reads (unread: never cast this way)
   // P55: ninjutsu / commander ninjutsu {cost} (702.49) from read/keyword.js rdKw, whether or not the card data spelled the
   // ability out (Fallen Shinobi's data has none); the data's own copy of the ability is dropped below (rd.elsewhere 'ninjutsu').
   // An unread ninjutsu line: no ninjutsu, and Game#audit records the gap.
@@ -758,6 +766,18 @@ function finishDef(def) {
       def.statics.push(rec);
     }
   });
+  // K8b: reconfigure <mana> (702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
+  // sorcery." and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a
+  // sorcery." Both made here from read/keyword.js rdKw.reconfigure; the data's own (often missing: The Reality Chip, Rabbit
+  // Battery) goes.
+  if (def.keywords.has('reconfigure')) {
+    const r = require('./read/keyword').kw(def, 'reconfigure');
+    if (r && r.cost) {
+      def.activated = def.activated.filter(x => !/^reconfigure\b/i.test(String(x.a.text || '').trim()));
+      def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost }, effects: [{ op: 'attach', text: 'Reconfigure', target: { who: 'you', object: { types: ['creature'], controller: 'you', other: true }, n_targets: 1 } }], text: 'Reconfigure ' + r.cost }, idx: 'reconfigure-kw' });
+      def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost }, effects: [{ op: 'attach', text: 'Reconfigure: unattach' }], text: 'Reconfigure ' + r.cost + ' (unattach)', onlyAttached: true }, idx: 'reconfigure-un' });
+    }
+  }
   // Equip {N} the card data names only as a keyword (Wand of Orcus): the equip ability (702.6a), "attach to target creature
   // you control; activate only as a sorcery", as the data spells it out on other Equipment.
   { const p = def.isEquipment && def.keywords.has('equip') ? String(def.keywords.get('equip') || '').trim() : '';
@@ -849,6 +869,13 @@ function keywordTriggerRecs(k, param) {
   }
   return KW_TRIG_RECS.get(key);
 }
+/** K7: drop the card data's own copies of a keyword line (records whose text starts with it) from the def, and tell the lock
+ * (def.rdKwSwap: that ability index is covered by the keyword) so their ops are not counted as the card's parts. */
+function kwOwnCopies(def, re) {
+  for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+  const swap = def.rdKwSwap || (def.rdKwSwap = new Map());
+  (def.abilities || []).forEach((a, i) => { if (a && re.test(String(a.text || '').trim())) swap.set(i, null); });
+}
 function keywordTriggers(def) {
   const kw = def.keywords;
   let idx = 900;
@@ -866,6 +893,9 @@ function keywordTriggers(def) {
   };
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
+  // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own always-on 'enters with a +1/+1 counter'
+  // replacement (Carnival Hellsteed & co.: two counters) goes.
+  if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
   // K4: firebending too (Game#combatPhase adds the mana from read/keyword.js; the data's own "Firebending N" attack trigger added it a second time)
@@ -873,6 +903,26 @@ function keywordTriggers(def) {
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+  }
+  // Graft N (702.58a): it enters with N +1/+1 counters (the data's own enters-with replacement); "Whenever another creature
+  // enters, you may move a +1/+1 counter from this permanent onto it" (pilot.chooseGraft; the person is asked). The data's
+  // spelled-out copy of the move trigger goes (read/keyword.js graftCopy).
+  if (kw.has('graft') && require('./read/keyword').kw1(def, 'graft')) {
+    const RKG = require('./read/keyword'), rg = RKG.kw1(def, 'graft');
+    def.triggers = def.triggers.filter(r => r.keyword || !RKG.graftCopy(r.a.text));
+    // the enters-with counters: N per instance (Game#_entered); the data's own copies (a replacement or static "Graft N") go
+    for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(r => !/^graft \d+\b/i.test(String(r.a.text || '').trim()));
+    def.entersWith = Object.assign({}, def.entersWith || {}, { '+1/+1': ((def.entersWith || {})['+1/+1'] || 0) + rg.param * (rg.n || 1) });
+    const has = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; return !!o && !!s && o !== s && s.zone === 'battlefield' && ((s.counters || {})['+1/+1'] || 0) > 0; };
+    add('etb', { types: ['creature'], controller: 'any', other: true }, 'Graft', has, (g, ctx) => {
+      const o = ctx.evt.obj, s = ctx.src;
+      if (!has(g, ctx) || o.zone !== 'battlefield') return;
+      const og = (g.table ? g.table.games.find(x => x.bf.includes(o)) : null) || g;
+      if (!(g.pilot.chooseGraft ? g.pilot.chooseGraft(g, s, o) : og === g)) return;
+      g.addCounter(s, '+1/+1', -1); og.addCounter(o, '+1/+1', 1);
+      g.note(`    graft: a +1/+1 counter moves from ${s.def.name} onto ${o.def.name}`);
+    });
+    for (const r of def.triggers) if (r.keyword && r.a.text === 'Graft') r.a.trigger.controller_scope = 'any';
   }
   if (kw.has('annihilator')) {
     const n = parseInt(kw.get('annihilator'), 10) || 1;
@@ -950,9 +1000,10 @@ function keywordTriggers(def) {
   // a real targeted trigger (effects.js OPS.modular). Modular—Sunburst is not read: Game#audit leaves it blocking.
   // Modular—Sunburst (702.43b): modular with no number of its own; the counters come from sunburst (below, read/keyword.js).
   const rsb = kw.has('sunburst') ? require('./read/keyword').kw(def, 'sunburst') : null;
-  if (kw.has('modular') && (/^\d+$/.test(String(kw.get('modular') || '').trim()) || (rsb && rsb.modular))) {
-    def.modular = rsb && rsb.modular ? 0 : +String(kw.get('modular')).trim();
-    def.triggers = def.triggers.filter(r => r.keyword || !/^modular\b/i.test(String(r.a.text || '').trim()));
+  const rmod = kw.has('modular') ? require('./read/keyword').kw(def, 'modular') : null;   // K1: read/keyword.js rd.param / rd.sunburst
+  if (rmod && rmod.n && (rmod.sunburst ? rsb && rsb.modular : rmod.param > 0)) {
+    def.modular = rmod.sunburst ? 0 : rmod.param;
+    for (const k of ['replacements', 'triggers', 'statics']) def[k] = def[k].filter(r => r.keyword || !/^modular\b/i.test(String(r.a.text || '').trim()));   // K1: Power Depot's "Modular 1" filed as a replacement too
     // 603.3d: with no legal target it is not put on the stack
     const anyTarget = g => { const { modularTarget } = require('./effects'); return g.bf.concat(g.foreignBf()).some(o => modularTarget(g, o)); };
     def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
@@ -960,8 +1011,8 @@ function keywordTriggers(def) {
       idx: idx++, keyword: true, check: anyTarget });
   }
   // Bloodthirst N (702.54a): read as the permanent enters (Game#move); the card data's own copy of it goes.
-  { const p = String(kw.get('bloodthirst') || (/\bbloodthirst (\d+|x)\b/i.exec(def.text || '') || [])[1] || '').trim().toUpperCase();
-    if (kw.has('bloodthirst') && /^(\d+|X)$/.test(p)) def.bloodthirst = p === 'X' ? 'X' : +p; }
+  { const rbt = kw.has('bloodthirst') ? require('./read/keyword').kw(def, 'bloodthirst') : null;   // K1: read/keyword.js rd.param (N or 'X')
+    if (rbt && rbt.n && rbt.param != null) def.bloodthirst = rbt.param; }
   if (def.bloodthirst) {
     for (const k of ['replacements', 'triggers', 'statics']) def[k] = def[k].filter(r => r.keyword || !/^bloodthirst\b/i.test(String(r.a.text || '').trim()));
   }
@@ -992,6 +1043,11 @@ function keywordTriggers(def) {
   // Soulshift N (702.46a): "When this creature dies, you may return target Spirit card with mana value N or less from your
   // graveyard to your hand." One trigger per instance (702.46b); the return is read/reanimate.js's (a target, chosen as it goes
   // on the stack; none legal: not put on the stack, 603.3d).
+  // K8b: ingest (702.115a): "Whenever this creature deals combat damage to a player, that player exiles the top card of their
+  // library." The data files it as a deal_combat_damage trigger whose text is only the keyword ("Ingest"): its text becomes
+  // the rule's, so read/trigger_deal_combat_damage.js and read/exile.js read it ("that player" = the damaged player).
+  // One trigger per printed instance (rd.n), made from the rule's words when the data has none.
+  if (kw.has('ingest')) RK.ingestTriggers(def);
   if (kw.has('soulshift')) {
     dropKw(/^soulshift\b/i);
     const r = RK.kw(def, 'soulshift');

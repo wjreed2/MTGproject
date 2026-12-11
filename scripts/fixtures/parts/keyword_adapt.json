@@ -1,0 +1,449 @@
+{
+"part": "keyword:adapt (701.46)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL.adapt: each 'Adapt N' ability has its put_counter of N with 'if this creature has no +1/+1 counters on it' (actions() adds it where the data dropped it).",
+"rows": [
+{
+"card": "Incubation Druid",
+"variation": "adapt 3, then again: no counters the second time (701.46a)",
+"steps": [
+{
+"put": "me:Incubation Druid"
+},
+{
+"activate": "me:Incubation Druid",
+"k": 0
+},
+{
+"counters": {
+"me:Incubation Druid": {
+"+1/+1": 3
+}
+}
+},
+{
+"untap": "me:Incubation Druid"
+},
+{
+"activate": "me:Incubation Druid",
+"k": 0
+},
+{
+"counters": {
+"me:Incubation Druid": {
+"+1/+1": 3
+}
+}
+}
+]
+},
+{
+"card": "Knighted Myr",
+"variation": "the data had no condition: adapt 1 twice gives 1 (it gave 2 before K3)",
+"steps": [
+{
+"put": "me:Knighted Myr"
+},
+{
+"activate": "me:Knighted Myr",
+"k": 0
+},
+{
+"activate": "me:Knighted Myr",
+"k": 0
+},
+{
+"counters": {
+"me:Knighted Myr": {
+"+1/+1": 1
+}
+}
+}
+]
+},
+{
+"card": "Skatewing Spy",
+"variation": "the data had no condition: adapt 2 twice gives 2",
+"steps": [
+{
+"put": "me:Skatewing Spy"
+},
+{
+"activate": "me:Skatewing Spy",
+"k": 0
+},
+{
+"activate": "me:Skatewing Spy",
+"k": 0
+},
+{
+"counters": {
+"me:Skatewing Spy": {
+"+1/+1": 2
+}
+}
+}
+]
+},
+{
+"card": "Trollbred Guardian",
+"variation": "adapt as a branch: with a counter already, nothing",
+"steps": [
+{
+"put": "me:Trollbred Guardian",
+"counters": {
+"+1/+1": 1
+}
+},
+{
+"activate": "me:Trollbred Guardian",
+"k": 0
+},
+{
+"counters": {
+"me:Trollbred Guardian": {
+"+1/+1": 1
+}
+}
+}
+]
+},
+{
+"card": "Evolution Witness",
+"variation": "person's seat activates adapt 2",
+"human": "me",
+"steps": [
+{
+"put": "me:Evolution Witness"
+},
+{
+"activate": "me:Evolution Witness",
+"k": 0
+},
+{
+"counters": {
+"me:Evolution Witness": {
+"+1/+1": 2
+}
+}
+}
+]
+},
+{
+"card": "Benthic Biomancer",
+"variation": "who: an opponent's adapt puts counters on that opponent's creature only (3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "op:Benthic Biomancer"
+},
+{
+"put": "me:Memnite"
+},
+{
+"activate": "op:Benthic Biomancer",
+"k": 0
+},
+{
+"counters": {
+"op:Benthic Biomancer": {
+"+1/+1": 1
+},
+"me:Memnite": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Incubation Druid",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Incubation Druid:adapt:read",
+"no words part": "part:Incubation Druid:adapt:not"
+}
+}
+]
+},
+{
+"card": "Evolution Witness",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Evolution Witness:adapt:read",
+"no words part": "part:Evolution Witness:adapt:not"
+}
+}
+]
+},
+{
+"card": "Basking Broodscale",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Basking Broodscale:adapt:read",
+"no words part": "part:Basking Broodscale:adapt:not"
+}
+}
+]
+},
+{
+"card": "Benthic Biomancer",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Benthic Biomancer:adapt:read",
+"no words part": "part:Benthic Biomancer:adapt:not"
+}
+}
+]
+},
+{
+"card": "Emperor of Bones",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Emperor of Bones:adapt:read",
+"no words part": "part:Emperor of Bones:adapt:not"
+}
+}
+]
+},
+{
+"card": "Zegana, Utopian Speaker",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Zegana, Utopian Speaker:adapt:read",
+"no words part": "part:Zegana, Utopian Speaker:adapt:not"
+}
+}
+]
+},
+{
+"card": "Temperamental Oozewagg",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Temperamental Oozewagg:adapt:read",
+"no words part": "part:Temperamental Oozewagg:adapt:not"
+}
+}
+]
+},
+{
+"card": "Cursed Wombat",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Cursed Wombat:adapt:read",
+"no words part": "part:Cursed Wombat:adapt:not"
+}
+}
+]
+},
+{
+"card": "Knighted Myr",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Knighted Myr:adapt:read",
+"no words part": "part:Knighted Myr:adapt:not"
+}
+}
+]
+},
+{
+"card": "Trollbred Guardian",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Trollbred Guardian:adapt:read",
+"no words part": "part:Trollbred Guardian:adapt:not"
+}
+}
+]
+},
+{
+"card": "Hydra Trainer",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Hydra Trainer:adapt:read",
+"no words part": "part:Hydra Trainer:adapt:not"
+}
+}
+]
+},
+{
+"card": "Sharktocrab",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sharktocrab:adapt:read",
+"no words part": "part:Sharktocrab:adapt:not"
+}
+}
+]
+},
+{
+"card": "Skatewing Spy",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Skatewing Spy:adapt:read",
+"no words part": "part:Skatewing Spy:adapt:not"
+}
+}
+]
+},
+{
+"card": "Fetid Gargantua",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Fetid Gargantua:adapt:read",
+"no words part": "part:Fetid Gargantua:adapt:not"
+}
+}
+]
+},
+{
+"card": "Etherium Pteramander",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Etherium Pteramander:adapt:read",
+"no words part": "part:Etherium Pteramander:adapt:not"
+}
+}
+]
+},
+{
+"card": "Pteramander",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Pteramander:adapt:read",
+"no words part": "part:Pteramander:adapt:not"
+}
+}
+]
+},
+{
+"card": "Expanding Ooze",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Expanding Ooze:adapt:read",
+"no words part": "part:Expanding Ooze:adapt:not"
+}
+}
+]
+},
+{
+"card": "Dreamdrinker Vampire",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Dreamdrinker Vampire:adapt:read",
+"no words part": "part:Dreamdrinker Vampire:adapt:not"
+}
+}
+]
+},
+{
+"card": "Skitter Eel",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Skitter Eel:adapt:read",
+"no words part": "part:Skitter Eel:adapt:not"
+}
+}
+]
+},
+{
+"card": "Scuttlegator",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Scuttlegator:adapt:read",
+"no words part": "part:Scuttlegator:adapt:not"
+}
+}
+]
+},
+{
+"card": "Unruly Krasis",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Unruly Krasis:adapt:read",
+"no words part": "part:Unruly Krasis:adapt:not"
+}
+}
+]
+},
+{
+"card": "Aeromunculus",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Aeromunculus:adapt:read",
+"no words part": "part:Aeromunculus:adapt:not"
+}
+}
+]
+},
+{
+"card": "Growth-Chamber Guardian",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Growth-Chamber Guardian:adapt:read",
+"no words part": "part:Growth-Chamber Guardian:adapt:not"
+}
+}
+]
+},
+{
+"card": "Sauroform Hybrid",
+"variation": "printed 'adapt' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sauroform Hybrid:adapt:read",
+"no words part": "part:Sauroform Hybrid:adapt:not"
+}
+}
+]
+}
+]
+}

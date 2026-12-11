@@ -106,11 +106,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   }
   if (/\benters? (?:tapped )?as a copy of\b/.test(t || aw)) return unread('enter as a copy (not a replacement of this card): ' + (t || aw));
   // ── populate (701.36a) ──
-  { const p = /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|n times))?\b/.exec(t) || (!t && /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times))?\.?$/.exec(aw)) || (String(e.keyword || '').toLowerCase() === 'populate' ? [] : null);
+  { const p = /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|n times|x times))?\b/.exec(t) || (!t && /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|x times))?\.?$/.exec(aw)) || (String(e.keyword || '').toLowerCase() === 'populate' ? [] : null);
     if (p) {
       rd.form = 'populate';
       const k = p[1] ? p[1].replace(/ times$/, '') : null;
-      rd.n = k == null ? 1 : /^\d+$/.test(k) ? +k : NUM[k] || null;
+      rd.n = k == null ? 1 : /^\d+$/.test(k) ? +k : k === 'x' ? 'x' : NUM[k] || null;   // K3: 'Populate X times' (Full Flowering): X as cast
       if (rd.n == null) return unread('populate: ' + t);
       return rd;
     } }

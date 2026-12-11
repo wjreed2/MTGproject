@@ -2660,6 +2660,7 @@
      "skipped": false
     }
    ]
-  }
- ]
+  },
+  {"card": "Omen of Fire", "variation": "a Plains or a white permanent, for each white permanent that player controls", "text": "Return all Islands to their owners' hands. Each player sacrifices a Plains or a white permanent of their choice for each white permanent they control.", "steps": [{"put": "me:Plains"}, {"put": "op:Plains"}, {"put": "op:Savannah Lions"}, {"put": "op:Serra Angel"}, {"put": "op:Island"}, {"sacPick": {"op": ["Savannah Lions", "Serra Angel"]}}, {"cast": "me:Omen of Fire"}, {"where": {"op:Savannah Lions": "graveyard", "op:Serra Angel": "graveyard", "op:Island": "hand", "me:Plains": "battlefield"}}, {"skipped": false}]}
+]
 }

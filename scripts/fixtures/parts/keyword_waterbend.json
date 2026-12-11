@@ -1,0 +1,473 @@
+{
+"part": "keyword:waterbend (TLA keyword action)",
+"ops": [],
+"cards": "fixtures/parts/keyword-k8-cards.json",
+"note": "read/keyword.js SPECIAL waterbend: every printed waterbend line is an activated cost 'Waterbend {N}[, {T}]: \u2026' (read/activated.js rd.waterbend; Game#planActivation taps idle artifacts / creatures for {1} each), 'Ward\u2014Waterbend {N}' (read/ward.js; keyword-p38b rows), or '\u2026 unless you waterbend {N}' (effects.js). Additional-cost waterbend, Hama's alternative cost and 'Waterbend {X}' are unread. The person's seat: the activation is paid by the same plan (no extra choice is asked).",
+"rows": [
+{
+"card": "Katara, Bending Prodigy",
+"variation": "waterbend {6} paid with mana alone",
+"steps": [
+{
+"put": "me:Katara, Bending Prodigy"
+},
+{
+"mark": "me:hand"
+},
+{
+"activate": "me:Katara, Bending Prodigy",
+"pool": 6
+},
+{
+"count": {
+"me:hand": "+1"
+}
+}
+]
+},
+{
+"card": "Katara, Bending Prodigy",
+"variation": "waterbend {6}: one mana and 5 idle artifacts tapped to help, each paying for {1}",
+"steps": [
+{
+"put": "me:Katara, Bending Prodigy"
+},
+{
+"put": "me:Darksteel Relic"
+},
+{
+"put": "me:Collector's Cage"
+},
+{
+"put": "me:Glimmer Lens"
+},
+{
+"put": "me:Goldwarden's Helm"
+},
+{
+"put": "me:Bladed Pinions"
+},
+{
+"mark": "me:hand"
+},
+{
+"activate": "me:Katara, Bending Prodigy",
+"pool": 1
+},
+{
+"count": {
+"me:hand": "+1"
+}
+},
+{
+"expect": {
+"Darksteel Relic tapped": "tapped:me:Darksteel Relic:yes",
+"Collector's Cage tapped": "tapped:me:Collector's Cage:yes",
+"Glimmer Lens tapped": "tapped:me:Glimmer Lens:yes",
+"Goldwarden's Helm tapped": "tapped:me:Goldwarden's Helm:yes",
+"Bladed Pinions tapped": "tapped:me:Bladed Pinions:yes"
+}
+}
+]
+},
+{
+"card": "Katara, Bending Prodigy",
+"variation": "waterbend {6}: one mana short with no helper: cannot be activated",
+"steps": [
+{
+"put": "me:Katara, Bending Prodigy"
+},
+{
+"expect": {
+"no": "canactp:me:Katara, Bending Prodigy:no:0:5",
+"yes with enough": "canactp:me:Katara, Bending Prodigy:yes:0:6"
+}
+}
+]
+},
+{
+"card": "Flexible Waterbender",
+"variation": "waterbend {3} paid with mana alone",
+"steps": [
+{
+"put": "me:Flexible Waterbender"
+},
+{
+"activate": "me:Flexible Waterbender",
+"pool": 3
+},
+{
+"expect": {
+"5/2": "pt:me:Flexible Waterbender:5:2"
+}
+}
+]
+},
+{
+"card": "Flexible Waterbender",
+"variation": "waterbend {3}: one mana and 2 idle artifacts tapped to help, each paying for {1}",
+"steps": [
+{
+"put": "me:Flexible Waterbender"
+},
+{
+"put": "me:Darksteel Relic"
+},
+{
+"put": "me:Collector's Cage"
+},
+{
+"activate": "me:Flexible Waterbender",
+"pool": 1
+},
+{
+"expect": {
+"5/2": "pt:me:Flexible Waterbender:5:2"
+}
+},
+{
+"expect": {
+"Darksteel Relic tapped": "tapped:me:Darksteel Relic:yes",
+"Collector's Cage tapped": "tapped:me:Collector's Cage:yes"
+}
+}
+]
+},
+{
+"card": "Flexible Waterbender",
+"variation": "waterbend {3}: one mana short with no helper: cannot be activated",
+"steps": [
+{
+"put": "me:Flexible Waterbender"
+},
+{
+"expect": {
+"no": "canactp:me:Flexible Waterbender:no:0:2",
+"yes with enough": "canactp:me:Flexible Waterbender:yes:0:3"
+}
+}
+]
+},
+{
+"card": "Aang's Iceberg",
+"variation": "waterbend {3} paid with mana alone",
+"steps": [
+{
+"put": "me:Aang's Iceberg"
+},
+{
+"activate": "me:Aang's Iceberg",
+"pool": 3
+},
+{
+"where": {
+"me:Aang's Iceberg": "graveyard"
+}
+}
+]
+},
+{
+"card": "Aang's Iceberg",
+"variation": "waterbend {3}: one mana and 2 idle artifacts tapped to help, each paying for {1}",
+"steps": [
+{
+"put": "me:Aang's Iceberg"
+},
+{
+"put": "me:Darksteel Relic"
+},
+{
+"put": "me:Collector's Cage"
+},
+{
+"activate": "me:Aang's Iceberg",
+"pool": 1
+},
+{
+"where": {
+"me:Aang's Iceberg": "graveyard"
+}
+},
+{
+"expect": {
+"Darksteel Relic tapped": "tapped:me:Darksteel Relic:yes",
+"Collector's Cage tapped": "tapped:me:Collector's Cage:yes"
+}
+}
+]
+},
+{
+"card": "Aang's Iceberg",
+"variation": "waterbend {3}: one mana short with no helper: cannot be activated",
+"steps": [
+{
+"put": "me:Aang's Iceberg"
+},
+{
+"expect": {
+"no": "canactp:me:Aang's Iceberg:no:0:2",
+"yes with enough": "canactp:me:Aang's Iceberg:yes:0:3"
+}
+}
+]
+},
+{
+"card": "Ruthless Waterbender",
+"variation": "waterbend {2} paid with mana alone",
+"steps": [
+{
+"put": "me:Ruthless Waterbender"
+},
+{
+"activate": "me:Ruthless Waterbender",
+"pool": 2
+},
+{
+"expect": {
+"+1/+1": "pt:me:Ruthless Waterbender:2:4"
+}
+}
+]
+},
+{
+"card": "Ruthless Waterbender",
+"variation": "waterbend {2}: one mana and 1 idle artifacts tapped to help, each paying for {1}",
+"steps": [
+{
+"put": "me:Ruthless Waterbender"
+},
+{
+"put": "me:Darksteel Relic"
+},
+{
+"activate": "me:Ruthless Waterbender",
+"pool": 1
+},
+{
+"expect": {
+"+1/+1": "pt:me:Ruthless Waterbender:2:4"
+}
+},
+{
+"expect": {
+"Darksteel Relic tapped": "tapped:me:Darksteel Relic:yes"
+}
+}
+]
+},
+{
+"card": "Ruthless Waterbender",
+"variation": "waterbend {2}: one mana short with no helper: cannot be activated",
+"steps": [
+{
+"put": "me:Ruthless Waterbender"
+},
+{
+"expect": {
+"no": "canactp:me:Ruthless Waterbender:no:0:1",
+"yes with enough": "canactp:me:Ruthless Waterbender:yes:0:2"
+}
+}
+]
+},
+{
+"card": "Katara, Bending Prodigy",
+"variation": "who: op waterbends on its own turn",
+"steps": [
+{
+"put": "op:Katara, Bending Prodigy"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"run": "active:op"
+},
+{
+"mark": "op:hand"
+},
+{
+"activate": "op:Katara, Bending Prodigy",
+"pool": 6
+},
+{
+"count": {
+"op:hand": "+1"
+}
+},
+{
+"expect": {
+"mine untouched": "pt:me:Runeclaw Bear:2:2"
+}
+}
+],
+"seats": 2
+},
+{
+"card": "Flexible Waterbender",
+"variation": "who: op2 waterbends on its own turn",
+"steps": [
+{
+"put": "op2:Flexible Waterbender"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"run": "active:op2"
+},
+{
+"activate": "op2:Flexible Waterbender",
+"pool": 3
+},
+{
+"expect": {
+"5/2": "pt:op2:Flexible Waterbender:5:2"
+}
+},
+{
+"expect": {
+"mine untouched": "pt:me:Runeclaw Bear:2:2"
+}
+}
+],
+"seats": 3
+},
+{
+"card": "Ruthless Waterbender",
+"variation": "who: op waterbends on its own turn",
+"steps": [
+{
+"put": "op:Ruthless Waterbender"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"run": "active:op"
+},
+{
+"activate": "op:Ruthless Waterbender",
+"pool": 2
+},
+{
+"expect": {
+"+1/+1": "pt:op:Ruthless Waterbender:2:4"
+}
+},
+{
+"expect": {
+"mine untouched": "pt:me:Runeclaw Bear:2:2"
+}
+}
+],
+"seats": 3
+},
+{
+"card": "Ruthless Waterbender",
+"variation": "'Activate only during your turn': not on an opponent's turn",
+"steps": [
+{
+"put": "me:Ruthless Waterbender"
+},
+{
+"run": "active:op"
+},
+{
+"expect": {
+"no": "canact:me:Ruthless Waterbender:no:0:asis"
+}
+}
+]
+},
+{
+"card": "Waterbending Lesson",
+"variation": "'discard a card unless you waterbend {2}': waterbended with two mana, no discard",
+"steps": [
+{
+"cast": "me:Waterbending Lesson",
+"pool": [
+"U",
+"U",
+"C",
+"C",
+"C",
+"C"
+]
+},
+{
+"expect": {
+"hand 3": "hand:me:3"
+}
+}
+]
+},
+{
+"card": "Benevolent River Spirit",
+"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"steps": [
+{
+"expect": {
+"unread": "kw:Benevolent River Spirit:waterbend:unread"
+}
+}
+]
+},
+{
+"card": "Crashing Wave",
+"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"steps": [
+{
+"expect": {
+"unread": "kw:Crashing Wave:waterbend:unread"
+}
+}
+]
+},
+{
+"card": "Katara, Seeking Revenge",
+"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"steps": [
+{
+"expect": {
+"unread": "kw:Katara, Seeking Revenge:waterbend:unread"
+}
+}
+]
+},
+{
+"card": "Hama, the Bloodbender",
+"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"steps": [
+{
+"expect": {
+"unread": "kw:Hama, the Bloodbender:waterbend:unread"
+}
+}
+]
+},
+{
+"card": "Katara, Water Tribe's Hope",
+"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"steps": [
+{
+"expect": {
+"unread": "kw:Katara, Water Tribe's Hope:waterbend:unread"
+}
+}
+]
+},
+{
+"card": "Giant Koi",
+"variation": "read: 'Waterbend {3}' the data writes beside mana {3}",
+"steps": [
+{
+"expect": {
+"read": "kw:Giant Koi:waterbend:read",
+"no words": "part:Giant Koi:waterbend:not"
+}
+}
+]
+}
+]
+}

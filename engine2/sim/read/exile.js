@@ -79,7 +79,7 @@ function cardFacts(def) {
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
     // exiled card's card types": Myr Welder, Mirror Golem)
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)/.test(dt) || !!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b/.test(dt) || !!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
   };
@@ -236,7 +236,10 @@ function classify(e, rd, w, at, def, a) {
     // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
     if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
     const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);
-    return set('graveyard', { whose, whole });
+    // RF3 (who chooses, 109.4): "Target player exiles a card from their graveyard" (Relic of Progenitus, Scrabbling Claws,
+    // Graveyard Shovel): that player is the one who exiles, so that player chooses the card (it is not targeted)
+    const chooser = !whole && /^(?:then )?(?:target player|target opponent|that player) exiles (?:a|an|one|two|three|x|up to (?:one|two|three|x)) [^.]*?\bfrom (?:their|his or her) graveyard\b/.test(w) ? 'owner' : undefined;
+    return set('graveyard', chooser ? { whose, whole, chooser } : { whose, whole });
   }
 
   // several zones at once ("search … graveyard, hand, and library", "from their graveyard or hand", "a permanent or a card from

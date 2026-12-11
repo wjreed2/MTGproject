@@ -67,8 +67,11 @@ const READ = [
   // ---- did / didn't
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],   // Nether Spirit
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
-  [/^if (they|that player|he or she) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] })],
+  // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
+  [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
+  [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
+  [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
   [/^if one or more opponents had the highest result$/, () => ({ k: 'opp_highest' })],
@@ -92,19 +95,20 @@ const READ = [
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // ---- facts of how the spell was cast
-  [/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/, m => ({ k: 'paid', what: m[1] })],
+  [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
   [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
+  [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if this spell was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
-  [/^(?:addendum — )?if you cast this spell during your main phase$/, () => ({ k: 'cast_main' })],
+  [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
   // "if an opponent has cast a blue or black spell this turn" (Veil of Summer); "if you control a green or blue permanent"
   // (Hungering Yeti); "if you control a permanent with flash" (Mutual Destruction)
@@ -164,7 +168,10 @@ const READ = [
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
   [/^(?:activate only )?if a creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
   [/^if (\w+) or more creatures died this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]) })],
-  [/^if you gained life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1 })],
+  // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
+  [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
+  // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
+  [/^(if|as long as|unless) you gained life this turn$/, m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   [/^if an opponent lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   [/^if an opponent lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_lost', n: num(m[1]) })],
@@ -530,7 +537,7 @@ const WORDS = [
   /^(?:as long as )?(?:equipped|enchanted) creature is legendary$/,   // 0
   /^each player chooses any number of creatures they control with total power \d+ or less$/,   // 1
   /^if the exploited creature had (power|toughness) (\d+) or (greater|less)$/,   // 2
-  /^(?:if )?([a-z]+) (?:was|is) chosen$/,   // 3
+  /^(?:if |as long as )?([a-z]+) (?:was|is) chosen(?: as (?:this|~) [a-z]+ entered)?$/,   // 3 (Citadel Siege: "As long as Dragons was chosen as this enchantment entered")
   /^if (.+?) and a creature named (.+?) are attacking, and you both own and control them$/,   // 4
   /^during your turn, as long as [a-z ,'-]+ has one or more loyalty counters on (?:him|her|it|them)$/,   // 5
   /^during their turn$/,   // 6
@@ -831,6 +838,21 @@ const isOtherwise = cond => kindOf(cond) === 'otherwise';
 /** "if you do" / "when you do" / "if they do" (not the negative); who: only these subjects ("you", "they", …). */
 const isDid = (cond, who) => { const rd = read(cond); return !!rd && rd.k === 'did' && !rd.neg && (!who || who.includes(rd.who)); };
 /** A reflexive trigger (603.12): "when you do" / "when they do" / "when that player does", alone. */
+/** RF3: "you may pay {2}. When you do" as one condition (Halana, Kessig Ranger; Snaremaster Sprite): the payment, then a
+ *  reflexive trigger (603.12). Mana (no X, no energy) and life only: { mana, life }; any other action: null. */
+const reflexPay = cond => { const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
+  if (/^(?:\{e\})+$/i.test(m[1]) && !m[2]) return { energy: m[1].length / 3 };            // energy (107.14): the player's counters
+  if (/^\{x\}$/i.test(m[1]) && !m[2]) return { x: true };                                  // X chosen and paid as it resolves; X is the trigger's
+  return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0 } : null; };
+/** RF3: reflexPay of an effect: its condition, or a branch "you may pay {E}{E}" whose first effect's words begin "When you do" (Riddle Gate Gargoyle). */
+const reflexPayEff = e => { if (!e || !e.condition) return null; const r = reflexPay(e.condition); if (r) return r;
+  return e.op === 'branch' && Array.isArray(e.sub) && e.sub[0] && /^when (?:you|they|that player) do/i.test(String(e.sub[0].text || '').trim()) ? reflexPay({ text: String(e.condition.text || '').replace(/[.,\s]+$/, '') + '. When you do' }) : null; };
+/** RF3: "you may sacrifice it. When you do, …" filed as a branch whose FIRST effect is that action (The Falcon, Airship
+ *  Restored: sacrifice_forced, reanimate): the action is the branch's first effect (its verb is the condition's), the reflexive
+ *  trigger the rest. Returns the action's words, or null. */
+const reflexAct = e => { if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2) return null;
+  const m = /^you may (.+?)\. when you do,?$/i.exec(norm(e.condition.text)); if (!m || /\bpay\b|\bor\b/.test(m[1])) return null;
+  const v = REFLEX_VERB[e.sub[0] && e.sub[0].op]; return v && v.test(m[1]) && !e.sub[0].condition ? m[1] : null; };
 const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && /^when (?:you do|they do|that player does)$/.test(norm(cond.text)); };
 
 /**
@@ -867,14 +889,78 @@ function durations(def) {
   for (const a of (def && def.abilities) || []) if (a) walk(a.effects);
 }
 /** Read every condition on the card once (trigger conditions, effect conditions, nested branches and modes). */
+// RF3: "<action>. When you do, <effect>" with no condition in the data at all (Ancient Bronze Dragon: roll_die, put_counter;
+// Ziatora: sacrifice_forced, damage, create_token). The reflexive trigger (603.12) begins at the first effect of the ability
+// whose verb is in the words after "when you do" while the effect before it does what the sentence before says. Read from
+// the verbs only where both sides agree; anything else is left as it is (the reading check keeps the card flagged).
+const REFLEX_VERB = {
+  roll_die: /\broll/, sacrifice_forced: /\bsacrific/, exile: /\bexile/, mill: /\bmill/, put_counter: /\bput\b[^.]*\bcounters?\b|\bdistribute\b/,
+  draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
+  damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
+  grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
+};
+const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;
+const hasReflexMark = effs => (effs || []).some(function m(x) { return !!x && ((x.condition && (isReflexive(x.condition) || reflexPay(x.condition) || /\bwhen (?:you|they|that player) do/i.test(x.condition.text || ''))) || (x.op === 'branch' && /\bwhen (?:you|they|that player) do/i.test(x.text || '')) || (Array.isArray(x.sub) && x.sub.some(m))); });
+function reflexSplit(a) {
+  if (!a || !Array.isArray(a.effects) || a.effects.length < 2) return -1;
+  const al = lc(String(a.text || '').replace(/\([^)]*\)/g, ' '));
+  const i = al.search(WHEN_DO);
+  if (i < 0 || al.slice(i + 5).search(WHEN_DO) >= 0 || hasReflexMark(a.effects) || (a.trigger && a.trigger.condition && isReflexive(a.trigger.condition))) return -1;
+  const pre = al.slice(0, i).replace(/[.\s]+$/, ''), S = pre.slice(pre.lastIndexOf('. ') + 1), post = al.slice(i).split(/\.\s/)[0];
+  const es = a.effects;
+  for (let j = 1; j < es.length; j++) {
+    const v0 = REFLEX_VERB[es[j - 1] && es[j - 1].op], v1 = REFLEX_VERB[es[j] && es[j].op];
+    if (es.slice(0, j).some(x => x.op === 'branch' || x.condition)) return -1;
+    if (v0 && v1 && v0.test(S) && v1.test(post.replace(WHEN_DO, ' '))) return j;
+  }
+  return -1;
+}
 function parse(def) {
+  let ab = null;
+  // K8 (Deluge Virtuoso): a branch the data gave no words of its own ("If five or more mana was spent …, this creature gets +2/+2
+  // until end of turn instead."): its "instead" is in the ability's sentence that starts with the condition
+  const insteadInSentence = e => {
+    const t = lc(ab && ab.text), c = lc(e.condition.text).trim().replace(/[.,]$/, '');
+    const i = c ? t.indexOf(c) : -1; if (i < 0) return false;
+    const end = t.indexOf('.', i + c.length); return /\binstead\b/.test(t.slice(i, end < 0 ? undefined : end));
+  };
+  for (const a of (def && def.abilities) || []) {
+    const j = reflexSplit(a);
+    if (j > 0 && !a.effects[j].rdReflex) { try { Object.defineProperty(a.effects[j], 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+  }
   const walk = effs => {
     for (let i = 0; i < (effs || []).length; i++) {
       const e = effs[i];
       if (!e || typeof e !== 'object') continue;
       thoseTargets(e, i ? effs[i - 1] : null);
+      // K5: "<one effect> unless you pay {E}{E} / {2} / N life / discard a card / sacrifice a land" filed as a branch holding the
+      // effect (Liberty Prime, Rush of Inspiration): the effect itself with that condition, as the data files the same words on
+      // other cards (effects.js asks the payer: energy, mana, life, discard, sacrifice)
+      if (e.op === 'branch' && e.condition && UNLESS_COST.test(String(e.condition.text || '').trim().replace(/\s*\((?:one|two|three|four|five|\w+) energy counters?\)/i, '')) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op && e.sub[0].op !== 'branch' && !e.sub[0].condition && !e.else && !e.then) {
+        effs[i] = Object.assign(e.sub[0], { condition: e.condition });
+        i--; continue;
+      }
+      // K5: "If that player has more cards in hand than you, draw cards equal to the difference" (Sandstone Oracle, Slithermuse):
+      // the draw of the difference (read/draw.js rd.diff, never below 0) is the whole of it: the condition only says when it is
+      // more than 0, so the draw stands alone
+      if (e.op === 'branch' && e.condition && /^if that player has more cards in hand than you$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'draw' && e.sub[0].n && /^the difference$/i.test(String(e.sub[0].n.formula || '')) && !e.else) {
+        effs[i] = e.sub[0];
+        i--; continue;
+      }
+      // K8 kinship: the data's condition "If it shares a creature type with this creature, you may reveal it. If you do" (the
+      // reveal and its "if you do" folded into it: never read, a gap at play) is split back into the condition and a "you may
+      // reveal it" reveal, the shape the other kinship cards have (Ink Dissolver)
+      // (no reveal in the data at all: one is put first)
+      if (e.op === 'branch' && e.condition && Array.isArray(e.sub) && e.sub.length && !(e.sub[0].op === 'reveal' && e.sub[0].text)) {
+        const km = /^(if it shares a creature type with this creature), you may reveal it\. if you do\.?$/i.exec(String(e.condition.text || '').trim());
+        if (km) {
+          e.condition.text = String(e.condition.text).trim().slice(0, km[1].length); delete e.condition.rd;
+          if (e.sub[0].op === 'reveal') e.sub[0].text = 'you may reveal it'; else e.sub.unshift({ op: 'reveal', target: { who: 'you' }, text: 'you may reveal it' });
+        }
+      }
       if (e.condition) {
         words(e.condition);
+        if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.
         if (e.op === 'branch' && e.condition.text && !isRead(e.condition) && !(e.rd && e.rd.unread)) {
@@ -888,8 +974,9 @@ function parse(def) {
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
     if (a.trigger && a.trigger.condition) words(a.trigger.condition);
-    walk(a.effects);
+    ab = a; walk(a.effects);
   }
 }
 
-module.exports = { durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?:\{[^}]+\})+|pay \d+ life|sacrifice an? (?:land|creature|artifact|enchantment|permanent))$/i;
+module.exports = { UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

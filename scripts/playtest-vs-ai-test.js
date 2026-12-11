@@ -592,7 +592,7 @@ setInterval(() => {}, 1000);
       }
       if (pickLand === null) {
         act(person, { kind: 'unplay' });
-        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
+        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth') && !(engine.filter(m => m.k === 'state').slice(-1)[0].state.how), 15000);
         check('…"put back": the card returns to the hand and the main phase still waits', !ret && room.hands[0].some(c => c.face.name === 'Giant Growth') && !engine.filter(m => m.k === 'state').slice(-1)[0].state.how, ret);
         const w2 = engine.filter(m => m.k === 'state').slice(-1)[0].state.wait;
         act(person, { kind: 'reply', id: w2.id, answer: { pass: true } });
@@ -807,6 +807,8 @@ setInterval(() => {}, 1000);
     // one trigger again and again (Shared Animosity per attacker): every op, but quick, and one line for the run
     await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 1, text: 'attackers', weight: 0.2 });
     const trig = { type: 'trigger', seat: 0, card: { key: '0:300', name: 'Shared Animosity' }, targets: [], text: 'Bot 0: Shared Animosity trigger goes on the stack', weight: 1 };
+    // the earlier ops ("b") are said first, so a late line under load is not counted as part of the run
+    await until(() => says(room).some(x => x.text === 'b'), 15000);
     const s0 = says(room).length;
     for (let i = 0; i < 6; i++) await A.emit(Object.assign({}, trig));
     await sleep(30);
@@ -815,7 +817,7 @@ setInterval(() => {}, 1000);
     check('…its repeats wait a fraction of the usual pause', REPEAT_PACE < 0.2 && A.pauseMs(trig) > 0);
     A.o.paceScale = 0;
     await A.emit({ type: 'resolve', seat: 0, item: 'trigger', card: trig.card, text: 'Shared Animosity trigger resolves', weight: 0.5 });
-    await sleep(30);
+    await until(() => says(room).slice(s0).some(x => /×6/.test(x.text)), 15000);
     const sum = says(room).slice(s0).map(x => x.text);
     check('…and when it ends, one line says how many', sum.length === 2 && /Shared Animosity trigger ×6 on the stack/.test(sum[1]), sum);
     await A.emit({ type: 'step', seat: 0, step: 'blockers', round: 1, text: 'blockers', weight: 0.2 });

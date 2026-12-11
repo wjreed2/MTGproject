@@ -1,0 +1,604 @@
+{
+"part": "keyword:reconfigure (702.151)",
+"ops": [],
+"cards": "fixtures/parts/keyword-k8-cards.json",
+"note": "read/keyword.js SPECIAL reconfigure: 'Reconfigure <mana>' (rd.cost). cards.js drops the data's record and makes the keyword's two: attach to target creature you control, and unattach (only while attached; Game#activatable a.onlyAttached), both sorcery-speed (read/activated.js). While attached it is not a creature (Game#isCreature). Razorfield Ripper's energy alternative is unread. The person's seat: the attach is an ordinary activated ability with a target (live/driver.js activation), the same path as equip.",
+"rows": [
+{
+"card": "Lizard Blades",
+"variation": "attach to target creature you control: it is no longer a creature and the creature gets its bonus",
+"steps": [
+{
+"put": "me:Lizard Blades"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Lizard Blades",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:me:Lizard Blades:Runeclaw Bear",
+"not a creature": "iscre:me:Lizard Blades:no",
+"bonus": "kws:me:Runeclaw Bear:double strike:yes"
+}
+}
+]
+},
+{
+"card": "Komainu Battle Armor",
+"variation": "attach to target creature you control: it is no longer a creature and the creature gets its bonus",
+"steps": [
+{
+"put": "me:Komainu Battle Armor"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Komainu Battle Armor",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:me:Komainu Battle Armor:Runeclaw Bear",
+"not a creature": "iscre:me:Komainu Battle Armor:no",
+"bonus": "pt:me:Runeclaw Bear:4:4"
+}
+}
+]
+},
+{
+"card": "Webspinner Cuff",
+"variation": "attach to target creature you control: it is no longer a creature and the creature gets its bonus",
+"steps": [
+{
+"put": "me:Webspinner Cuff"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Webspinner Cuff",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:me:Webspinner Cuff:Runeclaw Bear",
+"not a creature": "iscre:me:Webspinner Cuff:no",
+"bonus": "pt:me:Runeclaw Bear:3:6"
+}
+}
+]
+},
+{
+"card": "Bronzeplate Boar",
+"variation": "attach to target creature you control: it is no longer a creature and the creature gets its bonus",
+"steps": [
+{
+"put": "me:Bronzeplate Boar"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Bronzeplate Boar",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:me:Bronzeplate Boar:Runeclaw Bear",
+"not a creature": "iscre:me:Bronzeplate Boar:no",
+"bonus": "pt:me:Runeclaw Bear:5:4"
+}
+}
+]
+},
+{
+"card": "Rabbit Battery",
+"variation": "attach to target creature you control: it is no longer a creature and the creature gets its bonus",
+"steps": [
+{
+"put": "me:Rabbit Battery"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Rabbit Battery",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:me:Rabbit Battery:Runeclaw Bear",
+"not a creature": "iscre:me:Rabbit Battery:no",
+"bonus": "pt:me:Runeclaw Bear:3:3"
+}
+}
+]
+},
+{
+"card": "Lizard Blades",
+"variation": "unattach: a creature again; the bonus goes",
+"steps": [
+{
+"put": "me:Lizard Blades"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Lizard Blades",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Lizard Blades",
+"k": 1
+},
+{
+"expect": {
+"unattached": "iscre:me:Lizard Blades:yes",
+"no bonus": "kws:me:Runeclaw Bear:double strike:no"
+}
+}
+]
+},
+{
+"card": "Lizard Blades",
+"variation": "unattached: the unattach half cannot be activated; the attach half can",
+"steps": [
+{
+"put": "me:Lizard Blades"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"no unattach": "canact:me:Lizard Blades:no:1",
+"attach": "canact:me:Lizard Blades:yes:0",
+"creature": "iscre:me:Lizard Blades:yes"
+}
+}
+]
+},
+{
+"card": "Lizard Blades",
+"variation": "only as a sorcery: not on an opponent's turn",
+"steps": [
+{
+"put": "me:Lizard Blades"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"still a creature": "iscre:me:Lizard Blades:yes"
+}
+},
+{
+"run": "active:op"
+},
+{
+"expect": {
+"no attach off-turn": "canact:me:Lizard Blades:no:0:asis",
+"still a creature": "iscre:me:Lizard Blades:yes"
+}
+}
+]
+},
+{
+"card": "Lizard Blades",
+"variation": "the creature it is attached to dies: it is a creature again",
+"steps": [
+{
+"put": "me:Lizard Blades"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Lizard Blades",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"run": "kill:me:Runeclaw Bear"
+},
+{
+"expect": {
+"creature again": "iscre:me:Lizard Blades:yes"
+}
+}
+]
+},
+{
+"card": "Komainu Battle Armor",
+"variation": "unattach: a creature again; the bonus goes",
+"steps": [
+{
+"put": "me:Komainu Battle Armor"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Komainu Battle Armor",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Komainu Battle Armor",
+"k": 1
+},
+{
+"expect": {
+"unattached": "iscre:me:Komainu Battle Armor:yes",
+"no bonus": "pt:me:Runeclaw Bear:2:2"
+}
+}
+]
+},
+{
+"card": "Komainu Battle Armor",
+"variation": "unattached: the unattach half cannot be activated; the attach half can",
+"steps": [
+{
+"put": "me:Komainu Battle Armor"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"no unattach": "canact:me:Komainu Battle Armor:no:1",
+"attach": "canact:me:Komainu Battle Armor:yes:0",
+"creature": "iscre:me:Komainu Battle Armor:yes"
+}
+}
+]
+},
+{
+"card": "Komainu Battle Armor",
+"variation": "only as a sorcery: not on an opponent's turn",
+"steps": [
+{
+"put": "me:Komainu Battle Armor"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"still a creature": "iscre:me:Komainu Battle Armor:yes"
+}
+},
+{
+"run": "active:op"
+},
+{
+"expect": {
+"no attach off-turn": "canact:me:Komainu Battle Armor:no:0:asis",
+"still a creature": "iscre:me:Komainu Battle Armor:yes"
+}
+}
+]
+},
+{
+"card": "Komainu Battle Armor",
+"variation": "the creature it is attached to dies: it is a creature again",
+"steps": [
+{
+"put": "me:Komainu Battle Armor"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Komainu Battle Armor",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"run": "kill:me:Runeclaw Bear"
+},
+{
+"expect": {
+"creature again": "iscre:me:Komainu Battle Armor:yes"
+}
+}
+]
+},
+{
+"card": "Webspinner Cuff",
+"variation": "unattach: a creature again; the bonus goes",
+"steps": [
+{
+"put": "me:Webspinner Cuff"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Webspinner Cuff",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Webspinner Cuff",
+"k": 1
+},
+{
+"expect": {
+"unattached": "iscre:me:Webspinner Cuff:yes",
+"no bonus": "pt:me:Runeclaw Bear:2:2"
+}
+}
+]
+},
+{
+"card": "Webspinner Cuff",
+"variation": "unattached: the unattach half cannot be activated; the attach half can",
+"steps": [
+{
+"put": "me:Webspinner Cuff"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"no unattach": "canact:me:Webspinner Cuff:no:1",
+"attach": "canact:me:Webspinner Cuff:yes:0",
+"creature": "iscre:me:Webspinner Cuff:yes"
+}
+}
+]
+},
+{
+"card": "Webspinner Cuff",
+"variation": "only as a sorcery: not on an opponent's turn",
+"steps": [
+{
+"put": "me:Webspinner Cuff"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"expect": {
+"still a creature": "iscre:me:Webspinner Cuff:yes"
+}
+},
+{
+"run": "active:op"
+},
+{
+"expect": {
+"no attach off-turn": "canact:me:Webspinner Cuff:no:0:asis",
+"still a creature": "iscre:me:Webspinner Cuff:yes"
+}
+}
+]
+},
+{
+"card": "Webspinner Cuff",
+"variation": "the creature it is attached to dies: it is a creature again",
+"steps": [
+{
+"put": "me:Webspinner Cuff"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"activate": "me:Webspinner Cuff",
+"k": 0,
+"aim": "me:Runeclaw Bear"
+},
+{
+"run": "kill:me:Runeclaw Bear"
+},
+{
+"expect": {
+"creature again": "iscre:me:Webspinner Cuff:yes"
+}
+}
+]
+},
+{
+"card": "Lizard Blades",
+"variation": "who: op attaches it to its own creature",
+"steps": [
+{
+"put": "op:Lizard Blades"
+},
+{
+"put": "op:Runeclaw Bear"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"run": "active:op"
+},
+{
+"activate": "op:Lizard Blades",
+"k": 0,
+"aim": "op:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:op:Lizard Blades:Runeclaw Bear",
+"bonus": "kws:op:Runeclaw Bear:double strike:yes",
+"mine untouched": "pt:me:Runeclaw Bear:2:2"
+}
+}
+],
+"seats": 2
+},
+{
+"card": "Komainu Battle Armor",
+"variation": "who: op2 attaches it to its own creature",
+"steps": [
+{
+"put": "op2:Komainu Battle Armor"
+},
+{
+"put": "op2:Runeclaw Bear"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"run": "active:op2"
+},
+{
+"activate": "op2:Komainu Battle Armor",
+"k": 0,
+"aim": "op2:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:op2:Komainu Battle Armor:Runeclaw Bear",
+"bonus": "pt:op2:Runeclaw Bear:4:4",
+"mine untouched": "pt:me:Runeclaw Bear:2:2"
+}
+}
+],
+"seats": 3
+},
+{
+"card": "Webspinner Cuff",
+"variation": "who: op attaches it to its own creature",
+"steps": [
+{
+"put": "op:Webspinner Cuff"
+},
+{
+"put": "op:Runeclaw Bear"
+},
+{
+"put": "me:Runeclaw Bear"
+},
+{
+"run": "active:op"
+},
+{
+"activate": "op:Webspinner Cuff",
+"k": 0,
+"aim": "op:Runeclaw Bear"
+},
+{
+"expect": {
+"attached": "attached:op:Webspinner Cuff:Runeclaw Bear",
+"bonus": "pt:op:Runeclaw Bear:3:6",
+"mine untouched": "pt:me:Runeclaw Bear:2:2"
+}
+}
+],
+"seats": 3
+},
+{
+"card": "Lizard Blades",
+"variation": "'another target creature you control': not itself, not an opponent's: no attachment",
+"steps": [
+{
+"put": "me:Lizard Blades"
+},
+{
+"put": "op:Runeclaw Bear"
+},
+{
+"activate": "me:Lizard Blades",
+"k": 0,
+"aim": "op:Runeclaw Bear"
+},
+{
+"expect": {
+"not attached, a creature": "iscre:me:Lizard Blades:yes",
+"bear 2/2": "pt:op:Runeclaw Bear:2:2"
+}
+}
+]
+},
+{
+"card": "Rabbit Battery",
+"variation": "'another target creature you control': not itself, not an opponent's: no attachment",
+"steps": [
+{
+"put": "me:Rabbit Battery"
+},
+{
+"put": "op:Runeclaw Bear"
+},
+{
+"activate": "me:Rabbit Battery",
+"k": 0,
+"aim": "op:Runeclaw Bear"
+},
+{
+"expect": {
+"not attached, a creature": "iscre:me:Rabbit Battery:yes",
+"bear 2/2": "pt:op:Runeclaw Bear:2:2"
+}
+}
+]
+},
+{
+"card": "The Reality Chip",
+"variation": "'another target creature you control': not itself, not an opponent's: no attachment",
+"steps": [
+{
+"put": "me:The Reality Chip"
+},
+{
+"put": "op:Runeclaw Bear"
+},
+{
+"activate": "me:The Reality Chip",
+"k": 0,
+"aim": "op:Runeclaw Bear"
+},
+{
+"expect": {
+"not attached, a creature": "iscre:me:The Reality Chip:yes",
+"bear 2/2": "pt:op:Runeclaw Bear:2:2"
+}
+}
+]
+},
+{
+"card": "Razorfield Ripper",
+"variation": "'Reconfigure\u2014Pay {2} or {E}{E}{E}' is unread",
+"steps": [
+{
+"expect": {
+"unread": "kw:Razorfield Ripper:reconfigure:unread"
+}
+}
+]
+},
+{
+"card": "Lizard Blades",
+"variation": "read",
+"steps": [
+{
+"expect": {
+"read": "kw:Lizard Blades:reconfigure:read",
+"no words part": "part:Lizard Blades:reconfigure:not"
+}
+}
+]
+}
+]
+}
