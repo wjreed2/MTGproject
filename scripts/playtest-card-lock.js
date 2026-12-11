@@ -129,14 +129,24 @@ function useGaps(def) {
   const F = require('../engine2/sim/filter');
   let g; try { g = useGame(); } catch (_) { return out; }
   const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
-  const nul = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (_) { return false; } };
+  const nul0 = (cond, ctx) => { try { return F.condition(g, cond, Object.assign({ src: obj }, ctx)) === null; } catch (_) { return false; } };
+  // D1c (DET3, D4b: Sceptre of Eternal Glory): the same question on a table with permanents on it (popGame): a condition that
+  // reads false on an empty board can be null in play, whatever branch.js isRead says (it matched the words, the engine cannot answer)
+  const pnul = (cond, ctx) => { let p; try { p = popGame(); } catch (_) { return false; }
+    const po = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
+    try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (_) { return false; } };
+  const nul = (cond, ctx) => nul0(cond, ctx) || pnul(cond, ctx);
+  // a condition read only as a FLOW pattern (branch.js FLOW: "at the beginning of the next end step", "when you next cast …")
+  // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)
+  const flowOnly = (c, a) => { let r; try { r = RB.read(c); } catch (_) { return true; } if (!r || r.k !== 'text' || RB.words(c).some(Boolean)) return false;
+    RB.flow(c, 0); return !(a.kind === 'mana' && RB.flow(c, 31)); };
   for (const a of def.abilities) {
     if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana')) continue;
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition;
-      if (e.op !== 'branch' && c && c.text && !/^\s*unless\b/i.test(c.text) && !(e.rd && e.rd.condRead) && !e.rdCond && !RB.isRead(c) && nul(c, { activated: a.kind === 'activated' })) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && c && c.text && !/^\s*unless\b/i.test(c.text) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
@@ -159,6 +169,72 @@ function useGaps(def) {
       let t = null; try { t = f.rdq || F.interpretText(f.text); } catch (_) { t = null; }
       if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); break; }
     }
+  }
+  for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
+  return out;
+}
+// D1c (DET3, D4b audit: Sceptre of Eternal Glory): the same questions on a table WITH permanents (lands, creatures, an
+// artifact on each seat): a condition or amount can be false / 0 on an empty board and null in play.
+let _popG = null;
+function popGame() {
+  if (_popG) return _popG;
+  const sim = require('../engine2/sim'), { Table } = require('../engine2/sim/table'), { tokenDef } = require('../engine2/sim/cards');
+  const t = new Table([0, 1, 2].map(i => ({ deck: { unique: [], cards: [], defs: [] }, name: 'seat' + i, pilot: sim.makePilot({}) })), { rng: sim.mulberry32(1) });
+  for (const x of t.games) { x.turn = 1; x.turnKey = 'y1'; x.phase = 'main1'; x.quietSkips = true;
+    for (const td of [{ name: 'Forest', types: 'Basic Land — Forest' }, { name: 'Forest', types: 'Basic Land — Forest' }, { name: 'Forest', types: 'Basic Land — Forest' }, { name: 'Island', types: 'Basic Land — Island' }, { name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, { name: 'Soldier', types: 'Creature — Human Soldier', pt: '1/1', colors: ['W'] }, { name: 'Clue', types: 'Artifact — Clue' }]) try { x.createToken(tokenDef(td), { tapped: false }); } catch (_) { /* a token the stand-in cannot make */ }
+    x.quietSkips = false; }
+  t.active = t.games[0]; _popG = t.games[0];
+  return _popG;
+}
+/** Run fn(game) on the empty and the populated table; true when it reads null or records a gap (Game#skip) on either. */
+function nullOn(fn) {
+  for (const mk of [useGame, popGame]) {
+    let g; try { g = mk(); } catch (_) { continue; }
+    const gs = g.table ? g.table.games : [g], saved = gs.map(x => x.skip); let skipped = false;
+    for (const x of gs) x.skip = function () { skipped = true; };
+    let r; try { r = fn(g); } catch (_) { r = 0; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
+    if (r === null || r === undefined || (typeof r === 'number' && !Number.isFinite(r)) || skipped) return true;
+  }
+  return false;
+}
+// D9 (DET3, D4b audit: Nissa, Ascended Animist; Aura Mutation; The Master of Lake-town; Mana Cannons; Sea Gate Colossus):
+// every amount an effect asks filter.quantity at use (its n: variable / count, a cost reduction's count, an X/X token's
+// "where X is …") is asked here, as D1 asks conditions: null (or a gap recorded) on the stand-in tables is null in play, the
+// part words:quantity. The carried amounts ("that many") and the paid X are given a value, as play gives them one.
+const Q_KINDS = new Set(['variable', 'count']);
+// the ops whose handler takes its number from filter.quantity (effects.js / Game#costOf: 'draw amount: …', 'damage amount: …')
+const Q_OPS = new Set(['draw', 'discard', 'mill', 'create_token', 'put_counter', 'remove_counter', 'monstrosity', 'add_mana', 'extra_turn', 'exile', 'damage', 'gain_life', 'lose_life', 'drain', 'cost_reduction', 'cost_increase']);
+const RAM = require('../engine2/sim/read/amount');
+// the part reader's own amount fields (its handler counts these itself, before or instead of filter.quantity)
+const Q_FORMS = new Set(['hand', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes']);
+const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX'];
+const Q_OP_FORMS = { exile: new Set(['library']) };   // exile counts with filter.quantity only from the top of a library
+function qtyGaps(def) {
+  const out = [];
+  if (!def || !(def.abilities || []).length) return out;
+  const F = require('../engine2/sim/filter');
+  let RT = null; try { RT = require('../engine2/sim/read/create_token'); } catch (_) { RT = null; }
+  const ask = (q, a) => nullOn(g => { const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+    return F.quantity(g, q, { src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, null); });
+  const seen = new Set();
+  const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
+  for (const a of def.abilities) {
+    if (!a || a.kind === 'replacement') continue;
+    const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+      if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
+      const q = (e.rd && e.rd.n) || e.n;
+      let rda = null; if (q && typeof q === 'object' && Q_KINDS.has(q.kind)) try { rda = RAM.read(q); } catch (_) { rda = null; }
+      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
+        // a count's filter words that name no subtype (filter.matches records "filter: …" only once an object passes the rest)
+        const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
+        if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }
+          let g0 = null; try { g0 = useGame(); } catch (_) { g0 = null; }
+          if (g0 && t && t.words.length && !(rda.what === 'count' && (rda.count === 'counters' || rda.count === 'players')) && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
+      if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
+        if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
+      for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
+      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+    walk(a.effects);
   }
   return out;
 }
