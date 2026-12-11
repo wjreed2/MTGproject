@@ -83,6 +83,23 @@ console.log('reader: the words under each POOLB ability word are read');
   check('grandeur: no activated ability is unread', !!AW.unreadLines(def('Grandeur — Discard another card named A: Draw a card.', 'grandeur'), 'grandeur'));
   check('paradox: no trigger record is unread', !!AW.unreadLines(def('Paradox — Whenever you cast a spell from anywhere other than your hand, draw a card.', 'paradox'), 'paradox'));
 }
+console.log("doctor's companion (702.124m): two commanders if the other is the Doctor (legendary, creature types exactly Time Lord Doctor)");
+{
+  const { Table } = require('../engine2/sim/table');
+  const row = n => fx.find(c => c.name === n);
+  for (const [a, b, ok] of [['Donna Noble', 'The Thirteenth Doctor', true], ['The Tenth Doctor', 'Jamie McCrimmon', true], ['Yasmin Khan', 'The Thirteenth Doctor', true],
+    ['Leela, Sevateem Warrior', 'Davros, Dalek Creator', false], ['Romana II', 'Sarah Jane Smith', false], ['The Thirteenth Doctor', 'The Tenth Doctor', false]]) {
+    const deck = sim.loadDeck({ name: 'T', commander: a, commander2: b, cards: [a, b, 'Hill Giant'].map(n => Object.assign({}, row(n), { qty: 1, commander: n !== 'Hill Giant' })) });
+    const t = new Table([{ deck, name: 'P1', pilot: sim.makePilot({}) }, { deck: sim.loadDeck({ name: 'U', commander: 'Hill Giant', cards: [Object.assign({}, row('Hill Giant'), { qty: 1 })] }), name: 'P2', pilot: sim.makePilot({}) }], { rng: sim.mulberry32(5) });
+    const cz = t.games[0].you.command.map(o => o.def.name);
+    if (ok) check(`${a} + ${b}: both in the command zone, identity the union`, cz.includes(a) && cz.includes(b) && !!deck.commander2 && [...(deck.commander.colors || []), ...(deck.commander2.colors || [])].every(c => deck.identity.includes(c)), { cz, id: deck.identity });
+    else check(`${a} + ${b}: no pair, one commander`, !deck.commander2 && cz.length === 1, cz);
+  }
+  for (const n of ['Donna Noble', 'Jamie McCrimmon', 'Leela, Sevateem Warrior', 'Romana II', 'Sarah Jane Smith', 'Yasmin Khan', "Graham O'Brien"]) {
+    const d = sim.loadDeck({ name: 'x', commander: 'Hill Giant', cards: [Object.assign({}, row(n), { qty: 1 })] }).unique[0];
+    check(`${n}: doctor's companion read`, !!(require('../engine2/sim/read/keyword').kw(d, "doctor's companion")), d.rdKw);
+  }
+}
 const { runTable } = require('./sim-part-p26-run');
 const f = runTable(table, extra);
 console.log(`\nreaders: ${passed} passed, ${failed} failed`);
