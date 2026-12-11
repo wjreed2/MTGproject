@@ -237,6 +237,7 @@ const TESTS = [
   "sim-part-trigger_searches_library-test.js",   // P31e
   "sim-part-trigger_p31f-test.js",   // P31f: token_created, exiled, activates_ability, shuffles, turn_ends
   "sim-part-trigger_state_trigger-test.js",   // P31g: state_trigger (603.8 states, end of combat, day/night, Eerie)
+  "sim-part-trigger_state_trigger-p31i-test.js",   // P31i: state_trigger heads of other events (monarch, the Ring, dice, coin flips, dungeons)
   "sim-part-trigger_delayed-test.js",   // P31h: delayed "your next upkeep" / "the next end step" (read/trigger_phase.js rd.delayed, Game#armStep)
   "sim-part-trigger_commits_crime-test.js",   // P31e
   "sim-part-trigger_main_phase-test.js",   // P31e

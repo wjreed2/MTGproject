@@ -382,6 +382,7 @@ function flipCoins(g, ctx, src, opts) {
   let w = 0, lost = false;
   do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 60);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
+  if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
 }
@@ -1417,7 +1418,7 @@ function condition(g, cond, ctx) {
     }
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = W(45) || W(46);
-    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, controller: 'you' }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
+    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, sides: 20, controller: 'you', batch: { rolls: [ctx.d20], sum: ctx.d20, sides: 20 } }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = W(48);
     // (after a blink — Essence Flux's "If it's a Spirit" — it is the permanent that came back, as it is now)
