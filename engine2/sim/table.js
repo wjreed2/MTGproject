@@ -1118,8 +1118,9 @@ class Table {
   /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
   _beginTurn(g) {
     this.dayNightStep(this.active);
+    { const was = this._turnIdNow; for (const v of this.games) v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; }   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
-    this.active = g;
+    this.active = g; this._turnIdNow = this.turnId();
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here
     for (const v of this.games) {

@@ -130,8 +130,12 @@ function structured(a, e, f, def) {
   if (!sub.length) return null;
   if (gr.kind === 'triggered') {
     const ev = OBJECT_EVENTS[gr.event];
-    if (ev && !aboutHolder(qt, def)) return null;
-    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
+    // a head about other objects ("Whenever another creature dies, put a +1/+1 counter on this creature", Necrosynthesis):
+    // read where Game#_emit decides from the trigger's own words (read/trigger_etb.js, read/trigger_leave.js): the holder
+    // hears it as its own trigger (Game#watchGrantRecs)
+    const watch = ev && !aboutHolder(qt, def);
+    if (watch && (!TEXT_HEARD.has(ev) || /\bopponents?\b/.test(qt.split(',')[0]))) return null;   // (an opponent's object: not heard by the holder yet, Eternal Thirst: TAILS)
+    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     return null;
   }
@@ -303,6 +307,7 @@ function groupStatic(words) {
   for (const k of m[3] ? m[3].split(/, and |, | and /) : []) { if (!/^(flying|trample|haste|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|indestructible|hexproof)$/.test(k.trim())) return null; out.push({ op: 'grant_keyword', keyword: k.trim(), target: tg() }); }
   return out;
 }
+const TEXT_HEARD = new Set(['etb', 'dies', 'ltb', 'put_into_graveyard']);
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
