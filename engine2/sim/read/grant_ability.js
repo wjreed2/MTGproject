@@ -276,6 +276,9 @@ function formOf(a, e, def) {
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
   { const src = [text, at].find(t => /\b(?:you get|target opponent gets|each opponent gets) an emblem with "/i.test(t || '')) || '';
     const em = /\b(?:you get|target opponent gets|each opponent gets) an emblem with "([^"]+)"/i.exec(src);
+    // an emblem with two abilities ('… "At the beginning of your draw step, draw two additional cards" and "At the beginning
+    // of your end step, discard your hand."': Sarkhan, the Dragonspeaker): this effect's own quotation
+    if (em && text.trim() && !/\bemblem\b/i.test(text)) { const want = lc(text).trim().replace(/\.$/, ''), q = (src.slice(em.index).match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)).find(x => lc(x).includes(want)); if (q) em[1] = q; }
     // (Ob Nixilis Reignited, Garruk, Apex Predator: "Target opponent gets an emblem with …": that player's emblem; only a
     // triggered one is read for another player)
     const toOpp = /\b(target|each) opponent gets an emblem\b/i.test(src);
