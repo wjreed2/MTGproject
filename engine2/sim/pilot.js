@@ -2396,7 +2396,7 @@ function makePilot(options) {
       // a required target chosen on announce (601.2c) that is only this seat's own: destroying / damaging / sacrificing it
       // is free to decline ("you may destroy target artifact" with only its own artifacts)
       const picks = ctx && ctx.picked && ctx.picked.get(e);
-      if (picks && picks.length && ['destroy', 'damage', 'tuck', 'sacrifice_forced'].includes(e.op) && picks.every(o => o && o.def && (o.home || g) === g)) return false;
+      if (picks && picks.length && ['destroy', 'damage', 'tuck', 'sacrifice_forced'].includes(e.op) && picks.every(o => o && o.def && o.zone === 'battlefield' && (o.home || g) === g)) return false;   // (a card in its own graveyard put on top of its library is not hurt: Mortuary Mire)
       return true;
     },
     chooseMaySacrifice(g, cands, src, info) {
