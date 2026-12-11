@@ -438,6 +438,8 @@ const READ_TAIL = [
   [/^if this creature is enchanted by (\w+) or more auras$/, m => (num(m[1]) == null ? null : { k: 'auras_on', n: num(m[1]) })],
   [/^if (?:she|he) has (\w+) or more ([a-z+\/0-9-]+) counters on (?:her|him)$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) })],
   [/^if an? \+1\/\+1 counter was put on a permanent under your control this turn$/, () => ({ k: 'turn', what: 'p11_yours' })],
+  // "Activate only if you control three or more lands with the same name" (Sceptre of Eternal Glory: the D1c acceptance card)
+  [/^(?:activate only )?if you control (\w+) or more (artifact|creature|land|enchantment)s with the same name\.?$/, m => (num(m[1]) == null ? null : { k: 'same_name', n: num(m[1]), type: m[2] })],
 ];
 // "a Bird, Frog, Otter, or Rat" / "creature" / "Angel or Berserker" -> { k: 'turn', what: 'entered', n, kinds } (null: a word not read)
 function entered(n, phrase, raw) {
