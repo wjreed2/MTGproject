@@ -322,7 +322,7 @@ function readWith(a, line, selfName) {
   rd.cut = cutOf(line);
   rd.equip = /^equip\b/i.test(kwText);
   rd.station = /^station\b/i.test(text.trim());
-  rd.cycling = /^(?:[a-z]+)?cycling\b/i.test(text.trim());
+  rd.cycling = /^(?:[a-z]+|basic land)?cycling\b/i.test(text.trim());   // P31d: basic landcycling is cycling too (702.29e)
   // The sacrifice in a.cost.sacrifice is this permanent itself ("Sacrifice this land" even when the data also names its type).
   { const f = c.sacrifice; rd.sacSelf = !!f && !!(f.or_self || /^this\b/i.test(f.text || '')) && ((!f.types && !f.sub) || /\bsacrifice this\b/i.test(text)); }
   // A sacrifice of several written in the words replaces the data's single sacrifice (Sai: "Sacrifice two artifacts").

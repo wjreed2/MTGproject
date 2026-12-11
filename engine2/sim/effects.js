@@ -1575,7 +1575,8 @@ function connive(g, e, ctx, rd) {
     h.draw(n, { src: ctx.src }); if (h !== g) h.flush();
     const picks = h.pilot.chooseDiscard(h, Math.min(n, h.you.hand.length)) || [];
     let nonland = 0;
-    for (const c of picks) { if (!c.def.isLand) nonland++; h.discard(c); }
+    for (const c of picks) if (!c.def.isLand) nonland++;
+    h.discardAll(picks);   // P31d: one batch
     if (nonland && o.zone === 'battlefield') (o.home || g).putCounters(o, { '+1/+1': nonland }, { by: h });
     h.emit('connives', { obj: o, nonland, amount: n });
     any = true;
@@ -1736,7 +1737,7 @@ function discardNow(g, e, ctx, rd) {
     }
     if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
     const done = [];
-    for (const o of picks) if (o.zone === 'hand' && h.discard(o, { by: g, random: !!rd.random })) done.push(o);
+    done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random }));   // P31d: one batch
     if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
     by.set(h, done); all.push(...done);
     h.flush && h !== g && h.flush();
