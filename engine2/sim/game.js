@@ -5980,6 +5980,7 @@ class Game {
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
       } else cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     }
+    { const gc = this.groupAbilityCut(obj); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
       x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
@@ -6598,6 +6599,20 @@ class Game {
   // ── abilities used from other zones ───────────────────────────────────────
   /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
   /** "Ninjutsu / equip abilities you activate cost {1} less": the total cut for that kind of ability. */
+  /** "Activated abilities of creatures [you control] cost {N} less" (read/cost.js by 'group'): the cut for this object's ability, any seat's. */
+  groupAbilityCut(obj) {
+    if (!this.isCreature(obj)) return 0;
+    let n = 0;
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered) continue;
+      for (const r of o.def.statics) for (const e of r.a.effects || []) {
+        if (e.op !== 'cost_reduction') continue;
+        const rd = RC.read(e, r.a, o.def);
+        if (rd.by === 'group' && (!rd.mine || h === this)) n += rd.n;
+      }
+    }
+    return n;
+  }
   abilityCut(kind) {
     let n = 0;
     for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind) n += k.n;
