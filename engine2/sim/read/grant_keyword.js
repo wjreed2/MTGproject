@@ -201,7 +201,7 @@ function read(e, a, def) {
     // "Any player may cast spells as though they had flash" (Tidal Barracuda)
     if (kind === 'static' && /\bany player may cast spells as though they had flash\b/.test(la)) { rd.form = 'cast_flash'; rd.spellType = null; rd.anyPlayer = true; return (e.rd = rd); }
     // "Creature cards you own that aren't on the battlefield have flash" (Teferi, Mage of Zhalfir)
-    { const m = /^(creature|artifact|enchantment|sorcery) cards you own that aren'?t on the battlefield have flash\b/.exec(la); if (kind === 'static' && m) { rd.form = 'cast_flash'; rd.spellType = m[1]; return (e.rd = rd); } }
+    { const m = /^(creature|artifact|enchantment|sorcery) cards you own that aren'?t on the battlefield have flash\b/.exec(la); if (kind === 'static' && m) { rd.form = 'cast_flash'; rd.spellType = m[1]; rd.youOwn = true; rd.ownQual = true; return (e.rd = rd); } }   // P1b: the subject is read here whole (read/filter.js mark keeps it)
     // "You may cast the first creature spell you cast each turn as though it had flash" (The Blue Spirit)
     { const m = /\byou may cast the first (?:(creature|noncreature|artifact|enchantment|sorcery) )?spell you cast each turn as though it had flash\b/.exec(la); if (kind === 'static' && m) { rd.form = 'cast_flash'; rd.spellType = m[1] || null; rd.firstEachTurn = true; return (e.rd = rd); } }
     // "You may cast Aura spells with enchant creature as though they had flash" (Rootwater Shaman)
@@ -315,7 +315,7 @@ function read(e, a, def) {
     const m = /^(?:(instant|sorcery|instant and sorcery) )?spells you (?:cast|control) have rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
     if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, sub: null, commander: false, mvMin: null, from: null }; return (e.rd = rd); }
   }
-  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static')) {
+  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static') || (rd.kw === 'convoke' && kind !== 'static')) {   // P1b: "{T}: The next spell you cast this turn has convoke" (Wand of the Worldsoul)
     const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;
@@ -383,7 +383,12 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
+  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
+    // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
+    // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
+    const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;
+    if (wx) { rd.nX = /counters/i.test(wx[1]) ? 'counters' : 'attacking'; rd.n = { x: rd.nX }; }
+    else if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } else rd.n = n; }
   if (rd.kw === 'mobilize') {
     const n = parseInt(param, 10), fm = norm(e.n && e.n.formula).toLowerCase();
     rd.mobilize = Number.isFinite(n) ? n : /^x$/i.test(param) && fm === 'its power' ? 'power' : null;
