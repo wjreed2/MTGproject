@@ -112,7 +112,7 @@ console.log('reader: wordings');
   }
   check('renown is its keyword\'s', R('Renown 1').kw === 'renown');
   check('"Whenever this creature deals combat damage to a player who controls more lands than you" is unread (parked)', !!R('Whenever this creature deals combat damage to a player who controls more lands than you, draw a card.').unread);
-  check('"is dealt excess damage" is unread (parked)', !!R('Whenever a creature an opponent controls is dealt excess damage, draw a card.', 'dealt_damage').unread);
+  check('"is dealt excess damage" is read, on the excess (120.4a)', R('Whenever a creature an opponent controls is dealt excess damage, draw a card.', 'dealt_damage').excess === true);
   check('a real condition ("if you have no cards in hand") is the condition part\'s, not read here', !R('Whenever this creature deals combat damage to a player, if you have no cards in hand, draw a card.', null, 'if you have no cards in hand').condRead);
   check('a condition that restates the head ("deals combat damage to a player") is read here', !!R('Whenever this creature deals combat damage to a player, draw a card.', null, 'deals combat damage to a player').condRead);
 }

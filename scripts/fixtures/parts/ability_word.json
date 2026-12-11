@@ -3681,6 +3681,1168 @@
      }
     }
    ]
+  },
+  {
+   "card": "Painful Truths",
+   "variation": "P53c converge 3 colours: draw 3, lose 3",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Painful Truths",
+     "zone": "hand"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Painful Truths",
+     "pool": [
+      "B",
+      "U",
+      "R"
+     ]
+    },
+    {
+     "count": {
+      "me:library": "-3",
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Painful Truths",
+   "variation": "P53c converge 1 colour: draw 1",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Painful Truths",
+     "zone": "hand"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "cast": "me:Painful Truths",
+     "pool": [
+      "B",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crystalline Crawler",
+   "variation": "P53c converge 4 colours: four +1/+1 counters",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Crystalline Crawler",
+     "pool": [
+      "W",
+      "U",
+      "B",
+      "R"
+     ]
+    },
+    {
+     "counters": {
+      "me:Crystalline Crawler": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crystalline Crawler",
+   "variation": "P53c converge colourless: no counters",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Crystalline Crawler",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "counters": {
+      "me:Crystalline Crawler": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unified Front",
+   "variation": "P53c converge 3 colours: three Kor Ally tokens",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Unified Front",
+     "pool": [
+      "W",
+      "U",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "count": {
+      "me:Kor Ally Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unified Front",
+   "variation": "P53c converge 1 colour: one token",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Unified Front",
+     "pool": [
+      "W",
+      "W",
+      "W",
+      "W"
+     ]
+    },
+    {
+     "count": {
+      "me:Kor Ally Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prismatic Ending",
+   "variation": "P53c converge 2 colours: a mana value 2 permanent is exiled",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "cast": "me:Prismatic Ending",
+     "pool": [
+      "W",
+      "U"
+     ],
+     "x": 1,
+     "aim": "op:Mind Stone"
+    },
+    {
+     "where": {
+      "op:Mind Stone": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prismatic Ending",
+   "variation": "P53c converge 1 colour: mana value 2 is not exiled",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "cast": "me:Prismatic Ending",
+     "pool": [
+      "W",
+      "W"
+     ],
+     "x": 1,
+     "aim": "op:Mind Stone"
+    },
+    {
+     "where": {
+      "op:Mind Stone": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consign to Dust",
+   "variation": "P53c strive: mana for one extra target, two of three artifacts destroyed",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "cast": "me:Consign to Dust",
+     "pool": [
+      "G",
+      "G",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "op:graveyard": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consign to Dust",
+   "variation": "P53c strive: mana for no extra target, one destroyed",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "cast": "me:Consign to Dust",
+     "pool": [
+      "G",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "op:graveyard": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Silence the Believers",
+   "variation": "P53c strive: mana for one extra target, two creatures exiled",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Silence the Believers",
+     "pool": [
+      "B",
+      "B",
+      "C",
+      "C",
+      "B",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Silence the Believers",
+   "variation": "P53c strive: mana for one target only",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Silence the Believers",
+     "pool": [
+      "B",
+      "B",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "op:exile": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiora's Dismissal",
+   "variation": "P53c strive: mana for two extra targets, three enchantments returned",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Skrelv's Hive"
+    },
+    {
+     "put": "op:Glorious Anthem"
+    },
+    {
+     "put": "op:Intangible Virtue"
+    },
+    {
+     "cast": "me:Kiora's Dismissal",
+     "pool": [
+      "U",
+      "U",
+      "U"
+     ]
+    },
+    {
+     "count": {
+      "op:hand": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiora's Dismissal",
+   "variation": "P53c strive: mana for one target only",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Skrelv's Hive"
+    },
+    {
+     "put": "op:Glorious Anthem"
+    },
+    {
+     "put": "op:Intangible Virtue"
+    },
+    {
+     "cast": "me:Kiora's Dismissal",
+     "pool": [
+      "U"
+     ]
+    },
+    {
+     "count": {
+      "op:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Foreboding Fruit",
+   "variation": "P53c adamant true: three black, a Food",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Foreboding Fruit",
+     "pool": [
+      "B",
+      "B",
+      "B"
+     ],
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:Food Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Foreboding Fruit",
+   "variation": "P53c adamant false: two black, no Food",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Foreboding Fruit",
+     "pool": [
+      "B",
+      "B",
+      "C"
+     ],
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:Food Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ardenvale Paladin",
+   "variation": "P53c adamant true: three white, a +1/+1 counter",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Ardenvale Paladin",
+     "pool": [
+      "W",
+      "W",
+      "W",
+      "C"
+     ]
+    },
+    {
+     "counters": {
+      "me:Ardenvale Paladin": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ardenvale Paladin",
+   "variation": "P53c adamant false: one white",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Ardenvale Paladin",
+     "pool": [
+      "W",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "counters": {
+      "me:Ardenvale Paladin": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rally for the Throne",
+   "variation": "P53c adamant true: gain 1 life per creature",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Rally for the Throne",
+     "pool": [
+      "W",
+      "W",
+      "W"
+     ]
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rally for the Throne",
+   "variation": "P53c adamant false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Rally for the Throne",
+     "pool": [
+      "W",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Henge Walker",
+   "variation": "P53c adamant (three of the same colour) true: red",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Henge Walker",
+     "pool": [
+      "R",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "counters": {
+      "me:Henge Walker": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Henge Walker",
+   "variation": "P53c adamant false: three colours",
+   "text": "",
+   "steps": [
+    {
+     "cast": "me:Henge Walker",
+     "pool": [
+      "R",
+      "G",
+      "U"
+     ]
+    },
+    {
+     "counters": {
+      "me:Henge Walker": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elegy Acolyte",
+   "variation": "P53c void true: a creature died this turn, a Robot at end step",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Elegy Acolyte"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "leave": "op:Memnite"
+    },
+    {
+     "run": "eot",
+     "seat": "me"
+    },
+    {
+     "count": {
+      "me:Robot Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elegy Acolyte",
+   "variation": "P53c void false: only a land left",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Elegy Acolyte"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "leave": "op:Forest"
+    },
+    {
+     "run": "eot",
+     "seat": "me"
+    },
+    {
+     "count": {
+      "me:Robot Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Interceptor Mechan",
+   "variation": "P53c void true: +1/+1 counter at end step",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Interceptor Mechan"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "leave": "op:Memnite"
+    },
+    {
+     "run": "eot",
+     "seat": "me"
+    },
+    {
+     "counters": {
+      "me:Interceptor Mechan": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Interceptor Mechan",
+   "variation": "P53c void false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Interceptor Mechan"
+    },
+    {
+     "run": "eot",
+     "seat": "me"
+    },
+    {
+     "counters": {
+      "me:Interceptor Mechan": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kavaron Skywarden",
+   "variation": "P53c void true: +1/+1 counter",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Kavaron Skywarden"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "leave": "me:Memnite"
+    },
+    {
+     "run": "eot",
+     "seat": "me"
+    },
+    {
+     "counters": {
+      "me:Kavaron Skywarden": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kavaron Skywarden",
+   "variation": "P53c void false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Kavaron Skywarden"
+    },
+    {
+     "run": "eot",
+     "seat": "me"
+    },
+    {
+     "counters": {
+      "me:Kavaron Skywarden": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plasma Bolt",
+   "variation": "P53c void true: 3 damage instead",
+   "text": "",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "leave": "op:Memnite"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Plasma Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plasma Bolt",
+   "variation": "P53c void false: 2 damage",
+   "text": "",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Plasma Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echo of Dusk",
+   "variation": "P53c descend 4 true: +1/+1 and lifelink",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Echo of Dusk"
+    },
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant",
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "expect": {
+      "Echo of Dusk is +1/+1": "pt"
+     },
+     "pt": {
+      "me:Echo of Dusk": "+1/+1"
+     }
+    },
+    {
+     "expect": {
+      "Echo of Dusk has ['lifelink'] and not []": "kw"
+     },
+     "kw": {
+      "me:Echo of Dusk": [
+       "lifelink"
+      ]
+     },
+     "nokw": {
+      "me:Echo of Dusk": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echo of Dusk",
+   "variation": "P53c descend 4 false: three permanent cards and an instant",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Echo of Dusk"
+    },
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "expect": {
+      "Echo of Dusk is +0/+0": "pt"
+     },
+     "pt": {
+      "me:Echo of Dusk": "+0/+0"
+     }
+    },
+    {
+     "expect": {
+      "Echo of Dusk has [] and not ['lifelink']": "kw"
+     },
+     "kw": {
+      "me:Echo of Dusk": []
+     },
+     "nokw": {
+      "me:Echo of Dusk": [
+       "lifelink"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Basking Capybara",
+   "variation": "P53c descend 4 true: +3/+0",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Basking Capybara"
+    },
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant",
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "expect": {
+      "Basking Capybara is +3/+0": "pt"
+     },
+     "pt": {
+      "me:Basking Capybara": "+3/+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Basking Capybara",
+   "variation": "P53c descend 4 false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Basking Capybara"
+    },
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "Basking Capybara is +0/+0": "pt"
+     },
+     "pt": {
+      "me:Basking Capybara": "+0/+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Coati Scavenger",
+   "variation": "P53c descend 4 true: return a permanent card",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant",
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "put": "me:Coati Scavenger"
+    },
+    {
+     "count": {
+      "me:graveyard": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Coati Scavenger",
+   "variation": "P53c descend 4 false",
+   "text": "",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Coati Scavenger"
+    },
+    {
+     "count": {
+      "me:graveyard": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stinging Cave Crawler",
+   "variation": "P53c descend 4 true: attacks, draw and lose 1",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Stinging Cave Crawler"
+    },
+    {
+     "graveyard": [
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Hill Giant",
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "run": "combat"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stinging Cave Crawler",
+   "variation": "P53c descend 4 false",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Stinging Cave Crawler"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "run": "combat"
+    },
+    {
+     "count": {
+      "me:library": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Entity Tracker",
+   "variation": "P53c eerie true: an enchantment you control enters, draw",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Entity Tracker"
+    },
+    {
+     "put": "me:Pacifism",
+     "zone": "hand"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "put": "me:Pacifism"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Entity Tracker",
+   "variation": "P53c eerie true: a Room fully unlocked, draw",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Entity Tracker"
+    },
+    {
+     "put": "me:Dazzling Theater // Prop Room",
+     "zone": "hand"
+    },
+    {
+     "cast": "me:Dazzling Theater // Prop Room"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "run": "unlock"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Entity Tracker",
+   "variation": "P53c eerie false: a creature, an opponent's enchantment",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Entity Tracker"
+    },
+    {
+     "put": "me:Memnite",
+     "zone": "hand"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Pacifism"
+    },
+    {
+     "count": {
+      "me:library": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Balemurk Leech",
+   "variation": "P53c eerie true: each opponent loses 1",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Balemurk Leech"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Skrelv's Hive"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Balemurk Leech",
+   "variation": "P53c eerie true: a Room fully unlocked",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Balemurk Leech"
+    },
+    {
+     "cast": "me:Dazzling Theater // Prop Room"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "run": "unlock"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Balemurk Leech",
+   "variation": "P53c eerie false: an opponent unlocks",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Balemurk Leech"
+    },
+    {
+     "cast": "op:Dazzling Theater // Prop Room"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "run": "unlock",
+     "seat": "op"
+    },
+    {
+     "count": {
+      "op:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gremlin Tamer",
+   "variation": "P53c eerie true: a Gremlin",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Gremlin Tamer"
+    },
+    {
+     "put": "me:Skrelv's Hive"
+    },
+    {
+     "count": {
+      "me:Gremlin Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gremlin Tamer",
+   "variation": "P53c eerie false: a creature",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Gremlin Tamer"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "count": {
+      "me:Gremlin Token": 0
+     }
+    }
+   ]
   }
  ]
 }

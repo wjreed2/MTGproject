@@ -11,13 +11,15 @@
 //
 //   unreadLines(def, word) -> null (every line under the word is read) | '<the first line, or the words, not read>'
 const RB = require('./branch');
-const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', 'metalcraft', 'morbid', 'ferocious', 'spell mastery', 'revolt', 'hellbent', 'coven', 'constellation', 'magecraft', 'enrage', 'corrupted', 'battalion', 'alliance'];
+const WORDS = ['threshold', 'delirium', 'domain', 'raid', 'heroic', 'connive', 'metalcraft', 'morbid', 'ferocious', 'spell mastery', 'revolt', 'hellbent', 'coven', 'constellation', 'magecraft', 'enrage', 'corrupted', 'battalion', 'alliance',
+  // P53c
+  'converge', 'strive', 'adamant', 'descend', 'eerie', 'void'];
 // P53b: the trigger words. Each names a trigger head its event's reader reads (read/trigger_<event>.js read(rec, def)):
 // constellation "whenever an enchantment you control enters" and alliance "whenever another creature you control enters"
 // (trigger_etb), magecraft "whenever you cast or copy an instant or sorcery spell" (trigger_cast_spell), enrage "whenever
 // this creature is dealt damage" (trigger_damage), battalion "whenever this and at least two other creatures attack"
 // (trigger_attack). The line's trigger record must exist, be filed under that event and be read by that reader.
-const TRIG = { constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
+const TRIG = { eerie: ['etb'], constellation: ['etb'], magecraft: ['cast_spell'], enrage: ['dealt_damage'], battalion: ['attack'], alliance: ['etb'] };
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const linesOf = def => String((def.faceText || '') + '\n' + (def.text || '')).replace(/\([^)]*\)/g, ' ').split('\n').map(l => l.trim()).filter(Boolean);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -25,17 +27,23 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The printed lines a word stands for: "<Word> — …" lines; connive: every line that connives; domain: also the lines that
  * count basic land types (the word is often not printed: Leyline Binding, Gaea's Might). */
 function linesUnder(def, word) {
-  const head = new RegExp('^' + esc(word) + ' — ', 'i');
+  const head = new RegExp('^' + esc(word) + '(?: \\d+)? — ', 'i');   // P53c: "Descend 4 — "
   return linesOf(def).filter(l => head.test(l) || (word === 'connive' && /\bconniv/i.test(l)) || (word === 'domain' && /\bbasic land types? among lands you control\b/i.test(l)));
 }
 // Every condition clause: "if …", "as long as …", "unless …", "Activate only if …" up to the next comma / full stop.
 const COND = /\b(activate only if|as long as|if|unless) ((?:(?!\bif\b)[^,.;])+)/gi;
 // Amounts the words name: "for each basic land type among lands you control", "the number of basic land types among …".
+// P53c: converge's amount as filter.js quantity counts it ("for each colour" / "the number of colours" of mana spent to cast it /
+// this spell); strive's cost as Game striveCost reads it.
+const CONVERGE = /\b(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)\b/i;
+const STRIVE = /costs? (?:\{[^}]+\})+ more to cast for each target beyond the first/i;
+const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter']);
+const AWB = require('./trigger_gains_ability_word_bonus');
 const DOMAIN = /\bbasic land types? among lands you control\b/i;
 
 /** Is this one line under `word` read? null (read) or the words not read. */
 function lineUnread(def, word, line) {
-  const body = line.replace(new RegExp('^' + esc(word) + ' — ', 'i'), '');
+  const body = line.replace(new RegExp('^' + esc(word) + '(?: \\d+)? — ', 'i'), '');
   const nm = def && def.name ? String(def.name).split(' // ')[0].split(',')[0].trim() : '';
   const nameRe = nm.length >= 3 ? new RegExp('\\b' + esc(nm) + '\\b', 'gi') : null;   // the card's own name is ~ (a name shorter than 3 is no name: P31c)
   // conditions: each read by the branch part (an "unless … pays" punisher is a cost, not a condition: read by its effect's part)
@@ -76,11 +84,34 @@ function lineUnread(def, word, line) {
     if (!cs.length) return 'connive not read as a draw: ' + body.slice(0, 80);
     const bad = cs.find(e => e.rd.unread); if (bad) return String(bad.rd.unread).slice(0, 100);
   }
+  // P53c eerie: the second head, "and whenever you fully unlock a Room", is its own record heard as 'room_unlocked'
+  // (read/trigger_gains_ability_word_bonus.js unlocksRoom; Game#unlock emits it)
+  if (word === 'eerie' && /\band whenever you fully unlock a room\b/i.test(body) && !(def.triggers || []).some(r => AWB.unlocksRoom(r))) return 'eerie: the unlock head is not read: ' + body.slice(0, 80);
+  // P53c converge (the colours of mana spent: filter.js quantity, Game#settleSpent obj.spentAs): the amount must be the form it counts
+  if (word === 'converge' && !CONVERGE.test(body)) return 'converge: ' + body.slice(0, 80);
+  // P53c strive (an additional cost per target beyond the first: Game#castable striveCost over def.additional)
+  if (word === 'strive' && !(striveOf(def) && STRIVE.test(body))) return 'strive: ' + body.slice(0, 80);
+  if (word === 'strive') {   // the targets paid for: only the ops that count ctx.src.striveTargets (effects.js removal, put_counter)
+    const tgt = [].concat(...(def.abilities || []).filter(a => a.kind === 'static' || a.kind === 'spell').map(a => a.effects || [])).find(e => e && e.op !== 'cost_increase' && e.target && e.target.object && !e.target.object.all);
+    if (!tgt) return 'strive: no targeted effect';
+    if (!STRIVE_OPS.has(tgt.op)) return 'strive: ' + tgt.op + ' does not count the targets paid for';
+  }
   // domain: the count of basic land types is filter.js quantity's; any other "for each" / "number of" in the line is its part's
   if (word === 'domain' && !DOMAIN.test(body) && !/^domain — /i.test(line)) return 'domain: ' + body.slice(0, 80);
   return null;
 }
 
+/** P53c strive (702.? ability word, 207.2c): "This spell costs {2}{G} more to cast for each target beyond the first." The data
+ * holds it as an additional cost, as a static line ("Strive — …", op cost_increase) or only as the keyword with the cost as its
+ * parameter (Twinflame). Returns the cost per extra target ('{2}{G}') or null. Game striveCost / castable pay it. */
+function striveOf(def) {
+  if (!def) return null;
+  const texts = (def.additional || []).map(x => String(x.text || '')).concat((def.statics || []).map(r => String((r.a && r.a.text) || '')));
+  const kw = !!(def.keywords && def.keywords.has && def.keywords.has('strive'));
+  for (const t of texts) { const m = (kw ? /^(?:strive\b.*?|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i : /^strive\b.*?costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i).exec(t.trim()); if (m) return m[1]; }
+  const kp = def.keywords && def.keywords.get && String(def.keywords.get('strive') || '').trim();
+  return kp && /^(?:\{[^}]+\})+$/.test(kp) ? kp : null;
+}
 /** The first line under `word` that is not read (or null). Read once per def and word (def.rdAw). */
 function unreadLines(def, word) {
   if (!def) return null;
@@ -103,4 +134,4 @@ function unreadOf(def) {
   for (const k of def.keywords.keys()) { const w = lc(k); if (!WORDS.includes(w)) continue; const u = unreadLines(def, w); if (u) out.push([w, u]); }
   return out;
 }
-module.exports = { WORDS, unreadLines, unreadOf, linesUnder };
+module.exports = { WORDS, unreadLines, unreadOf, linesUnder, striveOf };

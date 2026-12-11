@@ -151,6 +151,8 @@ function readSpec(h, def) {
   h = h.replace(/^(.+?) becomes tapped or (is dealt)\b/, '$1 $2');    // Cryoshatter: the dealt-damage half (becomes_tapped is its own trigger)
   const out = { head: h, combat: null, min: null, exact: null, firstTime: false, bySource: false, from: null, to: null };
   if (/ for the first time each turn$/.test(h)) { out.firstTime = true; h = h.replace(/ for the first time each turn$/, ''); }
+  // "is dealt excess [noncombat] damage" (120.4a; Game#noteDealt r.excess): the recipient form, on the records with excess
+  if (/\bexcess\b/.test(h)) { const x = h.replace(/\bdealt excess /, 'dealt '); if (x === h) return null; out.excess = true; h = x; }
   if (/\b(excess|lethal|fights?)\b/.test(h)) return null;
   const amt = s => { if (!s) return; const e = /^exactly (\w+) $/.exec(s), m = /^(\w+) or more $/.exec(s); if (e) out.exact = num(e[1]); if (m) out.min = num(m[1]); };
   const cmb = s => { if (s) out.combat = s.trim() === 'combat'; };
