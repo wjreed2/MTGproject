@@ -1184,6 +1184,7 @@ function evalRd(g, rd, ctx, src) {
     // P33h: "that player may pay {4}. If the player does" (effects.js runList asks the paying seat and records ctx.otherPaid);
     // "that player may pay {2}. If the player doesn't" (oppTax decided it before this is asked: reached only when not paid)
     case 'other_pays': return !!(ctx && ctx.otherPaid);
+    case 'opp_tax': return true;   // (paid: effects.js runList passed the effect over before this)
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
