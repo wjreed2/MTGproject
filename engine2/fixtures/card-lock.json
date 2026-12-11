@@ -205,9 +205,6 @@
      "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
     ],
-    "Herald of War": [
-     "the engine can't yet do: Angel spells and Human spells you cast cost {1} less to cast for each +1/+1 counter on this creature."
-    ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
@@ -2028,10 +2025,6 @@
     "Clout of the Dominus": [
      "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste."
     ],
-    "Crackle with Power": [
-     "the deck check never saw this work: Crackle with Power deals five times X damage to each of up to X targets.",
-     "the engine can't yet do: Crackle with Power deals five times X damage to each of up to X targets."
-    ],
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
@@ -3307,9 +3300,6 @@
     ],
     "Solemn Recruit": [
      "the deck check never saw this work: Revolt — At the beginning of your end step, if a permanent left the battlefield under your control this turn, put a +1/+1 counter on this creature."
-    ],
-    "Thwart the Grave": [
-     "the engine can't yet do: This spell costs {1} less to cast for each creature in your party."
     ],
     "Unbreakable Formation": [
      "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
