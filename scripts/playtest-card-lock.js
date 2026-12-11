@@ -142,7 +142,7 @@ function useGaps(def) {
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
   // connive's discard, "if a <kind> card was milled this way") is answered only from that step's result (effects.js ctx.discarded /
   // ctx.milled), never on a probe table; and a leveler's "LEVEL N+" / "LEVEL N-M" band is the level up keyword's (711), not a condition
-  const STEP_KINDS = new Set(['discarded', 'milled']);
+  const STEP_KINDS = new Set(['discarded', 'milled', 'sac_was']);   // (P33h sac_was: the permanent sacrificed to pay the cost)
   // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
   // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
   const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
@@ -227,14 +227,14 @@ function useGaps(def) {
 // reveal: revealed). Asked on the populated table: null with EVERY record given -> no reading answers it; answered only with
 // records the previous step's handler does not write -> it can't be answered in play. Both -> words:condition. Conditions
 // effects.js reads as flow ("if that spell is countered this way": FLOW only) and the ops not in the map are left out.
-const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'] };
+const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'], counter_spell: ['counteredAb'] };   // (P33h: counteredAb, the countered abilities' sources)
 function thisWayGaps(def, F) {
   const out = [];
   let p; try { p = popGame(); } catch (_) { return out; }
   const { tokenDef } = require('../engine2/sim/cards');
   const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
   const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
-  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo'];
+  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo', 'counteredAb'];
   const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
   const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
     const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
