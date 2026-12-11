@@ -52,6 +52,19 @@ console.log('card lock');
   { const sc = t => ({ name: 'Sc', isPermanent: true, types: new Set(['artifact']), keywords: new Map(), abilities: [{ kind: 'mana', cost: { tap: true }, text: '{T}: Add three mana of any one color. ' + t, effects: [{ op: 'add_mana', mana: 'any one color', n: { kind: 'fixed', value: 3 }, condition: { text: t } }] }] });
     check('D1c: a mana condition null on a populated table is words:condition', L.partsOf(sc('Activate only if you control three or more lands with the same name.')).has('words:condition'), L.useGaps(sc('Activate only if you control three or more lands with the same name.')));
     check('D1c: …a read one is not', !L.partsOf(sc('Activate only if you control three or more lands.')).has('words:condition')); }
+  // D10 (DET3): mana abilities Game#sources drops: net zero (Cascading Cataracts) and a no-{T} one beside a {T} one (Skull of Ramos)
+  { const ma = (text, cost, mana, n) => ({ kind: 'mana', text, cost, effects: [{ op: 'add_mana', mana, n: n == null ? undefined : { kind: 'fixed', value: n } }] });
+    const src = abs => ({ name: 'M', isPermanent: true, types: new Set(['artifact']), keywords: new Map(), abilities: abs });
+    const mg = d => L.useGaps(d).filter(u => u.part === 'words:add_mana').length;
+    check('D10: "{5}, {T}: Add five mana in any combination of colors" is words:add_mana', mg(src([ma('{T}: Add {C}.', { tap: true }, 'C'), ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])) === 1 && L.partsOf(src([ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])).has('words:add_mana'));
+    check('D10: a Signet ({1}, {T}: Add {U}{R}) nets one and is not', mg(src([ma('{1}, {T}: Add {U}{R}.', { mana: '{1}', tap: true }, '{U}{R}')])) === 0);
+    check('D10: "Sacrifice this artifact: Add {B}" beside "{T}: Add {B}" is words:add_mana', mg(src([ma('{T}: Add {B}.', { tap: true }, '{B}'), ma('Sacrifice this artifact: Add {B}.', { tap: false, sacrifice: { or_self: true } }, '{B}')])) === 1);
+    check('D10: …a lone sacrifice ability (Lotus Petal) is not', mg(src([ma('{T}, Sacrifice this artifact: Add one mana of any color.', { tap: true, sacrifice: { or_self: true } }, 'any', 1)])) === 0 && mg(src([ma('Sacrifice this artifact: Add {B}.', { sacrifice: { or_self: true } }, '{B}')])) === 0); }
+  // D12 (DET3): an instant's restriction effect read with no form and no unread does nothing in effects.js restriction()
+  { const sp = text => ({ name: 'F', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text, effects: [{ op: 'restriction', restriction_kind: 'other', target: { who: 'each_player' }, duration: 'eot', text }] }] });
+    check('D12: "Damage can\'t be prevented this turn." on an instant is words:restriction (Flaring Pain)', L.partsOf(sp("Damage can't be prevented this turn.")).has('words:restriction'), L.useGaps(sp("Damage can't be prevented this turn.")));
+    const perm = Object.assign(sp("Damage can't be prevented."), { isPermanent: true, types: new Set(['enchantment']) });
+    check('D12: …the same words on a permanent are not asked', !L.useGaps(perm).some(u => /with no form/.test(u.reason))); }
   // D5: a legendary instant / sorcery (205.4e, not checked by Game#castable) is words:rule:legendary_spell
   { const sp = (sup, type) => ({ name: 'L', supertypes: new Set(sup), types: new Set([type]), keywords: new Map(), abilities: [] });
     check('D5: a legendary sorcery is words:rule:legendary_spell', L.partsOf(sp(['legendary'], 'sorcery')).has('words:rule:legendary_spell'));

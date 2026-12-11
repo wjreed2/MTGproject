@@ -171,6 +171,53 @@ function useGaps(def) {
     }
   }
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
+  for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
+  for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
+  return out;
+}
+// D12 (DET3, D4b audit: Flaring Pain): effects.js restriction() plays a spell's restriction by rd.form and records a gap for
+// rd.unread; with neither it returns false and says nothing (a "handled" check that matches a permanent's static of the same
+// words, "Damage can't be prevented this turn", passes the spell too). An instant's or sorcery's restriction effect whose
+// read/restriction.js reading has no form and no unread -> words:restriction.
+function spellRestrictionGaps(def) {
+  const out = [];
+  if (!def || !def.types || !(def.types.has('instant') || def.types.has('sorcery'))) return out;
+  let RS = null; try { RS = require('../engine2/sim/read/restriction'); } catch (_) { return out; }
+  const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue;
+    if (e.op === 'restriction') { let rd = null; try { rd = RS.of(e, a, 'spell'); } catch (_) { rd = null; } if (rd && !rd.form && !rd.unread) out.push({ part: 'words:restriction', reason: 'restriction (' + rd.k + ') with no form: ' + String(e.text || a.text || '').slice(0, 90) }); }
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
+  for (const a of def.abilities || []) if (a && a.kind !== 'mana') walk(a.effects, a);
+  return out;
+}
+// D10 (DET3, D4b audit: Cascading Cataracts, Skull of Ramos): Game#sources leaves out, without a word, (a) a mana ability whose
+// mana is no more than the mana it costs ("units.length <= input + inputPips.length": the net-zero filters, "{5}, {T}: Add five
+// mana in any combination of colors"), and (b) every mana ability of a permanent but one: its options are alternatives for ONE
+// tap (choose), so a no-{T} ability ("Sacrifice this artifact: Add {B}") beside a {T} one is never used once the permanent is
+// tapped (and is merged into the tap when both make one mana). Both -> words:add_mana.
+function sourceGaps(def) {
+  const out = [];
+  const mana = ((def && def.abilities) || []).filter(a => a && a.kind === 'mana' && (a.effects || []).some(e => e && e.op === 'add_mana'));
+  if (!mana.length) return out;
+  const { parseCost } = require('../engine2/sim/mana');
+  for (const a of mana) {
+    const c = a.cost || {}; if (!c.mana) continue;
+    let mc = null; try { mc = parseCost(c.mana); } catch (_) { mc = null; }
+    if (!mc || mc.x) continue;
+    const input = (mc.generic || 0) + (mc.pips || []).length;
+    if (!input) continue;
+    let made = 0, fixed = true;
+    for (const e of a.effects) { if (!e || e.op !== 'add_mana') continue; if (e.condition) { fixed = false; break; }
+      if (e.n && e.n.kind !== 'fixed') { fixed = false; break; }
+      const sy = String(e.mana || '').split(/,| or /)[0].match(/\{[WUBRGCS]\}/g);   // "{U}{B}": two; "{B}{B}, {B}{G}, or {G}{G}": the first choice
+      made += sy && sy.length ? sy.length * (e.n && e.n.kind === 'fixed' && /^\{[WUBRGCS]\}$/.test(String(e.mana).trim()) ? +e.n.value || 1 : 1) : e.n ? +e.n.value || 0 : RMANA.count(e, a.text); }
+    { const W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, wm = /\badd (two|three|four|five|six|seven|eight|nine|ten) mana\b/i.exec(String(a.text || '')); if (wm) made = Math.max(made, W[wm[1].toLowerCase()]); }
+    if (fixed && made > 0 && made <= input) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
+  }
+  // (b): the no-{T} ability with no cost paid on use (Game#manaExtra: other / remove_counter, which keep it usable while tapped)
+  const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';
+  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(noTap))
+    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(noTap).text });
   return out;
 }
 // D1c (DET3, D4b audit: Sceptre of Eternal Glory): the same questions on a table WITH permanents (lands, creatures, an
