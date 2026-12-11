@@ -1873,6 +1873,422 @@
    "v": "deck",
    "card": "Tempest Hawk",
    "how": "deck"
+  },
+  {
+   "v": "no_enter",
+   "card": "Grafdigger's Cage",
+   "how": "enter",
+   "victim": "Llanowar Elves",
+   "words": "Creature cards in graveyards and libraries can't enter the battlefield.",
+   "zones": {
+    "graveyard": true,
+    "library": true,
+    "hand": false
+   },
+   "zombify": "graveyard"
+  },
+  {
+   "v": "no_enter",
+   "card": "Soulless Jailer",
+   "how": "enter",
+   "victim": "Llanowar Elves",
+   "words": "Permanent cards in graveyards can't enter the battlefield.",
+   "zones": {
+    "graveyard": true,
+    "library": false
+   },
+   "zombify": "graveyard"
+  },
+  {
+   "v": "no_enter",
+   "card": "Kunoros, Hound of Athreos",
+   "how": "enter",
+   "victim": "Elvish Mystic",
+   "words": "Creature cards in graveyards can't enter the battlefield.",
+   "zones": {
+    "graveyard": true,
+    "library": false
+   }
+  },
+  {
+   "v": "no_enter",
+   "card": "Weathered Runestone",
+   "how": "enter",
+   "victim": "Grafdigger's Cage",
+   "note": "a nonland permanent: an artifact",
+   "words": "Nonland permanent cards in graveyards and libraries can't enter the battlefield.",
+   "zones": {
+    "graveyard": true,
+    "library": true,
+    "hand": false
+   }
+  },
+  {
+   "v": "no_enter_false",
+   "card": "Weathered Runestone",
+   "how": "enter",
+   "victim": "Forest",
+   "note": "false: a land is not a nonland permanent",
+   "words": "x",
+   "zones": {
+    "graveyard": false,
+    "library": false
+   }
+  },
+  {
+   "v": "no_enter_lands",
+   "card": "Worms of the Earth",
+   "how": "enter",
+   "victim": "Forest",
+   "words": "Lands can't enter the battlefield.",
+   "zones": {
+    "graveyard": true,
+    "library": true,
+    "hand": true
+   }
+  },
+  {
+   "v": "no_enter_false",
+   "card": "Worms of the Earth",
+   "how": "enter",
+   "victim": "Llanowar Elves",
+   "note": "false: a creature is not a land",
+   "words": "x",
+   "zones": {
+    "graveyard": false
+   }
+  },
+  {
+   "v": "legend_rule",
+   "card": "Mirror Box",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": false,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "Mirror Box",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 1,
+   "token": false,
+   "keeps": 1
+  },
+  {
+   "v": "legend_rule",
+   "card": "Mirror Gallery",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": false,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule",
+   "card": "Mirror Gallery",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 2,
+   "token": false,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule",
+   "card": "Cadric, Soul Kindler",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": true,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "Cadric, Soul Kindler",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": false,
+   "keeps": 1
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "Cadric, Soul Kindler",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 3,
+   "token": true,
+   "keeps": 1
+  },
+  {
+   "v": "legend_rule",
+   "card": "The Master, Multiplied",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": true,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "The Master, Multiplied",
+   "how": "legend",
+   "legend": "Karador, Ghost Chieftain",
+   "seat": 0,
+   "token": false,
+   "keeps": 1
+  },
+  {
+   "v": "legend_rule",
+   "card": "Council of Reeds",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": false,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "Council of Reeds",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 1,
+   "token": false,
+   "keeps": 1
+  },
+  {
+   "v": "legend_rule",
+   "card": "Sliver Gravemother",
+   "how": "legend",
+   "legend": "Sliver Legion",
+   "seat": 0,
+   "token": false,
+   "keeps": 2
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "Sliver Gravemother",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": false,
+   "keeps": 1
+  },
+  {
+   "v": "legend_rule_false",
+   "card": "Brothers Yamazaki",
+   "how": "legend",
+   "legend": "Isamaru, Hound of Konda",
+   "seat": 0,
+   "token": false,
+   "keeps": 1
+  },
+  {
+   "v": "no_win",
+   "card": "Platinum Angel",
+   "how": "nowin",
+   "src": "static",
+   "note": "your opponents",
+   "bound": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Abyssal Persecutor",
+   "how": "nowin",
+   "src": "static",
+   "note": "you",
+   "bound": [
+    0
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Angel's Grace",
+   "how": "nowin",
+   "src": "spell",
+   "note": "your opponents, this turn",
+   "bound": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Everybody Lives!",
+   "how": "nowin",
+   "src": "spell",
+   "note": "players, this turn",
+   "bound": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win",
+   "card": "Courageous Resolve",
+   "how": "nowin",
+   "src": "spell",
+   "life": 5,
+   "note": "fateful hour met",
+   "bound": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_win_false",
+   "card": "Courageous Resolve",
+   "how": "nowin",
+   "src": "spell",
+   "life": 20,
+   "note": "false: fateful hour not met",
+   "bound": []
+  },
+  {
+   "v": "no_counters",
+   "card": "Solemnity",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "note": "players: every seat",
+   "barred": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_counters",
+   "card": "Solemnity",
+   "how": "ctr",
+   "victim": "Sol Ring",
+   "ckind": "charge",
+   "note": "an artifact",
+   "barred": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_counters",
+   "card": "Blightbeetle",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "note": "your opponents",
+   "barred": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "no_counters_false",
+   "card": "Blightbeetle",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "-1/-1",
+   "note": "false: another kind",
+   "barred": []
+  },
+  {
+   "v": "no_counters",
+   "card": "Melira, Sylvok Outcast",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "-1/-1",
+   "note": "you",
+   "barred": [
+    0
+   ]
+  },
+  {
+   "v": "no_counters_false",
+   "card": "Melira, Sylvok Outcast",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "note": "false: another kind",
+   "barred": []
+  },
+  {
+   "v": "no_counters",
+   "card": "Blossombind",
+   "how": "ctr",
+   "victim": "Llanowar Elves",
+   "ckind": "+1/+1",
+   "aura": 2,
+   "note": "the enchanted creature only",
+   "barred": [
+    2
+   ]
+  },
+  {
+   "v": "hex_ok",
+   "card": "Nowhere to Run",
+   "how": "hex",
+   "victim": "Slippery Bogle",
+   "note": "anyone's spells",
+   "can": [
+    0,
+    2,
+    3
+   ]
+  },
+  {
+   "v": "hex_ok",
+   "card": "Glaring Spotlight",
+   "how": "hex",
+   "victim": "Slippery Bogle",
+   "note": "spells you control",
+   "can": [
+    0
+   ]
+  },
+  {
+   "v": "hex_ok",
+   "card": "Glaring Spotlight",
+   "how": "hex",
+   "victim": "Gladecover Scout",
+   "note": "spells you control",
+   "can": [
+    0
+   ]
+  },
+  {
+   "v": "hex_ok_false",
+   "card": null,
+   "how": "hex",
+   "victim": "Slippery Bogle",
+   "note": "false: no card",
+   "can": []
+  },
+  {
+   "v": "no_ward",
+   "card": "Nowhere to Run",
+   "how": "hex",
+   "victim": "Kappa Cannoneer",
+   "ward": "off"
+  },
+  {
+   "v": "no_ward_false",
+   "card": "Glaring Spotlight",
+   "how": "hex",
+   "victim": "Kappa Cannoneer",
+   "ward": "on",
+   "note": "false: Spotlight leaves ward"
   }
  ]
 }
