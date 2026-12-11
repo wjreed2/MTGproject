@@ -2065,6 +2065,190 @@
     },
     "skips": 0
    }
+  },
+  {
+   "card": "Arm with Aether",
+   "variation": "granted \"whenever this creature deals damage to an opponent, you may return target creature that player controls\": fires, and only the damaged player's",
+   "decks": {
+    "me": [
+     "Arm with Aether",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "yesno": true
+   },
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Arm with Aether",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op2:Serra Angel": "battlefield"
+    },
+    "log": [
+     "bounce op's Hill Giant"
+    ],
+    "skips": 0,
+    "asked": [
+     "targets: Choose up to 1 target to return to hand [Hill Giant]"
+    ]
+   }
+  },
+  {
+   "card": "Arm with Aether",
+   "variation": "granted \"whenever this creature deals damage to an opponent, you may return target creature that player controls\": fires, and only the damaged player's",
+   "decks": {
+    "me": [
+     "Arm with Aether",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Arm with Aether",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op2:Serra Angel": "battlefield"
+    },
+    "log": [
+     "bounce op's Hill Giant"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Commando Raid",
+   "variation": "granted combat-damage trigger: damage to target creature that player controls (the damaged player's: dealt)",
+   "decks": {
+    "me": [
+     "Commando Raid",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "yesno": true
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Commando Raid",
+     "main1Aim": "me:Raging Goblin",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "1 damage to op's Hill Giant"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Commando Raid",
+   "variation": "granted combat-damage trigger: damage to target creature that player controls (another player's chosen: not legal, nothing)",
+   "decks": {
+    "me": [
+     "Commando Raid",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "yesno": true
+   },
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Commando Raid",
+     "main1Aim": "me:Raging Goblin",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "noLog": [
+     "damage to op2's Serra Angel",
+     "damage to op's Hill Giant"
+    ],
+    "skips": 0
+   }
   }
  ]
 }

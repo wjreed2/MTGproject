@@ -10,7 +10,8 @@
 // Table: scripts/fixtures/parts/reflexive.json (or argv[2]); card rows + IR: scripts/fixtures/parts/reflexive-cards.json.
 // A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
 //   aim: "seat:Card" | "player:seat", do: [step], expect }
-//   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
+//   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
+//          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
 //   expect: zone { "seat:Card": zone }, life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
 //   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
@@ -47,7 +48,7 @@ for (const r of table.rows) {
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
-        H.turn(st.turn, { attack: st.attack, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
+        H.turn(st.turn, { attack: st.attack, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
       }
     }
     const x = r.expect || {};

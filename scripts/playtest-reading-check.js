@@ -205,6 +205,9 @@ function whoChooses(e, a, leaves) {
     // RF3: "target player … target X that player controls" (Yosei): an earlier effect of the ability targets the player;
     // effects.js chosenPlayer binds g.thatBound to that pick as the ability is announced, and thatOppOf to ctx.tpLast after
     if (m && (require('../engine2/sim/read/filter').thatHits(a.effects, a).includes(e) || /\b(?:that player|they) controls?\b/i.test(String((e.target.object && e.target.object.text) || ''))) && (a.effects || []).slice(0, (a.effects || []).indexOf(e)).some(x => x && x.target && /^target_(?:player|opponent)$/.test(x.target.who || ''))) return null;
+    // RF3: the same inside a granted trigger ('gains "Whenever this creature deals damage to an opponent, … that player
+    // controls"': Arm with Aether, Commando Raid): Game#_damageTriggers / _emit run it with the damaged player bound
+    if (m && (a.effects || []).some(g => g && g.op === 'grant_ability' && g.granted && g.granted.kind === 'triggered' && /^(deal_combat_damage|deals_damage)$/.test(g.granted.event || '') && (g === e || (g.sub || []).includes(e)) && /\bdeals? (?:combat )?damage to (?:a player|an opponent)\b/i.test(g.text || '') && (g.sub || []).some(x => x && x.target && x.target.object && /\b(?:that player|they) controls?\b/i.test(String(x.target.object.text || '') + ' ' + (g.text || ''))))) return null;
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
