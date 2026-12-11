@@ -1297,6 +1297,13 @@ const CARD_READ = {
 };
 /** The least X a spell's caster may choose (0 unless the card says "X can't be 0": read as form 'x_min'). */
 function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
+/** A static ability that is only a printed self-lure, "All creatures able to block this creature do so." (Nath's Elite): the data
+ *  files it as a must_block restriction effect; cards.js moves it to the card's restrictions (mblkCard reads it). */
+function selfLureStatic(a) {
+  if (!a || a.kind !== 'static' || (a.effects || []).length !== 1) return false;
+  const e = a.effects[0];
+  return e.op === 'restriction' && e.restriction_kind === 'must_block' && /^all creatures able to block (?:this creature|~) do so\.?$/i.test(String(a.text || '').trim());
+}
 /** Read one card-level restriction entry: r.rd. */
 function cardRead(r, def) {
   if (!r) return null;
@@ -1344,4 +1351,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

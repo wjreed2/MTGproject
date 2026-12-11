@@ -2881,6 +2881,7 @@
    "k": "cant_be_targeted",
    "form": "by:keyword",
    "how": "read"
-  }
+  },
+  {"v": "all creatures able to block it do so, filed by the data as a static of its own (moved to the card's restrictions)", "card": "Nath's Elite", "k": "must_block", "form": "lure", "how": "block", "me": ["Savannah Lions", "Gray Ogre"], "op": ["Nath's Elite"], "att": "Nath's Elite", "blocks": ["Savannah Lions", "Gray Ogre"]}
  ]
 }
