@@ -350,6 +350,7 @@ function readWith(a, line, selfName) {
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null }); }
   const text = String(a.text || '');
   rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
+  rd.powerup = /^power-up\s*[\u2014-]/i.test(text);   // K4: "Power-up — [cost]: [effect]" (Game#activatable: once per object; its mana cost off if it entered this turn)
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
   rd.boast = /^boast\b|\(activate only if this creature attacked this turn/i.test(text) || rd.parts.some(p => p.k === 'boast');
 

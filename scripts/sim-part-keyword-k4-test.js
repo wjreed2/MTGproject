@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // K4: keyword:heal (701.19a, regeneration's reminder), firebending (702.189), saddle (702.171), discover (701.57), exhaust
-// (702.177), gift (702.174). Each keyword's wording is read once by engine2/sim/read/keyword.js into def.rdKw; game.js,
+// (702.177), gift (702.174), power-up (its reminder text: not yet in the CR of 2026-04-17). Each keyword's wording is read once by engine2/sim/read/keyword.js into def.rdKw; game.js,
 // effects.js, pilot.js, live/legal.js and live/driver.js read the fields only. Real cards at a three-seat table, rows on the
 // AI seat and on the person's seat (makeHumanPilot with scripted answers) where the rules give a choice. No DB.
 // CardIRs: scripts/fixtures/parts/keyword-k4-cards.json.
@@ -92,7 +92,7 @@ const READER = [
   ['District Mascot', 'saddle', { param: 1, wants: true }], ['Bulwark Ox', 'saddle', { param: 1, wants: true }], ['Seraphic Steed', 'saddle', { param: 4, wants: true }], ['Alacrian Jaguar', 'saddle', { param: 1, wants: true }],
   ['Giant Beaver', 'saddle', null],
   ['Trumpeting Carnosaur', 'discover', { n: 1 }], ['Hidden Nursery', 'discover', { n: 1 }], ["Etali's Favor", 'discover', { n: 1 }], ['Monstrous Vortex', 'discover', { n: 1 }], ['Chimil, the Inner Sun', 'discover', { n: 1 }], ['Daring Discovery', 'discover', { n: 1 }],
-  ['Pantlaza, Sun-Favored', 'discover', null],
+  ['Pantlaza, Sun-Favored', 'discover', { n: 1 }], ["Zoyowa's Justice", 'discover', null],
   ['Mai, Jaded Edge', 'exhaust', { n: 1 }], ['Draconautics Engineer', 'exhaust', { n: 2 }], ['Jeong Jeong, the Deserter', 'exhaust', { n: 1 }], ['Loot, the Pathfinder', 'exhaust', { n: 3 }], ['Rocketeer Boostbuggy', 'exhaust', { n: 1 }],
   ['Wear Down', 'gift', { kind: 'card' }], ['Into the Flood Maw', 'gift', { kind: 'fish' }], ['Parting Gust', 'gift', { kind: 'fish' }], ['Octomancer', 'gift', { kind: 'octopus' }], ['Scrapshooter', 'gift', { kind: 'card' }], ['Perch Protection', 'gift', { kind: 'turn' }],
 ];
@@ -249,6 +249,13 @@ for (const [name, how, n] of [
   check('person\'s seat: discover 5, declines to cast Hill Giant → it goes to the hand', g.you.hand.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => o.def.name === 'Hill Giant'), { hand: g.you.hand.map(o => o.def.name) });
   void h;
 }
+{ // "you may discover X, where X is that creature's toughness" (Pantlaza): the person is asked first (runList, read/optional.js)
+  for (const yes of [true, false]) {
+    const { g } = discoverRow('Pantlaza, Sun-Favored', (g, put) => { put(g, 'Pantlaza, Sun-Favored'); }, ['Craw Wurm', 'Hill Giant'], null, true, { may: yes, may_cast: true });
+    const giant = g.bf.some(o => o.def.name === 'Hill Giant');
+    check(`person's seat: Pantlaza enters (toughness 4); ${yes ? 'discovers 4: Hill Giant cast free' : 'declines: nothing exiled'}`, yes ? giant : (!giant && !g.you.exile.length), { giant, exile: g.you.exile.map(o => o.def.name) });
+  }
+}
 { // the person's seat: says yes → cast free
   const { g } = discoverRow('Trumpeting Carnosaur', (g, put) => { put(g, 'Trumpeting Carnosaur'); }, ['Hill Giant'], null, true, { may_cast: true });
   check('person\'s seat: discover 5, casts Hill Giant without paying', g.bf.some(o => o.def.name === 'Hill Giant'));
@@ -323,6 +330,41 @@ for (const [spell, kind, key, setup] of [
   const x = giftRow('Wear Down', { human: true, ans: { gift: true, 'targets:player': q => ({ choose: [q.options[q.options.length - 1].key] }) } });
   const asked = x.H.asked.map(q => q.what + (q.purpose ? ':' + q.purpose : ''));
   check('person\'s seat: Wear Down: asked to promise and to whom; the chosen (last) opponent draws, the other does not', asked.includes('gift') && x.a[1].hand - x.b[1].hand === 1 && x.a[0].hand === x.b[0].hand, { asked, b: x.b, a: x.a });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+console.log('power-up ("Power-up — cost: effect": activate each power-up ability only once; reduce the cost by its mana cost if it entered this turn)');
+for (const [name, cost, mc, n] of [['Serpent Specialist', 4, 1, 2], ['Loki Laufeyson', 5, 2, 2], ['Volcanic Villain', 6, 3, 2]]) {
+  const v = defOf(name).rdKw['power-up'];
+  check(`${name}: power-up read (${JSON.stringify(v)})`, v && !v.unread && v.n === 1, v);
+  { // entered this turn: costs its printed cost less its mana cost
+    const { t, g, put } = pod([name], [], []);
+    lands(g, put, name === 'Serpent Specialist' ? 'Forest' : 'Mountain', cost - mc);
+    const o = put(g, name); o.enteredTid = t.turnId();
+    const rec = o.def.activated.find(r => /^power-up/i.test(String(r.a.text || '')));
+    const info = g.activatable(o, rec);
+    const total = info ? info.cost.generic + info.cost.pips.length : null;
+    check(`${name}: entered this turn: the power-up costs ${cost - mc} (${cost} less its mana value ${mc}) and is paid with ${cost - mc} lands`, total === cost - mc, { total });
+    if (info) { g.activate(o, rec, info); resolveAll(t); }
+    check(`${name}: ${n} +1/+1 counters; a second activation is refused`, ((o.counters || {})['+1/+1'] || 0) === n && !g.activatable(o, rec), o.counters);
+    g.move(o, 'hand'); g.move(o, 'battlefield'); o.sick = false; g.flush(); o.enteredTid = 'earlier';
+    lands(g, put, name === 'Serpent Specialist' ? 'Forest' : 'Mountain', mc); for (const l of g.bf.filter(x => x.def.isLand)) l.tapped = false;
+    const i2 = g.activatable(o, rec);
+    check(`${name}: a new object (left and came back, 400.7) may power up again; not entered this turn: the full ${cost}`, !!i2 && i2.cost.generic + i2.cost.pips.length === cost, i2 && i2.cost);
+  }
+}
+{ // the person's seat: offered once
+  const { t, g, put } = pod(['Serpent Specialist'], [], [], { human: true });
+  lands(g, put, 'Forest', 4); const o = put(g, 'Serpent Specialist');
+  const list = () => (LEGAL.legalActions ? LEGAL.legalActions(g) : LEGAL.actions(g)).filter(a => a.card && a.card.name === 'Serpent Specialist' && a.type === 'activate');
+  const before = list().length;
+  activate(g, o, /^power-up/i);
+  check('person\'s seat: Serpent Specialist\'s power-up offered before, not after it was activated', before >= 1 && list().length === 0, { before, after: list().length });
+  void t;
+}
+for (const name of ['Hulk, Gamma Goliath', 'Wonder Man, Hollywood Hero', 'Kang the Conqueror']) {
+  const v = defOf(name).rdKw['power-up'];
+  check(`${name}: a line about power-up abilities the engine does not play is unread (parked)`, !!(v && v.unread), v);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

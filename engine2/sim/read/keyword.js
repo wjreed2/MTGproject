@@ -1261,12 +1261,12 @@ DONE.push('saddle');
 // K4: discover N (701.57): the data's keyword on every card whose text discovers. The discovering itself is played by the
 // effect that holds it (effects.js run: play_from_zone rd.by 'discover' / search_library rd.form 'discover', rd.n N or 'x'
 // with the amount's words in e.n, rd.nOf 'evt_toughness'; or the three steps spelled out, read/exile.js rd.runs). An ability naming discover is read when it holds such an effect, read, with an amount the engine counts; any
-// other ("you may discover" / "that player discovers": a choice or a player the handler does not take, an X no reader
+// other ("that player discovers": a player the handler does not take, an X no reader
 // counts, a discover filed as a reveal or an exile) is unread: the lock gives the card words:keyword:discover.
 const DISC_WORD = /\bdiscover(?:s|ed)?\b/i;
 function discRead(a, def) {
   const es = regenEffects(a.effects, []), t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
-  if (/\b(?:you may|that player|each player|target player|they) discovers?\b/i.test(t)) return false;
+  if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t)) return false;   // ("you may discover" is asked by runList: read/optional.js)
   const RPZ = require('./play_from_zone');
   const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs));
   if (disc.length) return disc.every(e => { const rd = e.rd || {}; if (rd.unread) return false; if (rd.n !== 'x') return Number.isFinite(rd.n); if (rd.nOf) return true; const x = require('./amount').read(e.n || {}); return !!(x && !x.unread && x.what !== 'probe'); });
@@ -1312,6 +1312,22 @@ SPECIAL.gift = (def, lines) => {
   return { unread: lines.find(l => /\bgift\b/i.test(l)) || '(no printed line)' };
 };
 DONE.push('gift');
+// K4: power-up ("Power-up — [cost]: [effect]": activate each power-up ability only once; reduce the cost by its mana cost if it
+// entered this turn): every printed "Power-up — " line is an activated ability read/activated.js reads with rd.powerup
+// (Game#activatable / #activate read it). Any other line naming power-up abilities (Wonder Man's 'an additional time', Hulk's
+// 'cost {3} less', Kang's 'can't be activated') is not played: unread.
+SPECIAL['power-up'] = (def) => {
+  const ls = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.trim()).filter(l => /\bpower-up\b/i.test(l.replace(/\([^)]*\)/g, ' ')));
+  const RA = require('./activated');
+  const printed = ls.filter(l => /^power-up\s*[\u2014-]/i.test(l));
+  const other = ls.find(l => !/^power-up\s*[\u2014-]/i.test(l) || /power-up abilit/i.test(l.replace(/\([^)]*\)/g, ' ')));
+  if (other) return { unread: other.replace(/\s*\([^)]*\)/g, '').slice(0, 160) };
+  const recs = (def.abilities || []).filter(a => a && a.kind === 'activated' && RA.read(a, def).powerup);
+  if (printed.length && recs.length >= printed.length) return { param: null, restriction: null, cost: null, n: printed.length };
+  if (!printed.length && (def.kwStub || !String(def.text || '').trim())) return { param: null, restriction: null, cost: null, n: 0 };
+  return { unread: printed[0] || '(no printed line)' };
+};
+DONE.push('power-up');
 SPECIAL.partner = (def, lines) => {
   for (const l of lines) for (const it of keywordItems(l) || []) {
     if (it === 'partner') return { param: null, restriction: null, cost: null, variant: null, n: 1 };

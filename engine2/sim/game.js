@@ -5853,6 +5853,7 @@ class Game {
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
     if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
+    if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0)) return `${name}'s power-up ability has been activated already`;   // K4: once per object (400.7)
     return null;
   }
   /** A remove-counter cost (rd.counter) against this permanent: { kind, n } to remove, { energy } , or null when it can't be paid. */
@@ -6135,6 +6136,13 @@ class Game {
       if (this.phase !== 'opp' && this.forgeKey !== this.turnKey && this.bf.some(o => RA.equipFree(o.def))) { cost.generic = 0; cost.pips = []; X({ forge: true }); }
       else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip'));
     }
+    // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
+    // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
+    if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
+      const mc = obj.def.cost || { generic: 0, pips: [] };
+      cost.generic = Math.max(0, cost.generic - (mc.generic || 0));
+      for (const p of mc.pips || []) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); }
+    }
     // "This ability costs {1} less to activate …" (rd.cut): for each …, if …, during your turn, for each colour of its target.
     if (rd.cut) {
       if (rd.cut.colours) {
@@ -6289,6 +6297,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
+    if (rd.powerup) (obj.poweredUp = obj.poweredUp || {})[rec.idx] = obj.moves || 0;   // K4
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }

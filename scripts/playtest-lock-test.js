@@ -322,6 +322,8 @@ console.log('reading check');
   check('heal only in a regeneration line with no regeneration read is words:keyword:heal', ps('heal', 'If damage would be dealt to this creature, all other damage already dealt to it is healed.').has('words:keyword:heal'));
   check('"you may discover X" (a choice the discover code does not ask) is words:keyword:discover', ps('discover', 'When this creature dies, you may discover X, where X is its toughness.', [{ kind: 'triggered', trigger: { event: 'dies' }, text: 'When this creature dies, you may discover X, where X is its toughness.', effects: [{ op: 'play_from_zone', text: 'you may discover X, where X is its toughness', n: { kind: 'variable', formula: 'its toughness' } }] }]).has('words:keyword:discover'));
   check('an "Exhaust — " line with no exhaust ability in the data is words:keyword:exhaust', ps('exhaust', 'Exhaust \u2014 {3}: Draw a card.').has('words:keyword:exhaust'));
+  check('"Each power-up ability ... an additional time" is words:keyword:power-up', ps('power-up', 'Each power-up ability of permanents you control can be activated an additional time.').has('words:keyword:power-up'));
+  check('a "Power-up — " line read by read/activated.js is keyword:power-up only', !ps('power-up', 'Power-up \u2014 {3}{G}: Put two +1/+1 counters on this creature.', [{ kind: 'activated', cost: { mana: '{3}{G}' }, text: 'Power-up \u2014 {3}{G}: Put two +1/+1 counters on this creature.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 2 } }] }]).has('words:keyword:power-up'));
 }
 {
   console.log('P39: a numbered keyword (soulshift N) with a wording read/keyword.js leaves unread gives words:keyword:soulshift');
