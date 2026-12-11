@@ -60,6 +60,7 @@ function unwrap(s) {
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
+    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
     if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(\d+|one|two|three|four|five) plus (the (?:sacrificed|discarded) [a-z]+'?s? (?:power|toughness|mana value))$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
@@ -127,7 +128,7 @@ function family(s) {
   { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
   // P35e: what the step before it did, by its own record: discarded (ctx.discarded), tapped (ctx.tappedWay) (revealed / exiled /
   // milled this way stay unread: a reveal from the hand records nothing yet); noun: the cards / creatures of that kind (read/discard.js cardKind)
-  { const sw = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of) ([a-z -]+?) (discarded|tapped) this way$/.exec(s);
+  { const sw = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of) ([a-z -]+?) (discarded|tapped|revealed|exiled) this way$/.exec(s);   // P35f: revealed (ctx.revealedWay), exiled (ctx.exiled)
     if (sw && STEP_NOUN(sw[1], sw[2]) !== null) return { what: 'count', count: 'step', step: sw[2], noun: sw[1], kindF: STEP_NOUN(sw[1], sw[2]) }; }
   if (/^(?:for each|the number of) spells? you'?ve cast this turn$/.test(s)) return { what: 'count', count: 'spells', whose: 'you', when: 'this turn' };
   { const t = turnTally(s); if (t) return t; }   // P35d: '<x> this turn' (the turn's own record, Game#lostThisTurn / drawnThisTurn / turnLog)
@@ -246,6 +247,13 @@ function each(def, fn) {
 function parse(def) {
   const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
   try { each(def, null); } finally { ROUND_TEXT = null; }
+  // P35f: a replacement's "for each card revealed / exiled this way" ("As this creature enters, you may reveal …. It enters with
+  // a counter for each card revealed this way", Arsenal Thresher): the reveal is another replacement with no shared record: unread
+  // and so is a cost reduction's (the exile is a cost paid before any record: March of Otherworldly Light) and a mana
+  // ability's (Metalworker: no resolution record)
+  const stepUnread = (e, r) => { if (r && r.what === 'count' && r.count === 'step' && (r.step === 'revealed' || r.step === 'exiled') && !r.unread) r.unread = r.words || 'cards revealed / exiled this way'; };
+  for (const rr of def.replacements || []) { const a = rr && (rr.a || rr); if (a && a.effects) walk(a.effects, 'resolve', stepUnread); }
+  each(def, (e, r) => { if (e.op === 'cost_reduction' || e.op === 'add_mana') stepUnread(e, r); });
 }
 
 // Parts whose handler takes its number from filter.js quantity and whose reader leaves the amount's words to this one: an

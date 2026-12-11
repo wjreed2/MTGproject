@@ -90,6 +90,26 @@ const LOCKS = [
   // walkBlocked). One lock per sentence (Lord Magnus has two).
   [/(?:^|\n|\. )creatures with ((?:plains|island|swamp|mountain|forest|desert)walk) can be blocked as though they didn'?t have \1(?:\.|$)/i, (m, t) => ({ kind: 'walk_ok', walks: [...String(t).matchAll(/creatures with ((?:plains|island|swamp|mountain|forest|desert)walk) can be blocked as though they didn'?t have \1(?:\.|$)/gim)].map(x => x[1].toLowerCase()), all: true })],
   [/(?:^|\n|\. )creatures with landwalk abilities can be blocked as though they didn'?t have those abilities/i, () => ({ kind: 'walk_ok', walks: ['*'], all: true })],
+  // P54k (CR 614.17 style ban): "Creature cards in graveyards [and libraries] can't enter the battlefield" (Grafdigger's Cage,
+  // Kunoros), "Permanent cards in graveyards ..." (Soulless Jailer), "Nonland permanent cards in graveyards and libraries ..."
+  // (Weathered Runestone): from those zones, cards only. "Lands can't enter the battlefield." (Worms of the Earth): from anywhere,
+  // tokens too. Every player's (all). Game#move asks Table#enterBanWhy; the card stays where it was.
+  [/(?:^|\n|\. )(creature|permanent|nonland permanent) cards in (graveyards|libraries|graveyards and libraries) can'?t enter the battlefield\./i, m => ({ kind: 'no_enter', all: true, types: [lc(m[1]).replace(/ permanent$/, '')], from: lc(m[2]).match(/graveyard|librar/g).map(z => z === 'librar' ? 'library' : z), words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  [/(?:^|\n|\. )(lands) can'?t enter the battlefield\./i, m => ({ kind: 'no_enter', all: true, types: [lc(m[1]).replace(/s$/, '')], from: null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // P54k (702.11b): "Creatures your opponents control [with hexproof] can be the targets of spells and abilities [you control] as
+  // though they didn't have hexproof." (Nowhere to Run: anyone's spells; Glaring Spotlight: yours only, mine). Binds the
+  // opponents' creatures; effects.js legalTarget asks Table#hexOk. "Your opponents and ..." (Kaya, Detection Tower: players too)
+  // is not this (player hexproof has no caster): unread.
+  [/(?:^|\n|\. )creatures your opponents control (?:with hexproof )?can be the targets of spells and abilities( you control)? as though they didn'?t have hexproof\./i, m => ({ kind: 'hex_ok', mine: !!m[1], words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // P54k: "Ward abilities of those creatures don't trigger." after Nowhere to Run's sentence (those = creatures your opponents
+  // control): ward.js trigger asks Table#locked(no_ward).
+  // (the printed rules are read sentence by sentence: "those creatures" is the sentence before's; only Nowhere to Run has it)
+  [/(?:^|\n|\. )ward abilities of those creatures don'?t trigger\./i, () => ({ kind: 'no_ward' })],
+  // P54k (122): "Counters can't be put on artifacts, creatures, enchantments, or lands." (Solemnity: every player's),
+  // "Creatures your opponents control can't have +1/+1 counters put on them." (Blightbeetle: the opponents'), "Creatures you
+  // control can't have -1/-1 counters put on them." (Melira: its controller's). Game#putCounters asks Table#counterBanWhy.
+  [/(?:^|\n|\. )counters can'?t be put on ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:(?:,|,? or) (?:artifacts|creatures|enchantments|lands|planeswalkers))*)\./i, m => ({ kind: 'no_counters', all: true, types: permTypes(m[1]), ckind: null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  [/(?:^|\n|\. )creatures (your opponents control|you control) can'?t have (?:([+-]1\/[+-]1) )?counters put on them\./i, m => ({ kind: 'no_counters', you: /^you control/i.test(m[1]) || undefined, types: ['creature'], ckind: m[2] || null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -145,6 +165,18 @@ function attackerSpec(w) {
   if (/^[a-z-]+$/.test(w) && w !== 'it' && w !== 'they' && subOf(w) && !/^creatures?$/.test(w)) return { any: [{ sub: subOf(w) }] };
   if (!/^creatures\b|^(white|blue|black|red|green|legendary|artifact|enchantment|non-[a-z]+) creatures\b/.test(w)) return null;
   return specOf(w);
+}
+// P54k (704.5j): 'The "legend rule" doesn't apply [to <permanents> you control].' Mirror Gallery (no "to": every player's),
+// Mirror Box / Sakashima (permanents), Cadric (tokens), The Master, Multiplied (creature tokens), Council of Reeds (creatures),
+// Sliver Gravemother / Spider-Verse (a subtype). Game#sba exempts what fits. A condition before it (Brothers Yamazaki's "If there
+// are exactly two ... to them") does not match: unread.
+const LEGEND_RULE = /(?:^|\n|\. )the ["\u201c]legend rule["\u201d] doesn'?t apply(?: to ([a-z ]+?) you control)?\.?(?:\n|$)/i;
+function legendRuleOf(text) {
+  const m = LEGEND_RULE.exec(String(text || '')); if (!m) return null;
+  if (!m[1]) return { all: true, scope: 'permanents' };
+  const w = lc(m[1]).trim(), S = { permanents: 'permanents', tokens: 'tokens', creatures: 'creatures', 'creature tokens': 'creature_tokens' };
+  if (S[w]) return { all: false, scope: S[w] };
+  const sub = subOf(w); return sub ? { all: false, scope: 'sub', sub } : null;
 }
 function permTypes(w) { return (lc(w).match(/artifact|creature|enchantment|planeswalker|land/g) || []); }
 function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t.replace(/-/g, '')]; }   // 'noncreature', 'nonphyrexian', 'creature'
@@ -479,6 +511,7 @@ function onceOf(e, a, at, t, def) {
   }
 }
 
+const NO_WIN = /^(you|your opponents|players) can'?t win the game(?: this turn)?\.?$/, NO_WHO = { you: 'you', 'your opponents': 'opps', players: 'all' };
 function bindsOf(e, a) {
   const who = e.target && e.target.who, f = e.target && e.target.object, t = lc(e.text || (a && a.text));
   if (/^enchanted player\b/.test(lc(a && a.text).trim())) return 'enchanted_player';
@@ -539,6 +572,10 @@ function read(e, a, def, where) {
   // cards named Tempest Hawk", partner variants, "Choose a Background"): no part in a game (CR 903.3 / 702.124; the deck is taken
   // as built), as the card-level 'other' entries (DECK_RULE).
   if (!rd.form && rd.k === 'other' && DECK_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'deck'; }
+  // P54k: "<you / your opponents / players> can't win the game [this turn]" filed beside the ability's cant_lose effect (Platinum
+  // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
+  // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
+  if (!rd.form && NO_WIN.test(lc(e.text).trim()) && a && sibOf(a, x => x.op === 'cant_lose' && !/"[^"]*can'?t win the game[^"]*"/i.test(String(def && def.text || '')) && (() => { const c = require('./cant_lose').read(Object.assign({}, x), a, def); return c && !c.unread && c.noWin === NO_WHO[NO_WIN.exec(lc(e.text).trim())[1]]; })())) { rd.form = 'by'; rd.by = 'cant_lose'; }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
@@ -582,7 +619,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
-    if (r.noCountersSelf && /can'?t have counters put on/.test(t)) return true;
+    if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
     if (r.noTransform && /can'?t transform/.test(t)) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
@@ -726,8 +763,8 @@ function printed(def) {
     defAttack: /creatures you control can attack as though they didn'?t have defender/i.test(text),
     extraLand: /play (?:an?|one|two|three|four) additional lands? on each of your turns/i.test(text),
     anyEntersTapped: /enters tapped/i.test(text),
-    // Mirror Box, Sakashima: Game#sba's legend rule (704.5j) skips this player's permanents.
-    noLegendRule: /the "legend rule" doesn'?t apply to permanents you control/i.test(text),
+    // Mirror Box, Sakashima: Game#sba's legend rule (704.5j) skips this player's permanents. P54k: { all, scope, sub } (legendRuleOf).
+    noLegendRule: legendRuleOf(text),
     // Necrodominance: "Your maximum hand size is five" (Game#maxHandSize).
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
     maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
@@ -738,6 +775,8 @@ function printed(def) {
     landsUntapped: /(?:^|\n|\. )lands you control enter untapped/i.test(text),
     // Questing Beast: "Combat damage that would be dealt by creatures you control can't be prevented." (table.js preventsCombat)
     // Tatterkite: "This creature can't have counters put on it." (Game#putCounters)
+    // P54k: Blossombind, "Enchanted creature [can't become untapped and] can't have counters put on it." (Table#counterBanWhy)
+    noCountersEnchanted: /(?:^|\n|\. )enchanted creature (?:[a-z' ]+ and )?can'?t have counters put on it\./i.test(text),
     noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
     // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
     crewByToughness: /crews vehicles using its toughness rather than its power/i.test(text),

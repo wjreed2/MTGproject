@@ -88,7 +88,7 @@ function targetable(g, o) {
   if (!o || o.zone !== 'battlefield') return false;
   const h = o.home || g;
   if (h.hasKw(o, 'shroud')) return false;
-  return h === g || !(h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection'));
+  return h === g || !((h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) || h.hasKw(o, 'protection'));   // P54k: Table#hexOk (Nowhere to Run)
 }
 /** The reason `def` can't be cast now for want of a legal target, or null. */
 /** The lands of yours a land Aura may enchant ("Enchant Forest" needs a Forest). */

@@ -1798,34 +1798,16 @@
   },
   {
    "card": "Liquimetal Coating",
-   "variation": "tail: a type change filed as a transform",
+   "variation": "a type change filed as a transform (read since P23c: read/transform_flip.js form 'ct')",
    "text": "Target permanent becomes an artifact in addition to its other types until end of turn.",
    "steps": [
-    {
-     "put": "me:Liquimetal Coating"
-    },
-    {
-     "put": "op:Grizzly Bears"
-    },
-    {
-     "activate": "me:Liquimetal Coating",
-     "k": 0,
-     "aim": "op:Grizzly Bears"
-    },
-    {
-     "is": {
-      "op:Grizzly Bears": {
-       "notTypes": [
-        "artifact"
-       ]
-      }
-     }
-    },
-    {
-     "skipped": true
-    }
-   ],
-   "tail": true
+    {"put": "me:Liquimetal Coating"},
+    {"put": "op:Grizzly Bears"},
+    {"activate": "me:Liquimetal Coating", "k": 0, "aim": "op:Grizzly Bears"},
+    {"is": {"op:Grizzly Bears": {"types": ["artifact", "creature"], "subs": ["bear"], "pt": "2/2"}}},
+    {"cleanup": true},
+    {"is": {"op:Grizzly Bears": {"notTypes": ["artifact"]}}}
+   ]
   }
  ]
 }
