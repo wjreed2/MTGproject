@@ -5303,9 +5303,13 @@
      }
     },
     {
-     "isTapped": {
-      "me:Command Tower": true,
-      "me:Evolving Wilds": true
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": true
+      },
+      "me:Evolving Wilds": {
+       "tapped": true
+      }
      }
     },
     {
@@ -5372,8 +5376,10 @@
      }
     },
     {
-     "isTapped": {
-      "me:Evolving Wilds": true
+     "permIs": {
+      "me:Evolving Wilds": {
+       "tapped": true
+      }
      }
     }
    ]
@@ -5403,8 +5409,10 @@
      }
     },
     {
-     "isTapped": {
-      "me:Command Tower": false
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": false
+      }
      }
     }
    ]
