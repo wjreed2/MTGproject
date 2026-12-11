@@ -421,11 +421,17 @@ function altKeywordOptions(def) {
 function castOptions(def, entry) {
   def.opt = {};
   altKeywordOptions(def);
+  // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
+  // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the
+  // card's ordinary cast
+  for (const k of ['escape', 'blitz']) { const kc = def.keywords.has(k) ? require('./read/keyword').k2Cost(def, k) : null; if (!kc) continue;
+    const parts = String(kc.words || '').split(/,\s*/).slice(1).map(x => x.trim().toLowerCase().replace(/\.$/, ''));
+    def.additional = (def.additional || []).filter(ac => !parts.includes(String(ac.text || '').trim().toLowerCase().replace(/\.$/, ''))); }
   for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     // offspring / squad (P40): the cost words are read/keyword.js's
-    const rk = (kw === 'offspring' || kw === 'squad' || kw === 'buyback') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;   // P50: buyback's too
-    const t = rk !== undefined ? (rk && rk.cost) : kwCostText(def, kw);
+    const rk = (kw === 'offspring' || kw === 'squad' || kw === 'buyback' || kw === 'entwine') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;   // P50: buyback's too; K2: entwine's
+    const t = kw === 'entwine' && rk !== undefined ? (rk ? rk.words : kwCostText(def, kw)) : rk !== undefined ? (rk && rk.cost) : kwCostText(def, kw);   // (K2: an unread entwine keeps its old reading; the lock keeps the card out)
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
     const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
@@ -590,7 +596,9 @@ function spliceCipherCasualty(def, entry) {
   };
   if (def.keywords.has('splice') || /(?:^|\n)splice onto\b/i.test(own)) {
     strip('splice');
-    const m = /(?:^|\n)splice onto (arcane|instant or sorcery)\s*(?:[—–-]\s*)?([^\n(]+)/i.exec(own);
+    // K2: the splice line is read/keyword.js's (rdKw.splice: onto, words); an unread one keeps its old reading (the lock keeps the card out)
+    const rk = def.keywords.has('splice') ? require('./read/keyword').kw(def, 'splice') : null;
+    const m = rk && rk.onto ? [null, rk.onto === 'arcane' ? 'Arcane' : rk.onto, rk.words] : /(?:^|\n)splice onto (arcane|instant or sorcery)\s*(?:[—–-]\s*)?([^\n(]+)/i.exec(own);
     const cost = m && parseOptCost(m[2].trim());
     if (m && cost) def.splice = { onto: lc(m[1]), cost, text: 'Splice onto ' + m[1] + (/^\{/.test(cost.text) ? ' ' : '—') + cost.text };
     else unread('splice not read: ' + ((/(?:^|\n)(splice onto[^\n(]*)/i.exec(own) || [])[1] || '(none)').trim());

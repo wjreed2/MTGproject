@@ -1,0 +1,1886 @@
+{
+ "part": "keyword:escape",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Uro, Titan of Nature's Wrath",
+   "text": "Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard",
+   "variation": "escape {G}{G}{U}{U} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Uro, Titan of Nature's Wrath:escape:{G}{G}{U}{U}",
+      "read": "kw:Uro, Titan of Nature's Wrath:escape:read",
+      "not words:keyword": "part:Uro, Titan of Nature's Wrath:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Uro, Titan of Nature's Wrath"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Uro, Titan of Nature's Wrath:escape",
+     "pool": [
+      "G",
+      "G",
+      "U",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Uro, Titan of Nature's Wrath"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Woe Strider",
+   "text": "Escape—{3}{B}{B}, Exile four other cards from your graveyard",
+   "variation": "escape {3}{B}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Woe Strider:escape:{3}{B}{B}",
+      "read": "kw:Woe Strider:escape:read",
+      "not words:keyword": "part:Woe Strider:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Woe Strider"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Woe Strider:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Woe Strider"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kroxa, Titan of Death's Hunger",
+   "text": "Escape—{B}{B}{R}{R}, Exile five other cards from your graveyard",
+   "variation": "escape {B}{B}{R}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Kroxa, Titan of Death's Hunger:escape:{B}{B}{R}{R}",
+      "read": "kw:Kroxa, Titan of Death's Hunger:escape:read",
+      "not words:keyword": "part:Kroxa, Titan of Death's Hunger:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Kroxa, Titan of Death's Hunger"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Kroxa, Titan of Death's Hunger:escape",
+     "pool": [
+      "B",
+      "B",
+      "R",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Kroxa, Titan of Death's Hunger"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sentinel's Eyes",
+   "text": "Escape—{W}, Exile two other cards from your graveyard",
+   "variation": "escape {W} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 2 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Sentinel's Eyes:escape:{W}",
+      "read": "kw:Sentinel's Eyes:escape:read",
+      "not words:keyword": "part:Sentinel's Eyes:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Sentinel's Eyes"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Sentinel's Eyes:escape",
+     "pool": [
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+2"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Sentinel's Eyes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodbraid Challenger",
+   "text": "Escape—{3}{R}{G}, Exile three other cards from your graveyard",
+   "variation": "escape {3}{R}{G} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Bloodbraid Challenger:escape:{3}{R}{G}",
+      "read": "kw:Bloodbraid Challenger:escape:read",
+      "not words:keyword": "part:Bloodbraid Challenger:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Bloodbraid Challenger"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Bloodbraid Challenger:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R",
+      "G"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Bloodbraid Challenger"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phlage, Titan of Fire's Fury",
+   "text": "Escape—{R}{R}{W}{W}, Exile five other cards from your graveyard",
+   "variation": "escape {R}{R}{W}{W} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Phlage, Titan of Fire's Fury:escape:{R}{R}{W}{W}",
+      "read": "kw:Phlage, Titan of Fire's Fury:escape:read",
+      "not words:keyword": "part:Phlage, Titan of Fire's Fury:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Phlage, Titan of Fire's Fury"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Phlage, Titan of Fire's Fury:escape",
+     "pool": [
+      "R",
+      "R",
+      "W",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Phlage, Titan of Fire's Fury"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cling to Dust",
+   "text": "Escape—{3}{B}, Exile five other cards from your graveyard",
+   "variation": "escape {3}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Cling to Dust:escape:{3}{B}",
+      "read": "kw:Cling to Dust:escape:read",
+      "not words:keyword": "part:Cling to Dust:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Cling to Dust"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Cling to Dust:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Cling to Dust"
+     }
+    }
+   ]
+  },
+  {
+   "card": "From the Catacombs",
+   "text": "Escape—{3}{B}{B}, Exile five other cards from your graveyard",
+   "variation": "escape {3}{B}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:From the Catacombs:escape:{3}{B}{B}",
+      "read": "kw:From the Catacombs:escape:read",
+      "not words:keyword": "part:From the Catacombs:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:From the Catacombs"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:From the Catacombs:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:From the Catacombs"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nethergoyf",
+   "text": "Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.",
+   "variation": "unread escape wording (a tail: words:keyword:escape, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Nethergoyf:escape:unread",
+      "the lock keeps it out": "part:Nethergoyf:escape:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chainweb Aracnir",
+   "text": "Escape—{3}{G}{G}, Exile four other cards from your graveyard",
+   "variation": "escape {3}{G}{G} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Chainweb Aracnir:escape:{3}{G}{G}",
+      "read": "kw:Chainweb Aracnir:escape:read",
+      "not words:keyword": "part:Chainweb Aracnir:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Chainweb Aracnir"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Chainweb Aracnir:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "G",
+      "G"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Chainweb Aracnir"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ox of Agonas",
+   "text": "Escape—{R}{R}, Exile eight other cards from your graveyard",
+   "variation": "escape {R}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 8 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Ox of Agonas:escape:{R}{R}",
+      "read": "kw:Ox of Agonas:escape:read",
+      "not words:keyword": "part:Ox of Agonas:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Ox of Agonas"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Ox of Agonas:escape",
+     "pool": [
+      "R",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+8"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Ox of Agonas"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Charred Graverobber",
+   "text": "Escape—{3}{B}{B}, Exile four other cards from your graveyard",
+   "variation": "escape {3}{B}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Charred Graverobber:escape:{3}{B}{B}",
+      "read": "kw:Charred Graverobber:escape:read",
+      "not words:keyword": "part:Charred Graverobber:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Charred Graverobber"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Charred Graverobber:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Charred Graverobber"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Run for Your Life",
+   "text": "Escape—{2}{U}{R}, Exile four other cards from your graveyard",
+   "variation": "escape {2}{U}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Run for Your Life:escape:{2}{U}{R}",
+      "read": "kw:Run for Your Life:escape:read",
+      "not words:keyword": "part:Run for Your Life:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Run for Your Life"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Run for Your Life:escape",
+     "pool": [
+      "C",
+      "C",
+      "U",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Run for Your Life"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elspeth, Sun's Nemesis",
+   "text": "Escape—{4}{W}{W}, Exile four other cards from your graveyard",
+   "variation": "escape {4}{W}{W} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Elspeth, Sun's Nemesis:escape:{4}{W}{W}",
+      "read": "kw:Elspeth, Sun's Nemesis:escape:read",
+      "not words:keyword": "part:Elspeth, Sun's Nemesis:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Elspeth, Sun's Nemesis"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Elspeth, Sun's Nemesis:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "W",
+      "W"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Elspeth, Sun's Nemesis"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skyway Robber",
+   "text": "Escape—{3}{U}, Exile five other cards from your graveyard",
+   "variation": "escape {3}{U} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Skyway Robber:escape:{3}{U}",
+      "read": "kw:Skyway Robber:escape:read",
+      "not words:keyword": "part:Skyway Robber:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Skyway Robber"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Skyway Robber:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Skyway Robber"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lunar Hatchling",
+   "text": "Escape—{4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard.",
+   "variation": "unread escape wording (a tail: words:keyword:escape, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Lunar Hatchling:escape:unread",
+      "the lock keeps it out": "part:Lunar Hatchling:escape:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phoenix of Ash",
+   "text": "Escape—{2}{R}{R}, Exile three other cards from your graveyard",
+   "variation": "escape {2}{R}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Phoenix of Ash:escape:{2}{R}{R}",
+      "read": "kw:Phoenix of Ash:escape:read",
+      "not words:keyword": "part:Phoenix of Ash:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Phoenix of Ash"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Phoenix of Ash:escape",
+     "pool": [
+      "C",
+      "C",
+      "R",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Phoenix of Ash"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Escape Velocity",
+   "text": "Escape—{1}{R}, Exile two other cards from your graveyard",
+   "variation": "escape {1}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 2 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Escape Velocity:escape:{1}{R}",
+      "read": "kw:Escape Velocity:escape:read",
+      "not words:keyword": "part:Escape Velocity:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Escape Velocity"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Escape Velocity:escape",
+     "pool": [
+      "C",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+2"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Escape Velocity"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Satyr's Cunning",
+   "text": "Escape—{2}{R}, Exile two other cards from your graveyard",
+   "variation": "escape {2}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 2 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Satyr's Cunning:escape:{2}{R}",
+      "read": "kw:Satyr's Cunning:escape:read",
+      "not words:keyword": "part:Satyr's Cunning:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Satyr's Cunning"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Satyr's Cunning:escape",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+2"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Satyr's Cunning"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glimpse of Freedom",
+   "text": "Escape—{2}{U}, Exile five other cards from your graveyard",
+   "variation": "escape {2}{U} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Glimpse of Freedom:escape:{2}{U}",
+      "read": "kw:Glimpse of Freedom:escape:read",
+      "not words:keyword": "part:Glimpse of Freedom:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Glimpse of Freedom"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Glimpse of Freedom:escape",
+     "pool": [
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Glimpse of Freedom"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sleep of the Dead",
+   "text": "Escape—{2}{U}, Exile three other cards from your graveyard",
+   "variation": "escape {2}{U} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Sleep of the Dead:escape:{2}{U}",
+      "read": "kw:Sleep of the Dead:escape:read",
+      "not words:keyword": "part:Sleep of the Dead:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Sleep of the Dead"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Sleep of the Dead:escape",
+     "pool": [
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Sleep of the Dead"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Alex Wilder, Runaway",
+   "text": "Escape—{2}{R}, Exile three other cards from your graveyard",
+   "variation": "escape {2}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Alex Wilder, Runaway:escape:{2}{R}",
+      "read": "kw:Alex Wilder, Runaway:escape:read",
+      "not words:keyword": "part:Alex Wilder, Runaway:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Alex Wilder, Runaway"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Alex Wilder, Runaway:escape",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Alex Wilder, Runaway"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pharika's Spawn",
+   "text": "Escape—{5}{B}, Exile three other cards from your graveyard",
+   "variation": "escape {5}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Pharika's Spawn:escape:{5}{B}",
+      "read": "kw:Pharika's Spawn:escape:read",
+      "not words:keyword": "part:Pharika's Spawn:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Pharika's Spawn"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Pharika's Spawn:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Pharika's Spawn"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sweet Oblivion",
+   "text": "Escape—{3}{U}, Exile four other cards from your graveyard",
+   "variation": "escape {3}{U} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Sweet Oblivion:escape:{3}{U}",
+      "read": "kw:Sweet Oblivion:escape:read",
+      "not words:keyword": "part:Sweet Oblivion:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Sweet Oblivion"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Sweet Oblivion:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Sweet Oblivion"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mogis's Favor",
+   "text": "Escape—{2}{B}, Exile two other cards from your graveyard",
+   "variation": "escape {2}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 2 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Mogis's Favor:escape:{2}{B}",
+      "read": "kw:Mogis's Favor:escape:read",
+      "not words:keyword": "part:Mogis's Favor:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Mogis's Favor"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Mogis's Favor:escape",
+     "pool": [
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+2"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Mogis's Favor"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Underworld Rage-Hound",
+   "text": "Escape—{3}{R}, Exile three other cards from your graveyard",
+   "variation": "escape {3}{R} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Underworld Rage-Hound:escape:{3}{R}",
+      "read": "kw:Underworld Rage-Hound:escape:read",
+      "not words:keyword": "part:Underworld Rage-Hound:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Underworld Rage-Hound"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Underworld Rage-Hound:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Underworld Rage-Hound"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Underworld Charger",
+   "text": "Escape—{4}{B}, Exile three other cards from your graveyard",
+   "variation": "escape {4}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Underworld Charger:escape:{4}{B}",
+      "read": "kw:Underworld Charger:escape:read",
+      "not words:keyword": "part:Underworld Charger:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Underworld Charger"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Underworld Charger:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Underworld Charger"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Voracious Typhon",
+   "text": "Escape—{5}{G}{G}, Exile four other cards from your graveyard",
+   "variation": "escape {5}{G}{G} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 4 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Voracious Typhon:escape:{5}{G}{G}",
+      "read": "kw:Voracious Typhon:escape:read",
+      "not words:keyword": "part:Voracious Typhon:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Voracious Typhon"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Voracious Typhon:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "G",
+      "G"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+4"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Voracious Typhon"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fruit of Tizerus",
+   "text": "Escape—{3}{B}, Exile three other cards from your graveyard",
+   "variation": "escape {3}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Fruit of Tizerus:escape:{3}{B}",
+      "read": "kw:Fruit of Tizerus:escape:read",
+      "not words:keyword": "part:Fruit of Tizerus:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Fruit of Tizerus"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Fruit of Tizerus:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Fruit of Tizerus"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loathsome Chimera",
+   "text": "Escape—{4}{G}, Exile three other cards from your graveyard",
+   "variation": "escape {4}{G} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 3 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Loathsome Chimera:escape:{4}{G}",
+      "read": "kw:Loathsome Chimera:escape:read",
+      "not words:keyword": "part:Loathsome Chimera:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Loathsome Chimera"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Loathsome Chimera:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "G"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+3"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Loathsome Chimera"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tizerus Charger",
+   "text": "Escape—{4}{B}, Exile five other cards from your graveyard",
+   "variation": "escape {4}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "cost": "cost:Tizerus Charger:escape:{4}{B}",
+      "read": "kw:Tizerus Charger:escape:read",
+      "not words:keyword": "part:Tizerus Charger:escape:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Tizerus Charger"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Tizerus Charger:escape",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "B"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:exile": "+5"
+     }
+    },
+    {
+     "expect": {
+      "it resolved": "escaped:me:Tizerus Charger"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Polukranos, Unchained",
+   "variation": "escape {4}{B}{G}, exile six other cards: the cast and its cost (702.138a; 'escapes with twelve' is the replacement part's tail)",
+   "text": "Escape—{4}{B}{G}, Exile six other cards from your graveyard.",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Polukranos, Unchained:escape:{4}{B}{G}"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Polukranos, Unchained"
+     ]
+    },
+    {
+     "graveyard": [
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain",
+      "me:Island#2"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "run": "gycast:me:Polukranos, Unchained:escape",
+     "pool": [
+      "B",
+      "G",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "me:exile": "+6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Uro, Titan of Nature's Wrath",
+   "variation": "escape on the PERSON'S seat: the legal actions offer the escape cast from the graveyard (702.138a)",
+   "text": "Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard.",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Uro, Titan of Nature's Wrath",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Uro, Titan of Nature's Wrath:escape:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Woe Strider",
+   "variation": "escape on the PERSON'S seat: the legal actions offer the escape cast from the graveyard (702.138a)",
+   "text": "Escape—{3}{B}{B}, Exile four other cards from your graveyard.",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Woe Strider",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Woe Strider:escape:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kroxa, Titan of Death's Hunger",
+   "variation": "escape on the PERSON'S seat: the legal actions offer the escape cast from the graveyard (702.138a)",
+   "text": "Escape—{B}{B}{R}{R}, Exile five other cards from your graveyard.",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Kroxa, Titan of Death's Hunger",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Kroxa, Titan of Death's Hunger:escape:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Uro, Titan of Nature's Wrath",
+   "variation": "escape needs N OTHER cards in the graveyard: with one too few it cannot be cast (702.138a, 601.2h)",
+   "text": "Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Uro, Titan of Nature's Wrath",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "run": "nogycast:me:Uro, Titan of Nature's Wrath:escape"
+    },
+    {
+     "where": {
+      "me:Uro, Titan of Nature's Wrath": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Woe Strider",
+   "variation": "escape needs N OTHER cards in the graveyard: with one too few it cannot be cast (702.138a, 601.2h)",
+   "text": "Escape—{3}{B}{B}, Exile four other cards from your graveyard.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Woe Strider",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest"
+     ]
+    },
+    {
+     "run": "nogycast:me:Woe Strider:escape"
+    }
+   ]
+  },
+  {
+   "card": "Chainweb Aracnir",
+   "variation": "the escape line's exile part is not a cost of the ordinary cast from the hand (the data's copy of it as an additional cost is dropped)",
+   "text": "Escape—{3}{G}{G}, Exile four other cards from your graveyard.",
+   "steps": [
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "cast": "me:Chainweb Aracnir"
+    },
+    {
+     "where": {
+      "me:Chainweb Aracnir": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:exile": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skyway Robber",
+   "variation": "the escape line's exile part is not a cost of the ordinary cast from the hand",
+   "text": "Escape—{3}{U}, Exile five other cards from your graveyard.",
+   "steps": [
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "cast": "me:Skyway Robber"
+    },
+    {
+     "where": {
+      "me:Skyway Robber": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:exile": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cling to Dust",
+   "variation": "an escaped instant goes back to the graveyard and can escape again (702.138a has no exile clause)",
+   "text": "Escape—{3}{B}, Exile five other cards from your graveyard.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Cling to Dust",
+      "me:Island",
+      "me:Swamp",
+      "me:Forest",
+      "me:Plains",
+      "me:Mountain",
+      "me:Island#2",
+      "me:Swamp#2",
+      "me:Forest#2",
+      "me:Plains#2",
+      "me:Mountain#2",
+      "me:Island#3",
+      "me:Swamp#3"
+     ]
+    },
+    {
+     "run": "gycast:me:Cling to Dust:escape",
+     "pool": [
+      "B",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Cling to Dust": "graveyard"
+     }
+    },
+    {
+     "run": "gycast:me:Cling to Dust:escape",
+     "pool": [
+      "B",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Cling to Dust": "graveyard"
+     }
+    }
+   ]
+  }
+ ]
+}
