@@ -3769,7 +3769,7 @@ const OPS = {
         if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
       }
       searchers++; ctx.searched = true;
-      who.emit('searches_library', { controller: 'you' });
+      who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
       // Aven Mindcensor (701.23f): an opponent of its controller searches only the top N
       let pool = lib.you.library.slice();
       for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));
