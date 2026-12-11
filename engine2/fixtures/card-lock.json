@@ -9,9 +9,6 @@
      "the deck check never saw this work: −3: Distribute three +1/+1 counters among up to three target creatures.",
      "the engine can't yet do: Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.) +1: Reveal the top card of your library. If it's a creature or planeswalker card, put it into your hand. Otherwise, you may put it on the bottom of your library. −3: Distribute three +1/+1 counters among up to three target creatures. They gain vigilance until end of turn. −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\""
     ],
-    "Glistening Sphere": [
-     "the engine can't yet do: Activate only if an opponent has three or more poison counters."
-    ],
     "Ixhel, Scion of Atraxa": [
      "the deck check never saw this work: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down.",
      "the deck check never saw this work: You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
@@ -450,8 +447,7 @@
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
     "Deep-Sea Kraken": [
-     "the deck check never saw this work: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it.",
-     "the engine can't yet do: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it."
+     "the deck check never saw this work: Whenever an opponent casts a spell, if this card is suspended, remove a time counter from it."
     ],
     "Fury Charm": [
      "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
@@ -563,7 +559,6 @@
      "the deck check never saw this work: At the beginning of your upkeep, you may return target creature card from your graveyard to the battlefield."
     ],
     "Valgavoth, Terror Eater": [
-     "the engine can't yet do: During your turn, you may play cards exiled with Valgavoth.",
      "the engine can't yet do: If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
     ],
     "Windcrag Siege": [
@@ -1944,8 +1939,7 @@
      "the engine can't yet do: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
     ],
     "There and Back Again": [
-     "the deck check never saw this work: I — Up to one target creature can't block for as long as you control this Saga.",
-     "the engine can't yet do: I — Up to one target creature can't block for as long as you control this Saga."
+     "the deck check never saw this work: The Ring tempts you."
     ],
     "Tom Bombadil": [
      "the deck check never saw this work: As long as there are four or more lore counters among Sagas you control, Tom Bombadil has hexproof and indestructible.",
@@ -2785,10 +2779,6 @@
      "the deck check never saw this work: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn.",
      "the engine can't yet do: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn."
     ],
-    "Diamond City": [
-     "the deck check never saw this work: {T}: Move a shield counter from this land onto target creature.",
-     "the engine can't yet do: Activate only if two or more creatures entered the battlefield under your control this turn."
-    ],
     "ED-E, Lonesome Eyebot": [
      "the deck check never saw this work: ED-E My Love — Whenever you attack, if the number of attacking creatures is greater than the number of quest counters on ED-E, put a quest counter on it.",
      "the deck check never saw this work: {2}, Sacrifice ED-E: Draw a card, then draw an additional card for each quest counter on ED-E.",
@@ -2993,8 +2983,7 @@
      "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
     ],
     "Weathered Wayfarer": [
-     "the deck check never saw this work: {W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle.",
-     "the engine can't yet do: Activate only if an opponent controls more lands than you."
+     "the deck check never saw this work: {W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle."
     ],
     "Windbrisk Heights": [
      "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
@@ -3336,8 +3325,7 @@
    "hash": "6c806ba77dc86e034c94e66b13fdb521f2eaee5c",
    "problems": {
     "Bloodsoaked Champion": [
-     "the deck check never saw this work: Raid — {1}{B}: Return this card from your graveyard to the battlefield.",
-     "the engine can't yet do: Activate only if you attacked this turn."
+     "the deck check never saw this work: Raid — {1}{B}: Return this card from your graveyard to the battlefield."
     ],
     "Felisa, Fang of Silverquill": [
      "the deck check never saw this work: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it.",
@@ -3949,8 +3937,7 @@
      "the deck check never saw this work: Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target."
     ],
     "Gau, Feral Youth": [
-     "the deck check never saw this work: At the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent.",
-     "the engine can't yet do: At the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent."
+     "the deck check never saw this work: At the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent."
     ],
     "Gogo, Mysterious Mime": [
      "the deck check never saw this work: At the beginning of combat on your turn, you may have Gogo become a copy of another target creature you control until end of turn, except its name is Gogo, Mysterious Mime.",
@@ -4048,10 +4035,6 @@
     "Selective Obliteration": [
      "the deck check never saw this work: Each player chooses a color.",
      "the engine can't yet do: Then exile each permanent unless it's colorless or it's only the color its controller chose."
-    ],
-    "Tectonic Edge": [
-     "the deck check never saw this work: {1}, {T}, Sacrifice this land: Destroy target nonbasic land.",
-     "the engine can't yet do: Activate only if an opponent controls four or more lands."
     ],
     "Twins of Discord": [
      "the deck check never saw this work: Whenever you attack, choose odd or even.",
