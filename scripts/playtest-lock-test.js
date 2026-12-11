@@ -77,6 +77,8 @@ console.log('card lock');
     check('P31f: an unread exile trigger: words:trigger:exiled', st('exiled', 'When this creature is exiled from the battlefield while you\'re activating a craft ability, draw a card.').includes('words:trigger:exiled'));
     check('P31f: a read activation trigger: trigger:activates_ability only', st('activates_ability', 'Whenever you activate an exhaust ability, draw a card.') === 'draw,trigger:activates_ability');
     check('P31f: an unread activation trigger: words:trigger:activates_ability', st('activates_ability', 'Whenever you face a dilemma, draw a card.').includes('words:trigger:activates_ability'));
+    check('P31g: a read state trigger: trigger:state_trigger only', st('state_trigger', 'When you control no Islands, draw a card.') === 'draw,trigger:state_trigger', st('state_trigger', 'When you control no Islands, draw a card.'));
+    check('P31g: an unread state_trigger head: words:trigger:state_trigger', st('state_trigger', 'Whenever you win a coin flip, draw a card.').includes('words:trigger:state_trigger'));
     check('P31f: an unread turn_ends head: words:trigger:turn_ends', st('turn_ends', 'When there are no creatures on the battlefield, draw a card.').includes('words:trigger:turn_ends'));
     check('an unread discard head adds words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.') === 'draw,trigger:discard,words:trigger:discard', st('discard', 'When you discard a card this way, draw a card.'));
     check('an unread life head adds words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.') === 'draw,trigger:lifeloss,words:trigger:lifeloss', st('lifeloss', 'Whenever one or more opponents lose life, draw a card.'));
