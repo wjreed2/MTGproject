@@ -909,12 +909,1718 @@
     }
    ]
   },
-{"card": "Hellkite Tyrant", "variation": "all: \"gain control of all artifacts that player controls\" (the player it dealt combat damage to)", "text": "Whenever this creature deals combat damage to a player, gain control of all artifacts that player controls.", "steps": [{"put": "op:Sol Ring"}, {"put": "me:Hellkite Tyrant"}, {"fire": "me:Hellkite Tyrant", "opp": "op"}, {"expect": {"ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"}}]},
-{"card": "Treasure Nabber", "variation": "it: \"gain control of that artifact until the end of your next turn\" (the trigger's artifact)", "text": "Whenever an opponent taps an artifact for mana, gain control of that artifact until the end of your next turn.", "steps": [{"put": "op:Sol Ring"}, {"put": "me:Treasure Nabber"}, {"fire": "me:Treasure Nabber", "evtObj": "op:Sol Ring", "controller": "opponent"}, {"expect": {"ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"}}, {"endStep": "me"}, {"expect": {"ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"}}]},
-{"card": "Zedruu the Greathearted", "variation": "give: \"target opponent gains control of target permanent you control\"", "text": "{U}{R}{W}: Target opponent gains control of target permanent you control.", "steps": [{"put": "me:Sol Ring"}, {"put": "me:Zedruu the Greathearted"}, {"activate": "me:Zedruu the Greathearted", "aim": "me:Sol Ring"}, {"expect": {"ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op"}}]},
-{"card": "Confiscation Coup", "variation": "target, paid in energy equal to its mana value (four energy, Hill Giant mana value 4)", "text": "Choose target artifact or creature. You get {E}{E}{E}{E}, then you may pay an amount of {E} equal to that permanent's mana value. If you do, gain control of it.", "steps": [{"put": "op:Hill Giant"}, {"cast": "me:Confiscation Coup", "aim": "op:Hill Giant"}, {"expect": {"ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"}}]},
-{"card": "Confiscation Coup", "variation": "target, too dear (Serra Angel mana value 5, four energy): nothing changes", "text": "Choose target artifact or creature. You get {E}{E}{E}{E}, then you may pay an amount of {E} equal to that permanent's mana value. If you do, gain control of it.", "steps": [{"put": "op:Serra Angel"}, {"cast": "me:Confiscation Coup", "aim": "op:Serra Angel"}, {"expect": {"ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"}}]},
-{"card": "Twisted Fealty", "variation": "until end of turn, then a Role on the same creature (the stand-in keeps the second target)", "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Create a Wicked Role token attached to up to one target creature.", "steps": [{"put": "op:Hill Giant", "tapped": true}, {"cast": "me:Twisted Fealty", "aims": ["op:Hill Giant", "op:Hill Giant"]}, {"expect": {"ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me", "on:me:Wicked:op:Hill Giant": "on:me:Wicked:op:Hill Giant"}}]},
-{"card": "Donate", "variation": "give: target player gains control of target permanent you control", "text": "Target player gains control of target permanent you control.", "steps": [{"put": "me:Hill Giant"}, {"cast": "me:Donate", "aims": ["player:op", "me:Hill Giant"], "aim": "me:Hill Giant"}, {"expect": {"ctl:me:Hill Giant:op": "ctl:me:Hill Giant:op"}}]},
-{"card": "Brand", "variation": "home: gain control of all permanents you own", "text": "Gain control of all permanents you own.", "steps": [{"put": "me:Hill Giant"}, {"cast": "op:Act of Treason", "aim": "me:Hill Giant"}, {"expect": {"ctl:me:Hill Giant:op": "ctl:me:Hill Giant:op"}}, {"cast": "me:Brand"}, {"expect": {"ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"}}]}
-]}
+  {
+   "card": "Hellkite Tyrant",
+   "variation": "all: \"gain control of all artifacts that player controls\" (the player it dealt combat damage to)",
+   "text": "Whenever this creature deals combat damage to a player, gain control of all artifacts that player controls.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Hellkite Tyrant"
+    },
+    {
+     "fire": "me:Hellkite Tyrant",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Treasure Nabber",
+   "variation": "it: \"gain control of that artifact until the end of your next turn\" (the trigger's artifact)",
+   "text": "Whenever an opponent taps an artifact for mana, gain control of that artifact until the end of your next turn.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Treasure Nabber"
+    },
+    {
+     "fire": "me:Treasure Nabber",
+     "evtObj": "op:Sol Ring",
+     "controller": "opponent"
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zedruu the Greathearted",
+   "variation": "give: \"target opponent gains control of target permanent you control\"",
+   "text": "{U}{R}{W}: Target opponent gains control of target permanent you control.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Zedruu the Greathearted"
+    },
+    {
+     "activate": "me:Zedruu the Greathearted",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Confiscation Coup",
+   "variation": "target, paid in energy equal to its mana value (four energy, Hill Giant mana value 4)",
+   "text": "Choose target artifact or creature. You get {E}{E}{E}{E}, then you may pay an amount of {E} equal to that permanent's mana value. If you do, gain control of it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Confiscation Coup",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Confiscation Coup",
+   "variation": "target, too dear (Serra Angel mana value 5, four energy): nothing changes",
+   "text": "Choose target artifact or creature. You get {E}{E}{E}{E}, then you may pay an amount of {E} equal to that permanent's mana value. If you do, gain control of it.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Confiscation Coup",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twisted Fealty",
+   "variation": "until end of turn, then a Role on the same creature (the stand-in keeps the second target)",
+   "text": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Create a Wicked Role token attached to up to one target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "cast": "me:Twisted Fealty",
+     "aims": [
+      "op:Hill Giant",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:me:Wicked:op:Hill Giant": "on:me:Wicked:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Donate",
+   "variation": "give: target player gains control of target permanent you control",
+   "text": "Target player gains control of target permanent you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Donate",
+     "aims": [
+      "player:op",
+      "me:Hill Giant"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:op": "ctl:me:Hill Giant:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brand",
+   "variation": "home: gain control of all permanents you own",
+   "text": "Gain control of all permanents you own.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "op:Act of Treason",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:op": "ctl:me:Hill Giant:op"
+     }
+    },
+    {
+     "cast": "me:Brand"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vedalken Shackles",
+   "variation": "remains tapped: yours while it stays tapped; untapping it ends the control (back to its owner)",
+   "text": "{2}, {T}: Gain control of target creature with power less than or equal to the number of Islands you control for as long as this artifact remains tapped.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Vedalken Shackles"
+    },
+    {
+     "activate": "me:Vedalken Shackles",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "sick:op:Hill Giant:1": "sick:op:Hill Giant:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    },
+    {
+     "untap": "me:Vedalken Shackles"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Vedalken Shackles",
+   "variation": "remains tapped: the source leaves the battlefield, control ends",
+   "text": "{2}, {T}: Gain control of target creature with power less than or equal to the number of Islands you control for as long as this artifact remains tapped.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Vedalken Shackles"
+    },
+    {
+     "activate": "me:Vedalken Shackles",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    },
+    {
+     "leave": "me:Vedalken Shackles"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Vedalken Shackles",
+   "variation": "remains tapped: untapped before it resolves, nothing happens (611.2b)",
+   "text": "{2}, {T}: Gain control of target creature with power less than or equal to the number of Islands you control for as long as this artifact remains tapped.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Vedalken Shackles"
+    },
+    {
+     "run": "actHold:me:Vedalken Shackles:0:op:Hill Giant"
+    },
+    {
+     "untap": "me:Vedalken Shackles"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Vedalken Shackles",
+   "variation": "qualifier checked: power greater than the number of Islands is no legal target (AI picks the one it may)",
+   "text": "{2}, {T}: Gain control of target creature with power less than or equal to the number of Islands you control for as long as this artifact remains tapped.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Vedalken Shackles"
+    },
+    {
+     "activate": "me:Vedalken Shackles",
+     "ai": true
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op",
+      "ctl:op:Llanowar Elves:me": "ctl:op:Llanowar Elves:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Vedalken Shackles",
+   "variation": "the person's seat chooses the target",
+   "text": "{2}, {T}: Gain control of target creature with power less than or equal to the number of Islands you control for as long as this artifact remains tapped.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Vedalken Shackles"
+    },
+    {
+     "activate": "me:Vedalken Shackles"
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Llanowar Elves:op": "ctl:op:Llanowar Elves:op"
+     }
+    },
+    {
+     "untap": "me:Vedalken Shackles"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "human": "me",
+   "answers": {
+    "targets": "Hill Giant"
+   }
+  },
+  {
+   "card": "Rubinia Soulsinger",
+   "variation": "you control ~ and ~ remains tapped: another player takes Rubinia, control of the creature ends (three seats)",
+   "text": "{T}: Gain control of target creature for as long as you control Rubinia Soulsinger and Rubinia Soulsinger remains tapped.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Rubinia Soulsinger"
+    },
+    {
+     "activate": "me:Rubinia Soulsinger",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "run": "steal:me:Rubinia Soulsinger:op2"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op",
+      "ctl:me:Rubinia Soulsinger:op2": "ctl:me:Rubinia Soulsinger:op2"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Rubinia Soulsinger",
+   "variation": "you control ~ and ~ remains tapped: untapping Rubinia ends it",
+   "text": "{T}: Gain control of target creature for as long as you control Rubinia Soulsinger and Rubinia Soulsinger remains tapped.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Rubinia Soulsinger"
+    },
+    {
+     "activate": "me:Rubinia Soulsinger",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "untap": "me:Rubinia Soulsinger"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Hivis of the Scale",
+   "variation": "you control Hivis and Hivis remains tapped: a Dragon only; Hivis leaves, it ends",
+   "text": "{T}: Gain control of target Dragon for as long as you control Hivis and Hivis remains tapped.",
+   "steps": [
+    {
+     "put": "op:Shivan Dragon"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Hivis of the Scale"
+    },
+    {
+     "activate": "me:Hivis of the Scale",
+     "aims": [
+      "op:Hill Giant",
+      "op:Shivan Dragon"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Shivan Dragon:me": "ctl:op:Shivan Dragon:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    },
+    {
+     "leave": "me:Hivis of the Scale"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Shivan Dragon:op": "ctl:op:Shivan Dragon:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "The Akroan War",
+   "variation": "for as long as this Saga remains on the battlefield",
+   "text": "I — Gain control of target creature for as long as this Saga remains on the battlefield.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:The Akroan War"
+    },
+    {
+     "fire": "me:The Akroan War",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "leave": "me:The Akroan War"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Scroll of Isildur",
+   "variation": "for as long as you control this Saga: another player takes the Saga, it ends (three seats)",
+   "text": "I — Gain control of up to one target artifact for as long as you control this Saga.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Scroll of Isildur"
+    },
+    {
+     "fire": "me:Scroll of Isildur",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"
+     }
+    },
+    {
+     "run": "steal:me:Scroll of Isildur:op2"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:op": "ctl:op:Sol Ring:op"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Olivia Voldaren",
+   "variation": "for as long as you control ~: a Vampire only; Olivia leaves, it ends",
+   "text": "{3}{B}{B}: Gain control of target Vampire for as long as you control Olivia Voldaren.",
+   "steps": [
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Olivia Voldaren"
+    },
+    {
+     "activate": "me:Olivia Voldaren",
+     "k": 1,
+     "aims": [
+      "op:Hill Giant",
+      "op:Vampire Nighthawk"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Vampire Nighthawk:me": "ctl:op:Vampire Nighthawk:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    },
+    {
+     "leave": "me:Olivia Voldaren"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Vampire Nighthawk:op": "ctl:op:Vampire Nighthawk:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Possession Engine",
+   "variation": "for as long as you control this Vehicle",
+   "text": "When this Vehicle enters, gain control of target creature an opponent controls for as long as you control this Vehicle.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Possession Engine"
+    },
+    {
+     "fire": "me:Possession Engine",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "leave": "me:Possession Engine"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Rootwater Matriarch",
+   "variation": "for as long as that creature is enchanted: the Aura leaves, it ends",
+   "text": "{T}: Gain control of target creature for as long as that creature is enchanted.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Pacifism",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "me:Rootwater Matriarch"
+    },
+    {
+     "activate": "me:Rootwater Matriarch",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "on:op2:Pacifism:op:Hill Giant": "on:op2:Pacifism:op:Hill Giant",
+      "ctl:op2:Pacifism:op2": "ctl:op2:Pacifism:op2"
+     }
+    },
+    {
+     "leave": "op2:Pacifism"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Rootwater Matriarch",
+   "variation": "for as long as that creature is enchanted: an unenchanted creature comes straight back",
+   "text": "{T}: Gain control of target creature for as long as that creature is enchanted.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Rootwater Matriarch"
+    },
+    {
+     "activate": "me:Rootwater Matriarch",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Hideous Taskmaster",
+   "variation": "for each opponent, up to one target creature that player controls: one of each opponent's (three seats), untapped, haste, back at end of turn",
+   "text": "When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn. Untap those creatures. They gain haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "put": "me:Hideous Taskmaster"
+    },
+    {
+     "fire": "me:Hideous Taskmaster",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op2:Serra Angel:me": "ctl:op2:Serra Angel:me",
+      "ctl:op2:Llanowar Elves:op2": "ctl:op2:Llanowar Elves:op2",
+      "tapped:op:Hill Giant:0": "tapped:op:Hill Giant:0",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Hideous Taskmaster",
+   "variation": "for each opponent: the person's seat chooses one of each opponent's",
+   "text": "When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn. Untap those creatures. They gain haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Hideous Taskmaster"
+    },
+    {
+     "fire": "me:Hideous Taskmaster"
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Llanowar Elves:op": "ctl:op:Llanowar Elves:op",
+      "ctl:op2:Serra Angel:me": "ctl:op2:Serra Angel:me"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Mass Mutiny",
+   "variation": "for each opponent (a sorcery), three seats",
+   "text": "For each opponent, gain control of up to one target creature that player controls until end of turn. Untap those creatures. They gain haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Mass Mutiny",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op2:Serra Angel:me": "ctl:op2:Serra Angel:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Molten Primordial",
+   "variation": "for each opponent, up to one: none chosen for the second opponent, theirs stays",
+   "text": "When this creature enters, for each opponent, gain control of up to one target creature that player controls until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Molten Primordial"
+    },
+    {
+     "fire": "me:Molten Primordial",
+     "aims": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2",
+      "sick:op:Hill Giant:0": "sick:op:Hill Giant:0"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Blatant Thievery",
+   "variation": "for each opponent, target permanent that player controls: for good (three seats)",
+   "text": "For each opponent, gain control of target permanent that player controls.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Blatant Thievery",
+     "aims": [
+      "op:Sol Ring",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me",
+      "ctl:op2:Serra Angel:me": "ctl:op2:Serra Angel:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me",
+      "ctl:op2:Serra Angel:me": "ctl:op2:Serra Angel:me"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Worf, Intelligence Contractor",
+   "variation": "for each opponent, with mana value 3 or less: the bound is checked (Serra Angel, mana value 5, stays)",
+   "text": "When Worf enters, for each opponent, gain control of up to one target creature that player controls with mana value 3 or less until end of turn.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Worf, Intelligence Contractor"
+    },
+    {
+     "fire": "me:Worf, Intelligence Contractor",
+     "aims": [
+      "op:Llanowar Elves",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Llanowar Elves:me": "ctl:op:Llanowar Elves:me",
+      "ctl:op2:Serra Angel:op2": "ctl:op2:Serra Angel:op2"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Riptide Entrancer",
+   "variation": "target creature that player controls: the player it dealt damage to, not another (three seats)",
+   "text": "Whenever this creature deals combat damage to a player, you may sacrifice it. If you do, gain control of target creature that player controls.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Riptide Entrancer"
+    },
+    {
+     "fire": "me:Riptide Entrancer",
+     "opp": "op2",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op2:Serra Angel:me": "ctl:op2:Serra Angel:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b",
+   "seats": 3
+  },
+  {
+   "card": "Mass Manipulation",
+   "variation": "X targets: X = 2 takes two",
+   "text": "Gain control of X target creatures and/or planeswalkers.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Mass Manipulation",
+     "x": 2,
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me",
+      "ctl:op:Llanowar Elves:op": "ctl:op:Llanowar Elves:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Mass Manipulation",
+   "variation": "X targets: X = 1 takes one",
+   "text": "Gain control of X target creatures and/or planeswalkers.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Mass Manipulation",
+     "x": 1,
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Harness by Force",
+   "variation": "any number of target creatures, until end of turn",
+   "text": "Gain control of any number of target creatures until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Harness by Force",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me",
+      "ctl:op:Serra Angel:me": "ctl:op:Serra Angel:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Blue Sun's Twilight",
+   "variation": "with mana value X or less: X = 4 takes Hill Giant (mana value 4)",
+   "text": "Gain control of target creature with mana value X or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Blue Sun's Twilight",
+     "x": 4,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Blue Sun's Twilight",
+   "variation": "with mana value X or less: X = 3 can't take Hill Giant",
+   "text": "Gain control of target creature with mana value X or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Blue Sun's Twilight",
+     "x": 3,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Dominate",
+   "variation": "with mana value X or less: X = 4 takes Hill Giant (mana value 4)",
+   "text": "Gain control of target creature with mana value X or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dominate",
+     "x": 4,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Dominate",
+   "variation": "with mana value X or less: X = 3 can't take Hill Giant",
+   "text": "Gain control of target creature with mana value X or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dominate",
+     "x": 3,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Entrancing Melody",
+   "variation": "with mana value X: exactly X (4 takes Hill Giant; 5 does not)",
+   "text": "Gain control of target creature with mana value X.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Entrancing Melody",
+     "x": 4,
+     "aims": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Lullmage's Domination",
+   "variation": "with mana value X: exactly X (4 takes Hill Giant; 5 does not)",
+   "text": "Gain control of target creature with mana value X.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Lullmage's Domination",
+     "x": 4,
+     "aims": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Entrancing Melody",
+   "variation": "with mana value X: 5 can't take Hill Giant",
+   "text": "Gain control of target creature with mana value X.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Entrancing Melody",
+     "x": 5,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Grishnákh, Brash Instigator",
+   "variation": "power less than or equal to the amassed Army's power: checked (Army 2/2: Llanowar Elves yes, Hill Giant no)",
+   "text": "When Grishnákh enters, amass Orcs 2. When you do, until end of turn, gain control of target nonlegendary creature an opponent controls with power less than or equal to the amassed Army's power.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Grishnákh, Brash Instigator"
+    },
+    {
+     "fire": "me:Grishnákh, Brash Instigator",
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op:Llanowar Elves:me": "ctl:op:Llanowar Elves:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Sliver Overlord",
+   "variation": "a subtype: target Sliver only",
+   "text": "{3}: Gain control of target Sliver.",
+   "steps": [
+    {
+     "put": "op:Muscle Sliver"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Sliver Overlord"
+    },
+    {
+     "activate": "me:Sliver Overlord",
+     "k": 1,
+     "aims": [
+      "op:Hill Giant",
+      "op:Muscle Sliver"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Muscle Sliver:me": "ctl:op:Muscle Sliver:me",
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Govern the Guildless",
+   "variation": "monocolored creature",
+   "text": "Gain control of target monocolored creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Govern the Guildless",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Kefnet's Last Word",
+   "variation": "artifact, creature, or enchantment: an artifact",
+   "text": "Gain control of target artifact, creature, or enchantment.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Kefnet's Last Word",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Beguiler of Wills",
+   "variation": "power less than or equal to the number of creatures you control (two: Nighthawk yes, Hill Giant no)",
+   "text": "{T}: Gain control of target creature with power less than or equal to the number of creatures you control.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Beguiler of Wills"
+    },
+    {
+     "activate": "me:Beguiler of Wills",
+     "aims": [
+      "op:Hill Giant",
+      "op:Vampire Nighthawk"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op:Vampire Nighthawk:me": "ctl:op:Vampire Nighthawk:me"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Dominating Vampire",
+   "variation": "mana value less than or equal to the number of Vampires you control, until end of turn",
+   "text": "When this creature enters, gain control of target creature with mana value less than or equal to the number of Vampires you control until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Dominating Vampire"
+    },
+    {
+     "fire": "me:Dominating Vampire",
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op:Llanowar Elves:me": "ctl:op:Llanowar Elves:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:op:Llanowar Elves:op": "ctl:op:Llanowar Elves:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Vodalian Mindsinger",
+   "variation": "power less than this creature's power, for as long as you control it",
+   "text": "When this creature enters, gain control of target creature with power less than this creature's power for as long as you control this creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Vodalian Mindsinger"
+    },
+    {
+     "fire": "me:Vodalian Mindsinger",
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "expect": {
+      "ctl:op:Hill Giant:op": "ctl:op:Hill Giant:op",
+      "ctl:op:Llanowar Elves:me": "ctl:op:Llanowar Elves:me"
+     }
+    },
+    {
+     "leave": "me:Vodalian Mindsinger"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Llanowar Elves:op": "ctl:op:Llanowar Elves:op"
+     }
+    }
+   ],
+   "tag": "p25b"
+  },
+  {
+   "card": "Assault Suit",
+   "variation": "give: that player gains control of equipped creature until end of turn (three seats: the opponent whose upkeep it is, not the other)",
+   "text": "At the beginning of each opponent's upkeep, you may have that player gain control of equipped creature until end of turn. If you do, untap it.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "me:Assault Suit",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Assault Suit",
+     "opp": "op2",
+     "controller": "opp"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:op2": "ctl:me:Hill Giant:op2",
+      "tapped:me:Hill Giant:0": "tapped:me:Hill Giant:0",
+      "on:me:Assault Suit:me:Hill Giant": "on:me:Assault Suit:me:Hill Giant",
+      "ctl:me:Assault Suit:me": "ctl:me:Assault Suit:me"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Assault Suit",
+   "variation": "give: declined (you may), nothing changes",
+   "text": "At the beginning of each opponent's upkeep, you may have that player gain control of equipped creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Assault Suit",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Assault Suit",
+     "opp": "op",
+     "controller": "opp",
+     "decline": true
+    },
+    {
+     "expect": {
+      "ctl:me:Hill Giant:me": "ctl:me:Hill Giant:me"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Drooling Ogre",
+   "variation": "give: that player (the one who cast the artifact spell) gains control of this creature, for good (three seats)",
+   "text": "Whenever a player casts an artifact spell, that player gains control of this creature.",
+   "steps": [
+    {
+     "put": "me:Drooling Ogre"
+    },
+    {
+     "fire": "me:Drooling Ogre",
+     "opp": "op2",
+     "controller": "opp"
+    },
+    {
+     "expect": {
+      "ctl:me:Drooling Ogre:op2": "ctl:me:Drooling Ogre:op2"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "ctl:me:Drooling Ogre:op2": "ctl:me:Drooling Ogre:op2"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Kain, Traitorous Dragoon",
+   "variation": "give: the player it dealt combat damage to gains control of Kain (three seats)",
+   "text": "Whenever Kain deals combat damage to a player, that player gains control of Kain.",
+   "steps": [
+    {
+     "put": "me:Kain, Traitorous Dragoon"
+    },
+    {
+     "fire": "me:Kain, Traitorous Dragoon",
+     "k": 0,
+     "opp": "op2"
+    },
+    {
+     "expect": {
+      "ctl:me:Kain, Traitorous Dragoon:op2": "ctl:me:Kain, Traitorous Dragoon:op2"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Steal Enchantment",
+   "variation": "aura: you control enchanted enchantment",
+   "text": "You control enchanted enchantment.",
+   "steps": [
+    {
+     "put": "op:Glorious Anthem"
+    },
+    {
+     "put": "me:Steal Enchantment",
+     "attach": "op:Glorious Anthem"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Glorious Anthem:me": "ctl:op:Glorious Anthem:me"
+     }
+    },
+    {
+     "leave": "me:Steal Enchantment"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Glorious Anthem:op": "ctl:op:Glorious Anthem:op"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Domineer",
+   "variation": "aura: you control enchanted artifact creature",
+   "text": "You control enchanted artifact creature.",
+   "steps": [
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "me:Domineer",
+     "attach": "op:Ornithopter"
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "ctl:op:Ornithopter:me": "ctl:op:Ornithopter:me"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Aura Thief",
+   "variation": "all: you gain control of all enchantments (each opponent's, three seats)",
+   "text": "When this creature dies, you gain control of all enchantments.",
+   "steps": [
+    {
+     "put": "op:Glorious Anthem"
+    },
+    {
+     "put": "op2:Pacifism",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Aura Thief"
+    },
+    {
+     "fire": "me:Aura Thief"
+    },
+    {
+     "expect": {
+      "ctl:op:Glorious Anthem:me": "ctl:op:Glorious Anthem:me",
+      "ctl:op2:Pacifism:me": "ctl:op2:Pacifism:me"
+     }
+    }
+   ],
+   "tag": "p25b3",
+   "seats": 3
+  },
+  {
+   "card": "Bazaar Trader",
+   "variation": "give: target player gains control of target artifact, creature, or land you control",
+   "text": "{T}: Target player gains control of target artifact, creature, or land you control.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Bazaar Trader"
+    },
+    {
+     "activate": "me:Bazaar Trader",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  },
+  {
+   "card": "Stiltzkin, Moogle Merchant",
+   "variation": "give: target opponent gains control of another target permanent you control",
+   "text": "{2}, {T}: Target opponent gains control of another target permanent you control.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Stiltzkin, Moogle Merchant"
+    },
+    {
+     "activate": "me:Stiltzkin, Moogle Merchant",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op",
+      "ctl:me:Stiltzkin, Moogle Merchant:me": "ctl:me:Stiltzkin, Moogle Merchant:me"
+     }
+    }
+   ],
+   "tag": "p25b3"
+  }
+ ]
+}

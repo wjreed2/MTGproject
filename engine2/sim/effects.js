@@ -599,6 +599,7 @@ function announce(g, list, ctx) {
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
         // P26b: "for each opponent, … up to one target … that player controls": a target per opponent, chosen now
+        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
@@ -2598,10 +2599,11 @@ const OPS = {
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
     const src = ctx.src;
     // how long: until end of turn, while the source stays (under your control / on the battlefield / tapped), or for good
+    // (P25b: the source's durations are P33b's, filter.js whileFn; a duration that has already ended does nothing, 611.2b)
+    const SRC_DUR = { source: ['control_src'], source_bf: ['src_bf'], src_tapped: ['src_tapped'], ctl_tapped: ['control_src', 'src_tapped'] };
     const whileOf = () => {
-      if (rd.dur === 'source') { const at = src && (src.bfEntries || 0); return () => !!src && src.zone === 'battlefield' && (src.bfEntries || 0) === at && (src.home || g) === g; }
-      if (rd.dur === 'source_bf') { const at = src && (src.bfEntries || 0); return () => !!src && src.zone === 'battlefield' && (src.bfEntries || 0) === at; }
-      if (rd.dur === 'src_tapped') { const at = src && (src.bfEntries || 0); return () => !!src && src.zone === 'battlefield' && (src.bfEntries || 0) === at && !!src.tapped; }
+      if (SRC_DUR[rd.dur]) { const ws = SRC_DUR[rd.dur].map(k => F.whileFn(g, k, src)); return () => ws.every(w => w()); }
+      if (rd.dur === 'tgt_enchanted') return n => !!n && (T ? T.games : [g]).some(h => h.bf.some(x => x.attachedTo === n && x.def.isAura));
       if (rd.dur === 'your_next') {
         // "until the end of your next turn": holds through the controller's next turn, ends when another turn begins
         const start = T.turnId(); let seen = false;
@@ -2609,8 +2611,10 @@ const OPS = {
       }
       return null;
     };
+    if (!ctx.announcing && SRC_DUR[rd.dur] && !whileOf()()) { g.note(`    ${src ? src.def.name : 'the source'}: the duration has already ended, nothing happens`); return false; }   // 611.2b
     const take = (h, o) => {
-      const n = h.takeControl(o, { temp: rd.dur === 'eot', while: whileOf(), untap: !!rd.untap, haste: !!rd.haste });
+      const w = whileOf(); let n = null;
+      n = h.takeControl(o, { temp: rd.dur === 'eot', while: w ? () => w(n) : null, untap: !!rd.untap, haste: !!rd.haste });
       // the same permanent under its new controller (takeControl's stand-in): the spell's other targets that named it name it
       // still (Twisted Fealty's Role token, 400.7 does not apply: a change of control is not a zone change)
       if (n && ctx.picked) for (const [k, v] of ctx.picked) if (Array.isArray(v) && v.includes(o)) ctx.picked.set(k, v.map(x => (x === o ? n : x)));
@@ -2630,6 +2634,13 @@ const OPS = {
       if (/\bnonlegendary\b/.test(nn) && d.supertypes && d.supertypes.has('legendary')) return false;
       if (/\buntapped\b/.test(nn) && o.tapped) return false;
       if (/(?:^| )tapped\b/.test(nn) && !o.tapped) return false;
+      if (rd.ftext && !F.matches(g, { text: rd.ftext }, o, src)) return false;      // P25b: the qualifiers (read/filter.js, filter.js)
+      if (rd.army != null) {
+        // the amassed Army's power: the Army as it is now; foreseen while the target is chosen (its power then, plus the amass)
+        const army = g.bf.find(x => x.zone === 'battlefield' && F.hasSub(g, x, 'army')), p0 = army ? g.chars(army).power : 0;
+        if (!ctx.announcing && !army) return false;
+        if (h.chars(o).power > (ctx.announcing ? p0 + rd.army : p0)) return false;
+      }
       if (rd.qual && !rd.qual.loose) { const v = rd.qual.stat === 'mv' ? (d.mv || 0) : h.chars(o)[rd.qual.stat]; if (rd.qual.cmp === 'less' ? v > rd.qual.n : v < rd.qual.n) return false; }
       return true;
     };
@@ -2647,14 +2658,16 @@ const OPS = {
           ctx.last = [n]; T.settle(); return true;
         }
         if (ctx.announcing) return false;
-        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : src;
+        // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
+        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : rd.of === 'equipped' ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'last' ? (ctx.last || [])[0] : src;
         if (!o || o.zone !== 'battlefield') return false;
         const from = o.home || g;
         let to = null;
         if (rd.to === 'aimer') to = ctx.evt && ctx.evt.caster ? (ctx.evt.caster.game || ctx.evt.caster) : null;   // (Game#becameTargets: the Game whose spell or ability it was)
+        else if (rd.to === 'that') { const p = thatSeat(g, e, ctx, {}); to = p === g ? g : p && !p.dead ? p.game : null; }   // P25b: the player the ability names (the event's)
         else { const p = rd.to === 'target_opp' ? g.thatOpp || g.targetOpp() : g.targetOpp(); to = p && !p.dead ? p.game : null; }
         if (!to || to.eliminated || to === from) return false;
-        const n = to.takeControl(o, {});
+        const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
         if (!n) return false;
         ctx.last = [n]; T.settle(); return true;
       }
@@ -2766,12 +2779,22 @@ const OPS = {
       case 'target': {
         const theirs = rd.whose === 'target_opp' ? null : g.foreignBf();
         const pool = rd.whose === 'any' ? g.bf.concat(g.foreignBf()) : rd.whose === 'opp' ? g.foreignBf() : g.foreignBf();
-        // "defending player controls": the player the attacking creature attacks (the trigger's creature, or its event's)
-        const dfd = rd.whose === 'defending' ? ((ctx.evt && ctx.evt.obj && ctx.evt.obj.defending && ctx.evt.obj.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null) : null;
-        const cands = pool.filter(o => o.zone === 'battlefield' && (!rd.other || o !== src) && (rd.whose !== 'defending' || (!!dfd && (o.home || g) === dfd)) && nounOk(o) && legalTo(o));
+        // "defending player controls": the player the attacking creature attacks (the trigger's creature, or its event's);
+        // P25b: "that player controls": the player the ability names (the trigger's player, else the one chosen before)
+        const dfd = rd.whose === 'defending' ? ((ctx.evt && ctx.evt.obj && ctx.evt.obj.defending && ctx.evt.obj.defending.game) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null)
+          : rd.whose === 'that' ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp.game) || (g.thatOpp && !g.thatOpp.dead && g.thatOpp.game) || null) : null;
+        const cands = pool.filter(o => o.zone === 'battlefield' && (!rd.other || o !== src) && (rd.whose !== 'defending' && rd.whose !== 'that' || (!!dfd && (o.home || g) === dfd)) && nounOk(o) && legalTo(o));
+        // how many: a number, X as paid, any number of
+        const N = rd.n === 'x' ? Math.max(0, +(ctx.x != null ? ctx.x : g._runX != null ? g._runX : (src && src.xPaid) || 0) || 0) : rd.n === Infinity || rd.n == null && rd.ftext ? cands.length : rd.n || 1;
         const picks = chosen(g, e, ctx, () => {
+          if (rd.whose === 'each_opp') {
+            // "for each opponent, … target … that player controls": up to one of each opponent's (each its own choice)
+            const out = [];
+            for (const p of g.livingOpps()) { const c = cands.filter(o => (o.home || g) === p.game); if (c.length) out.push(...g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, !rd.upTo, !!rd.upTo).slice(0, 1)); }
+            return out;
+          }
           const c = cands.filter(o => (o.home || g) !== g);
-          return c.length ? g.pilot.chooseEnemyTargets(g, c, rd.n || 1, 'gain_control').slice(0, rd.n || 1) : [];
+          return c.length && N > 0 ? g.pilot.chooseEnemyTargets(g, c, N, 'gain_control', () => cands).slice(0, N) : [];
         });
         if (ctx.announcing) return false;
         if (rd.pay === 'energy_mv') {
@@ -2785,6 +2808,7 @@ const OPS = {
         ctx.last = [];
         for (const o of picks) {
           if ((o.home || g) === g) continue;                                         // already yours: nothing changes
+          if (rd.ftext && !nounOk(o)) { g.note(`    ${o.def.name} is no longer a legal target`); continue; }   // 608.2b: the qualifier is checked again
           const n = take(g, o); if (n) ctx.last.push(n);
         }
         if (ctx.last.length) T.settle();
@@ -4620,6 +4644,7 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'lead') return run(g, leadSubs(e), ctx);                      // P25b: the first sub reads "for each opponent" itself
     // the data gave the sub no words: it is the repeat's sentence ("put a +1/+1 counter on each …"), read by its own reader
     if (rd.form === 'once') {
       const list = e._once || Object.defineProperty(e, '_once', { value: (e.sub || []).map(x => { const c = Object.assign({}, x, { text: x.text || e.text }, x.target && x.target.object ? { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { all: true }) }) } : {}); COV.alias(c, x); return c; }), enumerable: false })._once;
@@ -4734,6 +4759,27 @@ const OPS = {
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); g.note(`    ${o.def.name} assigns no combat damage this turn`);
+      return true;
+    }
+    // P54g: a requirement to attack ONE player (508.1d): "This creature attacks that player this combat if able" after "choose an
+    // opponent at random" (Raving Dead, Knight Rampager, Ruhan: rd.attackAt 'random_opp', the game's own rng), "Target creature
+    // an opponent controls attacks you this turn if able" (Alluring Siren: 'you'). The mod o.attackAt Game#attackAtNow reads
+    // (Game#mustAttackNow, forceGoaded; the person's declaration is refused with the card's name).
+    if (rd.form === 'attack_at' && g.table) {
+      let o = null;
+      if (rd.attackSelf) o = ctx.src;
+      else [o] = chosen(g, e, ctx, () => {
+        const f = (e.target && e.target.object) || {};
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
+      });
+      if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
+      const h = o.home || g, opps = h.livingOpps();
+      const at = rd.attackAt === 'you' ? g : (randomPick(g, opps, 1)[0] || {}).game;
+      if (!at || at === h) return false;
+      o.attackAt = { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
+      h.dirty();
+      g.note(`    ${o.def.name} attacks ${at.name} ${rd.attackCombat ? 'this combat' : 'this turn'} if able`);
       return true;
     }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
@@ -5652,6 +5698,14 @@ const rfeOf = (e, ctx) => e.rd || RFE.read(e, (ctx.rec && ctx.rec.a) || { text: 
  * living opponent, a copy of it whose target is among that player's permanents only. The copies are kept on the effect
  * (one per opponent's seat), so the targets chosen as it goes on the stack are found again on resolution.
  */
+/** P25b (read/repeat_for_each.js 'lead'): the subs once, the first with the repeat's whole sentence ("for each opponent, …"). */
+function leadSubs(e) {
+  if (e._lead) return e._lead;
+  // (the effects after it with no target of their own, "They gain trample, haste …": those creatures)
+  const l = (e.sub || []).map((x, i) => { if (i) { if (x.target && x.target.object && x.target.object.text) return x; const c = Object.assign({}, x, { target: { who: 'any', object: { types: ['creature'], text: 'those creatures' } } }); COV.alias(c, x); return c; } const c = Object.assign({}, x, { text: e.rd.subText }); delete c.rd; COV.alias(c, x); return c; });
+  Object.defineProperty(e, '_lead', { value: l, enumerable: false });
+  return l;
+}
 function perOppSubs(g, e) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
   return g.livingOpps().map(p => {

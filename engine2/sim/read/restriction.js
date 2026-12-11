@@ -324,6 +324,11 @@ function onResolution(e, at, ot) {
   // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
   if (k === 'loses_abilities') { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
+  // P54g: one player (508.1d): "<this creature / its name> attacks that player this combat if able" after "choose an opponent at
+  // random" (not "... that this creature didn't attack": Territorial Hellkite), and "Target creature an opponent controls attacks
+  // you this turn if able" (Alluring Siren). OPS.restriction form attack_at.
+  if (k === 'must_attack' && /^(?:this creature|~|[a-z][a-z' ,-]*?) attacks that player this combat if able\.?$/i.test(t) && /\bchoose an opponent at random\.? /i.test(at) && !/didn'?t attack/i.test(at) && e.target && e.target.object && e.target.object.or_self) return { form: 'attack_at', attackAt: 'random_opp', attackCombat: true, attackSelf: true };
+  if (k === 'must_attack' && /^(?:target creature an opponent controls )?attacks you this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.controller === 'opp') return { form: 'attack_at', attackAt: 'you' };
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
