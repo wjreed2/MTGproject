@@ -193,6 +193,8 @@ console.log('reading check');
     ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Discard a card']]), text: 'Flying\nEcho\u2014Discard a card.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
     ['cumulative upkeep', { name: 'Test Gorger', keywords: new Map([['cumulative upkeep', 'Sacrifice a creature']]), text: 'Cumulative upkeep\u2014Sacrifice a creature.', abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
     ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
+    ['bestow', { name: 'Test Phoenix', keywords: new Map([['bestow', '{1}{R}']]), text: 'Bestow\u2014{1}{R}, Collect evidence 6.', abilities: [] }, { name: 'Test Nantuko', keywords: new Map([['bestow', '{1}{G}']]), text: 'Bestow {1}{G}', abilities: [] }],
+    ['emerge', { name: 'Test Crab', keywords: new Map([['emerge', '{5}{B}{B}']]), text: 'Emerge from artifact {5}{B}{B}', abilities: [] }, { name: 'Test Fiend', keywords: new Map([['emerge', '{5}{U}{U}']]), text: 'Emerge {5}{U}{U}', abilities: [] }],
   ];
   for (const [k, odd, plain] of cases) {
     check(`${odd.text.split('\n').pop()} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);

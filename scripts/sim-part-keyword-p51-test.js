@@ -179,5 +179,95 @@ for (const r of table['cumulative upkeep']) {
   check('Mystic Remora with Doubling Season: two age counters, {2} paid', o.zone === 'battlefield' && o.counters.age === 2, [o.zone, o.counters]);
 }
 
+
+// ---- P51 (2): bestow, prototype, emerge, evoke. Their play is also asserted at length in sim-playtest-forms-test.js (bestow:
+// Boon Satyr, Hopeful Eidolon, Celestial Archon, Eidolon of Countless Battles, Kestia, Everflame Eidolon, Nighthowler,
+// Nyxborn Hydra; prototype: Steel Seraph, Boulderbranch Golem, Skitterbeam Battalion, Phyrexian Fleshgorger) and
+// sim-part-cost-plays.js (evoke: Mulldrifter, Shriekmaw, the MH2 pitch Elementals).
+console.log('the reader: bestow / emerge / evoke {cost}, evoke pitch, prototype {cost} — P/T');
+for (const r of table.bestow) { const d = defOf(r.card); check(`${r.card}: bestow ${r.cost} read`, d.rdKw.bestow && d.rdKw.bestow.cost === r.cost && !!d.bestowDef, d.rdKw.bestow); }
+for (const r of table.prototype) { const d = defOf(r.card), v = d.rdKw.prototype; check(`${r.card}: prototype ${r.cost} — ${r.pt} read, and its prototyped form is built from it`, v && v.cost === r.cost && `${v.power}/${v.toughness}` === r.pt && d.protoDef && d.protoDef.mv === v.cost.replace(/\{(\d+)\}/g, (x, n) => 'N'.repeat(+n)).replace(/[{}]/g, '').length && `${d.protoDef.basePower}/${d.protoDef.baseToughness}` === r.pt, v); }
+for (const r of table.emerge) { const d = defOf(r.card); check(`${r.card}: emerge ${r.cost} read`, d.rdKw.emerge && d.rdKw.emerge.cost === r.cost, d.rdKw.emerge); }
+for (const r of table.evoke) { const d = defOf(r.card), v = d.rdKw.evoke; check(`${r.card}: evoke ${r.cost || 'exile a ' + r.pitch + ' card'} read`, v && (r.cost ? v.cost === r.cost : v.pitch === r.pitch), v); }
+for (const r of table.unread2) { const d = defOf(r.card); check(`${r.card}: "${r.why}" is unread (a tail)`, !!(d.rdKw[r.keyword] && d.rdKw[r.keyword].unread), d.rdKw[r.keyword]); }
+
+console.log('bestow: cast as an Aura on a creature; when the creature leaves it is an enchantment creature again (702.103e-f)');
+for (const r of table.bestow) {
+  const { g, put } = pod([r.card, 'Hill Giant', 'Forest', 'Plains'], []);
+  const hg = put(g, 'Hill Giant'); lands(g, put, 'Forest', 4); lands(g, put, 'Plains', 4);
+  const o = g.you.library.find(x => x.def.name === r.card); g.move(o, 'hand');
+  const info = g.castable(o, 'bestow');
+  g.pilot.chooseAuraHost = () => hg;
+  g.cast(o, info); resolveAll(g.table);
+  check(`${r.card}: bestowed on Hill Giant: an Aura, not a creature`, o.zone === 'battlefield' && o.attachedTo === hg && !g.isCreature(o), [o.zone, o.attachedTo && o.attachedTo.def.name, g.isCreature(o)]);
+  g.destroy ? g.destroy(hg) : g.move(hg, 'graveyard'); resolveAll(g.table);
+  check(`${r.card}: Hill Giant gone: it stays as an enchantment creature (not into the graveyard)`, o.zone === 'battlefield' && g.isCreature(o) && !o.attachedTo && !o.def.bestowed, [o.zone, g.isCreature(o)]);
+}
+
+console.log('prototype: cast for the prototype cost, it has that mana value, colour and size; elsewhere the card (702.160, 718)');
+for (const r of table.prototype) {
+  const { g, put } = pod([r.card, 'Plains', 'Island', 'Mountain'], []);
+  const LAND = { W: 'Plains', U: 'Island', R: 'Mountain' };
+  for (const c of r.cost.match(/\{([WUR])\}/g).map(x => x[1])) lands(g, put, LAND[c], 1);
+  lands(g, put, 'Plains', +(/\{(\d+)\}/.exec(r.cost) || [0, 0])[1]);
+  const o = g.you.library.find(x => x.def.name === r.card); g.move(o, 'hand');
+  check(`${r.card}: not castable for its own cost with these lands`, !g.castable(o, 'hand'));
+  const info = g.castable(o, 'prototype'); g.cast(o, info); resolveAll(g.table);
+  const c = g.chars(o);
+  check(`${r.card}: prototyped, a ${r.pt} with the prototype's colour`, o.zone === 'battlefield' && `${c.power}/${c.toughness}` === r.pt && o.def.colors.length === 1, [o.zone, c.power, c.toughness, o.def.colors]);
+  g.move(o, 'hand');
+  check(`${r.card}: back in hand it is the card again (colourless, its own mana value)`, !o.def.prototyped && o.def.colors.length === 0, o.def.colors);
+}
+
+console.log('emerge: cast by sacrificing a creature, the emerge cost reduced by its mana value (702.119a)');
+{
+  const L = require('../engine2/live/legal');
+  for (const r of table.emerge) {
+    const { g, put } = pod([r.card, 'Craw Wurm', 'Hill Giant', 'Island', 'Forest', 'Mountain'], []);
+    const wurm = put(g, 'Craw Wurm'), giant = put(g, 'Hill Giant');
+    const C = { U: 'Island', G: 'Forest', R: 'Mountain' }, pips = r.cost.match(/\{([UGR])\}/g).map(x => x[1]);
+    for (const c of pips) lands(g, put, C[c], 1);
+    const gen = +(/\{(\d+)\}/.exec(r.cost) || [0, 0])[1];
+    lands(g, put, C[pips[0]], Math.max(0, gen - 6));   // Craw Wurm's mana value 6 covers the rest
+    const o = g.you.library.find(x => x.def.name === r.card); g.move(o, 'hand');
+    const withGiant = L.altInfo(g, o, 'emerge', giant), withWurm = L.altInfo(g, o, 'emerge', wurm);
+    check(`${r.card}: sacrificing Craw Wurm (mana value 6) it costs ${r.cost} less {6}; Hill Giant (4) is not enough mana`, !!withWurm && withWurm.cost.generic === Math.max(0, gen - 6) && !withGiant, [withWurm && withWurm.cost, !!withGiant]);
+    if (!withWurm) continue;
+    g.sacrifice(wurm); g.cast(o, withWurm); resolveAll(g.table);
+    check(`${r.card}: emerged: Craw Wurm sacrificed, it is on the battlefield`, o.zone === 'battlefield' && wurm.zone === 'graveyard', [o.zone, wurm.zone]);
+  }
+}
+
+console.log('evoke: cast for its evoke cost, it is sacrificed when it enters, by a trigger of its own beside its enters trigger (702.74a)');
+for (const r of table.evoke.filter(x => x.cost)) {
+  const { t, g, op, put } = pod([r.card, 'Island', 'Swamp'], ['Hill Giant']);
+  const foe = put(op, 'Hill Giant');
+  const C = { U: 'Island', B: 'Swamp' };
+  for (const c of r.cost.match(/\{([UB])\}/g).map(x => x[1])) lands(g, put, C[c], 1);
+  lands(g, put, 'Island', +(/\{(\d+)\}/.exec(r.cost) || [0, 0])[1]);
+  const o = g.you.library.find(x => x.def.name === r.card); g.move(o, 'hand');
+  const h0 = g.you.hand.length, info = g.castable(o, 'evoke');
+  const isEvk = it => it && it.src === o && it.trigger && /evoked/.test(String(it.q && it.q.rec && it.q.rec.a && it.q.rec.a.text));
+  let sawBoth = false;
+  g.pilot.respond = (h, w) => { if (h === g && w.stack.some(isEvk) && w.stack.filter(it => it.src === o && it.trigger).length >= 2) sawBoth = true; return null; };
+  g.cast(o, info); resolveAll(t);
+  const did = r.card === 'Mulldrifter' ? g.you.hand.length === h0 - 1 + 2 : foe.zone !== 'battlefield';
+  check(`${r.card} evoked for ${r.cost}: its enters trigger and the evoke sacrifice both on the stack; it did its thing and is in the graveyard`, sawBoth && did && o.zone === 'graveyard', { sawBoth, did, zone: o.zone });
+}
+{
+  const { t, g, put } = pod(['Mulldrifter', 'Ephemerate', 'Island', 'Plains'], []);
+  lands(g, put, 'Island', 3); lands(g, put, 'Plains', 1);
+  const o = g.you.library.find(x => x.def.name === 'Mulldrifter'); g.move(o, 'hand');
+  const eph = g.you.library.find(x => x.def.name === 'Ephemerate'); g.move(eph, 'hand');
+  let done = false;
+  g.pilot.chooseCards = (h, cands) => cands.filter(x => x === o);
+  g.pilot.respond = (h, w) => {
+    const top = w.top;
+    if (done || h !== g || !(top && top.src === o && top.trigger && /evoked/.test(String(top.q && top.q.rec && top.q.rec.a && top.q.rec.a.text)))) return null;
+    done = true; const info = g.castable(eph, 'hand'); return info ? { obj: eph, info } : null;
+  };
+  g.cast(o, g.castable(o, 'evoke')); resolveAll(t);
+  check('Mulldrifter evoked, Ephemerate in response to the evoke trigger: it comes back as a new object and stays', done && o.zone === 'battlefield', [done, o.zone]);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

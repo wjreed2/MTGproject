@@ -622,8 +622,9 @@ function formDefs(def, entry) {
     });
   }
   if (def.keywords.has('prototype')) {
-    const own = String(def.text || '').replace(/\([^)]*\)/g, ' ');
-    const m = /^((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)$/.exec(String(def.keywords.get('prototype') || '').trim()) || /\bprototype ((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)/i.exec(own);
+    // P51: the prototype cost and size from read/keyword.js (rdKw.prototype)
+    const rp = require('./read/keyword').kw1(def, 'prototype');
+    const m = rp ? [null, rp.cost, rp.power, rp.toughness] : null;
     if (m) {
       const cost = parseCost(m[1].toUpperCase());
       const colors = ['W', 'U', 'B', 'R', 'G'].filter(c => cost.pips.some(p => String(p).toUpperCase().includes(c)));
