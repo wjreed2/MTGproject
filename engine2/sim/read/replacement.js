@@ -20,12 +20,16 @@ const RB = require('./branch');   // P53: a branch's condition around an enters-
 //                             effect: 'skip' | 'draw', n, lose }
 //            'prevent'        damage prevented or redirected (read/prevent_damage.js: def.rdPrev; prevent.js)
 //            'regen_auto'     "If ~ would be destroyed, regenerate it"
+//            'die_exile'      "if a creature … would die [this turn], exile it instead" (P22b): dieExile = { who: 'all' (a spell's,
+//                             every creature this turn: Malicious Malfunction) | 'that' (the creature the spell damaged or
+//                             targeted: Bot Bashing Time) | 'this_way' (the creatures the spell dealt damage to: Touch of the
+//                             Void) | 'by_self' (a permanent's rule: a creature dealt damage by it this turn, Frostwielder) }
 //            'opening_hand'   "If this card is in your opening hand, you may begin the game with it on the battlefield":
 //                             openingHand = { notStarting, counter, exileOne }
 //            'keyword'        the reminder line of a keyword the card has (devour, dredge, unleash …): the keyword's code
 //            'unread'         not understood: `unread` holds the words; the card's audit flags it (words:replacement)
 //     enterCost 'discard_land' (Mox Diamond)      day: true ("if it's neither day nor night, it becomes day as ~ enters")
-//   def.rdReps = { gy: [gy…], draw: [draw…], regenAuto, enterCost, day }   what Game reads for a permanent of this card
+//   def.rdReps = { gy: [gy…], draw: [draw…], regenAuto, enterCost, day, dieBySelf, spellDie: [dieExile…] }   what Game reads for a permanent of this card
 
 const RM = require('./add_mana');
 const RPC = require('./put_counter');
@@ -173,13 +177,21 @@ function one(rec, def) {
   if ((m = OPENING.exec(t))) return { form: 'opening_hand', openingHand: { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }, cls: { kind: 'read_elsewhere' } };
   for (const [re, f] of GY) if ((m = re.exec(t))) { const gy = f(m); if (gy) return { form: 'gy', gy, cls: { kind: 'read_elsewhere' } }; }
   for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
+  // P22b: "if a creature [dealt damage this way / by ~ this turn] / that creature would die [this turn], exile it instead"
+  if ((m = /^if (a creature|that creature|a creature dealt damage this way|a creature dealt damage by ~ this turn) would die( this turn)?, exile it instead$/.exec(t))) {
+    const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? 'by_self' : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
+    if (who === 'by_self' ? !m[2] && !spell : m[2] && spell) return { form: 'die_exile', dieExile: { who }, cls: { kind: 'read_elsewhere' } };
+  }
   if (/^if ~ would be destroyed, regenerate it$/.test(t)) return { form: 'regen_auto', cls: { kind: 'read_elsewhere' } };
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, a, null, 'replacement').form === 'enters_with') || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
-    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with')))) return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with'))
+    // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
+    // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
+    || (e.op === 'grant_keyword' && !e.target && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text)))) return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   const cls = classify(rec);
   if (cls) {
     const rd = { form: cls.kind, cls };
@@ -207,6 +219,10 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && ['exile', 'tuck', 'shuffle', 'reveal', 'bounce'].includes(e.op) && (!e.rd || e.rd.unread)) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'draw') out.draw.push(rd.draw);
+    else if (rd.form === 'die_exile') {
+      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
+      for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
     else if (rd.form === 'regen_auto') out.regenAuto = true;
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
     if (rd.enterCost) out.enterCost = rd.enterCost;
@@ -214,7 +230,7 @@ function parse(def) {
   }
   // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns)
   if (!out.openingHand) for (const a of def.abilities || []) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
-  def.rdReps = out.gy.length || out.draw.length || out.regenAuto || out.enterCost || out.day || out.openingHand ? out : null;
+  def.rdReps = out.gy.length || out.draw.length || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

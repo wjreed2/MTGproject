@@ -45,7 +45,7 @@ const COLOUR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 function preventsCombat(T, sg, src, vg, victim) {
   // a shield that prevents all of it and is not used up (prevent.js: a fog, Fog Bank, Dolmen Gate, a creature's own turn shield)
   if (PV.full(sg, src, victim ? { obj: victim } : { pl: vg }, true)) return true;
-  if (!victim || T.unpreventable(sg, true)) return false;            // Questing Beast, Sunspine Lynx: can't be prevented
+  if (!victim || T.unpreventable(sg, true, src)) return false;            // Questing Beast, Sunspine Lynx: can't be prevented
   return protectedFrom(vg, victim, src);
 }
 /** (kept for callers: turn shields by colour are prevent.js shields now) */
@@ -180,10 +180,7 @@ class Table {
   }
   /** This turn, for "this turn" table-wide effects (fogs). */
   /** Can't damage from seat sg's sources be prevented? Sunspine Lynx (any damage, anyone's), Questing Beast (combat, its controller's). */
-  unpreventable(sg, combat) {
-    for (const g of this.games) for (const o of g.bf) { if (o.neutered || o.faceDown) continue; const r = RS.rdr(o.def); if (r.unprevAll || (combat && g === sg && r.combatUnprev)) return true; }
-    return false;
-  }
+  unpreventable(sg, combat, src) { return PV.unprev(this, sg, combat, src); }   // read/prevent_damage.js readUnprev (P22b)
   prevents(sg, src, vg, victim) { return preventsCombat(this, sg, src, vg, victim); }
   /** A fog this turn ({ key, except } | null), from the turn shields (prevent.js); setting it to null ends them. */
   get fog() { return PV.fogOf(this); }

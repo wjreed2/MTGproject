@@ -21,7 +21,8 @@
 //           other, attacking, blocking, token, you: the player too, pw)
 //   from    which sources: null (any) | { chosen } (a source of your choice, chosen as it resolves; + colours / types /
 //           creature / chosenColour) | { colours } | { types } | { creature, attacking, blocking, unblocked, notSubs } | { ctl }
-//           | { spell } | { self } | { host } | { target } | { that }
+//           | { spell } | { self } | { host } | { target } | { that }; qualities: other (not the shield's own source), powMax,
+//           kw / noKw (has / lacks a keyword), noCounters (kind), colourless, enchanted, subs, blockedBy ('self': creatures it's blocking)
 //   both    "dealt to and dealt by": the same permanent as source too
 //   atMost  "would deal 3 or less damage": only an event of that size or less
 //   redirect  the damage is dealt to another instead of prevented (614.9): 'self' | 'host' | 'you' | 'source_ctl' |
@@ -31,9 +32,9 @@
 //           'you' | 'each_opponent', mult } | { k: 'exile_top' } | { k: 'damage', who: 'source_ctl' } (the shield's source deals that
 //           much to the prevented source's controller)
 //   cond    'counter:<kind>' (only while it has such a counter) | 'untapped' (only while this permanent is untapped) |
-//           'monarch' | 'creature' (while you control a creature)
+//           'monarch' | 'creature' (while you control a creature) | 'your_turn' (during your turn)
 //   noAssign  "assigns no combat damage this turn": the same as its combat damage being none (not prevention)
-//   dur     'turn' | 'static'
+//   dur     'turn' | 'next' (until your next turn: the shield lasts while its maker's turn count is unchanged) | 'static'
 //   unread  the words, when not understood
 
 const { lc, num, listOf } = require('./clauses');
@@ -81,6 +82,18 @@ function readFrom(s) {
   if ((m = /^non-?([a-z]+) creatures$/.exec(s))) return { creature: true, notSubs: [m[1]] };
   if ((m = /^creatures other than ([a-z]+(?: and [a-z]+)*)$/.exec(s))) return { creature: true, notSubs: m[1].split(' and ').map(single) };
   if ((m = new RegExp('^(' + COLRE + '|artifact) creatures?$').exec(s))) return COL[m[1]] ? { creature: true, colours: [COL[m[1]]] } : { creature: true, types: ['artifact'] };
+  // P22b: more source qualities
+  if (s === "source you don't control" || s === "sources you don't control") return { ctl: 'opp' };
+  if (s === 'colorless source') return { colourless: true };
+  if ((m = /^non-?([a-z]+) source$/.exec(s))) return { notSubs: [m[1]] };
+  if ((m = new RegExp('^((?:' + COLRE + ') (?:sources?|creatures?)(?: and (?:' + COLRE + ') (?:sources?|creatures?))+)$').exec(s))) return Object.assign({ colours: colours(m[1]) }, /creature/.test(m[1]) ? { creature: true } : {});
+  if (s === 'other creatures') return { creature: true, other: true };
+  if (s === "creatures it's blocking") return { creature: true, blockedBy: 'self' };
+  if (s === 'enchanted creatures') return { creature: true, enchanted: true };
+  if ((m = /^(deserts|walls|dragons)$/.exec(s))) return { subs: [single(m[1])] };
+  if ((m = /^(attacking )?creatures? (with|without) (flying|trample|first strike|shadow|reach)$/.exec(s))) return Object.assign({ creature: true }, m[1] ? { attacking: true } : {}, m[2] === 'with' ? { kw: m[3] } : { noKw: m[3] });
+  if ((m = /^creatures with power (\w+) or less$/.exec(s)) && num(m[1]) != null) return { creature: true, powMax: num(m[1]) };
+  if ((m = new RegExp('^creatures with no ' + KIND + ' counters on them$').exec(s))) return { creature: true, noCounters: m[1] };
   return undefined;
 }
 
@@ -105,6 +118,7 @@ function readTo(s) {
   if (s === 'those permanents' || s === 'those creatures') return { k: 'those' };   // the group an earlier effect of the ability named (read() finds it)
   if (s === 'players' || s === 'a player' || s === 'each player') return { k: 'players' };
   if (s === 'creatures' || s === 'a creature' || s === 'any creature' || s === 'each creature') return { k: 'group', ctl: 'any', types: ['creature'] };
+  if ((m = new RegExp('^(artifact|snow|' + COLRE + ') creatures$').exec(s))) return Object.assign({ k: 'group', ctl: 'any', types: ['creature'] }, COL[m[1]] ? { colours: [COL[m[1]]] } : m[1] === 'artifact' ? { types: ['creature', 'artifact'] } : { supers: [m[1]] });
   if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
   if (s === 'an opponent or a permanent an opponent controls') return { k: 'group', ctl: 'opp', you: true, types: ['permanent'] };
   // "you and [other] permanents you control", "you or a [creature / planeswalker / Hero] you control"
@@ -152,7 +166,7 @@ function readThen(r) {
   if (/^the source's controller draws cards equal to the damage prevented this way$/.test(r)) return { k: 'draw', who: 'source_ctl' };
   if (/^mill twice that many cards$/.test(r)) return { k: 'mill', who: 'you', mult: 2 };
   if (/^each opponent mills that many cards$/.test(r)) return { k: 'mill', who: 'each_opponent', mult: 1 };
-  if (/^exile that many cards from the top of your library$/.test(r)) return { k: 'exile_top' };
+  if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
   if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
   return undefined;
 }
@@ -176,14 +190,17 @@ function readSentence(s0, rest) {
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
   if (turn) { out.dur = 'turn'; s = s.replace(/^until end of turn, /, '').replace(/ this turn\b/g, '').trim(); }
-  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s);
-  if (cm) { out.cond = /untapped/.test(cm[0]) ? 'untapped' : 'monarch'; s = s.slice(cm[0].length); }
+  if (/^until your next turn, /.test(s)) { out.dur = 'next'; s = s.replace(/^until your next turn, /, ''); }
+  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s);
+  if (cm) { out.cond = /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
   const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
   const fail = () => null;
   const setTo = w => { const t = readTo(w); if (t === undefined) return false; out.to = t; return true; };
   const setFrom = w => { const f = readFrom(w); if (f === undefined) return false; out.from = f; return true; };
   const tail = w => { const t = readThen((w || '') + (rest ? ' ' + rest : '')); if (t === undefined) return false; out.then = t; return true; };
   const noTail = () => !rest || !/\bprevented this way\b|\bwhen damage is prevented\b|\bif damage is prevented\b/.test(rest);
+  // P22b: a whole-damage prevention followed by a sentence about the damage prevented this way (Chant of Vitu-Ghazi, Bone Mask)
+  const restThen = () => { if (noTail()) return out; const ss = rest.split(/(?<=\.)\s+/); if (ss.length !== 1) return null; const t = readThen(ss[0]); if (!t) return null; out.then = t; return out; };
 
   // ── life can't go below N ──
   if ((m = /^(?:if you control a creature, |as long as you have (\w+) or more life, )?damage that would reduce your life total to less than (\w+) reduces it to \2 instead$/.exec(s))) {
@@ -235,17 +252,18 @@ function readSentence(s0, rest) {
     if (m[2] === 'to and dealt by') { out.both = true; if (!setTo(m[3])) return fail(); }
     else if (m[2] === 'by') { if (m[4] || !setFrom(m[3])) return fail(); }
     else if (m[2] === 'to') { if (!setTo(m[3]) || !setFrom(m[4] || '')) return fail(); }
-    return noTail() ? out : null;
+    return restThen();
   }
   // "Prevent all [combat] damage target creature would deal this turn", "…a source of your choice would deal [to you]",
   // "…that black and/or red sources would deal to creatures you control"
   if ((m = /^prevent all (combat |noncombat )?damage (?:that )?(.+?) would deal(?: to (.+))?$/.exec(s))) {
     out.combat = comb(m[1]);
     if (!setFrom(m[2]) || !setTo(m[3] || '')) return fail();
-    return noTail() ? out : null;
+    return restThen();
   }
   // ── "Prevent the next N damage that would be dealt to …" ──
-  if ((m = /^prevent the next (\w+) damage that would be dealt to (.+?)(?: by (.+))?$/.exec(s)) || (m = /^prevent the next (\w+) damage that would be dealt()()$/.exec(s))) {
+  if ((m = /^prevent the next (\w+) (?:(combat |noncombat ))?damage that would be dealt to (.+?)(?: by (.+))?$/.exec(s)) || (m = /^prevent the next (\w+) (?:(combat |noncombat ))?damage that would be dealt()()$/.exec(s))) {
+    m = [m[0], m[1], m[3], m[4]]; out.combat = comb(/^prevent the next \w+ (combat |noncombat )/.exec(s) && /^prevent the next \w+ (combat |noncombat )/.exec(s)[1]);
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;
     if (out.amount === undefined || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
     if (rest && /\bprevented this way\b/.test(rest)) { const t = readThen(rest.split(/(?<=\.)\s+/).find(x => /prevented this way/.test(x))); if (!t) return fail(); out.then = t; }
@@ -290,7 +308,7 @@ function read(e, a, def) {
   if (pick) { const rest = ss.slice(pick.i + 1).join(' '); rd = readSentence(pick.x, rest); if (!rd && own && VERB.test(own) && !/\bprevented this way\b|\bis prevented\b/.test(rest)) rd = readSentence(own, ''); }
   else if (own && VERB.test(own)) rd = readSentence(own, '');
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
-  else if (!rd.form) rd.form = rd.dur === 'turn' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
+  else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // "to those permanents" (Mutational Advantage): the group is the one the effect before it was filed with
   if (rd.to && rd.to.k === 'those') {
     const sib = listOf((a && a.effects) || [], []), at = sib.indexOf(e);
@@ -298,7 +316,7 @@ function read(e, a, def) {
     if (prev) rd.to = { k: 'those', group: prev.target.object }; else { rd.unread = (pick && pick.x) || own || 'those permanents'; rd.form = 'unread'; }
   }
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
-  if (rd.form === 'shield' && rd.dur !== 'turn' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
+  if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
   rd.key = key;
@@ -335,6 +353,7 @@ function parse(def) {
   // a spell's own effects (def.abilities): read with the whole ability, so "those permanents" finds the effect before it
   for (const a of def.abilities || []) if (a && a.effects) for (const e of listOf(a.effects, []).filter(x => x.op === 'prevent_damage')) if (!e.rd) read(e, a, def);
   def.rdPrev = out.length ? out : null;
+  parseUnprev(def);
   return def;
 }
 
@@ -347,4 +366,29 @@ function readRow(row) {
   return read(e, a, def);
 }
 
-module.exports = { read, readLine, parse, readRow, norm, sentencesOf, readSentence, readTo, readFrom, VERB };
+/**
+ * P22b: "Damage can't be prevented [this turn]" and its forms (615.12 / 614.16: prevention is switched off). One sentence, or
+ * null: { dur: 'turn' (a spell's or ability's effect: the rest of this turn) | 'static' (a permanent's rule) | 'this' (the damage
+ * this effect deals: read/damage.js noPrevent), combat: true | null, by: null (any source) | 'self' (this permanent) | 'you'
+ * (creatures you control) }.
+ */
+function readUnprev(text, def) {
+  const t = norm(text, def).replace(/^[a-z' ]+ — /, '').replace(/\.$/, '').trim();
+  let m;
+  if ((m = /^(combat )?damage can'?t be prevented( this turn)?$/.exec(t))) return { dur: m[2] ? 'turn' : 'static', combat: m[1] ? true : null, by: null };
+  if (/^(?:the|that|this) damage can'?t be prevented$/.test(t)) return { dur: 'this', combat: null, by: null };
+  if ((m = /^(combat )?damage that would be dealt by (~|creatures you control) can'?t be prevented$/.exec(t))) return { dur: 'static', combat: m[1] ? true : null, by: m[2] === '~' ? 'self' : 'you' };
+  return null;
+}
+/** A permanent's standing "can't be prevented" rules: def.rdUnprev = [fields] (Table#unpreventable via prevent.js unprev). */
+function parseUnprev(def) {
+  const out = [];
+  if (def && def.isPermanent !== false) {
+    const lines = [].concat((def.restrictions || []).map(r => r && r.text), ['statics', 'replacements'].flatMap(k => (def[k] || []).map(r => r && r.a && r.a.text)));
+    for (const l of lines) for (const x of String(l || '').split(/(?<=\.)\s+|\n/)) { const u = readUnprev(x, def); if (u && u.dur === 'static' && !out.some(o => o.combat === u.combat && o.by === u.by)) out.push(u); }
+  }
+  def.rdUnprev = out.length ? out : null;
+  return def;
+}
+
+module.exports = { readUnprev, parseUnprev, read, readLine, parse, readRow, norm, sentencesOf, readSentence, readTo, readFrom, VERB };

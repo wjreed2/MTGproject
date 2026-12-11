@@ -25,13 +25,15 @@ const hasSub = (h, o, s) => (o.zone === 'battlefield' ? F.hasSub(h, o, s) : (o.d
 /** The turn shields still in force. */
 function temp(g) {
   const S = store(g), k = turnOf(g);
-  if (S.shields && S.shields.some(s => s.until !== k || s.gone)) S.shields = S.shields.filter(s => s.until === k && !s.gone);
+  const live = s => !s.gone && (s.untilSeq != null ? (s.h.turnSeq || 0) === s.untilSeq : s.until === k);   // 'next': until its maker's next turn
+  if (S.shields && S.shields.some(s => !live(s))) S.shields = S.shields.filter(live);
   return S.shields || [];
 }
 /** A turn shield: { rd, h (who made it), obj (its source), toObj / toPl, fromObj, redirectObj, amt, left }. */
 function add(g, sh) {
   const S = store(g);
   sh.until = turnOf(g); sh.temp = true;
+  if (sh.rd && sh.rd.dur === 'next') sh.untilSeq = g.turnSeq || 0;
   S.shields = temp(g).concat([sh]);
   return sh;
 }
@@ -55,6 +57,7 @@ function condOk(sh) {
   if (c === 'untapped') return !!o && !o.tapped;
   if (c === 'monarch') return !!h.you.monarch;
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
+  if (c === 'your_turn') return !h.table || h.table.active === h;
   if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
   if (c.startsWith('life>=')) return h.you.life >= +c.slice(6);
   return false;
@@ -81,6 +84,7 @@ function toFits(g, sh, rec) {
       if (!t.types.every(x => hasType(c, o, x))) return false;
       if (t.subs && !t.subs.some(s => hasSub(c, o, s))) return false;
       if (t.colours && !t.colours.some(x => coloursOf(o).includes(x))) return false;
+      if (t.supers && !t.supers.every(x => !!o.def.supertypes && o.def.supertypes.has(x))) return false;
       return true;
     }
   }
@@ -107,6 +111,17 @@ function fromFits(g, sh, src) {
   if (f.blocking && !src.blocking) return false;
   if (f.unblocked && !(src.attacking && !(sc.combat && sc.combat.blocked && sc.combat.blocked.has(src)))) return false;
   if (f.notSubs && f.notSubs.some(s => hasSub(sc, src, s))) return false;
+  // P22b qualities
+  const me = sh.temp ? (sh.obj || sh.fromObj) : sh.obj;
+  if (f.other && src === me) return false;
+  if (f.subs && !f.subs.some(s => hasSub(sc, src, s))) return false;
+  if (f.colourless && coloursOf(src).length) return false;
+  if (f.enchanted && !(src.zone === 'battlefield' && seatsOf(g).some(h => h.bf.some(x => x.attachedTo === src && hasType(h, x, 'enchantment'))))) return false;
+  if (f.powMax != null && !(src.zone === 'battlefield' && sc.chars && sc.chars(src).power <= f.powMax)) return false;
+  if (f.kw && !(src.zone === 'battlefield' && sc.hasKw && sc.hasKw(src, f.kw))) return false;
+  if (f.noKw && src.zone === 'battlefield' && sc.hasKw && sc.hasKw(src, f.noKw)) return false;
+  if (f.noCounters && src.counters && src.counters[f.noCounters] > 0) return false;
+  if (f.blockedBy === 'self' && !(me && me.blocking && (me.blockingAtts || []).includes(src))) return false;
   return true;
 }
 function fits(g, sh, src, rec, combat, n) {
@@ -203,7 +218,7 @@ function apply(g, n, src, rec, info) {
   if (!all.length) return n;
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
-  const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat));
+  const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
   const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)));
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
   cands.sort((a, b) => rank(a) - rank(b) || (a.h === affected ? 0 : 1) - (b.h === affected ? 0 : 1));   // the affected player's own first
@@ -242,7 +257,7 @@ function apply(g, n, src, rec, info) {
  * Bank, Dolmen Gate)? Combat is worked out ahead with this (Table#duel, the AI's attacks and blocks).
  */
 function full(g, src, rec, combat) {
-  if (g.table && g.table.unpreventable(src && src.home, combat)) return false;
+  if (g.table && g.table.unpreventable(src && src.home, combat, src)) return false;
   for (const sh of temp(g).concat(standing(g))) {
     const rd = sh.rd;
     if (rd.pool || rd.once || rd.redirect || rd.then || rd.amount !== 'all' || sh.amt != null) continue;
@@ -274,4 +289,29 @@ function floor(pl, n) {
   return n;
 }
 
-module.exports = { apply, full, add, temp, standing, fogOf, clear, floor, fits, label };
+/**
+ * Can't damage from `src` (controlled by seat sg) be prevented (615.12, 614.16)? A permanent's rule (def.rdUnprev: Sunspine Lynx
+ * any damage; Questing Beast / Frenzied Baloth combat damage; Malignus its own) or a spell's for the turn (unprevTurn: Skullcrack).
+ */
+function unprev(T, sg, combat, src) {
+  if (!T || !T.games) return false;
+  if (T.unprevTurn && T.unprevTurn.until === T.turnId() && (!T.unprevTurn.combat || combat)) return true;
+  for (const g of T.games) {
+    if (g.eliminated) continue;
+    for (const o of g.bf) {
+      const list = o.def.rdUnprev;
+      if (!list || o.neutered || o.faceDown || o.phasedOut) continue;
+      for (const u of list) {
+        if (u.combat && !combat) continue;
+        if (u.by === 'self' && src !== o) continue;
+        if (u.by === 'you' && !(g === sg && src && src.zone === 'battlefield' && g.isCreature(src))) continue;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+/** A spell's "Damage can't be prevented this turn" (Skullcrack, Flaring Pain). */
+function unprevForTurn(g) { const T = g.table; if (!T) return; T.unprevTurn = { until: T.turnId(), combat: false }; }
+
+module.exports = { unprev, unprevForTurn, apply, full, add, temp, standing, fogOf, clear, floor, fits, label };

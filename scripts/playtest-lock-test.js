@@ -62,7 +62,9 @@ console.log('card lock');
     check('D10: …a lone sacrifice ability (Lotus Petal) is not', mg(src([ma('{T}, Sacrifice this artifact: Add one mana of any color.', { tap: true, sacrifice: { or_self: true } }, 'any', 1)])) === 0 && mg(src([ma('Sacrifice this artifact: Add {B}.', { sacrifice: { or_self: true } }, '{B}')])) === 0); }
   // D12 (DET3): an instant's restriction effect read with no form and no unread does nothing in effects.js restriction()
   { const sp = text => ({ name: 'F', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text, effects: [{ op: 'restriction', restriction_kind: 'other', target: { who: 'each_player' }, duration: 'eot', text }] }] });
-    check('D12: "Damage can\'t be prevented this turn." on an instant is words:restriction (Flaring Pain)', L.partsOf(sp("Damage can't be prevented this turn.")).has('words:restriction'), L.useGaps(sp("Damage can't be prevented this turn.")));
+    // P22b: "Damage can't be prevented this turn" is read now (read/prevent_damage.js readUnprev, rd.form 'unprev': prevent.js)
+    check('D12: "Damage can\'t be prevented this turn." on an instant is read by the prevention part (Flaring Pain), not words:restriction', !L.partsOf(sp("Damage can't be prevented this turn.")).has('words:restriction'), [...L.partsOf(sp("Damage can't be prevented this turn."))]);
+    check('D12: …a spell restriction no reader holds ("Spells can\'t be copied this turn.") is words:restriction', L.partsOf(sp("Spells can't be copied this turn.")).has('words:restriction'));
     const perm = Object.assign(sp("Damage can't be prevented."), { isPermanent: true, types: new Set(['enchantment']) });
     check('D12: …the same words on a permanent are not asked', !L.useGaps(perm).some(u => /with no form/.test(u.reason))); }
   // D5: a legendary instant / sorcery (205.4e, not checked by Game#castable) is words:rule:legendary_spell

@@ -4761,6 +4761,9 @@ const OPS = {
   restriction(g, e, ctx) {
     // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
+    // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
+    if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
+    if (rd.form === 'by' && rd.by === 'damage') return false;   // another part plays these words (read/damage.js noPrevent)
     // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
     if (rd.form === 'emblem_nomax') {
       if (ctx.announcing) return false;
@@ -8149,7 +8152,7 @@ function dealOne(g, src, p, n, rd, ctx) {
   if (!o || !h || !damageable(g, o)) return 0;
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
   g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
-  if (h.isCreature(o)) { if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
+  if (h.isCreature(o)) { if (rd.dieExile || ctx.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
   return g.damagePermanent(o, k, src, info);
 }
 

@@ -13,7 +13,8 @@
 //   draw       "me:2" that seat draws;  fight { att: "op:Card", blockers: ["me:Card"] } one combat damage step
 //   where      { "me:Card": "exile" | "library" | "hand" | "graveyard" | "battlefield" };  libPos { "me:Card": "top" | "bottom" }
 //   pilot      { seat: { replacement: index (616.1), source: "op:Card" (a source of your choice) } }
-//   count      also "me:Card.tapped", "me:Card.attacking" (1/0), "me:Card.counters.<kind>"
+//   turn       { turn: seat, only: true } only that seat's turn count moves ("until your next turn")
+//   count      also "me:Card.kw.<keyword>" (1/0), "me:Card.tapped", "me:Card.attacking" (1/0), "me:Card.counters.<kind>"
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
 const RR = require('../engine2/sim/read/replacement');
@@ -192,7 +193,7 @@ function runRow(r) {
     } else if (st.upkeep) {
       const g = G(st.upkeep); t.active = g; if (t.nextUpkeep && t.nextUpkeep.length) g.runAt(t.nextUpkeep); if (g.atUpkeep && g.atUpkeep.length) g.runAt(g.atUpkeep); g.emit('upkeep'); settle();
     } else if (st.turn) {
-      for (const x of t.games) { x.turnSeq = (x.turnSeq || 1) + 1; x.turnKey = 'y' + x.turnSeq; x.you.drawnThisTurn = 0; } t.active = G(st.turn);
+      for (const x of t.games) { if (st.only && x !== G(st.turn)) continue; x.turnSeq = (x.turnSeq || 1) + 1; x.turnKey = 'y' + x.turnSeq; x.you.drawnThisTurn = 0; } t.active = G(st.turn);   // only: just that seat's turn begins (a real turn order)
       if (t.turnNo != null) t.turnNo++;
     } else if (st.mark) {
       for (const k of [].concat(st.mark)) { const [seat, what] = k.split(':'); marks[k] = what === 'life' ? G(seat).you.life : G(seat).you[what].length; }
@@ -201,7 +202,7 @@ function runRow(r) {
       for (const [k, want] of Object.entries(st.count)) {
         const i0 = k.indexOf(':'), seat = k.slice(0, i0), what = k.slice(i0 + 1), g = G(seat);
         const [nm, ...path] = what.split('.'); const ob = path.length ? bfRef(seat + ':' + nm).o : null;
-        const got = path.length ? (!ob ? 'gone' : path[0] === 'damage' ? ob.damage || 0 : path[0] === 'loyalty' ? (ob.counters && ob.counters.loyalty) || 0 : path[0] === 'tapped' ? +!!ob.tapped : path[0] === 'chosenType' ? +!!ob.chosenType : path[0] === 'attacking' ? +!!ob.attacking : path[0] === 'hurt' ? +(ob.hurtKey === g.dmgKey()) : path[0] === 'counters' ? (ob.counters && ob.counters[path[1]]) || 0 : '?')
+        const got = path.length ? (!ob ? 'gone' : path[0] === 'damage' ? ob.damage || 0 : path[0] === 'loyalty' ? (ob.counters && ob.counters.loyalty) || 0 : path[0] === 'tapped' ? +!!ob.tapped : path[0] === 'chosenType' ? +!!ob.chosenType : path[0] === 'attacking' ? +!!ob.attacking : path[0] === 'kw' ? +!!(ob.home || g).hasKw(ob, path.slice(1).join('.')) : path[0] === 'hurt' ? +(ob.hurtKey === g.dmgKey()) : path[0] === 'counters' ? (ob.counters && ob.counters[path[1]]) || 0 : '?')
           : what === 'tokens' ? g.bf.filter(x => x.isToken).length: what === 'poison' ? g.you.poison || 0 : what === 'energy' ? (g.you.pcounters && g.you.pcounters.energy) || 0 : what === 'cmd' ? (G('me').opps.find(p => p.game === g) || {}).cmdDmg || 0 : what === 'hurt' ? +(g.you.hurtKey === g.dmgKey()) : what === 'life' ? g.you.life : ['hand', 'library', 'graveyard', 'exile'].includes(what) ? g.you[what].length : g.bf.filter(o => nameIs(o, what)).length;
         const w = typeof want === 'string' ? (marks[k] || 0) + +want : want;
         check(`${tag}${k} = ${want}`, got === w, typeof want === "string" ? got + " (was " + (marks[k] || 0) + ")" : got);
@@ -224,7 +225,7 @@ function runRow(r) {
       const [seat, n] = st.draw.split(':'); G(seat).draw(+n); settle();
     } else if (st.fight) {
       const a = bfRef(st.fight.att), bl = st.fight.blockers.map(x => bfRef(x));
-      a.o.attacking = true; a.o.tapped = true; for (const b of bl) b.o.blocking = a.g.turnKey;
+      a.o.attacking = true; a.o.tapped = true; for (const b of bl) { b.o.blocking = a.g.turnKey; (b.o.blockingAtts = b.o.blockingAtts || []).push(a.o); }   // as Table#declareBlocks records them
       a.g.combat = a.g.combat || { attackers: [a.o], blocked: new Set([a.o]) };
       t.fight(a.g, a.o, { dg: bl[0].g, blockers: bl.map(b => b.o) });
       for (const g of t.games) if (!g.eliminated) g.sba(); settle();

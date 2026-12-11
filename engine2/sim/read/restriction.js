@@ -494,7 +494,11 @@ function read(e, a, def, where) {
     const i = a.effects.indexOf(e), one = (lc(at).match(/\btargets?\b/g) || []).length === 1;
     for (let j = i - 1; j >= 0 && i > 0; j--) { const p = a.effects[j]; if (p && p.target && p.target.n_targets && (one || !e.target.n_targets)) { Object.defineProperty(rd, 'pickOf', { value: p, enumerable: false }); if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); break; } }
   }
-  const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def);
+  // P22b: "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): the prevention part's reading (prevent.js
+  // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
+  { const u = (!where || where === 'spell' || where === 'triggered' || where === 'activated') && require('./prevent_damage').readUnprev(e.text || at, def);
+    if (u && u.dur === 'turn' && !u.by && !u.combat) rd.form = 'unprev'; else if (u && u.dur === 'this' && /\bdeals?\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'damage'; } }   // the same ability deals it (Volcano Hellion; not Banefire's "if X is 5 or more")
+  const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else
   // by its resolution form. The rest is unread: the handler records a gap.
@@ -540,8 +544,7 @@ function readByPrinted(e, a, def) {
     if (r.noTransform && /can'?t transform/.test(t)) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
     if (r.exhaustAgain && /exhaust abilities as though/.test(t)) return true;
-    if (r.unprevAll && /^damage can'?t be prevented/.test(lc(e.text || a && a.text).trim())) return true;
-    if (r.combatUnprev && /combat damage that would be dealt by creatures you control can'?t be prevented/.test(t)) return true;
+    if (def.isPermanent !== false && [e.text, a && a.text].some(x => { const u = require('./prevent_damage').readUnprev(x || '', def); return u && u.dur === 'static'; })) return true;   // def.rdUnprev (P22b)
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
   }
   // P44b: the same words read as the card's own blocking rule (def.restrictions, Table#cardBlockWhy)
@@ -702,9 +705,7 @@ function printed(def) {
     // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
     // exhaust abilities as though they haven't been activated." (Game#activatable)
     exhaustAgain: /during your turn, as long as you haven'?t activated an exhaust ability this turn, you may activate exhaust abilities as though they haven'?t been activated/i.test(text),
-    // Sunspine Lynx: "Damage can't be prevented." (Table#unpreventable)
-    unprevAll: /(?:^|\n|\. )damage can'?t be prevented/i.test(text),
-    combatUnprev: /(?:^|\n|\. )combat damage that would be dealt by creatures you control can'?t be prevented/i.test(text),
+    // "Damage can't be prevented" (Sunspine Lynx, Questing Beast): read/prevent_damage.js readUnprev, def.rdUnprev (P22b)
     // The Aetherspark: "As long as … is attached to a creature, … can't be attacked" (Game#attackable).
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so"): Game#audit
     // records them unless every one is read (blockReqRead, set by parse).
@@ -1118,6 +1119,8 @@ function otherCard(r, def) {
   const t = selfWords(w, def).replace(/^[a-z0-9' ]+ — /, '');
   if (!t) return { unread: text || '(no words)' };
   if (DECK_RULE.test(t)) return { form: 'deck' };
+  // P22b: "Combat damage can't be prevented", "Damage that would be dealt by this creature can't be prevented" (def.rdUnprev)
+  { const u = require('./prevent_damage').readUnprev(text, def); if (u && u.dur === 'static') return { form: 'by', by: 'prevent_damage' }; }
   // A keyword's reminder text in the printed words: that keyword's part.
   const par = (String(def && def.text || '').match(/\([^)]*\)/g) || []).map(p => lc(p));
   if (par.some(p => p.includes(lc(text).replace(/\.$/, '').trim()))) return { form: 'by', by: 'keyword' };
