@@ -527,7 +527,7 @@ function printed(def) {
   if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
   return {
-    mayNotUntap: mnu,
+    mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
     locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => !/^as long as\b/i.test(x.trim())).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
@@ -565,7 +565,7 @@ function printed(def) {
     noLegendRule: /the "legend rule" doesn'?t apply to permanents you control/i.test(text),
     // Necrodominance: "Your maximum hand size is five" (Game#maxHandSize).
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
-    maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
+    maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
