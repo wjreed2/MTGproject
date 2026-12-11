@@ -2643,6 +2643,33 @@ for (const c of require('./fixtures/playtest-cards-k7b.json').cards) if (!ALL.ha
 // P51b: the person's seat picks what pays for delve, improvise and convoke (702.66 / 702.126 / 702.51): the cards exiled
 // from the graveyard, the artifacts and creatures tapped (castable's picks are only the default).
 for (const c of require('./fixtures/parts/p51b-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const c of require('./fixtures/parts/cost.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+// "Equip abilities you activate that target this creature cost {3} less" (Fervent Champion; Game#equipHostCost): the person is
+// asked which creature with each one's cost, and pays the cost of the one picked
+{
+  let TT = null, ask = null, legal = null;
+  scenario(deckOf(['Loxodon Warhammer', 'Fervent Champion', 'Hill Giant'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Loxodon Warhammer', 'Fervent Champion', 'Hill Giant'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; legal = ctx.legal; const e = ctx.legal.find(a => /Loxodon Warhammer: Equip/.test(a.label)); return e ? { type: 'activate', id: e.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'attach') { ask = p; return { choose: [p.options.find(o => o.name === 'Hill Giant').key] }; } return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], lw = g.bf.find(o => o.def.name === 'Loxodon Warhammer');
+  check('Loxodon Warhammer with Fervent Champion out: offered for {0}; asked which creature, each with its cost (Champion {0}, Hill Giant {3})', (legal || []).some(a => /Loxodon Warhammer: Equip/.test(a.label) && a.cost === '{0}') && !!ask && ask.options.length === 2 && /Fervent Champion \{0\}/.test(ask.text) && /Hill Giant \{3\}/.test(ask.text), [ask && ask.text, (legal || []).filter(a => /Warhammer/.test(a.label)).map(a => a.cost)]);
+  check('…Hill Giant picked: it is equipped and the full {3} is paid (three Plains tapped)', lw && lw.attachedTo && lw.attachedTo.def.name === 'Hill Giant' && g.bf.filter(o => o.def.name === 'Plains' && o.tapped).length === 3, [lw && lw.attachedTo && lw.attachedTo.def.name, g.bf.filter(o => o.def.name === 'Plains' && o.tapped).length]);
+}
+// "costs {3} less if it targets a tapped creature" (Game#spellCost targetIf): the person may pay in full and target any creature
+for (const full of [true, false]) {
+  let TT = null; const asks = [];
+  scenario(deckOf(['Luminous Rebuke'], 'Plains'), deckOf(['Serra Angel', 'Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains'], hand: ['Luminous Rebuke'] }, 1: { battlefield: ['Island', 'Serra Angel', 'Hill Giant'] },
+      after(T) { TT = T; T.games[1].bf.find(o => o.def.name === 'Hill Giant').tapped = true; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Luminous Rebuke' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'full_cost') return { yes: full };
+        if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Serra Angel') || p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const fq = asks.find(p => p.what === 'full_cost'), tq = asks.find(p => p.kind === 'choose');
+  const names = tq ? tq.options.map(o => o.name) : [];
+  if (full) check('Luminous Rebuke (the person\'s), Hill Giant tapped: asked to pay the full {4}{W}; yes: Serra Angel can be targeted and is destroyed', !!fq && /\{4\}\{W\}/.test(fq.text || '') && names.includes('Serra Angel') && at(TT, 1, 'Serra Angel') === 'graveyard', [fq && fq.text, names, at(TT, 1, 'Serra Angel')]);
+  else check('…no: {1}{W}, only the tapped Hill Giant is offered, and it is destroyed', !!fq && !names.includes('Serra Angel') && at(TT, 1, 'Hill Giant') === 'graveyard' && at(TT, 1, 'Serra Angel') === 'battlefield', [names, at(TT, 1, 'Hill Giant'), at(TT, 1, 'Serra Angel')]);
+}
 {
   // Treasure Cruise {7}{U} with one Island: the person exiles exactly the seven cards it names, keeping Llanowar Elves.
   let TT = null; const asks = [];

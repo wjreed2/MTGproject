@@ -1942,6 +1942,14 @@ function makePilot(options) {
       });
       const effs = d.statics.flatMap(r => r.a.effects || []), ctx = { src: obj, spell: true };
       if (kind === 'buyback') return !d.isPermanent && partsOk(1) ? 1 : 0;
+      // A cut "if it targets a tapped creature" (Game#_castable fullCost): paid in full when the opponents' creature most
+      // worth removing is not one the cut allows (spare mana: castable plans the full cost or keeps the cut).
+      if (kind === 'full_cost') {
+        const fits = obj.targetIf && obj.targetIf.fits; if (!fits) return 0;
+        const cs = g.foreignBf().filter(o => g.isCreature(o));
+        const best = cs.reduce((b, o) => (!b || threat(g, o) > threat(g, b) ? o : b), null);
+        return best && !fits(best) ? 1 : 0;
+      }
       // Offspring / squad (K7c): copies of a legendary creature die to the legend rule — never then. Offspring: paid when the
       // spare mana allows it (castable checks). Squad: as many copies as the spare mana pays, at most 3 (2 with other spells
       // in hand), its other parts as above.
