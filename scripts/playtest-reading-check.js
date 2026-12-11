@@ -33,6 +33,7 @@
 //                        (or owner, for another card's owner): the engine gives it to the ability's controller
 //   (added by DET2, 11 Dec audit: Sentinel of the Eternal Watch, Graveyard Shovel)
 //     reflexive_lost     "… When you do, … target …" with no reflexive branch in the data (Ancient Bronze Dragon)
+//     trigger_unread     an attack trigger read/trigger_attack.js leaves unread (it never triggers in play)
 //     who_chooses        "target creature that player controls" (one player's objects; the filter can only say every
 //                        opponent's) or "target player exiles a card from their graveyard" (that player chooses; no field)
 //   (added by DET4, 11 Dec D4c audit: Raffine, Scheming Seer)
@@ -244,6 +245,7 @@ function attackAsTapped(e, a) {
   }
   return null;
 }
+const TATK = require('../engine2/sim/read/trigger_attack');
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
   let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
@@ -260,6 +262,10 @@ function checkFace(face, oracle, kwNames) {
     for (const e of all) { blobParts.push(e.text || ''); if (e.condition && e.condition.text) blobParts.push(e.condition.text); if (e.token && e.token.abilities_text) blobParts.push(e.token.abilities_text); }
     const leaves = all.filter(e => !CONTAINERS.has(e.op));
     const atext = String(a.text || '');
+    // RF3: an attack trigger the engine's reader (read/trigger_attack.js) leaves unread never triggers in play (Game#_emit skips
+    // it): the card is not verified while its trigger is not read (a head naming two events is trigger_half's)
+    if (a.kind === 'triggered' && a.trigger && TATK.EVENTS.has(a.trigger.event)) { let rd = null; try { rd = TATK.read({ a: JSON.parse(JSON.stringify(a)) }, { name: face.face_name || face.name || '' }); } catch (_) {}
+      if (rd && !rd.kw && !rd.legacy && rd.unread && !/\battacks? or (?:becomes|blocks|is)\b/.test(rd.unread)) W('trigger_unread', `attack trigger not read: ${String(rd.unread).slice(0, 120)}`); }
     const textUses = new Map(); for (const e of all) if (e.text) textUses.set(e.text, (textUses.get(e.text) || 0) + 1);
 
     for (const e of all) {

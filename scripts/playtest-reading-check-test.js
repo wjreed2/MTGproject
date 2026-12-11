@@ -58,7 +58,7 @@ console.log('reading check: wordings it used to flag wrongly');
 
   // amounts: "for each" said before the verb, in the data's formula, or a keyword's reminder
   const W1 = 'Whenever Worf attacks, for each attacking non-Faerie creature, create a tapped and attacking 1/1 blue Faerie creature token with flying.';
-  check('"for each ..., create a token" (for each in the ability\'s words) is not an amount flag', codes([ab(W1, [{ op: 'create_token', n: { kind: 'count', of: { types: ['creature'] } }, token: { name: 'Faerie' }, text: 'create a tapped and attacking 1/1 blue Faerie creature token with flying' }], 'triggered', { trigger: { event: 'attack' } })], W1) === '');
+  check('"for each ..., create a token" (for each in the ability\'s words) is not an amount flag', codes([ab(W1, [{ op: 'create_token', n: { kind: 'count', of: { types: ['creature'] } }, token: { name: 'Faerie' }, text: 'create a tapped and attacking 1/1 blue Faerie creature token with flying' }], 'triggered', { trigger: { event: 'attack' } })], W1, { face_name: 'Worf' }) === '');
   const W2 = 'Create a 2/2 green Wolf creature token.';
   check('"create a" with a variable count is still an amount flag', codes([ab(W2, [{ op: 'create_token', n: { kind: 'variable', formula: 'a 2/2 green Wolf' }, token: { name: 'Wolf' }, text: W2 }])], W2) === 'amount');
 
@@ -226,6 +226,11 @@ console.log('D8: who chooses, and whose (who_chooses)');
     check('RF3d: "whenever you attack a player ... that player controls" (the attacked player, evt.opp) is not who_chooses (Seifer)', !codes(sf('attack', SF), SF).split(',').includes('who_chooses'), codes(sf('attack', SF), SF));
     const SA = 'Whenever this creature attacks, goad target creature that player controls.';
     check('…an attack trigger that names no attacked player still is', codes(sf('attack', SA), SA).split(',').includes('who_chooses')); }
+  { const WK = 'Whenever one or more creatures you control that entered this turn attack a player, target creature that player controls can\'t block this turn.';
+    const wk = [ab(WK, [{ op: 'restriction', target: { who: 'any', object: { types: ['creature'], text: 'that player controls' }, n_targets: 1 } }], 'triggered', { trigger: { event: 'attack', subject: { types: ['creature'], controller: 'you' } } })];
+    check('RF3d: an attack trigger read/trigger_attack.js leaves unread is trigger_unread (it never triggers in play)', codes(wk, WK).split(',').includes('trigger_unread'), codes(wk, WK));
+    const SF2 = 'Whenever you attack a player, goad target creature that player controls.';
+    check('…one it reads is not', !codes([ab(SF2, [{ op: 'goad', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 } }], 'triggered', { trigger: { event: 'attack' } })], SF2).split(',').includes('trigger_unread')); }
   check('RF3c: "choose an opponent. That player returns a card" (read/reanimate.js opp_own: that player picks) is not (Skullwinder)', !codes([ab(SW, [{ op: 'return_from_gy', target: { who: 'target_opponent', object: { zone: 'graveyard' } }, text: 'then choose an opponent. That player returns a card from their graveyard to their hand' }], 'triggered', { trigger: { event: 'etb' } })], SW).split(',').includes('who_chooses'));
   check('…a "that player returns" read some other way (no opponent chosen) still is', codes([ab(SW, [{ op: 'return_from_gy', target: { who: 'target_opponent', object: { zone: 'graveyard' } }, text: 'That player returns a card from their graveyard to their hand' }], 'triggered', { trigger: { event: 'etb' } })], SW).split(',').includes('who_chooses'));
   const MS = "Whenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.";
