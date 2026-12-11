@@ -163,6 +163,19 @@ console.log('reading check');
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:soulshift']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:soulshift']), new Set(), true) === 'verified');
 }
 {
+  console.log('P51: crew / echo / cumulative upkeep wordings read/keyword.js leaves unread give words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const cases = [
+    ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Discard a card']]), text: 'Flying\nEcho\u2014Discard a card.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
+    ['cumulative upkeep', { name: 'Test Gorger', keywords: new Map([['cumulative upkeep', 'Sacrifice a creature']]), text: 'Cumulative upkeep\u2014Sacrifice a creature.', abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
+    ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
+  ];
+  for (const [k, odd, plain] of cases) {
+    check(`${odd.text.split('\n').pop()} is words:keyword:${k}`, L.partsOf(odd).has('words:keyword:' + k), [...L.partsOf(odd)]);
+    check(`${plain.text.split('\n').pop()} is plain keyword:${k}`, !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [...L.partsOf(plain)]);
+  }
+}
+{
   console.log('P39b: level up / sunburst wordings read/keyword.js leaves unread give words:keyword:level up / words:keyword:sunburst');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Hexdrinker', keywords: new Map([['level up', '{1}']]), text: 'Level up {1}\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything', abilities: [] };

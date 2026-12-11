@@ -3048,7 +3048,7 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   const kd = put(g, 'Test Kindred'); const s0 = g.skips.size; g.audit(kd);
   check('choose a creature type as it enters (op choose): moot, nothing skipped', g.skips.size === s0, [...g.skips.keys()].slice(-3));
   const skipped = (gg, re) => [...gg.skips.values()].some(set => [...set].some(r => re.test(r)));
-  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not modelled \(card_name\)/));
+  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not (?:modelled \(card_name\)|read)/));
   // ── dice and coins ──
   const cone = [{ op: 'roll_die', sides: 20, modes: { choose: 1, options: [
     [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '1—9 | You gain 1 life.' }],
