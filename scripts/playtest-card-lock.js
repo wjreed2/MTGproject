@@ -149,13 +149,30 @@ function useGaps(def) {
   // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)
   const flowOnly = (c, a) => { let r; try { r = RB.read(c); } catch (_) { return true; } if (!r || r.k !== 'text' || RB.words(c).some(Boolean)) return false;
     RB.flow(c, 0); return !(a.kind === 'mana' && RB.flow(c, 31)); };
+  // D1e (DET5, D4d audit: The Last Agni Kai, Command Bridge): an instant's / sorcery's effects sit in kind 'static' abilities and
+  // run through effects.js run like any other (DET4 note 5): walked too. An "unless" condition is asked when none of effects.js
+  // run's own unless paths takes it (an opponent's tax TAX_UNLESS / TAX_MAY, a counter's rd.unless, "unless you discard / pay /
+  // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
+  // F.condition, and null there is the same 'condition: unless …' skip.
+  const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
+  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
+  // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
+  const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];
+    return ks.some(k => new RegExp('\\b' + k.split(' ').pop() + ' cost\\b', 'i').test(t)); };
+  const unlessAsked = (e, c) => { if (!/^\s*unless\b/i.test(c.text)) return true;
+    if (e.op === 'counter_spell' || kwCost(c.text) || e.rdCond || (e.rd && e.rd.condRead)) return false;
+    const tx = (e.text || '') + ' ' + c.text; if (UNLESS_OWN.some(r => r.test(tx)) || UM.test(String(c.text).trim())) return false;
+    let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } return !f; };
+  // (a spell's cost_reduction / cost_increase is Game#costOf's, read by its own part: not run by effects.js run)
+  const COST_OPS = new Set(['cost_reduction', 'cost_increase']);
   for (const a of def.abilities) {
-    if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana')) continue;
+    if (!a || (a.kind !== 'activated' && a.kind !== 'triggered' && a.kind !== 'mana' && !spellStatic(a))) continue;
     if (a.kind === 'activated') { let rd = null; try { rd = RA.read(a, def); } catch (_) { rd = null; }
       for (const c of (rd && rd.t && rd.t.conds) || []) if (nul({ text: 'Activate only ' + c })) out.push({ part: 'words:condition', reason: 'activation condition not read: Activate only ' + c }); }
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition;
-      if (e.op !== 'branch' && c && c.text && !stepOnly(c) && !levelBand(c) && !/^\s*unless\b/i.test(c.text) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stepOnly(c) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);

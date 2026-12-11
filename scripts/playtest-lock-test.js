@@ -86,6 +86,16 @@ console.log('card lock');
     const tg = d => L.useGaps(d).filter(u => /^throws/.test(u.reason));
     check('D15: "deals damage equal to that card\'s mana value" after a discard throws -> words:damage (Hellhole Rats)', tg(hr({ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player', n_targets: 1 } })).some(u => u.part === 'words:damage'), L.useGaps(hr({ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' } })));
     check('D15: …the same amount after a draw (no ctx.discarded) is not', !tg(hr({ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } })).length); }
+  // D1e (DET5): a spell's effects (kind 'static' on a non-permanent) and "unless" conditions effects.js run asks F.condition
+  { const sp = cond => ({ name: 'Sp', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text: 'x', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: cond } }] }] });
+    const cg = d => L.useGaps(d).filter(u => u.part === 'words:condition').map(u => u.reason);
+    check('D1e: a spell\'s effect condition nothing reads is words:condition (The Last Agni Kai)', cg(sp('When target creature other than this creature dies this turn')).length === 1, cg(sp('When target creature other than this creature dies this turn')));
+    check('D1e: …a read one is not', !cg(sp('If you control an artifact')).length);
+    const et = cond => ({ name: 'Cb', isPermanent: true, types: new Set(['land']), keywords: new Map(), abilities: [{ kind: 'triggered', text: 'x', trigger: { event: 'etb' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } }, condition: { text: cond } }] }], triggers: [], statics: [] });
+    check('D1e: "unless you tap an untapped permanent you control" is words:condition (Command Bridge)', cg(et('unless you tap an untapped permanent you control')).length === 1, cg(et('unless you tap an untapped permanent you control')));
+    check('D1e: …"unless you pay {2}" / "unless that player pays {3}" (effects.js run\'s own unless paths) are not', !cg(et('unless you pay {2}')).length && !cg(et('unless that player pays {3}')).length);
+    const echo = Object.assign(et('unless you pay its echo cost'), { keywords: new Map([['echo', null]]) });
+    check('D1e: …nor a keyword\'s own cost ("unless you pay its echo cost")', !cg(echo).length); }
   // D1c-b (DET4): a "this way" condition no step record answers (Come Back Wrong), or one the step before does not record
   { const sp = (op, cond) => ({ name: 'Cb', isPermanent: false, types: new Set(['sorcery']), keywords: new Map(), abilities: [{ kind: 'static', text: 'x', effects: [{ op, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, n: { kind: 'fixed', value: 1 } }, { op: 'branch', condition: { text: cond }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }] }] });
     const wg = d => L.useGaps(d).filter(u => u.part === 'words:condition' && /this way condition/.test(u.reason)).map(u => u.reason);
