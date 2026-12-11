@@ -144,6 +144,11 @@ function whoOther(e, a, leaves) {
     const m = WHO_OTHER.exec(c);
     if (!m) continue;
     if (who === 'owner' && !/'s owner$/.test(m[1])) continue;                                          // "its owner": the data's owner
+    // rf2 (11 Dec): who 'controller' in the data is the controller of the object the ability acts on or the event is about,
+    // not the ability's own (effects.js resolveWho 'controller' -> 'that' for an opponent's event; runList thatController for
+    // the object just removed / countered: Swords to Plowshares, Beast Within, Swan Song, Wild Growth, Massacre Wurm, ...).
+    // So "its controller" / "that creature's controller" agree with it anywhere, and "that player" in a triggered ability.
+    if (who === 'controller' && (/(?:^its|'s) controller$/.test(m[1]) || (m[1] === 'that player' && a.kind === 'triggered'))) continue;
     return `"${m[1]} …" but who is ${who} (${e.op}): ${c.slice(0, 90)}`;
   }
   return null;

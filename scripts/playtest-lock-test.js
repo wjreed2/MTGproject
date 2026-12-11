@@ -622,6 +622,20 @@ async function poolTests() {
   check('mana doubling (no reader) is words:keyword:double', L.partsOf(odd).has('words:keyword:double') && L.partsOf(odd).has('keyword:double'), [...L.partsOf(odd)]);
   check('a pump that doubles power is plain keyword:double', !L.partsOf(plain).has('words:keyword:double') && L.partsOf(plain).has('keyword:double'), [...L.partsOf(plain)]);
 }
+{
+  console.log('K2: entwine / splice / overload / escape / disturb / dash / encore / embalm / blitz: an unread cost line gives words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const mk = (name, k, line) => ({ name, keywords: new Map([[k, null]]), text: line, abilities: [], statics: [] });
+  const CASES = [['escape', 'Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.', 'Escape—{3}{B}{B}, Exile four other cards from your graveyard.'],
+    ['overload', 'Overload {X}{X}{R}{R}', 'Overload {6}{U}'], ['blitz', 'Blitz—{2}{R}, Exile a creature card from your graveyard.', 'Blitz—{2}{B}{B}, Pay 2 life.'],
+    ['entwine', 'Entwine {X}', 'Entwine—Sacrifice two lands.'], ['splice', 'Splice onto Arcane—Discard two cards and pay {X}.', 'Splice onto Arcane {1}{R}'],
+    ['dash', 'Dash {X}{R}', 'Dash {1}{R}'], ['disturb', 'Disturb {X}', 'Disturb {1}{W}'], ['encore', 'Encore—{X}, Exile a creature card.', 'Encore {5}{R}'], ['embalm', 'Embalm—{1}, Exile a creature card from your graveyard.', 'Embalm {W}']];
+  for (const [k, oddLine, plainLine] of CASES) {
+    const o = mk('Test Odd ' + k, k, oddLine), p = mk('Test Plain ' + k, k, plainLine);
+    check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
+    check(`${k}: a read one is plain keyword:${k}`, !L.partsOf(p).has('words:keyword:' + k) && L.partsOf(p).has('keyword:' + k), [...L.partsOf(p)]);
+  }
+}
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
