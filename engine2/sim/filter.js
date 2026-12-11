@@ -382,6 +382,8 @@ let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
 function matches(g, f, obj, src, ref, opts) {
   LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
+  // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
+  if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (obj.home || g).isCreature(obj) && !src.targetIf.fits(obj)) return false;
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
   if (f.bargain) return obj.zone === 'battlefield' && g.bf.includes(obj) && (!!obj.isToken || obj.def.types.has('artifact') || obj.def.types.has('enchantment'));

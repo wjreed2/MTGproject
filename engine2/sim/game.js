@@ -4446,6 +4446,8 @@ class Game {
       const rd = RC.read(e, rec.a, d);
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
+      // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
+      if (rd.targetIf) { const fits = o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking); const any = this.foreignBf().some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any ? { fits } : null; if (!any) continue; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
@@ -6601,10 +6603,12 @@ class Game {
   activateFromHand(obj, rec, info) {
     const rdh = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey;
     if (rdh.t.once) obj.used['once' + rec.idx] = true;
-    this.note(`${rdh.handExile ? 'exile' : 'discard'} ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
+    this.note(`${rdh.handStay ? 'activate' : rdh.handExile ? 'exile' : 'discard'} ${obj.def.name}${rdh.handStay ? ' from hand' : ''} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (rec.cycInst && rec.cycInst.cost.life) this.loseLife(rec.cycInst.cost.life, { pay: true });   // P50
     // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
+    // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): it stays in hand; the effect moves it
+    if (rdh.handStay) { this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     if (rdh.handExile) { this.move(obj, 'exile'); this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     this.move(obj, 'graveyard');
     { const tk = this.table ? this.table.turnId() : this.turnKey; if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
