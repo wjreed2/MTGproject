@@ -34,6 +34,8 @@ const TESTS = [
   "sim-part-p23-test.js scripts/fixtures/parts/set_pt.json",
   "sim-part-p23-test.js scripts/fixtures/parts/transform_flip.json",
   "sim-part-p23-test.js scripts/fixtures/parts/change_type-p23b.json",
+  "sim-part-p23-test.js scripts/fixtures/parts/change_type-p23c.json",
+  "sim-part-p23-test.js scripts/fixtures/parts/transform_flip-p23c.json",
   "sim-part-put_counter-test.js",
   "sim-part-create_token-test.js",
   "engine-integration-test.js",

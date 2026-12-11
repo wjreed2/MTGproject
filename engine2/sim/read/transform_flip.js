@@ -75,6 +75,17 @@ function readOne(e, a, def) {
     for (const s2 of clauses(a.text)) { const c = norm(s2, def); if (/^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.test(c) && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
     if (hits.length === 1 && hits[0]) return hits[0][2] === 'flip' ? { form: 'flip', may: !!hits[0][1], scope: { k: 'self' }, _t: t } : { form: 'transform', may: !!hits[0][1], scope: { k: 'self' }, then: null, _t: t };
   }
+  // P23c: a "becomes" sentence the card data filed as transform_flip (Liquimetal Coating, Opal Acrolith, Thundersteel
+  // Colossus's crew line, Shimmering Mirage): no transform / flip / face words, so it is a type change; read/change_type.js
+  // reads it as it reads its own (form 'ct': the change_type reading the handler applies), else it stays unread
+  { const words = lc(e.text || a.text || '');
+    // the data's spelled-out crew ability (Game#crew does it; read/change_type.js 'crew')
+    if (/^crew \d+\b/i.test(String(a.text || '').trim()) && def && def.keywords && def.keywords.has('crew')) return { form: 'ct', ct: { form: 'by', by: 'crew', _t: t }, _t: t };
+    if (!/\b(transform(?:s|ed)?|convert(?:s|ed)?|flip(?:s|ped)?|face[- ](?:up|down)|meld)\b/.test(words) && /\b(becomes?|is|are)\b/.test(words)) {
+      const sh = Object.assign({}, e, { op: 'change_type' }); delete sh.rd;
+      let r = null; try { r = require('./change_type').read(sh, { kind: a.kind || 'activated', text: e.text || a.text || '', effects: [sh], trigger: a.trigger, cost: a.cost }, def); } catch (_) { r = null; }
+      if (r && (r.form === 'shape' || (r.form === 'by' && (r.by === 'crew' || r.by === 'station')))) return { form: 'ct', ct: r, _t: t };
+    } }
   return { unread: (e.text || a.text || '').slice(0, 120), _t: t };
 }
 
