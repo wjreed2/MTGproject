@@ -1094,8 +1094,9 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${src.def.name}: protection from what for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.map(o => word[o] || o.replace(/^from /, '')), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },
-    chooseColor(g, obj) {
-      const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+    chooseColor(g, obj, ctx) {
+      const not = ctx && ctx.choice && ctx.choice.not;   // P48: every colour the words allow ("other than blue")
+      const dflt = ai.chooseColor(g, obj, ctx), list = ['W', 'U', 'B', 'R', 'G'].filter(c => c !== not), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a colour`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });
       return list[i] || dflt;
     },
@@ -1112,16 +1113,34 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: which of its creature types is replaced?`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
       return types[i] || dflt;
     },
-    chooseCreatureType(g, obj) {
-      const dflt = ai.chooseCreatureType(g, obj);
+    chooseCreatureType(g, obj, c) {
+      const dflt = ai.chooseCreatureType(g, obj, c), not = c && c.not;
       const n = new Map();
       for (const o of g.you.library.concat(g.you.hand, g.bf, g.you.command, g.you.graveyard)) if (o.def.isCreature) for (const t of o.def.subLc) n.set(t, (n.get(t) || 0) + 1);
-      const types = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 11);
-      for (const t of ['human', 'elf', 'goblin', 'zombie', 'dragon', 'wizard', 'soldier', 'merfolk', 'vampire', 'angel']) if (types.length < 12 && !types.includes(t)) types.push(t);
+      // P48: every creature type (205.3m) is a legal choice: the deck's own first, most common first, then the rest A to Z
+      const types = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      for (const t of require('../sim/data/creature-types.json')) if (!types.includes(t)) types.push(t);
       if (dflt && !types.includes(dflt)) types.unshift(dflt);
+      if (not) { const i = types.indexOf(not); if (i >= 0) types.splice(i, 1); }
       const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a creature type`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
       return types[i] || dflt;
+    },
+    /**
+     * P48: "Choose a card name" (read/choose.js rd). The person is offered every name of a card in the game that fits the
+     * words (every seat's cards in every zone, their own library too), the AI's pick first. A name of a card that is not in
+     * the game needs a typed name (no such prompt yet: QUEUE TAILS).
+     */
+    chooseCardName(g, src, rd, ctx) {
+      const dflt = ai.chooseCardName(g, src, rd, ctx), CH = require('../sim/read/choose');
+      const names = [];
+      const seats = g.table ? g.table.games : [g];
+      for (const h of seats) for (const o of h.bf.concat(h.you.hand, h.you.library, h.you.graveyard, h.you.command, h.you.exile || [])) if (o && o.def && !o.isToken && CH.nameFits(rd || {}, o.def) && !names.includes(o.def.name)) names.push(o.def.name);
+      names.sort();
+      if (dflt) { const i = names.indexOf(dflt); if (i >= 0) names.splice(i, 1); names.unshift(dflt); }
+      if (!names.length) return dflt;
+      const i = D.pickOne({ card: src, text: `${src ? src.def.name + ': ' : ''}choose a card name`, options: names, dflt: 0 });
+      return names[i] || dflt;
     },
     /** "Enchant player" (a curse): which player it enchants. */
     choosePlayerForAura(g, aura) {

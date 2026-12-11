@@ -95,6 +95,10 @@ const LOCKS = [
   // the Great Creator, Collector Ouphe, Cursed Totem, Drana and Linvala). Mana abilities are activated abilities too (605.1a).
   [/activated abilities of ((?:artifacts|creatures|enchantments|planeswalkers|lands)(?:(?:,| and| or|, and|, or) (?:artifacts|creatures|enchantments|planeswalkers|lands))*) your opponents control can'?t be activated/i, m => ({ kind: 'no_activate', types: permTypes(m[1]) })],
   [/(?:^|\n|\. )activated abilities of ((?:artifacts|creatures|enchantments|planeswalkers|lands)(?:(?:,| and| or|, and|, or) (?:artifacts|creatures|enchantments|planeswalkers|lands))*) can'?t be activated/i, m => ({ kind: 'no_activate', all: true, types: permTypes(m[1]) })],
+  // P48: a ban on the name the permanent chose as it entered (read/choose.js; obj.chosenName): Pithing Needle, Sorcerous
+  // Spyglass ("… unless they're mana abilities"), Phyrexian Revoker; Nevermore ("Spells with the chosen name can't be cast").
+  [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
+  [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
 ];
 function permTypes(w) { return (lc(w).match(/artifact|creature|enchantment|planeswalker|land/g) || []); }
 function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t.replace(/-/g, '')]; }   // 'noncreature', 'nonphyrexian', 'creature'
