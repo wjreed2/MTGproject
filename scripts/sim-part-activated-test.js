@@ -30,6 +30,7 @@ function stubD(answers, asked) {
     ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
     choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c) || x === c)); },
     chooseStack: () => null,
+    chooseAnyTarget: () => null,   // (P11c: no damage target asked here)
     priority: () => null,
   };
 }
@@ -695,6 +696,47 @@ for (const name of ["Veteran's Voice", 'Krovikan Plague']) {
   const f = put('Forest'); const au = put('Earthlore'); au.attachedTo = f; g.dirty();
   f.tapped = true; g.dirty();
   check('Earthlore: its land tapped → not offered', !can(g, au, au.def.activated[0]));
+}
+
+console.log('P11c: "Discard a creature card" / "a land card" (the data splits it) and "a Mountain card or a red card"');
+for (const [name, kind, good, bad] of [['Tortured Existence', 'creature', 'Hill Giant', 'Opt'], ['Seismic Assault', 'land', 'Forest', 'Hill Giant'], ['Borborygmos Enraged', 'land', 'Forest', 'Hill Giant'],
+  ["Chandra's Regulator", 'Mountain or red', 'Lightning Bolt', 'Opt'], ["Chandra's Regulator", 'Mountain or red', 'Mountain', 'Memnite'], ['Sanctum of Shattered Heights', 'land or Shrine', 'Forest', 'Hill Giant']]) {
+  // (Sanctum deals X = Shrines you control: the AI does not start it for 0 damage; the person's seat here, as the rules allow it)
+  const { g, put, lands } = pod([name, 'Hill Giant', 'Opt', 'Lightning Bolt', 'Grizzly Bears'], name === 'Sanctum of Shattered Heights' ? { human: { discard: good } } : undefined);
+  const o = put(name); lands(3, 'Swamp'); lands(2, 'Mountain'); lands(2);
+  const rec = o.def.activated.find(r => (r.a.cost || {}).discard);
+  check(`${name}: read as discarding a ${kind} card`, !!rec && RA.read(rec.a, o.def).parts.some(p => p.k === 'discard_kind') && !RA.read(rec.a, o.def).unread, rec && RA.read(rec.a, o.def));
+  if (name === 'Tortured Existence') put('Grizzly Bears', 'graveyard');   // (its target: a creature card in the graveyard)
+  if (name === 'Sanctum of Shattered Heights') put('Memnite');            // (its target: a creature or planeswalker)
+  for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  const b = put(bad, 'hand');
+  check(`  only ${bad} in hand → not offered, and the person's seat says what card it needs`, !can(g, o, rec) && new RegExp('needs 1 .*card in hand to discard', 'i').test(why(g, o, rec) || ''), why(g, o, rec));
+  const c = put(good, 'hand');
+  const info = act(g, o, rec);
+  check(`  with ${good} in hand: offered, and ${good} is the card discarded (${bad} kept)`, !!info && c.zone === 'graveyard' && b.zone === 'hand', { info: !!info, good: c.zone, bad: b.zone });
+}
+{
+  const { g, put, lands } = pod(['Seismic Assault', 'Forest', 'Mountain', 'Hill Giant'], { human: { discard: 'Mountain' } });
+  const o = put('Seismic Assault'); for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  put('Hill Giant', 'hand'); const f = put('Forest', 'hand'); const m = put('Mountain', 'hand');
+  const info = quiet(g, () => g.activatable(o, recOf(o))); if (info) g.activate(o, recOf(o), info);
+  check('the person (Seismic Assault): asked which land, the one named (Mountain) is discarded', m.zone === 'graveyard' && f.zone === 'hand', { m: m.zone, f: f.zone, asked: g.asked });
+}
+
+console.log('P11c: "Exile the top [creature] card of your graveyard"');
+for (const [name, kind] of [['Necratog', 'creature'], ['Zombie Scavengers', 'creature'], ['Alms', ''], ["Nature's Kiss", '']]) {
+  const { g, put, lands } = pod([name, 'Hill Giant', 'Grizzly Bears', 'Opt', 'Memnite']);
+  const o = put(name); lands(2);
+  if (name === "Nature's Kiss") { const m = put('Memnite'); o.attachedTo = m; g.dirty(); }
+  if (name === 'Alms') put('Memnite');
+  const rec = recOf(o);
+  check(`${name}: read as exiling the top ${kind ? kind + ' ' : ''}card of the graveyard`, (p => p && p.kind === kind)(RA.read(rec.a, o.def).parts.find(p => p.k === 'gy_top')) && !RA.read(rec.a, o.def).unread, RA.read(rec.a, o.def));
+  check(`  empty graveyard → not offered, and said`, !can(g, o, rec) && /in your graveyard to exile/.test(why(g, o, rec) || ''), why(g, o, rec));
+  const under = put('Hill Giant', 'graveyard'); const top = put('Opt', 'graveyard');
+  const want = kind === 'creature' ? under : top;
+  const info = quiet(g, () => g.activatable(o, rec));
+  if (info) { g.activate(o, rec, info); settle(g.table); }
+  check(`  ${kind ? 'Hill Giant (the top creature card, under Opt)' : 'Opt (the top card)'} is the card exiled, nothing else`, !!info && want.zone === 'exile' && (want === under ? top : under).zone === 'graveyard', { info: !!info, under: under.zone, top: top.zone });
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

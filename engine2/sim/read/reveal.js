@@ -40,6 +40,10 @@ const WHOSE = {
 };
 const SUBJ = { 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'each player': 'each', 'each opponent': 'opps', they: 'that', 'its controller': 'owner', 'its owner': 'owner', "that creature's controller": 'owner', 'an opponent': 'opp', 'defending player': 'defending' };
 const SUBJ_RE = '(target player|target opponent|that player|each player|each opponent|they|its controller|its owner|that creature\'s controller|an opponent|defending player)';
+// P45b: the effects that do the rest of "reveals their hand and you choose … / and discards …" (their own readers read it)
+const HAND_RIDER_OPS = new Set(['discard', 'exile', 'search_library', 'damage', 'tuck']);
+// P45b: the words of a clash (701.30), as one effect or split over several
+const CLASH = /^(?:clash with an opponent(?:[:.] .*)?|each clashing player reveals the top card of their library(?:,? then puts? (?:it|that card) on (?:top or bottom|their choice of the top or bottom)(?: of their library)?)?|each clashing player puts (?:it|that card) on (?:top or bottom|their choice of the top or bottom)(?: of their library)?)$/;
 
 function read(e, a, def, cl) {
   if (!e || (e.op !== 'reveal' && e.op !== 'look_at')) return null;
@@ -73,6 +77,13 @@ function classify(e, rd, w0, at, a, def) {
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
   if (/\bsearch(?:es)? (?:your|their|its owner's|target player's|that player's) library\b/.test(w) || (/^reveal (?:it|them|that card|those cards)\b/.test(w) && /\bsearch (?:your|their) library\b/.test(at) && !/\btop\b/.test(w))) return set('by', { by: 'search' });
   if (/\bexplores?\b/.test(w)) return set('by', { by: 'explore' });
+  // P45b: clash (701.30): "clash with an opponent" (with or without its reminder) / "each clashing player reveals the top card
+  // of their library, then puts it on top or bottom": Game#clash; the clash's other sentences filed as their own effects
+  // (choose "Clash with an opponent.", tuck "each clashing player puts that card on …") are this one's (claimed)
+  if (CLASH.test(w)) {
+    for (const x of listOf(a && a.effects, [])) if (x !== e && x.op !== 'branch' && x.op !== 'modal' && CLASH.test(clean(x.text, def).replace(/\.$/, '').replace(/^(?:then|and),? /, ''))) claim(x);
+    return set('clash', { pub: true });
+  }
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
@@ -96,14 +107,43 @@ function classify(e, rd, w0, at, a, def) {
   let m;
   // "reveal it" / "reveal that card" / "reveal those cards": what the effect before found or drew
   if ((m = /^reveal (it|them|that card|those cards|the card|the cards)( and put (?:it|that card|them) into your hand)?$/.exec(w))) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return set('shown', { plural: /them|those|cards/.test(m[1]), toHand: !!m[2] && !(nx && nx.op === 'draw') }); }   // a draw filed after it puts the card (Sarinth Steelseeker)
+  // P45b: "Look at a card at random in target player's hand" (Urza's Bauble): only the looker sees it
+  if ((m = /^look at a card at random in (target player's|target opponent's|that player's) hand$/.exec(w))) return set('hand_random', { whose: WHOSE[m[1]], pub: false });
   // "target opponent reveals a card at random from their hand"
   if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? a card at random from (?:their|your) hand$').exec(w))) {
     const whose = m[1] ? SUBJ[m[1]] : 'you';
     if (!whose || whose === 'defending' || whose === 'opp') return unread(w);
     return set('hand_random', { whose });
   }
+  // P45b: "target player reveals three cards from their hand and you choose one of them" / "reveals X cards …, where X is …" /
+  // "a number of cards … equal to …": the discard after it reveals them and has the choice made (read/discard.js rd.revealN)
+  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? (a|an|one|two|three|four|five|x|a number of) cards? from (?:their|your) hand\\b(?! at random)').exec(w))) {
+    const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+    let dr = null; try { dr = nx && nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
+    if (dr && !dr.unread && dr.revealN !== undefined) return set('by', { by: 'discard' });
+    return unread(w);
+  }
+  // P45b: a whole hand revealed, then a rider the effect after it does ("and you choose a nonland card from it. Exile that
+  // card", "and discards all nonland cards", "then you choose a card other than a basic land card from it"): the hand is
+  // revealed here, the choice and what happens to it are that effect's (exile / discard / search_library / damage)
+  { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+    const mh = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?reveals? (?:their|his or her|your) hand(?:,? and |,? then |\\. )(?:you choose\\b.* from it|discards? .+)$').exec(w);
+    if (mh && nx && HAND_RIDER_OPS.has(nx.op)) {
+      const whose = mh[1] ? SUBJ[mh[1]] : 'you';
+      if (!whose || whose === 'defending') return unread(w);
+      return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: true, rider: nx.op });
+    }
+    // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
+    // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
+    const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it$/.exec(w);
+    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile')) {
+      let dr = null; try { dr = nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
+      if (nx.op === 'discard' && !(dr && !dr.unread && dr.caster)) return unread(w);
+      if (nx.op === 'exile' && !(nx.rd && nx.rd.form === 'hand' && nx.rd.chooser === 'you')) return unread(w);
+      return set('hand', { whose: WHOSE[ml[1]], pub: false, rider: nx.op });
+    } }
   // a whole hand
-  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's) hand$/.exec(w))) {
+  if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
     if (!whose || whose === 'defending') return unread(w);
     return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: /reveal/.test(m[2]) });
@@ -130,15 +170,65 @@ function classify(e, rd, w0, at, a, def) {
       if (n == null && !e.n) return unread(w);
       const extra = {};
       if ((m = /^(?:,? ?then )?(?:put them back in any order|put them back on top of your library in any order)(?:\. you may shuffle(?: your library)?)?$/.exec(tail))) { extra.back = 'any'; extra.mayShuffle = /shuffle/.test(tail); tail = ''; }
+      // P45b: "… then put them back in any order. You may have that player shuffle." (Portent): you decide, that player shuffles
+      else if (whose !== 'you' && /^(?:,? ?then )?put them back in any order\. you may have that player shuffle(?: their library)?$/.test(tail)) { extra.back = 'any'; extra.mayShuffle = 'that'; tail = ''; }
       else if (/^and put (?:it|that card) into your hand$/.test(tail)) { extra.toHand = true; tail = ''; }
+      // P45b: the pick in the same effect: "…, then put one of them into your hand and the rest into your graveyard" (Organ
+      // Hoarder), ". Put up to two of them into your hand and the rest on the bottom of your library in a random order" (The
+      // Mana Rig): read/search_library.js pickWords, run after the look (rd.then)
+      else if (whose === 'you' && /^(?:,? ?then |\. )put\b/.test(tail)) {
+        const t2 = tail.replace(/^(?:,? ?then |\. )/, ''), upTo = /^put up to \w+ of (?:them|those cards)\b/.test(t2);
+        let p = null; try { p = RSL.pickWords(t2.replace(/^put up to (\w+) of\b/, 'put $1 of'), {}); } catch (_) { p = null; }
+        if (p && upTo) p.upTo = true;
+        if (p && !p.unread && p.form === 'among' && p.to && p.find) { extra.then = { form: 'among', find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, may: !!p.may, reveal: false }; tail = ''; }
+      }
       if (tail) return unread(w);
       if (whose !== 'you' && whose !== 'each' && extra.toHand) return unread(w);
       return set('top', Object.assign({ whose, n }, extra));
     } }
   if ((m = /^(reveal|look at) that many cards from the top of your library$/.exec(w))) { if (!e.n) return unread(w); return set('top', { whose: 'you', n: null }); }
+  // P45b: another player reveals until (Polymorph, Proteus Staff, Transmogrify, Shape Anew): whose library, and what the
+  // effects after it do with the card found ("The player puts that card onto the battlefield") and with the rest ("then
+  // shuffles all other cards revealed this way into their library" / "and the rest on the bottom of their library in any
+  // order"): read here, those effects are this one's (claimed)
+  // ("… that shares a card type with that permanent / with it": the permanent the effect before removed, as it last existed)
+  const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
+  if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
+    const whose = SUBJ[m[1]];
+    const d = RSL.descOf(m[3] || m[5]);
+    if (!whose || whose === 'defending' || whose === 'opp' || !d || d.any || / and |,/.test(m[3] || m[5])) return unread(w);
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), took = [];
+    const restOf = s => (/^(?:then )?shuffles? (?:all other cards revealed this way|the rest|all the other revealed cards) into (?:their|its owner's) library$/.test(s) ? 'shuffle'
+      : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in any order$/.test(s) ? 'bottom_any'
+      : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in a random order$/.test(s) ? 'bottom_random' : null);
+    const n1 = L[i + 1] && clean(L[i + 1].text, def).replace(/\.$/, '');
+    const hm = n1 && /^(?:the player|that player|they|its controller) puts? that card onto the battlefield(?:(?:,? and|,) (.+))?$/.exec(n1);
+    if (!hm) return unread(w);
+    took.push(L[i + 1]);
+    let rest = hm[1] ? restOf(hm[1]) : null;
+    if (hm[1] && !rest) return unread(w + '. ' + n1);
+    if (!rest) { const n2 = L[i + 2] && clean(L[i + 2].text, def).replace(/\.$/, ''); rest = n2 ? restOf(n2) : null; if (rest) took.push(L[i + 2]); }
+    if (!rest) return unread(w + '. ' + n1);
+    for (const x of took) claim(x);
+    return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true, hitTo: 'battlefield', hitCtl: 'owner', rest, shareType: shareRemoved ? 'removed' : null });
+  }
   // "reveal cards from the top of your library until you reveal a creature card"
-  const hitTo = /\. put that card into your hand$/.test(w) ? 'hand' : null;     // "… Put that card into your hand" in the same effect
-  w = w.replace(/\. put that card [^.]*$/, '');
+  const hitTo = /(?:\.|, then) put that card into your hand$/.test(w) ? 'hand' : null;     // "… Put that card into your hand" in the same effect
+  w = w.replace(/(?:\.|, then) put that card [^.]*$/, '');
+  // P45b: "Choose a card name. … reveal cards from the top of your library until you reveal a card with the chosen name / that
+  // name" (Demonic Consultation, Spoils of the Vault): the name the choose effect before it chose (ctx.chosenName)
+  if (/^reveal cards from the top of your library until you reveal a card with (?:the chosen name|that name)$/.test(w)) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (!L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'card_name' && !x.rd.unread) && !L.slice(0, i).some(x => x.op === 'choose' && /^choose a card name$/.test(clean(x.text || a.text, def).replace(/\..*$/, '')))) return unread(w);
+    // the card found and the rest, filed as the effects after it: "Put that card into your hand and exile all other cards
+    // revealed this way" (read here: the exile part's reading took only one card)
+    let j = i + 1, to = hitTo, restTo = null;
+    const wd = k => (L[k] && L[k].op !== 'branch' && L[k].op !== 'modal' ? clean(L[k].text, def).replace(/\.$/, '') : null);
+    if (wd(j) != null && /^(?:then )?put that card into your hand$/.test(wd(j))) { claim(L[j]); to = 'hand'; j++; }
+    if (wd(j) != null && /^(?:and |then )?exile all other cards revealed this way$/.test(wd(j))) { claim(L[j]); restTo = 'exile'; }
+    else if (L[j] && L[j].op === 'exile' && !L[j].text && /\bexile all other cards revealed this way\b/.test(at)) { claim(L[j]); restTo = 'exile'; }
+    return set('until', { whose: 'you', find: null, nameChosen: true, want: 1, pub: true, hitTo: to, restTo });
+  }
   let share = null;
   if (/ cards? that shares a creature type with it$/.test(w)) { share = 'evt'; w = w.replace(/ that shares a creature type with it$/, ''); }
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
@@ -157,6 +247,17 @@ function classify(e, rd, w0, at, a, def) {
   }
   // a pick from among the cards just looked at (the destinations read/search_library.js reads)
   if (/^(?:and )?(?:put )?the rest on the bottom of your library in (?:a random|any) order$/.test(w)) { const p = RSL.pickWords(w, {}); if (p.form === 'rest' && !p.unread) return set('pick', { pick: 'rest', rest: p.rest, pub: false }); }
+  // P45b: "You may reveal a permanent card from among them" with "and put it into your hand" filed as the next effect (draw /
+  // bounce / search_library): one pick, read here; the next effect is this one's (rdBy, runList passes over it)
+  let claimNx = null;
+  if (/^reveal (?:a|an|one|up to one|up to two|up to three|two|three|any number of) .+? cards? from among them$/.test(w)) {
+    const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+    const nw = nx && nx.op !== 'branch' && nx.op !== 'modal' ? clean(nx.text, def).replace(/\.$/, '') : '';
+    const dm = /^(?:and |then )?put (?:it|that card|them|those cards|the revealed cards?) (into your hand|onto the battlefield(?: tapped)?|into your graveyard)$/.exec(nw);
+    if (!dm) return unread(w);
+    w = w + ' and put ' + (/^reveal (?:any number|up to (?:two|three)|two|three)\b/.test(w) ? 'them' : 'it') + ' ' + dm[1];
+    claimNx = nx;
+  }
   if (/\bfrom among them\b|\bof them\b|\bof those cards\b|\brevealed this way\b|^put that card\b/.test(w) && !/\bopponent\b|\bpiles?\b|\bthat player\b/.test(w)) {
     const chosen = / cards? of the chosen type\b/.test(w);
     const w2 = w.replace(/ (cards?) of the chosen type\b/, ' $1').replace(/ and put the revealed cards into your hand$/, ' and put them into your hand');
@@ -169,9 +270,18 @@ function classify(e, rd, w0, at, a, def) {
     if ((m = /\b(non[a-z]+(?:, non[a-z]+)+) cards?\b/.exec(w)) && !/ or /.test(m[1]) && p.find && p.find.alts) p.find = { alts: [Object.assign({}, p.find.alts[0], { notTypes: [...new Set(p.find.alts.flatMap(x => x.notTypes))] })] };
     if (rd.may) p.may = true;
     if (p.form === 'among' && !p.to) return unread(w);
+    if (claimNx) claim(claimNx);
     return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType });
   }
   return unread(w);
+}
+
+// P45b: an effect whose words this reader read as part of the reveal (its destination, the rest of the revealed cards, the
+// clash's other sentences): marked `rdBy = 'reveal'` (runList passes over it) and given a 'by' reading (the lock reads it)
+function claim(x) {
+  if (!x) return;
+  x.rdBy = 'reveal';
+  try { Object.defineProperty(x, 'rd', { value: { key: 'by:reveal', form: 'by', by: 'reveal' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* a fixed reading stays */ }
 }
 
 function walkAbility(a, def) {

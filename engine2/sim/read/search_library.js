@@ -351,6 +351,7 @@ function read(e, a, def, done) {
     else if (tm) at = 'search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle.'; }
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   const rd = { key, form: 'search' };
   const ss = sentences(at);
   // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)

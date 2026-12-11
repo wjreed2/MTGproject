@@ -1573,6 +1573,1328 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Tidehollow Sculler",
+   "variation": "P45b look at / reveal a player's hand, then you choose from it (exile): WHO, three seats",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest"
+      ],
+      "op2": [
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "cast": "me:Tidehollow Sculler",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Forest": "hand",
+      "op2:Craw Wurm": "hand"
+     }
+    },
+    {
+     "expect": {
+      "op's hand revealed to every player": "handKnown"
+     },
+     "seat": "op",
+     "hand": "all"
+    },
+    {
+     "expect": {
+      "op2's hand not revealed": "knows"
+     },
+     "knows": {
+      "op2:Craw Wurm": "none"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Amnesia",
+   "variation": "P45b look at / reveal a player's hand, then discards all nonland cards",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Amnesia",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Opt": "graveyard",
+      "op:Forest": "hand"
+     }
+    },
+    {
+     "expect": {
+      "op's hand revealed": "handKnown"
+     },
+     "seat": "op",
+     "hand": "all"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rag Man",
+   "variation": "P45b look at / reveal a player's hand, then discards a creature card at random",
+   "steps": [
+    {
+     "put": "me:Rag Man"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "activate": "me:Rag Man",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Forest": "hand"
+     }
+    },
+    {
+     "expect": {
+      "op's hand revealed": "handKnown"
+     },
+     "seat": "op",
+     "hand": "all"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Seer's Vision",
+   "variation": "P45b look at a player's hand and choose a card from it (discard): only the looker knows, three seats",
+   "steps": [
+    {
+     "put": "me:Seer's Vision"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Lightning Bolt"
+      ],
+      "op2": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "activate": "me:Seer's Vision",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "-1",
+      "op:graveyard": 1,
+      "op2:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "op2:Opt": "hand"
+     }
+    },
+    {
+     "expect": {
+      "op's hand known to me only": "handKnown"
+     },
+     "seat": "op",
+     "hand": "me"
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Thrull Surgeon",
+   "variation": "P45b look at a player's hand and choose a card from it (discard): the person chooses",
+   "steps": [
+    {
+     "put": "me:Thrull Surgeon"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "activate": "me:Thrull Surgeon",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard",
+      "op:Hill Giant": "hand",
+      "op:Forest": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "discard_pick": "Opt"
+   }
+  },
+  {
+   "card": "Mind Warp",
+   "variation": "P45b look at a player's hand and choose X cards from it (discard)",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Warp",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op:graveyard": 2
+     }
+    },
+    {
+     "expect": {
+      "op's hand known to me only": "handKnown"
+     },
+     "seat": "op",
+     "hand": "me"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Blackmail",
+   "variation": "P45b reveal N cards from a hand and you choose one of them (discard): WHO",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt",
+       "Forest",
+       "Craw Wurm"
+      ],
+      "op2": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Blackmail",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "-1",
+      "op2:hand": "0",
+      "op:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Thieving Sprite",
+   "variation": "P45b reveal X cards from a hand (X = Faeries you control) and you choose one of them (discard)",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thieving Sprite",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mire's Toll",
+   "variation": "P45b reveal X cards from a hand (X = Swamps you control) and you choose one of them (discard)",
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp#2"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Opt",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mire's Toll",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 2,
+      "op:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Bond of Flourishing",
+   "variation": "P45b look at the top N, reveal a <kind> from among them and put it into hand (filed as a search), the rest on the bottom in any order",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Bond of Flourishing"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Opt": "library"
+     }
+    },
+    {
+     "expect": {
+      "the rest on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Lightning Bolt"
+     ]
+    },
+    {
+     "expect": {
+      "Hill Giant revealed, Opt only looked at": "knows"
+     },
+     "knows": {
+      "me:Hill Giant": "all",
+      "me:Opt": "me"
+     }
+    },
+    {
+     "count": {
+      "me:life": "3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Commune with Beavers",
+   "variation": "P45b look at the top N, reveal a <kind> from among them and put it into hand: none fits, all on the bottom",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Lightning Bolt",
+      "me:Pacifism"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Commune with Beavers"
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    },
+    {
+     "expect": {
+      "all three on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Lightning Bolt",
+      "Pacifism"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Calix, Destiny's Hand",
+   "variation": "P45b look at the top N, reveal a <kind> from among them and put that card into hand, the rest on the bottom in a random order",
+   "steps": [
+    {
+     "put": "me:Calix, Destiny's Hand"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Pacifism",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Calix, Destiny's Hand",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand",
+      "me:Opt": "library"
+     }
+    },
+    {
+     "expect": {
+      "the rest on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Hill Giant",
+      "Forest"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Karumonix, the Rat King",
+   "variation": "P45b look at the top N, reveal any number of <kind> from among them, put the revealed cards into hand (the person picks)",
+   "steps": [
+    {
+     "top": [
+      "me:Relentless Rats",
+      "me:Opt",
+      "me:Relentless Rats#2",
+      "me:Forest",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Karumonix, the Rat King"
+    },
+    {
+     "count": {
+      "me:hand": "2"
+     }
+    },
+    {
+     "expect": {
+      "the other three on the bottom": "bottom"
+     },
+     "bottom": [
+      "Opt",
+      "Forest",
+      "Hill Giant"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "search": [
+     "Relentless Rats"
+    ]
+   }
+  },
+  {
+   "card": "Organ Hoarder",
+   "variation": "P45b look at the top N, then put one of them into hand and the rest into the graveyard (one effect)",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "put": "me:Organ Hoarder"
+    },
+    {
+     "count": {
+      "me:graveyard": 2
+     }
+    },
+    {
+     "expect": {
+      "one into hand, looked at only by me": "knows"
+     },
+     "knows": {
+      "me:Opt": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "The Mana Rig",
+   "variation": "P45b look at the top X, put up to two of them into hand and the rest on the bottom in a random order (one effect)",
+   "steps": [
+    {
+     "put": "me:The Mana Rig"
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:The Mana Rig",
+     "x": 3,
+     "k": 0,
+     "pool": 12
+    },
+    {
+     "count": {
+      "me:hand": "2",
+      "me:library": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Organ Hoarder",
+   "variation": "P45b an empty or short library: one card looked at, it goes into hand",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Organ Hoarder"
+      ]
+     }
+    },
+    {
+     "library": {
+      "me": 0
+     }
+    },
+    {
+     "put": "me:Organ Hoarder"
+    },
+    {
+     "count": {
+      "me:graveyard": 0,
+      "me:library": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Polymorph",
+   "variation": "P45b reveal until you reveal a <kind>: another player's library (its controller), WHO, three seats",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Opt",
+      "op:Forest",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "cast": "me:Polymorph",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Craw Wurm": "battlefield",
+      "op:Opt": "library"
+     }
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 1,
+      "me:Craw Wurm": 0,
+      "op2:Craw Wurm": 0
+     }
+    },
+    {
+     "expect": {
+      "Opt and Forest revealed to every player": "knows"
+     },
+     "knows": {
+      "op:Opt": "all",
+      "op:Forest": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Polymorph",
+   "variation": "P45b reveal until you reveal a <kind>: none found, the whole library is revealed, nothing put",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Opt",
+      "op:Forest"
+     ]
+    },
+    {
+     "library": {
+      "op": 2
+     }
+    },
+    {
+     "cast": "me:Polymorph",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:library": 2
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Opt": "library",
+      "op:Forest": "library"
+     }
+    },
+    {
+     "expect": {
+      "both revealed": "knows"
+     },
+     "knows": {
+      "op:Opt": "all",
+      "op:Forest": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Proteus Staff",
+   "variation": "P45b reveal until you reveal a <kind>: another player's library, the rest on the bottom in any order",
+   "steps": [
+    {
+     "put": "me:Proteus Staff"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Opt",
+      "op:Forest",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "activate": "me:Proteus Staff",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 1
+     }
+    },
+    {
+     "expect": {
+      "Opt and Forest on the bottom of op's library": "bottom"
+     },
+     "seat": "op",
+     "bottom": [
+      "Opt",
+      "Forest"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Transmogrify",
+   "variation": "P45b reveal until you reveal a <kind>: another player's library, the card found is put under that player's control",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Opt",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "cast": "me:Transmogrify",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Craw Wurm": "battlefield",
+      "op:Opt": "library"
+     }
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Wild Magic Surge",
+   "variation": "P45b reveal until you reveal a <kind> that shares a card type with the destroyed permanent: another player's library, WHO, three seats",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Sol Ring",
+      "op:Forest",
+      "op:Craw Wurm",
+      "op:Opt"
+     ]
+    },
+    {
+     "cast": "me:Wild Magic Surge",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Craw Wurm": "battlefield",
+      "op:Sol Ring": "library",
+      "op:Opt": "library"
+     }
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 1,
+      "op2:Craw Wurm": 0,
+      "me:Craw Wurm": 0
+     }
+    },
+    {
+     "expect": {
+      "Sol Ring and Forest on the bottom of op's library": "bottom"
+     },
+     "seat": "op",
+     "bottom": [
+      "Sol Ring",
+      "Forest"
+     ]
+    },
+    {
+     "expect": {
+      "Opt (never revealed) on top": "topIs"
+     },
+     "seat": "op",
+     "topIs": [
+      "Opt"
+     ]
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Urza's Bauble",
+   "variation": "P45b look at a card at random in a player's hand: only the looker knows it",
+   "steps": [
+    {
+     "put": "me:Urza's Bauble"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Urza's Bauble",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "Hill Giant known to me only": "knows"
+     },
+     "knows": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Demonic Consultation",
+   "variation": "P45b reveal until you reveal a card with the chosen name (the person names it)",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Forest",
+      "me:Island",
+      "me:Llanowar Elves",
+      "me:Sol Ring",
+      "me:Pacifism",
+      "me:Lightning Bolt",
+      "me:Hill Giant",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "cast": "me:Demonic Consultation"
+    },
+    {
+     "where": {
+      "me:Craw Wurm": "hand",
+      "me:Opt": "exile",
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "card_name": "Craw Wurm",
+    "name": "Craw Wurm"
+   }
+  },
+  {
+   "card": "Spoils of the Vault",
+   "variation": "P45b reveal until you reveal a card with the chosen name, then put it into hand (the person names it)",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Spoils of the Vault"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Opt": "exile"
+     }
+    },
+    {
+     "expect": {
+      "Opt revealed": "knows"
+     },
+     "knows": {
+      "me:Opt": "all"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "card_name": "Hill Giant",
+    "name": "Hill Giant"
+   }
+  },
+  {
+   "card": "Nath's Elite",
+   "variation": "P45b clash: you win (greater mana value), both cards revealed",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "op:Opt"
+     ]
+    },
+    {
+     "put": "me:Nath's Elite"
+    },
+    {
+     "counters": {
+      "me:Nath's Elite": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "both top cards revealed": "knows"
+     },
+     "knows": {
+      "me:Hill Giant": "all",
+      "op:Opt": "all"
+     }
+    },
+    {
+     "expect": {
+      "Opt stays on top or goes to the bottom (op decides)": "knows"
+     },
+     "knows": {
+      "op:Opt": "all"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Paperfin Rascal",
+   "variation": "P45b clash: a tie loses (equal mana value)",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Paperfin Rascal"
+    },
+    {
+     "counters": {
+      "me:Paperfin Rascal": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Paperfin Rascal",
+   "variation": "P45b clash: the AI chooses the opponent (WHO: the one at the lowest life), three seats; you lose",
+   "steps": [
+    {
+     "life": {
+      "op2": 10
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "op:Opt",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "put": "me:Paperfin Rascal"
+    },
+    {
+     "counters": {
+      "me:Paperfin Rascal": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "expect": {
+      "op2's top card revealed, op's not": "knows"
+     },
+     "knows": {
+      "op2:Craw Wurm": "all",
+      "op:Opt": "none"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Paperfin Rascal",
+   "variation": "P45b clash: the person chooses the opponent and puts their card on the bottom; the opponent has an empty library (you win)",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "op:Craw Wurm",
+      "me:Forest"
+     ]
+    },
+    {
+     "library": {
+      "op2": 0
+     }
+    },
+    {
+     "put": "me:Paperfin Rascal"
+    },
+    {
+     "counters": {
+      "me:Paperfin Rascal": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "Opt on the bottom (the person put it there)": "bottom"
+     },
+     "bottom": [
+      "Opt"
+     ]
+    },
+    {
+     "expect": {
+      "Forest on top now": "topIs"
+     },
+     "topIs": [
+      "Forest"
+     ]
+    },
+    {
+     "asked": {
+      "targets": true,
+      "scry": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "targets": "player:2",
+    "scry": false
+   }
+  },
+  {
+   "card": "Weed Strangle",
+   "variation": "P45b clash: you win, gain life equal to the destroyed creature's toughness",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "me:Craw Wurm",
+      "op:Opt"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Weed Strangle",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Paperfin Rascal",
+   "variation": "P45b clash: you lose, no counter",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "put": "me:Paperfin Rascal"
+    },
+    {
+     "counters": {
+      "me:Paperfin Rascal": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Oaken Brawler",
+   "variation": "P45b clash: you lose, no counter (the data files the counter with the win as its condition)",
+   "steps": [
+    {
+     "top": [
+      "me:Opt",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "put": "me:Oaken Brawler"
+    },
+    {
+     "counters": {
+      "me:Oaken Brawler": {
+       "+1/+1": 0
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Oaken Brawler",
+   "variation": "P45b clash: you win, a counter",
+   "steps": [
+    {
+     "top": [
+      "me:Craw Wurm",
+      "op:Opt"
+     ]
+    },
+    {
+     "put": "me:Oaken Brawler"
+    },
+    {
+     "counters": {
+      "me:Oaken Brawler": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Pollen Lullaby",
+   "variation": "P45b clash written as three effects (choose / reveal / put): one clash",
+   "steps": [
+    {
+     "top": [
+      "me:Craw Wurm",
+      "op:Opt"
+     ]
+    },
+    {
+     "cast": "me:Pollen Lullaby"
+    },
+    {
+     "expect": {
+      "both top cards revealed": "knows"
+     },
+     "knows": {
+      "me:Craw Wurm": "all",
+      "op:Opt": "all"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Portent",
+   "variation": "P45b look at the top N of another player's library, put them back in any order (the person orders), may have them shuffle",
+   "steps": [
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Opt",
+      "op:Forest"
+     ]
+    },
+    {
+     "cast": "me:Portent",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op's top three in the person's order": "topIs"
+     },
+     "seat": "op",
+     "topIs": [
+      "Forest",
+      "Opt",
+      "Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "known to me only": "knows"
+     },
+     "knows": {
+      "op:Hill Giant": "me",
+      "op:Opt": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "order": [
+     "Forest",
+     "Opt",
+     "Hill Giant"
+    ],
+    "may": false
+   }
   }
  ]
 }
