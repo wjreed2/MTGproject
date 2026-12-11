@@ -58,6 +58,14 @@ const LOCKS = [
   [/(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
   // P44: Orb of Dreams, "Permanents enter tapped." (every player's, not the Orb itself: it is not on the battlefield yet).
   [/(?:^|\n|\. )permanents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true })],
+  // P33f (DET4 D1d): "Artifacts your opponents control enter tapped" (Manglehorn), "Non-Phyrexian creatures enter tapped"
+  // (Phyrexian Censor), "Nonbasic lands enter tapped" (Zhao), "Artifacts and lands enter tapped" (Root Maze), "Creatures enter
+  // tapped" (False Floor): every player's (all) unless "your opponents control"; never the permanent itself (614.12). Game#move.
+  [/(?:^|\n|\. )(non-?([a-z]+) |snow )?((?:artifacts|creatures|lands|enchantments|planeswalkers)(?:(?:,|,? and) (?:artifacts|creatures|lands|enchantments|planeswalkers))*)( your opponents control)? enter (?:the battlefield )?tapped\.?(?:$|\n| )/i, m => {
+    const types = (m[3].toLowerCase().match(/artifact|creature|land|enchantment|planeswalker/g) || []), q = (m[2] || '').toLowerCase(), TY = ['artifact', 'creature', 'land', 'enchantment', 'planeswalker'];
+    const l = { kind: 'enter_tapped', types, all: !m[4] || undefined };
+    if (/^snow/i.test(m[1] || '')) l.snow = true; else if (q === 'basic') { if (!(types.length === 1 && types[0] === 'land')) return null; l.nonbasic = true; } else if (q) { if (TY.includes(q)) l.notType = q; else l.notSub = q; }
+    return l; }],
   [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
   [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
   // P54g: attack caps (506.4 / 508.1c): "No more than two creatures can attack you each combat" (Crawlspace: binds the opponents,
@@ -139,6 +147,14 @@ function locksIn(text) { const out = [], t = String(text || ''); if (!t) return 
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
 // "… or block creatures you control" stays unread).
 function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind === 'no_block_yours' ? k === 'cant_block' || k === 'cant_attack_or_block' : l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
+// P33f (DET4 D1d): "enter tapped" words about OTHER permanents, not this one's own: a plural subject ("Creatures played by your
+// opponents enter tapped", Archelos' "other permanents enter tapped"), every lock above, "that artifact enters tapped" (Edgar),
+// "each creature … enters tapped" (Ashling's Prerogative), "if a creature you control would enter …" (Kira Nerys).
+function othersEnterTapped(text) {
+  const t = lc(text);
+  return locksIn(text).some(l => l.kind === 'enter_tapped') || /\b(?:[a-z]+s|other permanents) enter (?:the battlefield )?tapped\b/.test(t.replace(/\bhave (?:this|it|~)[a-z ]* enter\b/g, '')) ||
+    /\bthat (?:artifact|creature|land|permanent|card|token) enters (?:the battlefield )?tapped\b/.test(t) || /(?:^|[.\n] *)each (?:other )?(?:creature|permanent|land|artifact|nonland permanent)\b[^.]* enters (?:the battlefield )?tapped\b/.test(t) || /\bwould enter\b[^.]*\benters (?:the battlefield )?tapped\b/.test(t);
+}
 function lockKinds(text) { return locksIn(text).map(l => l.kind); }
 
 // ── pseudo-keywords (rules.restrictionKeywords) ──────────────────────────────────────────────────────────────────────
@@ -487,7 +503,7 @@ function read(e, a, def, where) {
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
-  rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at));
+  rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
   rd.st = staticOf(e, a);
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
@@ -650,7 +666,7 @@ function printed(def) {
   // effect's or a keyword reminder's words the data also filed as the card's rule (Frontier Guide, Turncoat Kunoichi, Narfi).
   const hasK = k => (def.restrictions || []).some(r => r.kind === k);
   const et = (def.restrictions || []).filter(r => r.kind === 'enters_tapped' && cardRead(r, def).self).map(r => r.text);
-  if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
+  if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped') && !othersEnterTapped(rec.a.text)) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
   return {
     mayNotUntap: mnu || undefined,

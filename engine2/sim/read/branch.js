@@ -81,6 +81,13 @@ const READ = [
   // P13: "If that creature dies this way" (Saw in Half), "If a creature is destroyed this way" (Noxious Gearhulk): what the
   // destroy before it actually put into a graveyard (not a target that was indestructible, regenerated or shielded)
   [/^(?:then )?if (?:that creature|it|that permanent|that land|a creature|a permanent|an? (?:creature|permanent|artifact|enchantment|land)) (?:dies|is destroyed|is put into a graveyard) this way$/, () => ({ k: 'died_way' })],
+  // P33f (DET4 D1c-b): "If a creature card is put into a graveyard this way" (Come Back Wrong), "If a creature card is exiled
+  // this way" (Raven Eagle, Deathgorge Scavenger), "If a creature card is revealed this way" (Doors of Durin), "If a Goblin is
+  // sacrificed this way", "If a player / a Dinosaur is dealt damage this way" (Play with Fire, Screaming Nemesis, Marauding
+  // Raptor): what the step before recorded (ctx.wentToGy / died, exiled / removedAll, revealed, sacrificedAll, dealtTo), of
+  // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
+  [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
+  [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // ---- facts of how the spell was cast
   [/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/, m => ({ k: 'paid', what: m[1] })],
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
@@ -210,6 +217,13 @@ const READ = [
 ];
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
 // reads today keeps its reading. (1) New patterns over state the game already tracks.
+function wayOf(subj, verb) {
+  const v = /graveyard/.test(verb) ? 'gy' : /exile/.test(verb) ? 'exiled' : verb === 'dealt damage' ? 'damaged' : verb;
+  if (subj === 'player') return v === 'damaged' ? { k: 'way', v, player: true } : null;
+  const kind = require('./discard').cardKind(subj);
+  if (!kind) return null;
+  return { k: 'way', v, kind, card: /\bcards?$/.test(subj) };
+}
 const READ_TAIL = [
   // P53b corrupted: "if an opponent has three or more poison counters", "as long as …", "unless …" (Ravenous Necrotitan)
   [/^(if|as long as|unless) an opponent has (\w+) or more poison counters$/, m => (num(m[2]) == null ? null : { k: 'opp_poison', n: num(m[2]), neg: m[1] === 'unless' })],

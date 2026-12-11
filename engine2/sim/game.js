@@ -1010,6 +1010,8 @@ class Game {
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
     // "If it would leave the battlefield, exile it instead" (unearth; Gruesome Encore's rider) before a borrowed object goes home
+    // a granted "if this creature would leave the battlefield [die], exile it instead" (P24 leave_exile): while it lasts, on this object, not lost since
+    if (obj.exileInstead && from === 'battlefield' && to !== 'battlefield') { const x = obj.exileInstead, now = this.table ? this.table.turnId() : this.turnKey; obj.exileInstead = null; if ((!x.die || (to === 'graveyard' && this.isCreature(obj))) && x.entry === (obj.bfEntries || 0) && !this.lostSince(obj, x.ts) && (x.until == null || x.until === now || (x.until.by && (x.until.by.turnSeq || 0) === x.until.seq))) obj.unearthed = true; }
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     if (obj.stolen && obj.stolen.held && from === 'exile' && (to === 'stack' || to === 'battlefield')) { const { from: h, card } = obj.stolen; if (card.zone === 'exile') { h._remove(card); card.zone = 'limbo'; } obj.stolen.held = false; }
     if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {
@@ -1231,7 +1233,7 @@ class Game {
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
     const untapLand = obj.def.isLand && this.rules().landsUntapped;
     obj.tapped = !untapLand && (!!opts.tapped || this._entersTapped(obj));
-    if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
+    if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (!x.l.notSub || !F.hasSub(this, obj, x.l.notSub)) && (!x.l.notType || !obj.def.types.has(x.l.notType)) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -4145,7 +4147,7 @@ class Game {
       for (const k of grants) {
         if (k.sac || (k.tap && !this.canTapForCost(obj))) continue;         // sacrifice-for-mana grants are left unused
         if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0 }); continue; }
-        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: 0 };
+        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: k.life || 0 };
         if (k.only) opt.only = spendOnly(k.only, obj);                    // the granted ability's spend restriction (Nexos)
         if (k.oneColour) opt.oneColour = true;                             // "… mana of any one color" (all of one colour)
         if (k.rad) opt.extra = () => this.givePlayerCounter('rad', k.rad, { by: this });   // "You get two rad counters." on use

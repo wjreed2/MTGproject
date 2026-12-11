@@ -208,8 +208,8 @@ function thisWayGaps(def, F) {
   const { tokenDef } = require('../engine2/sim/cards');
   const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
   const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
-  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed'];
-  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
+  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo'];
+  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
   const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
     const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
     let r; try { r = F.condition(p, c, Object.assign({ src, prevDid: true, last: objs[0], activated: a.kind === 'activated', trigger: a.kind === 'triggered' }, extra)); } catch (_) { r = null; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
@@ -218,7 +218,7 @@ function thisWayGaps(def, F) {
   const FLOW_ANY = c => { for (let i = 0; i < (RB.FLOW || []).length; i++) { let m = null; try { m = RB.flow(c, i); } catch (_) { m = null; } if (m) return true; } return false; };
   const walk = (effs, a) => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
     const c = e.condition;
-    if (c && c.text && /\bthis way\b/i.test(c.text) && !/^\s*unless\b/i.test(c.text) && RB.isRead(c) && !flowOnly(c) && !(e.rd && e.rd.condRead) && !e.rdCond && prev) {
+    if (c && c.text && /\bthis way\b/i.test(c.text) && !/^\s*unless\b/i.test(c.text) && RB.isRead(c) && !flowOnly(c) && !(e.rd && e.rd.condRead) && !e.rdCond && !e.rdBy && prev) {
       if (ask(c, a, bag()) == null) out.push({ part: 'words:condition', reason: 'this way condition no record answers: ' + c.text });
       else if (WAY_RECS[prev.op] && ask(c, a, bag(WAY_RECS[prev.op])) == null) out.push({ part: 'words:condition', reason: 'this way condition the step before (' + prev.op + ') does not record: ' + c.text });
     }
