@@ -860,9 +860,18 @@ class Game {
   inheritFrom(obj) {
     const inh = obj.def.inherits;
     if (!inh) return [];
+    // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
+    const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
+    if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
+    if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (c.exiledWith === obj || obj.imprinted === c) && fits(c));
+    if (inh.zone === 'battlefield') {
+      const all = this.bf.map(o => [o, true]).concat(inh.whose === 'any' && this.table ? this.foreignBf().map(o => [o, false]) : []);
+      return all.filter(([o]) => o !== obj && (!inh.whats || inh.whats.some(w => w === 'creature' ? (o.home || this).isCreature(o) : o.def.types.has(w) || F.hasSub(o.home || this, o, w)))
+        && (!inh.legendary || o.def.isLegendary) && (!inh.counter || ((o.counters || {})[inh.counter] || 0) > 0) && (!inh.notSameName || o.def.name !== obj.def.name)).map(([o]) => o);
+    }
     const gys = inh.all && this.table ? [this.you.graveyard].concat(this.opps.filter(p => p.game && !p.dead).map(p => p.game.you.graveyard)) : [this.you.graveyard];
     const out = [];
-    for (const gy of gys) for (const c of gy) if (c.def.subLc.includes(inh.what) || c.def.types.has(inh.what)) out.push(c);
+    for (const gy of gys) for (const c of gy) if (fits(c)) out.push(c);
     return out;
   }
   /** Mana abilities, the inherited ones included (Thranduil with Elvish Archdruid in the graveyard). */
@@ -2892,6 +2901,10 @@ class Game {
       for (const k of gts) {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
+        if (k.tgt && !TBT.fits(this, k.tgt, evt, evt.obj, F)) continue;   // P24b: a granted "becomes the target of a spell …" head (by what, whose)
+        { const tr = k.rec.a.trigger;   // P24b: "during your turn" / "This ability triggers only once each turn" (read/grant_ability.js), per holder
+          if (tr.your_turn && this.table && this.table.active !== this) continue;
+          if (tr.once_each_turn) { const u = evt.obj.used || (evt.obj.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; } }
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(k.g || this, k.filter, evt.obj, k.src);
         if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });

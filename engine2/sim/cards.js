@@ -667,8 +667,7 @@ function finishDef(def) {
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
-  // "Thranduil has all activated abilities of all Elf cards in your graveyard" / Mirran Safehouse's "…of all land cards in all graveyards".
-  { const m = /\bhas all activated abilities of all ([a-z]+) cards in (your graveyard|all graveyards)/i.exec(def.text || ''); def.inherits = m ? { what: m[1].toLowerCase(), all: /^all/i.test(m[2]) } : null; }
+  def.inherits = null;   // "… has all activated abilities of …": read by read/grant_ability.js inheritOf (P24b)
   def.isPlaneswalker = def.types.has('planeswalker');
   { const rc = def.isVehicle && def.keywords.has('crew') ? require('./read/keyword').kw1(def, 'crew') : null; def.crew = rc ? rc.param || null : null; }   // P51: read/keyword.js rdKw.crew
   // Sneak {cost}: cast for it by returning an unblocked attacker you control to hand during the declare blockers step;

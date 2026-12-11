@@ -10,7 +10,7 @@
 //
 // A row: { card, variation, decks: { me: [...], op: [...] }, seats (2), human: "me", steps: [...] }. "seat:Card" names a
 // permanent ("me:Hill Giant", "#2" the second of that name). Steps, in order:
-//   put      "me:Card" (zone: "battlefield" default | "hand" | "graveyard"; attach: "op:Host"; tapped; sick; counters)
+//   put      "me:Card" (zone: "battlefield" default | "hand" | "graveyard" | "library" with top: true (its top card); attach: "op:Host"; tapped; sick; counters)
 //   cast     "me:Card" (aim: ["op:Card"] the targets its controller picks; hold: leave it on the stack; x)
 //   resolve  true — let the stack resolve (after hold)
 //   act      { on: "me:Card", text: "words of the ability", granted: true (an ability it was given) | false (printed),
@@ -162,6 +162,7 @@ function runRow(r) {
     if (st.put) {
       const [seat] = split(st.put);
       if (st.aim) aimPilot(G(seat), st);
+      if (st.zone === 'library' && st.top) { const g = G(seat), nm = split(st.put)[1], lib = g.you.library, i = lib.findIndex(x => nameIs(x, nm)); if (i < 0) throw new Error('not in library: ' + st.put); lib.unshift(lib.splice(i, 1)[0]); for (const x of t.games) x.dirty(); continue; }
       const ob = put(st.put, st.zone, st.attach ? { attachTo: bfRef(st.attach).o } : undefined, o => { if (st.counters) for (const [k, v] of Object.entries(st.counters)) (o.home || G(seat)).addCounter(o, k, v); });
       if (st.tapped) ob.tapped = true;
       if (st.sick) ob.sick = true;
