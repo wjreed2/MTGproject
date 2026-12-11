@@ -37,7 +37,13 @@ console.log('card lock');
     check('D1b: a Saga chapter is not asked (Game#_lore runs it)', !L.useGaps(trg('chapter I', 'saga_chapter')).length);
     const st = (text, name) => { const a = { kind: 'static', text: 'Creatures you control ' + text + ' get +1/+1.', applies_to: { types: ['creature'], controller: 'you', all: true, text }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'while_condition' }] }; return { name: name || 'W', isPermanent: true, types: new Set(['enchantment']), keywords: new Map(), abilities: [a], triggers: [], statics: [{ a, idx: 0 }] }; };
     check('D1b: a static filter whose words name no subtype is words:filter', L.partsOf(st('that are Zombies and/or tokens')).has('words:filter'), L.useGaps(st('that are Zombies and/or tokens')));
-    check('D1b: a read static filter is no gap', !L.partsOf(st('Zombies')).has('words:filter') && !L.partsOf(st('with flying')).has('words:filter'), L.useGaps(st('with flying'))); }
+    check('D1b: a read static filter is no gap', !L.partsOf(st('Zombies')).has('words:filter') && !L.partsOf(st('with flying')).has('words:filter'), L.useGaps(st('with flying')));
+    // T4: a layer effect's own condition filter.condition cannot answer (Clamavus 'for each +1/+1 counter on it' filed as a
+    // condition): Game#_chars records it and applies nothing, so words:condition; a read one, and a level band, are not
+    const sc = c => { const d = st('Zombies'); d.statics[0].a.effects[0].condition = { text: c }; return d; };
+    const scg = c => L.useGaps(sc(c)).filter(u => /static condition/.test(u.reason)).map(u => u.reason).join(' | ');
+    check('T4: a static condition nothing reads is words:condition', scg('for each +1/+1 counter on it') === 'static condition not read: for each +1/+1 counter on it' && L.partsOf(sc('for each +1/+1 counter on it')).has('words:condition'), scg('for each +1/+1 counter on it'));
+    check('T4: …a read one (as long as you control an artifact) and a level band (LEVEL 2-6) are not', scg('as long as you control an artifact') === '' && scg('LEVEL 2-6') === '', [scg('as long as you control an artifact'), scg('LEVEL 2-6')]); }
   // D9 (DET3): an amount filter.quantity cannot work out at use is words:quantity at load; a counted one is not
   { const ug = d => L.useGaps(d).filter(u => u.part === 'words:quantity').map(u => u.reason).join(' | ');
     const dr = f => ({ name: 'Q', isPermanent: false, types: new Set(['sorcery']), keywords: new Map(), abilities: [{ kind: 'static', text: 'Draw a card ' + f + '.', effects: [{ op: 'draw', n: { kind: 'variable', formula: f }, target: { who: 'you' }, text: 'Draw a card ' + f + '.' }] }] });
@@ -205,7 +211,7 @@ console.log('card lock');
   // P28: the same for the combat triggers (attack, unblocked: read/trigger_attack.js; block, becomes_blocked: read/trigger_block.js)
   { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read attack trigger: trigger:attack only', st('attack', 'Whenever a creature you control attacks alone, draw a card.') === 'draw,trigger:attack', st('attack', 'Whenever a creature you control attacks alone, draw a card.'));
-    check('an unread attack trigger head adds words:trigger:attack', st('attack', 'Whenever this creature attacks while you control a creature with power 4 or greater, draw a card.') === 'draw,trigger:attack,words:trigger:attack', st('attack', 'Whenever this creature attacks while you control a creature with power 4 or greater, draw a card.'));
+    check('an unread attack trigger head adds words:trigger:attack', st('attack', 'Whenever this creature attacks a player who cast a spell this turn, draw a card.') === 'draw,trigger:attack,words:trigger:attack', st('attack', 'Whenever this creature attacks a player who cast a spell this turn, draw a card.'));
     check('a read block trigger: trigger:block only', st('block', 'Whenever this creature blocks a creature, draw a card.') === 'draw,trigger:block', st('block', 'Whenever this creature blocks a creature, draw a card.'));
     check('an unread becomes-blocked head adds words:trigger:becomes_blocked', st('becomes_blocked', 'Whenever one or more creatures you control fight or become blocked, draw a card.') === 'draw,trigger:becomes_blocked,words:trigger:becomes_blocked', st('becomes_blocked', 'Whenever one or more creatures you control fight or become blocked, draw a card.')); }
   // P30: the same for the damage triggers (deal_combat_damage, deals_damage, dealt_damage: read/trigger_damage.js); renown's line is not a head

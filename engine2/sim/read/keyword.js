@@ -44,6 +44,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
 DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken', 'demonstrate', 'champion', 'haunt', 'epic'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
+DONE.push('provoke', 'paradigm');   // T4 (paradigm: plain 'Paradigm', Game#castParadigm): plain 'Provoke' (702.39; cards.js keywordTriggers builds the trigger)
 DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
@@ -121,7 +122,7 @@ function renownTriggers(def) {
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
   const lines = linesOf(def), rd = def.rdKw || {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'heal' || n === 'discover' || n === 'earthbend' || n === 'prepared')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'triple' || n === 'heal' || n === 'discover' || n === 'earthbend' || n === 'prepared')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;
 }
@@ -1083,6 +1084,10 @@ function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
   // POOLB: the data's static spelled out from the 'Doctor's companion' line (a deck-building rule, 702.124m: run.js pairs them)
   if (def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && a && a.kind === 'static' && /^doctor's companion\b/i.test(String(a.text || '').trim()) && kw(def, "doctor's companion")) return true;
+  // T4: the data's own 'Provoke' trigger (Deftblade Elite: untap + restriction, both unread); cards.js keywordTriggers runs the rule's
+  if (def && def.keywords && def.keywords.has && def.keywords.has('provoke') && a && a.kind === 'triggered' && /^provoke\b/i.test(String(a.text || '').trim()) && kw(def, 'provoke')) return true;
+  // T4: the data's own 'Paradigm (…)' static (Restoration Seminar: exile + copy_spell 'After you first resolve …'); Game#castParadigm runs the rule
+  if (def && def.keywords && def.keywords.has && def.keywords.has('paradigm') && a && /^paradigm\b/i.test(String(a.text || '').trim()) && kw(def, 'paradigm')) return true;
   // K8b: the data's own reconfigure record (cards.js runs the keyword's two records instead; keyword:reconfigure)
   if (def && def.keywords && def.keywords.has && def.keywords.has('reconfigure') && a && a.kind === 'activated' && /^reconfigure\b/i.test(String(a.text || '').trim()) && kw(def, 'reconfigure')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
@@ -2161,6 +2166,37 @@ SPECIAL.double = (def) => {
   return { unread: linesOf(def).find(l => DOUBLE_WORD.test(l)) || '(no ability names doubling)' };
 };
 DONE.push('double');
+// T4: the data's keyword 'triple' (701.11, tripling) works as 'double' above: the tripling is read and played by the part of the
+// effect that holds it (a damage replacement's rdRep 'damage_mod' with mult 3, damage rd.form 'replace' mult 3, pump rd.double
+// with k 2: +2X, 701.11b). An ability naming tripling is read when one of its effects is such a reading and none naming it is
+// anything else; otherwise unread (words:keyword:triple).
+const TRIPLE_WORD = /\btripl(?:e|ed|es|ing)\b/i;
+function tplRead(e, a, def) {
+  const rd = e.rd, own = TRIPLE_WORD.test(String(e.text || ''));
+  if (e.op === 'pump') return rd && !rd.unread && rd.double && rd.double.k === 2 ? 'yes' : own ? 'no' : null;
+  if (e.op === 'damage') {
+    if (a.kind === 'replacement' && a.rdRep) return a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 3 && !a.rdRep.unread ? 'yes' : 'no';
+    return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 3 ? 'yes' : (own || (rd && /triple/i.test(String(rd.key || '')))) ? 'no' : null;
+  }
+  if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
+  return own ? 'no' : null;
+}
+SPECIAL.triple = (def) => {
+  let n = 0;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+    if (!TRIPLE_WORD.test(t)) continue;
+    if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 3 && !a.rdRep.unread) { n++; continue; }
+    const vs = regenEffects(a.effects, []).map(e => tplRead(e, a, def)).filter(Boolean);
+    if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    n++;
+  }
+  if (n) return { param: null, restriction: null, cost: null, n };
+  if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
+  return { unread: linesOf(def).find(l => TRIPLE_WORD.test(l)) || '(no ability names tripling)' };
+};
+DONE.push('triple');
 
 // K1 (11 Dec): bushido N (702.45), flanking (702.25), persist (702.79), undying (702.93), modular N / Modular—Sunburst
 // (702.43), evolve (702.100), bloodthirst N / X (702.54). Each printed item is read here into rd.param (the number, 'X'

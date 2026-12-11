@@ -18,7 +18,13 @@ const VERB = /\badditional combat phases?\b/;
 function readWords(s) {
   let m, onlyIn = null;
   s = s.replace(/^then /, '').replace(/^if you (?:do|pay), /, '').replace(/^.*?\band (?=after this phase\b)/, '').trim();
-  if ((m = /^if it'?s (your main phase|your combat phase|the first combat phase of (?:the|your) turn), /.exec(s))) { onlyIn = /main/.test(m[1]) ? 'main' : /first/.test(m[1]) ? 'first_combat' : 'combat'; s = s.slice(m[0].length); }
+  let yours = false;
+  if ((m = /^if it'?s (your main phase|your combat phase|the first combat phase of (?:the|your) turn), /.exec(s))) { onlyIn = /main/.test(m[1]) ? 'main' : /first/.test(m[1]) ? 'first_combat' : 'combat'; yours = /\byour\b/.test(m[1]); s = s.slice(m[0].length); }
+  const r = readWords2(s, onlyIn); if (r && yours) r.yours = true;   // (T5: "your" phase: the controller's own turn)
+  return r;
+}
+function readWords2(s, onlyIn) {
+  let m;
   const tail = '(an|one|two|three) additional combat phases?(,? followed by an additional main phase)?';
   if ((m = new RegExp('^after this (?:main |combat )?phase, there(?: is| are|\'s) ' + tail + '$').exec(s))) return { n: num(m[1]), main: !!m[2], where: 'now', onlyIn };
   if ((m = new RegExp('^there(?: is| are|\'s) ' + tail.replace('(,? followed', ' after this phase(,? followed') + '$').exec(s))) return { n: num(m[1]), main: !!m[2], where: 'now', onlyIn };
@@ -39,6 +45,9 @@ function read(e, a, def) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
+  // T5: the data filed the phase test as the effect's condition too ("If it's your combat phase", Great Train Heist): the reader's
+  // onlyIn (effects.js extra_combat) is that test
+  if (rd.onlyIn && e.condition && /^if it'?s (?:your main phase|your combat phase|the first combat phase of (?:the|your) turn)\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
 }
