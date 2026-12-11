@@ -78,6 +78,9 @@ const GY_KINDS = new Set(['creature', 'artifact', 'land', 'enchantment', 'instan
 
 /** One piece of a free-text cost. { k, … } or null (unread). */
 function costPart(p, selfName) {
+  // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
+  if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
+  if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();
   let m;
   if (!s) return { k: 'none' };

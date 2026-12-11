@@ -68,9 +68,12 @@ const ATTACHED = /\b(enchanted|equipped) (creature|permanent|land|artifact)\b/;
  * The granted activated ability as an ability record: its cost in the card data's cost shape, its words, the data's own
  * effects. read/activated.js reads the cost and the timing from it exactly as it reads a printed ability.
  */
-function abilityOf(gr, sub, text, kind) {
+function abilityOf(gr, sub, text, kind, granterName) {
   const q = quoted(text);
-  const other = String(gr.cost_other || '').trim();
+  let other = String(gr.cost_other || '').trim();
+  // "Sacrifice Blazing Torch" / "Unattach this Equipment": the permanent that gives the ability, not the one that has it
+  { const nm = String(granterName || '').toLowerCase(), first = nm.split(',')[0].trim();
+    other = other.split(/,\s*/).map(p => { const m = /^(sacrifice|unattach) (.+)$/i.exec(p.trim()); if (!m) return p; const w = m[2].toLowerCase(); return (w === nm || w === first || /^this (equipment|aura)$/.test(w)) ? m[1].toLowerCase() + ' the granting permanent' : p; }).join(', '); }
   const cost = {};
   const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase();
   if (mana) cost.mana = mana;
@@ -157,7 +160,7 @@ function structured(a, e, f, def) {
     }
     // The cost and the timing are the activated reader's (read/activated.js), on the quoted words: what it cannot read,
     // or an ability the engine runs through a keyword path of its own, is not granted.
-    const ab = abilityOf(gr, sub, e.text || a.text);
+    const ab = abilityOf(gr, sub, e.text || a.text, undefined, def && (def.frontName || def.name));
     const ra = RA.read(ab, null);
     if (!ra || ra.unread || ra.elsewhere || ra.zone !== 'battlefield') return null;
     return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: sub, text: e.text || a.text, condition: cond };
