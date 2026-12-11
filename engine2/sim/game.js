@@ -4474,6 +4474,9 @@ class Game {
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt * (rd.per || 1);
     }
+    // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
+    // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
+    for (const tc of this.turnCutsFor(obj)) cut += tc.n;
     // Undaunted (702.125a): {1} less for each opponent, per instance: printed, a static's, a "next spell" grant (Võx).
     { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true);
       if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
@@ -5298,6 +5301,7 @@ class Game {
     this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
+    { const used = this.turnCutsFor(obj).filter(t => t.next); if (used.length) this.turnCuts = this.turnCuts.filter(t => !used.includes(t)); }   // a "next spell" cut is used up
     this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
@@ -6608,6 +6612,14 @@ class Game {
       }
     }
     return n;
+  }
+  /** This turn's spell cost cuts that fit this card (read/cost.js scope 'turn'). */
+  turnCutsFor(obj) {
+    if (!this.turnCuts || !this.turnCuts.length) return [];
+    const now = this.table ? this.table.turnId() : this.turnKey, d = obj.def;
+    this.turnCuts = this.turnCuts.filter(t => t.turn === now);
+    const ty = d.types || new Set(), fits = k => !k || (k === 'noncreature' ? !ty.has('creature') : k === 'instant or sorcery' ? ty.has('instant') || ty.has('sorcery') : ty.has(k));
+    return this.turnCuts.filter(t => fits(t.kind));
   }
   abilityCut(kind) {
     let n = 0;

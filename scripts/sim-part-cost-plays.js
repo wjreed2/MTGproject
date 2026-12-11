@@ -484,4 +484,20 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     for (const o of g.bf) if (o.def.isLand) o.tapped = true; g.dirty();
     check('…and an opponent\'s Heartstone ({1} more off): still {1}, never below one mana: not with no untapped land', !g.activatable(ww, rec()), 'activatable for nothing');
   }
+  // ── "Whenever this creature attacks, the next spell you cast this turn costs {1} less" (read/cost.js scope 'turn') ────
+  console.log('a cut for the rest of the turn, made by a trigger: the next spell, used up as it is cast');
+  {
+    const { t, g, putIn, lands } = pod(['Hardened Berserker', 'Hill Giant'], []);
+    lands(g, 'Mountain', 3);
+    const hb = putIn(g, 'Hardened Berserker'), hg = putIn(g, 'Hill Giant', 'hand'); g.dirty();
+    check('Hill Giant {3}{R}: not castable with three lands', !g.castable(hg, 'hand'));
+    const P = g.pilot, ca = P.chooseAttackers; let once = true;
+    P.chooseAttackers = () => { if (!once) return []; once = false; return [hb]; };
+    g.phase = 'combat'; g.combatPhase(0); t.settle(); g.phase = 'main2'; P.chooseAttackers = ca;
+    for (const o of g.bf) if (o.def.isLand) o.tapped = false; g.dirty();
+    const i = g.castable(hg, 'hand');
+    check('…after Hardened Berserker attacks: {2}{R}, castable', !!i && cost(i) === '2R', [cost(i), sk(g), logOf(g).slice(-4)]);
+    if (i) g.cast(hg, i);
+    check('…and the cut is used up by that spell', !(g.turnCuts || []).length, g.turnCuts);
+  }
 };

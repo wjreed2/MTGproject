@@ -282,6 +282,7 @@ function mentorTargets(g, src) {
   if (pw == null) return [];
   return g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && o.attacking && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < pw && legalTarget(g, o));
 }
+function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
@@ -5336,6 +5337,13 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
+    { const rd = RC_READ(e, ctx);
+      if (rd && rd.scope === 'turn') {   // (read/cost.js: the next spell / spells of a kind, this turn)
+        if (ctx.announcing) return false;
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, n: rd.n, from: cardName(ctx) });
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.kind ? rd.kind + ' ' : ''}spell${rd.next ? '' : 's'} cast this turn: {${rd.n}} less`);
+        return true;
+      } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
     if (!m || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
     return OPS.play_from_zone(g, { op: 'play_from_zone', zone_from: 'hand', target: { who: 'you', object: { mv_cmp: { op: '<=', n: +m[1] } } }, text: e.text }, ctx);
