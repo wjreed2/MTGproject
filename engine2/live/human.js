@@ -537,6 +537,12 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });
     },
     /** A cost "Return a land you control to its owner's hand" (Meloku, the Soratami): which land (a tapped one first by default). */
+    /** "Return three creatures you control to their owner's hand" (Dust Elemental): the person picks which. */
+    chooseReturnOwn(g, cands, n, src) {
+      const d = ai.chooseReturnOwn(g, cands, n, src);
+      const r = D.choose({ what: 'return', text: `${src ? src.def.name + ': ' : ''}return ${n} of these to their owner's hand`, cands, min: n, max: n, dflt: d, source: src });
+      return r && r.length === n ? r : d;
+    },
     chooseReturnLand(g, cands, obj) {
       if (forced(cands, 1)) return cands[0];
       const d = ai.chooseReturnLand(g, cands, obj);
@@ -908,6 +914,10 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
     },
+    /** K5 unleash (702.98a): the person chooses whether it enters with a +1/+1 counter. */
+    chooseUnleash(g, obj) { return D.yesno({ what: 'unleash', card: obj, text: `${obj.def.name} (unleash): have it enter with a +1/+1 counter? (it can't block as long as it has one)`, dflt: ai.chooseUnleash(g, obj), yesWord: 'With a counter', noWord: 'Without' }); },
+    /** K5 graft (702.58a): the person chooses whether to move a +1/+1 counter onto the creature that entered. */
+    chooseGraft(g, src, onto) { return D.yesno({ what: 'graft', card: src, text: `${src.def.name} (graft): move a +1/+1 counter from it onto ${onto.def.name}?`, dflt: ai.chooseGraft(g, src, onto), yesWord: 'Move it', noWord: 'Keep it' }); },
     /** K5 soulbond (702.95a): the person chooses the creature to pair with, or none (may). */
     chooseSoulbond(g, src, cands) {
       const r = D.choose({ what: 'soulbond', text: `${src.def.name} (soulbond): you may pair it with ${cands.length === 1 ? cands[0].def.name : 'one of these creatures'} (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseSoulbond(g, src, cands)].filter(Boolean), source: src, suggest: false });

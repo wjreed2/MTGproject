@@ -248,6 +248,7 @@ function buildDef(entry) {
   }
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
   require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
+  require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
@@ -464,7 +465,8 @@ function castOptions(def, entry) {
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
-  require('./read/keyword').cyclingRecords(def);
+  require('./read/keyword').cyclingRecords(def);   // P50: one hand ability per read cycling instance (draw, or search for its kind)
+  require('./read/keyword').transmuteRecords(def);   // K5: transmute (702.53): its hand ability
   def.gyAbilities = (def.gyAbilities || []).filter(r => !require('./read/keyword').eternalizeOwnRecord(def, r.a));
   def.triggers = (def.triggers || []).filter(r => !require('./read/keyword').replicateOwnRecord(def, r.a));   // K6: replicate is the keyword's (Game#cast)   // K6: eternalize is the keyword's (Game#graveyardKeywordOptions)   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/activated').parse(def);     // P11: every activated ability's cost and timing, read once (a.rd)
@@ -885,6 +887,26 @@ function keywordTriggers(def) {
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+  }
+  // Graft N (702.58a): it enters with N +1/+1 counters (the data's own enters-with replacement); "Whenever another creature
+  // enters, you may move a +1/+1 counter from this permanent onto it" (pilot.chooseGraft; the person is asked). The data's
+  // spelled-out copy of the move trigger goes (read/keyword.js graftCopy).
+  if (kw.has('graft') && require('./read/keyword').kw1(def, 'graft')) {
+    const RKG = require('./read/keyword'), rg = RKG.kw1(def, 'graft');
+    def.triggers = def.triggers.filter(r => r.keyword || !RKG.graftCopy(r.a.text));
+    // the enters-with counters: N per instance (Game#_entered); the data's own copies (a replacement or static "Graft N") go
+    for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(r => !/^graft \d+\b/i.test(String(r.a.text || '').trim()));
+    def.entersWith = Object.assign({}, def.entersWith || {}, { '+1/+1': ((def.entersWith || {})['+1/+1'] || 0) + rg.param * (rg.n || 1) });
+    const has = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; return !!o && !!s && o !== s && s.zone === 'battlefield' && ((s.counters || {})['+1/+1'] || 0) > 0; };
+    add('etb', { types: ['creature'], controller: 'any', other: true }, 'Graft', has, (g, ctx) => {
+      const o = ctx.evt.obj, s = ctx.src;
+      if (!has(g, ctx) || o.zone !== 'battlefield') return;
+      const og = (g.table ? g.table.games.find(x => x.bf.includes(o)) : null) || g;
+      if (!(g.pilot.chooseGraft ? g.pilot.chooseGraft(g, s, o) : og === g)) return;
+      g.addCounter(s, '+1/+1', -1); og.addCounter(o, '+1/+1', 1);
+      g.note(`    graft: a +1/+1 counter moves from ${s.def.name} onto ${o.def.name}`);
+    });
+    for (const r of def.triggers) if (r.keyword && r.a.text === 'Graft') r.a.trigger.controller_scope = 'any';
   }
   if (kw.has('annihilator')) {
     const n = parseInt(kw.get('annihilator'), 10) || 1;

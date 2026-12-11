@@ -1725,6 +1725,8 @@ function makePilot(options) {
     },
     /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
     chooseUnlessDamage(g, ctx, w) { return false; },
+    /** "Return three creatures you control to their owner's hand" (Dust Elemental): the ones a sacrifice would give up first. */
+    chooseReturnOwn(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).
@@ -2552,6 +2554,12 @@ function makePilot(options) {
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
+    /** K5 unleash (702.98a): enter with a +1/+1 counter (and never block while it has one)? The AI takes it unless the
+     *  creature is its only blocker against a board that out-powers it. */
+    chooseUnleash(g, obj) { const mine = g.bf.filter(o => o !== obj && g.isCreature(o)).length, theirs = (g.opps || []).reduce((s, p) => s + p.game.bf.filter(o => p.game.isCreature(o)).length, 0); return mine > 0 || theirs === 0 || g.you.life > 20; },
+    /** K5 graft (702.58a): move a +1/+1 counter from `src` onto `onto` (the creature that entered)? The AI moves it onto its own
+     *  creatures only, and keeps the last counter on a creature graft keeps alive (toughness 1 without it). */
+    chooseGraft(g, src, onto) { if (!g.bf.includes(onto)) return false; const left = ((src.counters || {})['+1/+1'] || 0) - 1; return !(g.isCreature(src) && g.chars(src).toughness - 1 <= 0 && left >= 0); },
     chooseExploit(g, src, cands) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;

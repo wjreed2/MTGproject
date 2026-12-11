@@ -2496,6 +2496,7 @@ const OPS = {
     players = players.filter(Boolean);
     const candsOf = h => {
       let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));
+      if (rd.anyOf) cs = cs.filter(o => rd.anyOf.some(x => F.matches(h, Object.assign({ types: ['permanent'] }, x), o, ctx.src)));   // "a Plains or a white permanent" (Omen of Fire)
       if (rd.other && ctx.src) cs = cs.filter(o => o !== ctx.src);
       if (rd.notHost && ctx.src) cs = cs.filter(o => o !== ctx.src.attachedTo);
       if (rd.notOwn) cs = cs.filter(o => o.owner && o.owner !== h);
@@ -2511,6 +2512,7 @@ const OPS = {
     const amount = h => {
       if (rd.half) { const k = candsOf(h).length / 2; return rd.half === 'up' ? Math.ceil(k) : Math.floor(k); }
       if (rd.n != null) return rd.n;
+      if (rd.nPer) return h.bf.filter(o => F.matches(h, rd.nPer, o, null)).length;   // "for each white permanent they control": that player's own count
       return F.quantity(g, e.n, ctx, 1);
     };
     if (!rd.half && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
@@ -3361,6 +3363,7 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (e.kwAct && e.kwAct.unread) return ctx.announcing ? false : skip(g, ctx, e.kwAct.name + ' not read: ' + e.kwAct.unread);   // K3: support X (read/keyword.js actions)
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
@@ -4334,6 +4337,7 @@ const OPS = {
         if (!c.length) return [];
         return rd.whose === 'you' ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : g.pilot.chooseEnemyTargets(g, c, 1, 'attach').slice(0, 1);
       });
+      if (picks && picks.length) ctx.aimed = picks.slice();   // "…attach it to target creature you control. Untap that creature." (Galadhrim Bow: read/untap.js 'aimed')
       if (ctx.announcing) return false;
       const w = wearer(), host = (picks || []).find(o => cands.includes(o));
       if (!w || !host || !fits(w, host)) return false;
@@ -6426,6 +6430,17 @@ function removal(g, e, ctx, act) {
       return go();
     } }
   if (!f) return false;
+  // "return three creatures you control to their owner's hand" (read/bounce.js chooseN): no target; N of yours (all, if
+  // fewer), chosen as it resolves (pilot.chooseReturnOwn; the person: live/human.js)
+  if (xr && xr.chooseN) {
+    if (ctx.announcing) return false;
+    const own = Object.assign({}, f, { controller: null });
+    const cands = g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, own, o, ctx.src));
+    if (!cands.length) return false;
+    const picks = cands.length <= xr.chooseN ? cands : (g.pilot.chooseReturnOwn ? g.pilot.chooseReturnOwn(g, cands, xr.chooseN, ctx.src) : cands.slice(0, xr.chooseN));
+    for (const o of picks.slice(0, xr.chooseN)) if (o.zone === 'battlefield') act(o);
+    return true;
+  }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
   if (e.target.who === 'controller' && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {
     // "Whenever a player casts a spell, that player returns a land they control" (Mana Breach): whoever cast it, from their own side.
@@ -6962,7 +6977,7 @@ function copyPermanent(g, e, ctx) {
   const rd = require('./read/copy_permanent').of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def) || {};
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, e.op + ' not read: ' + String(rd.unread).slice(0, 100));
   if (rd.form === 'enter') return false;                                   // a replacement: Game#_entered makes it a copy as it enters
-  if (rd.form === 'populate') { if (ctx.announcing) return false; let did = false; for (let i = 0; i < rd.n; i++) did = populate(g, ctx) || did; return did; }
+  if (rd.form === 'populate') { if (ctx.announcing) return false; let did = false; const times = rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n; for (let i = 0; i < times; i++) did = populate(g, ctx) || did; return did; }
   if (rd.form === 'each') {
     // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted): each one copied once (707.2)
     if (ctx.announcing) return false;

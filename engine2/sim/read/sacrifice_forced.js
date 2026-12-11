@@ -326,6 +326,15 @@ function classify(e, rd, w0, at, def, a) {
     // only the qualifiers filter.js reads on the data's own filter text
     if (!(f0 && f0.text && rest.includes(lc(f0.text).replace(/ (?:of their choice|of his or her choice)\b/, '').replace(/^(?:a|an) /, '')) && !qualifierUnread(f0))) return unread(w);   // (P30: Witch-king's "of their choice" is cut from rest above)
   }
+  // "a Plains or a white permanent" (Omen of Fire): either kind, `anyOf`; a count "for each white permanent they control" is
+  // each sacrificing player's own (`nPer`)
+  { const om = /^([a-z]+) or an? (white|blue|black|red|green) permanent$/.exec(rest);
+    const cap = om && om[1].charAt(0).toUpperCase() + om[1].slice(1);
+    if (om && (subs().has(cap) || ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(cap))) {
+      const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[om[2]];
+      if (n == null && !(/\bfor each\b[^.]*\bthey control\b/.test(w) && e.n && e.n.kind === 'count' && e.n.of)) return unread(w);
+      return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: null }, anyOf: [{ sub: [cap] }, { colors: [C] }], nPer: n == null && e.n && e.n.kind === 'count' && e.n.of ? Object.assign({}, e.n.of, { text: undefined, controller: null }) : null });
+    } }
   // the filter: the data's object when it says what kind, else the noun
   let f;
   const fromNoun = nounFilter(rest);
