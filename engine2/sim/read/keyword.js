@@ -27,7 +27,12 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   // P55: toxic N (702.164; NUMBERED)
   'toxic',
   // P55e: exalted (702.83), shroud (702.18), storm (702.40), exert (701.43)
-  'exalted', 'shroud', 'storm', 'exert'];
+  'exalted', 'shroud', 'storm', 'exert',
+  // K5: split second (702.61, plain; Table#splitSecond reads kw()), vanishing (702.63, SPECIAL), soulbond (702.95, plain), ascend
+  // (702.131, plain), bargain (702.166, plain)
+  'split second', 'vanishing', 'soulbond', 'ascend', 'bargain',
+  // K5: choose a background (702.124k, plain): a deck-building rule (a second commander); nothing in play (Game#audit skips it)
+  'choose a background'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']);
 
@@ -550,6 +555,29 @@ const strictKw = name => (def, lines) => {
   return odd ? { unread: odd } : r;
 };
 SPECIAL.exalted = strictKw('exalted'); SPECIAL.shroud = strictKw('shroud'); SPECIAL.storm = strictKw('storm');
+// K3: extort (702.101a), myriad (702.116a), mentor (702.134a), living weapon (702.92a): a plain keyword line ("Extort",
+// "Trample, myriad", "Myriad, myriad": rd.n instances). "Other creatures you control have extort" is a grant (notPrinted);
+// "{TK}{TK} — Mentor" (a sticker's cost) is unread. Devour (702.82a): "Devour N" / "Devour <quality> N" (land, Food,
+// artifact): rd.param = N, rd.what = the quality ('creature' when none); "Devour X, where X is the number of creatures
+// devoured this way" (Thromok): rd.param = 'devoured'. Any other wording is unread. cards.js (extort), Game#_entered
+// (living weapon, devour) and Game#combatPhase (myriad, mentor) read only these fields.
+SPECIAL.extort = strictKw('extort'); SPECIAL.myriad = strictKw('myriad'); SPECIAL.mentor = strictKw('mentor'); SPECIAL['living weapon'] = strictKw('living weapon');
+SPECIAL.devour = (def, lines) => {
+  let out = null;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    if (!/^devour\b/.test(it)) continue;
+    const m = /^devour (?:(land|food|artifact|creature) )?(\d+)$/.exec(it);
+    const r = m ? { param: +m[2], what: m[1] || 'creature', restriction: null, cost: null, n: 1 } : null;
+    if (!r || out) return { unread: l };
+    out = r;
+  }
+  if (out) return out;
+  const x = lines.find(l => /^devour x, where x is the number of creatures devoured this way\.?$/i.test(l.trim()));
+  if (x) return { param: 'devoured', what: 'creature', restriction: null, cost: null, n: 1 };
+  if (def.kwStub || !lines.length) { const m = /^(?:(land|food|artifact) )?(\d+)$/i.exec(String(def.keywords.get('devour') || '').trim()); if (m) return { param: +m[2], what: m[1] ? m[1].toLowerCase() : 'creature', restriction: null, cost: null, n: 1 }; }
+  return { unread: lines.find(l => /\bdevour/i.test(l)) || '(no printed line)' };
+};
+DONE.push('extort', 'myriad', 'mentor', 'living weapon', 'devour');
 // P55e: exert (701.43). The card's lines that name it, each one of:
 //   attack  "[If this creature hasn't been exerted this turn, ]you may exert <this creature | it | its name> as <it | he |
 //           she> attacks. [When you do, <words>.]": rd.attack, rd.once (the "hasn't been exerted" form), rd.does (the words
@@ -598,6 +626,62 @@ function exertUnreadRec(def, rec) { if (!def || !def.keywords || !def.keywords.h
 /** P55e: is trigger record `rec` of `def` the "when you do" of its "you may exert … as it attacks" (rdKw.exert.rec)? */
 function exertRec(def, rec) { const r = kw(def, 'exert'); return !!(r && r.attack && r.rec && rec && (r.rec === rec || (r.rec.idx != null && r.rec.idx === rec.idx && r.rec.a === rec.a))); }
 DONE.push('explore');
+// K5 vanishing (702.63a): "Vanishing N" = enters with N time counters, an upkeep trigger removing one, and "when the last is
+// removed, sacrifice it"; a bare "Vanishing" (Out of Time, Tidewalker) has only the last two (702.63a). { param: N | null, n }:
+// every instance separately (702.63b). Two instances with different numbers, or a number that is not a digit, are unread.
+SPECIAL.vanishing = (def, lines) => {
+  let param, n = 0;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    const m = /^vanishing(?: (\d+))?$/.exec(it); if (!m) continue;
+    const p = m[1] == null ? null : +m[1];
+    if (n && p !== param) return { unread: l };
+    param = p; n++;
+  }
+  if (n) return { param, restriction: null, cost: null, n };
+  if (def.kwStub) { const v = String(def.keywords.get('vanishing') == null ? '' : def.keywords.get('vanishing')).trim(); if (/^\d*$/.test(v)) return { param: v ? +v : null, restriction: null, cost: null, n: 1 }; }
+  return { unread: lines.find(l => /\bvanishing\b/i.test(l)) || '(no printed line)' };
+};
+// K5 soulbond (702.95): the pair as it stands. pairedMate(o): o's partner while both are on the battlefield under the
+// controller that paired them (o.pairCtl), else null (702.95e: they stay paired only while that player controls both;
+// Game#sbaPass unpairs a creature that stopped being a creature). filter.js reads the pair through it.
+function pairedMate(o) {
+  const m = o && o.pairedWith, g = o && o.pairCtl;
+  if (!m || !g) return null;
+  return o.zone === 'battlefield' && m.zone === 'battlefield' && g.bf.includes(o) && g.bf.includes(m) ? m : null;
+}
+// The pair's statics ("As long as this creature is paired with another creature, each of those creatures gets +4/+4" /
+// "both creatures have lifelink"): their subject is the pair. The data holds it as free words ("each of those creatures",
+// "this creature and the creature paired with it") or as no subject at all; soulbondStatics(def) sets it to the pair
+// (filter.js: "this creature and the creature it's paired with", read through pairedMate). Run by cards.js.
+const PAIR_STATIC = /^as long as (.+?) is paired with another creature, (?:each of those creatures|both creatures) (?:has|have|gets?)\b/i;
+function soulbondStatics(def) {
+  if (!def || !def.keywords || !def.keywords.has('soulbond') || readOne(def, 'soulbond', linesOf(def)).unread) return;   // (not cached: run before the effect readers)
+  const nm = String(def.name || '').split(' // ')[0].toLowerCase();
+  for (const r of def.statics || []) {
+    const m = PAIR_STATIC.exec(String(r.a.text || '').trim());
+    if (!m || !(/^this creature$/i.test(m[1]) || m[1].toLowerCase() === nm)) continue;
+    // in place: the record is also def.abilities' (the lock and every reader see the same subject)
+    r.a.applies_to = { text: "this creature and the creature it's paired with" };
+    for (const e of r.a.effects || []) {
+      if (e.target && !(e.target.object && e.target.object.n_targets)) { delete e.target; delete e.rd; }   // "both creatures" / "paired creatures": the pair, not a target (read again)
+      if (e.condition && /paired with another creature/i.test(e.condition.text || '')) e.condition.text = 'As long as this creature is paired with another creature';
+    }
+  }
+}
+// K5 bargain (702.166a): "You may sacrifice an artifact, enchantment, or token as you cast this spell" (an optional additional
+// cost, cards.js def.opt.bargain) and the card's "This spell costs {N} less to cast if it's bargained" (601.2f): { n, cut: N }.
+// bargainLine(text): 'cut' (that sentence) | 'own' (the keyword line or its spelled-out cost) | null: the data records cards.js
+// drops because the keyword runs them.
+const BARGAIN_CUT = /^this spell costs \{(\d+)\} less to cast if it'?s bargained\.?$/i;
+const BARGAIN_OWN = /^bargain\b|sacrifice an artifact, enchantment,? or token as you cast/i;
+function bargainLine(text) { const t = String(text || '').trim(); return BARGAIN_CUT.test(t) ? 'cut' : BARGAIN_OWN.test(t) ? 'own' : null; }
+SPECIAL.bargain = (def, lines) => {
+  const r = plain('bargain')(def, lines);
+  if (r.unread) return r;
+  let cut = 0;
+  for (const l of lines) { const m = BARGAIN_CUT.exec(l); if (m) cut += +m[1]; }
+  return Object.assign(r, { cut });
+};
 SPECIAL.mill = actionKw('mill'); SPECIAL.scry = actionKw('scry'); SPECIAL.surveil = actionKw('surveil');
 SPECIAL['role token'] = (def, lines) => {
   const roles = [];
@@ -652,6 +736,9 @@ function craftOwnRecord(a) {
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
+  // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
+  // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
+  if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;
@@ -732,7 +819,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------

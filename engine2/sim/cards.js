@@ -243,6 +243,7 @@ function buildDef(entry) {
     }
   }
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
+  require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
@@ -445,15 +446,15 @@ function castOptions(def, entry) {
   }
   // Bargain (702.166, K7): "You may sacrifice an artifact, enchantment, or token as you cast this spell" — an optional cost
   // (sacrifice filter { bargain: true }, filter.js); "This spell costs {N} less to cast if it's bargained" = def.bargainCut.
-  if (def.keywords.has('bargain')) {
+  // K5: the wording is read/keyword.js's (rd { n, cut }; bargainLine names the data's own copies); an unread bargain line is a
+  // gap (Game#audit) and the spell is cast with no bargain.
+  const rdBargain = def.keywords.has('bargain') ? require('./read/keyword').kw(def, 'bargain') : null;
+  if (rdBargain) {
+    const RKB = require('./read/keyword');
     def.opt.bargain = { mana: parseCost(''), parts: [{ kind: 'sacrifice', n: 1, what: { bargain: true } }], text: 'sacrifice an artifact, enchantment, or token' };
-    def.additional = def.additional.filter(ac => !/^bargain\b|sacrifice an artifact, enchantment,? or token as you cast/i.test(String(ac.text || '').trim()));
-    def.bargainCut = 0;
-    def.statics = def.statics.filter(r => {
-      const t = String(r.a.text || '').trim(), m = /^this spell costs \{(\d+)\} less to cast if it'?s bargained\.?$/i.exec(t);
-      if (m) { def.bargainCut = +m[1]; return false; }
-      return !(/^bargain\b/i.test(t) && !(r.a.effects || []).length);
-    });
+    def.additional = def.additional.filter(ac => !RKB.bargainLine(ac.text));
+    def.bargainCut = rdBargain.cut || 0;
+    def.statics = def.statics.filter(r => { const k = RKB.bargainLine(r.a.text); return !(k === 'cut' || (k === 'own' && !(r.a.effects || []).length)); });
   }
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
@@ -861,7 +862,7 @@ function keywordTriggers(def) {
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
-  for (const k of ['battle cry', 'mentor', 'training']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
+  for (const k of ['battle cry', 'mentor', 'training', 'myriad', 'living weapon']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
@@ -912,11 +913,17 @@ function keywordTriggers(def) {
     add('attack', { or_self: true }, 'Dethrone', most, (g, ctx) => g.addCounter(ctx.src, '+1/+1', 1));
   }
   if (kw.has('extort')) {
-    // Paid when the mana would otherwise sit idle.
+    // K3 (702.101a): "Whenever you cast a spell, you may pay {W/B}. If you do, …"; one trigger per printed instance
+    // (702.101b; read/keyword.js rd.n). An unread wording records the gap and does nothing. The AI pays when the mana would
+    // otherwise sit idle; the person's seat is asked (chooseMayPay).
+    const rx = require('./read/keyword').kw(def, 'extort'), ux = !rx && def.rdKw && def.rdKw.extort && def.rdKw.extort.unread;
     const idle = g => g.available() >= 1 && !g.you.hand.some(o => !o.def.isLand && o.def.mv <= g.available() && g.pilot.priority(g, o) > 0);
-    add('cast_spell', null, 'Extort', idle, g => {
-      const plan = g.planPay(parseCost('{1}'));
-      if (!plan) return;
+    const XC = parseCost('{W/B}');
+    for (let i = 0; i < ((rx && rx.n) || 1); i++) add('cast_spell', null, 'Extort', g => !!ux || g.isHuman || idle(g), (g, ctx) => {
+      if (ux) { g.skip(def.name, 'extort not read: ' + ux); return; }
+      const plan = g.livePlan ? g.livePlan(XC) : g.planPay(XC);
+      if (!plan) { g.note('    extort: {W/B} cannot be paid'); return; }
+      if (g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src: ctx && ctx.src }, { mana: '{W/B} (extort)' })) { g.note('    extort not paid'); return; }
       g.pay(plan);
       // 702.101a: each opponent loses 1 life and you gain life equal to the total life lost this way
       g.note(`    extort: each opponent loses 1 life`);
@@ -1020,12 +1027,34 @@ function keywordTriggers(def) {
       });
     }
   }
+  // K5 vanishing (702.63a, read/keyword.js rd { param, n }): enters with N time counters per instance (none for a bare
+  // "Vanishing"); per instance an upkeep trigger "if it has a time counter on it, remove one" (an intervening if, 603.4) and a
+  // trigger "when the last is removed, sacrifice it" (Game#addCounter emits last_time_counter, however it was removed).
   if (kw.has('vanishing')) {
-    def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
-    add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {
-      const s = ctx.src; if (s.zone !== 'battlefield') return;
-      g.addCounter(s, 'time', -1);
-      if (!((s.counters || {}).time > 0)) { g.note(`    ${s.def.name} vanishes`); g.sacrifice(s); }
+    const r = RK.kw(def, 'vanishing');
+    if (r) {
+      for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(x => x.keyword || !/^vanishing\b/i.test(String(x.a.text || '').trim()));   // the data's copy of the keyword line ('Vanishing 1' as a replacement): the keyword runs instead
+      if (r.param) def.entersWith = Object.assign({}, def.entersWith || {}, { time: ((def.entersWith || {}).time || 0) + r.param * r.n });
+      const has = (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0;
+      for (let i = 0; i < r.n; i++) {
+        add('upkeep', null, 'Vanishing', has, (g, ctx) => { if (!has(g, ctx)) return; const s = ctx.src; g.addCounter(s, 'time', -1); g.note(`    vanishing: a time counter comes off ${s.def.name} (${(s.counters || {}).time || 0} left)`); });
+        add('last_time_counter', { or_self: true }, 'Vanishing', (g, ctx) => !!ctx.evt && ctx.evt.obj === ctx.src, (g, ctx) => { const s = ctx.src; if (s.zone !== 'battlefield') return; g.note(`    vanishing: the last time counter is gone; ${s.def.name} is sacrificed`); g.sacrifice(s); });
+      }
+    }
+  }
+  // K5 soulbond (702.95a): "Whenever this creature or another unpaired creature you control enters, if you control both
+  // this creature and that creature and both are unpaired, you may pair them" (one trigger per instance, 702.95f). The
+  // intervening if is checked as it triggers and as it resolves (603.4); this creature entering chooses its partner among
+  // the other unpaired creatures (pilot.chooseSoulbond, the person's seat asked: human.js), none is allowed (may).
+  if (kw.has('soulbond') && RK.kw(def, 'soulbond')) {
+    const free = (g, o) => !!o && o.zone === 'battlefield' && g.bf.includes(o) && g.isCreature(o) && !RK.pairedMate(o);
+    const cands = (g, ctx) => { const s = ctx.src, o = ctx.evt && ctx.evt.obj; if (!free(g, s) || !o) return []; return o === s ? g.bf.filter(x => x !== s && free(g, x)) : (free(g, o) ? [o] : []); };
+    add('etb', { types: ['creature'], controller: 'you' }, 'Soulbond', (g, ctx) => cands(g, ctx).length > 0, (g, ctx) => {
+      const cs = cands(g, ctx); if (!cs.length) return;
+      const m = g.pilot.chooseSoulbond ? g.pilot.chooseSoulbond(g, ctx.src, cs) : null;
+      if (!m || !cs.includes(m)) { g.note(`    soulbond: ${ctx.src.def.name} is not paired`); return; }
+      ctx.src.pairedWith = m; m.pairedWith = ctx.src; ctx.src.pairCtl = g; m.pairCtl = g; g.dirty();
+      g.note(`    soulbond: ${ctx.src.def.name} is paired with ${m.def.name}`);
     });
   }
   // Impending (702.176a): "At the beginning of your end step, if this permanent's impending cost was paid and it has a time

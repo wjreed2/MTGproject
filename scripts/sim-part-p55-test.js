@@ -93,6 +93,10 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'exertask') return x => { const { g, o } = x.bfRef(a + ':' + b); const opt = o && require('../engine2/live/driver').exertOption(g, o); return { ok: !!opt && opt.does.toLowerCase().includes(String(c).toLowerCase()), det: opt }; };
   if (kind === 'target') return x => { const g = x.G(a), { o } = x.bfRef(b + ':' + c); const ok = !!o && require('../engine2/sim/effects').legalTarget(g, o, { src: null }); return { ok: d === 'yes' ? ok : !ok, det: ok }; };
   if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
+  // K3: "lifesum:<seat>,<seat>:<n>" the players' life totals added; "lifeboth:<seat>:<n>:<seat>:<n>" each total, either way
+  // round (myriad: which opponent the AI attacks is its own choice)
+  if (kind === 'lifesum') return x => { const n = a.split(',').reduce((s, q) => s + x.G(q).you.life, 0); return { ok: n === +b, det: n }; };
+  if (kind === 'lifeboth') return x => { const l1 = x.G(a).you.life, l2 = x.G(c).you.life; return { ok: (l1 === +b && l2 === +d) || (l1 === +d && l2 === +b), det: [l1, l2] }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
   return undefined;

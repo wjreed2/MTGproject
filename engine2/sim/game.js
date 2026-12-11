@@ -80,6 +80,7 @@ const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost trig
 const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
 const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
 const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
+const TEXPL = require('./read/trigger_exploits');   // K5 (rec.a.trigger.rdExploits)
 const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
 const TCRIME = require('./read/trigger_commits_crime');
@@ -144,6 +145,7 @@ function noMaxHandDef(d) {
  */
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+const KW_COUNTED = new Set(['myriad', 'mentor']);   // K3: kwInstances counts their printed instances from read/keyword.js
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess']);
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
@@ -494,6 +496,8 @@ class Game {
   kwInstances(obj, kw) {
     if (!this.hasKw(obj, kw)) return 0;
     let n = obj.def.keywords.has(kw) && !obj.neutered ? 1 : 0;
+    // K3: myriad / mentor: the printed instances read/keyword.js counts ("Myriad, myriad": two); an unread wording none (a gap)
+    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { n = 0; const u = obj.def.rdKw && obj.def.rdKw[kw]; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } }
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
@@ -1321,8 +1325,15 @@ class Game {
     if (phyCut) this.note(`    compleated: ${d.name} enters with ${phyCut} fewer loyalty`);
     if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) { const L = parseInt(d.loyalty, 10) - phyCut; if (L > 0) entAdd('loyalty', L); else (obj.counters = obj.counters || {}).loyalty = 0; }
     // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
-    if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
-      const germ = d.keywords.has('living weapon');
+    // K3: living weapon (702.92a) is a triggered ability ("When this Equipment enters, create a 0/0 black Phyrexian Germ
+    // creature token, then attach this to it"): LIVING_WEAPON_REC on the stack, one per printed instance (read/keyword.js).
+    if (!opts.noCarrier && d.keywords.has('living weapon') && !obj.neutered) {
+      const r = RKW.kw(d, 'living weapon');
+      if (!r) this.skip(d.name, 'living weapon not read: ' + ((d.rdKw && d.rdKw['living weapon'] && d.rdKw['living weapon'].unread) || ''));
+      else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: LIVING_WEAPON_REC, evt: { obj, controller: 'you', event: 'etb' } });
+    }
+    if (!opts.noCarrier && d.keywords.has('for mirrodin!')) {
+      const germ = false;
       const t = this.createToken(tokenDef(germ ? { name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] } : { name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), { tapped: false });
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
@@ -1332,20 +1343,27 @@ class Game {
       else if (this.table.dayNight === 'night' && RKW.kw(d, 'daybound') && d.backDef && !obj.frontDef) this.transform(obj);
     }
     if ((d.keywords.has('start your engines!') || /(^|\n)start your engines!/i.test(d.text || '')) && !this.speed) { this.speed = 1; this.note('    start your engines! (speed 1)'); }
-    // Devour N ("Devour Food 3"): as it enters, sacrifice any number of them; N +1/+1 counters for each.
-    if (d.keywords.has('devour')) {
-      const dm = /^(?:([a-z]+) )?(\d+)$/i.exec(String(d.keywords.get('devour') || '1').trim()), kind = dm && dm[1] ? dm[1].toLowerCase() : null, k = dm ? +dm[2] : 1;
-      const fodder = this.bf.filter(o => o !== obj && !o.isCommander && (kind ? F.hasSub(this, o, kind) || o.def.types.has(kind) : this.isCreature(o) && o.isToken && this.chars(o).power < k && !o.def.manaAbilities.length));
-      if (fodder.length) { this.note(`    ${d.name} devours ${fodder.length}`); for (const o of fodder) this.sacrifice(o); entAdd('+1/+1', k * fodder.length); }
+    // Devour N (702.82a, K3: read/keyword.js rd.param / rd.what): as it enters, its controller may sacrifice any number of
+    // the other creatures (lands, Foods, artifacts) they control; N +1/+1 counters for each (Thromok: X = the number
+    // devoured, so X times X). 702.82b: those are the permanents it devoured. The choice is the pilot's (chooseDevour; the
+    // person is asked). An unread wording records the gap and sacrifices nothing.
+    if (d.keywords.has('devour') && !obj.neutered) {
+      const r = RKW.kw(d, 'devour');
+      if (!r) this.skip(d.name, 'devour not read: ' + ((d.rdKw && d.rdKw.devour && d.rdKw.devour.unread) || ''));
+      else {
+        const fits = o => r.what === 'creature' ? this.isCreature(o) : r.what === 'land' || r.what === 'artifact' ? F.matches(this, { types: [r.what] }, o, obj) : F.hasSub(this, o, r.what);
+        const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && fits(o));
+        const pick = cands.length ? (this.pilot.chooseDevour ? this.pilot.chooseDevour(this, cands, { src: obj, rd: r }) : []) || [] : [];
+        const fodder = pick.filter(o => cands.includes(o));
+        const done = [];
+        for (const o of fodder) { const was = o.zone; this.sacrifice(o); if (o.zone !== was) done.push(o); }
+        obj.devoured = done.map(o => ({ def: o.def, isToken: !!o.isToken }));
+        const k = r.param === 'devoured' ? done.length : r.param;
+        if (done.length) { this.note(`    ${d.name} devours ${done.length}`); entAdd('+1/+1', k * done.length); }
+      }
     }
     this.putCounters(obj, ent, { entering: true, by: this });
-    // Soulbond: pair with an unpaired creature as either enters.
-    if (this.isCreature(obj)) {
-      const free = o => o.zone === 'battlefield' && this.isCreature(o) && !(o.pairedWith && o.pairedWith.zone === 'battlefield');
-      const mate = d.keywords.has('soulbond') ? this.bf.filter(o => o !== obj && free(o)).sort((a, b) => this.chars(b).power - this.chars(a).power)[0]
-        : this.bf.find(o => o !== obj && o.def.keywords.has('soulbond') && free(o));
-      if (mate) { obj.pairedWith = mate; mate.pairedWith = obj; this.dirty(); this.note(`    ${d.name} is paired with ${mate.def.name}`); }
-    }
+    obj.pairedWith = null;   // K5: soulbond pairs by its trigger (cards.js keywordTriggers, 702.95a); a new object is unpaired (400.7)
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
     obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
@@ -1632,9 +1650,10 @@ class Game {
   addCounter(obj, kind, n, opts) {
     if (obj.zone !== 'battlefield' || !n) return;
     if (n > 0) return void this.putCounters(obj, { [kind]: n }, opts);
-    const c = obj.counters = obj.counters || {};
+    const c = obj.counters = obj.counters || {}, was = c[kind] || 0;
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
+    if (kind === 'time' && was > 0 && !c[kind]) this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
   }
   /**
    * One counter event (122.6): `bundle` { kind: n } put on `obj` at once (everything a permanent enters with is one event,
@@ -2160,7 +2179,7 @@ class Game {
    * ascend, you get the city's blessing for the rest of the game. Checked whenever the game checks its state.
    */
   ascendCheck() {
-    if (!this.you.blessing && this.bf.length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && o.def.keywords && o.def.keywords.has('ascend'))) {
+    if (!this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && RKW.kw(o.def, 'ascend'))) {   // K5: read/keyword.js; phased-out permanents don't count (702.26b)
       this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`);
     }
     return !!this.you.blessing;
@@ -2169,6 +2188,7 @@ class Game {
     // 704.5b: attempted to draw from an empty library since the last check
     if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
     this.ascendCheck();
+    for (const o of this.bf) if (o.pairedWith && (!RKW.pairedMate(o) || !this.isCreature(o) || !this.isCreature(o.pairedWith))) { const m = o.pairedWith; o.pairedWith = null; if (m && m.pairedWith === o) m.pairedWith = null; this.note(`    ${o.def.name} is no longer paired`); }   // K5: soulbond (702.95e)
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
@@ -2677,6 +2697,14 @@ class Game {
           if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
           if (!TMON.fits(this, rdMo, evt, src)) continue;
         }
+        // K5: "when this creature exploits a creature" / "whenever a creature you control exploits a nontoken creature"
+        // (read/trigger_exploits.js): the exploiter and the creature it exploited, from the event
+        const rdEx = TEXPL.EVENTS.has(tr.event) && !rec.keyword ? TEXPL.read(rec, src.def) : null;
+        if (rdEx) {
+          if (event !== 'exploits') continue;
+          if (rdEx.unread) { this.skip(src.def.frontName || src.def.name, 'exploits trigger not read: ' + rdEx.unread); continue; }
+          if (!TEXPL.fits(this, rdEx, evt, src)) continue;
+        }
         // P31e: "when this card becomes plotted" (read/trigger_plotted.js): the card itself, in exile
         const rdPl = TPLOT.EVENTS.has(tr.event) && !rec.keyword ? TPLOT.read(rec) : null;
         if (rdPl) {
@@ -2802,7 +2830,7 @@ class Game {
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
         // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
         if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
-        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc || rdX;
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc || rdP || rdF || rdDi || rdMn || rdCt || rdGl || rdMo || rdPl || rdSl || rdCr || rdFc || rdX || rdEx;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
         else if (alias) { if (alias !== event) continue; if (alias === 'leaves_gy') { src.used = src.used || {}; if (src.used['gl' + rec.idx] === evt.gyBatch) continue; src.used['gl' + rec.idx] = evt.gyBatch; } }   // P31e: once per batch
@@ -2849,9 +2877,6 @@ class Game {
         }
         // Nicanzil: "whenever a creature you control explores a land card / a nonland card" — the card it revealed (none: neither).
         if (event === 'explores') { const m = /\bexplores an? (non)?land card\b/i.exec(rec.a.text || ''); if (m && (!evt.card || !!m[1] === !!evt.land)) continue; }
-        // Skull Skaab, Henry Wu: "exploits a nontoken creature" / "a non-Human creature" — the creature it sacrificed.
-        if (event === 'exploits') { const m = /\bexploits an? (nontoken|non-?([a-z]+)) creature\b/i.exec(rec.a.text || '');
-          if (m && (!evt.other || (m[2] && m[2].toLowerCase() !== 'token' ? F.hasSub(this, evt.other, m[2].toLowerCase()) : evt.other.isToken))) continue; }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -5671,7 +5696,7 @@ class Game {
     const d = obj.def;
     // Ascend on an instant or sorcery (702.131a): as it resolves, ten or more permanents give the city's blessing, whether or
     // not the spell then asks about it (a later permanent's "if you have the city's blessing" sees it too).
-    if (!d.isPermanent && d.keywords && d.keywords.has('ascend') && !this.you.blessing && this.bf.length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
+    if (!d.isPermanent && RKW.kw(d, 'ascend') && !this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
     if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick, ctx)) {
       // Bestow (702.103e): not countered — it stops being bestowed and resolves as an enchantment creature spell.
@@ -7538,18 +7563,7 @@ class Game {
       for (const o of attackers) this.noteDefending(o);
       for (const o of attackers) if (o.defending && o.defending.game) (o.defending.game.attackedByTurn = o.defending.game.attackedByTurn || {})[this.seat] = this.turnSeq;
       this.enlist(attackers);
-      // Myriad: a token copy attacking each other opponent, exiled at end of combat.
-      if (this.table && this.attackPlan) for (const o of attackers.slice()) {
-        if (!this.hasKw(o, 'myriad') || o.isToken) continue;
-        const at = this.attackPlan.get(o), made = [];
-        for (const p of this.livingOpps()) {
-          if (p === at) continue;
-          const t = this.createToken(o.frontDef || LAY.own(o), { tapped: true });
-          if (!t) break;
-          t.attacking = true; t.attackedKey = this.turnKey; this.combat.attackers.push(t); attackers.push(t); this.attackPlan.set(t, p); this.noteDefending(t); made.push(t);
-        }
-        if (made.length) { this.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); this.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield') this.move(t, 'exile'); }); }
-      }
+      // Myriad (702.116a): a trigger per instance, queued with the other attack triggers below (MYRIAD_REC).
       this.dirty();
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
       this.attackedThisTurn = true;
@@ -7561,6 +7575,7 @@ class Game {
         if (o.zone !== 'battlefield') continue;
         for (let i = this.kwInstances(o, 'battle cry'); i > 0; i--) this.queue.push({ src: o, rec: BATTLE_CRY_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
         for (let i = this.kwInstances(o, 'mentor'); i > 0; i--) this.queue.push({ src: o, rec: MENTOR_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+        if (this.table && this.attackPlan) for (let i = this.kwInstances(o, 'myriad'); i > 0; i--) this.queue.push({ src: o, rec: MYRIAD_REC, evt: { obj: o, controller: 'you', event: 'attack', opp: this.attackPlan.get(o) } });
         K7C.attacks(this, o);                                                    // mobilize (k7c.js)
         // training: "whenever this creature and at least one other creature with power greater than this creature's power attack"
         if (this.combat.declared.some(x => x !== o && x.zone === 'battlefield' && this.chars(x).power > this.chars(o).power))
@@ -7933,6 +7948,36 @@ const BATTLE_CRY_REC = { a: { kind: 'triggered', trigger: { event: 'attack', con
     for (const o of (g.combat ? g.combat.attackers : [])) if (o !== s && o.zone === 'battlefield' && o.attacking && g.isCreature(o)) { g.addMod(o, { p: 1, t: 0, until: 'eot' }); got.push(o.def.name); }
     if (got.length) g.note(`    battle cry: ${got.join(', ')} get${got.length === 1 ? 's' : ''} +1/+0`);
   } };
+// Living weapon (702.92a): the Germ is made and this Equipment attached to it as the trigger resolves; if the Equipment has
+// left the battlefield by then, the Germ is still made (and dies as a 0/0, 704.5f).
+const LIVING_WEAPON_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Living weapon' }, idx: 'living weapon', keyword: true,
+  run: (g, ctx) => {
+    const obj = ctx.src;
+    const t = g.createToken(tokenDef({ name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] }), { tapped: false });
+    if (t && obj.zone === 'battlefield') { obj.attachedTo = t; g.note(`    living weapon: a Germ token carries ${obj.def.name}`); }
+    else if (t) g.note(`    living weapon: a Germ token (${obj.def.name} is gone)`);
+    g.dirty();
+  } };
+// Myriad (702.116a): "Whenever this creature attacks, for each opponent other than defending player, you may create a token
+// that's a copy of this creature that's tapped and attacking that player or a planeswalker they control. Exile the tokens at
+// end of combat." The defending player is the one it was declared attacking (or the controller of the planeswalker it
+// attacks: noteDefending). Its controller is asked once per opponent (chooseMay; the AI always makes them). The copies attack
+// the player (a planeswalker of theirs is not offered: a gap in the note).
+const MYRIAD_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Myriad' }, idx: 'myriad', keyword: true,
+  run: (g, ctx) => {
+    const o = ctx.src, ev = ctx.evt || {}, at = ev.opp, made = [];
+    const def0 = o.zone === 'battlefield' ? (o.frontDef || LAY.own(o)) : (o.lki && o.lki.def) || o.frontDef || o.def;   // 707.2: copiable values, last known if it left
+    const defending = (o.defending && o.defending.game) || (at && at.game) || null;
+    for (const p of g.livingOpps()) {
+      if (p === at || (defending && p.game === defending)) continue;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'create a token copy of ' + o.def.name + ' attacking ' + (p.name || (p.game && p.game.name) || 'that player'))) continue;
+      const t = g.createToken(def0, { tapped: true });
+      if (!t) break;
+      t.attacking = true; t.attackedKey = g.turnKey; if (g.combat) g.combat.attackers.push(t); if (g.attackPlan) g.attackPlan.set(t, p); g.noteDefending(t); made.push(t);
+    }
+    if (made.length) { g.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); g.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); }); }
+    g.dirty();
+  } };
 // Mentor (702.134a): "Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power."
 // The target is chosen as it goes on the stack (effects.js OPS.mentor); with none it is not put on the stack (603.3d).
 const MENTOR_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [{ op: 'mentor', text: 'put a +1/+1 counter on target attacking creature with lesser power' }], text: 'Mentor' },
@@ -8052,7 +8097,8 @@ function restatedCond(rec) {
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores' && /^explores an? (?:non)?land card$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
   // "this creature or another permanent enters from a graveyard" (River Kelpie): where it came from is not in the event's
@@ -8069,7 +8115,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip']);
+  'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
