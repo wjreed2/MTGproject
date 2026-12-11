@@ -128,7 +128,7 @@ function runRow(r) {
         const item = { kind: 'spell', g: og, obj: sp, label: sp.def.name, ctx: {}, resolve: () => { og.move(sp, sp.def.isPermanent ? 'battlefield' : 'graveyard'); } };
         t.stack.push(item);
         for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG');
-        const info = g.castable(o, 'hand');
+        const info = g.castable(o, st.mode || 'hand');
         if (!info) { check(`${tag}${st.cast} can be cast`, false); continue; }
         g.cast(o, info, { aim: item }); g.you.pool.length = 0; settle(); t.active = was; continue;
       }

@@ -69,6 +69,18 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'anytokens') return x => { const n = x.G(a).bf.filter(o => o.isToken).length; return { ok: n === +b, det: x.G(a).bf.filter(o => o.isToken).map(o => o.def.name) }; };
   // "nogykw:<seat>:<Card>:<kind>" the graveyard keyword is NOT offered now (no mana in the pool)
   if (kind === 'nogykw') return x => { const g = x.G(a); g.you.pool.length = 0; const o = g.graveyardKeywordOptions().find(o => o.obj.def.name === b && o.kind === c); return { ok: !o, det: !!o }; };
+  // "pt:<seat>:<Card>:<p>:<t>" its power / toughness now; "tapped:<seat>:<Card>:yes|no"
+  if (kind === 'pt') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'gone' }; const ch = g.chars(o); return { ok: ch.power === +c && ch.toughness === +d, det: ch.power + '/' + ch.toughness }; };
+  if (kind === 'tapped') return x => { const { o } = x.bfRef(a + ':' + b); return { ok: !!o && (c === 'yes' ? !!o.tapped : !o.tapped), det: o ? o.tapped : 'gone' }; };
+  // "tokpt:<seat>:<Name>:<p>:<t>" every token of that name; "tokkw:<seat>:<Name>:<kw>" every token has it
+  if (kind === 'tokpt') return x => { const g = x.G(a), ts = g.bf.filter(o => o.isToken && o.def.name === b); return { ok: ts.length > 0 && ts.every(o => g.chars(o).power === +c && g.chars(o).toughness === +d), det: ts.map(o => g.chars(o).power + '/' + g.chars(o).toughness) }; };
+  if (kind === 'tokkw') return x => { const g = x.G(a), ts = g.bf.filter(o => o.isToken && o.def.name === b); return { ok: ts.length > 0 && ts.every(o => g.chars(o).keywords.has(c)), det: ts.map(o => [...g.chars(o).keywords]) }; };
+  // "onemode:<seat>:<Goblin>:3" Goblin War Party without entwine: either three 1/1 tokens or none (one mode, not both)
+  if (kind === 'onemode') return x => { const g = x.G(a), ts = g.bf.filter(o => o.isToken && o.def.name === b); const both = ts.length === +c && ts.every(o => g.chars(o).power === 2); return { ok: !both, det: ts.map(o => g.chars(o).power) }; };
+  // "landplays:<seat>:<n>" land plays allowed this turn
+  if (kind === 'landplays') return x => { const g = x.G(a), n = g.you.landPlays; return { ok: n === +b, det: n }; };
+  // "logs:<seat>:<regex>" the seat's log has a line matching it
+  if (kind === 'logs') return x => { const g = x.G(a), re = new RegExp(String(k).split(':').slice(2).join(':'), 'i'); return { ok: (g.log || []).some(l => re.test(l.text)), det: (g.log || []).slice(-6).map(l => l.text) }; };
   if (kind === 'endstep') return x => { const g = x.G(a), was = x.t.active; x.t.active = g; g.runAt(g.endStep); x.settle(); x.t.active = was; };
   if (kind === 'combat') return x => {
     const g = x.G(a), was = x.t.active; x.t.active = g;
