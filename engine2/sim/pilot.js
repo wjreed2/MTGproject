@@ -2557,6 +2557,8 @@ function makePilot(options) {
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
       return [];
     },
+    /** T6: "You may repeat this process any number of times" (Ad Nauseam): once more while there is a card to take and life to spare. */
+    chooseRepeat(g, ctx) { return g.you.library.length > 0 && g.you.life > 12 && g.you.hand.length < 12; },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       if (why === 'braids_answer') return cands.find(o => o.isToken) || null;

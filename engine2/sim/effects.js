@@ -4916,6 +4916,13 @@ const OPS = {
       return did;
     }
     // Mizzix's Mastery: once per card the exile before it exiled, that card being "it"
+    // T6: "You may repeat this process any number of times" (Ad Nauseam): the process once, then again while its controller says so
+    if (rd.form === 'process_any') {
+      if (ctx.announcing) return false;
+      let did = false, k = 0;
+      do { ctx.last = null; did = run(g, e.sub, ctx) || did; k++; } while (k < 300 && !g.eliminated && g.pilot.chooseRepeat && g.pilot.chooseRepeat(g, ctx, 'any number of times'));
+      return did;
+    }
     if (rd.form === 'each_exiled') {
       if (ctx.announcing) return false;
       const cards = ((ctx.exiled && ctx.exiled.length ? ctx.exiled : ctx.last) || []).filter(o => o && o.zone === 'exile');

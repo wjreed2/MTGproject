@@ -75,6 +75,9 @@ function readWords(s, e, a, kind, def) {
     if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && e.n && e.n.of && /\bentered this turn\b/i.test(e.n.of.text || '')
       && /^for each (?:creature )?token you control that entered this turn, create an? (?:tapped and attacking )?token that'?s a copy of (?:it|that token)(?:\. at the beginning of the next end step, sacrifice those tokens)?$/.test(s3)
       && (sub0.op === 'copy_permanent' || !/\btapped and attacking\b/.test(s3) || (sub0.rd ? sub0.rd.tapped : /\btapped and attacking\b/i.test(sub0.text || '')))) return { form: 'copy_tokens', filter: true }; }
+  // T6: "<the process>. You may repeat this process any number of times." (Ad Nauseam): the subs, then again each time its
+  // controller says so (pilot.chooseRepeat; the person is asked)
+  if (/\. you may repeat this process any number of times$/.test(s) && sub.length && sub.every(x => x && ['reveal', 'draw', 'lose_life', 'mill', 'discard', 'damage', 'gain_life'].includes(x.op) && !x.condition)) return { form: 'process_any' };
   // "Repeat the following process X times. <the process>" (Torment of Hailfire): the sub, X times (the process is its own effects' reading)
   if (/^repeat the following process (?:x|two|three|four|five|\d+) times\b/.test(s) && sub.length && e.n) return { form: 'count' };
   // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the

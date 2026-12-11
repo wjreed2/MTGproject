@@ -2068,6 +2068,112 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Ad Nauseam",
+   "variation": "repeat 'any number of times' (process_any), the AI: Lions (1), Hill Giant (4), Craw Wurm (6) from 20 life, stops at 9",
+   "text": "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times.",
+   "steps": [
+    {
+     "top": [
+      "me:Savannah Lions",
+      "me:Hill Giant",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "life": {
+      "me": 20
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Ad Nauseam"
+    },
+    {
+     "count": {
+      "me:life": 9,
+      "me:hand": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ad Nauseam",
+   "variation": "the AI at 15 life: once (Craw Wurm, 6), then stops at 9",
+   "text": "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times.",
+   "steps": [
+    {
+     "top": [
+      "me:Craw Wurm",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "life": {
+      "me": 15
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Ad Nauseam"
+    },
+    {
+     "count": {
+      "me:life": 9,
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ad Nauseam",
+   "variation": "the person's seat says no to repeating: once (Hill Giant, 4)",
+   "text": "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "life": {
+      "me": 40
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Ad Nauseam"
+    },
+    {
+     "count": {
+      "me:life": 36,
+      "me:hand": "+1"
+     }
+    },
+    {
+     "asked": {
+      "repeat": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "repeat": false
+   }
   }
  ]
 }
