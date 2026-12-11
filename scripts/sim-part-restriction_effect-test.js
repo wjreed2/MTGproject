@@ -73,6 +73,7 @@ function runRow(r) {
   if (r.how === 'cap') return capRow(r, tag);
   if (r.how === 'crew') return crewRow(r, tag);
   if (r.how === 'attack_at') return attackAtRow(r, tag);
+  if (r.how === 'noatk') return noAtkRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -490,6 +491,51 @@ function maxnRow(r, tag) {
   const blocks = () => { for (const b of h.bf) { b.blocking = null; b.blockingAtts = null; } const out = t.declareBlocks(g, new Map([[att, g.opps.find(p => p.game === h)]])); const x = out.get(att); return x ? x.blockers.length : 0; };
   check(`${tag}AI: at most one blocker`, blocks() <= 1, blocks());
   if (src !== att) { g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; check(`${tag}gone when ${r.card} leaves`, !lim(att)); }
+}
+
+// P54h restriction:cant_attack "<creatures> can't attack you [or planeswalkers you control]" (lock no_attack_you, Game#lockAttackWhy):
+// four seats, the card on seat 1. Each attacker of seat 0 in r.bar is barred from seat 1 (the AI's Game#mayAttackAt, and the
+// person's refusal in the card's words), r.ok are not; WHO: seats 2 and 3 are not protected, and seat 1's own creature may
+// attack seat 0. pw: its planeswalker too (or not). The AI's attack aimed at seat 1 goes elsewhere (fixAttackTargets). 101.2: a
+// goaded creature barred from its only opponent does not attack. Gone when the card leaves.
+function noAtkRow(r, tag) {
+  const ns = [...new Set([...r.bar, ...r.ok])], t = scene([r.card, ...ns, 'Jace Beleren', 'Rancor'], 4), [g, h, k] = t.games;
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const src = put(h, r.card);
+  if (r.colour) src.chosenColor = r.colour;
+  if (r.monarch != null) { for (const x of t.games) x.you.monarch = false; h.you.monarch = r.monarch; }
+  const atts = new Map(ns.map(n => [n, put(g, n)]));
+  if (r.aura) { const au = inHand(h, 'Rancor'); h.move(au, 'battlefield', { attachTo: atts.get(r.aura) }); h.flush(); if (au.attachedTo !== atts.get(r.aura)) au.attachedTo = atts.get(r.aura); }
+  const jace = put(h, 'Jace Beleren'); jace.counters.loyalty = 3;
+  dirty();
+  const opp = y => g.opps.find(p => p.game === y);
+  const gaps = [...h.skips.values()].flatMap(v => [...v].map(String)).filter(x => /restriction|no rule applies/.test(x));
+  if (r.blockUnread) check(`${tag}its block half stays unread (a gap), the attack half is read`, gaps.length > 0 && gaps.every(x => /block/i.test(x)), gaps);
+  else check(`${tag}no gap recorded`, !gaps.length, gaps);
+  for (const n of r.bar) {
+    const o = atts.get(n), why = g.lockAttackWhy(o, opp(h));
+    check(`${tag}AI: ${n} can't attack seat 1`, !g.mayAttackAt(o, opp(h)));
+    check(`${tag}person: ${n} refused with the card's words`, why.includes(r.card) && /can't attack you/.test(why), why);
+    check(`${tag}WHO: ${n} may attack seats 2 and 3`, g.mayAttackAt(o, opp(k)) && g.mayAttackAt(o, opp(t.games[3])));
+    check(`${tag}${n} ${r.pw ? "can't" : 'may'} attack seat 1's planeswalker`, g.mayAttackAt(o, opp(h), jace) === !r.pw);
+    g.attackPlan = new Map([[o, opp(h)]]); g.walkerPlan = new Map();
+    const kept = g.fixAttackTargets([o]);
+    check(`${tag}AI: an attack aimed at seat 1 goes at another player`, kept.length === 1 && g.attackPlan.get(o).game !== h, kept.map(x => g.attackPlan.get(x).game.name));
+  }
+  for (const n of r.ok) check(`${tag}${n} may attack seat 1`, g.mayAttackAt(atts.get(n), opp(h)), g.lockAttackWhy(atts.get(n), opp(h)));
+  if (r.bar.length) {
+    const n = r.bar[0], mine = put(h, n); dirty();
+    check(`${tag}WHO: seat 1's own ${n} may attack seat 0`, h.mayAttackAt(mine, h.opps.find(p => p.game === g)));
+  }
+  if (r.monarch) { h.you.monarch = false; dirty(); check(`${tag}not the monarch: ${r.bar[0]} may attack seat 1`, g.mayAttackAt(atts.get(r.bar[0]), opp(h))); h.you.monarch = true; dirty(); }
+  h.move(src, 'graveyard'); h.flush(); dirty();
+  for (const n of r.bar) check(`${tag}gone when ${r.card} leaves: ${n} may attack seat 1`, g.mayAttackAt(atts.get(n), opp(h)));
+  if (r.goad) {   // 101.2 at a two-player table
+    const t2 = scene([r.card, r.goad], 2), [a, b] = t2.games, s2 = put(b, r.card), o = put(a, r.goad);
+    if (r.colour) s2.chosenColor = r.colour;
+    o.goad = { by: b, forever: true }; for (const x of t2.games) x.dirty(); t2.epoch = (t2.epoch || 0) + 1;
+    check(`${tag}101.2: goaded ${r.goad} must attack, but can't: it does not`, a.mustAttackNow(o) && !!a.cantAttackWhy(o) && !a.forceGoaded([]).includes(o), a.cantAttackWhy(o));
+  }
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

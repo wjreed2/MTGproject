@@ -178,7 +178,6 @@
      "the deck check never saw this work: Then you create a Treasure token if that player controls more lands than each other player.",
      "the deck check never saw this work: Then you gain 3 life if that player has more life than each other player.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, draw a card if that player has more cards in hand than each other player.",
-     "the engine can't yet do: Then you create a Treasure token if that player controls more lands than each other player.",
      "the engine can't yet do: Then you gain 3 life if that player has more life than each other player.",
      "the engine can't yet do: Whenever this creature deals combat damage to a player, draw a card if that player has more cards in hand than each other player."
     ],
@@ -353,9 +352,7 @@
      "the engine can't yet do: Put X +1/+1 counters on target creature you control, where X is the mana value of the permanent exiled this way."
     ],
     "Thieving Skydiver": [
-     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature.",
-     "the deck check never saw this work: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less.",
-     "the engine can't yet do: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less."
+     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
     ],
     "Tishana's Tidebinder": [
      "the deck check never saw this work: If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.",
@@ -706,9 +703,7 @@
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Risky Move": [
-     "the deck check never saw this work: At the beginning of each player's upkeep, that player gains control of this enchantment.",
      "the deck check never saw this work: When you gain control of this enchantment from another player, choose a creature you control and an opponent.",
-     "the engine can't yet do: At the beginning of each player's upkeep, that player gains control of this enchantment.",
      "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
     ],
     "Tavern Scoundrel": [
@@ -1633,8 +1628,7 @@
      "the deck check never saw this work: When Gothmog enters, amass Orcs 1."
     ],
     "In the Darkness Bind Them": [
-     "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn.",
-     "the engine can't yet do: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
+     "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
     ],
     "Lord of the Nazgûl": [
      "the deck check never saw this work: Then if you control nine or more Wraiths, Wraiths you control have base power and toughness 9/9 until end of turn."
@@ -1835,8 +1829,7 @@
      "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
     "In the Darkness Bind Them": [
-     "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn.",
-     "the engine can't yet do: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
+     "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
     ],
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
@@ -1867,10 +1860,9 @@
      "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
     ],
     "Scroll of Isildur": [
-     "the deck check never saw this work: I — Gain control of up to one target artifact for as long as you control this Saga.",
      "the deck check never saw this work: II — Tap up to two target creatures.",
      "the deck check never saw this work: III — Draw a card for each tapped creature target opponent controls.",
-     "the engine can't yet do: I — Gain control of up to one target artifact for as long as you control this Saga.",
+     "the deck check never saw this work: The Ring tempts you.",
      "the engine can't yet do: III — Draw a card for each tapped creature target opponent controls."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
@@ -1898,16 +1890,12 @@
      "the engine can't yet do: Exile Esper Terra, then return it to the battlefield (front face up)."
     ],
     "The Akroan War": [
-     "the deck check never saw this work: I — Gain control of target creature for as long as this Saga remains on the battlefield.",
-     "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able.",
-     "the engine can't yet do: I — Gain control of target creature for as long as this Saga remains on the battlefield."
+     "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able."
     ],
     "The Horus Heresy": [
      "the deck check never saw this work: Destroy each creature chosen this way.",
-     "the deck check never saw this work: I — For each opponent, gain control of up to one target nonlegendary creature that player controls for as long as this Saga remains on the battlefield.",
      "the deck check never saw this work: II — Draw a card for each creature you control but don't own.",
      "the engine can't yet do: Destroy each creature chosen this way.",
-     "the engine can't yet do: I — For each opponent, gain control of up to one target nonlegendary creature that player controls for as long as this Saga remains on the battlefield.",
      "the engine can't yet do: II — Draw a card for each creature you control but don't own."
     ],
     "The Kami War": [
@@ -2170,9 +2158,7 @@
      "the deck check never saw this work: Whenever this creature becomes untapped, you may pay {2}."
     ],
     "Thieving Skydiver": [
-     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature.",
-     "the deck check never saw this work: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less.",
-     "the engine can't yet do: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less."
+     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
     ],
     "Thousand-Faced Shadow": [
      "the deck check never saw this work: When this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature."
@@ -2767,8 +2753,7 @@
      "the engine can't yet do: Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.) Whenever this creature attacks, each creature you control named Gary Clone gets +1/+0 until end of turn."
     ],
     "Keeper of the Accord": [
-     "the deck check never saw this work: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token.",
-     "the engine can't yet do: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token."
+     "the deck check never saw this work: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token."
     ],
     "Kellogg, Dangerous Mind": [
      "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
@@ -2900,11 +2885,6 @@
   "precon-eowyn-rohan": {
    "hash": "4cb6bd517c3bd9f049bc8ebc56a2b3170243bdcf",
    "problems": {
-    "Archivist of Gondor": [
-     "the deck check never saw this work: At the beginning of the monarch's end step, that player draws a card.",
-     "the deck check never saw this work: When your commander deals combat damage to a player, if there is no monarch, you become the monarch.",
-     "the engine can't yet do: When your commander deals combat damage to a player, if there is no monarch, you become the monarch."
-    ],
     "Call for Aid": [
      "the deck check never saw this work: Gain control of all creatures target opponent controls until end of turn.",
      "the deck check never saw this work: You can't attack that player this turn.",
@@ -2919,10 +2899,6 @@
     ],
     "Court of Ire": [
      "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
-    ],
-    "Crown of Gondor": [
-     "the deck check never saw this work: When a legendary creature you control enters, if there is no monarch, you become the monarch.",
-     "the engine can't yet do: When a legendary creature you control enters, if there is no monarch, you become the monarch."
     ],
     "Fealty to the Realm": [
      "the engine can't yet do: The monarch controls enchanted creature."
@@ -3318,10 +3294,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Harper Recruiter": [
-     "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand.",
-     "the engine can't yet do: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand."
-    ],
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
     ],
@@ -3426,10 +3398,6 @@
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
      "the engine can't yet do: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
-    ],
-    "Keeper of the Accord": [
-     "the deck check never saw this work: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token.",
-     "the engine can't yet do: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token."
     ],
     "Labyrinth of Skophos": [
      "the deck check never saw this work: {4}, {T}: Remove target attacking or blocking creature from combat."
@@ -3985,9 +3953,7 @@
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
     "Hideous Taskmaster": [
-     "the deck check never saw this work: Untap those creatures.",
-     "the deck check never saw this work: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn.",
-     "the engine can't yet do: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn."
+     "the deck check never saw this work: Untap those creatures."
     ],
     "Kozilek's Return": [
      "the deck check never saw this work: Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard."
@@ -4076,9 +4042,7 @@
     ],
     "Ursine Monstrosity": [
      "the deck check never saw this work: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
-     "the deck check never saw this work: This creature attacks that player this combat if able.",
      "the engine can't yet do: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
-     "the engine can't yet do: This creature attacks that player this combat if able.",
      "the engine can't yet do: Trample At the beginning of combat on your turn, mill a card and choose an opponent at random. This creature attacks that player this combat if able. Until end of turn, this creature gains indestructible and gets +1/+1 for each card type among cards in your graveyard."
     ],
     "Whip of Erebos": [
@@ -4101,9 +4065,7 @@
     ],
     "Genesis Hydra": [
      "the deck check never saw this work: Then shuffle the rest into your library.",
-     "the deck check never saw this work: You may put a nonland permanent card with mana value X or less from among them onto the battlefield.",
-     "the engine can't yet do: Then shuffle the rest into your library.",
-     "the engine can't yet do: You may put a nonland permanent card with mana value X or less from among them onto the battlefield."
+     "the engine can't yet do: Then shuffle the rest into your library."
     ],
     "Hour of Promise": [
      "the deck check never saw this work: Search your library for up to two land cards, put them onto the battlefield tapped, then shuffle.",
@@ -4170,9 +4132,7 @@
     ],
     "Ruhan of the Fomori": [
      "the deck check never saw this work: At the beginning of combat on your turn, choose an opponent at random.",
-     "the deck check never saw this work: Ruhan attacks that player this combat if able.",
-     "the engine can't yet do: At the beginning of combat on your turn, choose an opponent at random.",
-     "the engine can't yet do: Ruhan attacks that player this combat if able."
+     "the engine can't yet do: At the beginning of combat on your turn, choose an opponent at random."
     ],
     "Scattering Stroke": [
      "the deck check never saw this work: Clash with an opponent.",

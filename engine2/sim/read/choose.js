@@ -45,6 +45,7 @@ function phrase(p) {
   if (/^a noncreature, nonland card name$/.test(p)) return { kind: 'card_name', nonland: true, noncreature: true };
   if (/^a creature card name$/.test(p)) return { kind: 'card_name', creature: true };
   if (/^a land card name$/.test(p)) return { kind: 'card_name', land: true };
+  { const m = /^an? (artifact|enchantment|instant|sorcery|planeswalker) card name$/.exec(p); if (m) return { kind: 'card_name', type: m[1] }; }   // Dispossess
   if (/^a nonbasic land card name$/.test(p)) return { kind: 'card_name', land: true, nonbasic: true };
   if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
   if (/^an opponent$/.test(p)) return { kind: 'opponent' };
@@ -185,6 +186,7 @@ function nameFits(rd, d) {
   if (rd.noncreature && types.has('creature')) return false;
   if (rd.creature && !types.has('creature')) return false;
   if (rd.land && !isLand) return false;
+  if (rd.type && !types.has(rd.type)) return false;
   if ((rd.nonbasic || rd.notBasicLand) && isLand && d.supertypes && d.supertypes.has('basic')) return false;
   return true;
 }
