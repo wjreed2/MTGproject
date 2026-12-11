@@ -243,7 +243,7 @@ class Game {
     // "As long as this card is in your graveyard and …" (Anger): a static that works from the graveyard.
     for (const o of this.you.graveyard) if (o.def.statics.some(isGyStatic)) c.statics.push(o);
     // An emblem with a triggered ability (114.1, 114.4; P24): a trigger source in the command zone (its record says emblem)
-    for (const em of this.emblems || []) if (em.obj && em.obj.def.triggers.length) c.trig.push(em.obj);
+    for (const em of this.emblems || []) if (em.obj && em.obj.def.triggers.length && this.emblemLive(em)) c.trig.push(em.obj);
     // An emblem with a static ability (114.1, 114.4): a source in the command zone for the rest of the game.
     for (const em of this.emblems || []) if (em.obj) c.statics.push(em.obj);
     return c;
@@ -762,7 +762,15 @@ class Game {
    * (Game#_refresh → Game#continuous), so it covers what arrives later too. Emblems have no characteristics (114.3) and
    * nothing removes them.
    */
+  /** An emblem lasts the game; a "this turn" / "until your next turn" trigger kept as one (P24 turn_trigger) only that long. */
+  emblemLive(em) {
+    if (!em.until) return true;
+    const T = this.table, now = T ? T.turnId() : this.turnKey;
+    if (em.until === 'eot') return now === em.t0;
+    return !(now !== em.t0 && (T ? T.active === this : true) && this.turnKey !== em.k0);
+  }
   addEmblem(em, statics) {
+    if (em.until) { em.t0 = this.table ? this.table.turnId() : this.turnKey; em.k0 = this.turnKey; }
     // a triggered ability (P24: "You get an emblem with 'Whenever you cast a spell, this emblem deals 5 damage to any target'")
     if (em.trigger) {
       const name = 'Emblem (' + (em.from || '') + ')', rec = Object.assign({ emblem: true, idx: 'emblem:' + ((this.emblems || []).length) }, em.trigger);
@@ -2418,7 +2426,7 @@ class Game {
         if (rdE) {
           if (event !== 'etb' || !evt.obj) continue;
           if (rdE.unread) { this.skip(src.def.frontName || src.def.name, 'enters trigger not read: ' + rdE.unread); continue; }
-          if (!onBf && evt.obj !== src) continue;                         // off the battlefield: only its own arrival
+          if (!onBf && evt.obj !== src && !src.emblem) continue;          // off the battlefield: only its own arrival (an emblem's: any, P24)
           if (!TE.fits(this, rdE, evt, src, F)) continue;
           if (rdE.door && !evt.obj.wasCast) continue;                      // 709.5h: the door it was cast as is unlocked as it enters
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
