@@ -950,7 +950,8 @@ function untapCard(r, def) {
 // or a kind LOCKS has no rule for (playing lands, paying life to cast, casting from graveyards) is unread.
 function lockCard(r, def) {
   const text = String(r.text || ''), t = lc(text).trim();
-  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t)) return { unread: text };
+  // (an attack tax's own "unless their controller pays {N} [for each of those creatures]" is the lock's words, not a condition)
+  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
   const ls = locksIn(text), have = (rdr(def).locks || []).map(l => l.kind);
   if (!ls.length || !ls.every(l => have.includes(l.kind))) return { unread: text };
   return { form: 'lock', locks: ls.map(l => l.kind) };
@@ -1252,6 +1253,11 @@ function otherCard(r, def) {
     // ... or filed here, with no replacement ability (Leyline Axe, Leyline of Sanctity): read/replacement.js parse reads this
     // entry into def.rdReps.openingHand (Game#openingHandActions) with the same pattern.
     if (require('./replacement').OPENING.test(lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'replacement' }; }
+  // "… your opponents can't win the game" split from a static the card's cant_lose effect reads whole, can't-win and all
+  // (Herald of Eternal Dawn: read/cant_lose.js noWin; Table#cantWin)
+  if (/^(?:you can'?t lose the game and )?your opponents can'?t win the game$/.test(t) && [].concat(def && def.abilities || []).some(a => a && a.kind === 'static' && lc(a.text).includes(t) && (a.effects || []).some(e => e && e.op === 'cant_lose' && e.rd && !e.rd.unread && e.rd.noWin === 'opps'))) return { form: 'by', by: 'cant_lose' };
+  // The mana's spend rider printed after a mana ability and filed here (read/add_mana.js parse gives it back: a.rdSpendText)
+  if ([].concat(def && def.abilities || []).some(a => a && a.rdSpendText && lc(a.rdSpendText).replace(/\.$/, '').trim() === t)) return { form: 'by', by: 'add_mana' };
   // "You have no maximum hand size" (Game#noMaxHand reads the printed line).
   if (/^you have no maximum hand size$/.test(t)) return { form: 'no_max_hand' };
   // "X can't be 0." (107.3, a rule of the X the card's own cost names). A spell with {X} in its mana cost: { form: 'x_min',

@@ -334,7 +334,7 @@ function ability(a) {
   if (!a) return null;
   if (a.rdMana) return a.rdMana;
   const txt = String(a.text || '');
-  const sentence = spendSentence(txt) || (a.effects || []).map(e => spendSentence(e && e.text)).find(Boolean) || null;
+  const sentence = spendSentence(txt) || (a.effects || []).map(e => spendSentence(e && e.text)).find(Boolean) || a.rdSpendText || null;
   const effs = a.effects || [];
   // "Until end of turn, you don't lose this mana as steps and phases end" (Rousing Refrain, Sakura-Tribe Springcaller): THIS
   // mana is kept until the turn ends (a restriction beside the add, or the add's own words).
@@ -401,6 +401,15 @@ function parse(def) {
     }
     return any;
   };
+  // The mana's spend rider filed apart, as a card-level restriction ("{T}: Add {C}{C}. This mana can't be spent to cast
+  // nonartifact spells.": The Mightstone and Weakstone): given back to the one mana ability it is printed right after.
+  { const lcs = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const riders = ((def && def.restrictions) || []).filter(r => r && (r.kind || 'other') === 'other' && spendSentence(r.text));
+    const mas = ((def && def.abilities) || []).filter(a => a && a.kind === 'mana' && !spendSentence(a.text) && !(a.effects || []).some(e => spendSentence(e && e.text)));
+    if (riders.length === 1 && mas.length === 1) {
+      const sen = spendSentence(riders[0].text), at = lcs(mas[0].text).replace(/\.$/, '');
+      if (lcs((def && def.text) || '').includes(at + '. ' + lcs(sen))) Object.defineProperty(mas[0], 'rdSpendText', { value: sen, enumerable: false, configurable: true, writable: true });
+    } }
   for (const a of (def && def.abilities) || []) {
     if (!a || !walk(a.effects, a.text || '')) continue;
     ability(a);
