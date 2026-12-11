@@ -321,6 +321,7 @@ console.log('Shared: channel "costs {1} less for each legendary creature you con
   for (const [name, full, lands0] of [['Otawara, Soaring City', 4, 'Island'], ['Eiganjo, Seat of the Empire', 3, 'Plains']]) {
     const { g, put } = pod([[name, 'Isamaru, Hound of Konda', 'Mahadi, Emporium Master'], ['Hill Giant']]);
     const me = g[0];
+    { const hg = put(g[1], 'Hill Giant'); hg.attacking = true; }   // K6: a legal target ('target attacking or blocking creature': 602.2b, no target, no activation)
     lands(me, put, lands0, full - 2);
     const o = put(me, name, 'hand'), rec = o.def.handAbilities[0];
     const no = !me.handActivatable(o, rec);

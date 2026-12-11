@@ -1,0 +1,23 @@
+{"part":"keyword:assist (702.132)","ops":[],"cards":"fixtures/parts/keyword-k6-cards.json","note":"read/keyword.js strictKw('assist'); cards.js KEYWORDS_MOOT: assist only lets another player choose to pay generic mana (702.132a, 601.2h); the other seats are AI pilots that never help, so the caster pays the whole cost (a legal play). Game#audit records no gap.",
+"rows":[
+{"card": "Game Plan", "variation": "AI seat: cast for its whole cost; each player shuffles hand and graveyard into the library and draws seven (who: both seats)", "steps": [{"cast": "me:Game Plan"}, {"expect": {"no gap": "nogap:Game Plan", "seven (mine)": "hand:me:7", "seven (opponent)": "hand:op:7"}}]},
+{"card": "Huddle Up", "variation": "AI seat: two target players each draw a card; the caster pays all", "steps": [{"mark": ["me:hand", "op:hand"]}, {"cast": "me:Huddle Up"}, {"expect": {"no gap": "nogap:Huddle Up"}}]},
+{"card": "Play of the Game", "variation": "AI seat: cast for its whole cost, no gap recorded", "steps": [{"put": "op:Hill Giant"}, {"cast": "me:Play of the Game"}, {"expect": {"no gap": "nogap:Play of the Game", "card to graveyard": "zone:me:Play of the Game:graveyard"}}]},
+{"card": "Game Plan", "variation": "person's seat: cast for its whole cost; nobody is asked to help", "human": "me", "steps": [{"cast": "me:Game Plan"}, {"expect": {"no gap": "nogap:Game Plan", "seven": "hand:me:7"}}]},
+{"card": "Game Plan", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Game Plan:assist:read", "no words part": "part:Game Plan:assist:not"}}]},
+{"card": "Play of the Game", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Play of the Game:assist:read", "no words part": "part:Play of the Game:assist:not"}}]},
+{"card": "Out of Bounds", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Out of Bounds:assist:read", "no words part": "part:Out of Bounds:assist:not"}}]},
+{"card": "The Crowd Goes Wild", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:The Crowd Goes Wild:assist:read", "no words part": "part:The Crowd Goes Wild:assist:not"}}]},
+{"card": "Huddle Up", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Huddle Up:assist:read", "no words part": "part:Huddle Up:assist:not"}}]},
+{"card": "Gang Up", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Gang Up:assist:read", "no words part": "part:Gang Up:assist:not"}}]},
+{"card": "Vampire Charmseeker", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Vampire Charmseeker:assist:read", "no words part": "part:Vampire Charmseeker:assist:not"}}]},
+{"card": "Skystreamer", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Skystreamer:assist:read", "no words part": "part:Skystreamer:assist:not"}}]},
+{"card": "Bring Down", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Bring Down:assist:read", "no words part": "part:Bring Down:assist:not"}}]},
+{"card": "Lava-Field Overlord", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Lava-Field Overlord:assist:read", "no words part": "part:Lava-Field Overlord:assist:not"}}]},
+{"card": "Bloodborn Scoundrels", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Bloodborn Scoundrels:assist:read", "no words part": "part:Bloodborn Scoundrels:assist:not"}}]},
+{"card": "Fan Favorite", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Fan Favorite:assist:read", "no words part": "part:Fan Favorite:assist:not"}}]},
+{"card": "Charging Binox", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Charging Binox:assist:read", "no words part": "part:Charging Binox:assist:not"}}]},
+{"card": "Magma Hellion", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Magma Hellion:assist:read", "no words part": "part:Magma Hellion:assist:not"}}]},
+{"card": "Spellweaver Duo", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Spellweaver Duo:assist:read", "no words part": "part:Spellweaver Duo:assist:not"}}]},
+{"card": "Dwarven Lightsmith", "variation": "read: the printed line (702.132)", "steps": [{"expect": {"read": "kw:Dwarven Lightsmith:assist:read", "no words part": "part:Dwarven Lightsmith:assist:not"}}]}
+]}

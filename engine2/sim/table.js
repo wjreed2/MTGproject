@@ -436,7 +436,7 @@ class Table {
   splitSecond() {
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const it = this.stack[i];
-      if (it.kind === 'spell' && it.obj && it.obj.def && it.obj.def.keywords && it.obj.def.keywords.has('split second')) return it;
+      if (it.kind === 'spell' && it.obj && it.obj.def && RKW.kw(it.obj.def, 'split second')) return it;   // K5: read/keyword.js (an unread wording is a gap, never a guess)
     }
     return null;
   }

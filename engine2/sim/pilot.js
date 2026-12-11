@@ -1009,7 +1009,7 @@ function makePilot(options) {
     // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
-      const retrace = o.def.keywords.has('retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
+      const retrace = !!require('./read/keyword').kw(o.def, 'retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
       const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
       if (!mode) continue;
       if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
@@ -1631,9 +1631,11 @@ function makePilot(options) {
     /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
     wantsDredge(g, obj) {
       const d = obj.def;
+      const dn = (require('./read/keyword').kw(d, 'dredge') || {}).param || 0;
+      if (g.you.library.length < dn + 10) return false;   // the AI keeps ten cards in its library (Game#draw checks the rule, 702.52b)
       if (obj.dredgeKey === g.turnKey || g.you.hand.some(o => o.def.name === d.name)) return false;
       if (d.isAura && !g.bf.some(o => g.isCreature(o))) return false;
-      if (spellEffects(d).some(e => e.op === 'return_from_gy') && !g.you.graveyard.some(o => o.def.isLand) && +d.keywords.get('dredge') < 2) return false;
+      if (spellEffects(d).some(e => e.op === 'return_from_gy') && !g.you.graveyard.some(o => o.def.isLand) && dn < 2) return false;
       if (d.mv > landsInPlay(g) + 1) return false;
       obj.dredgeKey = g.turnKey;
       return true;
@@ -2514,6 +2516,19 @@ function makePilot(options) {
       if (picks && picks.length && ['destroy', 'damage', 'tuck', 'sacrifice_forced'].includes(e.op) && picks.every(o => o && o.def && o.zone === 'battlefield' && (o.home || g) === g)) return false;   // (a card in its own graveyard put on top of its library is not hurt: Mortuary Mire)
       return true;
     },
+    /**
+     * Devour (702.82a, K3): which of `cands` (the permanents of the devoured kind it may sacrifice) to sacrifice as `ctx.src`
+     * enters. Creatures: tokens weaker than the N counters each gives, with no mana ability. Foods: all. Artifacts: noncreature
+     * artifact tokens. Lands: the tapped ones beyond the first six lands.
+     */
+    chooseDevour(g, cands, ctx) {
+      const rd = (ctx && ctx.rd) || {}, k = typeof rd.param === 'number' ? rd.param : 1;
+      if (rd.what === 'creature') return cands.filter(o => o.isToken && !o.isCommander && g.chars(o).power < Math.max(k, rd.param === 'devoured' ? 2 : k) && !(o.def.manaAbilities || []).length);
+      if (rd.what === 'food') return cands.slice();
+      if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
+      if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
+      return [];
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       if (why === 'braids_answer') return cands.find(o => o.isToken) || null;
@@ -2524,6 +2539,9 @@ function makePilot(options) {
     /** "Sacrifice any number of creatures" as an effect (P16): only what costs nothing to lose (tokens with power 1 or less). */
     // (lands: every one: "sacrifice any number of lands. Search for up to that many land cards", Scapeshift)
     chooseSacAny(g, cands, src) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)); },
+    /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
+     *  The AI pairs with the creature with the most power (both share the bonus). */
+    chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
     chooseExploit(g, src, cands) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;
@@ -2617,11 +2635,6 @@ function makePilot(options) {
      * Riot (702.136): haste when it can attack this turn and it matters (our turn before combat, an opponent to attack, a
      * creature with power that can attack and lacks haste); otherwise the +1/+1 counter (it lasts).
      */
-    /** Blight N (K7): the creature to put N -1/-1 counters on — one that survives them, the least valuable; else the least valuable. */
-    chooseBlight(g, cands, n, src) {
-      const live = cands.filter(o => g.chars(o).toughness > n);
-      return (this.chooseSacrifice(g, live.length ? live : cands, 1) || [])[0] || null;
-    },
     /** Graft (702.58a): move a counter only onto our own creature, and only while the graft creature keeps one (a land keeps none). */
     chooseGraft(g, src, o) { if (!g.bf.includes(o)) return false; return !g.isCreature(src) || ((src.counters || {})['+1/+1'] || 0) > 1 || g.chars(src).toughness > 1; },
     /** Unleash (702.98a): the counter (it can't block then) unless it has defender or no power to attack with. */

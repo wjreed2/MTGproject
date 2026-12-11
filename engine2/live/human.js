@@ -891,12 +891,23 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
     /** Exploit (702.110a): sacrifice one of these creatures, or none. */
+    /** Devour (702.82a): sacrifice any number of these as it enters (none is allowed). */
+    chooseDevour(g, cands, ctx) {
+      if (!cands.length) return [];
+      const rd = (ctx && ctx.rd) || {}, noun = rd.what === 'creature' ? 'creatures' : rd.what === 'food' ? 'Foods' : rd.what + 's';
+      return D.choose({ what: 'sacrifice', purpose: 'devour', text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}devour: sacrifice any number of ${noun} (each gives ${rd.param === 'devoured' ? 'X' : rd.param} +1/+1 counter${rd.param === 1 ? '' : 's'})`, cands, min: 0, max: cands.length, dflt: ai.chooseDevour(g, cands, ctx), source: ctx && ctx.src });
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const dflt = ai.chooseMaySacrifice(g, cands, src, info);
       const text = info && info.why === 'braids_answer'
         ? `${src ? src.def.name + ': y' : 'Y'}ou may sacrifice a permanent that shares a card type with ${info.shares ? info.shares.def.name : 'it'}. If you don't, you lose 2 life and that player draws a card (or choose none)`
         : `${src ? src.def.name + ': y' : 'Y'}ou may sacrifice a permanent (or choose none)`;
       const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
+      return (r && r[0]) || null;
+    },
+    /** K5 soulbond (702.95a): the person chooses the creature to pair with, or none (may). */
+    chooseSoulbond(g, src, cands) {
+      const r = D.choose({ what: 'soulbond', text: `${src.def.name} (soulbond): you may pair it with ${cands.length === 1 ? cands[0].def.name : 'one of these creatures'} (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseSoulbond(g, src, cands)].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
     },
     chooseExploit(g, src, cands) {
@@ -960,12 +971,6 @@ function makeHumanPilot(D) {
       const dflt = ai.chooseAddOrRemove(g, o, kind, src);
       const i = D.pickOne({ card: src, text: `${o.def.name}: put another ${kind} counter on it, or remove one?`, options: [`put another ${kind} counter`, `remove a ${kind} counter`], dflt: dflt === 'remove' ? 1 : 0 });
       return i === 1 ? 'remove' : 'add';
-    },
-    /** Blight N (K7): which of your creatures gets the N -1/-1 counters. */
-    chooseBlight(g, cands, n, src) {
-      if (cands.length === 1) return cands[0];
-      const d = ai.chooseBlight(g, cands, n, src);
-      return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: d ? [d] : [], source: src })[0] || d;
     },
     /** Graft (702.58a): move a +1/+1 counter from the graft permanent onto the creature that entered? */
     chooseGraft(g, src, o) {
