@@ -35,6 +35,41 @@ function interpretText(text) {
   // P51b: "each creature that convoked it / this spell" (Venerated Loxodon, Zephyr Singer): the creatures Game#cast tapped for
   // convoke (obj.convokedWith), not the artifacts improvise tapped (702.51c)
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
+  // P13b (shared qualifiers, read before the older eats that would take 'blocking' / 'blocked' / 'attached to' alone):
+  { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
+    // "that dealt damage to you this turn" (Spear of Heliod, Retaliate, Giltspire Avenger): any damage, to the source's
+    // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
+    eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
+    // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)
+    eat(/\bwith no counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0));
+    // "with total power and toughness 5 or less" (Cut Down): its power plus its toughness, now
+    { const tm = /\bwith total power and toughness (\d+) or (less|greater)\b/.exec(rest);
+      if (tm) { const n = +tm[1], less = tm[2] === 'less'; eat(/\bwith total power and toughness \d+ or (?:less|greater)\b/g, (g, o) => { const ch = (o.home || g).chars(o), t = ch.power + ch.toughness; return less ? t <= n : t >= n; }); } }
+    // "permanents attached to creatures", "Auras attached to a land" (End Hostilities, Pyramids, Savaen Elves): attached to a
+    // permanent of that type (301.5, 303.4)
+    { const am = /\battached to (?:an? )?(creature|land|artifact|permanent)s?\b/.exec(rest);
+      if (am) { const t = am[1]; eat(/\battached to (?:an? )?(?:creature|land|artifact|permanent)s?\b/g, (g, o) => {
+        // (End Hostilities: "destroy all creatures and all permanents attached to creatures" is one event, 608.2h: a host this
+        // same resolution has just destroyed still counts)
+        const rc = (g.table || g).runCtx, h = o.attachedTo || (o.lastHost && rc && (rc.died || []).includes(o.lastHost) ? o.lastHost : null);
+        if (!h || (h.zone !== 'battlefield' && !(rc && (rc.died || []).includes(h)))) return false; const hg = h.home || g; return t === 'permanent' ? true : t === 'creature' ? hg.isCreature(h) : t === 'land' ? (h.def.isLand || (hg.isLandObj && hg.isLandObj(h))) : h.def.types.has(t); }); } }
+    // Blocks (509): "blocking or blocked by this creature" (Cromat, Abu Ja'far, Kjeldoran Frostbeast: now, in this combat),
+    // "that blocked or was blocked by <it / a legendary creature> this turn" (You Cannot Pass!, Gaze of the Gorgon), "that
+    // blocked or was blocked this turn" (Heat Stroke): the block pairs Game#dispatchBlocks keeps on each creature (o.blkWith)
+    const paired = (g, o) => (o.blkWith && o.blkWith.key === turnOf(g) ? [...o.blkWith.set] : []);
+    const inCombat = (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat);
+    { const bm = /\b(?:that |which )?(blocking or blocked by|blocked or (?:was|were) blocked by) (this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)( this turn)?$/.exec(rest);
+      if (bm) { const now = /^blocking/.test(bm[1]), who = bm[2];
+        eat(/\b(?:that |which )?(?:blocking or blocked by|blocked or (?:was|were) blocked by) (?:this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)(?: this turn)?$/g, (g, o, src) => {
+          if (now && !inCombat(g, o)) return false;
+          // a name: the source's own (Cromat); any other name is not read
+          if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
+          return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
+    eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // "target creature it's blocking" (Wall of Vipers), "creature this creature is blocking" (Wall of Corpses): an attacker the source blocks now
+    eat(/\b(?:that )?(?:it'?s|it is|this creature is) blocking\b/g, (g, o, src) => !!src && !!o.attacking && paired(g, o).includes(src) && inCombat(g, src));
+    // "; it can't be regenerated" folded into a filter's words (Molder, Toxin Sliver): the destroy's rider (read/destroy.js noRegen)
+    eat(/;?\s*(?:it|they|that creature)?\s*can'?t be regenerated$/g, null); }
   // Winds of Rath: "creatures that aren't enchanted" — no Aura on it, whoever's (ahead of the plain 'enchanted' below, which would eat the word)
   { const ench = (g, o) => (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).some(x => x.attachedTo === o && x.def.isAura);
     eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) enchanted\b/g, (g, o) => !ench(g, o));
@@ -288,7 +323,7 @@ function interpretText(text) {
   rest = rest.replace(NEUTRAL, ' ').replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
   // What is left may be creature / land subtypes ("Forest card", "Halfling or Treefolk"): matched as
   // "any of these" when every word is a subtype this game knows; otherwise the filter is unreadable.
-  const words = rest ? rest.split(' ').map(w => w.replace(/'s$/, '')) : [];
+  const words = rest ? rest.split(' ').map(w => w.replace(/'s$/, '')).filter(Boolean) : [];   // ("that's": nothing left of it)
   const out = { preds, unknown: false, words };
   textCache.set(key, out);
   return out;
