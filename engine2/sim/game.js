@@ -280,6 +280,8 @@ class Game {
         // v7: "can't be blocked" / "can't block" / "can't be destroyed"… read as keywords on what they restrict.
         const rk = e.op === 'restriction' ? R.restrictionKeywords(e, a) : null;
         if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
+        // standing combat permissions (read/grant_ability.js combatKws): keyword flags on what the grant names
+        if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'combat_kws') { for (const kw of GA.of(e, a, src.def).st.kws) out.push({ src, e: { op: 'grant_keyword', keyword: kw }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // v7: a granted static ability ('All Slivers have "This creature gets +1/+1 as long as you control a Swamp."'): the grantees have it.
         if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'grant_static') {
           // The permanent that has the static is its source: "you" in it is that permanent's controller and "this creature"
@@ -3871,7 +3873,7 @@ class Game {
   /** Elvish Refueler: during this player's turn, before any exhaust ability was activated this turn, exhaust abilities may be activated again. */
   exhaustAgainNow() { return (!this.table || this.table.active === this) && this.exhaustKey !== this.turnKey && this.bf.some(x => !x.neutered && !x.faceDown && RS.rdr(x.def).exhaustAgain); }
   /** May defenders attack? (a defAttack card) `o`: Weathered Sentinels may, at a player who attacked this player during their last turn. */
-  defenderMayAttack(o) { return this._rdFlag('defAttack') || !!(o && !o.neutered && RS.rdr(o.def).defAttackers && this.livingOpps().some(p => this.attackedMeLast(p))); }
+  defenderMayAttack(o) { return this._rdFlag('defAttack') || !!(o && this.hasKw(o, 'defender_ok')) || !!(o && !o.neutered && RS.rdr(o.def).defAttackers && this.livingOpps().some(p => this.attackedMeLast(p))); }
   /** Did opponent p attack this player during p's last turn? (Game#combatPhase records it) */
   attackedMeLast(p) { return !!(p && p.game && this.attackedByTurn && this.attackedByTurn[p.game.seat] === p.game.turnSeq); }
   /** A permanent of this player's whose printed rules (read/restriction.js def.rdr) have this field set. Cached per board. */
