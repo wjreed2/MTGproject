@@ -4786,6 +4786,28 @@ const OPS = {
       if (hit.length) g.note(`    ${hit.map(o => o.def.name).join(', ')} can't be regenerated this turn`);
       return hit.length > 0;
     }
+    // P54e: "Target creature blocks this creature / it / that Wolf this turn if able" (509.1c): the target gets a requirement to
+    // block ONE attacker (rd.blockReq: 'self' the source, 'evt' the trigger's object, 'prev' the earlier effect's target);
+    // Table#blockReqs reads it in the AI's and the person's block declarations.
+    if (rd.form === 'block_req') {
+      let att = null;
+      if (rd.blockReq === 'prev') {
+        if (ctx.announcing) { restrictionTargets(g, e, ctx, true); return false; }
+        const pk = e._pickOf;
+        const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
+        att = ((pkey && ctx.picked.get(pkey)) || [])[0] || null;
+      }
+      const hit = restrictionTargets(g, e, ctx, true);
+      if (ctx.announcing) return false;
+      if (rd.blockReq === 'self') att = ctx.src;
+      else if (rd.blockReq === 'evt') att = ctx.evt && ctx.evt.obj;
+      if (!att || att.zone !== 'battlefield') return false;
+      const src = cardName(ctx);
+      for (const o of hit) { if (o === att) continue; const m = { blockReq: true, until: 'eot', src }; Object.defineProperty(m, 'att', { value: att, enumerable: false }); (o.home || g).addMod(o, m); }
+      const on = hit.filter(o => o !== att);
+      if (on.length) { g.note(`    ${on[0].def.name} must block ${att.def.name} this turn if able`); if (g.table) g.table.crossDirty = true; }
+      return on.length > 0;
+    }
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;

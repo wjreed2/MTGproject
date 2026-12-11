@@ -78,6 +78,17 @@
   {"v": "max_hand_delta", "card": "Minamo Scrollkeeper", "how": "hand", "cards": ["Minamo Scrollkeeper", "Thought Eater"], "max": 5, "note": "+1 and -3"},
   {"v": "max_hand_set", "card": "Twenty-Toed Toad", "how": "hand", "cards": ["Twenty-Toed Toad"], "max": 20},
   {"v": "max_hand_set", "card": "Cecily, Haunted Mage", "how": "hand", "cards": ["Cecily, Haunted Mage"], "max": 11},
-  {"v": "max_hand_set", "card": "Necrodominance", "how": "hand", "cards": ["Necrodominance", "Thought Eater"], "max": 2, "note": "five, then -3"}
+  {"v": "max_hand_set", "card": "Necrodominance", "how": "hand", "cards": ["Necrodominance", "Thought Eater"], "max": 2, "note": "five, then -3"},
+  {"v": "must_block_one", "card": "Torchling", "how": "block_req", "src": "act", "ab": 1, "note": "this creature"},
+  {"v": "must_block_one", "card": "Tangle Angler", "how": "block_req", "src": "act", "note": "this creature"},
+  {"v": "must_block_one", "card": "Rampant Elephant", "how": "block_req", "src": "act", "note": "this creature"},
+  {"v": "must_block_one", "card": "Sisters of Stone Death", "how": "block_req", "src": "act", "note": "its own name"},
+  {"v": "must_block_one", "card": "Impetuous Devils", "how": "block_req", "src": "attack", "note": "blocks it: the attack trigger"},
+  {"v": "must_block_one", "card": "Avalanche Tusker", "how": "block_req", "src": "attack", "note": "defending player controls"},
+  {"v": "must_block_one", "card": "Turntimber Basilisk", "how": "block_req", "src": "land", "note": "landfall, you may have, this creature"},
+  {"v": "must_block_one", "card": "Grappling Hook", "how": "block_req", "src": "attack_eq", "att": "Craw Wurm", "note": "equipped creature, you may"},
+  {"v": "must_block_one", "card": "Monstrous Step", "how": "block_req", "src": "spell", "att": "Craw Wurm", "note": "blocks it: the spell's first target"},
+  {"v": "must_block_one", "card": "Feral Contest", "how": "block_req", "src": "spell", "att": "Craw Wurm", "note": "another target creature"},
+  {"v": "must_block_one", "card": "Giant Ambush Beetle", "how": "block_req", "src": "etb", "note": "you may have"}
  ]
 }

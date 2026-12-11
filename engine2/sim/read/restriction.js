@@ -289,9 +289,31 @@ function onResolution(e, at, ot) {
 }
 /** "Play N additional lands this turn": N, or 0. */
 function extraLandN(text) { const m = /play (an?|one|two|three|\d+|up to (?:two|three)) additional lands? this turn/i.exec(String(text || '')); if (!m) return 0; const w = lc(m[1]).replace('up to ', ''); return NUM[w] || +w || 1; }
-function onceOf(e, a, at, t) {
+// P54e: a block requirement naming ONE attacker (509.1c): "Target creature blocks this creature this turn if able" (Torchling),
+// "… blocks it this combat if able" in an attack trigger (Fighter Class, Impetuous Devils), "… blocks that Wolf" (Tolsimir),
+// "you may have target creature block it this turn if able" (Grappling Hook, Giant Ambush Beetle), "Up to one other target
+// creature blocks it this turn if able" after a spell's first target (Monstrous Step). rd.blockReq: whom it must block:
+// 'self' (the source), 'evt' (the trigger's object), 'prev' (what the effect before it targeted). Table#blockReqs reads the mod.
+const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature |(?:up to one (?:other )?|another )?target (?:[a-z]+ )?creature (?:defending player controls |an opponent controls )?)?blocks? (this creature|~|it|that creature|that [a-z]+|[a-z][a-z ,'-]*?) (?:this turn|this combat) if able\.?$/;
+function blockReqOf(e, a, at, t, def) {
+  const m = BLOCK_REQ.exec(lc(t).trim()), f = e.target && e.target.object;
+  if (!m || !f || e.target.n_targets !== 1 || (f.text && !/^(artifact creature|defending player controls)(; blocks it)?$/.test(lc(f.text)))) return null;
+  const w = m[1], trig = a && a.kind === 'triggered' || /^(when|whenever)\b/i.test(at.trim());
+  let who = null;
+  if (w === 'this creature' || w === '~' || (def && w === lc(def.name))) who = 'self';
+  else if (/^(it|that [a-z]+)$/.test(w)) {
+    const i = a && Array.isArray(a.effects) ? a.effects.indexOf(e) : -1, prev = i > 0 ? a.effects[i - 1] : null;
+    if (prev && prev.target && prev.target.n_targets && !trig) who = 'prev';
+    else if (trig && /^(when|whenever) (?:a|an|another|this|equipped|enchanted|~)\b[^,]*\b(attacks|enters)\b/i.test(at.trim())) who = 'evt';
+  }
+  if (!who) return null;
+  if (who === 'prev') { const p = a.effects[a.effects.indexOf(e) - 1]; if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); }
+  return { form: 'block_req', blockReq: who, harm: true, subject: { anaphor: false, theirs: f.controller === 'opp' || /defending player controls/.test(lc(f.text)), textTheirs: false, ftext: f.text ? f.text.replace(/; blocks it$/i, '') : undefined } };
+}
+function onceOf(e, a, at, t, def) {
   const k = e.restriction_kind;
   if (!k || k === 'other') return null;
+  if (k === 'must_block') { const br = blockReqOf(e, a, at, t, def); if (br) return br; }
   const kws = kwsFor(e, { text: at });
   // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
   // the target is one creature (rd.lureOne: OPS.restriction aims at it).
@@ -375,7 +397,7 @@ function read(e, a, def, where) {
     const i = a.effects.indexOf(e), one = (lc(at).match(/\btargets?\b/g) || []).length === 1;
     for (let j = i - 1; j >= 0 && i > 0; j--) { const p = a.effects[j]; if (p && p.target && p.target.n_targets && (one || !e.target.n_targets)) { Object.defineProperty(rd, 'pickOf', { value: p, enumerable: false }); if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); break; } }
   }
-  const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at));
+  const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def);
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else
   // by its resolution form. The rest is unread: the handler records a gap.
@@ -1076,7 +1098,7 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)

@@ -876,6 +876,10 @@ class Table {
     for (const h of this.games) for (const s of h.bf) if (!s.neutered) for (const r of s.def.restrictions || []) { const rd = RS.cardRead(r, s.def); if (rd && !rd.unread && rd.mblk && rd.mblk.who === 'all') return true; }
     return false;
   }
+  /** P54e: the attackers `b` (dg's) must block this turn if able, one each (509.1c; OPS.restriction form 'block_req'): [{ a, src }]. */
+  blockReqs(dg, b) {
+    return (b.mods || []).filter(m => m.blockReq && m.att && m.att.zone === 'battlefield' && m.att.attacking).map(m => ({ a: m.att, src: m.src }));
+  }
   /** P44d: the lures printed on attacker `a` (rd.mblk.lure 'one' | 'all', spec): [{ x, text }]. */
   lures(a) {
     if (!a || !a.def || a.neutered) return [];
@@ -919,6 +923,13 @@ class Table {
         for (const b of dg.bf) if (this.mustBlockNow(dg, b) && !used.has(b) && dg.isCreature(b) && !b.tapped) {
           const att = atts.find(a => this.canBlock(dg, b, ag, a));
           if (att) { blocks.set(att, (blocks.get(att) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block`); }
+        }
+        // P54e: "target creature blocks this creature this turn if able": it blocks that attacker if it can (509.1c)
+        for (const b of dg.bf) for (const { a } of this.blockReqs(dg, b)) {
+          if (!atts.includes(a) || (blocks.get(a) || []).includes(b) || !dg.isCreature(b) || b.tapped || !this.canBlock(dg, b, ag, a)) continue;
+          if ([...blocks].some(([k, v]) => v.includes(b) && this.blockReqs(dg, b).some(r => r.a === k))) continue;
+          for (const [k, v] of blocks) if (v.includes(b)) blocks.set(k, v.filter(y => y !== b));
+          blocks.set(a, (blocks.get(a) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block ${a.def.name}`);
         }
         // P44d lures (509.1c; read/restriction.js mblkCard rd.mblk): "all creatures able to block it do so" moves every creature
         // able to block it onto it; "must be blocked if able" takes one (an idle one first, else one blocking something else).
