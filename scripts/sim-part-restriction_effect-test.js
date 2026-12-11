@@ -62,6 +62,7 @@ function runRow(r) {
   if (r.how === 'lure') return lureRow(r, tag);
   if (r.how === 'block_req') return blockReqRow(r, tag);
   if (r.how === 'block_req2') return blockReq2Row(r, tag);
+  if (r.how === 'noblock') return noBlockRow(r, tag);
   if (r.how === 'unblk') return unblkRow(r, tag);
   if (r.how === 'suspect') return suspectRow(r, tag);
   if (r.how === 'lose') return loseRow(r, tag);
@@ -227,6 +228,30 @@ function blockReq2Row(r, tag) {
   b.mods = b.mods.filter(x => x.kw !== 'cant_block'); d.dirty();
   t.cleanup();
   check(`${tag}"this turn": no requirement after cleanup`, !t.blockReqs(d, b).length, t.blockReqs(d, b));
+}
+
+// P54i restriction:cant_block, the lock "<creatures> can't block creatures you control" (Bower Passage, Heat Wave's blue line,
+// Storm, Windrider): four seats. Seat 1's creatures in r.cant can't block seat 0's attacker (the AI does not declare them, the
+// person is refused naming the card), those in r.can can; the same creatures may still block seat 2's attacker (only "creatures
+// YOU control"); a lure on the attacker does not make them block (101.2); with the card gone they can block again.
+function noBlockRow(r, tag) {
+  const t = scene([r.card, 'Craw Wurm', ...r.cant, ...r.can], 4), [g, h, k] = t.games;
+  const src = put(g, r.card), att = put(g, 'Craw Wurm'), other = put(k, 'Craw Wurm');
+  const cant = r.cant.map(n => put(h, n)), can = r.can.map(n => put(h, n));
+  for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+  for (const b of cant) {
+    check(`${tag}AI: ${b.def.name} can't block ${r.card}'s controller's attacker`, !t.canBlock(h, b, g, att));
+    const why = t.cantBlockWhy(h, b, g, att);
+    check(`${tag}person: refused with the card's words`, why.includes(r.card) && why.includes("can't"), why);
+    check(`${tag}WHO: ${b.def.name} may still block seat 2's attacker`, t.canBlock(h, b, k, other));
+  }
+  for (const b of can) check(`${tag}${b.def.name} (not named) can block`, t.canBlock(h, b, g, att), t.cantBlockWhy(h, b, g, att));
+  check(`${tag}the card's controller's own creatures are not bound`, !t.noBlockYours(g, att, k));
+  att.attacking = true; g.addMod(att, { kw: 'lure_all', until: 'eot', src: 'test' }); g.dirty(); t.crossDirty = true;
+  const out = t.declareBlocks(g, new Map([[att, g.opps.find(p => p.game === h)]])), bl = (out.get(att) || { blockers: [] }).blockers;
+  check(`${tag}can't beats can: a lure does not make ${cant.map(b => b.def.name).join(', ')} block`, !cant.some(b => bl.includes(b)), bl.map(b => b.def.name));
+  g.move(src, 'graveyard'); g.flush(); for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1;
+  check(`${tag}with ${r.card} gone they can block`, cant.every(b => t.canBlock(h, b, g, att)));
 }
 
 // P54e: suspect filed as menace + cant_block (the restriction half read 'by' the grant's suspect form): the creature is

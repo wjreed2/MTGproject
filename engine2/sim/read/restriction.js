@@ -71,6 +71,11 @@ const LOCKS = [
   // the planeswalkers they control). Game#lockAttackWhy (mayAttackAt / cantAttackWhy, the driver's refusal). A subject the
   // spec cannot read gives no lock (locksIn drops null), so the card stays unread (words_only.js D2).
   [/(?:^|\n|\. )(as long as you'?re the monarch, )?([a-z0-9 ,']+?) can'?t attack you( or planeswalkers you control)?( or block creatures you control)?\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[2]); return spec ? { kind: 'no_attack_you', spec, pw: !!m[3], monarch: !!m[1] || undefined, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
+  // P54i: "<creatures> can't block creatures you control." (Bower Passage "Creatures with flying", Heat Wave's "Blue creatures" line,
+  // Storm, Windrider's "… can't attack you or block creatures you control"): binds the other players' creatures that fit `spec`
+  // (attackerSpec) when they would block an attacker the card's controller controls. Table#canBlock / cantBlockWhy. A line
+  // with an "unless" (Heat Wave's nonblue line) does not match and stays unread.
+  [/(?:^|\n|\. )([a-z0-9 ,']+?) can'?t (?:attack you (?:or planeswalkers you control )?or )?block creatures you control\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[1]); return spec ? { kind: 'no_block_yours', spec, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -131,7 +136,7 @@ function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t
 function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); const l = m && fn(m, t); if (l) out.push(l); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
 // "… or block creatures you control" stays unread).
-function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
+function locksCover(a, k) { return locksIn(a && a.text).some(l => l.kind === 'no_block_yours' ? k === 'cant_block' || k === 'cant_attack_or_block' : l.kind !== 'no_attack_you' || k === 'cant_attack' || k === 'cant_attack_or_block'); }
 function lockKinds(text) { return locksIn(text).map(l => l.kind); }
 
 // ── pseudo-keywords (rules.restrictionKeywords) ──────────────────────────────────────────────────────────────────────
