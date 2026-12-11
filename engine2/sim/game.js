@@ -735,7 +735,7 @@ class Game {
     // 616.1: the player dealt the damage (or the permanent's controller) chooses the order of the replacements: the "+N"
     // first or the doubling first (the AI takes the lesser; the person is asked)
     const opts = [n * mult + add, (n + add) * mult];
-    const who = to && to.pilot ? to : null;
+    const who = to && to.pilot && !o.peek ? to : null;   // (a combat prediction, Table#duel peek: no question)
     const pick = who && who.pilot.chooseDamageOrder ? who.pilot.chooseDamageOrder(who, opts, { n, add, mult, src: srcObj }) : null;
     return opts.includes(pick) ? pick : Math.min(...opts);
   }

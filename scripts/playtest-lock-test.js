@@ -514,6 +514,17 @@ async function poolTests() {
   const seats = require('../lib/playtest/card-pass').SPARRING_SEATS;
   for (const s of L.LOCK_SKIP) { const i = names.findIndex(n => n.slug === s); check(`left out of the lock, never a sparring opponent: ${s}`, i >= seats + 5, { rank: i, seats }); }
 }
+{
+  console.log('P55c: the data keyword double (701.10) is read when every ability naming doubling holds a doubling another part reads; else words:keyword:double');
+  const L = require('./playtest-card-lock');
+  const ab = (text, effects) => ({ kind: 'activated', text, cost: '{3}', effects });
+  const oddA = ab('{3}, {T}: Double the amount of each type of unspent mana you have.', [{ op: 'add_mana', text: 'Double the amount of each type of unspent mana you have.' }]);
+  const plainA = ab('{2}: Double target creature\'s power until end of turn.', [{ op: 'pump', text: '', rd: { key: 'k', double: { power: true, toughness: false, scope: 'one', k: 1 } } }]);
+  const odd = { name: 'Test Cube', keywords: new Map([['double', null]]), text: oddA.text, abilities: [oddA], activated: [{ a: oddA }] };
+  const plain = { name: 'Test Fury', keywords: new Map([['double', null]]), text: plainA.text, abilities: [plainA], activated: [{ a: plainA }] };
+  check('mana doubling (no reader) is words:keyword:double', L.partsOf(odd).has('words:keyword:double') && L.partsOf(odd).has('keyword:double'), [...L.partsOf(odd)]);
+  check('a pump that doubles power is plain keyword:double', !L.partsOf(plain).has('words:keyword:double') && L.partsOf(plain).has('keyword:double'), [...L.partsOf(plain)]);
+}
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

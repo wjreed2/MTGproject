@@ -17,7 +17,7 @@
 const { runTable } = require('./sim-part-p26-run');
 const table = require(require('path').resolve(process.argv[2] || './fixtures/parts/keyword_explore.json'));
 const sim = require('../engine2/sim');
-const fx = require('./fixtures/parts/p55-cards.json').cards.concat(require('./fixtures/parts/p26-cards.json').cards);
+const fx = (table.cards && !/p55-cards\.json$/.test(table.cards) ? require(require('path').resolve(__dirname, table.cards)).cards : []).concat(require('./fixtures/parts/p55-cards.json').cards, require('./fixtures/parts/p26-cards.json').cards);   // P55c: a table's own card rows first
 const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); return sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique.find(d => d.name === name); };
 const extra = new Proxy({}, { get: (_, k) => {
   const [kind, a, b, c, d] = String(k).split(':');
@@ -55,6 +55,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   // P55b: run "upkeep:<seat>": the delayed triggers waiting for that player's next upkeep (Game#atUpkeep: rebound) go on
   // the stack and resolve, with that seat active (the step's aim / aims choose the targets of what is cast then)
   if (kind === 'upkeep') return (x, st) => { const g = x.G(a), was = x.t.active; x.t.active = g; g.phase = 'upkeep'; x.aimPilot(g, st || {}); g.runAt(g.atUpkeep || []); x.settle(); g.phase = 'main1'; x.t.active = was; };
+  // P55c: "pt:<seat>:<Card>:<power>:<toughness>" its power and toughness now (Game#chars, negative values as "-2")
+  if (kind === 'pt') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) return { ok: false, det: 'not on the battlefield' }; const ch = g.chars(o); return { ok: ch.power === +c && ch.toughness === +d, det: ch.power + '/' + ch.toughness }; };
   if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
