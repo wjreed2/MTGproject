@@ -48,6 +48,19 @@ const extra = {
     return { ok, det: out.join('; ') };
   },
   tokpt(c, st) { const out = []; let ok = true; for (const [seat, v] of Object.entries(st.tokpt)) { const g = c.G(seat); const tk = g.bf.filter(o => o.isToken); const m = /^=(\d+)\/(\d+)$/.exec(v); const bad = tk.filter(o => { const ch = g.chars(o); return ch.power !== +m[1] || ch.toughness !== +m[2]; }); if (!tk.length || bad.length) { ok = false; out.push(seat + ' ' + tk.map(o => g.chars(o).power + '/' + g.chars(o).toughness).join(',')); } } return { ok, det: out.join('; ') }; },
+  // prowl (702.76): a creature of these types dealt combat damage to a player this turn (what Game's combat damage records)
+  prowlBy(c, st) { const g = c.G(st.seat); g.prowlKey = g.turnKey; g.prowlSubs = new Set(st.subs); },
+  nextTurn(c, st) { const g = c.G(st.seat); g.turnKey = g.turnKey + 'n'; },
+  prowlable(c, st) {
+    const out = []; let ok = true;
+    for (const [k, want] of Object.entries(st.prowlable)) {
+      const [seat, name] = k.split(':'), g = c.G(seat); let o = g.you.hand.find(x => x.def.name === name); if (!o) o = c.put(k, 'hand');
+      for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
+      const got = !!g.castable(o, 'prowl'); g.you.pool.length = 0;
+      if (got !== want) { ok = false; out.push(k + ' ' + got); }
+    }
+    return { ok, det: out.join('; ') };
+  },
   // cast a flashback card from its owner's graveyard (castFrom 'graveyard')
   flashback(c, st) {
     const { g } = c.split(st.card); c.aimPilot(g, st);
