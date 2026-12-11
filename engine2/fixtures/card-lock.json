@@ -74,8 +74,7 @@
      "the engine can't yet do: Whenever you cast an artifact or creature spell using mana produced by Barracks of the Thousand, create a white Gnome Soldier artifact creature token with \"This token's power and toughness are each equal to the number of artifacts and/or creatures you control.\""
     ],
     "Windcrag Siege": [
-     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token.",
-     "the engine can't yet do: As this enchantment enters, choose Mardu or Jeskai."
+     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
     ]
    }
   },
@@ -528,8 +527,7 @@
      "the engine can't yet do: If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
     ],
     "Windcrag Siege": [
-     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token.",
-     "the engine can't yet do: As this enchantment enters, choose Mardu or Jeskai."
+     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
     ]
    }
   },
@@ -2700,6 +2698,7 @@
      "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
     ],
     "Yes Man, Personal Securitron": [
+     "the deck check never saw this work: When they do, you draw two cards and put a quest counter on Yes Man.",
      "the deck check never saw this work: Wild Card — When Yes Man leaves the battlefield, its owner creates a tapped 1/1 white Soldier creature token for each quest counter on it."
     ]
    }
@@ -4069,9 +4068,6 @@
   "ur-dragon-dragons": {
    "hash": "57a8b719b51008e1f98f4b6d99e4b5d6083df4cf",
    "problems": {
-    "Ancient Silver Dragon": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, roll a d20."
-    ],
     "Call the Spirit Dragons": [
      "the deck check never saw this work: At the beginning of your upkeep, for each color, put a +1/+1 counter on a Dragon you control of that color.",
      "the deck check never saw this work: If you put +1/+1 counters on five Dragons this way, you win the game."
@@ -4418,9 +4414,6 @@
      "the deck check never saw this work: {1}, {T}: Exile any number of cards from your hand face down.",
      "the engine can't yet do: Then look at the exiled cards and put them on top of your library in any order.",
      "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order."
-    ],
-    "Sea Gate Restoration": [
-     "the deck check never saw this work: Draw cards equal to the number of cards in your hand plus one."
     ],
     "Skullsnatcher": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."

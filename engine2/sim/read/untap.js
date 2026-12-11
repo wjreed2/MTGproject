@@ -104,6 +104,8 @@ function classify(e, rd, w0, at, a, def) {
       if (/\bchoose an? [a-z ]+? at random\b/.test(before) && !/\btarget\b/.test(before)) return set('those', { of: 'last' });
       if (/\b(?:search|put (?:it|that card|a land card|them)? ?onto the battlefield|create|return)\b/.test(before) && !/\btarget\b/.test(before)) return set('made');
       if (/\btarget\b/.test(before)) return set('aimed');
+      // "At the beginning of the upkeep of enchanted creature's controller, … untap that creature" (Apathy): the Aura's host
+      if (/\benchanted creature\b/.test(before) && !/\btarget\b/.test(before) && /^(?:you may )?(?:then )?untap that creature$/.test(w)) return set('attached');
       return set('event');
     } }
   { const q = /\b(?:defending player|that player|enchanted|equipped|attacking|blocking) /.test(lc(f.text)) && !/\bwith|without|that\b/.test(lc(f.text)) ? null : qualifierUnread(f); if (q) return unread('qualifier: ' + q); }

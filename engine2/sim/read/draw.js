@@ -429,4 +429,16 @@ function markSiblings(e, effs, kw) {
   }
 }
 
-module.exports = { parse, read, clauses, body, whoOf };
+
+// "that attacking player [may discard a card. If the player does, they draw a card]" (Curse of Chaos): the player whose
+// creatures attack, not the enchanted player (effects.js thatSeat, rd.thatIs 'attacker')
+function markAttacker(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) {
+    const a = r && (r.a || r);
+    if (!a || !/\bthat attacking player\b/i.test(String(a.text || ''))) continue;
+    const walk = es => { for (const e of [].concat(es || [])) { if (!e || typeof e !== 'object') continue; if (e.op === 'draw' && e.rd && ['that_player', 'that'].includes(e.rd.who)) e.rd.thatIs = 'attacker'; walk(e.sub); walk(e.then); walk(e.else); } };
+    walk(a.effects);
+  }
+}
+const parse0 = parse;
+module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf };

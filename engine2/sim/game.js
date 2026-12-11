@@ -81,7 +81,8 @@ const TLIFE = require('./read/trigger_life');   // P31c: life gained / lost trig
 const TCTR = require('./read/trigger_counter_placed');   // P31e: counter triggers, read once (rec.a.trigger.rdCtr)
 const TGYL = require('./read/trigger_leaves_graveyard');   // P31e: leaves-your-graveyard triggers (rec.a.trigger.rdGyL)
 const TMON = require('./read/trigger_becomes_monstrous');   // P31e (rec.a.trigger.rdMon)
-const TEXPL = require('./read/trigger_exploits');   // K5 (rec.a.trigger.rdExploits)
+const TEXPL = require('./read/trigger_exploits');
+const TEXPR = require('./read/trigger_explores');   // POOLB (rec.a.trigger.rdExplores)   // K5 (rec.a.trigger.rdExploits)
 const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
 const TCRIME = require('./read/trigger_commits_crime');
@@ -267,9 +268,10 @@ class Game {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
     if (rec.stationN && !K7D.charged(obj, rec.stationN)) return false;          // station symbol {N+} (721.2a)
     if (rec.levelBand && !K7E.inBand(obj, rec.levelBand)) return false;         // level symbol {LEVEL N1-N2} / {LEVEL N3+} (711.2)
+    // (POOLA: the data's records drop the bullet, Hollowmurk Siege: matched without it)
     // "As this enchantment enters, choose Mardu or Jeskai. • Mardu — … • Jeskai — …" (the Sieges): only the chosen one.
     if (obj.def._named === undefined) obj.def._named = namedModes(obj.def);
-    if (obj.def._named) { const m = /^\s*•\s*([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); if (m && obj.def._named.includes(m[1].toLowerCase())) return obj.chosenMode === m[1].toLowerCase(); }
+    if (obj.def._named) { const m = /^\s*(?:•\s*)?([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); if (m && obj.def._named.includes(m[1].toLowerCase())) return obj.chosenMode === m[1].toLowerCase(); }
     return true;
   }
   shuffle(arr) { if (arr === this.you.library && this.table && this.table.resolving && !this.over) { const it = this.table.resolving; this.emit('shuffles', { controller: 'you', byOwn: it.g === this }); }   // P31f: a spell or ability made this player shuffle (701.24)
@@ -2796,6 +2798,14 @@ class Game {
           if (rdMo.unread) { this.skip(src.def.frontName || src.def.name, 'monstrous trigger not read: ' + rdMo.unread); continue; }
           if (!TMON.fits(this, rdMo, evt, src)) continue;
         }
+        // POOLB: "whenever a creature you control explores [a land / nonland card]" (read/trigger_explores.js): the explorer and
+        // the card it revealed, from the event
+        const rdXp = TEXPR.EVENTS.has(tr.event) && !rec.keyword ? TEXPR.read(rec, src.def) : null;
+        if (rdXp) {
+          if (event !== 'explores') continue;
+          if (rdXp.unread) { this.skip(src.def.frontName || src.def.name, 'explores trigger not read: ' + rdXp.unread); continue; }
+          if (!TEXPR.fits(this, rdXp, evt, src)) continue;
+        }
         // K5: "when this creature exploits a creature" / "whenever a creature you control exploits a nontoken creature"
         // (read/trigger_exploits.js): the exploiter and the creature it exploited, from the event
         const rdEx = TEXPL.EVENTS.has(tr.event) && !rec.keyword ? TEXPL.read(rec, src.def) : null;
@@ -2975,8 +2985,6 @@ class Game {
           const m = /^(?:whenever|when)\b[^,]*?(\+1\/\+1|-1\/-1|\b[a-z]+) counters?\b/i.exec(String(rec.a.text || '').replace(/^[^—]*— /, ''));
           if (m && !/^(one|more|a|an|any|the|of|those|that|these|or)$/i.test(m[1]) && m[1].toLowerCase() !== String(evt.kind).toLowerCase()) continue;
         }
-        // Nicanzil: "whenever a creature you control explores a land card / a nonland card" — the card it revealed (none: neither).
-        if (event === 'explores') { const m = /\bexplores an? (non)?land card\b/i.exec(rec.a.text || ''); if (m && (!evt.card || !!m[1] === !!evt.land)) continue; }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -4229,7 +4237,7 @@ class Game {
   // without paying their mana costs." is the emblem's, from her −7; Omniscience's is its own).
   /** "You have no maximum hand size": a permanent of this player's that says so (its own words, not a quoted emblem or
    *  granted ability: Wrenn and Seven), or an emblem. Read as it applies, so it ends when the permanent leaves. */
-  noMaxHand() { return this._rdFlag('noMaxHand') || (this.emblems || []).some(em => RS.emblemNoMax(em.text)) || (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h._rdFlag('noMaxHandAll')); }   // "Players have no maximum hand size": any player's permanent
+  noMaxHand() { return this._rdFlag('noMaxHand') || !!this.noMaxGame || (this.noMaxUntil != null && (this.turnSeq || 0) <= this.noMaxUntil) || (this.emblems || []).some(em => RS.emblemNoMax(em.text)) || (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h._rdFlag('noMaxHandAll')); }   // "Players have no maximum hand size": any player's permanent
   _rulesText(key, re, own) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(own ? String(d.text || '').replace(/["“][^"”]*["”]/g, '') : (d.text || '')); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
   _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
@@ -5129,15 +5137,17 @@ class Game {
       const spare = this.available(obj) - cost.generic - cost.pips.length + harmonizePow;
       x = Math.floor(spare / cost.x);
       // (X may be 0 by the rules; the AI never casts an X spell for nothing. The person's seat sets xMin 0: human.js.)
-      if (x < (this.xMin != null ? this.xMin : 1)) return null;
+      // ("X can't be 0", read/restriction.js xMinOf: the person's seat too.)
+      const xLo = Math.max(this.xMin != null ? this.xMin : 1, RS.xMinOf(d));
+      if (x < xLo) return null;
       // "Exile X target creatures": no more X than there are creatures worth pointing it at.
       if (exileEffect?.n?.kind === 'x') {
         x = Math.min(x, effects.exileCreatureTargets(this, obj, !!this.isHuman).length);
-        if (x < (this.xMin ?? 1)) return null;
+        if (x < xLo) return null;
       }
       // "Sacrifice X Zombies, then …" (Empty the Laboratory): no more X than there are of them to sacrifice.
       { const sx = (d.abilities || []).flatMap(a => a.effects || []).find(e => e && e.op === 'sacrifice_forced' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'you' && e.target.object);
-        if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < (this.xMin ?? 1)) return null; } }
+        if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < xLo) return null; } }
       cost.generic = Math.max(0, cost.generic + x * cost.x);
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
@@ -8421,7 +8431,7 @@ function restatedCond(rec) {
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores' && /^explores an? (?:non)?land card$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores') { const rd = TEXPR.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // POOLB: read/trigger_explores.js
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);

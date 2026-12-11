@@ -61,10 +61,14 @@ function runRow(r) {
   const S = scene(r), { t, g, h, find } = S;
   if (r.how === 'cast') {
     // An additional cost restated as a restriction: with nothing to pay it the spell can't be cast (AI and person).
+    // "X can't be 0" (form x_min): on the person's seat (r.person, X may be 0) the spell needs mana for X = 1; a row with
+    // r.x checks the X the person is offered (legal.js: { min, max }).
     lands(g, r.lands || 3, r.land || 'Swamp');
+    if (r.person) g.xMin = 0;   // the person's seat may choose X = 0 (human.js), unless the card says "X can't be 0"
     const o = inHand(g, r.card);
     const info = g.castable(o, 'hand'), why = L.whyNotCast(g, o, 'hand');
     check(`${tag}${r.ok ? 'can' : "can't"} be cast ${r.when || ''}`, !!info === r.ok, why);
+    if (r.xMin != null) { const act = L.legalActions(g).find(a => a.type === 'cast' && a.card && a.card.name === o.def.name); check(`${tag}the person is offered X from ${r.xMin}`, !!act && !!act.x && act.x.min === r.xMin, act && act.x); }
     if (!r.ok) check(`${tag}the person is told why${r.why ? ': "' + r.why + '"' : ''}`, !!why && (!r.why || String(why).toLowerCase().includes(r.why.toLowerCase())), why);
     return;
   }
@@ -76,6 +80,15 @@ function runRow(r) {
     const info = G.activatable(o, rec), why = L.whyNotAbility(G, o, rec);
     check(`${tag}${r.ok ? 'can' : "can't"} be activated ${r.when || ''}`, !!info === r.ok, why);
     if (!r.ok) check(`${tag}the person is told why${r.why ? ': "' + r.why + '"' : ''}`, !!why && (!r.why || String(why).toLowerCase().includes(r.why.toLowerCase())), why);
+    return;
+  }
+  if (r.how === 'opening') {
+    // "If this card is in your opening hand, you may begin the game with it on the battlefield" filed as a restriction:
+    // read/replacement.js reads it into def.rdReps.openingHand, so Game#openingHandActions puts it onto the battlefield.
+    const o = inHand(g, r.card);
+    if (r.decline) g.pilot.beginWithWanted = () => false;
+    g.openingHandActions(true);
+    check(`${tag}${r.decline ? 'stays in hand when the player declines' : 'begins the game on the battlefield'}`, o.zone === (r.decline ? 'hand' : 'battlefield'), o.zone);
     return;
   }
   if (r.how === 'hand') {
