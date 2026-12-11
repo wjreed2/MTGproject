@@ -543,6 +543,51 @@ for (const name of ['Shadrix Silverquill', 'Donnie & April, Adorkable Duo', 'Cas
   check('the card lock: a tail card (Master of Ceremonies, "each opponent chooses") uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
 }
 
+// ── 9c. tiered (702.183, P43b): exactly one mode, its cost added to the spell's as it is cast ─────────────────────
+console.log('tiered: one mode, its cost paid with the cast');
+for (const [name, costs] of [['Fire Magic', '{0} {2} {5}'], ['Thunder Magic', '{0} {3} {5}{R}'], ['Ice Magic', '{0} {2} {5}{U}'], ['Restoration Magic', '{0} {1} {3}{W}'], ["Tifa's Limit Break", '{0} {2} {6}{G}'], ["Cloud's Limit Break", '{0} {1} {3}{W}']]) {
+  const d = defOf(name); const e = modalsOf(d)[0];
+  const p = pod([name], []); const o = p.put(name, 'hand');
+  const cs = p.g.spreeCosts(o.def, e).map(c => c && c.raw).join(' ');
+  check(`${name}: read as tiered (one mode, cost 'tiered'); mode costs ${cs}; the mode words without the name and cost`, e.rd.form === 'modes' && e.rd.cost === 'tiered' && e.rd.min === 1 && e.rd.max === 1 && cs === costs && !/—/.test(e.rd.modes[0].words), { rd: e.rd.form, cs });
+}
+{
+  const d = defOf("Vincent's Limit Break"); const e = modalsOf(d)[0];
+  check('Vincent\'s Limit Break (tiered, modes are characteristics: "the chosen base power and toughness"): left unread, blocked (a gap)', e.rd.form === 'unread' && RM.blocked(e), e.rd.form);
+}
+{
+  // Thunder Magic {R}: with 4 mana the AI pays {3} more for 4 damage (the Hill Giant dies); with 1 mana only the {0} tier (2 damage)
+  for (const [mana, tier, dies] of [[4, 1, true], [1, 0, false]]) {
+    const p = pod(['Thunder Magic'], ['Hill Giant']); const giant = p.putOp('Hill Giant');
+    const o = p.put('Thunder Magic', 'hand'); p.pool(mana);
+    const info = p.g.castable(o, 'hand');
+    if (info) { p.g.cast(o, info); p.settle(); }
+    check(`Thunder Magic with ${mana} mana: one tier chosen as cast (${tier + 1}), its cost added; the Hill Giant ${dies ? 'dies' : 'survives with 2 damage'}; no mode asked on resolution`, !!info && JSON.stringify(info.spree.picks) === JSON.stringify([tier]) && info.cost.generic === [0, 3][tier] && (giant.zone === 'graveyard') === dies && !p.asked.length, { picks: info && info.spree.picks, gen: info && info.cost.generic, zone: giant.zone, asked: p.asked.length });
+  }
+}
+{
+  // Fire Magic {R} with {2}: 2 damage to EACH creature, the caster's too
+  const p = pod(['Fire Magic', 'Llanowar Elves'], ['Hill Giant']); const giant = p.putOp('Hill Giant'); const elf = p.put('Llanowar Elves');
+  const o = p.put('Fire Magic', 'hand'); p.pool(3);
+  const info = p.g.castable(o, 'hand'); if (info) { p.g.cast(o, info); p.settle(); }
+  check('Fire Magic with 3 mana: tier 2 ({2}): 2 damage to each creature (the Giant survives with 2 damage, the caster\'s Elves die)', !!info && JSON.stringify(info.spree.picks) === '[1]' && giant.zone === 'battlefield' && giant.damage === 2 && elf.zone === 'graveyard', { picks: info && info.spree.picks, g: giant.damage, elf: elf.zone });
+}
+{
+  // Cloud's Limit Break {1}{W}: only a tapped creature is a legal target for tier 1; the tier is fixed as cast
+  const p = pod(["Cloud's Limit Break"], ['Hill Giant']); const giant = p.putOp('Hill Giant'); giant.tapped = true;
+  const o = p.put("Cloud's Limit Break", 'hand'); p.pool(2);
+  const info = p.g.castable(o, 'hand'); if (info) { p.g.cast(o, info); p.settle(); }
+  check('Cloud\'s Limit Break with 2 mana: tier 1 ({0}): destroys the tapped Hill Giant', !!info && JSON.stringify(info.spree.picks) === '[0]' && giant.zone === 'graveyard', { info: !!info, zone: giant.zone });
+}
+{
+  // the person's seat: the tier asked once, as it is cast (one pick); the AI's pick is the default
+  const H = require('../engine2/live/human');
+  const P = H.makeHumanPilot({ opt: o => ({ name: o.def.name }), ask: (q, done) => done({}) });
+  const p = pod(['Restoration Magic'], []); const o = p.put('Restoration Magic', 'hand');
+  const e = modalsOf(o.def)[0];
+  const r = P.chooseSpree(p.g, o, e, 4, { one: true });
+  check('Restoration Magic on the person\'s seat (chooseSpree, tiered): exactly one tier', !!r && r.picks.length === 1, r);
+}
 // ── 10. the person's seat ──────────────────────────────────────────────────────────────────────────────────────────
 console.log('the person\'s seat: a menu of exactly the legal modes, numbered as on the card');
 {

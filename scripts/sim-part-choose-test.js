@@ -34,7 +34,7 @@ function stubD(answers, asked) {
     yesno: q => { asked.push(q); const v = pick(q); return v == null ? !!q.dflt : !!v; },
     askNumber: q => { asked.push(q); const v = pick(q); return v == null ? q.dflt : Math.max(q.min, Math.min(q.max, +v)); },
     pickOne: q => { asked.push(q); const v = pick(q); if (v == null) return q.dflt || 0; const i = q.options.findIndex(o => String(o).toLowerCase() === String(v).toLowerCase()); return i < 0 ? q.dflt || 0 : i; },
-    ask: (q, map) => { asked.push(q); return map(q.default); },
+    ask: (q, map) => { asked.push(q); const v = pick(q); return map(v != null && /^player:/.test(String(v)) ? { choose: [v] } : q.default); },
     choose: q => { asked.push(q); return [].concat(q.dflt || []); },
     chooseStack: () => null, priority: () => null,
   };
@@ -42,12 +42,12 @@ function stubD(answers, asked) {
 function scene(r) {
   const asked = [];
   const mine = [].concat(r.card ? [r.card] : [], r.me || []), theirs = [].concat(r.opp || []);
-  const seats = [mine, theirs].map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: i ? 'op' : 'me',
+  const seats = [mine, theirs].concat(r.opp2 ? [r.opp2] : []).map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: i ? 'op' : 'me',
     pilot: i === 0 && r.person ? makeHumanPilot(stubD(r.answers || {}, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   for (const x of t.games) { x.turn = 5; x.turnSeq = 5; x.turnKey = 'y5'; x.phase = 'main1'; x.you.drawnThisTurn = 1; }
   t.active = t.games[0]; t.step = 'main1';
-  return { t, g: t.games[0], h: t.games[1], asked };
+  return { t, g: t.games[0], h: t.games[1], h2: t.games[2] || null, asked };
 }
 const find = (G, name, zones) => (zones || ['library', 'hand', 'graveyard', 'exile']).map(z => (G.you[z] || []).find(x => same(x, name))).find(Boolean);
 const put = (G, name) => {
@@ -56,7 +56,7 @@ const put = (G, name) => {
 };
 const inHand = (G, name) => { const o = find(G, name, ['library', 'hand', 'graveyard']); if (o.zone !== 'hand') { G.move(o, 'hand'); G.flush(); } return o; };
 const lands = (G, n, land) => { for (let i = 0; i < n; i++) { const o = G.you.library.find(x => x.def.name === land); if (!o) break; G.move(o, 'battlefield'); G.flush(); o.tapped = false; o.sick = false; } };
-const FIELD = { color: 'chosenColor', creature_type: 'chosenType', card_name: 'chosenName', number: 'chosenNumber', card_type: 'chosenCardType', opponent: 'chosenPlayer', player: 'chosenPlayer' };
+const FIELD = { basic_land_type: 'chosenLandType', color: 'chosenColor', creature_type: 'chosenType', card_name: 'chosenName', number: 'chosenNumber', card_type: 'chosenCardType', opponent: 'chosenPlayer', player: 'chosenPlayer' };
 const val = (o, k) => { const v = o[FIELD[k]]; return v && v.game ? 'seat:' + v.game.seat : v && v.seat != null && v.you ? 'seat:' + v.seat : v; };
 const castAll = (G, name, land, n) => { lands(G, n || 7, land || 'Plains'); const o = inHand(G, name); const info = G.castable(o, 'hand'); if (!info) return { o, info }; G.cast(o, info); if (G.table && G.table.settle) G.table.settle(); return { o, info }; };
 
@@ -187,6 +187,52 @@ function runRow(r) {
     const ty = o.chosenType;
     check(`${tag}chooses a creature type${r.not ? ' other than ' + r.not : ''}`, !!ty && ty !== r.not, ty);
     if (r.becomes) { const F = require('../engine2/sim/filter'); const hit = [tgt, o].find(x => (x.mods || []).some(m => m.until) || F.subsOf(x.home || g, x).join() === ty); check(`${tag}the target creature becomes the chosen type`, !!hit && F.hasSub(hit.home || g, hit, ty), [tgt, o].map(x => F.subsOf(x.home || g, x))); }
+    return;
+  }
+  if (r.how === 'land_type') {   // P48b: a basic land type chosen as it enters, read by its "is the chosen type" (change_type, 305.7)
+    const F = require('../engine2/sim/filter');
+    if (r.identity) g.identity = r.identity;   // a two-colour commander's identity (the pod's commander is Grizzly Bears)
+    const host = r.enchant ? put(h, r.enchant) : null;
+    const o = find(g, r.card); g.move(o, 'battlefield', host ? { attachTo: host } : {}); g.flush(); o.sick = false; o.tapped = false; t.games.forEach(x => x.dirty()); t.epoch = (t.epoch || 0) + 1;
+    const lt = o.chosenLandType, land = host || (r.other ? put(g, r.other) : o);
+    t.games.forEach(x => x.dirty());
+    check(`${tag}chooses ${r.want}`, lt === r.want, lt);
+    check(`${tag}${land.def.name} is ${lt}${r.only ? ' and no other land type' : ''}`, F.hasSub(land.home || g, land, lt) && (!r.only || F.subsOf(land.home || g, land).filter(x => ['plains', 'island', 'swamp', 'mountain', 'forest'].includes(x)).length === 1), F.subsOf(land.home || g, land));
+    if (!host) { const COL = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }; const src = g.sources().filter(x => x.obj === land); check(`${tag}${land.def.name} taps for {${COL[lt]}}`, src.some(x => (x.units || []).some(u => String(u).includes(COL[lt]))), src.map(x => x.units)); }
+    // it leaves and comes back: a new object chooses again (here: the same need, the same type)
+    if (!host) { g.move(o, 'graveyard'); g.flush(); o.chosenLandType = 'stale'; g.move(o, 'battlefield'); g.flush(); check(`${tag}a new object chooses again`, o.chosenLandType === r.want, o.chosenLandType); }
+    return;
+  }
+  if (r.how === 'cost_type') {   // P48b: Cloud Key / Stenn: our own most common spell type; spells of the chosen type cost {1} less, others don't
+    const o = put(g, r.card);
+    check(`${tag}AI chooses ${r.want} (most of its spells)`, o.chosenCardType === r.want, o.chosenCardType);
+    const gen = n => { const c = find(g, n); return g.spellCost(c, 'hand').generic; };
+    for (const [n, k] of r.costs) check(`${tag}${n} costs {${k}} generic`, gen(n) === k, gen(n));
+    return;
+  }
+  if (r.how === 'cast_ban_type') {   // P48b: Archon of Valor's Reach: no player can cast a spell of the chosen type
+    const o = put(g, r.card); o.chosenCardType = r.type; t.games.forEach(x => x.dirty()); t.epoch = (t.epoch || 0) + 1;
+    lands(h, 6, r.land || 'Island'); lands(g, 6, r.land || 'Island');
+    for (const [n, ok, who] of r.spells) { const G = who === 'mine' ? g : h; const s = inHand(G, n); check(`${tag}${who === 'mine' ? 'its controller' : 'an opponent'} ${ok ? 'can' : "can't"} cast ${n}`, !!G.castable(s, 'hand') === ok, L.whyNotCast(G, s, 'hand')); }
+    g.move(o, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1; t.games.forEach(x => x.dirty());
+    const [n0, , w0] = r.spells.find(x => !x[1]); const G0 = w0 === 'mine' ? g : h; check(`${tag}after it leaves, ${n0} can be cast`, !!G0.castable(find(G0, n0, ['hand']), 'hand'));
+    return;
+  }
+  if (r.how === 'chosen_player_count') {   // P48b: "… for each creature the chosen opponent controls" (Canker Abomination): three seats, only the chosen one counts
+    const { h2 } = S; for (const n of r.theirs2 || []) put(h2, n);
+    const o = find(g, r.card); g.move(o, 'battlefield'); g.flush(); t.games.forEach(x => x.dirty());
+    const P = o.chosenPlayer, pg = P && (P.game || P);
+    check(`${tag}chooses ${r.wantSeat != null ? 'seat ' + r.wantSeat : 'an opponent'}`, !!pg && pg !== g && (r.wantSeat == null || pg.seat === r.wantSeat), pg && pg.seat);
+    const n = pg ? pg.bf.filter(x => pg.isCreature(x)).length : -1, k = (o.counters && o.counters[r.counter]) || 0;
+    check(`${tag}${k} ${r.counter} counters: the creatures seat ${pg && pg.seat} controls (${n}), not the other opponent's`, k === n && k === r.want, { k, n, seats: t.games.map(x => x.bf.filter(y => x.isCreature(y)).length) });
+    return;
+  }
+  if (r.how === 'banner_kinship') {   // P48b: the choice ends its sentence; the counters after it read the type chosen (Banner of Kinship)
+    const o = put(g, r.card); t.games.forEach(x => x.dirty());
+    check(`${tag}the person's ${r.type} is kept`, o.chosenType === r.type, o.chosenType);
+    const k = (o.counters && o.counters.fellowship) || 0;
+    check(`${tag}enters with ${r.want} fellowship counters (the ${r.type}s it saw)`, k === r.want, o.counters);
+    for (const [n, dp] of r.expect) { const c = g.bf.find(x => same(x, n)); const ch = g.chars(c); check(`${tag}${n} gets +${dp}`, ch.power - c.def.basePower === dp, ch.power + '/' + ch.toughness); }
     return;
   }
   if (r.how === 'gods_willing') {   // protection from the colour of the spell that aims at it (AI), on resolution

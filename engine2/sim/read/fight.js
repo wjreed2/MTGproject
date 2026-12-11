@@ -57,7 +57,7 @@ function wordsOf(e, a, def) {
 
 function readWords(s) {
   let m;
-  s = s.replace(/^[a-z!' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b.*?, (?=(?:if [^,]*, )?(?:you may have |then )?(?:this creature|~|it|he|she|they|that creature|target|enchanted|equipped|up to)\b)/, '').replace(/^if [^,]*, /, '').replace(/^when you do, /, '').replace(/^then /, '').replace(/^and fights\b/, 'it fights').trim();
+  s = s.replace(/^[a-z!' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b.*?, (?=(?:if [^,]*, )?(?:you may have |then )?(?:this creature|~|it|he|she|they|that creature|target|enchanted|equipped|up to)(?!\w))/, '').replace(/^if [^,]*, /, '').replace(/^when you do, /, '').replace(/^then /, '').replace(/^and fights\b/, 'it fights').trim();
   // "X deals damage equal to its power to target creature. That creature deals damage equal to its power to X"
   // (filed whole as one fight by the data: both directions; Predatory Urge, Karplusan Yeti)
   if ((m = /^(this creature|~|enchanted creature) deals damage equal to its power to (another target creature|target creature(?: you don'?t control| an opponent controls)?)\. that creature deals damage equal to its power to (?:this creature|~|that creature|enchanted creature)$/.exec(s))) {

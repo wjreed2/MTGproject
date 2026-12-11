@@ -23,7 +23,7 @@
 //   unchosen  'ever' "choose one that hasn't been chosen" (for this object), 'turn' "… hasn't been chosen this turn".
 //   chooser   'you' | 'opponent' ("An opponent chooses one": the controller names an opponent, who chooses) |
 //             'random' ("Choose one at random").
-//   cost      null | 'spree' (702.172: each mode's "+ {cost}") | 'entwine' (702.42) | 'escalate' (702.120: the cost for
+//   cost      null | 'tiered' (702.183: exactly one mode, its "— {cost} —" paid with the cast) | 'spree' (702.172: each mode's "+ {cost}") | 'entwine' (702.42) | 'escalate' (702.120: the cost for
 //             each mode beyond the first).
 //   may       "you may choose two": no mode, or exactly the count (min 0; one alone is filled up to the count).
 //   diffPlayer "Each mode must target a different player": each chosen mode's player target is another player (announce);
@@ -43,6 +43,14 @@ function modeWords(text, n) {
   const parts = t.split(/\s*•\s*/);
   if (parts.length - 1 !== n) return null;
   return parts.slice(1).map(s => s.replace(/\s+/g, ' ').trim());
+}
+/** Tiered modes "Fire — {0} — Fire Magic deals 1 damage …": the words after the cost, or null when one does not read so. */
+const TIER = /^[^—–{}]+?\s*[—–]\s*((?:\{[^}]+\})+)\s*[—–]\s*/;
+function tierWords(ws) { const out = ws.map(w => (TIER.test(w) ? w.replace(TIER, '').trim() : null)); return out.every(Boolean) ? out : null; }
+/** Tiered costs from the card's text, in mode order ("{0}", "{3}{W}"), or null. */
+function tierCosts(text) {
+  const ls = String(text || '').split(/\n/).map(l => /^\s*•\s*[^—–{}]+?\s*[—–]\s*((?:\{[^}]+\})+)\s*[—–]/.exec(l)).filter(Boolean).map(m => m[1]);
+  return ls.length ? ls : null;
 }
 /** Spree lines "+ {2} — Mill four cards." (their costs are Game#spreeCosts'): the words after the dash. */
 function plusWords(text, n) {
@@ -190,9 +198,14 @@ function readAll(e, text, def) {
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
     return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };
   }
+  // Tiered (702.183): "• Fire — {0} — Fire Magic deals 1 damage …": exactly one mode, its cost paid with the cast
+  if ((!cost || cost === 'tiered') && (kws.has('tiered') || /^\s*tiered\b/i.test(head))) {
+    const tw = tierWords(ws);
+    if (tw && !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' '))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
+    return { form: 'unread', modes: ws.map(readMode), unread: head || text, part: 'keyword:tiered', parked: false };
+  }
   const modes = ws.map(readMode);
   if (cost === 'spree') return { form: 'modes', modes, min: 1, max: n, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'spree', at: 'cast', diffNames };
-  if (cost === 'tiered') return { form: 'unread', modes, unread: head || text, part: 'keyword:tiered', parked: true };
   const hd = readHead(head || text, n);
   if (hd.unread) return { form: 'unread', modes, unread: hd.unread, part: hd.part || 'modal', parked: false };
   // an escalate cost whose words cards.js could not read (def.optUnread): one mode only would be a guess
@@ -241,4 +254,4 @@ function moreBranch(br) {
 /** The card lock's reader protocol: read(e, a, def). */
 function read(e, a, def) { readModal(e, (a && a.text) || '', def); return e.rd; }
 
-module.exports = { moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };
+module.exports = { tierCosts, moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };
