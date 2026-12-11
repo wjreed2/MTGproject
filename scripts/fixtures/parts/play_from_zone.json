@@ -5416,6 +5416,56 @@
      }
     }
    ]
+  },
+  {
+   "card": "Dauthi Voidwalker",
+   "variation": "exile: choose a card, play it this turn without paying (the free play filed as a cost_reduction)",
+   "text": "{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Dauthi Voidwalker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "activate": "me:Dauthi Voidwalker",
+     "k": 0
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "pool": 0
+    },
+    {
+     "where": {
+      "me:Dauthi Voidwalker": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }

@@ -138,6 +138,9 @@ const DEST = "(exile (?:it|that card)|(?:reveal ~ and )?shuffle it into its owne
 const dest = w => (/^exile/.test(w) ? 'exile' : /shuffle/.test(w) ? 'shuffle' : /\btop\b/.test(w) ? 'top' : /\bbottom\b/.test(w) ? 'bottom' : 'hand');
 const GY = [
   [new RegExp("^if a (card|card or token) would be put into (your|a|an opponent's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'card', tokens: m[1] !== 'card', whose: m[2] === 'your' ? 'you' : m[2] === 'a' ? 'any' : 'opp', from: 'anywhere', to: dest(m[3]) })],
+  // "If a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it" (Dauthi
+  // Voidwalker): the exiled card gets the counter (Game#move)
+  [/^if a (card|card or token) would be put into (your|a|an opponent's) graveyard from anywhere, instead exile it with an? ([a-z]+) counter on it$/, m => ({ what: 'card', tokens: m[1] !== 'card', whose: m[2] === 'your' ? 'you' : m[2] === 'a' ? 'any' : 'opp', from: 'anywhere', to: 'exile', counter: m[3] })],
   [new RegExp("^if ~ would be put into (?:a|your|its owner's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'self', from: 'anywhere', to: dest(m[1]) })],
   [new RegExp('^if ~ would die, ' + DEST + ' instead$'), m => ({ what: 'self', from: 'battlefield', to: dest(m[1]) })],
   [new RegExp('^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would (?:die|be put into a graveyard), ' + DEST + ' instead$'), m => ({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: dest(m[5]) })],

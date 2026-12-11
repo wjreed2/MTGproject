@@ -130,6 +130,7 @@ function counterTax(g, e, ctx) {
       : u.per === 'domain' ? ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.types.has('land') && F.hasSub(g, o, t))).length : 0;
     n *= k;
   }
+  if (u.q) n += (u.qk || 1) * Math.max(0, F.quantity(g, u.q, ctx) || 0);
   return { n };
 }
 
@@ -733,6 +734,7 @@ function csMv(rd, it, g, ctx) {
   const n = rd.mv.n;
   if (typeof n === 'number') return n;
   if (n === 'gy_ctl') return it.g ? it.g.you.graveyard.length : 0;
+  if (n && n.q) return Math.max(0, F.quantity(g, n.q, ctx) || 0);
   if (n === 'x') return ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : (g && g._runX) || 0;
   return null;
 }
@@ -764,6 +766,8 @@ function csFits(rd, it, g, ctx) {
     const d = it.obj.def;
     if (!rd.spells.some(alt => spellAltFits(alt, d, g))) return false;
     if (rd.mv) { const n = csMv(rd, it, g, ctx); if (n == null || !cmpMv(d.mv || 0, rd.mv.op, n)) return false; }
+    if (rd.hasX && !(d.cost && d.cost.x)) return false;
+    if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
@@ -4332,6 +4336,23 @@ const OPS = {
         g.dirty();
         return true;
       }
+      // 'Target land gains "{T}: Add {G}{G}{G}" until end of turn' (Glorious Sunrise): the targeted permanent's mana ability
+      // while the grant lasts (Game#manaRecs reads gainedMana and its until)
+      case 'mana_target': {
+        const hosts = rd.hostIs === 'self' ? (ctx.announcing ? [] : [ctx.src].filter(o => o && o.zone === 'battlefield')) : grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        const cx = rd.until === 'cast_exile' ? ctx.src : null, cxN = cx ? cx.exileCasts || 0 : 0;
+        const until = cx ? null : grantUntil(g, rd);
+        for (const o of hosts) {
+          const rec = { a: Object.assign({}, rd.a, { kind: 'mana', effects: e.sub, text }), idx: 'gained:mana:' + (ctx.src ? ctx.src.id : 0) + ':' + text.slice(0, 40), granted: true, until, entry: o.bfEntries || 0, while: cx ? () => (cx.exileCasts || 0) === cxN : null };
+          o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+          (o.home || g).dirty();
+          g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}"${cx ? ' until ' + cx.def.name + ' is cast from exile' : until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
+        g.dirty();
+        return true;
+      }
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
       // for as long as it stays on the battlefield.
       case 'self_ability': {
@@ -4608,7 +4629,15 @@ const OPS = {
       }
       case 'permit': case 'permit_one': {
         if (ctx.announcing) return false;
-        const pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        // "Choose an exiled card an opponent owns with a void counter on it" (Dauthi Voidwalker; read/play_from_zone.js chooseExiled):
+        // one card from the opponents' exile, chosen as it resolves
+        if (rd.chooseExiled && g.table) {
+          const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[rd.chooseExiled.counter] || 0) > 0));
+          const val = o => (o.def.isLand ? 0.5 : o.def.mv || 0);
+          const one = cands.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands.slice().sort((a, b) => val(b) - val(a)), 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the exiled card you may play`) : null) || []).filter(o => cands.includes(o))[0] || cands.slice().sort((a, b) => val(b) - val(a))[0] : null;
+          pool = one ? [one] : [];
+        }
         // "Exile the top card of your library. You may play that card …" when the exile found nothing: nothing to play.
         if (!pool.length) return false;
         if (rd.form === 'permit_one') {
