@@ -1294,7 +1294,7 @@ class Game {
     // K8: hideaway N (702.75a) "When this permanent enters, look at the top N cards …, exile one of them face down, then put the
     // rest on the bottom …": the data writes it as an enters trigger on some cards (that one plays, effects.js); on a card whose
     // data has none (Shelldock Isle, Fight Rigging, Evercoat Ursine …) the keyword's own trigger, one per printed instance.
-    if (obj.def.keywords.has('hideaway') && !obj.neutered && !(obj.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*hideaway\b/i.test(r.a.text || ''))) {
+    if (obj.def.keywords.has('hideaway') && !obj.neutered && !(obj.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*hideaway\b/i.test(r.a.text || '')) && !(obj.def.replacements || []).some(r => r.a && /^\s*hideaway\b/i.test(r.a.text || '') && (r.a.effects || []).some(e => e && e.op === 'exile'))) {   // (K8b: or as a replacement as it enters, Windbrisk Heights: that one plays; never both)
       const r = RKW.kw(obj.def, 'hideaway');
       if (!r || !(r.param > 0)) this.skip(obj.def.name, 'hideaway not read');
       else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: HIDEAWAY_REC, evt: { obj, n: r.param, controller: 'you', event: 'etb' } });
