@@ -48,6 +48,7 @@ function keywordItems(line) {
 /** Read one printed keyword of `def`. */
 function readOne(def, name, lines) {
   if (SPECIAL[name]) return SPECIAL[name](def, lines);
+  if (/cycling$/.test(name)) return module.exports.cyclingOf(def, lines);   // P50: every cycling keyword of the card reads the same instances
   // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`; "Suspend X—…" (Aeon Chronicler) is not read
   if (name === 'suspend') {
     for (const l of lines) { const m = /^suspend (\d+)\s*[\u2014-]\s*((?:\{[^}]+\})+)$/i.exec(l.trim()); if (m) return { param: +m[1], restriction: null, cost: m[2] }; }
@@ -101,7 +102,7 @@ function renownTriggers(def) {
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
   const lines = linesOf(def), rd = def.rdKw || {};
-  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if (DONE.includes(n) && !(n in rd)) rd[n] = readOne(def, n, lines); }
+  for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && !(n in rd)) rd[n] = readOne(def, n, lines); }
   def.rdKw = rd;
   return def;
 }
@@ -586,7 +587,12 @@ function craftOwnRecord(a) {
   return !!a && (/^\s*craft with\b/i.test(String(a.text || '')) || /^exile this artifact[,.] exile\b/i.test(String((a.cost && a.cost.other) || '').trim()));
 }
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
-function ownRecord(def, a) { return !!(def && def.keywords && def.keywords.has && def.keywords.has('craft')) && craftOwnRecord(a); }
+function ownRecord(def, a) {
+  if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
+  // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
+  if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
+  return false;
+}
 
 /** Is a card-data record with this text the keyword's own spelled-out copy (dropped: the rules' version runs)? */
 const OWN = {
@@ -734,6 +740,163 @@ module.exports.tokenForms = tokenForms;
 module.exports.tokenSentences = tokenSentences;
 
 // ---------------------------------------------------------------------------------------------------------------------
+// P50: the keywords that are another way to cast or use a card. Every wording decision is made here; cards.js, game.js,
+// pilot.js and live/legal.js read the fields only.
+//   cycling and every <kind>cycling (702.29): rdKw[<each cycling keyword of the card>] = the same { inst, n }
+//     inst: [{ line, kind: null | { words, types, sub, basic }, cost: { mana: '{2}', life: N } }]  kind null = draw a card;
+//     a kind = "search your library for a <kind> card, reveal it, put it into your hand, then shuffle" (702.29f)
+//     cyclingRecords(def) replaces the data's own cycling records with one hand ability per instance (castOptions)
+//   kicker (702.33): { cost: '{2}' | '{X}' }      multikicker (702.33c): { cost }
+//   flashback (702.34), madness (702.35), unearth (702.84), foretell (702.143): { cost: '{1}{R}', parts: [optional
+//     non-mana parts, parseOptCost's shape] }      buyback (702.27): { cost: '<words>' } (cards.js parseOptCost pays it)
+// A cost in any other words (X, "or", a rider that changes it, a payment parseOptCost does not read) is unread.
+const P50_KW = ['kicker', 'multikicker', 'flashback', 'buyback', 'madness', 'unearth', 'foretell'];
+for (const k of P50_KW) DONE.push(k);
+const CYC_KW = /cycling$/;
+/** A printed line's keyword items: "Madness {R}, cycling {1}{R}, kicker {2}{R}, flashback {3}{R}, buyback {4}{R}" (Blast from
+ * the Past) is five; a line with one keyword is itself. */
+const P50_ITEM = /,\s*(?=(?:madness|kicker|multikicker|flashback|buyback|unearth|foretell|basic land|artifact land|[a-z]*cycling)\b)/i;
+const kwItems = lines => lines.flatMap(l => l.split(P50_ITEM).map(x => x.trim()).filter(Boolean));
+const CYC_LINE = /^(?:(basic land|artifact land|[a-z]+))?cycling(?:\s*[—–-]\s*|\s+)(.+?)\.?$/i;
+const NUMX = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const cap = w => w[0].toUpperCase() + w.slice(1);
+/** "{2}{U}" -> "{2}{U}"; "Pay six {C}" -> "{C}{C}{C}{C}{C}{C}"; else null. */
+function manaWords(s) {
+  const t = String(s || '').trim().replace(/\.$/, '');
+  if (/^(?:\{[^}]+\})+$/.test(t.replace(/\s+/g, ''))) return t.replace(/\s+/g, '').toUpperCase();
+  const m = /^pay (two|three|four|five|six|seven|eight|nine|ten) (\{[^}]+\})$/i.exec(t);
+  return m && !/^\{E\}$/i.test(m[2]) ? m[2].toUpperCase().repeat(NUMX[m[1].toLowerCase()]) : null;   // ("Pay eight {E}" is energy, not mana)
+}
+function cycKind(w) {
+  if (!w) return null;
+  w = w.toLowerCase();
+  if (w === 'basic land') return { words: 'basic land', types: ['land'], basic: true };
+  if (w === 'artifact land') return { words: 'artifact land', types: ['artifact', 'land'] };
+  if (w === 'land') return { words: 'land', types: ['land'] };
+  if (w === 'type') return undefined;
+  return /^[a-z]+$/.test(w) ? { words: cap(w), sub: cap(w) } : undefined;
+}
+function cyclingOf(def, lines) {
+  if (def.rdKwCyc) return def.rdKwCyc;
+  const inst = [];
+  let bad = null;
+  for (const l of kwItems(lines)) {
+    if (!/^(?:basic land|artifact land|[a-z]+)?cycling\b/i.test(l)) continue;
+    for (const item of [l]) {
+      const m = CYC_LINE.exec(item.trim());
+      const kind = m ? cycKind(m[1]) : undefined;
+      if (!m || kind === undefined) { bad = bad || item; continue; }
+      const mana = manaWords(m[2]), life = /^pay (\d+) life$/i.exec(m[2].trim());
+      if (!mana && !life) { bad = bad || item; continue; }
+      inst.push({ line: item.trim().replace(/\.$/, ''), kind, cost: mana ? { mana } : { life: +life[1] } });
+    }
+  }
+  let r;
+  if (bad) r = { unread: bad };
+  else if (inst.length) r = { param: null, restriction: null, cost: inst[0].cost.mana || null, inst, n: inst.length };
+  else if (def.kwStub || !lines.some(l => /cycl/i.test(l))) {   // a granted stub, or a card with no printed line naming it (a test card): the data's parameter
+    const p = manaWords(def.keywords.get('cycling'));
+    r = p ? { param: null, restriction: null, cost: p, inst: [{ line: 'Cycling ' + p, kind: null, cost: { mana: p } }], n: 1 } : { unread: '(granted cycling with no cost)' };
+  } else {
+    // the data lists cycling for a card that only names it in a sentence ("Cycling abilities you activate cost {1} less",
+    // "When you cycle this card", "each card in your hand has cycling"): not the card's own
+    const named = lines.filter(l => /cycl/i.test(l));
+    r = named.length && named.every(l => SENTENCE.test(l)) ? { param: null, restriction: null, cost: null, inst: [], n: 0, notPrinted: true } : { unread: named[0] || '(no printed cycling line)' };
+  }
+  try { Object.defineProperty(def, 'rdKwCyc', { value: r, writable: true, configurable: true, enumerable: false }); } catch (_) { /* frozen */ }
+  return r;
+}
+/** Is a card-data record the data's own spelled-out copy of a cycling instance ("Cycling {2}", "Islandcycling {2}, …")? */
+const isCyclingRecord = a => !!a && /^(?:basic land|artifact land|[a-z]+)?cycling(?:\s*[—–-]|\s+\{|\s+pay\b)/i.test(String(a.text || '').trim());
+/**
+ * castOptions: one hand ability per read cycling instance (cost + discard this card: draw a card / search for its kind), in
+ * place of the data's own records (which file several instances as one, search for the wrong kind, or are missing). An
+ * unread cycling keeps the data's records (play unchanged; the lock keeps the card out of verified).
+ */
+function cyclingRecords(def) {
+  if (!def || !def.keywords || ![...def.keywords.keys()].some(k => CYC_KW.test(k))) return;
+  const r = cyclingOf(def, linesOf(def));
+  if (r.unread || !r.inst || !r.inst.length) return;
+  for (const z of ['handAbilities', 'activated']) def[z] = (def[z] || []).filter(rec => !isCyclingRecord(rec.a));
+  r.inst.forEach((it, i) => {
+    const art = it.kind && /^[aeiou]/i.test(it.kind.words) ? 'an' : 'a';
+    const eff = it.kind
+      ? { op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: Object.assign(it.kind.types ? { types: it.kind.types.slice() } : {}, it.kind.sub ? { sub: [it.kind.sub] } : {}, { text: it.kind.words + ' card' }) }, zone_from: 'library', zone_to: 'hand', text: `Search your library for ${art} ${it.kind.words} card, reveal it, put it into your hand, then shuffle.` }
+      : { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' };
+    const cost = Object.assign({ discard: 1 }, it.cost.mana ? { mana: it.cost.mana } : {}, it.cost.life ? { other: 'Pay ' + it.cost.life + ' life' } : {});
+    def.handAbilities.push({ a: { kind: 'activated', cost, activation_limit: 'any_time', effects: [eff], text: it.line + (it.cost.life ? '.' : '') }, idx: 'cyc' + i, cycInst: it });
+  });
+}
+
+/** The cost after a keyword on its printed line: { cost: mana, parts } or { unread }. */
+function kwCost(def, lines, name, opts) {
+  const o = opts || {};
+  const re = new RegExp('^' + name + '(?:\\s*[—–-]\\s*|\\s+)(.+?)\\.?$', 'i');
+  const ls = kwItems(lines).filter(l => new RegExp('^' + name + '\\b', 'i').test(l) && !new RegExp('^' + name + '(?:ing|ed|s)\\b', 'i').test(l));
+  if (!ls.length) {
+    const p = String(def.keywords.get(name) || '').trim();
+    // a granted stub, or a card with no printed line naming the keyword (a test card): the data's parameter
+    if ((def.kwStub || !lines.some(l => l.toLowerCase().includes(name))) && manaWords(p)) return { param: null, restriction: null, cost: manaWords(p), parts: [], n: 1 };
+    return { unread: lines.find(l => l.toLowerCase().includes(name)) || '(no printed ' + name + ' line)' };
+  }
+  if (ls.length > 1) return { unread: ls.join(' / ') };
+  const m = re.exec(ls[0]);
+  if (!m) return { unread: ls[0] };
+  // the line goes on after its cost ("Flashback {3}{R}. This spell costs {X} less to cast this way, …")
+  const words = m[1].trim();
+  if (/\.\s+\S/.test(words)) return { unread: ls[0] };
+  const mana = manaWords(words);
+  if (mana) {
+    if (/\{X\}/.test(mana) && !o.x) return { unread: ls[0] };
+    return { param: null, restriction: null, cost: mana, parts: [], n: 1, line: ls[0] };
+  }
+  if (!o.parts) return { unread: ls[0] };
+  const pc = require('../cards').parseOptCost(words);
+  if (!pc) return { unread: ls[0] };
+  const ms = words.split(/,\s*/).filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())).join('');
+  return { param: null, restriction: null, cost: ms ? ms.toUpperCase() : '{0}', parts: pc.parts, n: 1, line: ls[0] };
+}
+SPECIAL.kicker = (def, lines) => {
+  // "Kicker {X}. X can't be 0." (Thieving Skydiver): Game#castable kicks only with an X of 1 or more
+  const sky = lines.find(l => /^kicker \{x\}\. x can'?t be 0\.?$/i.test(l));
+  if (sky) return { param: null, restriction: null, cost: '{X}', parts: [], n: 1, line: sky, xMin: 1 };
+  const r = kwCost(def, lines, 'kicker', { x: true });
+  // two kicker costs (702.33b, "Kicker {1}{U} and/or {B}"): which were paid is not modelled. Unread; play is kept as it was
+  // (the first cost, `legacy`) so the card does not lose its kicker, and the lock keeps it out of verified.
+  const two = r.unread && /^kicker\s+((?:\{[^}]+\})+)\s+and\/or\s+(?:\{[^}]+\})+\.?$/i.exec(r.unread);
+  if (two) return { unread: r.unread, legacy: two[1].toUpperCase() };
+  return r;
+};
+SPECIAL.multikicker = (def, lines) => kwCost(def, lines, 'multikicker');
+SPECIAL.flashback = (def, lines) => {
+  // the Visions cycle (Visions of Glory …): "Flashback {8}{W}{W}. This spell costs {X} less to cast this way, where X is the
+  // greatest mana value of a commander you own on the battlefield or in the command zone." -> cut: 'commanderMv' (Game#spellCost)
+  const vis = lines.map(l => /^flashback ((?:\{[^}]+\})+)\. this spell costs \{x\} less to cast this way, where x is the greatest mana value of a commander you own on the battlefield or in the command zone\.?$/i.exec(l)).find(Boolean);
+  if (vis) return { param: null, restriction: null, cost: vis[1].toUpperCase(), parts: [], cut: 'commanderMv', n: 1, line: vis[0] };
+  return kwCost(def, lines, 'flashback', { parts: true, x: true });
+};
+SPECIAL.madness = (def, lines) => kwCost(def, lines, 'madness', { parts: true, x: true });
+SPECIAL.unearth = (def, lines) => kwCost(def, lines, 'unearth');
+SPECIAL.foretell = (def, lines) => {
+  const own = lines.filter(l => /^foretell\b/i.test(l));
+  return own.length ? kwCost(def, own, 'foretell') : kwCost(def, lines, 'foretell');
+};
+SPECIAL.buyback = (def, lines) => {
+  const r = kwCost(def, lines, 'buyback', { parts: true });
+  if (r.unread) return r;
+  return Object.assign(r, { cost: r.parts.length ? /^buyback\s*[—–-]?\s*(.+?)\.?$/i.exec(r.line)[1] : r.cost });
+};
+/** The read cost of an alternative-cost keyword ({ mana, parts }) or null when the card does not have it or it is unread. */
+function altCost(def, name) { const r = kw(def, name); return r ? { mana: r.cost, parts: r.parts || [], cut: r.cut || null } : null; }
+module.exports.cyclingOf = cyclingOf;
+module.exports.cyclingRecords = cyclingRecords;
+module.exports.isCyclingRecord = isCyclingRecord;
+module.exports.altCost = altCost;
+module.exports.manaWords = manaWords;
+/** P50: an unread wording of these keywords is not an audit gap: the code that runs the keyword records the gap where it
+ * refuses (Game#spellCost: never cast this way), or keeps its old play (two kicker costs); the lock's words:keyword:<name>
+ * keeps the card out of verified. */
+module.exports.P50_PLAYED = k => P50_KW.includes(k) || /cycling$/.test(k);
 // P47: the double-faced and face-down keywords. Every wording decision of them is made here; game.js (castable 'facedown',
 // faceUpCost, transform), table.js (day / night) and effects.js read the fields only.
 //   morph / megamorph / disguise: { cost: '{2}{U}', kind }   the cost to turn it face up (702.37, 702.168); a cost that is

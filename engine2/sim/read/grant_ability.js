@@ -262,7 +262,7 @@ function staticOf(a, e, def) {
 }
 
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
-const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i];
+const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
 
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
@@ -310,6 +310,23 @@ function formOf(a, e, def) {
   const outside = at.split('"')[0];
   const hostIs = /^(?:it|that [a-z]+)$/i.test(ot) ? 'that' : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
   const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
+  // "Until end of turn, whenever you cast a spell, copy it" (Jace Reawakened), "Whenever a creature you control enters this
+  // turn, …" (First Day of Class), "+1: Until your next turn, whenever …": a trigger of the player for a while, kept as a
+  // temporary command-zone source (Game#addEmblem until); its head (without the duration) and effects are their own readers'
+  if (gr && gr.kind === 'triggered' && gr.event && sub.length && !/"/.test(text)) {
+    const t0 = text.trim().replace(/^(?:[+−-]?(?:\d+|x): )/i, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/i, '');
+    const m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
+    if (m) {
+      const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
+      const hd = head.split(',')[0];
+      if (!/\btarget\b/i.test(hd) && !/^whenever (?:it|this [a-z]+|enchanted|equipped)\b/i.test(hd) && !/\bthat (creature|planeswalker|type)\b|\bof that type\b/i.test(hd))
+      {
+        // the data names the creature the trigger is about "the entering creature": the event's object, as the effects read it
+        for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
+        return { form: 'turn_trigger', head: head.charAt(0).toUpperCase() + head.slice(1), event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot' };
+      }
+    }
+  }
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled

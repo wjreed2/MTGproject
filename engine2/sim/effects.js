@@ -3999,6 +3999,12 @@ const OPS = {
       }
       // "Until end of turn, whenever a creature you control with power 2 or less deals combat damage to a player, draw a card"
       // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
+      case 'turn_trigger': {
+        if (ctx.announcing) return false;
+        if (side(e, ctx, 'you') !== 'you') break;
+        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: rd.head } } }, null);
+        return true;
+      }
       case 'player_trigger': {
         if (side(e, ctx, 'you') !== 'you') break;
         if (ctx.announcing) return false;
@@ -4062,6 +4068,7 @@ const OPS = {
         // another player's emblem (Ob Nixilis Reignited: "Target opponent gets an emblem with …")
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
         if (side(e, ctx, 'you') !== 'you') break;
+        if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;   // (402.2: for good; Game you.noMaxHand)
         g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? e : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
