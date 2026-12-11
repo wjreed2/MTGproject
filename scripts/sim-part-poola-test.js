@@ -106,6 +106,13 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'zsame') return x => { const ds = x.t.games.map((h, i) => h.you[a].length - x.t.zmark[i] - (c && x.G(c) === h ? 1 : 0)); return { ok: ds.every(v => v === ds[0]) && ds[0] >= +b, det: ds }; };
   if (kind === 'tokall') return x => { const ns = x.t.games.map(h => h.bf.filter(o => o.isToken && o.def.name === a).length); return { ok: ns.every(v => v === ns[0]) && ns[0] >= +b, det: ns }; };
   if (kind === 'zcount') { const e5 = String(k).split(':')[4]; return x => { const n = x.G(a).you[b].filter(o => o.def.name === c).length; return { ok: n === +e5, det: n }; }; }   // expect "zcount:<seat>:<zone>:<Card>:<n>"
+  // "castmode:<seat>:<Card>:<mode>:yes|no" Game#castable(card, mode) (the AI's path; the card in hand, mana in the pool);
+  // "offers:<seat>:<Card>:<mode>:yes|no" the person's seat is offered that cast (engine2/live/legal.js castCandidates)
+  if (kind === 'castmode' || kind === 'offers') return x => { const g = x.G(a), f = x.find(a + ':' + b); if (!f) return { ok: false, det: 'no card' };
+    if (f.z !== 'hand') x.put(a + ':' + b, 'hand'); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); const was = x.t.active; x.t.active = g; let ok;
+    if (kind === 'castmode') ok = !!g.castable(f.o, c); else { const cc = require('../engine2/live/legal').castCandidates(g); ok = cc.some(m => (m.obj || m.o || m.card) === f.o && (m.mode === c || c === '*')); if (!ok) return { ok: d !== 'yes', det: cc.filter(m => (m.obj || m.o || m.card) === f.o).map(m => m.mode) }; }
+    g.you.pool.length = 0; x.t.active = was; return { ok: d === 'yes' ? ok : !ok, det: ok }; };
+  if (kind === 'notcreature') return x => { const { g, o } = x.bfRef(a + ':' + b); return { ok: !!o && !(o.home || g).isCreature(o), det: o ? 'creature' : 'gone' }; };   // expect "notcreature:<seat>:<Card>"
   // POOLA ripple: expect "libbottom:<seat>:<Card>" the card is among the bottom 4 of the library; "libtop:<seat>:<Card>" it is on top
   if (kind === 'libbottom') return x => { const L = x.G(a).you.library, i = L.findIndex(o => o.def.name === b); return { ok: i >= 0 && i >= L.length - 4, det: i + '/' + L.length }; };
   if (kind === 'libtop') return x => { const L = x.G(a).you.library; return { ok: !!L[0] && L[0].def.name === b, det: L[0] && L[0].def.name }; };

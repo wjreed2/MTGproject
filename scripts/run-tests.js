@@ -279,6 +279,8 @@ const TESTS = [
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_join_forces.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_amplify.json",
   "sim-part-poola-test.js scripts/fixtures/parts/keyword_ripple.json",
+  "sim-part-poola-test.js scripts/fixtures/parts/keyword_impending.json",
+  "sim-part-poola-test.js scripts/fixtures/parts/keyword_awaken.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_vanishing.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_soulbond.json",
   "sim-part-k5-test.js scripts/fixtures/parts/keyword_ascend.json",

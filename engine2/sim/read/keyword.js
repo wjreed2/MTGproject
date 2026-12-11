@@ -43,7 +43,7 @@ const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate', 'toxic']
 // rd.param / rd.n only.
 const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
-DONE.push('behold', 'increment', 'amplify', 'ripple'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
+DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
 DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
@@ -715,6 +715,12 @@ SPECIAL.reconfigure = (def, lines) => {
 };
 // K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.
 SPECIAL.ingest = strictKw('ingest');
+// POOLA awaken (702.113a): cards.js reads "Awaken N—{cost}" into def.awakenDef / def.awakenN (the spell also puts N +1/+1
+// counters on target land you control, which becomes a 0/0 Elemental creature with haste, still a land); read when set.
+SPECIAL.awaken = (def, lines) => def.awakenDef && def.awakenN > 0 ? { param: def.awakenN, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /^awaken\b/i.test(l)) || '(no printed line)' };
+// POOLA impending (702.176a): cards.js readAltKeywords reads "Impending N—{cost}" into def.impending (Game#castable mode
+// 'impending', Game#_resolveSpell time counters, the IMPENDING end-step trigger, Game#isCreature); read when that is set.
+SPECIAL.impending = (def, lines) => def.impending ? { param: def.impending.n, restriction: null, cost: def.impending.cost, n: 1 } : { unread: lines.find(l => /^impending\b/i.test(l)) || '(no printed line)' };
 // POOLA behold (701.66a): "As an additional cost to cast this spell, behold a <quality> [and exile it]" (read/cost.js BEHOLD;
 // Game#beholdPick pays it: the AI's pick, the person's choice among the permanents they control and the cards in their hand;
 // the exiled card is obj.beheld, which "return the exiled card" returns: read/bounce.js 'beheld'). Read when every printed
