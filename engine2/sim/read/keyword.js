@@ -906,6 +906,21 @@ function kw1(def, name) {
   return rd[name] && !rd[name].unread ? rd[name] : null;
 }
 module.exports.kw1 = kw1;
+// P55: ninjutsu / commander ninjutsu {cost} (702.49): "Ninjutsu {1}{U}" printed as a keyword line; rd.cost the mana cost
+// (cards.js finishDef builds def.ninjutsu from it; Game#ninjutsuOptions / #ninjutsu play it). A cost that is not plain mana
+// or a line in another form is unread.
+const ninjaKw = name => (def, lines) => {
+  let cost = null, n = 0;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    const m = new RegExp('^' + name + '\\s*[\u2014-]?\\s*((?:\\{[^}]+\\})+)$').exec(it);
+    if (m) { cost = m[1].toUpperCase(); n++; }
+  }
+  if (n) return { param: null, restriction: null, cost, n };
+  if (def.kwStub && MANA.test(String(def.keywords.get(name) || '').replace(/\s+/g, ''))) return { param: null, restriction: null, cost: String(def.keywords.get(name)).replace(/\s+/g, '').toUpperCase(), n: 1 };
+  return { unread: lines.find(l => new RegExp('\\b' + name + '\\b', 'i').test(l)) || '(no printed line)' };
+};
+SPECIAL.ninjutsu = ninjaKw('ninjutsu'); SPECIAL['commander ninjutsu'] = ninjaKw('commander ninjutsu');
+DONE.push('ninjutsu', 'commander ninjutsu');
 /**
  * P51: "Whenever this Vehicle becomes crewed, …" (Mobilizer Mech, Ghost Ark's "Repair Barge —") triggers on
  * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.

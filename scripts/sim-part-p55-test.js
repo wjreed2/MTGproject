@@ -9,6 +9,9 @@
 //   run "combat:<seat>[:<blocker seat>:<Blocker>]"  the seat attacks with every untapped non-sick creature; the defenders
 //                                       block nothing (or that blocker blocks the first attacker)
 //   "poison:<seat>:<n>" / "life:<seat>:<n>"  the player's poison counters / life total
+//   run "ninja:<seat>:<Ninja>[:<blocker seat>:<Blocker>]"  combat as above, the seat's pilot activating that ninja's ninjutsu
+//                                       (702.49a) for the first unblocked attacker after blockers (mana in the pool)
+//   "noninja:<seat>:<Ninja>"            run as ninja, but asserts ninjutsu was NOT offered (no unblocked attacker)
 //   "tokens:<seat>:<Name>:<n>"          that many tokens named <Name> on the seat's battlefield
 const { runTable } = require('./sim-part-p26-run');
 const table = require(require('path').resolve(process.argv[2] || './fixtures/parts/keyword_explore.json'));
@@ -16,7 +19,7 @@ const sim = require('../engine2/sim');
 const fx = require('./fixtures/parts/p55-cards.json').cards.concat(require('./fixtures/parts/p26-cards.json').cards);
 const defOf = name => { const c = fx.find(x => x.name === name); if (!c) throw new Error('no fixture row: ' + name); return sim.loadDeck({ name: 'T', commander: c.name, cards: [Object.assign({}, c, { qty: 1 })] }).unique.find(d => d.name === name); };
 const extra = new Proxy({}, { get: (_, k) => {
-  const [kind, a, b, c] = String(k).split(':');
+  const [kind, a, b, c, d] = String(k).split(':');
   if (kind === 'kw') return () => { const d = defOf(a); const RKW = require('../engine2/sim/read/keyword'); RKW.parse(d); const r = d.rdKw && d.rdKw[b]; const un = !r || !!r.unread; return { ok: c === 'unread' ? un : !un, det: JSON.stringify(r) }; };
   if (kind === 'part') return () => { const L = require('./playtest-card-lock'); const p = L.partsOf(defOf(a)); return { ok: c === 'not' ? !p.has('words:keyword:' + b) : p.has('words:keyword:' + b) && p.has('keyword:' + b), det: [...p].join(', ') }; };
   if (kind === 'zone') return x => { const f = x.find(a + ':' + b); return { ok: !!f && f.z === c, det: f ? f.z : 'nowhere' }; };
@@ -32,6 +35,21 @@ const extra = new Proxy({}, { get: (_, k) => {
     g.pilot.chooseAttackers = gg => gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
     for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (b && dg === x.G(b)) { const { o } = x.bfRef(b + ':' + c); if (o) m.set(atts[0], [o]); } return m; };
     g.combatPhase(); x.settle(); x.t.active = was;
+  };
+  if (kind === 'ninja' || kind === 'noninja') return x => {
+    const g = x.G(a), was = x.t.active; x.t.active = g; let offered = null;
+    g.pilot.chooseAttackers = gg => gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
+    for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = (dg, atts) => { const m = new Map(); if (c && dg === x.G(c)) { const { o } = x.bfRef(c + ':' + d); if (o) m.set(atts[0], [o]); } return m; };
+    g.pilot.ninjutsu = gg => {
+      for (let i = 0; i < 8; i++) gg.you.pool.push('WUBRG');
+      const opt = gg.ninjutsuOptions().find(o => o.obj.def.name === b);
+      const back = gg.combat.attackers.find(o => o.zone === 'battlefield' && !(gg.combat.blocked && gg.combat.blocked.has(o)) && o.def.name !== b);
+      offered = !!(opt && back);
+      if (offered) gg.ninjutsu(opt.obj, back, opt);
+      gg.you.pool.length = 0;
+    };
+    g.combatPhase(); x.settle(); x.t.active = was;
+    if (kind === 'noninja' && offered) throw new Error('ninjutsu was offered with no unblocked attacker');
   };
   if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
