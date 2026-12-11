@@ -23,6 +23,10 @@
 //   flipIt     { "seat:Card": bool }    the game tries to flip it (Game#flip); did it?
 //   sick       "seat:Card" | [..]        it came under its controller's control this turn (302.6)
 //   stamp      "seat:Card"               it gets a new timestamp now (613.7: as if it had just entered)
+//   chooses    { seat, type, color, landType }   (P23b) what that AI seat chooses from now on (as a permanent enters, or as a change resolves)
+//   crew       { "seat:Vehicle": ["seat:Creature", ..] }   (P23b) crews it (Game#crew)
+//   put … asItEnters: true                (P23b) leave it tapped or untapped as the game put it (614.12 checks)
+//   human seat: answers.pick_one = the option word chosen (a creature type, a colour, a basic land type)
 
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
@@ -56,6 +60,7 @@ function stubD(answers, asked) {
     choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); const nm = c => (c.def ? c.def.name : c), out = []; for (const x of [].concat(v)) { const c = q.cands.find(c => nm(c) === x && !out.includes(c)); if (c) out.push(c); } return out; },   // in the answer's order (an order prompt)
     chooseTargetPlayer: (g) => { const v = pick({ what: 'target_player' }, null); return v === 'me' || v == null ? { self: true } : { opp: g.opps.find(p => p.game.name === v) }; },
     chooseStack: () => null,
+    pickOne: q => { const v = pick({ what: 'pick_one' }, null); if (v == null) return q.dflt || 0; const i = (q.options || []).findIndex(o => String(o).toLowerCase() === String(v).toLowerCase()); return i < 0 ? q.dflt || 0 : i; },
     priority: () => null,
   };
 }
@@ -121,9 +126,16 @@ function runRow(r) {
     if (st.put) {
       const ob = put(st.put, st.zone, Object.assign(st.attach ? { attachTo: bfRef(st.attach).o } : {}, st.quiet || r.steps.some(x => x.fire === st.put) ? { quiet: true } : {}));   // quiet: the row fires this card's trigger itself
       if (st.counters) for (const [k, v] of Object.entries(st.counters)) (ob.home || split(st.put).g).addCounter(ob, k, v);
-      ob.tapped = !!st.tapped;   // (a land that enters tapped is untapped for the row unless it says tapped)
+      if (!st.asItEnters) ob.tapped = !!st.tapped;   // (a land that enters tapped is untapped for the row unless it says tapped; asItEnters: as the game left it)
       if (st.token) { ob.isToken = true; }
       settle();
+    } else if (st.chooses) {                   // P23b: what an AI seat chooses from now on ({ seat, type: 'elf', color: 'G', landType: 'swamp' })
+      const P = G(st.chooses.seat || 'me').pilot;
+      if (st.chooses.type) P.chooseCreatureType = () => st.chooses.type;
+      if (st.chooses.color) P.chooseColor = () => st.chooses.color;
+      if (st.chooses.landType) P.chooseBasicLandType = () => st.chooses.landType;
+    } else if (st.crew) {                      // P23b: { "seat:Vehicle": ["seat:Crewer", ..] } crews it (Game#crew; the ability resolves)
+      for (const [k, cs] of Object.entries(st.crew)) { const { g, o } = bfRef(k); const did = !!o && g.crew(o, cs.map(c => bfRef(c).o)); settle(); check(`${r.card} [${r.variation}]: ${k} is crewed`, did, did); }
     } else if (st.commander) {
       const g = G(st.commander), c = g.you.command.find(o => o.isCommander);
       if (!c) throw new Error('no commander in the command zone: ' + st.commander);

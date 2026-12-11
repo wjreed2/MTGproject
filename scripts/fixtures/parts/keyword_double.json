@@ -1,0 +1,834 @@
+{
+ "part": "keyword:double",
+ "ops": [],
+ "cards": "./fixtures/parts/p55c-cards.json",
+ "rows": [
+  {
+   "card": "Unnatural Growth",
+   "variation": "double power/toughness: pump rd.double (701.10a-b), each creature you control; not the opponent's (AI seat)",
+   "text": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn.",
+   "steps": [
+    {
+     "put": "me:Unnatural Growth"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Unnatural Growth"
+    },
+    {
+     "expect": {
+      "Hill Giant 6/6": "pt:me:Hill Giant:6:6",
+      "Llanowar Elves 2/2": "pt:me:Llanowar Elves:2:2",
+      "WHO: op's Serra Angel stays 4/4": "pt:op:Serra Angel:4:4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unnatural Growth",
+   "variation": "negative power doubled: -X/-0 (701.10c)",
+   "text": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn.",
+   "steps": [
+    {
+     "put": "me:Unnatural Growth"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mod": {
+      "me:Hill Giant": {
+       "p": -4
+      }
+     }
+    },
+    {
+     "fire": "me:Unnatural Growth"
+    },
+    {
+     "expect": {
+      "Hill Giant -1/3 doubled to -2/6": "pt:me:Hill Giant:-2:6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bulk Up",
+   "variation": "double power/toughness: pump rd.double (701.10a-b), target creature (the person's seat chooses)",
+   "text": "Double target creature's power until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Bulk Up"
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant 6/3": "pt:me:Hill Giant:6:3",
+      "Elves untouched": "pt:me:Llanowar Elves:1:1"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": "Hill Giant"
+   }
+  },
+  {
+   "card": "Unleash Fury",
+   "variation": "double power/toughness: pump rd.double (701.10a-b), target creature (AI seat)",
+   "text": "Double the power of target creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Unleash Fury",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant 6/3": "pt:me:Hill Giant:6:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zopandrel, Hunger Dominus",
+   "variation": "set_pt's doubling sentence read by pump (701.10b)",
+   "text": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn.",
+   "steps": [
+    {
+     "put": "me:Zopandrel, Hunger Dominus"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Zopandrel, Hunger Dominus"
+    },
+    {
+     "expect": {
+      "Hill Giant 6/6": "pt:me:Hill Giant:6:6",
+      "WHO: op's Serra Angel stays 4/4": "pt:op:Serra Angel:4:4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mossborn Hydra",
+   "variation": "double +1/+1 counters: put_counter rd.form 'double' (701.10e), on itself (it enters with one: 1 + 1 put = 2, doubled to 4)",
+   "text": "Landfall — Whenever a land you control enters, double the number of +1/+1 counters on this creature.",
+   "steps": [
+    {
+     "put": "me:Mossborn Hydra",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "fire": "me:Mossborn Hydra"
+    },
+    {
+     "counters": {
+      "me:Mossborn Hydra": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kalonian Hydra",
+   "variation": "double +1/+1 counters: put_counter rd.form 'double' (701.10e), each creature you control; not the opponent's (it enters with four, doubled to eight)",
+   "text": "Whenever this creature attacks, double the number of +1/+1 counters on each creature you control.",
+   "steps": [
+    {
+     "put": "me:Kalonian Hydra"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "fire": "me:Kalonian Hydra"
+    },
+    {
+     "counters": {
+      "me:Kalonian Hydra": {
+       "+1/+1": 8
+      },
+      "me:Hill Giant": {
+       "+1/+1": 2
+      },
+      "op:Serra Angel": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bristly Bill, Spine Sower",
+   "variation": "double +1/+1 counters: put_counter rd.form 'double' (701.10e), activated (the person's seat)",
+   "text": "{3}{G}{G}: Double the number of +1/+1 counters on each creature you control.",
+   "steps": [
+    {
+     "put": "me:Bristly Bill, Spine Sower"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "activate": "me:Bristly Bill, Spine Sower"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 6
+      }
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Deepglow Skate",
+   "variation": "double each kind of counter (701.10e), any number of target permanents",
+   "text": "When this creature enters, double the number of each kind of counter on any number of target permanents.",
+   "steps": [
+    {
+     "put": "me:Deepglow Skate"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 2,
+      "shield": 1
+     }
+    },
+    {
+     "fire": "me:Deepglow Skate",
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 4,
+       "shield": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aetheric Amplifier",
+   "variation": "double each kind of counter (701.10e), a target permanent (mode 1)",
+   "text": "Double the number of each kind of counter on target permanent.",
+   "steps": [
+    {
+     "put": "me:Aetheric Amplifier"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "activate": "me:Aetheric Amplifier",
+     "k": 0,
+     "modes": [
+      0
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 6
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zimone, Paradox Sculptor",
+   "variation": "double each kind of counter (701.10e), up to two target creatures and/or artifacts you control",
+   "text": "{G}{U}, {T}: Double the number of each kind of counter on up to two target creatures and/or artifacts you control.",
+   "steps": [
+    {
+     "put": "me:Zimone, Paradox Sculptor"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Llanowar Elves",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "activate": "me:Zimone, Paradox Sculptor",
+     "aims": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 2
+      },
+      "me:Llanowar Elves": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Millennium Calendar",
+   "variation": "double one named kind of counter (701.10e; P55c): time counters on itself",
+   "text": "{2}, {T}: Double the number of time counters on The Millennium Calendar.",
+   "steps": [
+    {
+     "put": "me:The Millennium Calendar",
+     "counters": {
+      "time": 3
+     }
+    },
+    {
+     "activate": "me:The Millennium Calendar"
+    },
+    {
+     "counters": {
+      "me:The Millennium Calendar": {
+       "time": 6
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Paradox Zone",
+   "variation": "double one named kind of counter (701.10e; P55c): growth counters on itself (it enters with one growth counter: 1 + 1 put = 2, doubled to 4) (the Fractal's X is words:quantity, P35b's)",
+   "text": "At the beginning of your end step, double the number of growth counters on this enchantment. Then create a 0/0 green and blue Fractal creature token. Put X +1/+1 counters on it, where X is the number of growth counters on this enchantment.",
+   "steps": [
+    {
+     "put": "me:Paradox Zone",
+     "counters": {
+      "growth": 1
+     }
+    },
+    {
+     "fire": "me:Paradox Zone"
+    },
+    {
+     "counters": {
+      "me:Paradox Zone": {
+       "growth": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beacon of Immortality",
+   "variation": "double a life total: gain_life rd.form 'double' (701.10d), target player: only that player (three seats)",
+   "text": "Double target player's life total. Shuffle Beacon of Immortality into its owner's library.",
+   "steps": [
+    {
+     "life": {
+      "op": 15
+     }
+    },
+    {
+     "cast": "me:Beacon of Immortality",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op 15 -> 30": "life:op:30",
+      "WHO: me unchanged": "life:me:40",
+      "WHO: op2 unchanged": "life:op2:40"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Beacon of Immortality",
+   "variation": "double a life total: gain_life rd.form 'double' (701.10d), the person's seat targets itself",
+   "text": "Double target player's life total. Shuffle Beacon of Immortality into its owner's library.",
+   "steps": [
+    {
+     "life": {
+      "me": 12
+     }
+    },
+    {
+     "cast": "me:Beacon of Immortality"
+    },
+    {
+     "expect": {
+      "me 12 -> 24": "life:me:24",
+      "WHO: op unchanged": "life:op:40"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "me"
+   }
+  },
+  {
+   "card": "Live Long and Prosper",
+   "variation": "double a life total: gain_life rd.form 'double' (701.10d), your life total",
+   "text": "Double your life total. Draw cards equal to the number of cards in your hand. You have no maximum hand size until your next turn.",
+   "steps": [
+    {
+     "life": {
+      "me": 25
+     }
+    },
+    {
+     "cast": "me:Live Long and Prosper"
+    },
+    {
+     "expect": {
+      "me 25 -> 50": "life:me:50",
+      "WHO: op unchanged": "life:op:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Celestial Mantle",
+   "variation": "double a life total: gain_life rd.form 'double' (701.10d), its controller's, on combat damage",
+   "text": "Whenever enchanted creature deals combat damage to a player, double its controller's life total.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Celestial Mantle",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "life": {
+      "me": 20
+     }
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "me 20 -> 40": "life:me:40",
+      "op took 6 (Mantle +3/+3), not doubled": "life:op:34"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twinflame Tyrant",
+   "variation": "double damage: a replacement (701.10g, 614.1a): your sources to an opponent (three seats)",
+   "text": "If a source you control would deal damage to an opponent or a permanent an opponent controls, it deals double that damage instead.",
+   "steps": [
+    {
+     "put": "me:Twinflame Tyrant"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "op2 took 6": "life:op2:34",
+      "WHO: op untouched": "life:op:40",
+      "WHO: me untouched": "life:me:40"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Twinflame Tyrant",
+   "variation": "double damage: a replacement (701.10g, 614.1a): to an opponent's permanent (Hill Giant's 3 combat damage to a blocking 4/4)",
+   "text": "If a source you control would deal damage to an opponent or a permanent an opponent controls, it deals double that damage instead.",
+   "steps": [
+    {
+     "put": "me:Twinflame Tyrant"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "untap": "me:Twinflame Tyrant"
+    },
+    {
+     "mod": {
+      "me:Twinflame Tyrant": {
+       "kw": "defender"
+      }
+     }
+    },
+    {
+     "run": "combat:me:op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "WHO: op's life untouched (the damage was to its creature)": "life:op:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solphim, Mayhem Dominus",
+   "variation": "double damage: a replacement (701.10g, 614.1a): noncombat only",
+   "text": "If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals double that damage to that player or permanent instead.",
+   "steps": [
+    {
+     "put": "me:Solphim, Mayhem Dominus"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op took 6": "life:op:34"
+     }
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "untap": "me:Solphim, Mayhem Dominus"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "combat damage not doubled (Hill Giant 3 + Solphim 5)": "life:op:26"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gisela, Blade of Goldnight",
+   "variation": "double damage: a replacement (701.10g, 614.1a): any source to an opponent",
+   "text": "If a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that damage to that player or permanent instead.",
+   "steps": [
+    {
+     "put": "me:Gisela, Blade of Goldnight"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op took 6": "life:op:34"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiendish Duo",
+   "variation": "double damage: a replacement (701.10g, 614.1a): to an opponent only; P55c fixed (was read as moot: nothing doubled)",
+   "text": "If a source would deal damage to an opponent, it deals double that damage to that player instead.",
+   "steps": [
+    {
+     "put": "me:Fiendish Duo"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op took 6": "life:op:34"
+     }
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "WHO: me (Duo's controller) took 3, not doubled": "life:me:37"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quest for Pure Flame",
+   "variation": "double damage this turn: a spell's or ability's replacement (damage rd.form 'replace', 701.10g) (sacrifice ability)",
+   "text": "Remove four quest counters from this enchantment and sacrifice it: If any source you control would deal damage to a permanent or player this turn, it deals double that damage to that permanent or player instead.",
+   "steps": [
+    {
+     "put": "me:Quest for Pure Flame",
+     "counters": {
+      "quest": 4
+     }
+    },
+    {
+     "activate": "me:Quest for Pure Flame"
+    },
+    {
+     "where": {
+      "me:Quest for Pure Flame": "graveyard"
+     }
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op took 6": "life:op:34"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Goliath",
+   "variation": "double damage this turn: a spell's or ability's replacement (damage rd.form 'replace', 701.10g): to an opponent only",
+   "text": "{3}{R}, {T}: If a source you control would deal damage to an opponent this turn, it deals double that damage to that player instead.",
+   "steps": [
+    {
+     "put": "me:Goblin Goliath"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "activate": "me:Goblin Goliath"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "op took 6": "life:op:34"
+     }
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mjölnir, Hammer of Thor",
+   "variation": "double all damage a source would deal (701.10g): equipped creature",
+   "text": "Double all damage equipped creature would deal.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Mjölnir, Hammer of Thor",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op took 6": "life:op:34"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wolverine, Best There Is",
+   "variation": "double all damage a source would deal (701.10g): itself",
+   "text": "Unrivaled Lethality — Double all damage Wolverine would deal.",
+   "steps": [
+    {
+     "put": "me:Wolverine, Best There Is"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op took 4 (Wolverine's power 2, doubled)": "life:op:36"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unnatural Growth",
+   "variation": "the keyword's reading: every ability naming doubling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double read": "kw:Unnatural Growth:double:read",
+      "lock gives no words:keyword:double": "part:Unnatural Growth:double:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mossborn Hydra",
+   "variation": "the keyword's reading: every ability naming doubling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double read": "kw:Mossborn Hydra:double:read",
+      "lock gives no words:keyword:double": "part:Mossborn Hydra:double:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twinflame Tyrant",
+   "variation": "the keyword's reading: every ability naming doubling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double read": "kw:Twinflame Tyrant:double:read",
+      "lock gives no words:keyword:double": "part:Twinflame Tyrant:double:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beacon of Immortality",
+   "variation": "the keyword's reading: every ability naming doubling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double read": "kw:Beacon of Immortality:double:read",
+      "lock gives no words:keyword:double": "part:Beacon of Immortality:double:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiendish Duo",
+   "variation": "the keyword's reading: every ability naming doubling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double read": "kw:Fiendish Duo:double:read",
+      "lock gives no words:keyword:double": "part:Fiendish Duo:double:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Millennium Calendar",
+   "variation": "the keyword's reading: every ability naming doubling read by its effect's part",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double read": "kw:The Millennium Calendar:double:read",
+      "lock gives no words:keyword:double": "part:The Millennium Calendar:double:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doubling Cube",
+   "variation": "the keyword's reading: a tail: no reader plays this doubling (words:keyword:double)",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double unread": "kw:Doubling Cube:double:unread",
+      "lock gives words:keyword:double": "part:Doubling Cube:double:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unbound Flourishing",
+   "variation": "the keyword's reading: a tail: no reader plays this doubling (words:keyword:double)",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double unread": "kw:Unbound Flourishing:double:unread",
+      "lock gives words:keyword:double": "part:Unbound Flourishing:double:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Charging Tuskodon",
+   "variation": "the keyword's reading: a tail: no reader plays this doubling (words:keyword:double)",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "keyword double unread": "kw:Charging Tuskodon:double:unread",
+      "lock gives words:keyword:double": "part:Charging Tuskodon:double:has"
+     }
+    }
+   ]
+  }
+ ]
+}

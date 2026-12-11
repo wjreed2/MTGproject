@@ -496,6 +496,8 @@ function read(e, a, def, where) {
   }
   const r = onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def);
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
+  // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
+  if ((!r || (r.form === 'lose_kw' && r.unread)) && !rd.st && rd.k === 'loses_abilities') { const ls = require('./change_type').loseShape(e, a, def); if (ls) { delete rd.unread; rd.form = 'shape'; Object.defineProperty(rd, 'shape', { value: ls, enumerable: false, writable: true }); } }
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else
   // by its resolution form. The rest is unread: the handler records a gap.
   const isStatic = where === 'static' || (where !== 'triggered' && where !== 'activated' && where !== 'spell' && where !== 'replacement' && where !== 'mana' && (e.duration === 'while_condition'));

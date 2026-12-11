@@ -205,9 +205,6 @@
      "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
     ],
-    "Herald of War": [
-     "the engine can't yet do: Angel spells and Human spells you cast cost {1} less to cast for each +1/+1 counter on this creature."
-    ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
@@ -335,9 +332,6 @@
     ],
     "Kumena, Tyrant of Orazca": [
      "the deck check never saw this work: Tap five untapped Merfolk you control: Put a +1/+1 counter on each Merfolk you control."
-    ],
-    "Metallic Mimic": [
-     "the engine can't yet do: This creature is the chosen type in addition to its other types."
     ],
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.",
@@ -624,7 +618,8 @@
     ],
     "Game of Chaos": [
      "the deck check never saw this work: If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again.",
-     "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again."
+     "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again.",
+     "the engine can't yet do: Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with each flip."
     ],
     "Goblin Traprunner": [
      "the deck check never saw this work: For each flip you win, create a 1/1 red Goblin creature token that's tapped and attacking.",
@@ -851,9 +846,6 @@
   "edhrec-magda-outlaws": {
    "hash": "d1de4a5c848ab6754a2d78f5679c807b83661de1",
    "problems": {
-    "Adaptive Automaton": [
-     "the engine can't yet do: This creature is the chosen type in addition to its other types."
-    ],
     "Bottle-Cap Blast": [
      "the deck check never saw this work: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens.",
      "the engine can't yet do: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens."
@@ -874,9 +866,6 @@
     "Magda, the Hoardmaster": [
      "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
     ],
-    "Metallic Mimic": [
-     "the engine can't yet do: This creature is the chosen type in addition to its other types."
-    ],
     "Óin the Brave": [
      "the deck check never saw this work: As long as you have an enduring story, Óin gets +1/+0 and has haste.",
      "the engine can't yet do: As long as you have an enduring story, Óin gets +1/+0 and has haste."
@@ -896,8 +885,7 @@
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Roaming Throne": [
-     "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
-     "the engine can't yet do: This creature is the chosen type in addition to its other types."
+     "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time."
     ],
     "Three Tree Mascot": [
      "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
@@ -2038,10 +2026,6 @@
     "Clout of the Dominus": [
      "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste."
     ],
-    "Crackle with Power": [
-     "the deck check never saw this work: Crackle with Power deals five times X damage to each of up to X targets.",
-     "the engine can't yet do: Crackle with Power deals five times X damage to each of up to X targets."
-    ],
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
@@ -2822,7 +2806,8 @@
      "the engine can't yet do: {1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud."
     ],
     "Bitter Feud": [
-     "the engine can't yet do: As this enchantment enters, choose two players."
+     "the engine can't yet do: As this enchantment enters, choose two players.",
+     "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
     "Bosh, Iron Golem": [
      "the deck check never saw this work: {3}{R}, Sacrifice an artifact: Bosh deals damage equal to the sacrificed artifact's mana value to any target.",
@@ -2993,11 +2978,6 @@
     ],
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
-    ],
-    "Titan of Littjara": [
-     "the deck check never saw this work: If you do, discard a card.",
-     "the deck check never saw this work: Whenever this creature enters or attacks, you may draw a card for each other creature you control that shares a creature type with it.",
-     "the engine can't yet do: This creature is the chosen type in addition to its other types."
     ]
    }
   },
@@ -3323,9 +3303,6 @@
     "Solemn Recruit": [
      "the deck check never saw this work: Revolt — At the beginning of your end step, if a permanent left the battlefield under your control this turn, put a +1/+1 counter on this creature."
     ],
-    "Thwart the Grave": [
-     "the engine can't yet do: This spell costs {1} less to cast for each creature in your party."
-    ],
     "Unbreakable Formation": [
      "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
     ],
@@ -3549,10 +3526,6 @@
      "the deck check never saw this work: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it.",
      "the engine can't yet do: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it."
     ],
-    "Endless Atlas": [
-     "the deck check never saw this work: {2}, {T}: Draw a card.",
-     "the engine can't yet do: Activate only if you control three or more lands with the same name."
-    ],
     "Forge of Heroes": [
      "the deck check never saw this work: Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
     ],
@@ -3754,10 +3727,6 @@
     "Cryptek": [
      "the deck check never saw this work: {1}{B}, {T}: Choose another target artifact creature you control."
     ],
-    "Endless Atlas": [
-     "the deck check never saw this work: {2}, {T}: Draw a card.",
-     "the engine can't yet do: Activate only if you control three or more lands with the same name."
-    ],
     "Ghost Ark": [
      "the engine can't yet do: Flying Repair Barge — Whenever this Vehicle becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn. Crew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)"
     ],
@@ -3773,9 +3742,6 @@
     ],
     "Sautekh Immortal": [
      "the engine can't yet do: Elite Troops — This creature enters with a +1/+1 counter on it for each creature that died this turn."
-    ],
-    "Sceptre of Eternal Glory": [
-     "the engine can't yet do: Activate only if you control three or more lands with the same name."
     ],
     "Szarekh, the Silent King": [
      "the deck check never saw this work: You may put an artifact creature card or Vehicle card from among the cards milled this way into your hand."
