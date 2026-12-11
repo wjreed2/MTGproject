@@ -66,6 +66,29 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'chosen') return x => { const { o } = x.bfRef(a + ':' + b); o.chosenType = c; for (const h of x.t.games) h.dirty && h.dirty(); };
   if (kind === 'wpart') return () => { const L = require('./playtest-card-lock'); const p = L.partsOf(defOf(a)); return { ok: c === 'not' ? !p.has('words:' + b) : p.has('words:' + b), det: [...p].join(', ') }; };
   if (kind === 'xt') return () => { const d = defOf(a), RU = require('../engine2/sim/rules'); const ks = d.statics.flatMap(rec => (rec.a.effects || []).filter(e => e.op === 'extra_trigger').map(e => RU.classifyStatic(rec, e))); return { ok: ks.length > 0 && ks.every(k => k && k.kind === b), det: JSON.stringify(ks) }; };
+  // P55e: run "exert:<seat>:yes|no" the seat's AI pilot exerts (or not) whatever it may as it attacks (pilot.exertWanted);
+  // run "hcombat:<seat>:yes|no" the person's seat attacks with every untapped creature, answering the exert question
+  // (driver exertOption, as driver exertStep does) yes or no; "exerted:<seat>:<Card>:yes|no" was it exerted this turn;
+  // "exertask:<seat>:<Card>:<words>" the person's exert prompt says those words; "target:<caster seat>:<seat>:<Card>:yes|no"
+  // may a spell of the caster's target it (effects.legalTarget, 115 / 702.18a)
+  // run "untap:<seat>" that player's untap step (Game#untapStep); "tapped:<seat>:<Card>:yes|no"
+  if (kind === 'untap') return x => { x.G(a).untapStep(); };
+  if (kind === 'tapped') return x => { const { o } = x.bfRef(a + ':' + b); return { ok: !!o && (c === 'yes' ? !!o.tapped : !o.tapped), det: o ? o.tapped : 'gone' }; };
+  if (kind === 'exert') return x => { x.G(a).pilot.exertWanted = () => b === 'yes'; };
+  if (kind === 'hcombat') return x => {
+    const g = x.G(a), was = x.t.active, DR = require('../engine2/live/driver'); x.t.active = g;
+    g.pilot.chooseAttackers = gg => { const out = gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
+      if (b === 'yes') for (const o of out) if (DR.exertOption(gg, o)) { o.frozen = true; o.exerted = true; o.exertedKey = gg.turnKey; o.exertNow = gg.turnKey + ':' + (gg.combat ? gg.combat.index : 0); gg.note(`    ${o.def.name} is exerted`); gg.dirty(); }
+      gg.attackPlan = new Map(out.map(o => [o, gg.opps[0]]));   // the person names the player each attacks (driver declareAttackers)
+      return out; };
+    g._exertGate = q => require('../engine2/live/human').exertGate(g, q);   // HumanGame's gate: the person's answer, not the AI's
+    for (const h of x.t.games) if (h !== g) h.pilot.chooseBlocks = () => new Map();
+    g.pilot.ninjutsu = () => {};   // (the person's ninjutsu window: driver ninjutsuStep, not in this stub)
+    g.combatPhase(); x.settle(); x.t.active = was;
+  };
+  if (kind === 'exerted') return x => { const { g, o } = x.bfRef(a + ':' + b); const did = !!o && o.exertedKey === g.turnKey && !!o.frozen; return { ok: c === 'yes' ? did : !did, det: o ? { exertedKey: o.exertedKey, frozen: o.frozen } : 'gone' }; };
+  if (kind === 'exertask') return x => { const { g, o } = x.bfRef(a + ':' + b); const opt = o && require('../engine2/live/driver').exertOption(g, o); return { ok: !!opt && opt.does.toLowerCase().includes(String(c).toLowerCase()), det: opt }; };
+  if (kind === 'target') return x => { const g = x.G(a), { o } = x.bfRef(b + ':' + c); const ok = !!o && require('../engine2/sim/effects').legalTarget(g, o, { src: null }); return { ok: d === 'yes' ? ok : !ok, det: ok }; };
   if (kind === 'poison') return x => { const n = x.G(a).you.poison || 0; return { ok: n === +b, det: n }; };
   if (kind === 'life') return x => { const n = x.G(a).you.life; return { ok: n === +b, det: n }; };
   if (kind === 'tokens') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };

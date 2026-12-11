@@ -294,6 +294,7 @@ function legalTarget(g, x, ctx) {
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
   if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
+  if (xh.hasKw(x, 'shroud')) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
   return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
 }
 /**
