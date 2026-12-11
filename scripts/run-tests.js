@@ -226,6 +226,7 @@ const TESTS = [
   "sim-part-choose-test.js",
   "sim-part-damage-test.js scripts/fixtures/parts/damage.json",
   "sim-part-grant_keyword-2-test.js",
+  "sim-part-grant_keyword-3-test.js",
   "sim-part-activated-test.js",
   "sim-part-trigger_etb-test.js",
   "sim-part-trigger_cast_spell-test.js",

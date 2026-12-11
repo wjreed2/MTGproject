@@ -178,7 +178,7 @@
  *
  * Intents (checked by the rules; refused with a private `refused` op and its reason if not legal now):
  *   play_land     { id? | card, back? }
- *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
+ *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, fullCost?: bool, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
  *                 targets / modes / x named here are used when the spell asks for them; the rest are prompts
  *   activate      { id? | card, ability?, text?, targets?, x? }    abilities, loyalty, crew, cycling, unlock, …
  *   tap_mana      { card | cards, color? }       tap a mana source into the pool ahead of a payment

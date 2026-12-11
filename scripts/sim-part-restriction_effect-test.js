@@ -76,6 +76,10 @@ function runRow(r) {
   if (r.how === 'crew') return crewRow(r, tag);
   if (r.how === 'attack_at') return attackAtRow(r, tag);
   if (r.how === 'noatk') return noAtkRow(r, tag);
+  if (r.how === 'unb') return unbRow(r, tag);
+  if (r.how === 'xblk') return xblkRow(r, tag);
+  if (r.how === 'walk') return walkRow(r, tag);
+  if (r.how === 'deck') return deckRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
     const v = put(h, r.victim);
@@ -602,6 +606,84 @@ function noAtkRow(r, tag) {
     o.goad = { by: b, forever: true }; for (const x of t2.games) x.dirty(); t2.epoch = (t2.epoch || 0) + 1;
     check(`${tag}101.2: goaded ${r.goad} must attack, but can't: it does not`, a.mustAttackNow(o) && !!a.cantAttackWhy(o) && !a.forceGoaded([]).includes(o), a.cantAttackWhy(o));
   }
+}
+
+// P54j as_unblocked (510.1c): "you may have this creature assign its combat damage as though it weren't blocked". r.src: self /
+// aura / spell / act / grant. The AI says yes (all damage to the player it attacks, none to the blocker); the person is asked
+// and a "no" sends it to the blocker; seat 2's copy is not touched (WHO); "this turn" ends at cleanup.
+function unbRow(r, tag) {
+  const on = r.on || r.card, t = scene([r.card, on, 'Craw Wurm', 'Hill Giant'], 3), [g, h, k] = t.games;
+  lands(g, 4, 'Forest'); lands(g, 2, 'Plains'); lands(g, 2, 'Mountain');
+  const att = put(g, on), theirs = put(k, on), go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  let src = on === r.card ? att : null;
+  if (r.src === 'aura') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: att }); g.flush(); if (src.attachedTo !== att) src.attachedTo = att; }
+  if (r.src === 'grant' && !src) src = put(g, r.card);
+  dirty();
+  const has = o => (o.home || g).chars(o).keywords.has('as_unblocked');
+  if (r.src === 'spell' || r.src === 'act') {
+    check(`${tag}before: no permission`, !has(att));
+    if (r.src === 'act') { if (r.discard) inHand(g, r.discard); const rec = src.def.activated[r.ab || 0], info = g.activatable(src, rec); check(`${tag}activatable`, !!info, L.whyNotAbility(g, src, rec)); if (!info) return; g.activate(src, rec, info); }
+    else { const sp = inHand(g, r.card), info = g.castable(sp, 'hand'); check(`${tag}castable`, !!info); if (!info) return; g.cast(sp, info, {}); }
+    go(); dirty();
+  }
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction/.test(x))), [...g.skips]);
+  check(`${tag}has the permission`, has(att) === (r.ok !== false));
+  if (r.ok === false) return;
+  check(`${tag}WHO: seat 2's ${on} ${r.all ? 'too (its own line)' : 'is not touched'}`, has(theirs) === !!r.all);
+  const fight = pilotAns => {
+    const b = put(h, 'Craw Wurm'); b.damage = 0; att.damage = 0; att.attacking = true; att.defending = { turn: t.turnId(), game: h };
+    let asked = null; if (pilotAns != null) { g.pilot = makeHumanPilot({ yesno: q => { asked = q; return pilotAns; }, choose: () => [], priority: () => null }); g.isHuman = true; }
+    const thr = t.fight(g, att, { dg: h, blockers: [b] }, null); const res = { thr, bd: b.damage || 0, asked };
+    h.move(b, 'graveyard'); h.flush(); g.pilot = sim.makePilot({ interaction: 'fire' }); g.isHuman = false; return res;
+  };
+  const p = g.combatPower(att), life0 = h.you.life; h.you.life = p; const ai = fight(null); h.you.life = life0;   // (the AI goes for the player within reach)
+  check(`${tag}AI (player within reach): all ${p} damage to the player, none to the blocker`, ai.thr === p && ai.bd === 0, ai);
+  if (att.zone !== 'battlefield') return;
+  const no = fight(false);
+  check(`${tag}person: asked, and "no" assigns it to the blocker`, !!no.asked && no.asked.what === 'as_unblocked' && no.thr === 0 && no.bd > 0, no);
+  if (r.src === 'spell' || r.src === 'act') { t.cleanup(); dirty(); check(`${tag}"this turn": gone after cleanup`, !has(att)); }
+  else if (src && src !== att) { g.move(src, 'graveyard'); g.flush(); dirty(); check(`${tag}gone when ${r.card} leaves`, !has(att)); }
+}
+// P54j extra_block / block_any filed as other ("can block an additional creature / any number of creatures this turn"):
+// Table#blockCap; ends at cleanup; seat 2's creature is not touched.
+function xblkRow(r, tag) {
+  const on = r.on || r.card, t = scene([r.card, on, 'Craw Wurm'], 3), [g, h, k] = t.games;
+  lands(g, 4, 'Plains'); lands(g, 2, 'Forest'); lands(g, 2, 'Island');
+  const b = put(g, on), theirs = put(k, on), go = () => { t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); };
+  check(`${tag}before: blocks one`, t.blockCap(g, b) === 1);
+  if (r.src === 'act') { const rec = b.def.activated[r.ab || 0], info = g.activatable(b, rec); check(`${tag}activatable`, !!info, L.whyNotAbility(g, b, rec)); if (!info) return; g.activate(b, rec, info); }
+  else { const sp = inHand(g, r.card), info = g.castable(sp, 'hand'); check(`${tag}castable`, !!info); if (!info) return; g.cast(sp, info, { aim: b }); }
+  go(); for (const x of t.games) x.dirty();
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction/.test(x))), [...g.skips]);
+  check(`${tag}blocks ${r.n === 'any' ? 'any number' : r.n}`, t.blockCap(g, b) === (r.n === 'any' ? Infinity : r.n), t.blockCap(g, b));
+  check(`${tag}WHO: seat 2's ${on} still blocks one`, t.blockCap(k, theirs) === 1);
+  g.addMod(b, { kw: 'cant_block', until: 'eot' }); g.dirty(); check(`${tag}can't beats can: "can't block" still refuses it`, !t.canBlock(g, b, h, put(h, 'Craw Wurm')));
+  t.cleanup(); for (const x of t.games) x.dirty(); check(`${tag}"this turn": one again after cleanup`, t.blockCap(g, b) === 1);
+}
+// P54j walk_ok (lock): "Creatures with <x>walk can be blocked as though they didn't have <x>walk" binds every seat's blocks,
+// the card's controller's too; other landwalks still evade; the person's refusal names the walk; gone when the card leaves.
+function walkRow(r, tag) {
+  const t = scene([r.card, r.walker, r.land, 'Craw Wurm', ...(r.other ? [r.other, r.otherLand] : [])], 4), [g, h, k] = t.games;
+  const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
+  const att = put(g, r.walker), b = put(h, 'Craw Wurm'), b2 = put(k, 'Craw Wurm'); put(h, r.land); put(k, r.land);
+  dirty();
+  check(`${tag}before: ${r.walker} can't be blocked (refused: ${t.cantBlockWhy(h, b, g, att).trim()})`, !t.canBlock(h, b, g, att) && /walk/.test(t.cantBlockWhy(h, b, g, att)));
+  const src = put(r.mine ? g : h, r.card); dirty();
+  check(`${tag}AI and person: Craw Wurm can block it`, t.canBlock(h, b, g, att) && !/walk/.test(t.cantBlockWhy(h, b, g, att)));
+  check(`${tag}WHO: every player's blocks (seat 2 too)`, t.canBlock(k, b2, g, att));
+  if (r.other) { const o = put(g, r.other); put(h, r.otherLand); dirty(); check(`${tag}another landwalk (${r.other}) still evades`, !t.canBlock(h, b, g, o)); }
+  src.home.move(src, 'graveyard'); src.home.flush(); dirty();
+  check(`${tag}gone when ${r.card} leaves`, !t.canBlock(h, b, g, att));
+}
+// P54j deck-building rules filed on an ability ("can be your commander", "any number of cards named ~", partner variants): read
+// 'by deck' (no part in a game), no gap at load.
+function deckRow(r, tag) {
+  const t = scene([r.card], 2), [g] = t.games, o = put(g, r.card);
+  const rds = []; const walk = l => { for (const e of l || []) { if (!e) continue; if (e.op === 'restriction' && e.rd) rds.push(e.rd); walk(e.sub); } };
+  for (const a of o.def.abilities || []) walk(a && a.effects);
+  check(`${tag}read by deck, nothing unread`, rds.some(x => x.by === 'deck') && !rds.some(x => x.unread), rds.map(x => [x.form, x.by, x.unread]));
+  check(`${tag}no gap recorded`, ![...g.skips.values()].some(v => [...v].some(x => /restriction|commander|deck/.test(x))), [...g.skips]);
 }
 
 for (const r of table.rows) { try { runRow(r); } catch (e) { check(`[${r.v}] ${r.card}: row runs`, false, e.stack.split('\n').slice(0, 3).join(' | ')); } }

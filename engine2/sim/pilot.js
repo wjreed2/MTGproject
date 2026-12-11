@@ -1615,6 +1615,15 @@ function makePilot(options) {
     },
     /** P54d: "You may choose not to untap this <permanent> during your untap step" (502.3): keep it tapped when a control effect
      * that lasts "for as long as it remains tapped" (Vedalken Shackles) would end if it untapped. */
+    /** P54j (510.1c): assign a blocked creature's combat damage as though it weren't blocked? Yes, unless its damage would kill
+     *  a blocker worth more (mana value 3 or more) and the player it attacks is not within reach of it. */
+    chooseAsUnblocked(g, att, block) {
+      const dg = block && block.dg, p = Math.max(0, g.combatPower(att));
+      const pl = att.defending && att.defending.game, life = pl && pl.you ? pl.you.life : 99;
+      if (p >= life) return true;
+      const kills = (block.blockers || []).filter(b => b.zone === 'battlefield' && dg && p >= Math.max(1, dg.chars(b).toughness - (b.damage || 0)) && (b.def.mv || 0) >= 3);
+      return !kills.length;
+    },
     chooseKeepTapped(g, obj) {
       const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
       return g.bf.some(holds);
@@ -1948,6 +1957,14 @@ function makePilot(options) {
       });
       const effs = d.statics.flatMap(r => r.a.effects || []), ctx = { src: obj, spell: true };
       if (kind === 'buyback') return !d.isPermanent && partsOk(1) ? 1 : 0;
+      // A cut "if it targets a tapped creature" (Game#_castable fullCost): paid in full when the opponents' creature most
+      // worth removing is not one the cut allows (spare mana: castable plans the full cost or keeps the cut).
+      if (kind === 'full_cost') {
+        const fits = obj.targetIf && obj.targetIf.fits; if (!fits) return 0;
+        const cs = g.foreignBf().filter(o => g.isCreature(o));
+        const best = cs.reduce((b, o) => (!b || threat(g, o) > threat(g, b) ? o : b), null);
+        return best && !fits(best) ? 1 : 0;
+      }
       // Offspring / squad (K7c): copies of a legendary creature die to the legend rule — never then. Offspring: paid when the
       // spare mana allows it (castable checks). Squad: as many copies as the spare mana pays, at most 3 (2 with other spells
       // in hand), its other parts as above.

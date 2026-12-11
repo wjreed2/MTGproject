@@ -125,6 +125,14 @@ function classify(e, rd, w, at, def, a) {
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }
+  // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
+  // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
+  if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
+  // P15e: "You may cast it without paying its mana cost if it's an instant or sorcery spell" (Galvanoth): the top card of your
+  // library looked at, now (608.2g), free, of those types only
+  { const tc = /(?:^|\. )you may cast it without paying its mana cost if it'?s an? ([a-z]+(?: or [a-z]+)?) spell\.?$/.exec(at);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+    if (tc && from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /\b(?:look at|reveal) the top card of your library\b/.test(at) && tc[1].split(' or ').every(x => TY.includes(x))) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = tc[1].split(' or '); if (e.condition) rd.condRead = true; return; } }
   // P15e: "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn"
   // (Mosswood Dreadknight, Hildibrand Manderville): the card itself, its Adventure half only, until then (Game#castFromOptions)
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
@@ -330,8 +338,11 @@ function classify(e, rd, w, at, def, a) {
     }
     // P15e: "For as long as it remains exiled, you may cast it if it's a creature spell" (Vivien, Champion of the Wilds): a
     // permission on that card for those types only; the data's condition restates it (condRead)
-    { const vq = /^for as long as it remains exiled, you may cast it if it'?s an? ([a-z]+) spell$/.exec(w);
-      if (vq && ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'].includes(vq[1])) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'exiled'; rd.types = [vq[1]]; if (e.condition) rd.condRead = true; return; } }
+    // "Until your next turn, you may cast it if it's an instant or sorcery spell" (Nivix): dur until_next_turn (ends as your
+    // next turn begins)
+    { const vq = /^(for as long as it remains exiled|until your next turn|until end of turn|until the end of your next turn), you may cast it if it'?s an? ([a-z]+(?: or [a-z]+)?) spell$/.exec(w);
+      const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+      if (vq && vq[2].split(' or ').every(x => TY.includes(x))) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = { 'for as long as it remains exiled': 'exiled', 'until your next turn': 'until_next_turn', 'until end of turn': 'turn', 'until the end of your next turn': 'next_turn' }[vq[1]]; rd.types = vq[2].split(' or '); if (e.condition) rd.condRead = true; return; } }
     // P15e: "You may cast red spells from among them this turn" (Chandra, Dressed to Kill): those cards of that colour (`colors`)
     { const cs = /^you may cast (white|blue|black|red|green) spells from among (?:them|those (?:exiled )?cards|the exiled cards) this turn$/.exec(w);
       if (cs) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cs[1]]]; return; } }

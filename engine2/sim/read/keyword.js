@@ -951,6 +951,20 @@ SPECIAL.buyback = (def, lines) => {
 };
 /** The read cost of an alternative-cost keyword ({ mana, parts }) or null when the card does not have it or it is unread. */
 function altCost(def, name) { const r = kw(def, name); return r ? { mana: r.cost, parts: r.parts || [], cut: r.cut || null } : null; }
+// P1b: 702.183 tiered: each mode line "• <name> — {cost} — <words>" has a name; the data files those names as keywords
+// (Thunder Magic: thunder / thundara / thundaga). They are the modes' names (read/modal.js plays them), not keywords.
+function tierNames(def, text) {
+  const out = new Set();
+  for (const l of String(text || (def && (def.faceText || def.text)) || '').split(/\n/)) { const m = /^\s*•\s*([^—–{}]+?)\s*[—–]\s*(?:\{[^}]+\})+\s*[—–]/.exec(l); if (m) out.add(m[1].trim().toLowerCase()); }
+  return out;
+}
+function dropTierNames(def, text) {
+  if (!def || !def.keywords || typeof def.keywords.has !== 'function' || !def.keywords.has('tiered')) return def;
+  for (const n of tierNames(def, text)) def.keywords.delete(n);   // the param the data gives is the tier's cost
+  return def;
+}
+module.exports.tierNames = tierNames;
+module.exports.dropTierNames = dropTierNames;
 module.exports.cyclingOf = cyclingOf;
 module.exports.cyclingRecords = cyclingRecords;
 module.exports.isCyclingRecord = isCyclingRecord;
@@ -1121,8 +1135,9 @@ function walkLand(g, o, w) {
   return false;
 }
 /** Is an attacker with keyword set `kws` (def `def`) unblockable because the defending player `dg` controls a land it walks (702.14c)? */
-function walkBlocked(dg, def, kws) {
-  for (const k of kws) for (const w of walksOf(def, k)) if (dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
+function walkBlocked(dg, def, kws, ok) {
+  // P54j: `ok(name)` true = this landwalk is ignored ("can be blocked as though they didn't have islandwalk": Table lock walk_ok)
+  for (const k of kws) for (const w of walksOf(def, k)) if (!(ok && ok(k === 'landwalk' ? (w.name || k) : k)) && dg.bf.some(o => o.zone === 'battlefield' && walkLand(dg, o, w))) return k === 'landwalk' ? (w.name || k) : k;
   return null;
 }
 // Protection (702.16): the qualities table.js protHits judges. A quality it does not know is unread.

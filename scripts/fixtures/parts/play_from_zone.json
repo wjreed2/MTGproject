@@ -4946,6 +4946,328 @@
      }
     }
    ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "graveyard: lands and spells this turn (a land with the land play)",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true,
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "graveyard: the permission ends with the turn",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": false,
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "the person: graveyard lands and spells offered this turn",
+   "human": "me",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Will",
+   "variation": "graveyard: lands and spells this turn (activated)",
+   "text": "{2}{B}, {T}, Exile this creature: Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "put": "me:Magus of the Will"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Magus of the Will"
+    },
+    {
+     "where": {
+      "me:Magus of the Will": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gaea's Will",
+   "variation": "graveyard: lands and spells this turn (cast without paying)",
+   "text": "Suspend 4—{G}. Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Gaea's Will",
+     "mode": "free"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "exile: until your next turn, only an instant or sorcery (on an opponent's turn too)",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Lightning Bolt"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "exile: a creature card exiled this way may not be cast",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "the person: the instant offered from exile",
+   "human": "me",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanoth",
+   "variation": "library top: free now, only an instant or sorcery",
+   "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Galvanoth"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Galvanoth"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Galvanoth",
+   "variation": "library top: a creature stays on top",
+   "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Galvanoth"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Galvanoth"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
   }
  ]
 }
