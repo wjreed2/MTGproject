@@ -5415,6 +5415,12 @@ const OPS = {
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenNumber}`);
       return true;
     }
+    if (rd.kind === 'parity') {   // P48c: "choose odd or even" (Twins of Discord): read by filter.js 'of that quality'
+      const k = g.pilot.chooseParity ? g.pilot.chooseParity(g, src, rd, ctx) : null;
+      keep('chosenParity', k === 'odd' || k === 'even' ? k : 'even');
+      g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenParity}`);
+      return true;
+    }
     if (rd.kind === 'card_type') {
       keep('chosenCardType', g.pilot.chooseCardType ? g.pilot.chooseCardType(g, src, rd.opts, null) : rd.opts[0]);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenCardType}`);
@@ -6610,7 +6616,7 @@ function peek(g, e, ctx) {
     case 'from_hand': {
       const cands = g.you.hand.filter(o => o !== ctx.src && RRV.fits(rd.find, o.def));
       const n = rd.n === 'any' ? cands.length : Math.min(rd.n, cands.length);
-      if (!n || (rd.n !== 'any' && cands.length < rd.n)) return false;
+      if (!n || (rd.n !== 'any' && cands.length < rd.n)) { ctx.revealedWay = []; return false; }
       let picks;
       if (rd.n === 'any') picks = g.pilot.chooseSearch ? g.pilot.chooseSearch(g, cands, n, { to: 'reveal', must: 0, src: ctx.src, reveal: true, fromHand: true }) || [] : cands;
       else {
@@ -6619,6 +6625,7 @@ function peek(g, e, ctx) {
         if (picks.length < n) picks = picks.concat(cands.filter(o => !picks.includes(o))).slice(0, n);
       }
       picks = picks.filter(o => cands.includes(o));
+      ctx.revealedWay = picks.slice();   // P35f: 'for each card revealed this way' (what was revealed, as it was revealed)
       if (!picks.length) return false;
       g.revealed(picks, 'hand'); ctx.last = picks; ctx.amount = picks.length;
       return true;
@@ -6639,7 +6646,7 @@ function peek(g, e, ctx) {
         // P45b: "You may have that player shuffle" (Portent): you decide, that player's library is shuffled
         if (rd.mayShuffle === 'that' && h !== g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library')) h.shuffle(h.you.library);
       }
-      ctx.revealed = rd.back ? null : all; ctx.last = all.slice(); ctx.revealNone = !all.length;
+      ctx.revealed = rd.back ? null : all; ctx.last = all.slice(); ctx.revealNone = !all.length; ctx.revealedWay = all.slice();   // P35f
       if (rd.then && seats[0] === g) { pickLooked(g, e, rd.then, ctx); return true; }   // P45b: the pick in the same effect (Organ Hoarder)
       if (rd.whose !== 'you') ctx.revealOwner = seats[0] || null;
       if (rd.toHand && seats[0] === g && all[0]) { g.move(all[0], 'hand'); ctx.last = [all[0]]; ctx.revealed = null; ctx.revealMoved = true; }
@@ -6663,7 +6670,7 @@ function peek(g, e, ctx) {
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
-      g.revealed(ctx.revealed, 'library');
+      g.revealed(ctx.revealed, 'library'); ctx.revealedWay = ctx.revealed.slice();   // P35f
       if (rd.hitTo && ctx.revealHit) { g.move(ctx.revealHit, rd.hitTo); ctx.revealed = ctx.revealed.filter(o => o !== ctx.revealHit); ctx.last = [ctx.revealHit]; }
       if (rd.restTo === 'exile') { const rest = ctx.revealed.filter(o => o.zone === 'library'); for (const o of rest) g.move(o, 'exile'); ctx.revealed = []; ctx.exiled = rest; }   // P45b: "exile all other cards revealed this way"
       g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' that fit' : ' (none fits)'}`);
@@ -6696,7 +6703,7 @@ function peekUntilOther(g, e, rd, ctx, seats) {
     const shown = lib.slice(0, Math.min(i + 1, lib.length)), hit = i < lib.length ? lib[i] : null;
     h.revealed(shown, 'library');
     g.note(`    ${h.name} reveals ${shown.length} card${shown.length === 1 ? '' : 's'}${hit ? ', ' + hit.def.name + ' fits' : ' (none fits)'}`);
-    ctx.revealed = shown; ctx.revealHits = hit ? [hit] : []; ctx.revealHit = hit; ctx.revealOwner = h; ctx.revealNone = !shown.length;
+    ctx.revealed = shown; ctx.revealedWay = shown.slice(); ctx.revealHits = hit ? [hit] : []; ctx.revealHit = hit; ctx.revealOwner = h; ctx.revealNone = !shown.length;
     if (hit && rd.hitTo === 'battlefield') { h.move(hit, 'battlefield'); ctx.last = [hit]; }
     const rest = shown.filter(o => o !== hit && o.zone === 'library' && lib.includes(o));
     if (rd.rest === 'shuffle') h.shuffle(lib);
@@ -9544,6 +9551,17 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     const r = exile0.call(this, g, e, ctx);
     if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
+    return r;
+  }; }
+
+// P35f: "for each card exiled this way": every card this exile effect put into an exile zone (ctx.exiledWay, read by filter.js
+// quantity's step 'exiled'), whatever form the exile took (graveyards, library, hand, battlefield)
+{ const exile1 = OPS.exile;
+  OPS.exile = function (g, e, ctx) {
+    if (ctx.announcing) return exile1.call(this, g, e, ctx);
+    const seats = g.table ? g.table.games : [g], before = new Set(seats.flatMap(h => h.you.exile));
+    const r = exile1.call(this, g, e, ctx);
+    ctx.exiledWay = seats.flatMap(h => h.you.exile).filter(o => !before.has(o));
     return r;
   }; }
 
