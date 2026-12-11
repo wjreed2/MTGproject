@@ -204,6 +204,7 @@ const TESTS = [
   "sim-part-lose_game-test.js scripts/fixtures/parts/monstrosity.json",
   "sim-part-lose_game-test.js scripts/fixtures/parts/explore.json",
   "sim-fix5-test.js",
+  "sim-part-keyword-poolb-test.js",
   "sim-part-k8-test.js scripts/fixtures/parts/keyword_infusion.json",
   "sim-part-k8-test.js scripts/fixtures/parts/keyword_vivid.json",
   "sim-part-k8-test.js scripts/fixtures/parts/keyword_repartee.json",

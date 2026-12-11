@@ -231,6 +231,8 @@ console.log('hexproof (702.11): no opponent\'s spell or ability may target it; i
     ['Breaker of Creation', 'Swords to Plowshares', 'Walking Ballista'], ['Elenda, Saint of Dusk', 'Doom Blade', 'Feed the Swarm'],
     ['Eradicator Valkyrie', 'Liliana of the Veil', 'Doom Blade'], ['Nevinyrral, Urborg Tyrant', 'Walking Ballista', 'Doom Blade'],
     ['Volatile Stormdrake', 'Oblivion Ring', 'Unsummon'],
+    // POOLB (keyword:hexproof from): white, monocolored, multicolored
+    ['Knight of Malice', 'Swords to Plowshares', 'Lightning Bolt'], ['Sphinx of the Guildpact', 'Lightning Bolt', 'Putrefy'], ['Niv-Mizzet, Guildpact', 'Putrefy', 'Lightning Bolt'],
   ];
   const BF = new Set(['Walking Ballista', 'Liliana of the Veil', 'Oblivion Ring']);   // abilities of a permanent; the rest are spells on the stack
   for (const [card, no, yes] of rows) {
