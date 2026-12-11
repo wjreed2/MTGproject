@@ -1,0 +1,410 @@
+{
+"part": "keyword:mentor (702.134)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL.mentor (strictKw): rd.n instances (Game#kwInstances); Game#combatPhase queues MENTOR_REC per instance; target attacking creature with lesser power chosen as it goes on the stack (effects.js mentorTargets); an unread wording ('{TK}{TK} \u2014 Mentor') records a gap.",
+"rows": [
+{
+"card": "Boros Challenger",
+"variation": "attacks with a lesser-power attacker: a +1/+1 counter on it (702.134a)",
+"steps": [
+{
+"put": "me:Boros Challenger"
+},
+{
+"put": "me:Memnite"
+},
+{
+"run": "combat:me"
+},
+{
+"counters": {
+"me:Memnite": {
+"+1/+1": 1
+},
+"me:Boros Challenger": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Hammer Dropper",
+"variation": "a 3/3 is lesser than 5: counter on Hill Giant",
+"steps": [
+{
+"put": "me:Hammer Dropper"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"run": "combat:me"
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 1
+}
+}
+}
+]
+},
+{
+"card": "Blade Instructor",
+"variation": "equal power is not lesser: no target, no counter (702.134a, 603.3d)",
+"steps": [
+{
+"put": "me:Blade Instructor"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"run": "combat:me"
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 0
+},
+"me:Blade Instructor": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Tajic, Legion's Edge",
+"variation": "Tajic mentors Memnite",
+"steps": [
+{
+"put": "me:Tajic, Legion's Edge"
+},
+{
+"put": "me:Memnite"
+},
+{
+"run": "combat:me"
+},
+{
+"counters": {
+"me:Memnite": {
+"+1/+1": 1
+}
+}
+}
+]
+},
+{
+"card": "Sunhome Stalwart",
+"variation": "who: an opponent's creature (not attacking) is no target (3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Sunhome Stalwart"
+},
+{
+"put": "op:Memnite"
+},
+{
+"put": "op2:Ornithopter"
+},
+{
+"run": "combat:me"
+},
+{
+"counters": {
+"op:Memnite": {
+"+1/+1": 0
+},
+"op2:Ornithopter": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Barging Sergeant",
+"variation": "person's seat: chooses which lesser attacker gets the counter",
+"human": "me",
+"answers": {
+"targets": [
+"Ornithopter"
+]
+},
+"steps": [
+{
+"put": "me:Barging Sergeant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"put": "me:Ornithopter"
+},
+{
+"run": "hcombat:me:no"
+},
+{
+"asked": {
+"targets": true
+}
+},
+{
+"counters": {
+"me:Ornithopter": {
+"+1/+1": 1
+},
+"me:Memnite": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Legion Warboss",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Legion Warboss:mentor:read",
+"no words part": "part:Legion Warboss:mentor:not"
+}
+}
+]
+},
+{
+"card": "Danny Pink",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Danny Pink:mentor:read",
+"no words part": "part:Danny Pink:mentor:not"
+}
+}
+]
+},
+{
+"card": "Felisa, Fang of Silverquill",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Felisa, Fang of Silverquill:mentor:read",
+"no words part": "part:Felisa, Fang of Silverquill:mentor:not"
+}
+}
+]
+},
+{
+"card": "Iroh, Dragon of the West",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Iroh, Dragon of the West:mentor:read",
+"no words part": "part:Iroh, Dragon of the West:mentor:not"
+}
+}
+]
+},
+{
+"card": "Tajic, Legion's Edge",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tajic, Legion's Edge:mentor:read",
+"no words part": "part:Tajic, Legion's Edge:mentor:not"
+}
+}
+]
+},
+{
+"card": "Aurelia, Exemplar of Justice",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Aurelia, Exemplar of Justice:mentor:read",
+"no words part": "part:Aurelia, Exemplar of Justice:mentor:not"
+}
+}
+]
+},
+{
+"card": "Tributary Instructor",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tributary Instructor:mentor:read",
+"no words part": "part:Tributary Instructor:mentor:not"
+}
+}
+]
+},
+{
+"card": "Truefire Captain",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Truefire Captain:mentor:read",
+"no words part": "part:Truefire Captain:mentor:not"
+}
+}
+]
+},
+{
+"card": "Nyxborn Unicorn",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Nyxborn Unicorn:mentor:read",
+"no words part": "part:Nyxborn Unicorn:mentor:not"
+}
+}
+]
+},
+{
+"card": "Light of the Legion",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Light of the Legion:mentor:read",
+"no words part": "part:Light of the Legion:mentor:not"
+}
+}
+]
+},
+{
+"card": "Goblin Banneret",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Goblin Banneret:mentor:read",
+"no words part": "part:Goblin Banneret:mentor:not"
+}
+}
+]
+},
+{
+"card": "Boros Challenger",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Boros Challenger:mentor:read",
+"no words part": "part:Boros Challenger:mentor:not"
+}
+}
+]
+},
+{
+"card": "Sunhome Stalwart",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sunhome Stalwart:mentor:read",
+"no words part": "part:Sunhome Stalwart:mentor:not"
+}
+}
+]
+},
+{
+"card": "Parhelion Patrol",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Parhelion Patrol:mentor:read",
+"no words part": "part:Parhelion Patrol:mentor:not"
+}
+}
+]
+},
+{
+"card": "Hammer Dropper",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Hammer Dropper:mentor:read",
+"no words part": "part:Hammer Dropper:mentor:not"
+}
+}
+]
+},
+{
+"card": "Barging Sergeant",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Barging Sergeant:mentor:read",
+"no words part": "part:Barging Sergeant:mentor:not"
+}
+}
+]
+},
+{
+"card": "Blade Instructor",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Blade Instructor:mentor:read",
+"no words part": "part:Blade Instructor:mentor:not"
+}
+}
+]
+},
+{
+"card": "Ordruun Mentor",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Ordruun Mentor:mentor:read",
+"no words part": "part:Ordruun Mentor:mentor:not"
+}
+}
+]
+},
+{
+"card": "Wojek Bodyguard",
+"variation": "printed 'mentor' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Wojek Bodyguard:mentor:read",
+"no words part": "part:Wojek Bodyguard:mentor:not"
+}
+}
+]
+},
+{
+"card": "Goblin Coward Parade",
+"variation": "tail: unread '{TK}{TK} \u2014 Mentor' (a sticker's cost)",
+"steps": [
+{
+"expect": {
+"unread": "kw:Goblin Coward Parade:mentor:unread",
+"words part": "part:Goblin Coward Parade:mentor:has"
+}
+}
+]
+}
+]
+}

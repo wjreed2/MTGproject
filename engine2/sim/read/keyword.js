@@ -551,6 +551,29 @@ const strictKw = name => (def, lines) => {
   return odd ? { unread: odd } : r;
 };
 SPECIAL.exalted = strictKw('exalted'); SPECIAL.shroud = strictKw('shroud'); SPECIAL.storm = strictKw('storm');
+// K3: extort (702.101a), myriad (702.116a), mentor (702.134a), living weapon (702.92a): a plain keyword line ("Extort",
+// "Trample, myriad", "Myriad, myriad": rd.n instances). "Other creatures you control have extort" is a grant (notPrinted);
+// "{TK}{TK} — Mentor" (a sticker's cost) is unread. Devour (702.82a): "Devour N" / "Devour <quality> N" (land, Food,
+// artifact): rd.param = N, rd.what = the quality ('creature' when none); "Devour X, where X is the number of creatures
+// devoured this way" (Thromok): rd.param = 'devoured'. Any other wording is unread. cards.js (extort), Game#_entered
+// (living weapon, devour) and Game#combatPhase (myriad, mentor) read only these fields.
+SPECIAL.extort = strictKw('extort'); SPECIAL.myriad = strictKw('myriad'); SPECIAL.mentor = strictKw('mentor'); SPECIAL['living weapon'] = strictKw('living weapon');
+SPECIAL.devour = (def, lines) => {
+  let out = null;
+  for (const l of lines) for (const it of keywordItems(l) || []) {
+    if (!/^devour\b/.test(it)) continue;
+    const m = /^devour (?:(land|food|artifact|creature) )?(\d+)$/.exec(it);
+    const r = m ? { param: +m[2], what: m[1] || 'creature', restriction: null, cost: null, n: 1 } : null;
+    if (!r || out) return { unread: l };
+    out = r;
+  }
+  if (out) return out;
+  const x = lines.find(l => /^devour x, where x is the number of creatures devoured this way\.?$/i.test(l.trim()));
+  if (x) return { param: 'devoured', what: 'creature', restriction: null, cost: null, n: 1 };
+  if (def.kwStub || !lines.length) { const m = /^(?:(land|food|artifact) )?(\d+)$/i.exec(String(def.keywords.get('devour') || '').trim()); if (m) return { param: +m[2], what: m[1] ? m[1].toLowerCase() : 'creature', restriction: null, cost: null, n: 1 }; }
+  return { unread: lines.find(l => /\bdevour/i.test(l)) || '(no printed line)' };
+};
+DONE.push('extort', 'myriad', 'mentor', 'living weapon', 'devour');
 // P55e: exert (701.43). The card's lines that name it, each one of:
 //   attack  "[If this creature hasn't been exerted this turn, ]you may exert <this creature | it | its name> as <it | he |
 //           she> attacks. [When you do, <words>.]": rd.attack, rd.once (the "hasn't been exerted" form), rd.does (the words
@@ -654,6 +677,9 @@ function craftOwnRecord(a) {
 function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
+  // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
+  // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
+  if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;
