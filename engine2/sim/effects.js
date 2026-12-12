@@ -4749,6 +4749,32 @@ const OPS = {
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
+    if (rd.form === 'was_attached') {
+      // T29 (Zack Fair): an Equipment whose last host was this card, still unattached, onto "that creature" (the target named
+      // before; ctx.last, else the first creature picked)
+      if (ctx.announcing) return false;
+      const src = ctx.src, eqs = g.bf.filter(o => o.zone === 'battlefield' && (o.def.isEquipment || o.def.types.has('equipment')) && !o.attachedTo && src && o.lastHost === src);
+      const picked = [...(ctx.picked || new Map()).values()].flat().filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      const host = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) || picked[0];
+      if (!eqs.length || !host) return false;
+      const ok = eqs.filter(w => fits(w, host));
+      if (!ok.length) return false;
+      const w = ok.length === 1 ? ok[0] : (g.pilot.chooseCards(g, ok, 1, 'attach', `${src.def.name}: attach which Equipment to ${host.def.name}?`) || []).find(o => ok.includes(o)) || ok[0];
+      return put(w, host);
+    }
+    if (rd.form === 'one_of_them') {
+      // T29 (Gilgamesh): one of the Equipment just put onto the battlefield, onto a creature of yours of that subtype
+      if (ctx.announcing) return false;
+      const ws = (ctx.enteredWay || ctx.putWay || ctx.last || []).filter(o => o && wearable(o) && (o.def.isEquipment || o.def.types.has('equipment')) && !g.isForeign(o));
+      const hosts = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && (!rd.hostSub || F.hasSub(g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(g, o, rd.hostSub)));
+      if (!ws.length || !hosts.length) return false;
+      if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach one of ${ws.map(o => o.def.name).join(', ')} to a ${rd.hostSub || 'creature'} you control`)) return false;
+      const w = ws.length === 1 ? ws[0] : (g.pilot.chooseCards(g, ws, 1, 'attach', `${ctx.src ? ctx.src.def.name + ': a' : 'A'}ttach which Equipment?`) || []).find(o => ws.includes(o)) || ws[0];
+      const hs = hosts.filter(o => fits(w, o));
+      if (!hs.length) return false;
+      const host = (g.pilot.chooseCreatures(g, hs, 1, 'attach', ctx) || []).find(o => hs.includes(o)) || hs[0];
+      return put(w, host);
+    }
     if (rd.form === 'made_to_yours') {
       // T11: "attach it to a creature you control": chosen as it resolves, not targeted
       if (ctx.announcing) return false;

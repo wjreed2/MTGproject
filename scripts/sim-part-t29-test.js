@@ -252,5 +252,41 @@ row("Illusionist's Bracers: another creature's ability is not copied; nor a mana
   check('no copy logged', !H.log(/copy/i, 50).length, H.log(/copy/i, 5));
 });
 
+console.log('Zack Fair: an Equipment that was attached to it, onto that creature');
+for (const [ai, eqs, label] of [[true, ['Bonesplitter'], 'AI, one Equipment'], [false, ['Bonesplitter', 'Short Sword'], 'person, two: picks Short Sword']]) row(`Zack Fair ${label}`, () => {
+  const H = mk({ me: ['Zack Fair', 'Hill Giant'].concat(eqs), op: ['Gray Ogre'], op2: [] }, ai ? { ai: true, cards } : { cards });
+  H.put('me:Zack Fair'); H.put('me:Hill Giant'); H.put('op:Gray Ogre');
+  const zack = H.ref('me:Zack Fair').o; for (const n of eqs) { H.put('me:' + n); H.ref('me:' + n).o.attachedTo = zack; } H.G('me').dirty();
+  if (!ai) H.ans.cards = 'Short Sword';
+  H.activate('me:Zack Fair', 0, { aim: 'me:Hill Giant', pool: ['C'] });
+  const gi = H.ref('me:Hill Giant').o, want = ai ? 'Bonesplitter' : 'Short Sword';
+  check('Zack Fair sacrificed; Hill Giant has its +1/+1 counter and indestructible', H.z('me', 'graveyard').includes('Zack Fair') && H.ctr('me:Hill Giant') === 1 && H.kws('me:Hill Giant').includes('indestructible'), [H.z('me', 'graveyard'), H.ctr('me:Hill Giant'), H.kws('me:Hill Giant')]);
+  check(`${want} attached to Hill Giant`, H.ref('me:' + want).o.attachedTo === gi, H.ref('me:' + want).o.attachedTo && H.ref('me:' + want).o.attachedTo.def.name);
+  if (eqs.length > 1) check('only one: Bonesplitter stays unattached', !H.ref('me:Bonesplitter').o.attachedTo);
+  check('WHO: seat 2\'s Gray Ogre untouched', H.ctr('op:Gray Ogre') === 0 && !H.kws('op:Gray Ogre').includes('indestructible'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Zack Fair: an Equipment attached elsewhere is not taken', () => {
+  const H = mk({ me: ['Zack Fair', 'Hill Giant', 'Gray Ogre', 'Bonesplitter'] }, { ai: true, cards });
+  H.put('me:Zack Fair'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('me:Bonesplitter'); H.ref('me:Bonesplitter').o.attachedTo = H.ref('me:Gray Ogre').o; H.G('me').dirty();
+  H.activate('me:Zack Fair', 0, { aim: 'me:Hill Giant', pool: ['C'] });
+  check('Bonesplitter stays on Gray Ogre', H.ref('me:Bonesplitter').o.attachedTo === H.ref('me:Gray Ogre').o);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Gilgamesh: one of the Equipment put this way, onto a Samurai you control');
+for (const [samurai, label] of [[true, 'Isshin (a Samurai) and Hill Giant: onto a Samurai'], [false, 'only Hill Giant besides: onto Gilgamesh itself (a Human Samurai)']]) row(`Gilgamesh ${label}`, () => {
+  const H = mk({ me: ['Gilgamesh, Master-at-Arms', 'Isshin, Two Heavens as One', 'Hill Giant', 'Bonesplitter', 'Loxodon Warhammer'], op: [], op2: [] }, { ai: true, cards });
+  if (samurai) H.put('me:Isshin, Two Heavens as One'); H.put('me:Hill Giant');
+  const g = H.G('me'); for (const n of ['Bonesplitter', 'Loxodon Warhammer']) { const o = H.find('me:' + n); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.cast('me:Gilgamesh, Master-at-Arms');
+  const eq = ['Bonesplitter', 'Loxodon Warhammer'];
+  check('both Equipment put onto the battlefield', eq.every(n => H.bf('me').includes(n)), H.bf('me'));
+  const on = eq.map(n => H.ref('me:' + n).o.attachedTo).filter(Boolean);
+  if (samurai) check('exactly one of them attached, to a Samurai (Isshin or Gilgamesh), none to Hill Giant', on.length === 1 && /^(Isshin|Gilgamesh)/.test(on[0].def.name), on.map(o => o.def.name));
+  else check('exactly one attached, to Gilgamesh (Hill Giant is no Samurai)', on.length === 1 && on[0].def.name === 'Gilgamesh, Master-at-Arms', on.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\nt29: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
