@@ -308,6 +308,270 @@
      "me:Hill Giant": true
     }
    }
+  },
+  {
+   "card": "Death Kiss",
+   "decks": {
+    "me": [
+     "Death Kiss"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Craw Wurm"
+    ]
+   },
+   "put": [
+    "me:Death Kiss",
+    "op:Hill Giant",
+    "op2:Craw Wurm"
+   ],
+   "variation": "monstrosity X=1: up to one target creature an opponent controls; I pick op2's Craw Wurm: only it is goaded",
+   "ans": {
+    "targets": [
+     "Craw Wurm"
+    ]
+   },
+   "do": [
+    {
+     "activate": "me:Death Kiss",
+     "x": 1,
+     "pool": [
+      "R",
+      "R",
+      "R"
+     ]
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Death Kiss": 1
+    },
+    "goaded": {
+     "op2:Craw Wurm": true,
+     "op:Hill Giant": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Death Kiss",
+   "decks": {
+    "me": [
+     "Death Kiss"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Craw Wurm"
+    ]
+   },
+   "put": [
+    "me:Death Kiss",
+    "op:Hill Giant",
+    "op2:Craw Wurm"
+   ],
+   "variation": "monstrosity X=2: I pick both opponents' creatures: both goaded",
+   "ans": {
+    "targets": [
+     "Craw Wurm",
+     "Hill Giant"
+    ]
+   },
+   "do": [
+    {
+     "activate": "me:Death Kiss",
+     "x": 2,
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "R",
+      "R"
+     ]
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Death Kiss": 2
+    },
+    "goaded": {
+     "op2:Craw Wurm": true,
+     "op:Hill Giant": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Death Kiss",
+   "decks": {
+    "me": [
+     "Death Kiss",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Death Kiss",
+    "me:Hill Giant",
+    "op:Craw Wurm"
+   ],
+   "variation": "AI seat, X=1: one creature goaded, never its own",
+   "ai": true,
+   "do": [
+    {
+     "activate": "me:Death Kiss",
+     "x": 1,
+     "pool": [
+      "R",
+      "R",
+      "R"
+     ]
+    }
+   ],
+   "expect": {
+    "goaded": {
+     "op:Craw Wurm": true,
+     "me:Hill Giant": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Endless Atlas",
+   "variation": "three Islands (same name): activate, I draw a card",
+   "decks": {
+    "me": [
+     "Endless Atlas"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Endless Atlas",
+    "me:Island",
+    "me:Island",
+    "me:Island"
+   ],
+   "do": [
+    {
+     "activate": "me:Endless Atlas",
+     "pool": [
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:hand": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Endless Atlas",
+   "variation": "two Islands and a Forest: the condition fails, no activation, no card",
+   "decks": {
+    "me": [
+     "Endless Atlas"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Endless Atlas",
+    "me:Island",
+    "me:Island",
+    "me:Forest"
+   ],
+   "do": [
+    {
+     "activate": "me:Endless Atlas",
+     "pool": [
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:hand": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Yes Man, Personal Securitron",
+   "variation": "my turn (AI seat aimed at op2): target opponent op2 gains control of Yes Man; I draw two and it gets a quest counter; op untouched",
+   "decks": {
+    "me": [
+     "Yes Man, Personal Securitron"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Yes Man, Personal Securitron"
+   ],
+   "aim": "player:op2",
+   "do": [
+    {
+     "activate": "me:Yes Man, Personal Securitron"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Yes Man, Personal Securitron": "battlefield:op2"
+    },
+    "n": {
+     "me:hand": 2,
+     "op:hand": 0
+    },
+    "ctr": {
+     "op2:Yes Man, Personal Securitron": 1
+    },
+    "ctrKind": "quest",
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Yes Man, Personal Securitron",
+   "variation": "Activate only during your turn: on op's turn it cannot be activated",
+   "decks": {
+    "me": [
+     "Yes Man, Personal Securitron"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Yes Man, Personal Securitron"
+   ],
+   "aim": "player:op2",
+   "do": [
+    {
+     "activate": "me:Yes Man, Personal Securitron",
+     "onTurn": "op"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Yes Man, Personal Securitron": "battlefield"
+    },
+    "n": {
+     "me:hand": 0
+    }
+   },
+   "ans": {
+    "target_player": "op2"
+   }
   }
  ]
 }

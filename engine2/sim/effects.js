@@ -3078,6 +3078,9 @@ const OPS = {
         if (!to || to.eliminated || to === from) return false;
         const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
         if (!n) return false;
+        // T60: a change of control is not a new object (613.1b; Game#takeControl models it with one): the ability's own
+        // permanent stays "this permanent" for the rest of it (Yes Man: "… and put a quest counter on Yes Man")
+        if (o === ctx.src) ctx.src = n;
         ctx.last = [n]; T.settle(); return true;
       }
       case 'home': {

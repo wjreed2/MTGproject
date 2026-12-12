@@ -13,9 +13,9 @@
 //   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
-//          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
+//          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana], x (t60) }
 //   t22: expect offers { "seat:Card|mode": bool } with offersPool [mana]; tapAt ["seat:Card"]; expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
-//   t60: backAt ["seat:Card"] (its back face / second Room door before the steps); step { playLand: "seat:Card", back: true }; expect tapped { "seat:Card": bool }
+//   t60: backAt ["seat:Card"] (its back face / second Room door before the steps); step { playLand: "seat:Card", back: true }; expect tapped / goaded { "seat:Card": bool }
 //   t41: faceDownAt ["seat:Card"] (manifested before the steps); expect faceDown { "seat:Card": bool }
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
@@ -65,7 +65,7 @@ for (const r of table.rows) {
         H.aim(g, st.aim || r.aim); const was = H.t.active; H.t.active = g; for (const m of st.pool || []) g.you.pool.push(m);
         const info = rec && g.activatable(o, rec); if (info) { g.activate(o, rec, info); g.you.pool.length = 0; H.settle(); } else check(`${label}: ${st.activate} can activate its granted ability`, false); H.t.active = was;
       }
-      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool, loyalty: st.loyalty });   // t22: loyalty
+      else if (st.activate) { const was = H.t.active; if (st.onTurn) H.t.active = H.G(st.onTurn); H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool, loyalty: st.loyalty, x: st.x, keepTurn: !!st.onTurn }); H.t.active = was; }   // t60: onTurn "seat": activated during that seat's turn   // t22: loyalty
       else if (st.toGy) {   // t14: a card put into its owner's graveyard straight from the library ("from anywhere"), on `active`'s turn; newTurn: a later turn
         if (st.newTurn) for (const g of H.t.games) g.turnKey = 't14-' + st.newTurn;
         if (st.active) H.t.active = H.G(st.active);
@@ -86,6 +86,7 @@ for (const r of table.rows) {
     for (const [s, n] of Object.entries(x.poison || {})) check(`${label}: ${s} poison ${n}`, (H.G(s).you.poison || 0) === n, H.G(s).you.poison);   // t19
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
     for (const [s, v] of Object.entries(x.faceDown || {})) { const { o } = H.ref(s); check(`${label}: ${s} face ${v ? 'down' : 'up'}`, !!o && !!o.faceDown === v, o ? !!o.faceDown : 'gone'); }   // t41
+    for (const [s, v] of Object.entries(x.goaded || {})) { const { o } = H.ref(s); check(`${label}: ${s} ${v ? '' : 'not '}goaded`, !!o && !!o.goad === v, o ? o.goad || null : 'gone'); }   // t60
     for (const [s, v] of Object.entries(x.tapped || {})) { const { o } = H.ref(s); check(`${label}: ${s} ${v ? 'tapped' : 'untapped'}`, !!o && !!o.tapped === v, o ? !!o.tapped : 'gone'); }   // t60
     for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
     for (const [k, want] of Object.entries(x.offers || {})) { const [s, mode] = k.split('|'), g = H.G(s.split(':')[0]), o = H.find(s, ['hand']); const was = H.t.active; H.t.active = g; for (const m of x.offersPool || []) g.you.pool.push(m);   // t22: the person is offered that cast (live/legal.js castCandidates), with only offersPool in the pool

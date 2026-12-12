@@ -1531,13 +1531,27 @@ function selfLureStatic(a) {
   const e = a.effects[0];
   return e.op === 'restriction' && e.restriction_kind === 'must_block' && /^all creatures able to block (?:this creature|~) do so\.?$/i.test(String(a.text || '').trim());
 }
+// T60: "Activate only as a sorcery / only during your turn / only once each turn / only if <cond>." filed as a card-level entry
+// (kind cast_timing or other) whose activated ability the data holds WITHOUT those words: read/activated.js has already put
+// the same timing on the ability (rd.t: Game#activatable honours it), so the entry repeats it. Every clause must be on ONE
+// ability's reading; its condition is the lock's words:condition when unread.
+function actDup(r, def) {
+  const t = lc(r && r.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const m = /^activate (?:this ability )?only (.+)$/.exec(t); if (!m) return false;
+  const parts = m[1].split(/,? and (?:only )?|, /).map(x => x.trim()).filter(Boolean);
+  const RA = require('./activated');
+  const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || (a.kind === 'mana' && a.cost)));
+  const fits = (tt, p) => p === 'as a sorcery' ? tt.sorcery : p === 'during your turn' ? tt.yourTurn : p === 'once each turn' ? tt.onceTurn
+    : /^if /.test(p) ? (tt.conds || []).some(c => lc(c).replace(/\.$/, '').trim() === p) : false;
+  return abil.some(a => { if (lc(a.text).includes(t)) return false; const rd = RA.read(a, def); return rd && !rd.unread && rd.t && parts.every(p => fits(rd.t, p)); });
+}
 /** Read one card-level restriction entry: r.rd. */
 function cardRead(r, def) {
   if (!r) return null;
   const key = (r.kind || '') + '|' + (r.text || '');
   if (r.rd && r.rd.key === key && r.rd.k) return r.rd;
   const k = r.kind || 'other', fn = CARD_READ[k];
-  const rd = Object.assign({ key, k }, fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
+  const rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
   return rd;
 }
