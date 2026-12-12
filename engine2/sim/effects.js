@@ -1069,7 +1069,7 @@ function isTargeted(e) {
   return !!t.n_targets;
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
-function isAnaphor(e) { const t = String((e && e.text) || '').trim(); return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
+function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */ return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
 // ── changing a spell's target (Redirect Lightning, Deflecting Swat; 115.7) ──────────────────────────────────
 // A target is a permanent (ctx.picked) or a player (ctx.tpPick for the AI's "target player", ctx.anyPick for a live any-target
 // pick). A player as a new target is { player: <Game> }.

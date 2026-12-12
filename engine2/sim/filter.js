@@ -213,6 +213,8 @@ function interpretText(text) {
   // "creatures attacking your opponents and/or planeswalkers they control" (Roar of Resistance): any player's attacker whose
   // defending player (or the controller of the planeswalker it attacks) is an opponent of this player, this turn — not one
   // attacking you.
+  // "Whenever a creature you control attacks a player" (Jin Sakai): an attacker whose defender is a player this turn.
+  eat(/\battacks a player\b/g, (g, o) => !!o.attacking && !!o.defending && !!o.defending.game && !o.defending.pw);
   eat(/\b(attacking|attacks?) (one of )?your opponents (and\/or|or) (a )?planeswalkers? they control\b/g, (g, o) => { const T = g.table; if (!T || !o.defending) return !!o.attacking; return !!o.attacking && o.defending.turn === T.turnId() && !!o.defending.game && o.defending.game !== g; });
   for (const w of ['enchantment', 'planeswalker', 'instant', 'sorcery']) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !o.def.types.has(w));
   { const xm = /\bwith (power|toughness) x or less,? where x is the number of ([a-z]+?)s? you control\b/.exec(rest);
@@ -1357,6 +1359,7 @@ const STARTING_LIFE = 40;
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'lone_atk': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.defending || !o.defending.game) return undefined; const c = (o.home || g).combat; if (!c) return undefined; return !(c.declared || c.attackers).some(x => x !== o && x.defending && x.defending.game === o.defending.game); }   // 'no other creatures are attacking that player'
     case 'host_is': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return (!rd.basic || h.def.supertypes.has('basic')) && hasSub(hg, h, rd.sub); }
     case 'shares_exiled': {
       const it = (ctx && ctx.evt && (ctx.evt.obj || ctx.evt.spell)) || null; if (!it || !it.def || !src) return undefined;
