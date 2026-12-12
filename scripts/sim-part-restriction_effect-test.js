@@ -86,6 +86,7 @@ function runRow(r) {
   if (r.how === 'ctr') return ctrRow(r, tag);
   if (r.how === 'pctr') return pctrRow(r, tag);
   if (r.how === 'pw2') return pw2Row(r, tag);
+  if (r.how === 'pwinst') return pwInstRow(r, tag);
   if (r.how === 'gamegain') return gameGainRow(r, tag);
   if (r.how === 'hex') return hexRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
@@ -762,6 +763,21 @@ function ctrRow(r, tag) {
   const src = [].concat(...t.games.map(x => x.bf)).find(o => same(o, r.card)); (src.home || g).move(src, 'graveyard'); for (const x of t.games) x.flush(); t.epoch = (t.epoch || 0) + 1;
   if (r.barred.length) { const v = vs[r.barred[0]], before = (v.counters || {})[r.ckind] || 0; (v.home || g).addCounter(v, r.ckind, 1); check(`${tag}false: with ${r.card} gone, the counter is put`, ((v.counters || {})[r.ckind] || 0) === before + 1); }
 }
+// T18: Teferi, Temporal Archmage's −10 emblem "You may activate loyalty abilities of planeswalkers you control on any player's turn
+// any time you could cast an instant" (Game#instantLoyalty, live/legal.js): on seat 1's turn the person on seat 0 is offered Jace's
+// loyalty abilities (once that turn: 606.3), seat 2 (no emblem) is not (WHO); without the emblem, none.
+function pwInstRow(r, tag) {
+  const t = scene([r.card, 'Jace Beleren'], 3), [g, h, k] = t.games;
+  const tf = put(g, r.card); tf.counters = { loyalty: 10 };
+  const jace = [g, k].map(x => { const o = put(x, 'Jace Beleren'); o.counters = { loyalty: 5 }; return o; });
+  t.active = g;
+  if (r.emblem) { const ult = tf.def.loyaltyAbilities.find(q => q.loyalty === -10); g.activateLoyalty(tf, ult); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); check(`${tag}the emblem was made`, g.instantLoyalty(), (g.emblems || []).map(e => e.text)); }
+  t.active = h; h.phase = 'main1'; for (const x of [g, k]) x.phase = 'opp'; t.stack.length = 0;
+  const offered = x => L.legalActions(x).filter(a => a.type === 'activate' && /^Jace Beleren \(/.test(a.label || '')).length;
+  check(`${tag}seat 0 ${r.emblem ? 'is' : 'is not'} offered Jace's loyalty abilities on seat 1's turn`, (offered(g) > 0) === !!r.emblem, offered(g));
+  check(`${tag}WHO: seat 2 (no emblem) is not`, offered(k) === 0, offered(k));
+  if (r.emblem) { const o = g.loyaltyOptions(jace[0]); g.activateLoyalty(jace[0], o.find(q => q.loyalty >= 0) || o[0]); t.settle && t.settle(); check(`${tag}once that turn (606.3)`, offered(g) === 0, offered(g)); }
+}
 // T18: "that player / they can't gain life for the rest of the game" (form life_ban, rd.game, rd.that; Table lifeBans turn 'game',
 // Game#noGain): r.card on seat 0 of three; r.how2 'dealt' deals 2 damage to it (Screaming Nemesis: it deals that much to another
 // target, the AI's pick), 'deals' has it deal 2 damage to seat 1 (Stigma Lasher's trigger). The seats that lost life can't gain
@@ -792,9 +808,15 @@ function pw2Row(r, tag) {
   const pws = [g, h].map(x => { const o = put(x, 'Jace Beleren'); o.counters = { loyalty: 5 }; return o; });
   if (r.src === 'chapter') { const o = put(g, r.card), rec = o.def.triggers[r.ch]; require('../engine2/sim/effects').run(g, rec.a.effects, { src: o, rec, abilityText: rec.a.text }); }
   for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  if (r.src === 'act') {   // The Chain Veil: activated after the first loyalty ability ("as though none ... have been activated")
+    t.active = g; const o0 = g.loyaltyOptions(pws[0]); g.activateLoyalty(pws[0], o0.find(q => q.loyalty >= 0) || o0[0]); t.settle && t.settle();
+    check(`${tag}after one activation, none left`, !g.loyaltyOptions(pws[0]).length);
+    const o = put(g, r.card); lands(g, 4, 'Island'); const rec = o.def.activated[0], info = g.activatable(o, rec); check(`${tag}${r.card} activatable`, !!info);
+    if (info) { g.activate(o, rec, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+  }
   const n = (x, o) => { let k = 0; for (let i = 0; i < 4; i++) { const opts = x.loyaltyOptions(o); if (!opts.length) break; x.activateLoyalty(o, opts.find(q => q.loyalty >= 0) || opts[0]); t.settle && t.settle(); k++; } return k; };
   t.active = g; const a = n(g, pws[0]);
-  check(`${tag}seat 0 activates Jace ${r.twice ? 'twice' : 'once'} this turn`, a === (r.twice ? 2 : 1), a);
+  check(`${tag}seat 0 activates Jace ${r.twice ? 'twice' : 'once'}${r.src === 'act' ? ' more' : ''} this turn`, a === (r.src === 'act' ? 1 : r.twice ? 2 : 1), a);
   t.active = h; h.phase = 'main1'; const b = n(h, pws[1]);
   check(`${tag}WHO: seat 1's Jace only once`, b === 1, b);
   if (r.src === 'chapter') { g.turnKey = 'y6'; pws[0].used = {}; t.active = g; const c = n(g, pws[0]); check(`${tag}"this turn": once on a later turn`, c === 1, c); }

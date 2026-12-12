@@ -33,6 +33,7 @@
 //   tap ["me:Card"] tapped by hand;  untapStep "me" — that seat's untap step;  counter { "me:Card": { "+1/+1": 2 } } counters put on a permanent
 //   permit   "me:Card" — the card (put in exile first) may be cast from exile this turn (then cast with mode: "exile")
 //   flash    { "me:Card": true | false } the card in hand may (not) be cast as though it had flash (person's seat: offered)
+//   nomax    { "me": true } that seat has no maximum hand size now (Game#noMaxHand)
 //   skips    { "me": "Card" } no gap was recorded for that card;  castable { "me:Card": "flashback" | false }
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -233,6 +234,7 @@ function runRow(r) {
       if (!rec) { check(`${tag}${a.on} can use "${a.text}"`, false, h.loyaltyOptions(o).map(x => String(x.a.text).slice(0, 40))); t.active = was; continue; }
       h.activateLoyalty(o, rec); settle(); t.active = was;
     } else if (st.tap) { for (const k of [].concat(st.tap)) { const { g, o } = bfRef(k); if (o) { o.tapped = true; (o.home || g).dirty(); } }
+    } else if (st.nomax) { for (const [seat, want] of Object.entries(st.nomax)) { const g = G(seat); check(`${tag}${seat} ${want ? 'has no' : 'has a'} maximum hand size`, g.noMaxHand() === want, g.noMaxHand()); }   // T18 (402.2)
     } else if (st.draw) { const g = G(st.draw); g.draw(1); settle();
     } else if (st.untapStep) { const g = G(st.untapStep); t.active = g; g.untapStep(); settle();
     } else if (st.counter) { for (const [k, cs] of Object.entries(st.counter)) { const { g, o } = bfRef(k); if (!o) { check(`${tag}${k} is on the battlefield`, false); continue; } for (const [kind, n] of Object.entries(cs)) (o.home || g).addCounter(o, kind, n); } settle();

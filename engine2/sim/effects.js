@@ -4264,7 +4264,14 @@ const OPS = {
         return true;
       }
       case 'extra_land_turn': return extraLandThisTurn(g, e, ctx);
-      case 'pw_twice': if (ctx.announcing) return false; g.pwTwiceKey = g.turnKey; g.note('    loyalty abilities may be activated twice this turn'); return true;   // T18 (Game#loyaltyOptions)
+      case 'pw_again': {   // T18 (The Chain Veil): one more loyalty activation this turn for each planeswalker you control now
+        if (ctx.announcing) return false;
+        const pws = g.bf.filter(o => o.def.types.has('planeswalker'));
+        for (const o of pws) { o.used = o.used || {}; const lk = g.loyKey(); const m = o.used.pwMore && o.used.pwMore.key === lk ? o.used.pwMore : (o.used.pwMore = { key: lk, n: 0 }); m.n++; }
+        if (pws.length) g.note(`    ${pws.map(o => o.def.name).join(', ')}: one more loyalty ability this turn`);
+        return pws.length > 0;
+      }
+      case 'pw_twice': if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true;   // T18 (Game#loyaltyOptions)
       case 'goad': return OPS.goad(g, e, ctx);   // goad filed as a grant
       // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
       // turn'): its effects, aimed where the grant is.
@@ -5366,7 +5373,7 @@ const OPS = {
       return on.length > 0;
     }
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
-    if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.turnKey; g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
+    if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));

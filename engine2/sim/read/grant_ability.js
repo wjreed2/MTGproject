@@ -245,6 +245,10 @@ function inheritOf(at, def) {
   const nm = lc(def && (def.frontName || def.name)), first = nm.split(',')[0].trim();
   for (const n of [nm, first]) if (n) t = t.split(n).join('~');
   { const w = first.split(' ')[0]; if (w.length > 3) t = t.replace(new RegExp('\\b' + w.replace(/[^a-z]/g, '') + '\\b', 'g'), '~'); }   // a short name ("Trazyn")
+  // T18: "Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with ~"
+  // (Agatha's Soul Cauldron): the holders are those creatures, not the source (Game#inheritSources)
+  { const hm = /^creatures you control with \+1\/\+1 counters on them have all activated abilities of all creature cards exiled with ~$/.exec(t);
+    if (hm) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: ['creature'], counter: '+1/+1' } }; }
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -283,7 +287,17 @@ function staticOf(a, e, def) {
   // 702.81, 702.52): a keyword the cards have where they are, read by Game#gyKw (castable 'retrace', live/legal.js, the AI's
   // graveyard casts, Game#draw's dredge)
   { const gk = gyKwOf(a, e); if (gk) return gk; }
-  // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
+  // T18: "You have protection from each of your opponents" (Absolute Virtue, filed as a protection grant to you; 702.16j): the
+  // player's protection, read by Game#playerProtFrom (no damage from what an opponent controls, no target, no enchanting)
+  { const pm = !Object.keys(f).length && e.target && e.target.who === 'you' && lc(e.keyword) === 'protection' && /^you have protection from (each of your opponents)\.?$/.exec(lc(e.text || a.text).trim());
+    if (pm) return { kind: 'player_prot', prot: pm[1] }; }
+  // T18: an Aura / Equipment's 'Enchanted creature has "You have no maximum hand size"' (Nerd Rage): the host's controller has
+  // none while it is attached (Game#noMaxHand asks grants('grantNoMax'))
+  if (/^you have no maximum hand size\.?$/.test(lc(e.text).trim()) && /^(?:enchanted|equipped) creature$/.test(lc(f.text).trim())) return { kind: 'grant_nomax', attached: true };
+  // T18: "<Subtype> spells you cast have prowl {2}{R}" (Hunting Velociraptor, 702.76): Game#prowlCost reads rules().grantProwl
+  { const pm = /^([a-z]+?)s? spells you cast have prowl ((?:\{[^}]+\})+)\.?$/.exec(lc(e.text || a.text).replace(/\s*\([^)]*\)/g, '').trim());
+    if (pm && SUBS().has(pm[1])) return { kind: 'grant_prowl', sub: pm[1], cost: pm[2].toUpperCase() }; }
+  // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
   if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 };
@@ -417,7 +431,10 @@ function groupStatic(words) {
 }
 const TEXT_HEARD = new Set(['etb', 'dies', 'ltb', 'put_into_graveyard']);
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
-const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i];
+// T18: Teferi, Temporal Archmage's emblem (Game#instantLoyalty; live/legal.js offers loyalty abilities at instant speed)
+const INSTANT_LOYALTY = /^you may activate loyalty abilities of planeswalkers you control on any player'?s turn any time you could cast an instant\.?$/i;
+const instantLoyalty = t => INSTANT_LOYALTY.test(String(t || '').trim());
+const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i, INSTANT_LOYALTY];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
 
 /** A granted mana ability's sacrifice cost is the permanent itself ("Sacrifice this land / artifact / creature"): Game#sources
@@ -473,6 +490,10 @@ function formOf(a, e, def) {
   if (/\bbecomes? the monarch\b/i.test(text)) return { form: 'monarch' };
   if (/\bbecomes? a coward\b/i.test(text)) return { form: 'coward' };
   if (/additional lands? this turn/i.test(text)) return { form: 'extra_land_turn' };
+  // T18 (606.3): "For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of
+  // its loyalty abilities have been activated this turn" (The Chain Veil): one more activation this turn for each of your
+  // planeswalkers now (obj.used.pwMore, Game#loyaltyOptions)
+  if (/^you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn\.?$/i.test(text.trim()) && /^for each planeswalker you control, /i.test(at.replace(/^[^:]*:\s*/, ''))) return { form: 'pw_again' };
   // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
   // Assembles the Titans' chapter III): g.pwTwiceKey, read by Game#loyaltyOptions (the static "each turn" is restriction.js rdr.pwTwice)
   if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(text.trim())) return { form: 'pw_twice' };
@@ -656,4 +677,4 @@ function parse(def) {
   return def;
 }
 
-module.exports = { read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, EMBLEMS_READ, DRAW_WATCH };
+module.exports = { instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, EMBLEMS_READ, DRAW_WATCH };

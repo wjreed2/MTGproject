@@ -681,7 +681,7 @@ class Game {
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, creatureTokenMult: 1, tokenExtra: [], tokenReplace: [],
       counterMods: [], entersExtra: [], damageMods: [], labman: null, lantern: false, treasureDouble: false,
-      drawMult: 1, drawMultAll: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
+      drawMult: 1, drawMultAll: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], grantProwl: [], grantNoMax: [], castFrom: [], landUnits: [] };
     // "As long as this creature is in your graveyard, each Human creature you control enters with an additional +1/+1
     // counter on it" (Dearly Departed, read/put_counter.js rd.extra.zone): from the graveyard
     for (const obj of this.you.graveyard) for (const rec of obj.def.replacements || []) for (const e of (rec.a && rec.a.effects) || []) if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone === 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec });
@@ -730,6 +730,8 @@ class Game {
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
+          else if (k.kind === 'grant_prowl') r.grantProwl.push(Object.assign({ src: obj }, k));   // T18: Game#prowlCost
+          else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
       }
@@ -899,8 +901,20 @@ class Game {
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && !(rec.while && !rec.while()) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
-    if (inh) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    for (const s of this.inheritSources(obj)) for (const c of this.inheritFrom(s)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));   // T18 (Agatha's Soul Cauldron)
     return out;
+  }
+  /** T18: the permanents of ours whose "creatures you control with +1/+1 counters on them have all activated abilities of …"
+   *  (def.inherits.holders, read/grant_ability.js inheritOf) gives `obj` those abilities now. */
+  inheritSources(obj) {
+    if (!obj || obj.zone !== 'battlefield' || !this.bf.includes(obj)) return [];
+    let out = null;
+    for (const s of this.bf) { const h = s.def.inherits && s.def.inherits.holders; if (!h || s === obj || s.neutered || s.phasedOut) continue;
+      if (h.types.includes('creature') && !this.isCreature(obj)) continue;
+      if (h.counter && !(((obj.counters || {})[h.counter] || 0) > 0)) continue;
+      (out = out || []).push(s); }
+    return out || [];
   }
   /** The cards whose activated abilities `obj` has ("Thranduil has all activated abilities of all Elf cards in your graveyard"). */
   inheritFrom(obj) {
@@ -923,10 +937,12 @@ class Game {
   /** Mana abilities, the inherited ones included (Thranduil with Elvish Archdruid in the graveyard). */
   manaRecs(obj) {
     const d = obj.def;
-    if (!d.inherits && !obj.gainedMana) return d.manaAbilities;
+    const hs = this.inheritSources(obj);
+    if ((!d.inherits || d.inherits.holders) && !obj.gainedMana && !hs.length) return d.manaAbilities;
     const now = this.table ? this.table.turnId() : this.turnKey;   // a grant until end of turn / your next turn ends (effects mana_group)
     const out = d.manaAbilities.concat((obj.gainedMana || []).filter(rec => !(rec.while && !rec.while())).filter(rec => rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0))));
-    for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    for (const c of d.inherits && !d.inherits.holders ? this.inheritFrom(obj) : []) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    for (const s2 of hs) for (const c of this.inheritFrom(s2)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));   // T18 (Agatha's Soul Cauldron)
     return out;
   }
   /** P54d: why this player can't play lands now ("Players can't play lands": lock no_land; "Target player can't play lands this
@@ -2073,11 +2089,11 @@ class Game {
     if (!src || !src.def) return false;
     const TB = require('./table');
     for (const o of this.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
-      if (e.op !== 'grant_keyword') continue;
-      const rd = RD_GK.read(e, rec.a, o.def);
-      if (rd.form !== 'player_prot' || o.neutered || o.blank || !this.active(o, rec)) continue;
+      if (e.op !== 'grant_keyword' && e.op !== 'grant_ability') continue;
+      const rd = e.op === 'grant_ability' ? (GA.of(e, rec.a, o.def).st || {}) : RD_GK.read(e, rec.a, o.def);   // T18: Absolute Virtue (grant_ability st player_prot)
+      if ((e.op === 'grant_ability' ? rd.kind : rd.form) !== 'player_prot' || o.neutered || o.blank || !this.active(o, rec)) continue;
       const q = rd.protChosenType ? (o.chosenCardType ? TYPE_PLURAL[o.chosenCardType] : null) : String(rd.prot || '').replace(/^from /, '');
-      if (q && TB.protHits(this, q.toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []))) return true;
+      if (q && TB.protHits(this, q.toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []), { home: this })) return true;   // (the player: 'each of your opponents' is judged from its seat)
     }
     return false;
   }
@@ -4260,10 +4276,7 @@ class Game {
     if (!d.subLc.some(s => this.prowlSubs.has(s))) return null;
     const own = d.keywords.get('prowl');
     if (own && /\{/.test(own)) return own;
-    for (const o of this.bf) {
-      const m = /\b([a-z]+) spells you cast have prowl (\{[^ .]+)/i.exec(o.def.text || '');
-      if (m && d.subLc.includes(m[1].toLowerCase().replace(/s$/, ''))) return m[2];
-    }
+    for (const k of this.rules().grantProwl) if (d.subLc.includes(k.sub)) return k.cost;   // T18: read/grant_ability.js grant_prowl
     return null;
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
@@ -4323,7 +4336,7 @@ class Game {
   // without paying their mana costs." is the emblem's, from her −7; Omniscience's is its own).
   /** "You have no maximum hand size": a permanent of this player's that says so (its own words, not a quoted emblem or
    *  granted ability: Wrenn and Seven), or an emblem. Read as it applies, so it ends when the permanent leaves. */
-  noMaxHand() { return this._rdFlag('noMaxHand') || !!this.noMaxGame || (this.noMaxUntil != null && (this.turnSeq || 0) <= this.noMaxUntil) || (this.emblems || []).some(em => RS.emblemNoMax(em.text)) || (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h._rdFlag('noMaxHandAll')); }   // "Players have no maximum hand size": any player's permanent
+  noMaxHand() { return this._rdFlag('noMaxHand') || this.grants('grantNoMax').some(k => k.src.attachedTo && !k.src.neutered && this.bf.includes(k.src.attachedTo)) || !!this.noMaxGame || (this.noMaxUntil != null && (this.turnSeq || 0) <= this.noMaxUntil) || (this.emblems || []).some(em => RS.emblemNoMax(em.text)) || (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h._rdFlag('noMaxHandAll')); }   // "Players have no maximum hand size": any player's permanent
   _rulesText(key, re, own) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(own ? String(d.text || '').replace(/["“][^"”]*["”]/g, '') : (d.text || '')); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
   _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
@@ -4444,7 +4457,7 @@ class Game {
       const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(k.g || this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a)
-      const manaRecs = (d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities).filter(rec => !RKW.maxSpeedOff(this, d, rec));   // K6b: max speed (702.178a)
+      const manaRecs = (d.inherits || obj.gainedMana || this.inheritSources(obj).length ? this.manaRecs(obj) : d.manaAbilities).filter(rec => !RKW.maxSpeedOff(this, d, rec));   // K6b: max speed (702.178a)
       if (!manaRecs.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
       let oneShot = false;
@@ -7224,13 +7237,26 @@ class Game {
   }
 
   // ── planeswalkers ─────────────────────────────────────────────────────────
+  /** T18: the turn a loyalty activation counts in (606.3): this seat's own turn key, or another player's turn (only reachable with
+   *  Teferi, Temporal Archmage's emblem, Game#instantLoyalty) by the table's turn. */
+  loyKey() { return this.table && this.table.active && this.table.active !== this ? 'at:' + this.table.turnId() : this.turnKey; }
+  /** T18: "You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an
+   *  instant" (an emblem's words, read by read/grant_ability.js instantLoyalty): legal.js offers them at instant speed. */
+  instantLoyalty() { return (this.emblems || []).some(em => GA.instantLoyalty(em.text)); }
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
   loyaltyOptions(obj) {
     const d = obj.def;
     if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
     if (this.table && this.table.cantActivateWhy(this, obj, d.loyaltyAbilities[0].a)) return [];   // P54b: Deadlock Trap on a planeswalker
     obj.used = obj.used || {};
-    if (obj.used.pw === this.turnKey && !(obj.used.pw2 !== this.turnKey && (this.pwTwiceKey === this.turnKey || this.bf.some(o => !o.neutered && !o.phasedOut && RS.rdr(o.def).pwTwice)))) return [];   // T18: read/restriction.js (pwTwice, form pw_twice)
+    // 606.3: once a turn; twice with Oath of Teferi / Urza Assembles the Titans (T18: read/restriction.js pwTwice, form pw_twice); The
+    // Chain Veil's "as though none … have been activated" adds one (obj.used.pwMore)
+    const lk = this.loyKey();
+    if (obj.used.pw === lk) {
+      const n = obj.used.pwN && obj.used.pwN.key === lk ? obj.used.pwN.n : 1;
+      const allow = 1 + ((this.pwTwiceKey === lk || this.bf.some(o => !o.neutered && !o.phasedOut && RS.rdr(o.def).pwTwice)) ? 1 : 0) + (obj.used.pwMore && obj.used.pwMore.key === lk ? obj.used.pwMore.n : 0);
+      if (n >= allow) return [];
+    }
     const have = (obj.counters || {}).loyalty || 0;
     const out = [];
     for (const rec of d.loyaltyAbilities) {
@@ -7262,7 +7288,9 @@ class Game {
   }
   activateLoyalty(obj, rec) {
     this.exercise(obj.def);
-    obj.used = obj.used || {}; if (obj.used.pw === this.turnKey) obj.used.pw2 = this.turnKey; obj.used.pw = this.turnKey; this.loyaltyKey = this.turnKey;
+    const lk = this.loyKey();
+    obj.used = obj.used || {}; if (obj.used.pw === lk) obj.used.pw2 = lk; obj.used.pw = lk; this.loyaltyKey = this.turnKey;
+    obj.used.pwN = obj.used.pwN && obj.used.pwN.key === lk ? { key: lk, n: obj.used.pwN.n + 1 } : { key: lk, n: 1 };   // T18: activations this turn (loyaltyOptions)
     const c = obj.counters = obj.counters || {};
     // a +N cost puts loyalty counters as a cost (counter replacements that say "an effect" do not apply: Doubling Season);
     // a -N cost removes them

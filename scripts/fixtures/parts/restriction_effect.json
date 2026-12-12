@@ -2300,5 +2300,8 @@
 {"v":"pw_twice (loyalty abilities twice each turn / this turn)","card":"Urza Assembles the Titans","how":"pw2","src":"chapter","ch":2,"twice":true},
 {"v":"pw_twice (loyalty abilities twice each turn / this turn)","card":null,"note":"false: no such card, once","how":"pw2","src":"none","twice":false},
 {"v":"life_ban for the rest of the game (that player / they)","card":"Screaming Nemesis","how":"gamegain","how2":"dealt"},
-{"v":"life_ban for the rest of the game (that player / they)","card":"Stigma Lasher","how":"gamegain","how2":"deals"}
+{"v":"life_ban for the rest of the game (that player / they)","card":"Stigma Lasher","how":"gamegain","how2":"deals"},
+{"v":"pw_again (one more loyalty activation this turn for each planeswalker you control)","card":"The Chain Veil","how":"pw2","src":"act","twice":false},
+{"v":"instant-speed loyalty on any player's turn (an emblem)","card":"Teferi, Temporal Archmage","how":"pwinst","emblem":true},
+{"v":"instant-speed loyalty on any player's turn (an emblem)","card":"Teferi, Temporal Archmage","note":"false: no emblem","how":"pwinst","emblem":false}
 ]}
