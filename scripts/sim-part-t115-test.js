@@ -207,5 +207,46 @@ row('Inkshield: noncombat damage is not prevented and makes no tokens', { op: ['
   check(L + ': no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Sylvan Library: "At the beginning of your draw step, you may draw two additional cards. If you do, choose two cards in your
+// hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your library." (read/modal.js
+// 'pay_or_top'; Game#draw marks drawnTid; pilot / human.js chooseDrawnBack + choosePayLifeKeep) ──
+const SL = 'Sylvan Library', SLIB = ['Opt', 'Shock', 'Hill Giant', 'Lightning Bolt', 'Memnite'];
+const slSet = (H, seat) => { H.put(seat + ':' + SL); const g = H.G(seat); g.you.library.sort((a, b) => (SLIB.indexOf(a.def.name) + 1 || 99) - (SLIB.indexOf(b.def.name) + 1 || 99)); return g; };
+const names = l => l.map(o => o.def.name);
+row('Sylvan Library WHO, the person: draws three, picks Opt and Shock, pays 4 for Opt, puts Shock on top; op and op2 untouched', { me: [SL].concat(SLIB), op: SLIB, op2: SLIB }, false, (H, L) => {
+  const g = slSet(H, 'me'); H.put('me:Memnite', 'hand');   // a card in hand not drawn this turn
+  Object.assign(H.ans, { may_draw: true, drawn_back: ['Opt', 'Shock'], pay_life_keep: { seq: [true, false] } });
+  const lo = H.G('op').you.library.length, lo2 = H.G('op2').you.library.length;
+  H.turn('me', {});
+  const q = H.asked.find(x => /^drawn_back: /.test(x)) || '';
+  check(L + ': offered the three drawn this turn, not Memnite', /\[Opt, Shock, Hill Giant\]$/.test(q), H.asked);
+  check(L + ': hand Opt, Hill Giant, Memnite', names(g.you.hand).sort().join() === 'Hill Giant,Memnite,Opt', names(g.you.hand));
+  check(L + ': Shock on top', g.you.library[0] && g.you.library[0].def.name === 'Shock', names(g.you.library.slice(0, 2)));
+  check(L + ': me paid 4 (36), op and op2 at 40', H.G('me').you.life === 36 && H.G('op').you.life === 40 && H.G('op2').you.life === 40, H.life());
+  check(L + ': op and op2 libraries untouched', H.G('op').you.library.length === lo && H.G('op2').you.library.length === lo2);
+  check(L + ': no gaps', H.skips().length === 0, H.skips());
+});
+row('Sylvan Library, the person declines the extra cards: one draw, nothing chosen, no life paid', { me: [SL].concat(SLIB) }, false, (H, L) => {
+  const g = slSet(H, 'me'); H.ans.may_draw = false;
+  H.turn('me', {});
+  check(L + ': hand is the one draw', names(g.you.hand).join() === 'Opt', names(g.you.hand));
+  check(L + ': nothing asked about the cards', !H.asked.some(x => /^(drawn_back|pay_life_keep): /.test(x)), H.asked);
+  check(L + ': life 40', g.you.life === 40);
+});
+row('Sylvan Library, the person at 3 life cannot pay 4: both chosen cards go on top, no life question', { me: [SL].concat(SLIB) }, false, (H, L) => {
+  const g = slSet(H, 'me'); g.you.life = 3; Object.assign(H.ans, { may_draw: true, drawn_back: ['Shock', 'Hill Giant'] });
+  H.turn('me', {});
+  check(L + ': not asked to pay', !H.asked.some(x => /^pay_life_keep: /.test(x)), H.asked);
+  check(L + ': Opt kept, the other two on top', names(g.you.hand).join() === 'Opt' && names(g.you.library.slice(0, 2)).sort().join() === 'Hill Giant,Shock', [names(g.you.hand), names(g.you.library.slice(0, 2))]);
+  check(L + ': life 3', g.you.life === 3);
+});
+row('Sylvan Library, the AI on op at 10 life: draws three and puts two back on top without paying', { op: [SL].concat(SLIB), me: SLIB, op2: SLIB }, true, (H, L) => {
+  const g = slSet(H, 'op'); g.you.life = 10;
+  H.turn('op', {});
+  check(L + ': three drawn, two back on top (library one shorter than me\'s)', g.you.library.length === H.G('me').you.library.length - 1, [names(g.you.hand), g.you.library.length, H.G('me').you.library.length]);
+  check(L + ': no life paid (10)', g.you.life === 10, H.life());
+  check(L + ': no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`sim-part-t115: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

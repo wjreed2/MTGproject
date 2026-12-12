@@ -328,6 +328,13 @@ function makeHumanPilot(D) {
       if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'cards', text: ask || `${whoAsks(g)}Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
+    chooseDrawnBack(g, cands, n, src) {   // T115 (Sylvan Library): the person chooses which cards drawn this turn
+      if (n >= cands.length) return cands.slice();
+      return D.choose({ what: 'drawn_back', text: `${src && src.def ? src.def.name + ': c' : 'C'}hoose ${n} card${n === 1 ? '' : 's'} in your hand drawn this turn (for each: pay life or put it on top of your library)`, cands, min: n, max: n, dflt: ai.chooseDrawnBack(g, cands, n, src), private: true });
+    },
+    choosePayLifeKeep(g, o, life, src) {   // T115: pay the life to keep it, or put it on top of the library
+      return D.yesno({ what: 'pay_life_keep', card: o, text: `${src && src.def ? src.def.name + ': p' : 'P'}ay ${life} life to keep ${o.def.name}? (no: it goes on top of your library)`, dflt: ai.choosePayLifeKeep(g, o, life, src), yesWord: 'Pay ' + life + ' life', noWord: 'Top of library' });
+    },
     chooseUpTo(g, cands, n, to) {
       if (n <= 0 || !cands.length) return [];
       return D.choose({ what: 'cards', text: `${whoAsks(g)}Choose any number of cards, up to ${n}${to ? ' (to your ' + to + ')' : ''}`, cands, min: 0, max: n, dflt: ai.chooseUpTo(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });

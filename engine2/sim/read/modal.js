@@ -184,6 +184,15 @@ function readAll(e, text, def) {
   const diffNames = !!(def && /tokens with different names/i.test(def.text || ''));
   if (e.rdUnless || e.rdOnly != null) return { form: 'by', modes: null, by: e.rdUnless ? 'damage' : 'discard' };
   const et = String(e.text || '');
+  // T115: "Choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your
+  // library." (Sylvan Library) filed as two modes (lose_life, tuck): one choice per card, made as it resolves (effects.js modal
+  // 'pay_or_top'; Game#draw marks drawnTid). The modes are this reading's (rdBy).
+  { const m = /^choose (one|two|three) cards? in your hand drawn this turn\. for each of those cards, pay (\d+) life or put (?:the|that) card on top of your library\.?$/.exec(lc(et).trim());
+    const o = e.modes.options;
+    if (m && n === 2 && [].concat(o[0]).length === 1 && [].concat(o[0])[0].op === 'lose_life' && [].concat(o[1]).length === 1 && [].concat(o[1])[0].op === 'tuck') {
+      for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
+    } }
   // the modes' words: bullets in the effect's own text or the ability's, whichever lines up
   let ws = null, head = '', cost = null;
   for (const t of [text, et]) { if (!ws && /•/.test(t)) { ws = modeWords(t, n); if (ws) head = t.split(/\s*•/)[0]; } }

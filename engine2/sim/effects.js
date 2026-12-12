@@ -698,6 +698,7 @@ function announce(g, list, ctx) {
           if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
           continue;
         }
+        if (e.op === 'modal' && e.modes && (RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form === 'pay_or_top') { ctx.announced.add(e); continue; }   // T115: chosen as it resolves, no modes
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
@@ -5609,6 +5610,24 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    // T115 (read/modal.js 'pay_or_top', Sylvan Library): choose N cards in your hand drawn this turn; for each, pay the life
+    // (only with that much life, 119.4) or put it on top of your library
+    if (rd.form === 'pay_or_top') {
+      if (ctx.announcing) return false;
+      const now = g.table ? g.table.turnId() : g.turnKey, cands = g.you.hand.filter(o => o.drawnTid === now);
+      const k = Math.min(rd.n, cands.length);
+      if (!k) { g.note('    no card in hand drawn this turn'); return false; }
+      const picks = (k === cands.length ? cands.slice() : (g.pilot.chooseDrawnBack ? g.pilot.chooseDrawnBack(g, cands, k, ctx.src) : cands.slice(-k))).filter(o => cands.includes(o)).slice(0, k);
+      while (picks.length < k) picks.push(cands.find(o => !picks.includes(o)));
+      for (const o of picks) {
+        if (o.zone !== 'hand') continue;
+        const pay = g.you.life >= rd.life && !!(g.pilot.choosePayLifeKeep && g.pilot.choosePayLifeKeep(g, o, rd.life, ctx.src));
+        if (pay) { g.note(`    pays ${rd.life} life to keep a card`); g.loseLife(rd.life, { pay: true }); }
+        else { g.move(o, 'library', { pos: 'top' }); if (g.you.library[0] !== o && g.you.library.includes(o)) { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); } g.note('    puts a card on top of the library'); }
+      }
+      g.dirty();
+      return true;
+    }
     if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx);   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
