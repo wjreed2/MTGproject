@@ -6173,6 +6173,8 @@ const OPS = {
       } }
     // "The Ring tempts you" filed as a choice of Ring-bearer.
     if (rd.form === 'ring') return !ctx.announcing && ringTempts(g);
+    if (rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T69: runVote cast the votes as the ability began to resolve
+    if (rd.form === 'vote_extra') return false;      // T69: read by runVote (read/vote.js extraOf)
     if (rd.form === 'deck') return false;            // T11: a deck-building rule (a Background as a second commander): nothing in play
     if (rd.form === 'by') return !ctx.announcing;    // T11: the next effect makes this choice (Single Combat: sacrifice_forced 'rest')
     if (rd.form === 'set_x') { if (ctx.announcing) return false; ctx.x = rd.n; g.note(`    X is ${rd.n}`); return true; }   // T11: a die result's X (Wand of Wonder)
@@ -9707,7 +9709,52 @@ function laterChosen(g, list, ctx) {
   (h.endStep = h.endStep || []).push(() => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: list, carry }); });
   return true;
 }
+/**
+ * T69: voting (701.38). A voting spell or ability casts its votes as it begins to resolve: each player (or each opponent), in
+ * turn order starting with its controller (701.38a), votes once, plus once more for each "while voting, you may vote an
+ * additional time" permanent they control (701.38d; read/vote.js extraOf). The tally is kept on ctx.votes { counts (choice:
+ * option -> votes; object: none), top (object: the objects with the most votes or tied), byVoter }: read by the amounts, the
+ * conditions and the filter (read/vote.js). Words of the vote the reader does not know: a gap, ctx.votes null.
+ */
+const RVOTE = require('./read/vote');
+function voteAt(g, ctx) {
+  if (ctx.announcing || ctx.votes !== undefined) return;
+  const text = String(ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || '');
+  if (!/\bvotes for\b/i.test(text)) return;
+  const V = RVOTE.of(text);
+  if (!V) return;
+  if (V.unread) { ctx.votes = null; skip(g, ctx, 'vote not read: ' + V.unread); return; }
+  const games = g.table ? g.table.games : [g], i = Math.max(0, games.indexOf(g));
+  const order = games.slice(i).concat(games.slice(0, i)).filter(h => h && !h.eliminated && !h.over && (V.voters === 'each_player' || h !== g));
+  let cands = null;
+  if (V.kind === 'object') {
+    const all = [...new Set(games.filter(h => h && !h.eliminated).flatMap(h => h.bf))];
+    cands = all.filter(o => (o.home || g) !== g && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
+  }
+  const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text };
+  const counts = {}, per = new Map(), byVoter = [];
+  for (const o of V.opts || []) counts[o] = 0;
+  for (const h of order) {
+    let n = 1;
+    for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
+    for (let k = 0; k < n; k++) {
+      if (V.kind === 'choice') {
+        let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : V.opts[0];
+        if (!V.opts.includes(c)) c = V.opts[0];
+        counts[c]++; byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} votes for ${c}`);
+      } else {
+        if (!cands.length) break;
+        let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : cands[0];
+        if (!cands.includes(c)) c = cands[0];
+        per.set(c, (per.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); g.note(`    ${h.name} votes for ${c.def.name}`);
+      }
+    }
+  }
+  const best = Math.max(0, ...per.values());
+  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter };
+}
 function run(g, list, ctx) {
+  voteAt(g, ctx);
   if (ctx.trigger && !ctx.carried && !ctx.announcing && LATER_CHOSEN.test(String(ctx.abilityText || ''))) return laterChosen(g, list, ctx);
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)

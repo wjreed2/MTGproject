@@ -128,6 +128,7 @@ function classifyReplacement(rec) { return require('./read/replacement').read(re
 function classifyStatic(rec, e) {
   const a = rec.a;
   if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
+  if (e.op === 'choose' && e.rd && e.rd.form === 'vote_extra') return { kind: 'read_elsewhere' };   // T69: 701.38d, effects.js voteAt (read/vote.js extraOf)
   const text = lc(e.text) + ' ' + lc(a.text);
   const f = (e.target && e.target.object) || a.applies_to || {};
   const types = (f.types || []).map(lc);

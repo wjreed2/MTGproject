@@ -767,6 +767,7 @@ function read(e, a, def, where) {
 // Words a permanent's PRINTED rules carry (def.rdr) and that the engine honours there, not through the effect: the effect is read.
 function readByPrinted(e, a, def) {
   const r = def && rdr(def), at = lc(a && a.text), t = lc(e.text) + ' ' + at;
+  if (/^while voting, you (?:may vote an additional time|get an additional vote)\.?$/.test(at.replace(/ ?\([^)]*\)/g, '').trim()) && require('./vote').extraOf(def)) return true;   // T69: 701.38d, effects.js voteAt
   if (r) {
     if (r.locks.length && locksCover(a, e.restriction_kind)) return true;
     if (r.cantBlockSelf && /can'?t block\b/.test(t)) return true;
