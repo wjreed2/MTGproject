@@ -3330,10 +3330,6 @@
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
-    "Old Stickfingers": [
-     "the deck check never saw this work: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order.",
-     "the engine can't yet do: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order."
-    ],
     "Polluted Cistern // Dim Oubliette": [
      "the deck check never saw this work: When you unlock this door, mill three cards, then return a creature card from your graveyard to the battlefield.",
      "the deck check never saw this work: Whenever one or more cards are put into your graveyard from your library, each opponent loses 1 life for each card type among those cards.",
@@ -3835,10 +3831,7 @@
      "the deck check never saw this work: Draw three cards, then put two cards from your hand on top of your library in any order."
     ],
     "Commandeer": [
-     "the deck check never saw this work: Gain control of target noncreature spell.",
-     "the deck check never saw this work: You may choose new targets for it.",
-     "the engine can't yet do: Gain control of target noncreature spell.",
-     "the engine can't yet do: You may choose new targets for it."
+     "the deck check never saw this work: Gain control of target noncreature spell."
     ],
     "Ink-Eyes, Servant of Oni": [
      "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
