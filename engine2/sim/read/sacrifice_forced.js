@@ -389,10 +389,14 @@ function parse(def) {
 // The rules a permanent prints about being sacrificed (read once, def.rdSac; Game#sacrifice reads it):
 //   self      "This artifact can't be sacrificed" / "<Name> … can't be sacrificed" (Hithlain Rope, Alexios)
 //   fromOpps  "Spells and abilities your opponents control can't cause you to sacrifice permanents" (Sigarda, Tajuru Preserver)
+//   trigTokens "Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control" (The Master, Multiplied)
 const PROTECT = [
   [/^(?:this (?:artifact|creature|permanent|enchantment|land)|~) can'?t be sacrificed\.?$/, () => ({ self: true })],
   [/\bcan'?t be sacrificed\b/, (s, nm) => (nm && [nm, short(nm)].some(x => x && new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[^."]*\\bcan\'?t be sacrificed\\b').test(s)) ? { self: true } : null)],
   [/^spells and abilities your opponents control can'?t cause you to sacrifice permanents\.?$/, () => ({ fromOpps: true })],
+  // T36: "Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control." (The Master,
+  // Multiplied): Game#trigTokenSafe (Game#sacrifice, Game#move to exile, myriad's end-of-combat exile)
+  [/^triggered abilities you control can'?t cause you to sacrifice or exile creature tokens you control\.?$/, () => ({ trigTokens: true })],
   // T33: Assault Suit, "Equipped creature gets +2/+2, has haste, can't attack you …, and can't be sacrificed" (Game#sacProtected:
   // the creature this Equipment is attached to)
   [/^equipped creature\b[^."]*\bcan'?t be sacrificed$/, () => ({ equipped: true })],
