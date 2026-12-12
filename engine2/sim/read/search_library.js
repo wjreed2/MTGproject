@@ -236,6 +236,9 @@ function searchWords(s, rd, e) {
     // any other "where X is …" read by read/amount.js (Rampant Rejuvenator: "this creature's power"): counted as it resolves
     const wy = !wx && f[2] === 'x' && /^,? where x is ([a-z0-9 ,'-]+?)$/.exec((f[5] || '').trim());
     if (wy && amountOk(wy[1])) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: wy[1] }; f[5] = ''; } }
+  // T101: "… search your library for up to three basic Forest cards instead of two" (Nissa's Pilgrimage's spell mastery): the
+  // search before it again with this count; what is done with the cards is that search's (copied by walk: rd.insteadOfN)
+  { const io = /^ instead of (one|two|three|four)$/.exec(f[5] || ''); if (io && rd.n !== 'all' && typeof rd.n === 'number') { rd.insteadOfN = numOf(io[1]); f[5] = ''; } }
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (rd._byNameOnly) { delete rd._byNameOnly; if (!find.nameOf && !find.sameName) { rd.unread = 'search zones: ' + zoneW; return rd; } }
   if (each) find.each = each;
@@ -257,13 +260,19 @@ function actions(r, rd, form) {
   // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (Archdruid's Charm): where
   // it goes by its card type (the data's branch after it, "if it's a land card": put onto the battlefield, is claimed: rdBy)
   if ((m = eat(new RegExp('\\bputs? ' + OBJ + ' onto the battlefield( tapped)? if (?:it|that card)(?:\'s| is) an? (land|creature|artifact|enchantment) card[.,]? otherwise,? puts? ' + OBJ + ' into your hand')))) { rd.to = 'byType'; rd.byType = { type: m[2], tapped: !!m[1] }; rd.toWhose = 'owner'; }
+  // T101: "put one onto the battlefield tapped and the rest into your hand" whose two halves the data also filed as ops of their
+  // own (Nissa's Pilgrimage: play_from_zone + draw 'the rest'): the split is read here first; walk claims those ops (rdBy)
+  if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
+    const z1 = zoneOf(m[2]), z2 = zoneOf(m[3]);
+    rd.split = { n: numOf(m[1]), to: z1.to, tapped: z1.tapped, rest: z2.to, restTapped: z2.tapped }; rd.to = 'split'; rd.toWhose = z1.whose; rd._splitWords = m[0];
+  }
   for (const t of rd._sibPre || []) if (t && s.includes(t)) s = s.replace(t, ' ');     // another op's words (Peregrination's "shuffle, then scry 1")
   if (eat(new RegExp('\\b(?:and )?reveals? ' + OBJ + '\\b'))) rd.reveal = true;
   if ((m = eat(/\b(?:and |, )?(?:then )?(?:that player |they )?shuffles?(?: (?:your|their) library)?(?:,? and puts? (?:that card|it|them|those cards|the card) on top(?: of (?:your|their) library)?( in any order)?)/))) { rd.shuffle = true; rd.to = 'top'; rd.toWhose = 'owner'; if (m[1]) rd.anyOrder = true; }
   // "then shuffle and put that card third from the top" (Long-Term Plans): rd.depth
   if ((m = eat(/\b(?:and |, )?(?:then )?shuffles?(?: (?:your|their) library)?,? and puts? (?:that card|it) (second|third|fourth|fifth) from the top(?: of (?:your|their) library)?/))) { rd.shuffle = true; rd.to = 'top'; rd.toWhose = 'owner'; rd.depth = { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]]; }
   if ((m = eat(new RegExp('\\b(?:and )?puts? ' + OBJ + ' into your hand or (?:into your )?graveyard')))) { rd.to = 'choice'; rd.choices = ['hand', 'graveyard']; rd.toWhose = 'owner'; }
-  else if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three|\\w+) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
+  else if (rd.to !== 'split' && (m = eat(new RegExp('\\b(?:and )?puts? (one|two|three|\\w+) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
     const z1 = zoneOf(m[2]), z2 = zoneOf(m[3]);
     rd.split = { n: numOf(m[1]), to: z1.to, tapped: z1.tapped, rest: z2.to, restTapped: z2.tapped }; rd.to = 'split'; rd.toWhose = z1.whose;
   } else if ((m = eat(new RegExp('\\b(?:and )?(?:then )?puts? ' + OBJ + ' ' + ZONE)))) { const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = z.tapped; rd.toWhose = z.whose;
@@ -464,6 +473,28 @@ function read(e, a, def, done) {
     for (const x of all) if (x.op === 'gain_life' && !x.text && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')) rd._sib.push('you gain ' + x.n.value + ' life');
     searchWords(s.replace(/^then /, ''), rd, e);
     delete rd._sib; delete rd._sibPre;
+    // T101: the split's halves the data filed as ops of their own (a play_from_zone "put one onto the battlefield tapped", a draw
+    // "the rest into your hand"): done by this search, so they do nothing themselves (rdBy); any other op left over stays unread
+    if (rd._splitWords) { const sw = rd._splitWords; delete rd._splitWords;
+      if (!rd.unread) for (const x of all) if (x && x !== e && (x.op === 'play_from_zone' || x.op === 'draw') && x.text) { const t = strip(clean(x.text, def)).replace(/\.? ?then shuffle$/, '').replace(/^(?:and )?/, '');
+        if (t.length > 8 && sw.includes(t)) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
+          if (x.rd) { const k0 = x.rd.key; x.rd = { key: k0, form: 'by', by: 'search_library', who: null, may: false, n: null }; } } } }
+    // T101: "… instead of two" (rd.insteadOfN): the earlier search of the card with that count, its actions copied
+    if (rd.insteadOfN != null && !rd.unread) {
+      const prev = [];
+      const fl = xs => { for (const x of xs || []) if (x) { if (x.op === 'search_library' && x !== e) prev.push(x); fl(x.sub); } };
+      for (const k of ['statics', 'triggers', 'activated']) for (const r of (def && def[k]) || []) fl((r.a || r).effects);
+      const p0 = prev.find(x => x.rd && !x.rd.unread && x.rd.form === 'search' && x.rd.n === rd.insteadOfN && JSON.stringify(x.rd.find) === JSON.stringify(rd.find) && x.rd.upTo === rd.upTo);
+      if (!p0) rd.unread = 'search qualifier: instead of ' + rd.insteadOfN;
+      else {
+        for (const k of ['reveal', 'to', 'split', 'tapped', 'toWhose', 'shuffle']) if (p0.rd[k] !== undefined) rd[k] = p0.rd[k];
+        // the condition this one is under replaces the earlier search when true (effects.js search_library rd.replacedBy)
+        let br = null; const fb = xs => { for (const x of xs || []) if (x && !br) { if (x.op === 'branch' && (x.sub || []).length === 1 && x.sub[0] === e) br = x; else fb(x.sub); } };
+        fb(a && a.effects);
+        if (!br || !br.condition || !require('./branch').isRead(br.condition)) rd.unread = 'search qualifier: instead of ' + rd.insteadOfN + ' (no condition read)';
+        else Object.defineProperty(p0.rd, 'replacedBy', { value: br.condition, configurable: true, writable: true, enumerable: false });
+      }
+    }
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
     // T20: the found card stays in the library for the "if" sentences after it, and the ability ends "Then shuffle." (Scholar of

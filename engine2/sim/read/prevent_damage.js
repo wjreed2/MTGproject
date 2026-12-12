@@ -29,7 +29,7 @@
 //           'host_ctl' | 'target' | 'chosen'
 //   then    what follows what was prevented: { k: 'remove_counter', kind, n: 1 | 'that' } | { k: 'put_counter', kind,
 //           n: 1 | 'that', on: 'self' | 'that' } | { k: 'gain_life' } | { k: 'draw', who: 'source_ctl' } | { k: 'mill', who:
-//           'you' | 'each_opponent', mult } | { k: 'exile_top' } | { k: 'damage', who: 'source_ctl' } (the shield's source deals that
+//           'you' | 'each_opponent', mult } | { k: 'exile_top' } | { k: 'damage', who: 'source_ctl' } | { k: 'reflex_damage', other } (T103) (the shield's source deals that
 //           much to the prevented source's controller)
 //   cond    'counter:<kind>' (only while it has such a counter) | 'untapped' (only while this permanent is untapped) |
 //           'monarch' | 'creature' (while you control a creature) | 'your_turn' (during your turn)
@@ -172,6 +172,9 @@ function readThen(r) {
   if (/^each opponent mills that many cards$/.test(r)) return { k: 'mill', who: 'each_opponent', mult: 1 };
   if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
   if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
+  // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
+  // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)
+  if ((m = /^when damage is prevented this way, ~ deals that much damage to any (other )?target$/.exec(r))) return { k: 'reflex_damage', other: !!m[1] };
   return undefined;
 }
 const AMT = /^(?:that damage|(\w+) of that damage|all but (\w+) of that damage|half that damage, rounded (up|down))$/;
@@ -293,7 +296,7 @@ function sentencesOf(at, def) {
   return body.split(/(?<=\.)\s+|\s*•\s*|\n/).map(x => x.trim()).filter(Boolean).map(x => x
     .replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove|return|put|reveal)\b/.test(m) ? '' : m))
     .replace(/^[a-z' ]+ — /, '')
-    .replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')
+    .replace(/^(?:when(?! damage is prevented this way\b)|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')   // (T103: a reflexive "when damage is prevented this way" is the shield's own rider)
     .trim()).filter(Boolean);
 }
 

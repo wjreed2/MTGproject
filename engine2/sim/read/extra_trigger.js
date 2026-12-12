@@ -48,16 +48,27 @@ function subjectOf(s0) {
 }
 
 /** The doubling a static's words give, or { unread }. */
-function readWords(a, e) {
-  const t = sentence(a), why = String((a && a.text) || (e && e.text) || '').slice(0, 160);
+function readWords(a, e, def) {
+  let t = sentence(a);
+  const why = String((a && a.text) || (e && e.text) || '').slice(0, 160);
   if (a && a.kind !== 'static') return { unread: why };                                  // granted, activated (Lwaxana), replacement (Valeyard)
   if (/^creatures you control can boast twice during each of your turns rather than once\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'boast' } };
   if (/^room abilities of dungeons you own trigger an additional time\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'venture' } };
   let m = ATTACK_RE.exec(t);
   if (m) return { st: { kind: 'attack_trigger_extra', whose: m[1] ? 'you' : 'any' } };
   { const x = require('./trigger_cast_spell').extraOf(t); if (x && /^if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: x }; }
+  // T103: "As long as Cloud is equipped, if a triggered ability of …": the condition is read by read/branch.js (its printed
+  // words, case kept for the name check); Game#rules checks k.condition. A condition it cannot read stays unread.
+  let condition = null;
+  { const cm = /^as long as ([^,]+), (if a triggered ability of .+)$/.exec(t);
+    if (cm) { const raw = String(a.text || '').replace(/\s+/g, ' ').trim(), cut = raw.indexOf(','); condition = { text: raw.slice(0, cut) };
+      const rd = require('./branch').read(condition); if (!rd || rd.k === 'text' || rd.unread) return { unread: why }; t = cm[2]; } }
   m = SRC_RE.exec(t);
   if (m) {
+    // "Cloud or an Equipment attached to it": the source itself or an Aura / Equipment attached to it
+    const so = /^(.+?) or an? (equipment|aura) attached to (?:it|him|her|them)$/.exec(m[1]);
+    if (so && (so[1] === '~' || so[1] === 'this creature' || (def && lc(def.name).split(',')[0] === so[1]))) return { st: Object.assign({ kind: 'src_trigger_extra', attached: false, selfOr: so[2], f: null, another: [] }, condition ? { condition } : {}) };
+    if (condition) return { unread: why };
     const sj = subjectOf(m[1]);
     if (!sj) return { unread: why };
     if (sj.attached) return { st: { kind: 'src_trigger_extra', attached: true, f: null, another: [] } };
@@ -75,7 +86,7 @@ function readWords(a, e) {
 /** e.rd for one extra_trigger effect: { st } or { unread }. */
 function read(e, a, def) {
   if (e.rd && e.rd.part === 'extra_trigger') return e.rd;
-  const r = readWords(a, e);
+  const r = readWords(a, e, def);
   e.rd = Object.assign({ part: 'extra_trigger' }, r);
   return e.rd;
 }
@@ -88,6 +99,7 @@ function parse(def) {
 /** Does a src_trigger_extra doubler x (on x.src) apply to a triggered ability of src (g = the doubler's controller)? */
 function srcFits(g, x, src, F) {
   if (x.attached) return x.src.attachedTo === src;
+  if (x.selfOr) return !!src && src.zone === 'battlefield' && (src === x.src || (src.attachedTo === x.src && (x.selfOr === 'aura' ? src.def.isAura : src.def.isEquipment)));
   if (!src) return false;
   const onStack = src.zone === 'stack';   // a spell's own triggers ("when you cast this spell"): the spell alternatives only
   if (!onStack && src.zone !== 'battlefield') return false;
