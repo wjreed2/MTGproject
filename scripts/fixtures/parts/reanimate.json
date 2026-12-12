@@ -3214,6 +3214,7 @@
      "skipped": false
     }
    ]
-  }
- ]
+  },
+{"card": "Metallurgic Summonings", "variation": "T38 all of a kind from your graveyard to your hand (activated; 'Activate only if you control six or more artifacts' is the ability's)", "text": "{3}{U}{U}, Exile this enchantment: Return all instant and sorcery cards from your graveyard to your hand. Activate only if you control six or more artifacts.", "steps": [{"put": "me:Metallurgic Summonings"}, {"put": "me:Sol Ring"}, {"put": "me:Mind Stone"}, {"put": "me:Arcane Signet"}, {"put": "me:Fellwar Stone"}, {"put": "me:Thought Vessel"}, {"graveyard": ["me:Lightning Bolt", "me:Counterspell", "me:Divination", "me:Hill Giant"]}, {"activatable": {"me:Metallurgic Summonings": false}}, {"put": "me:Wayfarer's Bauble"}, {"activate": "me:Metallurgic Summonings"}, {"where": {"me:Lightning Bolt": "hand", "me:Counterspell": "hand", "me:Divination": "hand", "me:Hill Giant": "graveyard", "me:Metallurgic Summonings": "exile"}}]}
+]
 }

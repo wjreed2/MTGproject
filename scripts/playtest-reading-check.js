@@ -36,6 +36,9 @@
 //     trigger_unread     an attack trigger read/trigger_attack.js leaves unread (it never triggers in play)
 //     who_chooses        "target creature that player controls" (one player's objects; the filter can only say every
 //                        opponent's) or "target player exiles a card from their graveyard" (that player chooses; no field)
+//   (added by T37, 12 Dec: Court of Locthwain, Caves of Chaos Adventurer)
+//     free_conditional   a play_from_zone permission read as free whose own words do not say so, the ability's "without paying"
+//                        sentence being conditional ("If you're the monarch, …"): played for nothing when the condition is false
 //   (added by DET4, 11 Dec D4c audit: Raffine, Scheming Seer)
 //     attack_as_tapped   a filter whose words say attacking / blocking held as tapped: true with no attacking field (a
 //                        vigilance attacker is left out, any tapped creature passes)
@@ -172,6 +175,20 @@ function giveChosen(e, a) {
 //    Only the cut cutOf reads ({N} less, for each / if / during your turn): "{4}{B} less", "{X} less" stay flagged.
 // Proven in play: scripts/sim-part-draw-test.js (to_hand rows: no draw event) and scripts/sim-part-activated-test.js (channel cuts).
 const RA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'activated'));
+// T37 (12 Dec), free_conditional: a play_from_zone permission the reader reads as free (rd.free) while its own words do not say
+// "without paying" and every "without paying" sentence of the ability is a conditional "If <condition>, …" other than "If you do" /
+// "If you cast a spell this way" (Court of Locthwain: "If you're the monarch, … you may cast a spell from among cards exiled with
+// this enchantment without paying its mana cost"; Caves of Chaos Adventurer: "If you've completed a dungeon, …"): the free part is
+// the condition's, so the plain permission would be played for nothing (a silent fault: no gap).
+function freeFromCondition(e, a, face, oracle) {
+  try {
+    if (/without paying/i.test(String(e.text || ''))) return false;
+    const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
+    if (!rd || rd.unread || !rd.free) return false;
+    const sents = String((a && a.text) || '').split(/(?<=\.)\s+/).filter(x => /without paying/i.test(x));
+    return sents.length > 0 && sents.every(x => /^if\b/i.test(x.trim()) && !/^if you do\b|^if you cast (?:a|the) (?:spell|card|copy) this way\b/i.test(x.trim()));
+  } catch (_) { return false; }
+}
 function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
@@ -620,6 +637,7 @@ function checkFace(face, oracle, kwNames) {
     for (const e of all) {
       cur = e;
       if (e.op === 'draw' && !kwLine && !/\bdraws?\b|\bdrawn\b|\bconniv|\bcycl/.test(al) && /\binto (?:your|their|its owner's) hand\b/.test(al) && !drawMoves(e, a, face, oracle)) W('effect_type', `draw, but the words put cards into a hand without drawing: ${at.trim().slice(0, 90)}`);
+      if (e.op === 'play_from_zone' && freeFromCondition(e, a, face, oracle)) W('free_conditional', `a permission read as free (without paying its mana cost) whose own words do not say so; the ability's "without paying" is conditional: ${at.trim().slice(0, 90)}`);
       if (e.op === 'destroy' && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text))) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);

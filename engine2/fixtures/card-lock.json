@@ -1254,9 +1254,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Ignite the Future": [
-     "the deck check never saw this work: If this spell was cast from a graveyard, you may play cards this way without paying their mana costs."
-    ],
     "Marionette Master": [
      "the engine can't yet do: Fabricate 3 (When this creature enters, put three +1/+1 counters on it or create three 1/1 colorless Servo artifact creature tokens.) Whenever an artifact you control is put into a graveyard from the battlefield, target opponent loses life equal to this creature's power."
     ],
@@ -1943,10 +1940,6 @@
     "Teferi, Master of Time": [
      "the engine can't yet do: You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant."
     ],
-    "Teferi, Temporal Pilgrim": [
-     "the deck check never saw this work: −12: Target opponent chooses a permanent they control and returns it to its owner's hand.",
-     "the engine can't yet do: −12: Target opponent chooses a permanent they control and returns it to its owner's hand."
-    ],
     "Teferi's Talent": [
      "the deck check never saw this work: Whenever you draw a card, put a loyalty counter on enchanted planeswalker."
     ],
@@ -2003,11 +1996,6 @@
     ],
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
-    ],
-    "Not of This World": [
-     "the deck check never saw this work: Counter target spell or ability that targets a permanent you control.",
-     "the deck check never saw this work: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater.",
-     "the engine can't yet do: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater."
     ],
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
@@ -2864,9 +2852,7 @@
      "the engine can't yet do: Goad each creature that had counters put on it this way."
     ],
     "Anya, Merciless Angel": [
-     "the deck check never saw this work: As long as an opponent's life total is less than half their starting life total, Anya has indestructible.",
-     "the engine can't yet do: Anya gets +3/+3 for each opponent whose life total is less than half their starting life total.",
-     "the engine can't yet do: As long as an opponent's life total is less than half their starting life total, Anya has indestructible."
+     "the engine can't yet do: Anya gets +3/+3 for each opponent whose life total is less than half their starting life total."
     ],
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",

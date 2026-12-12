@@ -263,6 +263,9 @@ function readOf(n) {
     // T6: 'creature card in that player's graveyard' (One Ring to Rule Them All: each opponent loses 1 life for each): that player's own graveyard (ctx.tpNow)
     { const tg = /^(?:([a-z]+) )?cards? in that player's graveyard$/i.exec(String(of.text || '').trim());
       if (tg && (!tg[1] || ['creature', 'artifact', 'land', 'instant', 'sorcery', 'enchantment', 'planeswalker'].includes(tg[1].toLowerCase()))) return { what: 'count', count: 'tpCards', zone: 'graveyard', whose: 'player', perPlayer: true, cardType: tg[1] ? tg[1].toLowerCase() : null, words: of.text, t6: true }; }
+    // T37: 'cards that player owns in exile' (Kaya, Orzhov Usurper's -5: "damage to target player equal to the number of cards that
+    // player owns in exile"): that player's own exile (a card is exiled to its owner's zone), the player chosen on the stack (ctx.tpNow)
+    if (/^cards? that player owns in exile$/i.test(String(of.text || '').trim()) && of.zone === 'exile') return { what: 'count', count: 'tpCards', zone: 'exile', whose: 'player', perPlayer: true, cardType: null, words: of.text, t6: true };   // (t6: counted by filter.js ownAmount, not the older count path)
     // T6: 'for each opponent who has one or fewer cards in hand' (Bandit's Talent), filed as a count of the opponents' with that text
     { const oh = /^(one|two|three|four|five|\d+) or fewer cards in hand$/i.exec(String(of.text || '').trim());
       if (oh && of.controller === 'opp') return { what: 'count', count: 'oppsHand', max: num(oh[1].toLowerCase()), words: of.text, t6: true }; }

@@ -22,6 +22,7 @@
 //   endStep    "seat"  the delayed "at the beginning of the next end step" triggers of that turn
 //   leave      "me:Card" (to: zone) the permanent leaves the battlefield
 //   sba        run the state-based actions
+//   attack     "seat:Card" | [..]  (T38) it is attacking (and tapped)
 //   pilot      { seat: { decline: true (every may / optional target: no), pickCard: "Name" (a hidden-zone choice) } }
 //   human      "seat"  that seat is the person (engine2/live/human.js); `answers` { what: answer } script its prompts
 //   where      { "seat:Card": "exile" | "battlefield" | "graveyard" | "hand" | "library" | "command" | "gone" }  (the card's zone;
@@ -180,6 +181,7 @@ function runRow(r) {
       g.queue.push({ src: o, rec, evt }); settle();
     } else if (st.endStep) {
       const g = G(st.endStep); t.active = g; g.runAt(g.endStep); settle(); if (process.env.LOG) console.log('    stack after end step:', t.stack.length, t.running, g.queue.length);
+    } else if (st.attack) { for (const k of [].concat(st.attack)) { const { g, o } = bfRef(k); if (!o) { check(`${tag}${k} is on the battlefield`, false); continue; } o.attacking = true; o.tapped = true; g.dirty(); }   // (T38) it is attacking
     } else if (st.leave) {
       const { g, o } = bfRef(st.leave); if (!o) { check(`${tag}${st.leave} is on the battlefield`, false); continue; }
       (o.home || g).move(o, st.to || 'graveyard'); settle();

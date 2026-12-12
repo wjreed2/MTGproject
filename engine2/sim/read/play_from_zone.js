@@ -89,7 +89,10 @@ function classify(e, rd, w, at, def, a) {
   const who = (e.target && e.target.who) || null;
   const f = (e.target && e.target.object) || {};
   rd.from = from; rd.to = to;
-  rd.free = FREE.test(w) || (FREE.test(at) && /\b(?:cast|play)\b/.test(w) && !/\bmay cast\b[^.]*\bfor\b/.test(w));
+  // (T37: a later "If <condition>, you may play cards this way without paying their mana costs" is a conditional rider, read by
+  // read/cost.js by play_free (Ignite the Future): not this permission's own words, so not free here)
+  const atFree = String(at).replace(/(?:^|\.\s+)if [^.]*, you may (?:play|cast) [^.]*\bthis way without paying [^.]*\.?/g, '.');
+  rd.free = FREE.test(w) || (FREE.test(atFree) && /\b(?:cast|play)\b/.test(w) && !/\bmay cast\b[^.]*\bfor\b/.test(w));
   rd.anyMana = ANY_MANA.test(at);
   rd.verb = /\bplay\b/.test(w) ? 'play' : 'cast';
   rd.targeted = /\btarget\b/.test(w);                         // "cast target instant card from your graveyard": chosen as it goes on the stack

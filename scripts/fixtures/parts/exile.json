@@ -1821,6 +1821,7 @@
      }
     }
    ]
-  }
- ]
+  },
+{"card": "Settle the Wreckage", "seats": 3, "variation": "T38 all attacking creatures target player controls: that player's attackers only (not their other creatures, not the other opponent's attackers)", "text": "Exile all attacking creatures target player controls.", "steps": [{"put": "op:Hill Giant"}, {"put": "op:Air Elemental"}, {"put": "op:Serra Angel"}, {"put": "op2:Air Elemental"}, {"attack": ["op:Hill Giant", "op:Air Elemental", "op2:Air Elemental"]}, {"cast": "me:Settle the Wreckage", "aim": "player:op"}, {"where": {"op:Hill Giant": "exile", "op:Air Elemental": "exile", "op:Serra Angel": "battlefield", "op2:Air Elemental": "battlefield"}}, {"skipped": false}]}
+]
 }

@@ -1799,6 +1799,10 @@
      }
     }
    ]
-  }
- ]
+  },
+{"card": "Clone Legion", "seats": 3, "variation": "T38 for each creature target player controls, a token copy (you create them; only that player's creatures)", "text": "For each creature target player controls", "steps": [{"put": "op2:Serra Angel"}, {"put": "op2:Hill Giant"}, {"put": "op:Air Elemental"}, {"cast": "me:Clone Legion", "aim": "player:op2"}, {"expect": {"tok:me:Serra Angel:1": "tok:me:Serra Angel:1", "tok:me:Hill Giant:1": "tok:me:Hill Giant:1", "tok:me:Air Elemental:0": "tok:me:Air Elemental:0", "tok:op2:Serra Angel:0": "tok:op2:Serra Angel:0", "tok:op:Air Elemental:0": "tok:op:Air Elemental:0", "nontok:op2:Serra Angel:1": "nontok:op2:Serra Angel:1"}}, {"skipped": false}]},
+{"card": "Clone Legion", "seats": 3, "variation": "T38 for each creature target player controls: the other opponent's", "text": "For each creature target player controls", "steps": [{"put": "op2:Serra Angel"}, {"put": "op:Air Elemental"}, {"put": "op:Hill Giant"}, {"cast": "me:Clone Legion", "aim": "player:op"}, {"expect": {"tok:me:Air Elemental:1": "tok:me:Air Elemental:1", "tok:me:Hill Giant:1": "tok:me:Hill Giant:1", "tok:me:Serra Angel:0": "tok:me:Serra Angel:0"}}, {"skipped": false}]},
+{"card": "Doppelgang", "seats": 3, "variation": "T38 for each of X target permanents, X token copies of each (X=2: two targets, two copies each, yours)", "text": "For each of X target permanents", "steps": [{"put": "me:Sol Ring"}, {"put": "op:Serra Angel"}, {"put": "op2:Hill Giant"}, {"cast": "me:Doppelgang", "x": 2, "aims": ["me:Sol Ring", "op:Serra Angel"]}, {"expect": {"tok:me:Sol Ring:2": "tok:me:Sol Ring:2", "tok:me:Serra Angel:2": "tok:me:Serra Angel:2", "tok:me:Hill Giant:0": "tok:me:Hill Giant:0", "tok:op:Serra Angel:0": "tok:op:Serra Angel:0"}}, {"skipped": false}]},
+{"card": "Doppelgang", "seats": 3, "variation": "T38 for each of X target permanents (X=1: one target, one copy)", "text": "For each of X target permanents", "steps": [{"put": "op2:Hill Giant"}, {"put": "op:Serra Angel"}, {"cast": "me:Doppelgang", "x": 1, "aims": ["op2:Hill Giant"]}, {"expect": {"tok:me:Hill Giant:1": "tok:me:Hill Giant:1", "tok:me:Serra Angel:0": "tok:me:Serra Angel:0"}}, {"skipped": false}]}
+]
 }

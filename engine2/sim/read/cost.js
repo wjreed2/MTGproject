@@ -454,11 +454,16 @@ function readReduction(e, a, def) {
     // the cut holds while such a creature can be targeted, and then the spell must target one (Game#spellCost targetIf,
     // effects.js legalTarget)
     const ti = e.condition && /^if it targets an? (tapped|attacking) creature\.?$/i.exec(String(e.condition.text || '').trim());
-    const ta = !ti && e.condition && /^if it targets (an? [a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim());
+    const ta = !ti && !/^if it targets a spell or ability\b/i.test(String((e.condition && e.condition.text) || '').trim()) && e.condition && /^if it targets (an? [a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim());
     const tAim = ta && aimOf(ta[1], def);
-    if (ti) out.targetIf = ti[1].toLowerCase();
-    else if (tAim && !tAim.self && !tAim.host) out.targetIf = { aim: tAim };
-    else if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
+    // T37: "This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or
+    // greater" (Not of This World): while such a stack item is there, and the spell must then target one (Game#spellCost targetIf
+    // stack; effects.js counterFits)
+    const ts = !ti && e.condition && /^if it targets a spell or ability that targets a creature you control with power (\d+) or greater\.?$/i.exec(String(e.condition.text || '').trim());
+    if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
+    else if (ti) out.targetIf = ti[1].toLowerCase();
+    else if (!ts && tAim && !tAim.self && !tAim.host) out.targetIf = { aim: tAim };
+    else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
@@ -490,7 +495,29 @@ function readReduction(e, a, def) {
   // cost to less than one mana." (Zirda, the Dawnwaker): Game#groupAbilityCut with any permanent's (or card's) ability of yours
   { const z = /^abilities you activate that aren'?t mana abilities cost \{(\d+)\} less to activate\.? this effect can'?t reduce the mana in that cost to less than one mana\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
     if (z) return { scope: 'ability', by: 'group', types: ['any'], mine: true, n: +z[1], floor: 1 }; }
+  // T37: an alternative cost a permanent gives its controller for the spells they cast (118.9, 601.2b; a choice, never forced):
+  // "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast" (Fist of Suns, Jodah), "Once during each
+  // of your turns, you may cast an enchantment spell by paying life equal to its mana value rather than paying its mana cost"
+  // (Demon of Fate's Design; Access Maze: 'a spell from your hand'). Game#grantedAlts offers it; Game#castable mode 'granted'.
+  if (a.kind === 'static') {
+    const t0 = trim(at || text).replace(/\s+/g, ' ');
+    const q1 = /^you may pay ((?:\{[wubrgc0-9]\})+) rather than pay the mana cost for (?:([a-z ]+?) )?spells you cast\.?$/i.exec(t0);
+    const q2 = !q1 && /^once during each of your turns, you may cast (?:a spell from your hand|an? ([a-z ]+?) spell) by paying life equal to its mana value rather than paying its mana cost\.?$/i.exec(t0);
+    const kw = q1 ? q1[2] : q2 ? q2[1] : null, ws = kw ? lc(kw).split(/\s+/) : [];
+    if ((q1 || q2) && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return Object.assign({ scope: 'by', by: 'granted' }, q1 ? { mana: q1[1].toUpperCase() } : Object.assign({ life: 'mv', once: 'your_turn' }, /a spell from your hand/i.test(t0) ? { handOnly: true } : {}), ws.length ? { kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } } : {});
+  }
+  // T37: "The first activated ability of an artifact you activate each turn costs {2} less to activate." (Tezzeret, Betrayer of
+  // Flesh): Game#groupAbilityCut (floor 0: generic mana only) while no ability of a permanent of that type of yours was activated
+  // this turn, mana abilities included (Game#actTypesNow: Game#activate and Game#manaTapped record each)
+  { const f = /^the first activated ability of an? (artifact|creature|land|planeswalker|enchantment) you activate each turn costs \{(\d+)\} less to activate\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (f) return { scope: 'ability', by: 'group', types: [lc(f[1])], mine: true, n: +f[2], floor: 0, first: true }; }
   if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
+  // T37: "If this spell was cast from a graveyard, you may play cards this way without paying their mana costs." (Ignite the
+  // Future): the cards the same ability's play_from_zone permission just gave become free to play (OPS.cost_reduction, ctx.granted)
+  if (/^you may (?:play|cast) (?:cards|spells|those cards|them) this way without paying their mana costs\.?$/i.test(trim(text))) {
+    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
+    if (pz.length && pz.every(x => x.rd && !x.rd.unread)) return { scope: 'by', by: 'play_free' };
+  }
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
@@ -585,12 +612,20 @@ function mergeOr(def) {
     return mergeOr(def);
   }
 }
+/** T37: a granted cost's "Once during each of your turns" is the reading's own (rd.once; Game#grantedAlts keeps the once per
+ *  source): the condition is read as "during your turn" (read/branch.js k your_turn), for that condition object only. */
+function onceTurnCond(e, r) {
+  const c = e && e.condition;
+  if (!c || !r || r.by !== 'granted' || !r.once || !/^once during each of your turns\.?$/i.test(trim(c.text))) return;
+  const rd = { k: 'your_turn' };
+  try { Object.defineProperty(rd, '_key', { value: String(c.text), enumerable: false }); c.rd = rd; } catch (_) { /* frozen */ }
+}
 function parse(def) {
   if (!def) return;
   mergeOr(def);
   for (const ac of def.additional || []) additional(ac, def);
   for (const al of def.alternative || []) alternative(al, def);
-  const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue; if (e.op === 'cost_reduction' || e.op === 'cost_increase') read(e, a, def); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
+  const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue; if (e.op === 'cost_reduction' || e.op === 'cost_increase') { const r = read(e, a, def); onceTurnCond(e, r); } for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
   for (const a of def.abilities || []) if (a) walk(a.effects, a);
 }
 /** The card lock: an additional / alternative cost line this reader leaves unread. */

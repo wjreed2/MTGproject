@@ -80,6 +80,21 @@ function classify(e, rd, w0, at, a, def) {
   if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)(?!\w)/.test(w + ' ' + lc(f.text))) return set('exiled_with');
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
+  // T38: "Target opponent chooses a permanent they control and returns it to its owner's hand" (Teferi, Temporal Pilgrim);
+  // "Each opponent chooses a creature with the greatest mana value among creatures they control. Return those creatures to
+  // their owners' hands" (Summon: Valefor): each such player chooses one of their own as it resolves (not a target):
+  // `chooser` 'target' | 'each', `kind` (a card type), `gm` { least, stat }
+  { const m = /^(target opponent|each opponent) chooses (?:a|an) (permanent|creature|artifact|enchantment|land|planeswalker|nonland permanent)(?: they control| with the (greatest|least) (mana value|power) among (creature|permanent|artifact|land)s they control)(?: and returns it to its owner'?s hand|\. return (?:those|the chosen) (?:permanents|creatures|artifacts|enchantments|lands|planeswalkers|cards) to their owners'? hands)$/.exec(w);
+    if (m) {
+      const chooser = /^target/.test(m[1]) ? 'target' : 'each';
+      if (who !== (chooser === 'target' ? 'target_opponent' : 'each_opponent')) return unread(w);
+      if (m[3] && m[5] !== m[2]) return unread(w);
+      return set('chooses', { chooser, kind: m[2], gm: m[3] ? { least: m[3] === 'least', stat: m[4] === 'power' ? 'power' : 'mv' } : null });
+    } }
+  // "return all creatures to their owners' hands except for Merfolk, Krakens, …" (Slinn Voda) where the data kept the exception
+  // only in the words: it is the filter's (filter.js reads "except for <subtypes>", Whelming Wave)
+  { const m = /^return all (?:creatures|permanents|nonland permanents) to their owners'? hands (except for (?:(?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+))$/.exec(w);
+    if (m && e.target && e.target.object && !e.target.object.text && e.target.object.all) e.target.object.text = m[1]; }
   // a spell on the stack
   { const types = f.types || [];
     if (types.includes('spell') && /\bthat spell\b/.test(w + ' ' + lc(f.text))) return set('that_spell');
