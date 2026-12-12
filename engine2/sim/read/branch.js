@@ -16,6 +16,7 @@
 //   commander    "if you control a commander (as you cast this spell)" (903.3d)
 //   opp_cast_colour  an opponent has cast a spell of one of `cols` this turn; control_colour: you control a permanent of one
 //                of `cols`; control_kw: you control a permanent / creature (what) with keyword kw
+//   colour_spent want: the colours (one unit each) that were spent to cast it; neg: "unless"
 //   mana_spent   n: "if N or more mana was spent to cast it" (neg: "unless …")
 //   gy_count     your graveyard: n (none: no), words (card kinds, or: "and/or"): "seven or more cards", "three or more
 //                instant and/or sorcery cards", "no cards"
@@ -155,6 +156,9 @@ const READ = [
   [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
+  // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
+  // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
+  [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
