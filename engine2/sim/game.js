@@ -1384,6 +1384,11 @@ class Game {
           const gt = [];
           for (const e of rec.a.effects || []) if (e && e.op === 'grant_ability') { const gd = GA.of(e, rec.a, obj.frontDef, 'replacements'); if (gd && gd.form === 'clone_except' && gd.st && gd.st.kind === 'grant_trigger' && gd.st.rec) gt.push(Object.assign({}, gd.st.rec, { idx: 'cgt' + gt.length, a: Object.assign({}, gd.st.rec.a, { effects: JSON.parse(JSON.stringify(gd.st.rec.a.effects || []), (kk, v) => (kk === 'rd' ? undefined : v)) }) })); }   // (fresh effects: read in the trigger's own words, not the replacement's)
           if (gt.length) nd.triggers = (d0.triggers || []).concat(GA.readStandIn(d0, gt));
+          // T97: a quoted activated ability the same way (Sakashima the Impostor's "{2}{U}{U}: Return Sakashima the Impostor to its
+          // owner's hand at the beginning of the next end step."): its st.a, with the grant's own words as its text
+          const ga = [];
+          for (const e of rec.a.effects || []) if (e && e.op === 'grant_ability') { const gd = GA.of(e, rec.a, obj.frontDef, 'replacements'); if (gd && gd.form === 'clone_except' && gd.st && gd.st.kind === 'grant_activated' && gd.st.a && e.text) ga.push({ idx: 'cga' + ga.length, a: Object.assign({}, gd.st.a, { text: String(e.text), effects: JSON.parse(JSON.stringify(gd.st.a.effects || []), (kk, v) => (kk === 'rd' ? undefined : v)) }) }); }
+          if (ga.length) nd.activated = (d0.activated || []).concat(ga);
         }
         nd.text = [d0.text].concat(k.abilities).filter(Boolean).join('\n'); return nd; })()); }
       // T2 (707.9b): its name (Chameleon, Sakashima), legendary (Sakashima), card types that replace its own (Machine God's

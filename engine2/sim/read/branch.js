@@ -135,6 +135,9 @@ const READ = [
   // "If a creature / Hero enters this way, it enters with N additional +1/+1 counters on it" (Recommission, Heroic Return): the
   // return before it put them on as it entered, on the ones of that kind (effects.js withCountersOf; filter.js 'way' 'entered')
   [/^if an? ([a-z ,-]+?) enters this way$/, m => wayOf(m[1], 'entered')],
+  // T97: "If an Equipment is put onto the battlefield this way" (Armored Skyhunter): what the put before it put onto the
+  // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
+  [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
   // ---- facts of how the spell was cast
   [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],

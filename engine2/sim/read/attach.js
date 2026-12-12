@@ -36,6 +36,7 @@ function readWords(s, def, a) {
   let m, may = false;
   s = s.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^\d+(?:—\d+)? \| /, '').replace(/^if you do, /, '');
+  s = s.replace(/^if an? [a-z ,-]+? (?:is|was) put onto the battlefield this way, (?=(?:you may )?attach it\b)/, '');   // T97: the branch's condition (read/branch.js 'way' 'put'), Armored Skyhunter
   // "create a 2/1 Dwarf Berserker token, then attach this Equipment to it": the create is create_token's; the attach is ours
   s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
