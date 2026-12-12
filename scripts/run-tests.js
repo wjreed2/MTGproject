@@ -477,6 +477,7 @@ const TESTS = [
   "sim-playtest-scute-test.js",
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
+  "sim-part-replacement-test.js scripts/fixtures/parts/t92.json",
   "sim-part-grant_ability-test.js",
   "sim-part-cost-test.js scripts/fixtures/parts/cost.json",
   "sim-part-cost-t57-test.js scripts/fixtures/parts/cost-t57.json",
