@@ -262,6 +262,7 @@ function useGaps(def) {
   for (const u of sacCostGaps(def)) out.push(u);   // D17: a sacrifice cost naming more than is read
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
+  for (const u of permCastBanGaps(def)) out.push(u);   // T73: a permanent's "can't cast" static no table lock holds
   return out;
 }
 // D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
@@ -334,6 +335,25 @@ function spellRestrictionGaps(def) {
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
   for (const a of def.abilities || []) if (a && a.kind !== 'mana') walk(a.effects, a);
+  return out;
+}
+// T73 (Steel Golem, Brisela, Llawan, Marisi, Exclusion Ritual: played and nothing stopped the cast): a permanent's static
+// "can't cast" restriction reads as form cast_ban, which is the one-shot ban a resolving spell sets (effects.js restriction);
+// on a permanent it is honoured only by a Table lock (read/restriction.js LOCKS, Table#cantCastWhy). Game#audit skips nothing
+// for a static restriction that has a form, so such a card loaded clean and never barred a cast. A permanent's static
+// restriction read as cast_ban whose words no lock of the card holds -> words:restriction.
+function permCastBanGaps(def) {
+  const out = [];
+  if (!def || !def.isPermanent) return out;
+  let RS = null; try { RS = require('../engine2/sim/read/restriction'); } catch (_) { return out; }
+  let have = []; try { have = (RS.rdr(def).locks || []).map(l => l.kind); } catch (_) { have = []; }
+  for (const r of def.statics || []) { const a = r && (r.a || r); if (!a) continue;
+    for (const e of a.effects || []) { if (!e || e.op !== 'restriction') continue;
+      let rd = null; try { rd = RS.of(e, a, 'static'); } catch (_) { rd = null; }
+      if (!rd || rd.form !== 'cast_ban') continue;
+      const ks = RS.locksIn(a.text || '').map(l => l.kind);
+      if (!ks.length || !ks.every(k => have.includes(k))) out.push({ part: 'words:restriction', reason: "a permanent's \"can't cast\" rule no table lock holds: " + String(a.text || '').slice(0, 90) });
+    } }
   return out;
 }
 // D10 (DET3, D4b audit: Cascading Cataracts, Skull of Ramos): Game#sources leaves out, without a word, (a) a mana ability whose
