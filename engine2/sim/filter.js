@@ -780,6 +780,28 @@ function ownAmount(g, r, ctx) {
     const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
     return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
   }
+  // T47 (read/amount.js ppFamily): the player the effect is about (ctx.tpNow, else the event's player), or the controller of
+  // the creature the ability targets (else the event's creature, as it last existed)
+  if (r.what === 'count' && r.count === 'pp') {
+    let h = null;
+    if (r.who === 'thatCtl') {
+      let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def); if (x) { o = x; break; } }
+      if (!o && ctx && ctx.evt) o = ctx.evt.obj;
+      if (!o || !o.def) return null;
+      h = o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null;
+    } else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
+    if (!h) return null;
+    if (h.eliminated) return 0;
+    if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length;
+    return h.bf.filter(o => ppFits(h, o, r.nn, src)).length;
+  }
+  // T47: cards / permanents with a name ('cards named Life Burst in each graveyard', 'creatures you control named …')
+  if (r.what === 'count' && r.count === 'named') {
+    const hs = r.whose === 'you' ? [g] : g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    const nm = String(r.name).toLowerCase();
+    const fits = o => String(o.def.name).toLowerCase() === nm && (!r.cardType || (r.cardType === 'creature' && r.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has(r.cardType)));
+    return hs.reduce((k, h) => k + (r.zone === 'battlefield' ? h.bf : h.you[r.zone]).filter(fits).length, 0);
+  }
   // T26 (read/amount.js t26 families)
   if (r.t26 && r.count === 'libYou') return g.you.library.length;
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
@@ -833,6 +855,30 @@ function ownAmount(g, r, ctx) {
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
   }
   return undefined;
+}
+/** T47: does a permanent fit a ppFamily noun ({ cols, words }: colours, card types, supertypes, subtypes, tapped …)? */
+function ppFits(h, o, nn, src) {
+  if (!nn) return false;
+  if (nn.cols && !nn.cols.some(c => (o.def.colors || []).includes(c))) return false;
+  return nn.words.every(w => {
+    if (w === 'permanent') return true;
+    if (w === 'creature') return h.isCreature(o);
+    if (w === 'land') return !!o.def.isLand || o.def.types.has('land');
+    if (w === 'token') return !!o.isToken;
+    if (w === 'nontoken') return !o.isToken;
+    if (w === 'basic') return o.def.supertypes.has('basic');
+    if (w === 'nonbasic') return !o.def.supertypes.has('basic');
+    if (w === 'legendary') return !!o.def.isLegendary;
+    if (w === 'nonlegendary') return !o.def.isLegendary;
+    if (w === 'tapped') return !!o.tapped;
+    if (w === 'untapped') return !o.tapped;
+    if (w === 'attacking') return !!o.attacking;
+    if (w === 'nonland') return !(o.def.isLand || o.def.types.has('land'));
+    if (w === 'noncreature') return !h.isCreature(o);
+    if (/^non/.test(w)) return !o.def.types.has(w.slice(3));
+    if (CARD_TYPES.has(w) || w === 'battle') return o.def.types.has(w);
+    return hasSub(h, o, w);
+  });
 }
 /**
  * P35d: a count the turn keeps (read/amount.js count 'turn'): life lost (Game#lostThisTurn), cards drawn (drawnThisTurn),
