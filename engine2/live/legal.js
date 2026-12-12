@@ -103,6 +103,16 @@ function noTargetReason(g, def, obj) {
   // An instant or sorcery aimed at a spell (Misdirection, Redirect, copy target instant or sorcery spell): only with one on the stack.
   if (def && g.table && (def.types.has('instant') || def.types.has('sorcery')) && /\btarget (?:[a-z]+ (?:or [a-z]+ )?)?spell\b(?! or ability)/i.test(def.text || '')
     && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to target`;
+  // T119: "change the target of target spell [or ability] [with a single target]" (read/choose.js form 'retarget'): an instant or
+  // sorcery needs for "with a single target" a stack item of that kind with exactly one target (115.7a, 601.2c).
+  if (def && g.table && (def.types.has('instant') || def.types.has('sorcery'))) {
+    const rs = []; const walk = xs => { for (const e of xs || []) if (e) { if (e.rd && e.rd.form === 'retarget' && e.rd.single) rs.push(e.rd); if (e.sub) walk(e.sub); } };
+    for (const rec of def.statics || []) walk(rec.a && rec.a.effects);
+    const { targetCount } = require('../sim/effects');
+    if (rs.length && !rs.some(rd => g.table.stack.some(it => it.obj !== obj && ((it.kind === 'spell' && it.obj && it.obj.zone === 'stack') || (rd.kind === 'spell or ability' && it.kind === 'ability' && it.src && !it.manaAbility))
+      && (rd.kind !== 'instant or sorcery spell' || (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery'))) && targetCount(it) === 1)))
+      return `${def.name}: there is no ${rs[0].kind} with a single target on the stack`;
+  }
   // An Aura for a land (Utopia Sprawl: "Enchant Forest"): only with such a land of yours to put it on.
   if (def && def.isAura && def.enchantLand && !landHosts(g, def).length) return `${def.name}: you control no ${def.enchantLand === 'land' ? 'land' : def.enchantLand === 'basic land' ? 'basic land' : def.enchantLand[0].toUpperCase() + def.enchantLand.slice(1)} to enchant`;
   // P38c: any Aura spell targets what it will enchant (303.4a): with no legal object, it can't be cast (rdKw.enchant)

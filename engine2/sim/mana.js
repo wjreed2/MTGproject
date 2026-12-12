@@ -16,7 +16,7 @@ function parseCost(str) {
     const t = tok.slice(1, -1).toUpperCase();
     if (/^\d+$/.test(t)) { cost.generic += +t; cost.mv += +t; }
     else if (t === 'X') cost.x++;
-    else if (t === 'S') { cost.generic++; cost.mv++; }
+    else if (t === 'S') { cost.pips.push('S'); cost.mv++; }   // T119: {S} is paid only with mana from a snow source (107.4h; planOnce)
     else if (/^[WUBRGC]$/.test(t)) { cost.pips.push(t); cost.mv++; }
     else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0]); }            // Phyrexian: 2 life unless phyWay
     else if (/^[WUBRG]\/[WUBRG]$/.test(t)) { cost.pips.push(t[0] + t[2]); cost.mv++; }
@@ -52,6 +52,8 @@ function parseProduced(mana, n, identity, anyUnit) { return require('./read/add_
 const NO_GENERIC = 'n';
 const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
 // Narrow units first, so flexible mana is kept for later pips.
+// T119: a {S} pip (107.4h) takes one unit made by a snow permanent; floating mana (whose source is not kept) is accepted.
+const snowUnit = x => !x.src || !!(x.src.obj && x.src.obj.def && x.src.obj.def.supertypes && x.src.obj.def.supertypes.has('snow'));
 const flex = u => (u === 'C' ? 0 : u.length);
 
 /**
@@ -102,7 +104,7 @@ function planOnce(cost, pool, sources) {
   const owner = new Array(units.length).fill(-1);
   const tryPip = (p, seen) => {
     for (let i = 0; i < units.length; i++) {
-      if (seen[i] || !unitPays(units[i].u, pips[p])) continue;
+      if (seen[i] || !(pips[p] === 'S' ? snowUnit(units[i]) : unitPays(units[i].u, pips[p]))) continue;
       seen[i] = true;
       if (owner[i] === -1 || tryPip(owner[i], seen)) { owner[i] = p; return true; }
     }
