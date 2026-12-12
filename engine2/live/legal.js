@@ -206,6 +206,7 @@ function castCandidates(g) {
     // Disturb: the back face, transformed, for the disturb cost.
     if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
     if (!o.def.isLand && g.castSelfOk(o)) add(o, 'hand');   // T57: its condition too
+    if (!o.def.isLand && o.def.castSelfExtra) add(o, 'gyextra');   // T108: "by <costs> in addition to paying its other costs"
     const back = o.def.backDef;
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
   }
@@ -226,7 +227,7 @@ function castCandidates(g) {
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
 const ALT_LIVE = ['emerge', 'warp', 'alt'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', mayhem: 'mayhem', mutate: 'mutate', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', surge: 'surge', 'web-slinging': 'web-slinging: return a tapped creature you control', 'beam me up': 'beam me up, from your graveyard: return a creature you control', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', retrace: 'retrace, from your graveyard discarding a land card', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile', granted: 'for the other cost a permanent of yours allows' };
+const MODE_WORD = { plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', mayhem: 'mayhem', mutate: 'mutate', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', surge: 'surge', 'web-slinging': 'web-slinging: return a tapped creature you control', 'beam me up': 'beam me up, from your graveyard: return a creature you control', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', retrace: 'retrace, from your graveyard discarding a land card', gyextra: 'from your graveyard, paying its extra costs', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile', granted: 'for the other cost a permanent of yours allows' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -646,9 +647,11 @@ function whyNotCast(g, obj, mode) {
   if (mode === 'harmonize' && !obj.def.harmonize) return `${name} has no harmonize cost`;
   if (mode === 'retrace' && !g.gyKw(obj, 'retrace')) return `${name} has no retrace`;
   if (mode === 'retrace' && !g.you.hand.some(o => o.def.isLand)) return `${name} (retrace): you need a land card in your hand to discard`;
+  if (mode === 'gyextra' && !obj.def.castSelfExtra) return `${name} can't be cast from your graveyard that way`;
+  if (mode === 'gyextra' && obj.zone === 'graveyard' && !g.gyExtraOk(obj)) return `${name}: you can't pay the extra costs to cast it from your graveyard now`;
   if (mode === 'mayhem' && !(g.mayhemOk && g.mayhemOk(obj))) return `${name} (mayhem): only from your graveyard, the turn you discarded it`;
   if (mode === 'mutate' && !(g.mutateHost && g.mutateHost(obj))) return `${name} (mutate): you need a non-Human creature you own on the battlefield`;
-  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], harmonize: ['graveyard'], retrace: ['graveyard'], mayhem: ['graveyard'], mutate: ['hand', 'command'], freerunning: ['hand', 'command'], impending: ['hand', 'command'], granted: ['hand', 'command'], exile: ['exile'], foretell: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'], emerge: ['hand'], warp: ['hand'], alt: ['hand'], subst: ['hand'] }[mode] || ['hand'];
+  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], harmonize: ['graveyard'], retrace: ['graveyard'], gyextra: ['graveyard'], mayhem: ['graveyard'], mutate: ['hand', 'command'], freerunning: ['hand', 'command'], impending: ['hand', 'command'], granted: ['hand', 'command'], exile: ['exile'], foretell: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'], emerge: ['hand'], warp: ['hand'], alt: ['hand'], subst: ['hand'] }[mode] || ['hand'];
   if (!zoneOk.includes(obj.zone)) return `${name} is in your ${obj.zone}, not somewhere you can cast it from${mode !== 'hand' ? ' that way' : ''}`;
   if (mode === 'subst') {
     const sb = substOf(obj.def);
