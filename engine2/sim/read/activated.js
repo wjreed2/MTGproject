@@ -471,7 +471,6 @@ const saysTarget = e => /\btarget\b/i.test(String(e.text || ''));
 /** Birgi, God of Storytelling: "Creatures you control can boast twice during each of your turns rather than once." */
 const boastTwice = d => d._boast2 !== undefined ? d._boast2 : (d._boast2 = /creatures you control can boast twice during each of your turns/i.test(d.text || ''));
 /** Forge Anew: "pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns". */
-const equipFree = d => d._eqFree !== undefined ? d._eqFree : (d._eqFree = /pay \{0\} rather than pay the equip cost of the first equip ability you activate during each of your turns/i.test(d.text || ''));
 /**
  * "<Kind> abilities you activate cost {N} less to activate" on a permanent (Bureau Headmaster, Fluctuator, Éowyn): [{ kind, n }]
  * for Game#abilityCut. Only these plain forms; one that names a target ("…that target this creature") is not read here.
@@ -517,4 +516,4 @@ function fwords(f, n) {
   const nouns = f.subs.concat(f.types).map(pl);
   return [f.nontoken ? 'nontoken' : '', f.legendary ? 'legendary' : '', f.colours.join(' or ')].concat(nouns.length ? [nouns.join(f.anyOf ? ' or ' : ' ')] : [pl('permanent')]).filter(Boolean).join(' ');
 }
-module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, equipFree, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, filterWords, fits, printedLine };
+module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, filterWords, fits, printedLine };

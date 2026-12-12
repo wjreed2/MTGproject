@@ -491,8 +491,8 @@ class Game {
     if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); if (m.n != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[m.kw] = kp[m.kw] || []).push(m.n); } } }
     // Switching power and toughness (layer 7d, 613.4d): after every other change; two switches cancel.
     if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
-    if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
-    for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
+    if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) { ch.keywords.delete(k); if (k === 'protection') ch.noProt = true; }      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
+    for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); if (k === 'lose:protection') ch.noProt = true; }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
@@ -1798,9 +1798,12 @@ class Game {
    * `n` counters of `kind` this player gets (energy, experience, poison, rad, ticket …): the counter replacements that apply
    * to a player (Winding Constrictor's "if you would get", Vorinclex's "on a permanent or player"). by: the Game putting them.
    */
+  /** T18: why this player can't get counters ("Players can't get counters": Solemnity, lock no_player_counters), or null. */
+  playerCounterBan() { const l = this.table && this.table.locked(this, 'no_player_counters'); return l ? `${l[0].o.def.name}: ${l[0].l.words}` : null; }
   givePlayerCounter(kind, n, opts) {
     opts = opts || {};
     if (!(n > 0) || this.eliminated) return 0;
+    { const w = this.playerCounterBan(); if (w) { this.note(`    ${this.name} gets no ${kind} counter (${w})`); return 0; } }
     n = this.applyCounterMods({ player: this }, kind, n, this.counterMods({ player: this }, kind, opts.by || this, opts));
     if (!(n > 0)) return 0;
     if (kind === 'poison') this.you.poison = (this.you.poison || 0) + n;
@@ -2147,7 +2150,7 @@ class Game {
     // The hit itself is said before what it causes (life lost, lifelink, the player going out): the live table's op order.
     if (info && info.combat && n > 0 && this.onCombatHit) this.onCombatHit(opp, n, info);
     let lost = n;
-    if (info && info.infect) opp.poison += n;
+    if (info && info.infect) { if (!(opp.game && opp.game.playerCounterBan())) opp.poison += n; }
     else {
       lost = opp.game ? opp.game.lossFor(n) : this.goldfishLoss(n);
       if (lost > 0) { opp.life -= lost; this.oppLossTurn += lost; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + lost; opp.lostKey = this.turnKey; }
@@ -2179,7 +2182,7 @@ class Game {
   /** "Your life total can't change" (lifeFrozen) or "can't lose life this turn" (Table lossBans: Courageous Resolve, Everybody Lives!). */
   noLoss() { return this.lifeFrozen() || !!(this.table && (this.table.lossBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat))); }
   /** Can't gain life: a lock (Erebos, Sulfuric … no: Sulfuric is a replacement), "can't gain life this turn" (Table lifeBans). */
-  noGain() { return this.lifeFrozen() || !!(this.table && (this.table.locked(this, 'no_lifegain') || (this.table.lifeBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat)))); }
+  noGain() { return this.lifeFrozen() || !!(this.table && (this.table.locked(this, 'no_lifegain') || (this.table.lifeBans || []).some(b => (b.turn === this.table.turnId() || b.turn === 'game') && b.seats.has(this.seat)))); }
   /**
    * The life replacements (616) that apply when this player would gain (`on` 'gain') or lose ('loss') life: every seat's
    * permanents' read mods (read/gain_life.js): "you" (its controller is this player), "an opponent", "a player"; only during
@@ -3547,7 +3550,7 @@ class Game {
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
-    if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
+    if (kw.has('infect')) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
     else this.loseLife(n);
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
@@ -6602,7 +6605,7 @@ class Game {
       } }
     let cost = parseCost(c.mana);
     if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
-      if (this.phase !== 'opp' && this.forgeKey !== this.turnKey && this.bf.some(o => RA.equipFree(o.def))) { cost.generic = 0; cost.pips = []; X({ forge: true }); }
+      const fr = this.equipFreeNow(); if (fr) { cost.generic = 0; cost.pips = []; X({ forge: fr }); }
       else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip'));
     }
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
@@ -6772,8 +6775,8 @@ class Game {
     if (rd.powerup) (obj.poweredUp = obj.poweredUp || {})[rec.idx] = obj.moves || 0;   // K4
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
-    if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
-    if (rd.equip) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
+    if (ex && ex.forge) this.note(`    equip for {0} (${ex.forge})`);
+    if (rd.equip) { this.forgeTid = this.table ? this.table.turnId() : this.turnKey; if (this.phase !== 'opp' && (!this.table || this.table.active === this)) this.forgeKey = this.turnKey; }   // only the first equip each turn / each of your turns is free
     if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted`); }
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
@@ -7227,7 +7230,7 @@ class Game {
     if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
     if (this.table && this.table.cantActivateWhy(this, obj, d.loyaltyAbilities[0].a)) return [];   // P54b: Deadlock Trap on a planeswalker
     obj.used = obj.used || {};
-    if (obj.used.pw === this.turnKey && !(obj.used.pw2 !== this.turnKey && this.bf.some(o => oathOfTeferi(o.def)))) return [];
+    if (obj.used.pw === this.turnKey && !(obj.used.pw2 !== this.turnKey && (this.pwTwiceKey === this.turnKey || this.bf.some(o => !o.neutered && !o.phasedOut && RS.rdr(o.def).pwTwice)))) return [];   // T18: read/restriction.js (pwTwice, form pw_twice)
     const have = (obj.counters || {}).loyalty || 0;
     const out = [];
     for (const rec of d.loyaltyAbilities) {
@@ -7320,6 +7323,19 @@ class Game {
       + this.equipTargetCuts().filter(c => (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
     k.generic = Math.max(0, k.generic - n);
     return k;
+  }
+  /** T18: a permanent of ours that lets the first equip ability of the turn ("each turn") or of our turn ("during each of your
+   *  turns") cost {0} (read/cost.js by 'equip_free'), if this equip would be that first one: its name, else null. */
+  equipFreeNow() {
+    const tid = this.table ? this.table.turnId() : this.turnKey, mine = this.phase !== 'opp' && (!this.table || this.table.active === this);
+    for (const o of this.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'cost_reduction') continue;
+      const rd = RC.read(e, rec.a, o.def);
+      if (rd.by !== 'equip_free' || !this.active(o, rec)) continue;
+      if (rd.cond) { const c = F.condition(this, e.condition, { src: o }); if (c == null) { this.skip(o.def.name, 'equip for {0}: condition not read: ' + e.condition.text); continue; } if (!c) continue; }
+      if (rd.each ? this.forgeTid !== tid : mine && this.forgeKey !== this.turnKey) return o.def.name;
+    }
+    return null;
   }
   abilityCut(kind) {
     let n = 0;
@@ -8146,7 +8162,7 @@ class Game {
           // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
           const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
           if (!(n > 0)) continue;
-          if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
+          if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan())) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
           hits.push([o, n, opp]);
           // Freerunning (702.173a): a player was dealt combat damage this turn by an Assassin creature or a commander we control.
           if (F.hasSub(this, o, 'assassin') || o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander)) this.freerunKey = this.turnKey;
@@ -8270,7 +8286,6 @@ const exertSettled = q => Object.assign({}, q, { rec: Object.assign({}, q.rec, {
 // Syr Konrad's other two halves: a creature card reaching any graveyard from off the battlefield, or leaving yours.
 // Darksteel Monolith's "once each turn, … {0} rather than … for a colorless spell" (read/cost.js by 'monolith').
 const monolith = d => (d._monolith == null ? (d._monolith = (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, d).by === 'monolith'))) : d._monolith);
-const oathOfTeferi = d => (d._oath == null ? (d._oath = /activate the loyalty abilities of planeswalkers you control twice each turn/i.test(d.text || '')) : d._oath);
 // "reveal a colorless creature card from your hand", "reveal a Dinosaur card from your hand or pay {1}".
 const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
@@ -8541,7 +8556,7 @@ const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', control
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
   run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
 const POISONOUS_REC = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', controller_scope: 'you' }, effects: [], text: 'Poisonous' }, idx: 'poisonous', keyword: true,
-  run: (g, ctx) => { const p = ctx.evt.opp, n = ctx.evt.n; if (!p || p.dead || !(n > 0)) return; p.poison = (p.poison || 0) + n; g.note(`    poisonous ${n}: ${p.game ? p.game.name : 'the opponent'} gets ${n} poison counter${n > 1 ? 's' : ''}`); g.checkOpp(p); } };
+  run: (g, ctx) => { const p = ctx.evt.opp, n = ctx.evt.n; if (!p || p.dead || !(n > 0) || (p.game && p.game.playerCounterBan())) return; p.poison = (p.poison || 0) + n; g.note(`    poisonous ${n}: ${p.game ? p.game.name : 'the opponent'} gets ${n} poison counter${n > 1 ? 's' : ''}`); g.checkOpp(p); } };
 const RAMPAGE_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Rampage' }, idx: 'rampage', keyword: true,
   run: (g, ctx) => {
     const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return;

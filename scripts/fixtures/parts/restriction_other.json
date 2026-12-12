@@ -71,5 +71,9 @@
  { "v": "one", "card": "Fear of Being Hunted", "form": "one", "how": "lure", "op": ["Fear of Being Hunted"], "me": ["Hill Giant"], "blocker": "Hill Giant", "ok": true },
  { "v": "one", "card": "Hill Giant", "how": "lure", "op": ["Hill Giant"], "me": ["Llanowar Elves"], "blocker": "Llanowar Elves", "ok": false, "note": "no lure: the AI's choice of no blocks stands" },
  { "v": "alone", "card": "Loyal Pegasus", "form": "alone", "how": "set", "op": ["Hill Giant"], "me": ["Loyal Pegasus"], "set": [["Hill Giant", ["Loyal Pegasus"]]], "ok": false, "why": "alone" },
- { "v": "alone", "card": "Loyal Pegasus", "form": "alone", "how": "set", "op": ["Hill Giant"], "me": ["Loyal Pegasus", "Llanowar Elves"], "set": [["Hill Giant", ["Loyal Pegasus", "Llanowar Elves"]]], "ok": true }
+ { "v": "alone", "card": "Loyal Pegasus", "form": "alone", "how": "set", "op": ["Hill Giant"], "me": ["Loyal Pegasus", "Llanowar Elves"], "set": [["Hill Giant", ["Loyal Pegasus", "Llanowar Elves"]]], "ok": true },
+{"v":"no_copy (this spell / ability can't be copied)","card":"See Double","form":"no_copy","how":"nocopy","control":"Lightning Bolt","spells":{"Lightning Bolt":true}},
+{"v":"no_copy (this spell / ability can't be copied)","card":"Choreographed Sparks","form":"no_copy","how":"nocopy","control":"Lightning Bolt","spells":{"Lightning Bolt":true}},
+{"v":"no_copy (this spell / ability can't be copied)","card":"Display of Power","form":"no_copy","how":"nocopy","control":"Lightning Bolt","spells":{"Lightning Bolt":true}},
+{"v":"no_copy (this spell / ability can't be copied)","card":"Gogo, Master of Mimicry","form":"no_copy","how":"nocopy","control":"Prodigal Pyromancer","spells":{"Prodigal Pyromancer":true}}
 ]}

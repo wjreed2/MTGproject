@@ -752,6 +752,32 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     const i = g.activatable(lw, eq);
     check('Strong Back on Hill Giant ({3} less to equip the enchanted creature): equip for {0}, aimed at Hill Giant', !!i && i.cost.generic === 0 && i.extra.equipHost === hg, [i && i.cost, sk(g)]);
   }
+  // ── T18: "[As long as …, ]you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn /
+  // during each of your turns" (read/cost.js by 'equip_free', Game#equipFreeNow): the first equip is {0}, the next full price,
+  // the next turn free again; Kíli only with an enduring story (storied: three artifacts); the other seat's equip is not cut (WHO)
+  console.log('equip for {0}: the first equip ability each turn');
+  for (const [card, storied] of [['Bruenor Battlehammer', false], ['Forge Anew', false], ['Kíli the Resourceful', true]]) {
+    const { t, g, op, putIn, lands } = pod([card, 'Loxodon Warhammer', 'Hill Giant', 'Ornithopter', 'Sol Ring', 'Mind Stone'], ['Loxodon Warhammer', 'Hill Giant']);
+    lands(g, 'Plains', 6); lands(op, 'Plains', 6);
+    putIn(g, 'Hill Giant'); const src = putIn(g, card), lw = putIn(g, 'Loxodon Warhammer'); g.dirty();
+    if (!src.def.isCreature) putIn(g, 'Ornithopter');   // a second creature to move the Warhammer to
+    const eq = lw.def.activated.find(r => /^equip/i.test(r.a.text || ''));
+    if (storied) {
+      const i0 = g.activatable(lw, eq);
+      check(`${card}: no enduring story yet, the equip costs its full {3}`, !!i0 && i0.cost.generic === 3, [i0 && i0.cost, sk(g)]);
+      for (const n of ['Ornithopter', 'Sol Ring', 'Mind Stone']) putIn(g, n); g.dirty(); g.flush(); t.settle && t.settle();
+    }
+    const i1 = g.activatable(lw, eq);
+    check(`${card}: the first equip this turn costs {0}`, !!i1 && i1.cost.generic === 0 && !(i1.cost.pips || []).length, [i1 && i1.cost, sk(g)]);
+    if (i1) { g.activate(lw, eq, i1); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+    const i2 = g.activatable(lw, eq);
+    check(`${card}: the second equip this turn costs the full {3}`, !!i2 && i2.cost.generic === 3, [i2 && i2.cost, sk(g)]);
+    const olw = putIn(op, 'Loxodon Warhammer'); putIn(op, 'Hill Giant'); op.dirty();
+    const oi = op.activatable(olw, olw.def.activated.find(r => /^equip/i.test(r.a.text || '')));
+    check(`${card}: WHO: the other seat's equip is not cut`, !oi || oi.cost.generic === 3, oi && oi.cost);
+    g.turn = 4; g.turnSeq = 4; g.turnKey = 'y4'; t.round = (t.round || 0) + 1; const real = t.turnId; t.turnId = () => 'next';
+    try { const i3 = g.activatable(lw, eq); check(`${card}: the next turn's first equip costs {0} again`, !!i3 && i3.cost.generic === 0, [i3 && i3.cost, sk(g)]); } finally { t.turnId = real; }
+  }
   // ── "The first creature / artifact spell you cast each turn costs {N} less" (read/cost.js cond; read/branch.js 172) ──────
   console.log('a cut for the first spell of a kind each turn only');
   for (const [card, kind, sp, full, cut, other] of [['Shadow in the Warp', 'creature', 'Hill Giant', '3R', '1R', 'Brainstorm'], ['Conduit of Ruin', 'creature', 'Hill Giant', '3R', '1R', 'Brainstorm'], ['Artificer Class', 'artifact', 'Mind Stone', '2', '1', 'Hill Giant']]) {

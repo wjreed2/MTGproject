@@ -111,6 +111,7 @@ function protHits(g, w, from, fc, obj) {
  */
 function protTexts(g, obj, opts) {
   const texts = [], keepersOut = !!(opts && opts.keepersOut);
+  { const h0 = obj.home || g; if (obj.zone === 'battlefield' && h0.chars && h0.chars(obj).noProt) return texts; }   // T18: "loses protection" (Shay Cormac): every protection it has
   // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
   // P52: read once by read/keyword.js (protFrom); a card with no keyword data keeps the plain line
   { const pf = RKW.protFrom(obj.def);
