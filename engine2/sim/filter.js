@@ -685,6 +685,9 @@ function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
   if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
+  // T85: an X filed as the words 'X' (kind variable) after a step that fixed X ("you may pay X life, where X is …. If you do,
+  // … put X +1/+1 counters": G'raha Tia): the X of this resolution
+  if (rda.what === 'x' && rda.from === 'paid' && n.kind === 'variable' && /^x$/i.test(String(n.formula || '').trim()) && ctx && ctx.x != null) return Math.max(0, ctx.x);
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent
@@ -731,6 +734,18 @@ function ownAmount(g, r, ctx) {
     const f = r.kindF; if (r.step === 'tapped') return L.filter(o => f.types[0] === 'permanent' || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
     const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
   }
+  // T85: "its power / toughness" on a trigger of an Aura, Equipment or other non-creature about a creature ("when enchanted
+  // creature dies, … where X is its toughness": Fruit of the First Tree; Mask of Griselbrand): the event's creature, as it
+  // last existed when it has left (608.2h). (The older branch read the source's own power: 0, or nothing.)
+  if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && !src.def.hasPT && !(src.zone === 'battlefield' && (src.home || g).isCreature(src))) {
+    const o = ctx && ctx.evt && ctx.evt.obj;
+    if (o && o !== src && o.def && (o.def.isCreature || o.lastPower != null)) {
+      if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
+      const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
+    }
+  }
+  // T85: 'the amassed Army's power' (Surrounded by Orcs): the Army the amass before it put counters on (effects.js ctx.amassed)
+  if (r.what === 'stat' && r.of === 'amassed') { const o = ctx && ctx.amassed; if (!o) return null; if (o.zone !== 'battlefield') return r.stat === 'power' ? (o.lastPower || 0) : (o.lastToughness || 0); const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat] || 0); }
   // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
   if (r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed')) {
     const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));

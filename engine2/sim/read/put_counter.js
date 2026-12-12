@@ -346,6 +346,9 @@ function read(e, a, def, where, ptext, prev) {
   // ── "Create a 0/0 … token and put X +1/+1 counters on it" (Fractal Anomaly, Paradox Zone): the token(s) the create_token
   // just before it made (ctx.last), not a target; put in the same resolution, before any state-based check (704.3) ──
   if (prev && prev.op === 'create_token' && !/\btarget\b/.test(t) && /\bcounters? on (?:it|them|each of them|that token|those tokens|the token|each of those tokens)\b/.test(t)) rd.anaphor = 'made';
+  // T85: the same with no words of its own, under a branch whose sentence says it ("If you do, create a 1/1 … Hero creature
+  // token and put X +1/+1 counters on it": G'raha Tia): the token made, never the source (it put them on G'raha)
+  else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';

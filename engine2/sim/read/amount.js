@@ -81,7 +81,8 @@ const WHO = [
   [/^(?:its|it's)$/, 'it'], [/^(?:this (?:creature|card|permanent|artifact|vehicle|enchantment)|~)'?s?$/, 'self'],
   [/^that (?:creature|permanent|card|token)'?s?$/, 'that'], [/^that spell'?s?$/, 'spell'],
   [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'],
-  [/^the discarded card'?s?$/, 'discarded'], [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
+  [/^the discarded card'?s?$/, 'discarded'], [/^the amassed army'?s?$/, 'amassed'],   // T85: the Army the amass before it put counters on (ctx.amassed)
+  [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
 ];
 const whoOf = w => { for (const [re, k] of WHO) if (re.test(w)) return k; return null; };
 
@@ -466,6 +467,7 @@ const OWN = [
   r => r.what === 'count' && r.count === 'turn',   // P35d
   r => r.what === 'count' && r.count === 'step' && !!r.kindF,   // P35e
   r => r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed'),   // P35e
+  r => r.what === 'stat' && r.of === 'amassed',   // T85
   r => r.what === 'stat' && r.of === 'self' && r.named,
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
@@ -545,6 +547,42 @@ function parse(def) {
     each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'damage' && /^(?:damage )?equal to the excess$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'carry', t6: true, words: e.n.formula, lock: r.lock }; });
 }
 
+// T85: "you draw X cards and you lose X life, where X is the number of Demons you control" (Be'lakor), "deals X damage …
+// and half X damage, rounded up, to you, where X is the number of Mountains you control" (Eternal Flame): the data files
+// such an X as a bare {kind:'x'} (or 'X', 'half X damage, rounded up'), which reads as X PAID: 0 for a creature, a land
+// or a trigger nobody paid X for (107.3c: X is the ability's own definition). Before the part readers: when the ability's
+// words define X and nothing lets X be chosen (no {X} in the mana cost, no X in the activation cost or an additional
+// cost), the definition is written into the amount; a definition this reader cannot count then reads as unread (a gap).
+function defineX(def) {
+  if (!def || (def.cost && def.cost.x)) return;
+  const KS = ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities'];
+  const seen = new Set();
+  for (const k of KS) for (const r of def[k] || []) {
+    const a = r && (r.a || r); if (!a || seen.has(a) || !a.effects) continue; seen.add(a);
+    const t = String(a.text || '');
+    const m = /\bwhere X is ([^.]+?)(?:, and Y is [^.]*)?(?:\.|$)/.exec(t); if (!m) continue;
+    const words = m[1].trim(); if (/\bX\b/.test(words) || /^(?:less|greater|more)\b/i.test(words)) continue;
+    const head = t.split(/:/)[0];
+    if (/:/.test(t) && /\bX\b/.test(head)) continue;                       // "Sacrifice X …:", "−X:", "remove X counters:"
+    if (/\badditional cost\b[^.]*\bX\b/i.test(t) || /\{X\}/.test(t)) continue;
+    if (/\bpays? X\b/i.test(t)) continue;                                      // "you may pay X life, where X is …": the payment's X (ctx.x)
+    const fix = e => {
+      for (const key of AMOUNT_KEYS) { const n = e[key]; if (!n || typeof n !== 'object') continue;
+        const f = n.formula == null ? '' : String(n.formula).trim();
+        let nf = null;
+        if ((n.kind === 'x' && (!f || /^x$/i.test(f))) || (n.kind === 'variable' && /^x$/i.test(f))) nf = 'X, where X is ' + words;
+        else { const w = /^(half|twice|double|triple|two times|three times) X(?: (?:damage|life|cards?))?(, rounded (?:up|down))?$/i.exec(f); if (w) nf = w[1].toLowerCase() + ' ' + words + (w[2] || ''); }
+        if (!nf) continue;
+        n.formula = nf; if (n.kind !== 'x') n.kind = 'variable';
+        if (Object.prototype.hasOwnProperty.call(n, 'rda')) delete n.rda;
+      }
+      for (const kk of ['sub', 'then', 'else']) if (e[kk]) [].concat(e[kk]).forEach(x => x && typeof x === 'object' && fix(x));
+      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) [].concat(o).forEach(x => x && typeof x === 'object' && fix(x));
+    };
+    for (const e of a.effects) if (e && typeof e === 'object') fix(e);
+  }
+}
+
 // Parts whose handler takes its number from filter.js quantity and whose reader leaves the amount's words to this one: an
 // unread amount makes the effect unread (the handler records the gap; the lock gives words:<op>). Added part by part, each
 // part's table run after (P34: a generic mark broke the parts that read their sentence whole).
@@ -563,4 +601,4 @@ function mark(def) {
   });
 }
 
-module.exports = { AMONG, read, parse, mark, lockOf, core, unwrap, family, probe, MARK, ppFamily, ppRead };
+module.exports = { AMONG, read, parse, mark, defineX, lockOf, core, unwrap, family, probe, MARK, ppFamily, ppRead };

@@ -1,0 +1,422 @@
+{
+ "part": "amount",
+ "ops": [
+  "draw",
+  "lose_life",
+  "damage",
+  "create_token",
+  "gain_life",
+  "put_counter",
+  "mill"
+ ],
+ "cards": "./fixtures/parts/t85-cards.json",
+ "rows": [
+  {
+   "card": "Be'lakor, the Dark Master",
+   "variation": "where X is (a trigger's own X, not X paid): another Demon -> X = 2, you draw 2 and lose 2",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Lord of the Pit"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand",
+      "op:life",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Be'lakor, the Dark Master"
+    },
+    {
+     "count": {
+      "me:life": "-2",
+      "me:hand": "+2",
+      "op:life": "-0",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Be'lakor, the Dark Master",
+   "variation": "where X is: no other Demon -> X = 1 (counts itself)",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Be'lakor, the Dark Master"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eternal Flame",
+   "variation": "X and half X rounded up, where X is the Mountains you control: 3 -> target opponent 3, you 2 (3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain#1"
+    },
+    {
+     "put": "me:Mountain#2"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Eternal Flame",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "-2",
+      "op:life": "-3",
+      "op2:life": "-0"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Mountain x3"
+    ]
+   }
+  },
+  {
+   "card": "Eternal Flame",
+   "variation": "half X rounded up: 4 Mountains -> 4 to the opponent, 2 to you",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain#1"
+    },
+    {
+     "put": "me:Mountain#2"
+    },
+    {
+     "put": "me:Mountain#3"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Eternal Flame",
+     "aim": "player:op2"
+    },
+    {
+     "count": {
+      "me:life": "-2",
+      "op:life": "-0",
+      "op2:life": "-4"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Mountain x4"
+    ]
+   }
+  },
+  {
+   "card": "Ureni, the Song Unending",
+   "variation": "where X is the lands you control (an ETB, not X paid): 2 lands -> 2 damage to the opponent's creature",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Ureni, the Song Unending",
+     "ai": true
+    },
+    {
+     "expect": {
+      "the opponent's Craw Wurm has 2 damage": "dmgWurm2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feed the Pack",
+   "variation": "where X is the sacrificed creature's toughness: Craw Wurm (6/4) -> four 2/2 Wolves",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Feed the Pack"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Feed the Pack"
+    },
+    {
+     "askedAny": true
+    },
+    {
+     "count": {
+      "me:Wolf Token": 4,
+      "me:graveyard": "+1"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Fruit of the First Tree",
+   "variation": "where X is its toughness: the enchanted creature's, as it last existed (not the Aura's): Craw Wurm -> gain 4, draw 4",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Fruit of the First Tree",
+     "attach": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "leave": "me:Craw Wurm"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "me:hand": "+4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fruit of the First Tree",
+   "variation": "its toughness: Grizzly Bears -> gain 2, draw 2",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Fruit of the First Tree",
+     "attach": "me:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "leave": "me:Grizzly Bears"
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mask of Griselbrand",
+   "variation": "you may pay X life, where X is its power (a branch on the words): Craw Wurm dies -> pay 6, draw 6",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Mask of Griselbrand",
+     "attach": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand",
+      "op:life"
+     ]
+    },
+    {
+     "leave": "me:Craw Wurm"
+    },
+    {
+     "count": {
+      "me:life": "-6",
+      "me:hand": "+6",
+      "op:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mask of Griselbrand",
+   "variation": "pay X life on the person's seat: asked, a no pays nothing and draws nothing",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Mask of Griselbrand",
+     "attach": "me:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "leave": "me:Grizzly Bears"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": false
+   }
+  },
+  {
+   "card": "G'raha Tia, Scion Reborn",
+   "variation": "pay X life, where X is that spell's mana value; put X counters on the Hero made (not on G'raha): Divination -> 3",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:G'raha Tia, Scion Reborn"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    },
+    {
+     "expect": {
+      "G'raha has no counters": "grahaBare",
+      "the Hero token has three +1/+1 counters": "heroThree"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Surrounded by Orcs",
+   "variation": "where X is the amassed Army's power: no Army -> a 3/3, target player mills 3 (3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:library",
+      "op:library",
+      "op2:library"
+     ]
+    },
+    {
+     "cast": "me:Surrounded by Orcs",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:library": "-1",
+      "op:library": "-3",
+      "op2:library": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tezzeret, Master of the Bridge",
+   "variation": "X damage to each opponent, where X is the artifacts you control; you gain X life (the words 'X'): 2 artifacts",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Tezzeret, Master of the Bridge"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "activate": "me:Tezzeret, Master of the Bridge",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "op:life": "-2",
+      "op2:life": "-2"
+     }
+    }
+   ]
+  }
+ ]
+}
