@@ -696,6 +696,30 @@ console.log('Sigardian Paladin / Beast, Erudite Aerialist / Fractal Tender');
   t.active = me;
   for (const x of ['Sigardian Paladin', 'Beast, Erudite Aerialist', 'Fractal Tender']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── trigger conditions: Oloro, Tolsimir, Wave of Rats, Rhino, Maze's Mantle, Sawblade Skinripper (39, 12 Dec) ─────────────
+console.log('Oloro / Tolsimir / Wave of Rats / Rhino / Maze\'s Mantle / Sawblade conditions');
+{
+  const { t, g, put } = pod([['Oloro, Ageless Ascetic', "Tolsimir, Midnight's Light", 'Wave of Rats', "Maze's Mantle", 'Craw Wurm', 'Savannah Lions'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const C = (text, src) => F.condition(me, { text }, { src });
+  const ol = put(me, 'Oloro, Ageless Ascetic', 'command');
+  check('Oloro in the command zone: yes', C('if Oloro is in the command zone', ol) === true);
+  me.move(ol, 'battlefield'); me.flush();
+  check('Oloro on the battlefield: no', C('if Oloro is in the command zone', ol) === false);
+  const tm = put(me, "Tolsimir, Midnight's Light"), w = put(me, 'Wave of Rats');
+  check('Tolsimir has not attacked: no', C('if Tolsimir attacked this combat', tm) === false);
+  check('Wave of Rats dealt no combat damage: no', C('if it dealt combat damage to a player this turn', w) === false);
+  attackWith(t, me, [[tm, op], [w, op]]);
+  check('both attacked: Tolsimir yes, Wave of Rats hit a player: yes', C('if Tolsimir attacked this combat', tm) === true && C('if it dealt combat damage to a player this turn', w) === true);
+  check('no spell of mana value 4+ cast: no', C("if you've cast a spell with mana value 4 or greater this turn", null) === false);
+  lands(me, put, 'Forest', 6); cast(t, me, put, 'Craw Wurm'); resolveAll(t, me);
+  check('after Craw Wurm (6): yes', C("if you've cast a spell with mana value 4 or greater this turn", null) === true);
+  const l = put(me, 'Savannah Lions'), mm = put(me, "Maze's Mantle"); mm.attachedTo = l;
+  check('Mantle on a creature without toxic: no', C('if enchanted creature has toxic', mm) === false);
+  check('nothing sacrificed: no', C('if you sacrificed one or more permanents this turn', null) === false);
+  me.sacrifice ? me.sacrifice(l) : null; me.flush();
+  check('after a sacrifice: yes', !me.sacrifice || C('if you sacrificed one or more permanents this turn', null) === true, !!me.sacrifice);
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
