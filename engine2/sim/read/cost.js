@@ -395,6 +395,14 @@ function freeSibling(e, a) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (KARI_ZEV.test(text.trim())) return { scope: 'by', by: 'play_from_zone', mv: +KARI_ZEV.exec(text.trim())[1] };
+  // T30: "If you cast a spell this way, you may spend mana as though it were mana of any color to cast it" split from the
+  // play_from_zone effect of the same ability (Brainstealer Dragon): that effect's permission carries it (rd.anyMana).
+  // T33: the same rider in a spell's own ability (Outrageous Robbery, Opposition Agent: "and you may spend …") and as "mana of
+  // any type can be spent to cast those spells" (Rakdos, the Muscle): only with a play_from_zone of the ability that reads it.
+  if (/^(?:and )?(?:you may spend mana as though it were mana of any (?:colou?r|type) to cast (?:it|that spell|them|those spells)|mana of any type can be spent to cast (?:it|that spell|them|those spells))\.?$/i.test(trim(text))) {
+    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
+    if (pz.some(x => x.rd && x.rd.anyMana && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone', anyMana: true };
+  }
   // "You may spend mana as though it were mana of any color to cast planeswalker spells" (Oath of Nissa): not a cut, a rule of
   // what may pay (read/spend_any.js; Game#spendAnyFor)
   if (a.kind === 'static') { const sp = require('./spend_any').read(text || at); if (sp && !sp.unread) return { scope: 'by', by: 'spend_any', spend: sp }; }
@@ -409,12 +417,6 @@ function readReduction(e, a, def) {
   // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.
   if (a.kind !== 'static' && /\bwithout paying (?:its|their) mana costs?\b/i.test(text) && freeSibling(e, a)) return { scope: 'by', by: 'play_from_zone' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
-  // T30: "If you cast a spell this way, you may spend mana as though it were mana of any color to cast it" split from the
-  // play_from_zone effect of the same ability (Brainstealer Dragon): that effect's permission carries it (rd.anyMana)
-  if (a.kind !== 'static' && /^you may spend mana as though it were mana of any (?:colou?r|type) to cast (?:it|that spell|them|those spells)\.?$/i.test(trim(text))) {
-    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
-    if (pz.some(x => x.rd && x.rd.anyMana && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone', anyMana: true };
-  }
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').

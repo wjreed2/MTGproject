@@ -230,7 +230,7 @@ class Table {
   /** The cleanup step: damage and "until end of turn" effects wear off everywhere (a copy until end of turn: Cursed Mirror). */
   cleanup() {
     for (const v of this.games) if (v.sacLateFlash) v.sacLateFlash();      // Necromancy cast at instant speed (Game#noteFlashCast)
-    for (const v of this.games) { for (const o of v.bf) { o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; v.note(`    ${o.def.name} is itself again`); } } v.dirty(); }
+    for (const v of this.games) { for (const o of v.bf) { if (!(!o.neutered && !o.faceDown && RS.rdr(o.def).keepsDamage)) o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; v.note(`    ${o.def.name} is itself again`); } } v.dirty(); }
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }
@@ -440,7 +440,7 @@ class Table {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
-        if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; out.push({ l, s, o });
+        if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; if (l.tapped && !o.tapped) continue; out.push({ l, s, o });
       }
     }
     this._lk.by.set(g, out);
