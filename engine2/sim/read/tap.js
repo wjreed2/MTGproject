@@ -80,7 +80,7 @@ function classify(e, rd, w0, at, a, def) {
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   { const m = /^(?:you may )?tap (\w+|any number of) untapped ([a-z ,/]+?) you control$/.exec(w);
     if (m && !/\btarget\b/.test(m[0])) {
-      const n = m[1] === 'any number of' ? 'any' : num(m[1]);
+      const n = m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : num(m[1]);   // (T27: "you may tap X untapped Myr you control", Myr Battlesphere: X is how many are tapped, ctx.x)
       if (n == null) return unread(w);
       const kind = m[2].replace(/s$/, '').replace(/ies$/, 'y');
       const filt = { creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, land: { types: ['land'] }, 'artifacts and/or creature': { types: ['artifact', 'creature'] }, 'artifact and/or creature': { types: ['artifact', 'creature'] } }[kind]

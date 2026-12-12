@@ -478,6 +478,10 @@ function onResolution(e, at, ot) {
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };
   // "If they don't, they can't attack you this combat" (Champions of Minas Tirith): the opponent whose combat it is, as Sandswirl's
   if (k === 'cant_attack' && /^they can'?t attack you this combat\.?$/i.test(t)) return { form: 'attack_bar' };
+  // T23 (The Second Doctor): "Each player may draw a card. Each opponent who does can't attack you or permanents you control
+  // during their next turn": the opponents the draw before recorded (effects.js ctx.drewWho), barred on their next turn (Game#mayAttackAt)
+  if (k === 'cant_attack' && /^can'?t attack you or (?:permanents|planeswalkers) you control during their next turn\.?$/i.test(t) && e.condition && /^each opponent who does$/i.test(String(e.condition.text || '').trim())
+    && /\b(?:each player|each opponent) may draw (?:a|one) card\. each opponent who does can'?t attack\b/i.test(at || '')) return { form: 'bar_next', who: 'drew', condRead: true };
   if (k === 'cant_attack' && /can'?t attack you/i.test(ot || t)) return { form: 'vow', maybe: true };   // only with a vow counter's condition (runtime)
   if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(t)) return { form: 'goad' };
   if ((m = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(t))) return { form: 'cast_ban_next', types: [m[2], m[3]].filter(Boolean).map(lc), opps: !/^players/i.test(m[1]) };

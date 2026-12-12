@@ -10,7 +10,7 @@
   { "card": "Academy Manufactor", "kw": "treasure", "want": { "forms": ["replace", "make"] } },
   { "card": "Mastermind Plum", "kw": "treasure", "want": { "forms": ["make", "spent"] } },
   { "card": "Smaug, Wicked Worm", "kw": "treasure", "want": { "forms": ["make", "spent"] } },
-  { "card": "Goldspan Dragon", "kw": "treasure", "unread": true },
+  { "card": "Goldspan Dragon", "kw": "treasure", "want": { "forms": ["make", "grant"] } },
   { "card": "Gilded Goose", "kw": "food", "want": { "forms": ["make", "sacrifice"] } },
   { "card": "Tireless Provisioner", "kw": "food", "want": { "forms": ["make"] } },
   { "card": "Peregrin Took", "kw": "food", "want": { "forms": ["replace", "sacrifice"] } },

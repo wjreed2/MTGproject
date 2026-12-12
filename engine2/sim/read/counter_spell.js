@@ -143,6 +143,10 @@ function classify(e, rd, w0, a) {
   // "Counter all spells your opponents control and all abilities your opponents control" (Glen Elendra's Answer, Kadena's Silencer)
   { const m = /^(?:counter )?(?:and )?all (spells|abilities|spells and abilities) your opponents control(?: and all abilities your opponents control)?$/.exec(w);
     if (m) return set('all', { spells: /spells/.test(m[1]) ? [spellAlt('')] : null, abilities: /abilities/.test(m[1]) || /and all abilities/.test(w) ? { activated: true, triggered: true, from: null } : null, ctl: 'opp' }); }
+  // T27: "Counter target noncreature spell unless its controller pays {1}. Ferocious — If …, counter that spell instead."
+  // (Stubborn Denial, Silumgar's Scorn, Bring the Ending): the counter before it, on the spell it targeted, with no tax
+  // (effects.js runList's "instead": the previous counter's pick; rd.samePick)
+  if (/^counter that spell instead(?: if [^,]+)?$/.test(w) && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null });
   // the event's object: "counter that spell", "counter it", "counter that spell or ability"
   { const u = unlessOf(w, rd); if (!u.ok) return unread(u.why);
     const m = /^counter (that spell or ability|that spell|that ability|it|this spell)$/.exec(u.w.trim());

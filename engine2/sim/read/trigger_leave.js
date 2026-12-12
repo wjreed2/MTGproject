@@ -113,6 +113,9 @@ function readHead(text, def, ev) {
   for (const n of names(def)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])'), '$1~');
   // the card named later in the head: "dealt damage by Baron Sengir this turn", "whenever you sacrifice Kingpin or another creature"
   for (const n of names(def)) if (n.length > 3) l = l.replace(new RegExp('(\\b(?:by|sacrifice|than) )' + esc(n) + '(?![a-z])', 'g'), '$1~');
+  // T27: "whenever this creature dies or another artifact you control is put into a graveyard from the battlefield" (Scrap
+  // Trawler): "dies" is "is put into a graveyard from the battlefield" (700.4), so one subject "this creature or another …"
+  l = l.replace(/^(when(?:ever)? )(this [a-z]+|~) dies or ((?:another|an?) [^,]+?) (?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield\b/, '$1$2 or $3 is put into a graveyard from the battlefield');
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
   { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : 'etb'; l = pm[1] + ' ' + pm[2]; } }

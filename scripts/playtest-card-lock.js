@@ -222,6 +222,14 @@ function useGaps(def) {
   for (const rec of (def.isPermanent ? def.statics : null) || []) {
     const a = rec && rec.a; if (!a) continue;
     for (const e of a.effects || []) {
+      // T23 (Tromokratis: "can't be blocked unless all creatures defending player controls block it"): a static restriction read
+      // as a keyword (rd.kws) under an "unless" condition: Game#audit asks the condition's positive form ("as long as …") and
+      // records a gap when nothing reads it; the same probe here
+      if (e && e.op === 'restriction' && e.condition && /^\s*unless\s/i.test(e.condition.text || '') && !(e.rd && e.rd.condRead)) {
+        let rr = null; try { rr = require('../engine2/sim/read/restriction').of(e, a, 'static'); } catch (_) { rr = null; }
+        const neg = { text: 'as long as ' + String(e.condition.text).trim().replace(/^unless\s+/i, '') };
+        if (rr && rr.kws && (nul(neg, { obj }) || pnul(neg, {}))) out.push({ part: 'words:condition', reason: 'static condition not read: ' + e.condition.text });
+      }
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
       // T4 (label-word table: Clamavus 'for each +1/+1 counter on it' filed as a condition, K-9 'As long as K-9 is untapped'):
       // Game#_chars asks a layer effect's own condition through filter.condition with { src, obj }; null there records
@@ -238,7 +246,8 @@ function useGaps(def) {
   for (const t of thrown) out.push({ part: 'words:condition', reason: 'throws: ' + t });   // D15
   // T5 (Chandra, Awakened Inferno's -X): a loyalty ability whose cost is X is never offered (Game#loyaltyOptions records
   // 'loyalty ability with an X cost' and passes it over), a gap --catalog never plays
-  for (const rec of def.loyaltyAbilities || []) if (rec && rec.a && !Number.isFinite(rec.loyalty)) { out.push({ part: 'words:activated', reason: 'loyalty ability with an X cost: ' + String(rec.a.text || '').slice(0, 60) }); break; }
+  // (T21: "−X" is offered and X chosen as it is activated, rec.loyaltyX; any other X cost still is not)
+  for (const rec of def.loyaltyAbilities || []) if (rec && rec.a && !Number.isFinite(rec.loyalty) && rec.loyaltyX !== -1) { out.push({ part: 'words:activated', reason: 'loyalty ability with an X cost: ' + String(rec.a.text || '').slice(0, 60) }); break; }
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
@@ -369,7 +378,7 @@ function sourceGapsB(def, mana, parseCost) {
     // don't lose this mana" (lasts), "If that mana is spent on a creature spell, it gains haste" (grant: Game#cast reads it),
     // and Nykthos' "Choose a color" (an add_mana read as colours 'choose': Game#sources builds perColour)
     if (e.op === 'restriction' && rm && (rm.only || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
-    if (e.op === 'branch' && rm && rm.grant && rm.grant.branch === e) continue;
+    if ((e.op === 'branch' || e.op === 'restriction') && rm && rm.grant && rm.grant.branch === e) continue;   // (T23: Boseiju's restriction)
     if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
     if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;
@@ -610,7 +619,7 @@ const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effe
 function partsOf(def) {
   const out = new Set();
   let cur = null;
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (!e.rdBy && unreadBy(e, cur, def)) out.add('words:' + e.op); /* T23: an effect another reader does (e.rdBy; effects.js runList skips it: Vigor's counters, read/prevent_damage.js) is not its own op's wording */ if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   // P39b: a keyword that runs from the rules replaces the card data's spelled-out copies of it (k7e.js level up striations,
   // sunburst): def.rdKwSwap maps the ability's index to the record that runs instead (null: dropped, the keyword covers it).
   const swap = (def && def.rdKwSwap) || null;
