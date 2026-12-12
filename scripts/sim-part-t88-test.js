@@ -165,5 +165,21 @@ run('Sparkspitter', () => {
   check(`${label}: no gaps`, !H.skips().length, H.skips());
 });
 
+// T102: Warg Rider ("At the beginning of combat on your turn, amass Orcs 2." filed as the no-Army branch + Army counters): on
+// each seat, the first combat makes a 2/2 Orc Army, the second puts two more counters on it; the other seats untouched
+for (const seat of ['me', 'op', 'op2']) run(`Warg Rider (${seat})`, () => {
+  const label = `Warg Rider on ${seat}`;
+  const H = mk({ me: ['Warg Rider'], op: ['Warg Rider'], op2: ['Warg Rider'] }, { cards, ai: true });
+  H.put(`${seat}:Warg Rider`);
+  const g = H.G(seat); H.t.active = g;
+  g.emit('begin_combat'); H.settle();
+  const a = army(H, seat);
+  check(`${label}: one 2/2 Orc Army`, a.length === 1 && g.chars(a[0]).power === 2 && g.chars(a[0]).toughness === 2 && (a[0].def.subLc || []).includes('orc'), H.bf(seat));
+  g.emit('begin_combat'); H.settle();
+  check(`${label}: still one Army, 4/4`, army(H, seat).length === 1 && a[0] && (a[0].counters || {})['+1/+1'] === 4, a[0] && a[0].counters);
+  for (const s of ['me', 'op', 'op2'].filter(s => s !== seat)) check(`${label}: ${s} has no Army`, !army(H, s).length, H.bf(s));
+  check(`${label}: no gaps`, !H.skips().length, H.skips());
+});
+
 console.log(`T88 rows: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
