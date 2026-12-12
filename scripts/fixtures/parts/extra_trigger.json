@@ -1085,15 +1085,15 @@
   },
   {
    "card": "Cloud, Midgar Mercenary",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "T103: read ('as long as Cloud is equipped' condition + 'Cloud or an Equipment attached to it'): no words:extra_trigger, filed as src_trigger_extra (played on three seats in t103.json)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Cloud, Midgar Mercenary:extra_trigger:has"
+      "no words": "wpart:Cloud, Midgar Mercenary:extra_trigger:not",
+      "src_trigger_extra": "xt:Cloud, Midgar Mercenary:src_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Felix Five-Boots",

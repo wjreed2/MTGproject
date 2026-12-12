@@ -37,6 +37,8 @@ const TESTS = [
   "sim-part-t74-test.js",
   "sim-part-reflexive-test.js scripts/fixtures/parts/t66.json",
   "sim-part-reflexive-test.js scripts/fixtures/parts/t89.json",
+  "sim-part-reflexive-test.js scripts/fixtures/parts/t101.json",
+  "sim-part-reflexive-test.js scripts/fixtures/parts/t103.json",
   "sim-part-grant_keyword-test.js",
   "sim-part-amount-test.js",
   "sim-part-amount-p35b-test.js",
@@ -205,6 +207,7 @@ const TESTS = [
   "sim-part-repeat_for_each-test.js scripts/fixtures/parts/repeat_for_each.json",
   "sim-part-fight-test.js scripts/fixtures/parts/fight.json",
   "sim-part-t96-test.js scripts/fixtures/parts/t96.json",
+  "sim-part-t104-test.js",
   "sim-part-t100-test.js",
   "sim-part-reveal-test.js",   // P45 reveal + look_at
   "sim-part-mill-test.js scripts/fixtures/parts/mill.json",   // P46 mill, scry, surveil

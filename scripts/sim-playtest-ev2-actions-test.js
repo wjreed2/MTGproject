@@ -432,5 +432,18 @@ console.log('T96: Hakbal of the Surging Soul (each Merfolk explores at the begin
   t.active = me; me.extraCombats = 0; me.phase = 'combat'; me.combatPhase(0); me.flush(); t.settle(); me.flush();
   check('Hakbal attacks with no land in hand: "If you don\'t, draw a card" (one card, no land put)', me.you.hand.length === hand0 + 1 && me.bf.filter(o => o.def.types.has('land')).length === l0, [me.you.hand.length - hand0]);
 }
+console.log('T104: Overcharged Amalgam (flash, flying, exploit: when it exploits a creature, counter target spell, activated ability, or triggered ability), three seats');
+for (const take of [true, false]) {
+  const { t, g, put } = pod([['Overcharged Amalgam', 'Memnite', 'Island x6'], ['Hill Giant', 'Lightning Bolt'], ['Hill Giant']], { pilot: { chooseExploit: (h, s, c) => (take ? c.find(o => o.def.name === 'Memnite') || null : null) } });
+  const me = g[0], op = g[1];
+  const mm = put(me, 'Memnite'); lands(me, put, 'Island', 6);
+  const bolt = put(op, 'Lightning Bolt', 'hand');
+  const am = put(me, 'Overcharged Amalgam', 'hand'); const info = me.castable(am, 'hand');
+  op.move(bolt, 'stack'); let resolved = false;
+  t.stack.push({ kind: 'spell', g: op, obj: bolt, label: 'Lightning Bolt', ctx: {}, resolve: () => { resolved = true; op.move(bolt, 'graveyard'); } });
+  if (info) { me.cast(am, info); me.flush(); t.settle(); me.flush(); }
+  if (take) check('Overcharged Amalgam cast in response (flash) exploits Memnite: the opponent\'s Lightning Bolt is countered (never resolves, in its owner\'s graveyard); flying; no gap', !!info && am.zone === 'battlefield' && mm.zone === 'graveyard' && !resolved && bolt.zone === 'graveyard' && op.you.graveyard.includes(bolt) && me.hasKw(am, 'flying') && !SK(me, 'Overcharged Amalgam').length, { info: !!info, mm: mm.zone, resolved, sk: SK(me, 'Overcharged Amalgam') });
+  else check('…exploit declined: nothing sacrificed, Lightning Bolt resolves', mm.zone === 'battlefield' && resolved, { mm: mm.zone, resolved });
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
