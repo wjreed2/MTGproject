@@ -2,7 +2,7 @@
 'use strict';
 // Part test T58 (modal / set_pt / put_counter / add_mana wording shapes, 12 Dec; the runner is T20's): rows played on the three-seat table of
 // scripts/sim-seat-harness.js, with the step runner of scripts/sim-part-reflexive-test.js (RF3) plus:
-//   do: { top: { seat: [cards, first on top] } }  { aiMay: { seat: true|false } } (an AI seat's answer to every "you may")
+//   do: { cast, noMana: true } (T58: paid from the seat's own sources, Game#pay) { top: { seat: [cards, first on top] } }  { aiMay: { seat: true|false } } (an AI seat's answer to every "you may")
 //       { turn, main1Put: [["seat:Card", zone]] } (moved in main 1 of that turn: "put there from their library this turn")
 //   expect: ctrs { "seat:Card": { kind: n } } (several counter kinds), tapped { "seat:Card": bool }, hand { seat: n }
 // Table: scripts/fixtures/parts/t58.json; card rows + IR: scripts/fixtures/parts/t58-cards.json.
@@ -52,7 +52,7 @@ for (const r of table.rows) {
     for (const st of r.do || []) {
       if (st.cast) {   // hold: left on the stack (t.running) for the next cast to answer; that cast then resolves everything
         if (st.hold) H.t.running = true;
-        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode });
+        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode, noMana: !!st.noMana });
         if (!st.hold && H.t.running) { H.t.running = false; H.settle(); }
       }
       else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });

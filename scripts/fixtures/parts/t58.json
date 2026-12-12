@@ -478,6 +478,182 @@
      "did not: you may put a land card from your hand"
     ]
    }
+  },
+  {
+   "card": "Cinder Marsh",
+   "variation": "add_mana freeze: '{T}: Add {B} or {R}. This land doesn't untap during your next untap step' paid for {B}: tapped, and still tapped after its controller's next untap step",
+   "decks": {
+    "me": [
+     "Cinder Marsh",
+     "Duress"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cinder Marsh"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Duress",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Cinder Marsh": true
+    },
+    "log": [
+     "Cinder Marsh doesn't untap during its controller's next untap step"
+    ],
+    "skips": 0
+   },
+   "aim": "player:op"
+  },
+  {
+   "card": "Cinder Marsh",
+   "variation": "add_mana freeze: '{T}: Add {B} or {R}. This land doesn't untap during your next untap step' paid for {B}: tapped, and still tapped after its controller's next untap step",
+   "decks": {
+    "me": [
+     "Cinder Marsh",
+     "Duress"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cinder Marsh"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Duress",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Cinder Marsh": true
+    },
+    "log": [
+     "Cinder Marsh doesn't untap during its controller's next untap step"
+    ],
+    "skips": 0
+   },
+   "ai": true,
+   "aim": "player:op"
+  },
+  {
+   "card": "Cinder Marsh",
+   "variation": "add_mana freeze: its {T}: Add {C} paid for {1}: no freeze, it untaps",
+   "decks": {
+    "me": [
+     "Cinder Marsh",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Cinder Marsh"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Sol Ring",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "battlefield"
+    },
+    "noLog": [
+     "Cinder Marsh doesn't untap"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cloudcrest Lake",
+   "variation": "add_mana freeze: paid for {U} (Ponder): frozen through the next untap step",
+   "decks": {
+    "me": [
+     "Cloudcrest Lake",
+     "Ponder"
+    ]
+   },
+   "put": [
+    "me:Cloudcrest Lake"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Ponder",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Cloudcrest Lake": true
+    },
+    "log": [
+     "Cloudcrest Lake doesn't untap"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rootwater Depths",
+   "variation": "add_mana freeze: paid for {B} (Duress): frozen; the untap step after that one untaps it",
+   "decks": {
+    "me": [
+     "Rootwater Depths",
+     "Duress"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rootwater Depths"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Duress",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Rootwater Depths": false
+    },
+    "log": [
+     "Rootwater Depths doesn't untap"
+    ],
+    "skips": 0
+   },
+   "aim": "player:op"
   }
  ]
 }
