@@ -206,6 +206,8 @@ function headLine(text, def) {
   let t = String(text || '').replace(/\s*\((?![^)]*\bwhen)[^)]*\)/g, '').trim();
   { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
   let l = lc(t).replace(/^•\s*/, '');
+  // T73: a station striation's "N+ |" in front of its trigger (Uthros Research Craft): k7d.js gates the record (rec.stationN)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('station')) l = l.replace(/^\d+\+ \|\s*/, '');
   for (let i = 0; i < 3; i++) l = l.replace(/^[^—|]{1,60}—\s*(?=[^—]*\bwhen)/, '');      // ability words ("{TK}{TK}{TK} — Magecraft — Whenever …")
   return l;
 }
