@@ -170,14 +170,19 @@ function readTargets(s) {
   if (m[3] && !num(m[3])) return null;
   const nouns = m[4].replace(/\b(\w+?)s\b/g, (w, b) => (sing(w) ? sing(w) : w)).split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim());
   const types = [], notTypes = [];
+  // T67 (Pearl-Ear, Imperial Advisor): "that targets a modified permanent you control" (700.9: counters, Equipment, its
+  // controller's Auras): every noun of the list must say it
+  let modified = null;
   for (const n of nouns) {
-    const ws = n.split(' '); const last = sing(ws[ws.length - 1]) || (ws[ws.length - 1] === 'permanent' ? 'permanent' : null);
-    if (!last || ws.length > 2) return null;
+    let ws = n.split(' ');
+    { const md = ws[0] === 'modified'; if (modified !== null && modified !== md) return null; modified = md; if (md) ws = ws.slice(1); }
+    const last = sing(ws[ws.length - 1]) || (ws[ws.length - 1] === 'permanent' ? 'permanent' : null);
+    if (!last || !ws.length || ws.length > 2) return null;
     if (ws.length === 2) { const x = /^non-?(\w+)$/.exec(ws[0]); if (!x || !TYPES.has(x[1])) return null; notTypes.push(x[1]); }
     types.push(last);
   }
   const k = !m[5] ? 'perm' : /don|opponent/.test(m[5]) ? 'not_own' : 'own';
-  return { k, types, notTypes: notTypes.length ? notTypes : undefined, only: !!m[1], single: /single/.test(m[2] || ''), min: m[3] ? num(m[3]) : undefined };
+  return { k, types, notTypes: notTypes.length ? notTypes : undefined, only: !!m[1], single: /single/.test(m[2] || ''), min: m[3] ? num(m[3]) : undefined, modified: modified || undefined };
 }
 
 const TAILS = [
@@ -198,6 +203,9 @@ const TAILS = [
   [/ with mana value (less|greater) than (?:this creature'?s|~'?s) power$/, (rd, m) => { rd.mvVsPower = m[1] === 'less' ? '<' : '>'; }],
   // "a spell that shares a creature type with this creature" (Folk Hero's granted trigger): the trigger's source, as it is now
   [/ that shares a creature type with (?:this creature|~)$/, rd => { rd.adj.sharesSrc = true; }],
+  // T67 (Tecutlan, the Searing Rift; Barracks of the Thousand): "whenever you cast a permanent spell using mana produced by ~": the
+  // trigger's own permanent's mana paid for the spell (obj.paidWith, as "when you spend this mana to cast")
+  [/ using mana (?:produced by|from) (?:~|this (?:land|artifact|creature|permanent))$/, rd => { rd.paidBySrc = true; }],
 ];
 const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^each opponent$/, 'opp'], [/^a player$/, 'any'], [/^another player$/, 'other'],
   [/^enchanted player$/, 'enchanted'], [/^the chosen player$/, 'chosen']];
@@ -290,6 +298,7 @@ function condRestated(rd, cond, head) {
   if (rd.nth && /^(?:your|their|a player casts their|an opponent casts their) (?:first|second|third|fourth|fifth)\b.*\b(?:each turn|in a turn|during [a-z' ]+)$/.test(c)) return true;
   if (rd.nth && /\bother than (?:your|their|the) first\b/.test(c)) return true;
   if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
+  if (rd.paidBySrc && /^using mana (?:produced by|from) /.test(c) && head && / using mana (?:produced by|from) (?:~|this [a-z]+)$/.test(head)) return true;   // T67
   if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
   if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
@@ -429,7 +438,8 @@ function fits(g, rd, evt, src, F) {
     const tg = (evt.targets || []).filter(Boolean), tk = rd.targets;
     const isC = x => x && x.def && (x.home || g).isCreature && (x.home || g).isCreature(x);
     const is1 = (x, t) => (t === 'permanent' ? true : t === 'creature' ? isC(x) : x.def.types.has(t) || (F ? F.hasSub(x.home || g, x, t) : (x.def.subLc || []).includes(t)));
-    const typeOk = x => x.def && x.zone === 'battlefield' && tk.types.some(t => is1(x, t)) && !(tk.notTypes || []).some(t => is1(x, t));
+    const modOk = x => !tk.modified || (!!x.counters && Object.values(x.counters).some(v => v > 0)) || (x.home || g).bf.some(y => y.attachedTo === x && (y.def.isEquipment || y.def.isAura));
+    const typeOk = x => x.def && x.zone === 'battlefield' && tk.types.some(t => is1(x, t)) && !(tk.notTypes || []).some(t => is1(x, t)) && modOk(x);
     let hits;
     if (tk.k === 'self') hits = tg.filter(x => x === src);
     else if (tk.k === 'own') hits = tg.filter(x => typeOk(x) && (x.home || g) === g);

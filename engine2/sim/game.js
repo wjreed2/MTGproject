@@ -3982,6 +3982,18 @@ class Game {
     }
     return n;
   }
+  /** T67: the number of each instance of a numbered keyword this player's statics give the spell `obj` ("Spells you cast have
+   *  ripple 4", Thrumming Stone: [4]). */
+  spellKwParams(obj, kw, from) {
+    const out = [];
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'spell_kw' || rd.kw !== kw || !(rd.n > 0) || src.neutered || src.blank || !this.active(src, rec)) continue;
+      if (this.spellFits(obj, rd.spell, from)) out.push(rd.n);
+    }
+    return out;
+  }
   /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
   spellFits(obj, sp, from) {
     const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
@@ -5086,7 +5098,7 @@ class Game {
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
-    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = parseCost(rm && rm.cost); }
+    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
@@ -6148,6 +6160,7 @@ class Game {
     // Ripple N (702.60a, POOLA): as it is cast (like cascade here, at once): its controller may reveal the top N cards, may
     // cast any with the same name without paying their mana costs, and puts the rest on the bottom (Game#ripple).
     { const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) this.ripple(obj, rr.param); }
+    if (!info.copy) for (const n of this.spellKwParams(obj, 'ripple', castFrom)) if (!this.over) this.ripple(obj, n);   // T67: "Spells you cast have ripple 4" (Thrumming Stone; 702.60b each instance)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
@@ -8044,20 +8057,37 @@ class Game {
   mayhemOk(obj) {
     if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj) || obj.def.isLand) return false;
     const r = RKW.kw(obj.def, 'mayhem');
-    return !!(r && r.cost) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+    return (!!(r && r.cost) || this.grantedMayhem()) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+  }
+  /** T67: does a static of this player's give each nonland card in their graveyard mayhem for its mana cost (Green Goblin)? */
+  grantedMayhem() {
+    for (const src of this.bf) if (!src.neutered && !src.blank) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op === 'grant_keyword' && RD_GK.read(e, rec.a, src.def).form === 'gy_mayhem' && this.active(src, rec)) return true;
+    }
+    return false;
   }
   ninjutsuOptions() {
     if (!this.combat || !this.combat.attackers.length || (this.table && this.table.splitSecond())) return [];
     const cands = this.you.hand.filter(o => o.def.ninjutsu);
+    // T67: "Each creature card in your hand has ninjutsu {2}{U}{B}" (Satoru Umezawa; read/grant_keyword.js form 'hand_ninjutsu'):
+    // one more ninjutsu ability for each creature card in hand (a card with its own has both: each is offered)
+    const granted = [];
+    for (const src of this.bf) if (!src.neutered && !src.blank) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue; const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form === 'hand_ninjutsu' && rd.cost && this.active(src, rec)) granted.push(parseCost(rd.cost));
+    }
+    const extra = [];
+    if (granted.length) for (const o of this.you.hand) if (o.def.isCreature) for (const gc of granted) extra.push({ obj: o, base: gc });
     if (this.commander && this.commander.zone === 'command' && this.commander.def.ninjutsu && this.commander.def.ninjutsu.commander) cands.push(this.commander);
     // Ninja Teen at level 3: creature cards in your graveyard have sneak, castable from there.
     const gyS = this.bf.find(o => o.def.gySneak && !o.neutered && (o.level || 1) >= 3);
     if (gyS) for (const o of this.you.graveyard) if (o.def.isCreature) cands.push(o);
     const out = [];
-    for (const obj of cands) {
+    for (const it of cands.map(obj => ({ obj })).concat(extra)) {
+      const obj = it.obj;
       if (obj.def.isLegendary && this.bf.some(o => o.def.name === obj.def.name)) continue;
-      const base = obj.zone === 'graveyard' ? gyS.def.gySneak.cost : obj.def.ninjutsu.cost;
-      const sneak = obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak;
+      const base = it.base || (obj.zone === 'graveyard' ? gyS.def.gySneak.cost : obj.def.ninjutsu.cost);
+      const sneak = !it.base && (obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak);
       // Sneak casts the card (a spell: what taxes or cheapens spells applies); ninjutsu is an activated ability.
       let cost;
       if (sneak) cost = this.namedCost(obj, base); else { cost = cloneCost(base); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu')); }

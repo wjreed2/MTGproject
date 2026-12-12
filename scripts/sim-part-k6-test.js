@@ -26,6 +26,7 @@
 //   run "boast:<seat>:<Card>[:yes|no]"      activate its boast ability (activated[k], k from step.k); no: asserts it is refused
 //   run "handact:<seat>:<Card>"             activate its first hand ability (bloodrush) with twelve WUBRG
 //   run "nohandact:<seat>:<Card>"           asserts Game#handActivatable refuses it (no legal target)
+//   run "flip:<seat>:<Card>"                the permanent transforms (T67)
 //   run "destroy:<seat>:<Card>"             destroy it (Game#destroy)
 //   run "lethal:<seat>:<Card>:<n>"          it is dealt n damage by nothing in particular, then state-based actions
 //   run "speed:<seat>:<n>" / check "speedis:<seat>:<n>"   set / check the seat's speed
@@ -117,6 +118,8 @@ const extra = new Proxy({}, { get: (_, key) => {
     pool(g); const rec = o.def.handAbilities[0], info = rec && g.handActivatable(o, rec); g.you.pool.length = 0; x.t.active = was;
     if (info) throw new Error('the hand ability was allowed');
   };
+  // T67: run "flip:<seat>:<Card>"  the transforming permanent turns to its back face (Game#transform)
+  if (kind === 'flip') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); (o.home || g).transform(o); x.settle(); };
   if (kind === 'destroy') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); (o.home || g).destroy(o); x.settle(); };
   if (kind === 'lethal') return x => { const { g, o } = x.bfRef(a + ':' + b); if (!o) throw new Error(b + ' is not on the battlefield'); o.damage = (o.damage || 0) + +c; (o.home || g).dirty(); for (const h of x.t.games) h.sba(); x.settle(); };
   if (kind === 'attachto') return x => { const { o: au } = x.bfRef(a + ':' + b), { o: cr } = x.bfRef(c + ':' + d); if (!au || !cr) throw new Error('attach: not found'); au.attachedTo = cr; for (const h of x.t.games) h.dirty(); };
