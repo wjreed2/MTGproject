@@ -6798,6 +6798,119 @@
      }
     }
    ]
+  },
+  {
+   "card": "Evendo Brushrazer",
+   "variation": "T82 exiled with it: during your turn, as long as you've sacrificed a nontoken permanent this turn (asked each time)",
+   "seats": 3,
+   "text": "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this creature.",
+   "steps": [
+    {
+     "put": "me:Evendo Brushrazer"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "sacrifice": "me:Forest"
+    },
+    {
+     "exiledWith": {
+      "me:Hill Giant": "me:Evendo Brushrazer"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "playable": {
+      "me:Hill Giant": "me"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Evendo Brushrazer",
+   "variation": "T82 exiled with it: a token sacrificed is not a nontoken permanent; an opponent's sacrifice is not yours",
+   "seats": 3,
+   "text": "token sacrificed: not playable; op sacrifices a land: not playable; you sacrifice a land: playable",
+   "steps": [
+    {
+     "put": "me:Evendo Brushrazer"
+    },
+    {
+     "put": "me:Forest",
+     "token": true
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Evendo Brushrazer"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "sacrifice": "me:Forest"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "sacrifice": "op:Forest"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "sacrifice": "me:Plains"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ]
   }
  ]
 }

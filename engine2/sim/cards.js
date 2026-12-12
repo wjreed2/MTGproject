@@ -1322,7 +1322,7 @@ const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
 function tokenAbilities(text) {
   const out = [];
   let rest = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/^["“]|["”]$/g, '').trim();
-  const take = (re, fn) => { const m = re.exec(rest); if (!m) return false; rest = (rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length)).trim(); const a = fn(m); if (a) out.push(Object.assign(a, { text: m[0].trim() })); return true; };
+  const take = (re, fn) => { const m = re.exec(rest); if (!m) return false; rest = (rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length)).trim(); const a = fn(m); if (a) out.push(Object.assign(a, { text: a.text || m[0].trim() })); return true; };
   const you = { who: 'you' };
   const cost = s => { const mana = (/((?:\{[^}T]+\})+)/.exec(s) || [])[1] || null; return { mana, tap: /\{T\}/.test(s), sacrifice: /sacrifice this/i.test(s) ? { or_self: true } : null }; };
   // mana: "{T}: Add {C}." / "Sacrifice this token: Add {C}." / "{T}, Sacrifice this token: Add three mana of any one color."
@@ -1361,6 +1361,12 @@ function tokenAbilities(text) {
   // Map (111.10l): "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."
   take(/\{1\}, \{T\}, sacrifice this (?:token|artifact): target creature you control explores\. activate only as a sorcery\.?/i, () => ({ kind: 'activated', cost: { mana: '{1}', tap: true, sacrifice: { or_self: true } },
     effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
+  // T82: "At the beginning of the end step, sacrifice / exile this token / permanent" (a token copy's exception: Electroduplicate, Heat
+  // Shimmer, Minion Reflector, Chandra, Flameshaper): each end step, any player's (Ball Lightning's trigger)
+  take(/at the beginning of the end step, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } }] }));
+  take(/at the beginning of the end step, exile this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this token' }] }));   // (Heat Shimmer, Twinflame's kin)
+  // T91: "Exile this creature at end of combat." (Delina, Wild Mage's copies): the trigger:turn_ends head (read/trigger_turn_ends.js) reads "At end of combat, ..."
+  take(/(?:exile this (?:token|permanent|creature) at end of combat|at end of combat, exile this (?:token|permanent|creature))\.?/i, () => ({ kind: 'triggered', text: 'At end of combat, exile this creature.', trigger: { event: 'turn_ends', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this creature' }] }));
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/(?:this token|[a-z' ,-]+?)'?s power and toughness are each equal to [^.]+\.?/i, () => null);   // starPT (Beau's: named)
   take(/\btoxic \d+\b/i, () => null);

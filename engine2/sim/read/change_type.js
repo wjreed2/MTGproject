@@ -165,6 +165,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
     if (w && c.startsWith(w) && require('./branch').isRead(tc)) c = c.slice(w.length); }
+  // T82: "As long as this creature is on the battlefield, it's a land in addition to its other types" (Awakened Skyclave): a
+  // permanent's static works only on the battlefield (611.3b): the condition always holds and "it" is the permanent itself
+  if (a && a.kind === 'static' && def && def.isPermanent) c = c.replace(/^as long as (?:this (?:creature|permanent|artifact|enchantment|land)|~) is on the battlefield, it is\b/, 'this permanent is');
   // "It's still a land." / ", that's still a land" / "(it's) not a creature"
   c = c.replace(/[,.]? ?(?:it|that|they|he|she) (?:is|are) still (?:an? )?([a-z]+)s?\b\.?/g, () => { still = true; return ''; }).trim();
   let whereX = null;

@@ -103,6 +103,7 @@
     "Insurrection": { "test": "scripts/sim-part-p20-test.js", "fixture": "scripts/fixtures/parts/untap.json", "why": "P20: played by name (all creatures untap; control is its own effect)" },
     "Hellkite Courser": { "test": "scripts/sim-part-p20-test.js", "fixture": "scripts/fixtures/parts/bounce.json", "why": "P20: played by name (the commander put onto the battlefield returns to the command zone at the next end step: play_from_zone's backEnd)" },
     "Shriekwood Devourer": { "test": "scripts/sim-part-p20-test.js", "fixture": "scripts/fixtures/parts/untap.json", "why": "P20: played by name (untap up to X lands, X the greatest power among the attackers)" },
-    "Urban Burgeoning": { "test": "scripts/sim-part-p20-test.js", "fixture": "scripts/fixtures/parts/untap.json", "why": "P20: played by name (the enchanted land untaps during another player's untap step)" }
+    "Urban Burgeoning": { "test": "scripts/sim-part-p20-test.js", "fixture": "scripts/fixtures/parts/untap.json", "why": "P20: played by name (the enchanted land untaps during another player's untap step)" },
+    "Delina, Wild Mage": { "test": "scripts/sim-part-copy-test.js scripts/fixtures/parts/copy.json", "fixture": "scripts/fixtures/parts/copy.json", "why": "T91: the copy rows force the d20 (rng:0.8,0.1): 17 makes one of those tokens and rolls again (3: one more), two tapped non-legendary copies; in a real combat the copies' quoted 'Exile this creature at end of combat' exiles them (cards.js tokenAbilities). Once the copies leave at end of combat the sparring games no longer happen to roll 15-20 on weak-karlach-combat." }
   }
 }

@@ -251,6 +251,7 @@ function runRow(r) {
       const { g, o } = bfRef(st.leave); if (!o) { check(`${tag}${st.leave} is on the battlefield`, false); continue; }
       (o.home || g).move(o, st.to || 'graveyard'); settle();
     } else if (st.resolve) { t.running = false; t.run(); settle(); if (held) t.active = held; held = null;
+    } else if (st.sacrifice) { for (const k of [].concat(st.sacrifice)) { const { g, o } = bfRef(k); (o.home || g).sacrifice(o); } settle();   // T82: a seat sacrifices a permanent (Game#sacrifice: sacTurn, the sacrifice event)
     } else if (st.regen) { const { o } = bfRef(st.regen); o.regen = { key: t.turnId(), n: 1 };
     } else if (st.shield) { const { g, o } = bfRef(st.shield); (o.home || g).addCounter(o, 'shield', 1);
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }
