@@ -1210,14 +1210,16 @@ function makePilot(options) {
     for (const obj of g.bf) {
       if (!obj.def.loyaltyAbilities.length || (CARDS && (lesson(obj) || {}).activate === false)) continue;
       const have = (obj.counters || {}).loyalty || 0;
-      const opts = g.loyaltyOptions(obj).map(rec => ({ obj, rec, v: effects.graveyardReady(g, rec.a.effects, { src: obj }) ? effects.estimate(g, rec.a.effects, { src: obj }) : 0 }));
+      // T21: a "−X" ability is weighed at the X this pilot would choose (chooseLoyaltyX); L is the loyalty it costs
+      const opts = g.loyaltyOptions(obj).map(rec => { const x = rec.loyaltyX === -1 ? (g.pilot.chooseLoyaltyX ? +g.pilot.chooseLoyaltyX(g, obj, rec, have) || 0 : have) : null, c = x != null ? { src: obj, x, xChosen: true } : { src: obj };
+        return { obj, rec, L: x != null ? -x : rec.loyalty, v: (x == null || x > 0) && effects.graveyardReady(g, rec.a.effects, c) ? effects.estimate(g, rec.a.effects, c) : 0 }; });
       if (!opts.length) continue;
       // A walker with only minus abilities (Ashiok, Dream Render) has nothing else to do: use one while it survives.
-      const onlyMinus = ex('walkerminus') && !opts.some(o => o.rec.loyalty >= 0);
-      const good = opts.filter(o => o.v > 0 && (o.rec.loyalty >= 0 || o.v >= 2 || (onlyMinus && have + o.rec.loyalty > 0)) && (have + o.rec.loyalty > 0 || o.v >= 3))
-        .sort((a, b) => (b.v + (b.rec.loyalty > 0 ? 0.5 : 0)) - (a.v + (a.rec.loyalty > 0 ? 0.5 : 0)));
+      const onlyMinus = ex('walkerminus') && !opts.some(o => o.L >= 0);
+      const good = opts.filter(o => o.v > 0 && (o.L >= 0 || o.v >= 2 || (onlyMinus && have + o.L > 0)) && (have + o.L > 0 || o.v >= 3))
+        .sort((a, b) => (b.v + (b.L > 0 ? 0.5 : 0)) - (a.v + (a.L > 0 ? 0.5 : 0)));
       // Nothing useful here: tick up anyway.
-      const pick = good[0] || opts.filter(o => o.rec.loyalty > 0 && o.v >= 0).sort((a, b) => b.rec.loyalty - a.rec.loyalty)[0];
+      const pick = good[0] || opts.filter(o => o.L > 0 && o.v >= 0).sort((a, b) => b.L - a.L)[0];
       if (pick && (!best || pick.v > best.v)) best = pick;
     }
     return best;
@@ -3011,6 +3013,13 @@ function makePilot(options) {
     chooseCountersRemoved(g, obj, kind, have) { return have; },
     // T15: an X paid in energy / cards: the planned X (Game#activatable)
     chooseEnergyX(g, obj, max, dflt) { return dflt; },
+    // T21: X for a "−X" loyalty ability (0 to its loyalty): the X whose effects are worth the most, a walker kept alive unless
+    // spending all of it is worth 3 more; ties: the smaller X
+    chooseLoyaltyX(g, obj, rec, max) {
+      let best = 0, bv = -Infinity;
+      for (let x = 1; x <= max; x++) { let v = 0; try { v = effects.estimate(g, rec.a.effects, { src: obj, x, xChosen: true }); } catch (_) { v = 0; } if (x === max) v -= 3; if (v > bv) { bv = v; best = x; } }
+      return best;
+    },
     chooseDiscardX(g, obj, max, dflt) { return dflt; },
     chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI

@@ -2585,7 +2585,14 @@ const OPS = {
     }
     // ---- edicts: a player sacrifices N (or all) of a kind of their choice ----
     let players;
-    switch (rd.who) {
+    // T21: "Then that permanent's controller may sacrifice a land" after a spell removed a permanent (Chain of Vapor, Chain of
+    // Silence): the player who controlled it (ctx.thatController, set by the removal), not nobody (side() gives 'none' for
+    // another player's)
+    // another player's; "That creature's controller may sacrifice a land" after an effect that left it there (Chain of
+    // Silence): the controller of the permanent the spell targeted
+    const ctlOf = rd.who === 'controller' && !ctx.trigger ? ctx.thatController || (() => { const o = aboutObj(ctx); return o && o !== ctx.src && o.zone === 'battlefield' && o.home && o.home !== g ? o.home : null; })() : null;
+    if (ctlOf) players = ctlOf.eliminated ? [] : [ctlOf];
+    else switch (rd.who) {
       case 'you': players = [g]; break;
       case 'each_player': players = seatsFrom(living()); break;
       // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
@@ -4952,6 +4959,16 @@ const OPS = {
       }
     }
     if (!items.length) return false;
+    // T21 (Chain of Smog / Acid / Vapor / Silence): the other player is the copier: asked whether to copy, the copy theirs
+    if (rd.copier === 'that_player' || rd.copier === 'that_ctl') {
+      if (rd.did && !ctx.prevDid) return false;
+      let h = null;
+      if (rd.copier === 'that_player') { const p = ctx.tpLast || (ctx.tpPick && [...ctx.tpPick.values()].pop()); h = p ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null; }
+      else { const o = aboutObj(ctx); h = o && o.def ? (o.zone === 'battlefield' ? o.home || g : (o.lki && o.lki.g) || o.home || null) : null; }
+      if (!h || h.eliminated) { g.skip(cardName(ctx), 'copy: the copier (' + rd.copier + ') not found'); return false; }
+      if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, 'copy ' + cardName(ctx)) : false)) { g.note(`    ${h.name} does not copy ${cardName(ctx)}`); return false; }
+      return copyStackSpell(h, items[0], 1, null, { newTargets: rd.newTargets }) || false;
+    }
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'copy ' + items.map(x => (x.obj ? x.obj.def.name : x.label || 'that ability')).join(', '))) return false;
     if (rd.once && ctx.src) { const key = T ? T.turnId() : g.turnKey; if (ctx.src.copyOnce === key) return false; ctx.src.copyOnce = key; }
     let aims = null, n;

@@ -734,7 +734,8 @@ function finishDef(def) {
     }
     if (level > 1) rec.minLevel = level;
     const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
-    if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }
+    // T21: "−X" (606.4, 107.3): rec.loyalty NaN and rec.loyaltyX -1; X is chosen as it is activated (Game#activateLoyalty)
+    if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; if (/x/i.test(loy[2])) rec.loyaltyX = loy[1] && loy[1] !== '+' ? -1 : 1; def.loyaltyAbilities.push(rec); return; }
     // P55: the ninjutsu ability (read/activated.js rd.elsewhere 'ninjutsu'); its cost from read/keyword.js rdKw (an unread
     // ninjutsu line: no ninjutsu, Game#audit records the gap)
     if (a.kind === 'activated' && require('./read/activated').read(a, def).elsewhere === 'ninjutsu') return;   // the keyword's (def.ninjutsu above)

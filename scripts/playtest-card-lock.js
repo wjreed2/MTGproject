@@ -238,7 +238,8 @@ function useGaps(def) {
   for (const t of thrown) out.push({ part: 'words:condition', reason: 'throws: ' + t });   // D15
   // T5 (Chandra, Awakened Inferno's -X): a loyalty ability whose cost is X is never offered (Game#loyaltyOptions records
   // 'loyalty ability with an X cost' and passes it over), a gap --catalog never plays
-  for (const rec of def.loyaltyAbilities || []) if (rec && rec.a && !Number.isFinite(rec.loyalty)) { out.push({ part: 'words:activated', reason: 'loyalty ability with an X cost: ' + String(rec.a.text || '').slice(0, 60) }); break; }
+  // (T21: "−X" is offered and X chosen as it is activated, rec.loyaltyX; any other X cost still is not)
+  for (const rec of def.loyaltyAbilities || []) if (rec && rec.a && !Number.isFinite(rec.loyalty) && rec.loyaltyX !== -1) { out.push({ part: 'words:activated', reason: 'loyalty ability with an X cost: ' + String(rec.a.text || '').slice(0, 60) }); break; }
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
