@@ -820,6 +820,7 @@ function makeHumanPilot(D) {
     chooseCostCards(g, cands, n, obj, verb, k) {
       const dflt = ai.chooseCostCards(g, cands, n, obj, verb, k);
       if (verb === 'blight') { if (cands.length <= 1) return cands.slice(0, 1); const r = D.choose({ what: 'blight', purpose: 'cost', source: obj, cands, min: 1, max: 1, dflt, text: `${obj.def.name}: blight ${k}: put ${k === 1 ? 'a -1/-1 counter' : k + ' -1/-1 counters'} on which creature you control?` }); return r && r.length === 1 ? r : dflt; }
+      if (verb === 'process') { if (cands.length <= 1) return cands.slice(0, 1); const r = D.choose({ what: 'process', purpose: 'cost', source: obj, cands, min: 1, max: 1, dflt, text: `${obj.def.name}: put which card an opponent owns from exile into that player's graveyard?` }); return r && r.length === 1 ? r : dflt; }   // T54
       if (cands.length <= n) return cands.slice(0, n);
       const r = D.choose({ what: verb === 'top' ? 'top' : 'exile', purpose: 'cost', source: obj, cands, min: n, max: n, dflt, private: verb === 'top',
         text: `${obj.def.name}: ${verb === 'top' ? `put which card${n === 1 ? '' : 's'} from your hand on top of your library` : `exile which ${n === 1 ? 'one' : n} of yours`} to pay?` });

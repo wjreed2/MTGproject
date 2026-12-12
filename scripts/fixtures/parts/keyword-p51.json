@@ -94,6 +94,27 @@
    "short": [
     "Llanowar Elves"
    ]
+  },
+  {
+   "card": "Thundersteel Colossus",
+   "n": 2,
+   "crewers": [
+    "Hill Giant"
+   ],
+   "short": [
+    "Llanowar Elves"
+   ]
+  },
+  {
+   "card": "Mighty Servant of Leuk-o",
+   "n": 4,
+   "crewers": [
+    "Hill Giant",
+    "Llanowar Elves"
+   ],
+   "short": [
+    "Hill Giant"
+   ]
   }
  ],
  "echo": [

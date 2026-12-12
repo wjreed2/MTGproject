@@ -56,6 +56,8 @@ console.log('the reader: plain devoid / changeling, crew N, echo {cost}, cumulat
 for (const r of table.devoid) { const d = defOf(r.card); check(`${r.card}: devoid read`, d.rdKw.devoid && !d.rdKw.devoid.unread, d.rdKw.devoid); }
 for (const r of table.changeling) { const d = defOf(r.card); check(`${r.card}: changeling read`, d.rdKw.changeling && !d.rdKw.changeling.unread, d.rdKw.changeling); }
 for (const r of table.crew) { const d = defOf(r.card); check(`${r.card}: crew ${r.n} read`, d.rdKw.crew && d.rdKw.crew.param === r.n && d.crew === r.n, d.rdKw.crew); }
+// T54: the data's own spelled-out "Crew N (Tap any number of creatures …)" activated record goes (Game#crew runs the keyword)
+for (const n of ['Thundersteel Colossus', 'Mighty Servant of Leuk-o']) { const d = defOf(n); check(`${n}: the data's own "Crew ${d.crew}" activated copy is dropped (no activated record, no words:activated)`, !(d.activated || []).some(r => /^crew\b/i.test(String(r.a.text || ''))), (d.activated || []).map(r => r.a.text)); }
 for (const r of table.echo) { const d = defOf(r.card); check(`${r.card}: echo ${r.cost} read`, d.rdKw.echo && d.rdKw.echo.cost === r.cost, d.rdKw.echo); }
 for (const r of table['cumulative upkeep']) { const d = defOf(r.card), v = d.rdKw['cumulative upkeep']; check(`${r.card}: cumulative upkeep ${r.cost || r.life + ' life'} read`, v && (r.cost ? v.cost === r.cost : v.life === r.life), v); }
 for (const r of table.unread) { const d = defOf(r.card); check(`${r.card}: a ${r.keyword} payment that is not mana is unread (a tail)`, !!(d.rdKw[r.keyword] && d.rdKw[r.keyword].unread) && K.unreadOf(d).some(([k]) => k === r.keyword), d.rdKw[r.keyword]); }

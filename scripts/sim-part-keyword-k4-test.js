@@ -165,9 +165,11 @@ for (const [name, setup, want] of [
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 console.log('saddle (702.171): tap other creatures with total power N or more, as a sorcery; saddled until end of turn');
-for (const [name, need, riders] of [['District Mascot', 1, ['Grizzly Bears']], ['Bulwark Ox', 1, ['Grizzly Bears']], ['Seraphic Steed', 4, ['Grizzly Bears', 'Hill Giant']]]) {
+for (const [name, need, riders] of [['District Mascot', 1, ['Grizzly Bears']], ['Bulwark Ox', 1, ['Grizzly Bears']], ['Seraphic Steed', 4, ['Grizzly Bears', 'Hill Giant']], ['Trained Arynx', 2, ['Grizzly Bears']], ['Dracosaur Auxiliary', 3, ['Grizzly Bears', 'Hill Giant']]]) {
   const { t, g, put } = pod([name, 'Grizzly Bears', 'Hill Giant'], [], []);
   const m = put(g, name), rs = riders.map(r => put(g, r));
+  // T54: Trained Arynx / Dracosaur Auxiliary: the data's own "Saddle N" activated record goes (Game#saddle runs the keyword)
+  check(`${name}: no spelled-out "Saddle" activated copy`, !(m.def.activated || []).some(r => /^saddle\b/i.test(String(r.a.text || ''))), (m.def.activated || []).map(r => r.a.text));
   check(`${name}: saddle ${need} is read (Game#saddleOf)`, g.saddleOf(m) === need, g.saddleOf(m));
   const weak = need > 2 ? g.saddle(m, [rs[0]]) : null;
   if (need > 2) check(`${name}: riders with power ${g.crewPower(rs[0])} < ${need} are refused`, weak === false && !g.isSaddled(m));

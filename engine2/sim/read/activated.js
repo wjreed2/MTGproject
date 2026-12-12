@@ -93,6 +93,9 @@ function costPart(p, selfName) {
   if (/^pay x \{e\}$/.test(s)) return { k: 'energy_x' };
   if (/^pay x life$/.test(s)) return { k: 'life_x' };
   if (/^discard x cards$/.test(s)) return { k: 'discard_x' };
+  // T54: processors (Void Attendant, Oracle of Dust, Cryptic Cruiser): "Put a card an opponent owns from exile into that player's
+  // graveyard": any card in an opponent's exile goes to its owner's graveyard as the cost is paid (the controller picks)
+  if (/^put a card an opponent owns from exile into that player's graveyard$/.test(s)) return { k: 'process_opp' };
   // T54: "Reveal X white cards from your hand" (the Martyrs of Coldsnap): X cards of that colour from hand shown as the cost is
   // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
   if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };

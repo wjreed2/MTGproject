@@ -6864,6 +6864,11 @@ class Game {
         if (!hand.length) return null;
         X({ discardX: { max: hand.length, dflt: hand.length } }); break;
       }
+      case 'process_opp': {   // T54: a card an opponent owns in exile (the real card: not a stand-in of Game#syncExiledWith)
+        const cands = this.table ? this.table.games.filter(h => h !== this).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && !o.viaExiledWith)) : [];
+        if (!cands.length) return null;
+        X({ processOpp: cands }); break;
+      }
       case 'reveal_x': {   // T54: "Reveal X <colour> cards from your hand" (X may be 0)
         const cands = this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.colour));
         X({ revealX: { colour: p.colour, max: cands.length, dflt: cands.length } }); break;
@@ -7146,6 +7151,13 @@ class Game {
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, n, obj, 'exile') : null) || []).filter(o => live.includes(o)).slice(0, n);
       for (const o of live) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); }
+    }
+    if (ex && ex.processOpp) {   // T54: "Put a card an opponent owns from exile into that player's graveyard"
+      const live = this.table ? this.table.games.filter(h => h !== this).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && !o.viaExiledWith)) : [];
+      const pick = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, 1, obj, 'process') : null) || []).find(o => live.includes(o)) || live[0];
+      const h = pick && this.table.games.find(x => x.you.exile.includes(pick));
+      if (h) { this.note(`    puts ${pick.exiledFaceDown ? 'a face-down card' : pick.def.name} from exile into ${h.name || 'its owner'}'s graveyard`); h.move(pick, 'graveyard'); }
+      else this.skip(obj.def.name, 'cost not paid: no card an opponent owns in exile');
     }
     if (ex && ex.blight) this.payBlight(obj, ex.blight);
     if (ex && ex.handTop) {
