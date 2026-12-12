@@ -211,11 +211,21 @@ function readAll(e, text, def) {
   }
   // T20: "You may <A>. If you don't, <B>." filed as two modes (Gilraen, Dúnedain Protector; Songbirds' Blessing): not modal,
   // one "may" asked of the controller as it resolves (608.2d): yes runs the first option, no the second (rd.mayElse, pickModes)
+  // T58: the same with "If you do, B. Otherwise, C." / "If you don't, C.", the may's own action first in option 0 (its
+  // "If you do" step after it) and C first in option 1, each option's words the sentence's own (Giant Opportunity,
+  // Ostrich-Horse, Gutsplitter Gang, Kellan, the Kid). The yes runs the may's action; if it did nothing (no land among
+  // the milled cards, no creature to blight), you did not, and C happens (rd.orElse, OPS.modal).
   if (!ws && n === 2) {
-    const o = e.modes.options.map(x => [].concat(x)), w0 = lc(o[0][0] && o[0][0].text).trim(), sw = lc(et || text);
-    const mm = /(?:^|\. )you may ([^.]+)\. if you don'?t, ([^.]+)\./.exec(sw);
-    if (mm && /^you may /.test(w0) && sw.includes(w0.replace(/\.$/, '')) && w0.replace(/^you may /, '').replace(/\.$/, '') === mm[1]
-      && (sw.match(/\byou may\b/g) || []).length === 1) return { form: 'choice', mayElse: true, mayWords: 'you may ' + mm[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
+    const o = e.modes.options.map(x => [].concat(x)), sw = lc(et || text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    const norm = s => lc(s).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^(?:if you do|otherwise|if you don'?t),\s*/, '').replace(/^you may /, '');
+    // an option with no words of its own (the data left them out) is taken when its op is the sentence's verb
+    const VERB = { lose_life: /^you lose (?:\d+|x) life$/, put_counter: /^(?:put|get) .*(?:counters?\b|\{e\})|^blight \d+$/, return_from_gy: /^put .* into your hand$/, create_token: /^create /, draw: /^draw /, gain_life: /^you gain (?:\d+|x) life$/ };
+    const same = (x, w) => (x && String(x.text || '').trim() ? norm(x.text) === norm(w) : !!(x && VERB[x.op] && VERB[x.op].test(norm(w))));
+    const mm = /(?:^|[.,:] )you may ([^.]+)\. (?:if you do, ([^.]+)\. )?(?:if you don'?t|otherwise), ([^.]+)\./.exec(sw);
+    if (mm && (sw.match(/\byou may\b/g) || []).length <= 1 + (/^you may /.test(mm[3]) ? 1 : 0) && o[0][0] && o[1][0]
+      && same(o[0][0], mm[1]) && same(o[1][0], mm[3]) && (mm[2] ? o[0].length === 2 && same(o[0][1], mm[2]) : o[0].length === 1)
+      && (mm[2] || !/^if you do\b/.test(sw.slice(mm.index + mm[0].length).trim())))
+      return { form: 'choice', mayElse: true, orElse: true, mayWords: 'you may ' + mm[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
   }
   // T27: "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
   // filed as three modes (Torment of Hailfire, Nicol Bolas, the Deceiver): not modal; the life loss, each player choosing
