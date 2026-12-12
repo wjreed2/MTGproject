@@ -80,9 +80,6 @@
     "Friendly Rivalry": [
      "the deck check never saw this work: Target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control.",
      "the engine can't yet do: Target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control."
-    ],
-    "General Ferrous Rokiric": [
-     "the engine can't yet do: Hexproof from monocolored"
     ]
    }
   },
@@ -261,8 +258,7 @@
      "the deck check never saw this work: Whenever you cast a Merfolk spell, create a 1/1 blue Merfolk creature token with hexproof."
     ],
     "Hakbal of the Surging Soul": [
-     "the deck check never saw this work: If you don't, draw a card.",
-     "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores. Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card."
+     "the deck check never saw this work: If you don't, draw a card."
     ],
     "Kumena, Tyrant of Orazca": [
      "the deck check never saw this work: Tap five untapped Merfolk you control: Put a +1/+1 counter on each Merfolk you control."
@@ -319,8 +315,7 @@
      "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
     ],
     "Zurgo Stormrender": [
-     "the deck check never saw this work: Whenever a creature token you control leaves the battlefield, draw a card if it was attacking.",
-     "the engine can't yet do: Mobilize 1 (Whenever this creature attacks, create a tapped and attacking 1/1 red Warrior creature token. Sacrifice it at the beginning of the next end step.) Whenever a creature token you control leaves the battlefield, draw a card if it was attacking. Otherwise, each opponent loses 1 life."
+     "the deck check never saw this work: Whenever a creature token you control leaves the battlefield, draw a card if it was attacking."
     ]
    }
   },
@@ -435,6 +430,7 @@
      "the deck check never saw this work: At the beginning of your upkeep, you may return target creature card from your graveyard to the battlefield."
     ],
     "Valgavoth, Terror Eater": [
+     "the engine can't yet do: If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.",
      "the engine can't yet do: If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
     ],
     "Windcrag Siege": [
@@ -445,9 +441,6 @@
   "edhrec-kinnan-mana": {
    "hash": "de08e7d792ae93aada22a2dec3b9c0908e04dc8f",
    "problems": {
-    "Drift of Phantasms": [
-     "the engine can't yet do: Transmute {1}{U}{U}"
-    ],
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
@@ -481,7 +474,6 @@
     ],
     "Desperate Gambit": [
      "the deck check never saw this work: Choose a source you control and flip a coin.",
-     "the deck check never saw this work: If you lose the flip, the next time it would deal damage this turn, prevent that damage.",
      "the deck check never saw this work: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead.",
      "the engine can't yet do: Choose a source you control and flip a coin.",
      "the engine can't yet do: Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage."
@@ -1208,9 +1200,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Marionette Master": [
-     "the engine can't yet do: Fabricate 3 (When this creature enters, put three +1/+1 counters on it or create three 1/1 colorless Servo artifact creature tokens.) Whenever an artifact you control is put into a graveyard from the battlefield, target opponent loses life equal to this creature's power."
-    ],
     "Rain of Riches": [
      "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
     ],
@@ -1427,7 +1416,6 @@
    "hash": "a7a993f28ef2e41e166c6e5a36a870b97ef9de86",
    "problems": {
     "Imp's Mischief": [
-     "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
     ],
     "Liliana, Waker of the Dead": [
@@ -1700,9 +1688,6 @@
     "Birgi, God of Storytelling": [
      "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
     ],
-    "Coruscation Mage": [
-     "the engine can't yet do: Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent."
-    ],
     "Mizzix's Mastery": [
      "the deck check never saw this work: Exile target card that's an instant or sorcery from your graveyard.",
      "the deck check never saw this work: For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."
@@ -1729,13 +1714,6 @@
   "edhrec-yshtola-drain": {
    "hash": "3cd6ec017330c8c771b8b5c41720528ec3547d84",
    "problems": {
-    "Alisaie Leveilleur": [
-     "the engine can't yet do: Dualcast — The second spell you cast each turn costs {2} less to cast.",
-     "the engine can't yet do: Partner with Alphinaud Leveilleur (When this creature enters, target player may put Alphinaud Leveilleur into their hand from their library, then shuffle.) First strike Dualcast — The second spell you cast each turn costs {2} less to cast."
-    ],
-    "Alphinaud Leveilleur": [
-     "the engine can't yet do: Partner with Alisaie Leveilleur (When this creature enters, target player may put Alisaie Leveilleur into their hand from their library, then shuffle.) Vigilance Eukrasia — Whenever you cast your second spell each turn, draw a card."
-    ],
     "Archaeomancer's Map": [
      "the deck check never saw this work: Whenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield."
     ],
@@ -1930,9 +1908,6 @@
     ],
     "Sea Gate Wreckage": [
      "the deck check never saw this work: {2}{C}, {T}: Draw a card."
-    ],
-    "The Eternity Elevator": [
-     "the engine can't yet do: {T}: Add {C}{C}{C}. Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery.) 20+ | {T}: Add X mana of any one color, where X is the number of charge counters on The Eternity Elevator."
     ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
@@ -3634,7 +3609,6 @@
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Imp's Mischief": [
-     "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
     ],
     "Nether Traitor": [
