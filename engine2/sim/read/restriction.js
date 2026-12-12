@@ -787,6 +787,8 @@ function read(e, a, def, where) {
   if (!rd.form && NO_WIN.test(lc(e.text).trim()) && a && sibOf(a, x => x.op === 'cant_lose' && !/"[^"]*can'?t win the game[^"]*"/i.test(String(def && def.text || '')) && (() => { const c = require('./cant_lose').read(Object.assign({}, x), a, def); return c && !c.unread && c.noWin === NO_WHO[NO_WIN.exec(lc(e.text).trim())[1]]; })())) { rd.form = 'by'; rd.by = 'cant_lose'; }
   // T31: a conditional self rule the card-level entry reads (condRule above): Game#cardAttackWhy / Table#cardRules honour it,
   // condition included; not a granted keyword
+  // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)
+  if (!rd.form && def && where === 'static' && rd.k === 'cant_be_targeted' && !e.condition && (def.restrictions || []).some(r => r.kind === 'cant_be_targeted' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.tgt)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   if (!rd.form && def && where === 'static' && e.condition && condRule(def, at)) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; rd.condRead = true; }
   // T36: "As long as enchanted creature is face down, it can't be turned face up" (Unable to Scream), "Permanents your
   // opponents control can't be turned face up during your turn" (Karlov Watchdog): Game#faceUpBanned (every way of turning it up)
@@ -1002,6 +1004,9 @@ function printed(def) {
     // [gets +N/+N and] can only attack alone / can't attack alone" (Errantry, Sightless Brawler bestowed): the host's whole
     // declaration (Table#cardRules 'atk', Game#attackAllBad)
     enchAtk: (m => (m ? (m[1] ? { who: 'enchanted', onlyAlone: true, text: m[0].trim() } : { who: 'enchanted', alone: true, text: m[0].trim() }) : undefined))(/(?:^|\n)enchanted creature (?:gets [+-]\d+\/[+-]\d+ and )?(?:(can only attack alone)|can'?t attack alone)\.?(?=\n|$)/i.exec(face)),
+    // T129 (509.1a): "This creature can block any number of creatures." held only as a card entry (Guardian of the Gateless,
+    // Palace Guard): Table#blockCap
+    blockAnySelf: new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block any number of creatures\\.?(?:\\n|$)', 'i').test(face) || undefined,
     blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
     cowards: /cowards can'?t block warriors/i.test(text),
     sidar: /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i.test(text),
@@ -1472,6 +1477,12 @@ function tgtCard(r, def) {
   else if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' or ' + COL_ANY + ' spells$').exec(body)) && !m[1].startsWith('non') && !m[2].startsWith('non')) x = { spells: true, colours: [COLW[m[1]], COLW[m[2]]] };
   else if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' spells$').exec(body))) x = Object.assign({ spells: true }, col(m[1]));
   else if (/^can'?t be the target of spells$/.test(body)) x = { spells: true };
+  // T129: "can't be the target of Aura spells" (Tetsuo Umezawa, Bartel Runeaxe): spells with that subtype (cardTgtBlocks t.sub)
+  else if (/^can'?t be the target of aura spells$/.test(body)) x = { spells: true, sub: 'aura' };
+  // T129: "... of black or red spells your opponents control" (Fiendslayer Paladin), "... of nongreen spells your opponents
+  // control or abilities from nongreen sources your opponents control" (Thrun, Breaker of Silence)
+  else if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' or ' + COL_ANY + ' spells your opponents control$').exec(body)) && !m[1].startsWith('non') && !m[2].startsWith('non')) x = { spells: true, colours: [COLW[m[1]], COLW[m[2]]], opps: true };
+  else if ((m = new RegExp("^can'?t be the target of " + COL_ANY + ' spells your opponents control or abilities from ' + COL_ANY + ' sources your opponents control$').exec(body)) && m[1] === m[2]) x = Object.assign({ spells: true, abilities: true, opps: true }, col(m[1]));
   else if (/^can'?t be the target of abilities your opponents control$/.test(body)) x = { abilities: true, opps: true };
   else if ((m = /^can'?t be the target of abilities from (artifact|enchantment|creature|land) sources your opponents control$/.exec(body))) x = { abilities: true, opps: true, type: m[1] };
   if (!x) return { unread: r.text };
@@ -1546,6 +1557,7 @@ function otherCard(r, def) {
   if ([].concat(def && def.abilities || []).some(a => a && a.rdSpendText && lc(a.rdSpendText).replace(/\.$/, '').trim() === t)) return { form: 'by', by: 'add_mana' };
   // "You have no maximum hand size" (Game#noMaxHand reads the printed line).
   if (/^you have no maximum hand size$/.test(t)) return { form: 'no_max_hand' };
+  if (/^(?:this creature|~) can block any number of creatures$/.test(t) && rdr(def).blockAnySelf) return { form: 'by', by: 'printed' };   // T129 (Table#blockCap)
   // T18: "This spell can't be copied" (See Double, Display of Power, Choreographed Sparks) and "This ability can't be copied [and X
   // can't be 0]" (Gogo): effects.js copyStackSpell / copyStackAbility make no copy of it (noCopyOf). An ability's rule names the
   // one ability whose words hold it (rd.abText, compared whole); "X can't be 0" of an ability's mana X is the activated part's.
@@ -1656,7 +1668,9 @@ function cardRead(r, def) {
   // T129: "You may choose not to untap this <permanent> during your untap step" filed as an entry (cant_untap / other): the
   // printed flag def.rdr.mayNotUntap holds the same sentence (Game#untapStep asks pilot.chooseKeepTapped).
   const mnu = /^you may choose not to untap\b[^.]* during your untap step\.?$/i.test(String(r.text || '').trim()) && rdr(def).mayNotUntap;
-  const rd = Object.assign({ key, k }, kl ? { form: 'by', by: 'keyword:' + kl } : mnu ? { form: 'by', by: 'printed' } : (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
+  let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
+  // (only where the kind's own reader leaves it unread: a reading it already has stays as it was)
+  if (rd.unread && (kl || mnu)) rd = Object.assign({ key, k }, kl ? { form: 'by', by: 'keyword:' + kl } : { form: 'by', by: 'printed' });
   Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
   return rd;
 }
@@ -1687,6 +1701,14 @@ function condRule(def, at) {
   return null;
 }
 function addCondRules(def) {
+  // T129: a self "can't be the target of ..." filed only as a static restriction effect (Tetsuo Umezawa, Fiendslayer Paladin,
+  // Mercenary Informer, Thrun): the card-level entry tgtCard reads (effects.js cardTgtBlocks), when it reads the whole sentence
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'static' || (a.effects || []).length !== 1 || !a.effects[0] || a.effects[0].op !== 'restriction' || a.effects[0].restriction_kind !== 'cant_be_targeted' || a.effects[0].condition) continue;
+    if (/^enchanted\b/i.test(String(a.text || '').trim()) || (def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) continue;
+    const r = { kind: 'cant_be_targeted', text: a.text }; const rd = cardRead(r, def);
+    if (rd && !rd.unread && rd.tgt) { def.restrictions = (def.restrictions || []).concat(r); a.effects[0].rdBy = 'card_rule'; }
+  }
   for (const a of def.abilities || []) {
     if (a && a.kind === 'static' && ALL_DEF.test(selfName(def, a.text)) && (a.effects || []).some(x => x && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked') && !(def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) {
       const r = { kind: 'cant_be_blocked', text: a.text }; const rd = cardRead(r, def); if (rd && !rd.unread && rd.att && rd.att.allDef) def.restrictions = (def.restrictions || []).concat(r);

@@ -183,5 +183,62 @@ row('Ixalan\'s Binding: opponents can\'t cast the exiled card\'s name; its contr
   check(L + ': e can cast Mind Stone', canCast(H, e + ':Mind Stone'));
 });
 
+// ── batch 2 ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+// self "can't be the target of ..." held only as a static effect: now a card entry (effects.js cardTgtBlocks)
+row('Tetsuo Umezawa: no Aura spell may target it (Pacifism from any seat finds no target); a Murder can', (H, a, d, e, L) => {
+  const te = H.put(a + ':Tetsuo Umezawa');
+  for (const s of [d, a]) { H.cast(s + ':Pacifism', { aim: te }); check(L + ': ' + s + '\'s Pacifism does not enchant it', !H.G(a).bf.some(o => o.def.name === 'Pacifism' && o.attachedTo === te) && !H.G(s).bf.some(o => o.def.name === 'Pacifism' && o.attachedTo === te), [H.bf(a), H.bf(s)]); }
+  H.cast(d + ':Murder', { aim: te });
+  check(L + ': d\'s Murder (not an Aura) destroys it', H.z(a, 'graveyard').includes('Tetsuo Umezawa'), H.bf(a));
+  noGap(H, L);
+});
+row('Fiendslayer Paladin: black or red spells its OPPONENTS control can\'t target it; its controller\'s can', (H, a, d, e, L) => {
+  const fp = H.put(a + ':Fiendslayer Paladin');
+  for (const s of [d, e]) { H.cast(s + ':Murder', { aim: fp }); check(L + ': ' + s + '\'s Murder does not destroy it', H.bf(a).some(x => /^Fiendslayer/.test(x)), H.bf(a)); }
+  H.cast(a + ':Murder', { aim: fp });
+  check(L + ': its controller\'s Murder destroys it', H.z(a, 'graveyard').includes('Fiendslayer Paladin'), H.bf(a));
+});
+row('Thrun: nongreen spells its opponents control can\'t target it; a green one can (Giant Growth from d)', (H, a, d, e, L) => {
+  const th = H.put(a + ':Thrun, Breaker of Silence');
+  check(L + ': d\'s Lightning Bolt finds no target creature', (() => { H.cast(d + ':Lightning Bolt', { aim: th }); return H.bf(a).some(x => /^Thrun/.test(x)); })());
+  const p0 = H.pt(a + ':Thrun, Breaker of Silence');
+  H.cast(a + ':Giant Growth', { aim: th });
+  check(L + ': its controller\'s Giant Growth resolves on it', H.pt(a + ':Thrun, Breaker of Silence') !== p0, [p0, H.pt(a + ':Thrun, Breaker of Silence')]);
+});
+row('Mercenary Informer: black spells can\'t target it', (H, a, d, e, L) => {
+  const mi = H.put(a + ':Mercenary Informer');
+  for (const s of [a, d, e]) { H.cast(s + ':Murder', { aim: mi }); check(L + ': ' + s + '\'s Murder does not destroy it', H.bf(a).some(x => /^Mercenary Informer/.test(x)), H.bf(a)); }
+});
+// "This creature can block any number of creatures." (Table#blockCap)
+row('Palace Guard / Guardian of the Gateless block any number; another creature blocks one', (H, a, d, e, L) => {
+  const pg = H.put(a + ':Palace Guard'), gg = H.put(a + ':Guardian of the Gateless'), hg = H.put(a + ':Hill Giant');
+  check(L + ': Palace Guard cap', H.t.blockCap(H.G(a), pg) === Infinity, H.t.blockCap(H.G(a), pg));
+  check(L + ': Guardian cap', H.t.blockCap(H.G(a), gg) === Infinity);
+  check(L + ': Hill Giant cap 1', H.t.blockCap(H.G(a), hg) === 1);
+});
+row('Palace Guard blocks two attackers from d at once (AI declaration)', (H, a, d, e, L) => {
+  const pg = H.put(a + ':Palace Guard'), hg = H.put(a + ':Hill Giant');
+  const x1 = H.put(d + ':Llanowar Elves'), x2 = H.put(d + ':Elvish Mystic');
+  const L0 = H.G(a).you.life;
+  H.G(a).pilot.chooseBlocks = (gg, atk) => new Map(atk.map(x => [x, [pg]]));
+  H.turn(d, { attack: [[d + ':Llanowar Elves', a], [d + ':Elvish Mystic', a]] });
+  check(L + ': no damage to a (Palace Guard blocked both)', H.G(a).you.life === L0, [L0, H.G(a).you.life]);
+  check(L + ': one attacker died (its 1 power assigned to one of them)', [x1, x2].filter(x => x.zone !== 'battlefield').length === 1, H.bf(d));
+}, { seats: ['op', 'op2'] });
+row('control: Hill Giant asked to block both attackers blocks only one (509.1a)', (H, a, d, e, L) => {
+  const hg = H.put(a + ':Hill Giant');
+  H.put(d + ':Llanowar Elves'); H.put(d + ':Elvish Mystic');
+  const L1 = H.G(a).you.life;
+  H.G(a).pilot.chooseBlocks = (gg, atk) => new Map(atk.map(x => [x, [hg]]));
+  H.turn(d, { attack: [[d + ':Llanowar Elves', a], [d + ':Elvish Mystic', a]] });
+  check(L + ': Hill Giant blocks only one: a takes 1', L1 - H.G(a).you.life === 1, [L1, H.G(a).you.life]);
+}, { seats: ['op', 'op2'] });
+row('Nikya of the Old Ways: its controller can\'t cast noncreature spells; creatures and other seats unaffected', (H, a, d, e, L) => {
+  H.put(a + ':Nikya of the Old Ways');
+  check(L + ': a can\'t cast Divination', !canCast(H, a + ':Divination'));
+  check(L + ': a can cast Hill Giant', canCast(H, a + ':Hill Giant'));
+  check(L + ': d can cast Divination', canCast(H, d + ':Divination'));
+});
+
 console.log(`sim-part-t129: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

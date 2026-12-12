@@ -1003,6 +1003,7 @@ class Table {
   /** How many attackers this creature may block (509.1a): one, plus "can block an additional creature" (Iona's Blessing), or any number. */
   blockCap(dg, b) {
     let n = 1;
+    if (!b.neutered && !b.faceDown && RS.rdr(b.def).blockAnySelf) return Infinity;   // T129: its own printed rule
     for (const k of dg.chars(b).keywords) { if (k === 'block_any') return Infinity; const m = /^extra_block:(\d+)$/.exec(k); if (m) n += +m[1]; }
     return n;
   }

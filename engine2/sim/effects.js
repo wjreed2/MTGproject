@@ -392,6 +392,7 @@ function cardTgtBlocks(g, x, src) {
     if (t.colours && !t.colours.some(c => cols.includes(c))) continue;
     if (t.nonColour && cols.includes(t.nonColour)) continue;
     if (t.type && !(src.def.types && src.def.types.has(t.type))) continue;
+    if (t.sub && !(src.def.subLc || []).includes(t.sub)) continue;   // T129: "Aura spells"
     if (t.when) { const T = xh._rulesT ? xh._rulesT() : null; if (T && !T.ruleOn(t, x, xh, null)) continue; }
     return true;
   }
