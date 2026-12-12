@@ -187,6 +187,8 @@ function runRow(r) {
       (o.home || g).move(o, st.to || 'graveyard'); settle();
     } else if (st.die) {                     // T59: { "seat": n }: that seat's next die roll comes up n (its d20: rollDiceN reads g.rng)
       for (const [seat, n] of Object.entries(st.die)) { const g = G(seat), was = g.rng; let once = true; g.rng = function () { if (once) { once = false; return (n - 0.5) / 20; } return was.apply(this, arguments); }; }
+    } else if (st.copyOf) {                  // T70: { "seat:Name": true }: the card is in its owner's exile and a token copy of it is on that seat's battlefield
+      for (const k of Object.keys(st.copyOf)) { const { g, name } = split(k); const inEx = g.you.exile.some(o => nameIs(o, name) && !o.isToken), tok = g.bf.filter(o => nameIs(o, name)); check(`${tag}${name} stays in exile and a token copy of it is on the battlefield`, inEx && tok.length === 1 && tok[0].isToken, { inEx, tokens: tok.map(o => !!o.isToken) }); }
     } else if (st.sba) { for (const g of t.games) if (!g.eliminated) g.sba(); settle(); }
     else if (st.mark) {
       for (const k of [].concat(st.mark)) { const [seat, what] = k.split(':'); marks[k] = what === 'life' ? G(seat).you.life : G(seat).you[what].length; }

@@ -42,6 +42,9 @@ function interpretText(text) {
   // P51b: "each creature that convoked it / this spell" (Venerated Loxodon, Zephyr Singer): the creatures Game#cast tapped for
   // convoke (obj.convokedWith), not the artifacts improvise tapped (702.51c)
   // T21: "that's one or more colors" / "that are one or more colors" (Ugin, the Spirit Dragon; Ugin, the Ineffable): colored (105.2)
+  // T69: "each permanent with the most votes or tied for most votes" (Council's Judgment): the objects the ability's own vote
+  // put on top (effects.js runVote ctx.votes.top), as the effect resolves
+  eat(/\b(?:with )?the most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
   // P13b (shared qualifiers, read before the older eats that would take 'blocking' / 'blocked' / 'attached to' alone):
@@ -715,7 +718,8 @@ function ownAmount(g, r, ctx) {
     return h ? h.you.life : null;
   }
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
-  if (r.what === 'count' && r.count === 'party') return partySize(g);   // P35b: 700.8
+  if (r.what === 'count' && r.count === 'party') return partySize(g);
+  if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords)) return r.value;   // (T47 counterWords: 'a +1/+1 counter')
@@ -1461,6 +1465,7 @@ function evalRd(g, rd, ctx, src) {
       return v <= new Set(sp.spentAs.filter(c => 'WUBRG'.includes(c))).size;
     }
     // ---- P33g (read/branch.js)
+    case 'votes': { const V = ctx && ctx.votes; if (!V) return undefined; const mine = V.counts[rd.opt] || 0, best = Math.max(0, ...Object.entries(V.counts).filter(([k]) => k !== rd.opt).map(([, v]) => v)); return mine > best || (rd.tie && mine === best); }   // T69: 'if <opt> gets more votes [or the vote is tied]' (701.38)
     case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
       if (!all.length) return false;
