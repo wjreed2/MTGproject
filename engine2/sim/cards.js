@@ -273,6 +273,7 @@ function buildDef(entry) {
       const { text, ...rest } = sub; r.a.trigger = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { subject: rest });
     }
   }
+  require('./read/amount').defineX(def);      // T85: "where X is …" written into a bare X (else it reads as X paid: 0)
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
   require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
   require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)

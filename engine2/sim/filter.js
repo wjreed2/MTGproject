@@ -225,7 +225,7 @@ function interpretText(text) {
   // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
   // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
   // else any other player's (no player bound: a static, an AI estimate)
-  eat(/\b(that player controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
+  eat(/\b(that player(?: or that planeswalker's controller)? controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
     return g.isForeign ? g.isForeign(o) : !!o.oppOwned; });
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
@@ -456,7 +456,7 @@ let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
 function matches(g, f, obj, src, ref, opts) {
   LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
-  if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
+  if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj, f)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
   if (!f) return true;
@@ -685,6 +685,9 @@ function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
   if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
+  // T85: an X filed as the words 'X' (kind variable) after a step that fixed X ("you may pay X life, where X is …. If you do,
+  // … put X +1/+1 counters": G'raha Tia): the X of this resolution
+  if (rda.what === 'x' && rda.from === 'paid' && n.kind === 'variable' && /^x$/i.test(String(n.formula || '').trim()) && ctx && ctx.x != null) return Math.max(0, ctx.x);
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent
@@ -732,6 +735,18 @@ function ownAmount(g, r, ctx) {
     const f = r.kindF; if (r.step === 'tapped') return L.filter(o => f.types[0] === 'permanent' || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
     const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
   }
+  // T85: "its power / toughness" on a trigger of an Aura, Equipment or other non-creature about a creature ("when enchanted
+  // creature dies, … where X is its toughness": Fruit of the First Tree; Mask of Griselbrand): the event's creature, as it
+  // last existed when it has left (608.2h). (The older branch read the source's own power: 0, or nothing.)
+  if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && !src.def.hasPT && !(src.zone === 'battlefield' && (src.home || g).isCreature(src))) {
+    const o = ctx && ctx.evt && ctx.evt.obj;
+    if (o && o !== src && o.def && (o.def.isCreature || o.lastPower != null)) {
+      if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
+      const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
+    }
+  }
+  // T85: 'the amassed Army's power' (Surrounded by Orcs): the Army the amass before it put counters on (effects.js ctx.amassed)
+  if (r.what === 'stat' && r.of === 'amassed') { const o = ctx && ctx.amassed; if (!o) return null; if (o.zone !== 'battlefield') return r.stat === 'power' ? (o.lastPower || 0) : (o.lastToughness || 0); const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat] || 0); }
   // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
   if (r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed')) {
     const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
@@ -766,6 +781,8 @@ function ownAmount(g, r, ctx) {
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
   // T6: the creature's power minus its base power (Sovereign Okinec Ahau: the repeat's creature, ctx.eachObj)
+  // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
+  if (r.what === 'diff' && r.of === 'ptGap') { const e0 = ctx && ctx.evt && ctx.evt.obj; const o = e0 && e0.zone === 'battlefield' && (e0.home || g).isCreature(e0) ? e0 : src; if (!o || o.zone !== 'battlefield') return null; const ch = (o.home || g).chars(o); return Math.abs(ch.power - ch.toughness); }
   if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
   // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
   if (r.what === 'diff' && r.of === 'powerGap') {
@@ -909,7 +926,7 @@ function ppFits(h, o, nn, src) {
   if (nn.kw && !kwOf(h, o, nn.kw)) return false;
   if (nn.alts && !nn.alts.some(w => ppFits(h, o, { words: [w] }, src))) return false;
   return nn.words.every(w => {
-    if (w === 'permanent') return true;
+    if (w === 'permanent') return o.zone === 'battlefield' || ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => o.def.types.has(t));   // T85: a permanent CARD (110.4b) in a graveyard / hand is not an instant or sorcery
     if (w === 'creature') return o.zone === 'battlefield' ? h.isCreature(o) : o.def.types.has('creature');
     if (w === 'land') return !!o.def.isLand || o.def.types.has('land');
     if (w === 'token') return !!o.isToken;
@@ -1815,12 +1832,12 @@ function evalRd(g, rd, ctx, src) {
     // ---- P33 (the P7 tail)
     case 'mv': {
       // (T40: the source's own event is not "that spell": Breaching Dragonstorm's enters trigger means the card its exile found)
-      const o = rd.who === 'spell' ? ((evo && evo !== src ? evo : null) || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o) return undefined;
+      const o = rd.who === 'spell' ? ((evo && evo !== src ? evo : null) || itOf(g, ctx, src)) : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src); if (!o) return rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay) ? false : undefined;
       const v = o.def.mv || 0; return rd.parity ? (v % 2 === 1) === (rd.parity === 'odd') : CMP[rd.cmp](v, rd.n);
     }
     case 'is': {
-      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src);
-      if (!o) return rd.who === 'host' ? false : undefined;
+      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
+      if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)
       const lk = o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves ? o.lki : null;
@@ -1895,6 +1912,8 @@ function evalRd(g, rd, ctx, src) {
 }
 /** P33: the object a condition's "it" / "that creature" / "that spell" is about: what the effect before it handled, the one
  *  object this ability targeted, the trigger's event object, the object a static covers; last the source itself. */
+/** T83: "the exiled card": the card this ability exiled (ctx.exiled, its last), else the object it is about. */
+function exiledOf(ctx) { const x = ctx && ((ctx.exiled && ctx.exiled.length && ctx.exiled) || ctx.exiledWay); return x && x.length ? x[x.length - 1] : (ctx && ctx.last && ctx.last[0] && ctx.last[0].zone === 'exile' ? ctx.last[0] : null); }
 function itOf(g, ctx, src) {
   if (ctx && ctx.last && ctx.last[0] && ctx.last[0].def) return ctx.last[0];
   if (ctx && ctx.picked) { const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; if (os.length === 1) return os[0]; }
