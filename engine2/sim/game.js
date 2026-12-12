@@ -6864,6 +6864,10 @@ class Game {
         if (!hand.length) return null;
         X({ discardX: { max: hand.length, dflt: hand.length } }); break;
       }
+      case 'reveal_x': {   // T54: "Reveal X <colour> cards from your hand" (X may be 0)
+        const cands = this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(p.colour));
+        X({ revealX: { colour: p.colour, max: cands.length, dflt: cands.length } }); break;
+      }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -7176,6 +7180,13 @@ class Game {
       for (const o of picks.slice(0, n)) this.discard(o);
       info.x = n; info.xChosen = true;
       this.note(`    discards ${n} card${n === 1 ? '' : 's'} (X=${n})`);
+    }
+    if (info.extra && info.extra.revealX) {   // T54: X cards of the colour from hand, revealed (they stay in hand)
+      const ex = info.extra.revealX, cands = this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(ex.colour));
+      let n = this.pilot.chooseRevealX ? +this.pilot.chooseRevealX(this, obj, cands.length, Math.min(ex.dflt, cands.length)) : ex.dflt;
+      n = Math.max(0, Math.min(cands.length, Number.isFinite(n) ? n : 0));
+      info.x = n; info.xChosen = true;
+      this.note(`    reveals ${n} card${n === 1 ? '' : 's'} from hand (X=${n})${n ? ': ' + cands.slice(0, n).map(o => o.def.name).join(', ') : ''}`);
     }
     if (info.extra && info.extra.discardMvX) {
       const dm = info.extra.discardMvX;

@@ -93,6 +93,9 @@ function costPart(p, selfName) {
   if (/^pay x \{e\}$/.test(s)) return { k: 'energy_x' };
   if (/^pay x life$/.test(s)) return { k: 'life_x' };
   if (/^discard x cards$/.test(s)) return { k: 'discard_x' };
+  // T54: "Reveal X white cards from your hand" (the Martyrs of Coldsnap): X cards of that colour from hand shown as the cost is
+  // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
+  if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };
   // T15: "Discard a card with mana value X" (Kozilek, the Great Distortion; Knollspine Invocation): X announced, then a card of
   // that mana value discarded (the data may split it into discard: 1 and the words "a card with mana value X")
   if (/^(?:discard )?a card with mana value x$/.test(s)) return { k: 'discard_mv_x' };
@@ -328,6 +331,9 @@ function readWith(a, line, selfName) {
   // "Equip commander {2}": the data files the equip qualifier as a cost ("commander only"), and Novel Nunchaku its reminder
   // ("Equip only as a sorcery"); read by read/keyword.js (rdKw.equip qual) and the equip timing below, not paid
   if (/^(?:(?:commander|legendary creature) only|equip only as a sorcery\.?)$/i.test(other) && /^(?:[A-Z][^—.]{0,40} — )?equip\b/i.test(String(a.text || '').trim())) other = '';
+  // T54: power-up's reminder (702.191: "Activate each power-up ability only once. Reduce the cost by its mana cost if it entered
+  // this turn") filed as a cost: it is the keyword's own rule, read as rd.powerup below (Game#activatable / #activate)
+  if (/^power-up\s*[—-]/i.test(String(a.text || '').trim()) && /^(?:power-up:\s*)?activate (?:each power-up ability )?only once[.;]\s*(?:reduce the cost|costs? (?:reduced|less)) by (?:its|his|her|their|this creature's) mana cost if (?:it|he|she|they) entered this turn\.?$/i.test(other)) other = '';
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
