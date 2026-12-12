@@ -602,7 +602,7 @@ class Game {
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
-      if (k === 'bloodthirst' && /\bgains? bloodthirst\b/i.test(d.text || '')) { this.skip(name, 'keyword: bloodthirst (given to a spell: not modelled)'); continue; }
+      if (k === 'bloodthirst' && /\bgains? bloodthirst\b/i.test(d.text || '') && !d.triggers.some(r => (r.a.effects || []).some(e => e.op === 'grant_keyword' && /^bloodthirst$/i.test(e.keyword || '') && RD_GK.read(e, r.a, d).form === 'spell_gains'))) { this.skip(name, 'keyword: bloodthirst (given to a spell: not modelled)'); continue; }   // T114: read when given to a spell (Bloodlord)
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       // Plot with no plot cost of its own: a card that makes others plotted ("it becomes plotted"); those read are in PLOT_READ.
       if (k === 'monstrosity' && !d.monstrosityRead) { this.skip(name, 'keyword: monstrosity (' + (d.monstrosityRead === false ? 'the ability\'s other words are not read' : 'no Monstrosity ability read') + ')'); continue; }
@@ -1499,10 +1499,18 @@ class Game {
     if (!this.etbLocked(obj)) K7C.entered(this, obj); else { obj.offspringPaid = false; obj.squadPaid = 0; }
     // Bloodthirst N (702.54a): "If an opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
     // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
-    if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
-      const n = obj.def.bloodthirst === 'X' ? this.oppDamageThisTurn() : obj.def.bloodthirst;
-      entAdd('+1/+1', n); this.note(`    bloodthirst: ${obj.def.name} enters with ${n} +1/+1 counter${n > 1 ? 's' : ''}`);
-    }
+    // 702.54b: each instance applies; T114: an instance a static gives it (Twins of Discord, 614.12: the statics already on the
+    // battlefield apply to it as it enters: kwParam) and one its spell gained (Bloodlord of Vaasgoth: obj.gainedKwN, only
+    // when this object is that spell's next one)
+    { const bts = [];
+      if (obj.def.bloodthirst) bts.push(obj.def.bloodthirst);
+      if (this.hasKw(obj, 'bloodthirst')) for (const v of ((this.chars(obj).kwParam || {}).bloodthirst || [])) if (Number.isFinite(v)) bts.push(v);
+      for (const gk of obj.gainedKwN || []) if (gk.kw === 'bloodthirst' && gk.moves + 1 === (obj.moves || 0)) bts.push(gk.n);
+      obj.gainedKwN = null;
+      if (bts.length && this.oppDamagedThisTurn()) for (const b of bts) {
+        const n = b === 'X' ? this.oppDamageThisTurn() : b;
+        entAdd('+1/+1', n); this.note(`    bloodthirst: ${obj.def.name} enters with ${n} +1/+1 counter${n > 1 ? 's' : ''}`);
+      } }
     // "Each other creature you control … enters with an additional +1/+1 counter on it" (Metallic Mimic, Gev): read once
     // (read/put_counter.js rd.extra) and applied with the entering counters (Game#entersExtras).
     obj.echoDone = false;   // "returns with a flying counter on it"
@@ -1721,7 +1729,7 @@ class Game {
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
       // Miracle (702.94a, K6): the first card drawn this turn may be revealed as it is drawn; when it is, a trigger goes on the
       // stack and, as it resolves, its owner may cast it for its miracle cost (read/keyword.js rdKw.miracle; MIRACLE_REC).
-      if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && RKW.kw(c.def, 'miracle') && !this.over && this.castable(c, 'miracle')) {
+      if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && (RKW.kw(c.def, 'miracle') || this.miracleGrant(c)) && !this.over && this.castable(c, 'miracle')) {
         this.note('miracle: ' + c.def.name + ' is the first card drawn this turn (revealed)');
         c.miracleKey = this.turnKey;
         this.queue.push({ src: c, rec: MIRACLE_REC, evt: { obj: c, controller: 'you', event: 'draw' } });
@@ -4073,6 +4081,9 @@ class Game {
       if (ok === true) return true;
       if (ok === null) this.skip(def.name, 'flash condition: ' + rd.cond);
     }
+    // T114: "If you cast a spell this way, you may cast it as though it had flash" (Elsha of the Infinite): the top card of the
+    // library, cast by that standing permission (read/play_from_zone.js st.flashRider)
+    if (obj && obj.zone === 'library' && this.you.library[0] === obj && this.rules().castFrom.some(k => k.zone === 'library' && k.flashRider && k.test(def) && (!k.objTest || k.objTest(obj, this, k.src)) && !(k.when && F.condition(this, k.when, { src: k.src }) !== true))) return true;
     // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
     const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
     for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
@@ -5152,6 +5163,7 @@ class Game {
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
+    if (mode === 'miracle' && !d.alternative.some(a => a.name === 'miracle')) { const mg = this.miracleGrant(obj); if (mg) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - mg.cut); } }   // T114: its mana cost reduced by {N}
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
     if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
@@ -5420,7 +5432,7 @@ class Game {
     }
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
-    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
+    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj))) return null;   // T114: a granted miracle
     // An evoke cost that is not mana ("Evoke—Exile a white card from your hand": read/cost.js) is paid by the seat that
     // chooses what to exile (legal.js substInfo / pilot.js pitchCast): never cast for nothing.
     if (mode === 'evoke' && this._pitchEvoke !== obj && d.alternative.some(a => a.name === 'evoke' && RC.alternative(a, d).kind !== 'mode')) return null;
@@ -6042,7 +6054,7 @@ class Game {
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     this.notePlayFrom(castFrom, true);
-    obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)
+    obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null; obj.gainedKwN = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)
     if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
@@ -8145,6 +8157,38 @@ class Game {
     const r = RKW.kw(obj.def, 'mayhem');
     return (!!(r && r.cost) || this.grantedMayhem()) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
   }
+  /**
+   * T114: the hand abilities `obj` (a card in this player's hand) has: its own, and the cycling a static gives it ("Each land
+   * card in your hand has cycling {R}": only its controller's hand; "Each Sliver card in each player's hand has slivercycling
+   * {3}": every player's, from any seat's permanent). read/grant_keyword.js 'hand_cycling'; read/keyword.js cyclingRecords
+   * builds the ability from the keyword line.
+   */
+  handAbilitiesOf(obj) {
+    const own = obj.def.handAbilities || [];
+    if (obj.zone !== 'hand') return own;
+    const out = own.slice(), seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    for (const h of seats) for (const src of h.bf) if (!src.neutered && !src.blank && !src.phasedOut) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'hand_cycling' || (h !== this && !rd.allHands) || !h.active(src, rec) || !cardWordFits(obj.def, rd.cardWord)) continue;
+      const stub = { name: obj.def.name, keywords: new Map([[rd.kw, rd.line.replace(/^\S+\s+/, '')]]), text: rd.line, handAbilities: [], activated: [], triggers: [], statics: [] };
+      RKW.cyclingRecords(stub);
+      for (const r of stub.handAbilities) out.push(Object.assign({}, r, { idx: 'g' + r.idx + ':' + src.id + ':' + rec.idx, granted: true, from: src.def.name }));
+    }
+    return out;
+  }
+  /** T114: "Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}." (Aminatou,
+   *  Veil Piercer; read/grant_keyword.js 'hand_miracle'): { cut, src } for a card of this player's in hand (or being cast from
+   *  there for it), else null. */
+  miracleGrant(obj) {
+    if (!obj || !(obj.zone === 'hand' || obj.zone === 'stack') || (obj.home && obj.home !== this)) return null;
+    for (const src of this.bf) if (!src.neutered && !src.blank && !src.phasedOut) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form === 'hand_miracle' && this.active(src, rec) && cardWordFits(obj.def, rd.cardWord)) return { cut: rd.cut, src };
+    }
+    return null;
+  }
   /** T67: does a static of this player's give each nonland card in their graveyard mayhem for its mana cost (Green Goblin)? */
   grantedMayhem() {
     for (const src of this.bf) if (!src.neutered && !src.blank) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
@@ -8951,6 +8995,13 @@ function disturbFace(obj) {
  * The creatures a bestowed Aura may be cast onto (702.103b: an Aura spell with enchant creature, so it targets, 303.4a): any
  * creature on the battlefield, whoever controls it, that the spell can target (shroud, hexproof, protection: legalTarget).
  */
+/** T114: does a card fit the one word a hand grant names ("each land card", "each Sliver card", "each enchantment card")? */
+function cardWordFits(d, w) {
+  if (!d || !w) return false;
+  if (w === 'nonland') return !d.isLand;
+  if (d.types && d.types.has(w)) return true;
+  return (d.subLc || []).includes(w) || (d.keywords && d.keywords.has('changeling') && !['land', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'creature'].includes(w));
+}
 const bestowHosts = (g, obj) => g.bf.concat(g.foreignBf()).filter(o => { const h = o.home || g; return o !== obj && o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !h.hasKw(o, 'shroud') && effects.legalTarget(g, o, { src: obj }); });
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const kc = RKW.k2Cost(d, 'escape'); if (kc) return kc.exileN; /* K2: read/keyword.js (unread: the old reading, the lock keeps the card out) */ const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */

@@ -1243,7 +1243,7 @@ function makePilot(options) {
   // or to fetch a land when short.
   function handAbilityOption(g) {
     for (const o of g.you.hand) {
-      for (const rec of o.def.handAbilities) {
+      for (const rec of g.handAbilitiesOf ? g.handAbilitiesOf(o) : o.def.handAbilities) {   // T114: granted cycling too
         const effs = rec.a.effects || [];
         const fetchesLand = effs.some(searchFindsLand);
         const short = landsInPlay(g) + g.you.hand.filter(x => x.def.isLand).length < 4;

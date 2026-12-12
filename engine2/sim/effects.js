@@ -3670,7 +3670,7 @@ const OPS = {
     // a keyword that is part of what a permanent becomes ("becomes a 3/3 creature with haste", read/change_type.js): that change gave it
     if (e.inShape) return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);
     if (rd.by === 'copy_spell') return false;                         // "The copy gains haste" (Choreographed Sparks): copyStackSpell
-    if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw);   // T24: Taigam's "that spell gains rebound"
+    if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n);   // T24: Taigam's "that spell gains rebound"
     const kw = rd.kw, until = rd.until;
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);
     // "Regenerate target creature" filed as a keyword grant: a regeneration shield (701.19); its target is chosen on the stack
@@ -3752,7 +3752,11 @@ const OPS = {
     // "You may cast spells this turn as though they had flash" (Alchemist's Refuge): a permission for this turn (Game#flashOk)
     if (rd.form === 'flash_turn') {
       if (ctx.announcing) return false;
+      // T114: "the next spell of the chosen type" (Progenitor's Icon): the creature type chosen as the source entered
       const key = g.table ? g.table.turnId() : g.turnKey;
+      if (rd.chosenType) { const ct = ctx.src && ctx.src.chosenType; if (!ct) return skip(g, ctx, 'flash for the chosen type: no type was chosen');
+        g.flashTurn = (g.flashTurn || []).filter(f => (f.seq != null ? f.seq === (g.turnSeq || 0) : f.key === key)).concat({ key, type: String(ct).toLowerCase(), next: true });
+        g.note(`    ${g.name} may cast the next ${ct} spell this turn as though it had flash`); return true; }
       g.flashTurn = (g.flashTurn || []).filter(f => (f.seq != null ? f.seq === (g.turnSeq || 0) : f.key === key)).concat(rd.until === 'next_turn' ? { seq: g.turnSeq || 0, type: rd.spellType } : { key, type: rd.spellType, next: !!rd.next });
       g.note(rd.next ? `    ${g.name} may cast the next ${rd.spellType ? rd.spellType + ' ' : ''}spell this turn as though it had flash` : `    ${g.name} may cast ${rd.spellType ? rd.spellType + ' ' : ''}spells this turn as though they had flash`);
       return true;
@@ -4654,7 +4658,7 @@ const OPS = {
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
-      case 'spell_gains': return spellGains(g, ctx, rd.kw);           // T24: Ojer Pakpatiq's "it gains rebound"
+      case 'spell_gains': return spellGains(g, ctx, rd.kw, rd.n);     // T24: Ojer Pakpatiq's "it gains rebound"
       case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
         if (ctx.announcing) return false;
         const that = (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.evt && ctx.evt.to && ctx.evt.to.you ? ctx.evt.to : null);
@@ -11291,12 +11295,15 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
 
 /** T24: a cast trigger's "it / that spell gains <kw>" (rebound: Taigam, Ojer Pakpatiq): the spell cast, while still on the stack,
  *  has it (obj.gainedKws; Game#resolve's rebound). */
-function spellGains(g, ctx, kw) {
+function spellGains(g, ctx, kw, n) {
   const sp = ctx.evt && ctx.evt.event === 'cast_spell' ? ctx.evt.obj : null;
   if (ctx.announcing) return !!sp;
   if (!sp || sp.zone !== 'stack' || sp.isCopy) return false;
   (sp.gainedKws = sp.gainedKws || new Set()).add(kw);
-  g.note(`    ${sp.def.name} gains ${kw}`);
+  // T114: a numbered keyword (bloodthirst 3, Bloodlord of Vaasgoth): kept with the spell's zone change count, so only the
+  // permanent this spell becomes has it (Game#_entered), never a later object of the same card
+  if (n != null) (sp.gainedKwN = sp.gainedKwN || []).push({ kw, n, moves: sp.moves || 0 });
+  g.note(`    ${sp.def.name} gains ${kw}${n != null ? ' ' + n : ''}`);
   return true;
 }
 

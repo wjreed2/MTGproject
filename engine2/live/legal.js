@@ -536,7 +536,7 @@ function legalActions(g, opts) {
   if (sorcery) for (const u of quietly(g, () => g.unlockOptions())) out.push({ id: 'act:' + keyOf(u.obj) + '#unlock', type: 'activate', card: card(u.obj), ability: 'unlock', label: `Unlock ${u.locked.name}`, cost: costText(u.locked.cost), speed: 'sorcery', _: { kind: 'unlock', u } });
   // Abilities from the hand (cycling, channel) and the graveyard.
   for (const obj of split ? [] : g.you.hand) {
-    for (const rec of obj.def.handAbilities) {
+    for (const rec of g.handAbilitiesOf ? g.handAbilitiesOf(obj) : obj.def.handAbilities) {   // T114: granted cycling too
       const info = quietly(g, () => g.handActivatable(obj, rec));
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#h' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'h' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from hand): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: 'instant', _: { kind: 'hand', obj, rec, info } });
     }
