@@ -434,6 +434,27 @@ function freeSibling(e, a) {
 const DEFILER = /^as an additional cost to cast (white|blue|black|red|green) permanent spells, you may pay (\d+) life\. those spells cost \{([WUBRG])\} less to cast if you paid life this way\. this effect reduces only the amount of \1 mana you pay\.?$/i;
 const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function defilerOf(at) { const m = DEFILER.exec(trim(at).replace(/\s+/g, ' ')); return m && COLOUR_OF[lc(m[1])] === m[3].toUpperCase() ? { scope: 'defiler', colour: m[3].toUpperCase(), life: +m[2] } : null; }
+// T107: the same cut with the spells it applies to in other words and an amount worked out as it resolves: "Historic spells you
+// cast this turn cost {2} less to cast" (Ballad of the Black Flag, chapter IV), "Spells you cast this turn that are black and/or
+// red cost {X} less to cast, where X is the amount of life you lost this turn" (Rowan, Scion of War), "The next instant or
+// sorcery spell you cast this turn costs {X} less to cast, where X is the number of Wizards you control as this ability
+// resolves" (Kaza), "The next spell you cast this turn costs {1} less to cast for each counter removed this way" (Mutated
+// Cultist), "spells you cast from exile this turn cost {X} less ..." (Commander Liara Portyr). The kind is a spell-word filter
+// (read/trigger_cast_spell.js readSpellWords); {X} / "for each" is the effect's own amount (read/amount.js), counted once as
+// the effect resolves (OPS.cost_reduction, Game#turnCuts). Words either half cannot read are a gap ({ unread }).
+const TURN_CUT = /^(?:(the next (?:(.+?) )?spell you cast this turn costs)|(?:(.+?) )?spells you cast (from exile )?this turn (?:that are (.+?) )?cost) \{(\d+|X)\} less to cast(?:,? (where x is .+|for each .+))?\.?$/i;
+function turnCutWords(e, text) {
+  const s = trim(text).replace(/\s+/g, ' ').replace(/^(?:whenever|when) [^,]+, (?=(?:the next|[a-z -]*spells you cast))/i, '').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, '');
+  const m = TURN_CUT.exec(s); if (!m) return null;
+  const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
+  const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
+  if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
+  if (m[6] !== 'X' && !m[7]) { out.n = +m[6]; return out; }
+  if (m[6] !== 'X' && +m[6] !== 1) return { unread: 'turn cost cut amount: ' + s.slice(0, 120) };
+  const r = e && e.n && typeof e.n === 'object' ? require('./amount').read(e.n) : null;
+  if (!r || r.unread || r.what === 'special' || r.what === 'fixed') return { unread: 'turn cost cut amount: ' + ((r && r.unread) || m[7] || s).slice(0, 120) };
+  out.amount = true; return out;
+}
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
@@ -455,6 +476,7 @@ function readReduction(e, a, def) {
   if (a.kind !== 'static') {
     const tm = /^(the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn costs|(artifact|creature|noncreature|instant and sorcery) spells you cast this turn cost) \{(\d+)\} less to cast\.?$/i.exec(trim(text || at).replace(/\s+/g, ' ').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, ''));   // (a chapter's "II — ")
     if (tm) return { scope: 'turn', next: !!/^the next/i.test(tm[1]), kind: lc(tm[2] || tm[3] || '').replace(' and ', ' or ') || null, n: +tm[4] };
+    const tw = turnCutWords(e, text || at); if (tw) return tw;
   }
   // "… you may play / cast it without paying its mana cost" split from the play_from_zone (or cast-copy) effect of the same
   // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.

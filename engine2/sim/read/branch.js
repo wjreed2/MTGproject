@@ -207,13 +207,16 @@ const READ = [
   [/^delirium$/, () => ({ k: 'gy_types', n: 4 })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
   [/^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]) })],
-  [/^(?:(?:activate )?(?:only )?(?:if|as long as) )?there are (no|fewer than \w+|\w+)(?: or more)? ((?:[a-z-]+(?: and\/or [a-z-]+)? )*?)cards in your graveyard$/, m => {
+  // T107: "if you have eight or more instant and/or sorcery cards in your graveyard" (Octavia, Living Thesis) is the same count
+  [/^(?:(?:activate )?(?:only )?(?:if|as long as) )?(?:there are|you have) (no|fewer than \w+|\w+)(?: or more)? ((?:[a-z-]+(?: and\/or [a-z-]+)? )*?)cards in your graveyard$/, m => {
     const lt = /^fewer than /.test(m[1]), w = m[1].replace(/^fewer than /, '');   // "fewer than eight cards" (The Warring Triad)
     if (w !== 'no' && num(w) == null) return null;
     const or = / and\/or /.test(m[2]), words = m[2].trim() ? m[2].trim().split(/ and\/or | /) : [];
     return Object.assign({ k: 'gy_count', no: w === 'no', n: w === 'no' ? 0 : num(w), words, or }, lt ? { lt: true } : {});
   }],
   [/^(?:activate )?(?:only )?if there are at least (\w+) ([a-z-]+ )?(creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_count', n: num(m[1]), words: [m[3]].concat(m[2] ? [m[2].trim()] : []), or: false })],
+  // T107: every player's graveyard: "If there are ten or more creature cards total in all graveyards" (Avatar of Woe)
+  [/^(?:if|as long as) there are (\w+) or more ([a-z-]+ )?cards (?:total )?in all graveyards$/, m => (num(m[1]) == null ? null : { k: 'gy_count', n: num(m[1]), words: m[2] ? [m[2].trim()] : [], or: false, all: true })],
   [/^(?:as long as|if) an opponent has (\w+) or more cards in (?:their|his or her) graveyard$/, m => (num(m[1]) == null ? null : { k: 'opp_gy', n: num(m[1]) })],
   [/you have (no|exactly \w+|\w+ or more|\w+ or fewer|fewer than \w+|more than \w+) cards? in (?:your )?hand$/, m => {
     const w = m[1].split(' ');
@@ -579,6 +582,10 @@ const READ_TAIL = [
   [/^(if|unless) an opponent was dealt damage this turn$/, m => ({ k: 'turn', what: 'opp_dealt', neg: m[1] === 'unless' })],
   [/^if (it|that creature) (was|wasn'?t) dealt damage this turn$/, m => ({ k: 'turn', what: 'hurt', neg: m[2] !== 'was' })],
   [/^if you played a land this turn$/, () => ({ k: 'turn', what: 'land_played' })],
+  // T107: another player's tally this turn (each seat's own counters, reset at every turn): "if an opponent has drawn four or more
+  // cards this turn" (Even the Score, Runeflare Trap), "if an opponent cast two or more spells this turn" (Ertai's Scorn)
+  [/^if an opponent (?:has drawn|drew) (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_drawn', n: num(m[1]) })],
+  [/^if an opponent (?:has )?cast (\w+) or more spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_spells', n: num(m[1]) })],
   [/^(?:if|as long as) you'?ve drawn (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) })],
   [/^if you'?ve discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if another creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],

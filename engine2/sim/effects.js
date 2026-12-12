@@ -6518,8 +6518,11 @@ const OPS = {
     { const rd = RC_READ(e, ctx);
       if (rd && rd.scope === 'turn') {   // (read/cost.js: the next spell / spells of a kind, this turn)
         if (ctx.announcing) return false;
-        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, n: rd.n, from: cardName(ctx) });
-        g.note(`    ${rd.next ? 'the next ' : ''}${rd.kind ? rd.kind + ' ' : ''}spell${rd.next ? '' : 's'} cast this turn: {${rd.n}} less`);
+        // T107: {X} / "for each" counted once, as the effect resolves (Kaza: "as this ability resolves"; 608.2h)
+        let n = rd.n;
+        if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, n, from: cardName(ctx) });
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: {${n}} less`);
         return true;
       } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
