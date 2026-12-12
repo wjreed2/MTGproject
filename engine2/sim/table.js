@@ -1332,7 +1332,7 @@ class Table {
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
     this.active = g; this._turnIdNow = this.turnId();
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
-    if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
+    if (this.castBans) this.castBans = this.castBans.filter(b => !(b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here
     for (const v of this.games) {
       v.turn = this.round;
