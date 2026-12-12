@@ -60,13 +60,20 @@ function lifeClauses(at) {
     line = line.trim().replace(/^(?:•|-)\s*/, '').replace(/^[a-z0-9 ,'!-]+ — /, '');
     const q = /^[^"]*\bha(?:s|ve) "(.+?)"?\.?$/.exec(line); if (q) line = q[1];                  // a granted ability's own words
     for (let s of body(line).split(/(?<=\.)\s+/)) {
-      s = s.trim();
+      s = s.trim().replace(/^(?:•|-)\s*/, '');   // T71: a mode's bullet after the modal line (Will of the Abzan: one line once normalised)
       // an intervening or leading condition ("if you control your commander, each opponent loses 3 life"; "if you do, …")
       s = s.replace(/^if [^,]+, (?=(?:then )?(?:you|each|target|that|its|they|defending|enchanted|all|players|your)\b)/, '');
       if (/\blife\b/.test(s)) out.push(s);
     }
   }
   return out;
+}
+const TP_MULTI = /^(?:and |then )?(?:any number of|(?:each of )?up to (?:two|three|four|five|\d+)|two|three|four) target (?:players|opponents)\b/;
+const TP_NUM = { two: 2, three: 3, four: 4, five: 5 };
+/** rd.count for several target players (read/draw.js's shape): { n, upTo, any, opps }. */
+function tpCount(t) {
+  const m = /(any number of|up to (two|three|four|five|\d+)|\b(two|three|four)) target (players|opponents)\b/.exec(t); if (!m) return null;
+  const k = m[2] || m[3]; return { n: m[1] === 'any number of' ? null : TP_NUM[k] || +k, upTo: !!m[2], any: m[1] === 'any number of', opps: m[4] === 'opponents', other: null };
 }
 // Who, from the words that start a clause (the subject of "gains" / "loses" / "life total becomes").
 const SUBJECTS = [
@@ -77,6 +84,9 @@ const SUBJECTS = [
   [/^(?:and |then )?your opponents\b/, 'opps'],
   [/^(?:and |then )?(?:each|all) players?\b/, 'all'],
   [/^(?:and |then )?players\b/, 'all'],
+  // T71: "any number of target players each" / "(each of) up to two target players" / "two target players each": several
+  // players chosen as it goes on the stack (rd.count; effects.js announceTargetPlayers), not one aimed player
+  [TP_MULTI, 'target_players'],
   [/^(?:and |then )?(?:up to one )?target (?:player|opponent)\b/, 'aim'],
   [/^(?:and |then )?(?:that|the) (?:player|opponent)\b/, 'that'],
   [/^(?:and |then )?(?:they|he or she)\b/, 'that'],
@@ -191,6 +201,7 @@ function common(e, w, rd, at) {
   if (!e.text && at) w = fullClause(at, w);
   // "you may have target player lose 3 life", "you may gain 2 life"
   if (/^(?:and |then )?you may (?:gain|have|pay)\b/.test(w) || /^(?:and |then )?you may\b/.test(w)) { rd.may = true; const m = /^(?:and |then )?you may have (.+?) (?:lose|gain)\b/.exec(w); if (m) rd.who = subjectOf(m[1]) || rd.who; }
+  if (rd.who === 'target_players') { rd.count = tpCount(w) || tpCount(lc(at || '')); if (!rd.count) rd.unread = 'which target players: ' + String(w).slice(0, 60); }
   if (rd.who == null) rd.unread = 'who: ' + (w || JSON.stringify(e.target || null)).slice(0, 60);
   return rd;
 }

@@ -438,7 +438,9 @@ function ability(a) {
 // that is neither (a delayed "at the beginning of the next turn's upkeep", "when you next cast", "doesn't untap", a lose_life
 // whose words say damage): Game#sources makes the mana and records a gap for it; the card lock keeps the card out of verified.
 // (T40: 'roll_die', a plain roll with no target and no result table: Vexing Puzzlebox's "Roll a d20"; its "whenever you roll" is a trigger)
-const RIDER_OPS = new Set(['gain_life', 'lose_life', 'put_counter', 'draw', 'mill', 'sacrifice_forced', 'roll_die']);
+// (T67: 'remove_counter', "Add {U}. Remove a time counter from this land.", Temple of Cyclical Time: the counter it names, from the
+// source itself; read/remove_counter.js reads it, a form it leaves unread records its own gap)
+const RIDER_OPS = new Set(['gain_life', 'lose_life', 'put_counter', 'draw', 'mill', 'sacrifice_forced', 'roll_die', 'remove_counter']);
 const DELAYED = /\b(?:at the beginning of the next|when you next|until (?:your next|end of)|next untap step|when you do\b)/i;
 function plainRoll(e, a) {
   if (e.target || (e.sub || []).length || e.then || e.else) return false;

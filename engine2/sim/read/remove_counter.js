@@ -25,6 +25,9 @@ const NOUN = '(?:permanent|creature|artifact|planeswalker|land|enchantment|saga|
 const TGT = '(?:up to one )?(?:another )?target (?:(?:non)?[a-z-]+ )*?' + NOUN + '(?: or ' + NOUN + ')?(?: (?:you control|an opponent controls))?';
 const IT = '(?:it|that creature|that permanent|the creature|enchanted creature)';
 
+// the rest of the sentence another op of the same ability does ("remove them all and that player loses the game": lose_game)
+const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return) |(?:that player|target player|you) (?:loses|wins) the game$).*$/;
+
 function energyN(s) {
   let m;
   if ((m = /^pay ((?:\{e\})+)$/.exec(s))) return m[1].length / 3;
@@ -52,7 +55,7 @@ function readWords(s, e) {
   // a named kind
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
   if ((m = new RegExp('^remove all ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[1], n: 'all' };
-  if ((m = /^remove (?:all of them|them|those counters|all of those counters)(?: from (?:it|~))?$/.exec(s)) && e.counter_kind) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 'all' };
+  if ((m = /^remove (?:all of them|them all|them|those counters|all of those counters)(?: from (?:it|~))?$/.exec(s)) && e.counter_kind) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 'all' };
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
   if ((m = new RegExp('^remove (up to )?' + NW + ' ' + KIND + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[3], n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[4]) };
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each (?:creature|permanent|planeswalker)(?: you control)?$').exec(s))) return { form: 'kind', from: 'each', kind: m[2], n: num(m[1]) };
@@ -71,10 +74,10 @@ function read(e, a, def) {
     const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
     let words = own;
-    if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/(?:,? and|,) (?:transform|create|destroy|sacrifice|exile|put|return) .*$/, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
+    if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
     if (!words) {
       // no words of its own: the ability's one "remove" sentence (several: the effect's place among this op's effects)
-      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/(?:,? and|,) (?:transform|create|destroy|sacrifice|exile|put|return) .*$/, '').trim());
+      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim());
       const mine = ss.filter(x => /^(?:then )?(?:you may )?(?:remove\b|pay [^.]*\{e\})|loses all\b.*counters/.test(x));
       const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'remove_counter' && !x.text);
       words = mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)] || '';
@@ -82,6 +85,7 @@ function read(e, a, def) {
     if (!rd) {
       const may = /^(?:then )?you may /.test(words);
       rd = readWords(words, e);
+      // "if it has ten or more point counters on it, remove them all": "them" are the counters the condition names
       if (rd) { if (may) rd.may = true; }
       else rd = { unread: words || lc(a && a.text) || '(no words)' };
     }
