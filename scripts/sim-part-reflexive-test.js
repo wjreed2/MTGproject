@@ -12,6 +12,7 @@
 //   aim: "seat:Card" | "player:seat", do: [step], expect }
 //   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
+//          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
 //   expect: zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
@@ -51,6 +52,11 @@ for (const r of table.rows) {
         const info = rec && g.activatable(o, rec); if (info) { g.activate(o, rec, info); g.you.pool.length = 0; H.settle(); } else check(`${label}: ${st.activate} can activate its granted ability`, false); H.t.active = was;
       }
       else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });
+      else if (st.toGy) {   // t14: a card put into its owner's graveyard straight from the library ("from anywhere"), on `active`'s turn; newTurn: a later turn
+        if (st.newTurn) for (const g of H.t.games) g.turnKey = 't14-' + st.newTurn;
+        if (st.active) H.t.active = H.G(st.active);
+        H.put(st.toGy, 'graveyard');
+      }
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);

@@ -2965,6 +2965,7 @@ class Game {
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
           if (!RML.kindFits(rdM.kind, evt.obj)) continue;
+          if (rdM.during === 'your_turn' && this.table && this.table.active !== this) continue;   // T14: "during your turn" (Crawling Infestation)
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           if (rdM.some) { const b = evt.batch || evt; src.used = src.used || {}; if (src.used['mb' + rec.idx] === b) continue; src.used['mb' + rec.idx] = b; }
         }
@@ -4364,10 +4365,17 @@ class Game {
       if (sp.attached) { if (src.attachedTo !== obj) continue; }
       else {
         if (!sp.permanent && !land) continue;
+        // T14 (read/add_mana.js bonusHead): a nonland permanent (Kinnan), a creature, an artifact token (Roxanne), a snow land
+        if (sp.what === 'nonland' && land) continue;
+        if (sp.what === 'creature' && !this.isCreature(obj)) continue;
+        if (sp.what === 'artifact_token' && !(obj.isToken && obj.def.types && obj.def.types.has('artifact'))) continue;
+        if (sp.snow && !(obj.def.supertypes && obj.def.supertypes.has('snow'))) continue;
         if (sp.sub && !obj.def.subLc.includes(sp.sub)) continue;
         if (sp.basic && !basic) continue;
         if (sp.whose === 'you' ? home !== this : sp.whose === 'opp' ? home === this : false) continue;
       }
+      if (sp.monarch && !home.you.monarch) continue;                       // Regal Behemoth: "while you're the monarch"
+      if (sp.forC && !units.some(u => u === 'C')) continue;                 // Forsaken Monument: "for {C}
       if (sp.sameName && !(src.imprinted && src.imprinted.def.name === obj.def.name)) continue;     // Extraplanar Lens
       if (sp.freeze) { freeze = true; continue; }
       const col = src.chosenColor;
