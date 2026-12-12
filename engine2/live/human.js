@@ -657,6 +657,7 @@ function makeHumanPilot(D) {
     },
     /** "Draw up to N cards": how many. */
     chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
+    chooseLoyaltyX(g, obj, rec, max) { return D.askNumber({ what: 'loyalty_x', card: obj, text: `${obj.def.name}: remove how many loyalty counters (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, ai.chooseLoyaltyX ? ai.chooseLoyaltyX(g, obj, rec, max) : 0) }); },   // T21: "−X"
     chooseEnergyX(g, obj, max, dflt) { return D.askNumber({ what: 'energy_x', card: obj, text: `${obj.def.name}: pay how much energy (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardX(g, obj, max, dflt) { return D.askNumber({ what: 'discard_x', card: obj, text: `${obj.def.name}: discard how many cards (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardMvX(g, obj, mvs, dflt) { const v = D.askNumber({ what: 'discard_mv_x', card: obj, text: `${obj.def.name}: X (the mana value of the card you discard: ${mvs.slice().sort((p, q) => p - q).join(', ')})?`, min: Math.min(...mvs), max: Math.max(...mvs), dflt }); return mvs.includes(v) ? v : dflt; },

@@ -163,6 +163,13 @@ function classify(e, rd, w0, a, def) {
   // the card an earlier clause exiled, copied and cast (form 'cast_copy', of 'last')
   // "Each other player copies that spell" (Hive Mind): each player other than the spell's controller makes a copy
   if (/^each other player copies (?:that spell|it)$/.test(w)) return set('copy', { src: 'evt', what: 'spell', copier: 'each_other', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null });
+  // T21: the "chain" spells (Chain of Smog, Chain of Acid, Chain of Vapor, Chain of Silence): another player may copy this spell
+  // as it resolves, and may choose new targets for the copy (707.10c): copier 'that_player' (the target player of the effect
+  // before it) or 'that_ctl' (the controller of the permanent the effect before it targeted, as it last existed); did: "If the
+  // player does, they …" (the optional action before it was done, ctx.prevDid)
+  { const m = /^(if the player does,? )?(that player|that (?:permanent|creature)'s controller|they) may copy this spell$/.exec(w);
+    const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())));
+    if (m && (m[2] !== 'they' || did)) return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: m[2] === 'that player' ? 'that_player' : 'that_ctl', may: true, did }); }
   // the trigger's object / this spell
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {

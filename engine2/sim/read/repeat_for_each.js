@@ -57,6 +57,9 @@ function readWords(s, e, a, kind, def) {
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
   if (!s) return null;
+  // T23 (Kefka, Dancing Mad): "Then each player who owns a spell you cast this way loses life equal to its mana value": the
+  // spells the free cast before it cast (effects.js castFreeNow records ctx.castWay: each with its owner), one loss per spell
+  if (/^(?:then )?each player who owns a spell you cast this way loses life equal to its mana value$/.test(s) && !sub.some(x => x.op !== 'lose_life')) return { form: 'cast_way_loss' };
   // a pump with a count (static or one-shot): the pump part reads it
   if (!sub.length && PUMP.readEach(e, s)) return { form: 'by', by: 'pump' };
   if (kind === 'static' && PUMP.readEach(e, s) && /\bgets? [+-]\d+\/[+-]\d+ for each\b/.test(s)) return { form: 'by', by: 'pump' };

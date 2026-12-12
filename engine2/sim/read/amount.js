@@ -149,6 +149,14 @@ function family(s) {
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
+  // T21: 'the number of cards in your library' (Enter the Infinite); 'the number of creatures attacking you' (Arachnogenesis: any
+  // opponent's creatures attacking the controller, not its planeswalkers); 'the highest life total among all players' (Sorin, Grim
+  // Nemesis; Arbiter of Knollridge: every living player's, you included); 'the greatest power among other attacking creatures'
+  // (Ghalta and Mavren: "other" than the token being made, which is not attacking yet: every attacking creature, Ghalta too)
+  if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
+  if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
+  if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among (other )?attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: (m[3] || '') + 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
@@ -310,6 +318,7 @@ const OWN = [
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => !!r.t22,   // T22 (filter.js ownAmount)
+  r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)

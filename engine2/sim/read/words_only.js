@@ -43,7 +43,25 @@ function sacManaUnused(a) {
   const types = (sac.types || []).map(lc), subs = (sac.sub || []).map(lc);
   const creature = types.length ? types.includes('creature') || types.includes('permanent') : !subs.length || subs.some(s => creatureTypes().has(s));
   if (creature) return null;                                                             // Game#sacOutlets feeds it creatures
+  // T23: one permanent of a non-creature kind ("Sacrifice an artifact", "Sacrifice a Food", "Sacrifice a Forest") is paid by
+  // Game#sources (sacFodder: chosen as the mana is used); more than one, or a cost with other parts beside it, is not
+  if (sacFodder(a)) return null;
   return { part: 'words:add_mana', reason: 'mana ability with a sacrifice cost nothing pays: ' + String(a.text || '').slice(0, 90) };
+}
+/** T23: a mana ability whose only non-mana cost is sacrificing ONE permanent of a non-creature kind (Krark-Clan Ironworks,
+ *  Gilded Goose, Orcish Lumberjack): Game#sources offers it, the permanent chosen as the mana is used. */
+function sacFodder(a) {
+  if (!a || a.kind !== 'mana') return false;
+  const c = a.cost || {}, sac = c.sacrifice;
+  if (!sac || !(sac.types || sac.sub) || sac.or_self || /^this\b/i.test(sac.text || '') || /\bsacrifice this\b/i.test(a.text || '')) return false;
+  if (c.other || c.discard || c.remove_counter || c.untap_symbol || +c.life || c.x) return false;
+  const types = (sac.types || []).map(lc), subs = (sac.sub || []).map(lc);
+  if (types.includes('creature') || types.includes('permanent') || (!types.length && (!subs.length || subs.some(s => creatureTypes().has(s))))) return false;
+  let rd = null; try { rd = require('./activated').read(a); } catch (_) { return false; }
+  if (!rd || rd.unread || rd.sacN || (rd.parts || []).some(p => p.k !== 'none')) return false;
+  // the cost words name exactly one sacrifice ("Sacrifice a Food", not "Sacrifice two artifacts" / "a Swamp and a Forest")
+  const m = /\bsacrifice (an?|one) ([a-z' -]+?)(?=[:,.]|$)/i.exec(String(a.text || '').split(':')[0]);
+  return !!m && !/\band\b|\bor\b/i.test(m[2]);
 }
 /** Every such gap on a card: [{ part, reason }]. */
 function cardGaps(def) {
@@ -57,4 +75,4 @@ function cardGaps(def) {
   }
   return out;
 }
-module.exports = { cardGaps, restrictionWordsOnly, grantedSacMana, sacManaUnused };
+module.exports = { cardGaps, restrictionWordsOnly, grantedSacMana, sacManaUnused, sacFodder };

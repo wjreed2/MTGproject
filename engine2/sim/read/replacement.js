@@ -269,7 +269,11 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
-    if (rd.enterCost) out.enterCost = rd.enterCost;
+    if (rd.enterCost) {
+      out.enterCost = rd.enterCost;
+      // T23 (Mox Diamond): the data's discard under it is this replacement's (Game#move asks and discards): form 'by'
+      for (const e of rec.a.effects || []) if (e && e.op === 'discard') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
     if (rd.day) out.day = true;
   }
   // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns; a card-level restriction of kind

@@ -2656,7 +2656,14 @@ const OPS = {
     }
     // ---- edicts: a player sacrifices N (or all) of a kind of their choice ----
     let players;
-    switch (rd.who) {
+    // T21: "Then that permanent's controller may sacrifice a land" after a spell removed a permanent (Chain of Vapor, Chain of
+    // Silence): the player who controlled it (ctx.thatController, set by the removal), not nobody (side() gives 'none' for
+    // another player's)
+    // another player's; "That creature's controller may sacrifice a land" after an effect that left it there (Chain of
+    // Silence): the controller of the permanent the spell targeted
+    const ctlOf = rd.who === 'controller' && !ctx.trigger ? ctx.thatController || (() => { const o = aboutObj(ctx); return o && o !== ctx.src && o.zone === 'battlefield' && o.home && o.home !== g ? o.home : null; })() : null;
+    if (ctlOf) players = ctlOf.eliminated ? [] : [ctlOf];
+    else switch (rd.who) {
       case 'you': players = [g]; break;
       case 'each_player': players = seatsFrom(living()); break;
       // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
@@ -5109,6 +5116,16 @@ const OPS = {
       }
     }
     if (!items.length) return false;
+    // T21 (Chain of Smog / Acid / Vapor / Silence): the other player is the copier: asked whether to copy, the copy theirs
+    if (rd.copier === 'that_player' || rd.copier === 'that_ctl') {
+      if (rd.did && !ctx.prevDid) return false;
+      let h = null;
+      if (rd.copier === 'that_player') { const p = ctx.tpLast || (ctx.tpPick && [...ctx.tpPick.values()].pop()); h = p ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null; }
+      else { const o = aboutObj(ctx); h = o && o.def ? (o.zone === 'battlefield' ? o.home || g : (o.lki && o.lki.g) || o.home || null) : null; }
+      if (!h || h.eliminated) { g.skip(cardName(ctx), 'copy: the copier (' + rd.copier + ') not found'); return false; }
+      if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, 'copy ' + cardName(ctx)) : false)) { g.note(`    ${h.name} does not copy ${cardName(ctx)}`); return false; }
+      return copyStackSpell(h, items[0], 1, null, { newTargets: rd.newTargets }) || false;
+    }
     // T26 copier 'that': the player the spell named (its target player, or the controller of the permanent it removed: Chain
     // of Vapor's "that permanent's controller ... If the player does, they may copy this spell"); that player is asked
     let cp = g;
@@ -5209,6 +5226,13 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'cast_way_loss') {                                            // T23: Kefka, Dancing Mad
+      if (ctx.announcing) return false;
+      if (!ctx.castWay) return skip(g, ctx, 'repeat_for_each: no spells cast this way were recorded');
+      let did = false;
+      for (const c of ctx.castWay) { const h = c.owner && c.owner.you ? c.owner : g; if (h.eliminated || !c.mv) continue; g.note(`    ${h.name} loses ${c.mv} life (${c.obj.def.name})`); h.loseLife(c.mv, { by: g }); did = true; }
+      return did;
+    }
     if (rd.form === 'lead') return run(g, leadSubs(e), ctx);                      // P25b: the first sub reads "for each opponent" itself
     if (rd.form === 'base_gap') {                                                 // T6: Sovereign Okinec Ahau
       if (ctx.announcing) return false;
@@ -5423,12 +5447,20 @@ const OPS = {
       g.note(`    the opponents' creatures attack this turn if able`);
       return seats.length > 0;
     }
+    // T23 (The Second Doctor): each opponent the draw before recorded can't attack this player (or its permanents) during
+    // that opponent's next turn (their turnKey then: 'y' + the next turnSeq; Game#mayAttackAt)
+    if (rd.form === 'bar_next') {
+      if (ctx.announcing) return false;
+      const hs = (ctx.drewWho || []).filter(h => h && h !== g && h.you && !h.eliminated);
+      for (const h of hs) { h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey || b.next).concat({ by: g, turn: 'y' + ((h.turnSeq || 0) + 1), next: true }); g.note(`    ${h.name} can't attack ${g.name} during their next turn`); }
+      return hs.length > 0;
+    }
     // Sandswirl Wanderglyph: "they can't attack you or planeswalkers you control this turn" — the opponent whose spell
     // triggered it (Game#mayAttackAt reads attackBar).
     if (rd.form === 'attack_bar' && ctx.evt && ctx.evt.opp) {
       const h = ctx.evt.opp.game;
       if (ctx.announcing || !h) return false;
-      h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey).concat({ by: g, turn: h.turnKey });
+      h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey || b.next).concat({ by: g, turn: h.turnKey });
       g.note(`    ${h.name} can't attack ${g.name} this turn`);
       return true;
     }
@@ -8116,6 +8148,7 @@ function castFreeNow(g, cands, max, opts) {
     if (opts && opts.exileAfter) info.exileAfter = true;
     o.castFree = true;
     g.cast(o, info); n++;
+    if (opts && opts.record) opts.record.push(o);   // T23: the spells cast this way (ctx.castWay)
   }
   return n;
 }
@@ -8214,7 +8247,11 @@ function castNow(g, e, ctx, rd, ff) {
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
       // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
       if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
-      return castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter }) > 0;
+      // (T23: each spell cast this way, with its owner: "each player who owns a spell you cast this way", Kefka, Dancing Mad)
+      ctx.castWay = []; const rec = [];
+      const k = castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec });
+      for (const o of rec) ctx.castWay.push({ obj: o, owner: (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || g, mv: o.def.mv || 0 });
+      return k > 0;
     }
     case 'opp_hand': {
       // "Look at that player's hand. You may cast a spell from among those cards without paying its mana cost."
