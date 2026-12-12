@@ -173,6 +173,24 @@ function classify(e, rd, w0, at, def, a, own) {
   w = w.replace(/^(?:if you do|when you do|then),? /, '');
   // (a clause the data put under a branch keeps its "if …," lead-in: the branch decides it)
   if (/^if [^,]+, (?:instead )?(?:you may )?destroy\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // T101: "Destroy target creature if it has mana value 2 or less. Revolt — Destroy that creature if it has mana value 4 or less
+  // instead if a permanent left the battlefield under your control this turn." (Fatal Push): the mana value is checked as the
+  // spell resolves (608.2b; any creature may be targeted), so it leaves the target's filter for rd.ifMv; the "instead" clause
+  // is the branch the data filed under that condition, acting on the same target with its own limit (runList's instead, samePick)
+  { const im = /^(destroy (target|that) creature) if it has mana value (\d+) or less(?: instead if (.+))?$/.exec(w);
+    const mvc = f.mv_cmp || e.rdMvAtRes;
+    if (im && mvc && mvc.op === '<=' && mvc.n === +im[3] && !f.text && !f.all && (im[2] === 'target') === !im[4]) {
+      if (im[4]) {
+        const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] === e && b.condition && lc(b.condition.text).replace(/\.$/, '').replace(/^if /, '') === im[4]);
+        const first = br && (a.effects || [])[(a.effects || []).indexOf(br) - 1];
+        if (!br || !first || first.op !== 'destroy') return unread(w);
+        rd.instead = true; rd.samePick = true;
+      }
+      if (!e.rdMvAtRes) { Object.defineProperty(e, 'rdMvAtRes', { value: Object.assign({}, mvc), enumerable: false });
+        const o2 = Object.assign({}, f); delete o2.mv_cmp; e.target = Object.assign({}, e.target, { object: o2 }); }
+      rd.ifMv = Object.assign({}, mvc); rd.anaphor = im[2] === 'that' ? 'that' : null; rd.words = im[1];
+      return set('permanent');
+    } }
   if (/\binstead\b/.test(w)) {
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;

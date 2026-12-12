@@ -312,6 +312,13 @@ function classify(e, rd, w0, at, def, a) {
     }
   }
 
+  // T101: "you may pay {1} and discard a card. If you do, …" (Conspiracy Theorist, Wolf of Devil's Breach, Banon): one optional
+  // action, the mana and the discard together; the may-branch asks once (effects.js runList), and neither is done unless both can be
+  { const pm = /^you may pay ((?:\{[0-9wubrgc]\})+) and (discard (?:a|one|two) cards?)$/.exec(w); if (pm) {
+      // (only as the first step of the branch the words open: Wolf of Devil's Breach's flat list has no "if you do" gate for what follows)
+      const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub[0] === e && b.sub.length >= 2 && b.condition && /^you may pay /i.test(String(b.condition.text || '')));
+      if (!br) return unread(w);
+      rd.payFirst = pm[1].toUpperCase(); w = 'you ' + pm[2]; } }
   // ---- who
   let who = null, rest = null;
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length).trim(); break; } }

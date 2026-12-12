@@ -1891,6 +1891,15 @@ function discardOp(g, e, ctx) {
   if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
   if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
   if (rd.form === 'by') return false;                               // connive / recruit / learn, a cost, a branch's "unless"
+  // T101: "you may pay {1} and discard a card. If you do, …" (read/discard.js payFirst): only as the asked first step of its may-branch;
+  // with too few cards in hand or the mana not there, neither is done (and what follows "if you do" does not happen)
+  if (rd.payFirst) {
+    if (ctx.mayPre !== e || rd.form !== 'n' || rd.who !== 'you' || !(rd.n > 0) || rd.f || rd.random || rd.upTo) return skip(g, ctx, 'discard not read: you may pay ' + rd.payFirst + ' and discard (outside its may-branch)');
+    if (g.you.hand.length < rd.n) { g.note(`    can't discard ${rd.n}: nothing is paid`); return false; }
+    const cost = parseCost(rd.payFirst), plan = g.planPay(cost);
+    if (!plan) { g.note(`    can't pay ${rd.payFirst}`); return false; }
+    g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays ${rd.payFirst}`);
+  }
   if (rd.when === 'end' && e.condition) { const c2 = Object.assign({}, ctx); later(g, ctx, 'end', () => { discardNow(g, e, c2, rd); }); return true; }   // (runList's own delay hands it back with the condition gone: discard then)
   return discardNow(g, e, ctx, rd);
 }
@@ -2294,7 +2303,8 @@ const OPS = {
     }
     // "Destroy target creature. It can't be regenerated." (Necrite, Terror): the rider is part of the destruction (701.19c).
     if (rd.regenNext && ctx.next && ctx.next.op === 'restriction' && !ctx.announcing) ctx.skipNext = true;
-    return removal(g, e, ctx, (o, h) => { const ctl = o.home || h || g; const r = (h || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
+    return removal(g, e, ctx, (o, h) => { if (rd.ifMv && !F.matches(o.home || h || g, { mv_cmp: rd.ifMv }, o, ctx.src)) { g.note(`    ${o.def.name}'s mana value is over ${rd.ifMv.n}: not destroyed`); return false; }   // T101: "if it has mana value N or less" (Fatal Push), checked as it resolves
+      const ctl = o.home || h || g; const r = (h || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
     // P20: every wording decision is read/bounce.js's (e.rd); this reads fields only.
     const rd = rdP20(e, ctx);
@@ -10722,7 +10732,7 @@ function runList0(g, list, ctx) {
       // "You may sacrifice a land. If you do, search …" filed as one branch whose first step is the optional one (Springbloom
       // Druid): asked once; no, nothing happens; yes, the first step is done, and the rest only if it was (608.2c)
       if (e.op === 'branch' && !ctx.announcing && (!e.condition || (RB.read(e.condition) || {}).k === 'may' && !RB.flow(e.condition, 13)) && Array.isArray(e.sub) && e.sub.length >= 2 && M && !M.unread && !M.implied
-        && M.who === 'you' && M.gates === 'effect' && M.ifDo && e.sub[0] && !e.sub[0].condition && !(e.sub[0].op === 'branch' || e.sub[0].op === 'modal')) {
+        && M.who === 'you' && (M.gates === 'effect' || (M.gates === 'cost' && M.verb === 'pay' && e.sub[0] && e.sub[0].rd && e.sub[0].rd.payFirst)) && M.ifDo && e.sub[0] && !e.sub[0].condition && !(e.sub[0].op === 'branch' || e.sub[0].op === 'modal')) {
         const first = e.sub[0], words = String(M.words || '').replace(/\.\s*if you do\b.*$/i, '');
         const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, first) : true;
         if (!yes) { g.note(`    ${g.name} declines: ${words}`); ctx.prevDid = false; continue; }

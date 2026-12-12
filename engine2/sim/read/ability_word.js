@@ -82,6 +82,8 @@ const DOMAIN = /\bbasic land types? among lands you control\b/i;
 const SNW = /\bthe number of differently named lands you control\b/i;   // K5
 
 /** Is this one line under `word` read? null (read) or the words not read. */
+const destroysIfMv = (def, n) => { const walk = es => (es || []).some(e => e && (e.op === 'destroy' && e.rd && e.rd.ifMv && e.rd.ifMv.n === n && !e.rd.unread || walk([].concat(e.sub || [], e.then || [], e.else || []))));
+  return (def.abilities || []).some(a => a && walk(a.effects)); };
 function lineUnread(def, word, line) {
   if (word === 'radiance') return require('./radiance').unread(def);   // POOLA
   // POOLA battlefront: the amount is read (filter.js quantity: Game#attackedByTurn); a target COUNT of X ("up to X target
@@ -102,6 +104,10 @@ function lineUnread(def, word, line) {
     const kind = lc(m[1]), words = m[2].trim();
     if (kind === 'unless' && /\bpays?\b/i.test(words)) continue;
     if (/^(?:you do|they do|a player does|you don'?t|they don'?t|able)$/i.test(words)) continue;   // flow of the effect / "attacks each combat if able": not the word's condition
+    // T101: "destroy that creature if it has mana value 4 or less instead" (Fatal Push): the destroy's own limit, checked as it
+    // resolves (read/destroy.js rd.ifMv), not a condition of the line
+    { const mv = kind === 'if' && /^it has mana value (\d+) or less(?: instead)?$/i.exec(words);
+      if (mv && destroysIfMv(def, +mv[1])) continue; }
     if (/\bwould\b/i.test(words)) continue;   // "if this permanent would leave the battlefield": a replacement's event (read/replacement.js)
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
