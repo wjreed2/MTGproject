@@ -563,6 +563,10 @@ function controlClause(g, clause, src) {
     if ((m = /^creatures named (.+) and (.+)$/.exec(t))) { if (![m[1], m[2]].every(nm => g.bf.some(o => g.isCreature(o) && lc(o.def.name) === nm.trim()))) return false; continue; }
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
+    // T99: "a blue permanent other than Ral" (Ral, Leyline Prodigy): other than the source, named by its (short) name, ~ or "this <type>"
+    if ((m = / other than (~|this [a-z]+|[a-z][a-z' -]*)$/.exec(t)) && src && src.def) {
+      const nm = lc(String(src.def.name || '').split(' // ')[0]), w = m[1].trim();
+      if (w === '~' || /^this /.test(w) || w === nm || w === nm.split(',')[0].trim()) { other = true; t = t.slice(0, m.index); } }
     if ((m = / with different names$/.exec(t))) { distinct = true; t = t.slice(0, m.index); }
     else if ((m = / with different powers$/.exec(t))) { distinct = 'power'; t = t.slice(0, m.index); }   // P53 coven: creatures whose powers differ
     if ((m = / with (power|toughness) (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2], stat: m[1] }; t = t.slice(0, m.index); }
@@ -965,7 +969,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'lost') return h.lostThisTurn();
     if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
-    if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
+    if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
     return 0;

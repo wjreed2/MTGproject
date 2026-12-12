@@ -11,6 +11,7 @@
 // A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
 //   aim: "seat:Card" | "player:seat", do: [step], expect }
 //   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
+//          t99: turn blocks { "seat:Blocker": "seat:Attacker" } (the defenders' blocks; with none, no seat blocks)
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana], x (t60) }
@@ -75,7 +76,7 @@ for (const r of table.rows) {
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
-        H.turn(st.turn, { attack: st.attack, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
+        H.turn(st.turn, { attack: st.attack, blocks: st.blocks, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
       }
     }
     const x = r.expect || {};

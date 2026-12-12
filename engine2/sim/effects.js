@@ -911,6 +911,7 @@ function counterItem(g, T, it, rd, ctx) {
   if (it.kind === 'ability') {
     const i = T.stack.indexOf(it);
     if (i < 0) return false;
+    if (T.uncounterable(it)) { it.g.note(`    ${it.label || (it.src && it.src.def.name)}'s ability can't be countered`); return false; }   // T99 (Spider-Punk)
     T.stack.splice(i, 1);
     it.g.note(`    ${it.label || (it.src && it.src.def.name)}'s ability is countered`);
     const s = it.src;
@@ -7511,7 +7512,7 @@ function removal(g, e, ctx, act) {
     // except-words as the filter's text)
     const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : xr && xr.tpWhose && xr.keepText !== undefined ? Object.assign({}, anyone, { text: xr.keepText || undefined }) : anyone;   // (T38 keepText: read/exile.js, the words other than "target player controls")
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
-      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
+      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : ['land', 'artifact', 'enchantment', 'planeswalker'].includes(k) ? o.def.types.has(k) : F.hasSub(o.home || g, o, k));   // T99: a creature type (Phyrexians)
     // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents
     if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, e.op + ': no player chosen for "' + xr.words + '"'); return false; }
     const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
