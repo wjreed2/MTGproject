@@ -479,9 +479,7 @@
      "the deck check never saw this work: You may choose new targets for the copies."
     ],
     "Jaya Ballard": [
-     "the deck check never saw this work: Spend this mana only to cast instant or sorcery spells.",
-     "the deck check never saw this work: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"",
-     "the engine can't yet do: +1: Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells. +1: Discard up to three cards, then draw that many cards. −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
+     "the deck check never saw this work: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
     ],
     "Karplusan Minotaur": [
      "the deck check never saw this work: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice.",
@@ -830,9 +828,9 @@
      "the deck check never saw this work: Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature."
     ],
     "Smoky Lounge // Misty Salon": [
-     "the deck check never saw this work: Spend this mana only to cast Room spells and unlock doors.",
+     "the deck check never saw this work: At the beginning of your first main phase, add {R}{R}.",
      "the deck check never saw this work: When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control.",
-     "the engine can't yet do: At the beginning of your first main phase, add {R}{R}. Spend this mana only to cast Room spells and unlock doors. When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control."
+     "the engine can't yet do: Spend this mana only to cast Room spells and unlock doors."
     ],
     "Surgical Suite // Hospital Room": [
      "the deck check never saw this work: Whenever you attack, put a +1/+1 counter on target attacking creature."
@@ -1778,10 +1776,6 @@
     "Nahiri, the Harbinger": [
      "the deck check never saw this work: Return it to your hand at the beginning of the next end step.",
      "the deck check never saw this work: −2: Exile target enchantment, tapped artifact, or tapped creature."
-    ],
-    "Narset of the Ancient Way": [
-     "the deck check never saw this work: Spend this mana only to cast a noncreature spell.",
-     "the engine can't yet do: +1: You gain 2 life. Add {U}, {R}, or {W}. Spend this mana only to cast a noncreature spell. −2: Draw a card, then you may discard a card. When you discard a nonland card this way, Narset deals damage equal to that card's mana value to target creature or planeswalker. −6: You get an emblem with \"Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.\""
     ],
     "Onakke Oathkeeper": [
      "the deck check never saw this work: {4}{W}{W}, Exile this card from your graveyard: Return target planeswalker card from your graveyard to the battlefield."
@@ -2799,8 +2793,10 @@
     "Niko Defies Destiny": [
      "the deck check never saw this work: I — You gain 2 life for each foretold card you own in exile.",
      "the deck check never saw this work: III — Return target card with foretell from your graveyard to your hand.",
+     "the deck check never saw this work: Spend this mana only to foretell cards or cast spells that have foretell.",
      "the engine can't yet do: I — You gain 2 life for each foretold card you own in exile.",
-     "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand."
+     "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand.",
+     "the engine can't yet do: Spend this mana only to foretell cards or cast spells that have foretell."
     ],
     "Ranar the Ever-Watchful": [
      "the deck check never saw this work: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying.",
@@ -3395,10 +3391,6 @@
     ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
-    ],
-    "Klauth, Unrivaled Ancient": [
-     "the deck check never saw this work: Spend this mana only to cast spells.",
-     "the engine can't yet do: Whenever Klauth attacks, add X mana in any combination of colors, where X is the total power of attacking creatures."
     ],
     "Rith, Liberated Primeval": [
      "the deck check never saw this work: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying.",

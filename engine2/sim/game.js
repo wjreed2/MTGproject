@@ -4750,6 +4750,7 @@ class Game {
     const mult = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
     for (const obj of this.bf) {
       const d = obj.def;
+      if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
       if (d.tokenMana) {
         // Goldspan Dragon: Treasures have "…: Add two mana of any one color": both of one colour, chosen as it is made
         // (`linked`, as a land with a choice of colours: planPay tries each colour)
@@ -4765,7 +4766,6 @@ class Game {
       const gm = this.grants('grantMana');
       const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(k.g || this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
-      if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a)
       const manaRecs = (d.inherits || obj.gainedMana || this.inheritSources(obj).length ? this.manaRecs(obj) : d.manaAbilities).filter(rec => !RKW.maxSpeedOff(this, d, rec));   // K6b: max speed (702.178a)
       if (!manaRecs.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
@@ -4836,13 +4836,16 @@ class Game {
         if ((cost.tap || (!extra && !sac)) && !this.canTapForCost(obj)) continue;   // ("Sacrifice this land: Add {B}" with no {T}, Rain of Filth: tapped or not)
         const rm = RM.ability(rec.a) || {};
         let units = [];
-        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = [];
+        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
         for (const e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
           if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
             const each = e.modes.options.map(o => this.manaUnits(obj, o[0], F.quantity(this, o[0].n, { src: obj }, 1), rec.a.text));
             if (each.every(u => u && u.length === 1)) { units.push([...new Set(each.map(u => u[0]).join('').split(''))].join('')); continue; }
+            // T119: "{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}" (filter lands): modes of the same size are each an option of their own
+            // (`modeAlts`: alts the payment planner tries), not only the first
+            if (!modeAlts && each.length > 1 && each.every(u => u && u.length > 1 && u.length === each[0].length)) { modeAlts = { at: units.length, k: each[0].length, rest: each.slice(1) }; units = units.concat(each[0]); continue; }
             if (each[0]) { units = units.concat(each.slice().sort((x, y) => y.length - x.length)[0]); continue; }
           }
           // "{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.": with the
@@ -4904,7 +4907,9 @@ class Game {
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
-        options.push({ units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
+        const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null };
+        options.push(opt0);
+        if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
@@ -4923,7 +4928,7 @@ class Game {
           // the damage only when a colour only that ability makes is spent (Game#pay reads what each unit paid)
           const freeOpts = opts.filter(o => !o.pain), sore = opts.filter(o => o.pain);
           pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: freeOpts.length ? 0 : Math.min(...sore.map(o => o.pain)), gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null,
-            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join(''), sac: opts.length === 1 && opts[0].sac };
+            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join(''), sac: opts.length === 1 && opts[0].sac, only: opts.length === 1 ? opts[0].only || null : null, grant: opts.length === 1 ? opts[0].grant || null : null };
         }   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
@@ -4955,7 +4960,7 @@ class Game {
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null };
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null };   // T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour
@@ -4967,7 +4972,7 @@ class Game {
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
       if (!limited.length) { out.push(free); continue; }
       const entry = free || { id: obj.id, obj, units: [], input: 0, inputPips: [], life: 0, oneShot: false };
-      entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat([o])) }));
+      entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat([o])), own: choose([o], true) }));   // T122 own: that ability alone (tapped into the pool by the person: legal.js tapForMana)
       out.push(entry);
     }
     // (P11b) "Exile this card from your hand: Add {R}" (Simian Spirit Guide, read/activated.js rd.handExile): a mana ability that
@@ -5003,7 +5008,12 @@ class Game {
     }
     return out;
   }
-  available(spendOn) { let n = this.you.pool.length; for (const s of this.sourcesFor(spendOn || null)) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
+  /** T122: which floating units (mana.js tagUnit) may pay for `spendOn` (a spell, or { abilityOf, rec }): a unit with a spending
+   *  restriction only where it allows (106.6); null spendOn (a tax, "unless … pays", any other cost): never. */
+  poolOk(spendOn) { return u => !!(spendOn && u && u.only && u.only(this, spendOn)); }
+  spendOnly(sp, src) { return spendOnly(sp, src); }
+  poolFor(spendOn) { const ok = this.poolOk(spendOn); return this.you.pool.filter(u => !(u && u.only) || ok(u)); }
+  available(spendOn) { let n = this.poolFor(spendOn || null).length; for (const s of this.sourcesFor(spendOn || null)) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
   /**
    * Phyrexian mana (107.4f, 601.2h): each Phyrexian pip is paid with one mana of its colour or with 2 life, the payer's
    * choice. `plan(c)` plans a candidate cost (truthy = payable). Returns the cost as paid (phyWay: the first k pips with
@@ -5038,7 +5048,7 @@ class Game {
   }
   _planPay(cost, spendOn) {
     const src = this.sourcesFor(spendOn || null);
-    return this._planLinked(cost, src) || this.planAlts(cost, src, s2 => this._planLinked(cost, s2));
+    return this._planLinked(cost, src, spendOn) || this.planAlts(cost, src, s2 => this._planLinked(cost, s2, spendOn));
   }
   /**
    * (P9c) A payment that uses a permanent's other mana ability (a source's `alts`, Game#sources): when `plan(src)` pays with no
@@ -5061,21 +5071,22 @@ class Game {
     const q = go(0);
     return q ? done(q, pick) : null;
   }
-  _planLinked(cost, src) {
-    const p = planPayment(cost, this.you.pool, src);
+  _planLinked(cost, src, spendOn) {
+    const ok = this.poolOk(spendOn || null);
+    const p = planPayment(cost, this.you.pool, src, ok);
     if (p || !src.some(s => s.linked)) return p;
     // Lands whose extra mana is "of the type it produced": one colour per tap. Try each colour the cost asks for, for all of them,
     // then one land at a time.
     const want = [...new Set(cost.pips.join('').split('').filter(c => /[WUBRG]/.test(c)))];
-    for (const c of want) { const q = planPayment(cost, this.you.pool, src.map(s => this.linkedAs(s, c))); if (q) return q; }
+    for (const c of want) { const q = planPayment(cost, this.you.pool, src.map(s => this.linkedAs(s, c)), ok); if (q) return q; }
     const linked = src.filter(s => s.linked);
-    for (const c of want) for (const l of linked) { const q = planPayment(cost, this.you.pool, src.map(s => (s === l ? this.linkedAs(s, c) : s))); if (q) return q; }
+    for (const c of want) for (const l of linked) { const q = planPayment(cost, this.you.pool, src.map(s => (s === l ? this.linkedAs(s, c) : s)), ok); if (q) return q; }
     // …then every way of giving each such source its own colour (two Treasures under Goldspan Dragon paying {R}{R}{G}{G},
     // Gilded Lotus beside Lotus Field), while that is few enough to try.
     if (want.length > 1 && linked.length > 1 && Math.pow(want.length, linked.length) <= 4096) {
       const pick = new Map();
       const go = i => {
-        if (i === linked.length) return planPayment(cost, this.you.pool, src.map(s => (pick.has(s) ? this.linkedAs(s, pick.get(s)) : s)));
+        if (i === linked.length) return planPayment(cost, this.you.pool, src.map(s => (pick.has(s) ? this.linkedAs(s, pick.get(s)) : s)), ok);
         for (const c of want) { pick.set(linked[i], c); const q = go(i + 1); if (q) return q; }
         return null;
       };
@@ -5093,7 +5104,7 @@ class Game {
     const units = plan.spentUnits || [], needs = spentNeeds(obj.def), out = [];
     // The person's seat: any colour of a unit is theirs to choose as long as the spent mana still pays the cost.
     const free = this.pilot.asksSpendColour && cost && needs.length;
-    const pays = (i, c) => !!planPayment({ generic: cost.generic, pips: cost.pips }, units.map((x, j) => (j === i ? c : j < i ? out[j] : x.u)), []);
+    const pays = (i, c) => !!planPayment({ generic: cost.generic, pips: cost.pips }, units.map((x, j) => (j === i ? c : j < i ? out[j] : x.u)), [], () => true);   // (already spent: its restriction was met)
     const taken = this._takeFloat(plan);
     for (const f of taken) if (f.obj && obj.paidWith && !obj.paidWith.includes(f.obj)) obj.paidWith.push(f.obj);
     for (const [i, x] of units.entries()) {
@@ -5105,7 +5116,7 @@ class Game {
     }
     // P29: the units a snow source made ("if {S} of any of that spell's colors was spent to cast it", Boreal Outrider)
     { const snow = id => { const s = id != null && this.bf.find(o => o.id === id); return !!(s && s.def.supertypes && s.def.supertypes.has('snow')); };
-      obj.spentSnow = units.map((x, i) => (snow(x.src) ? out[i] : null)).filter(Boolean); }
+      obj.spentSnow = units.map((x, i) => (snow(x.src) || (x.src == null && x.u && x.u.snow) ? out[i] : null)).filter(Boolean); }   // T122: floating snow mana too
     // T16: what each unit came from, as it was spent ("if three or more mana from creatures was spent to cast it", Inga and
     // Esika): floating mana by the source legal.js recorded for it
     { const fl = taken.slice(); obj.spentKinds = units.map(x => { let s = x.src != null ? this.bf.find(o => o.id === x.src) : null; if (!s && x.src == null) { const k = fl.findIndex(f => f.u === x.u); if (k >= 0) s = fl.splice(k, 1)[0].obj || null; }
@@ -6159,7 +6170,11 @@ class Game {
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
     // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
     obj.manaKw = null;
-    for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && (obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
+    // T122: the rider comes with the mana that carries it (the unit's grant: a source's mana ability, or floating mana tapped
+    // from it ahead), not with every ability of a permanent that paid (Cavern of Souls' {C} makes nothing uncounterable)
+    const grants = new Map();
+    for (const x of (info.plan && info.plan.spentUnits) || []) if (x.grant && !grants.has(x.grant)) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; grants.set(x.grant, from && from.def ? from.def.name : 'its'); }
+    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     this.notePlayFrom(castFrom, true);
@@ -7248,7 +7263,7 @@ class Game {
     { const g0 = this.groupAbilityCut(obj, 0); if (g0) cost.generic = Math.max(0, cost.generic - g0); }   // (Blossoming Tortoise: no floor, generic only)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
-      x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
+      x = Math.floor((this.available({ abilityOf: obj, rec }) - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
@@ -7270,16 +7285,19 @@ class Game {
     { const sa = this.spendAnyFor('activate', obj.def, obj); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
+    // T122: floating mana restricted to this ability's kind pays it (poolOk); a source that makes one colour of a choice
+    // (Shang-Chi's "two mana of any one color", Gilded Lotus) is tried in each colour, as for a spell (_planLinked)
+    const aOn = { abilityOf: obj, rec };
     cost = cloneCost(cost); this.lifePips(cost);   // T105 (K'rrik)
-    if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
+    if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => this._planLinked(k, srcs, aOn)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
-    let plan = planPayment(cost, this.you.pool, srcs);
+    let plan = this._planLinked(cost, srcs, aOn);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
     if (!plan && rd.waterbend && cost.generic > 0) {
       const help = this.waterHelpers(obj);
       for (let k = 1; k <= Math.min(help.length, cost.generic) && !plan; k++) {
         const less = cloneCost(cost); less.generic -= k;
-        plan = planPayment(less, this.you.pool, srcs);
+        plan = this._planLinked(less, srcs, aOn);
         if (plan) tapOther = [].concat(tapOther || [], help.slice(0, k));
       }
     }
@@ -7905,7 +7923,7 @@ class Game {
   useSacOutlet(o, fodder) {
     const { obj, rec } = o, c = rec.a.cost || {};
     if (fodder.zone !== 'battlefield' || obj.zone !== 'battlefield' || !F.matches(this, Object.assign({}, o.filter, { controller: null }), fodder, obj)) return false;
-    const plan = o.cost.mv ? this.planPay(o.cost) : null;
+    const plan = o.cost.mv ? this.planPay(o.cost, { abilityOf: obj, rec }) : null;   // T122: an ability's cost
     if (o.cost.mv && !plan) return false;
     this.note(`activate ${obj.def.name}, sacrificing ${fodder.def.name}: ${(rec.a.text || '').slice(0, 70)}`);
     if (plan) { this.pay(plan); this.turnMana += o.cost.generic + o.cost.pips.length; }
@@ -8101,8 +8119,9 @@ class Game {
     if (rd.cycling) cost.generic = Math.max(0, cost.generic - this.abilityCut('cycling'));
     // "Channel — {X}{G}{G}, Discard this card" (Arashi): X as large as the mana allows, at least 1, as on the battlefield.
     let x = 0;
-    if (cost.x) { x = Math.floor((this.available() - cost.generic - cost.pips.length) / cost.x); if (x < 1) return null; cost.generic += x * cost.x; }
-    const plan = this.planPay(cost);
+    const on = { abilityOf: obj, rec };   // T122: mana restricted to abilities pays this one (a hand ability is an ability)
+    if (cost.x) { x = Math.floor((this.available(on) - cost.generic - cost.pips.length) / cost.x); if (x < 1) return null; cost.generic += x * cost.x; }
+    const plan = this.planPay(cost, on);
     return plan ? { plan, cost, x } : null;
   }
   activateFromHand(obj, rec, info) {
@@ -8164,7 +8183,7 @@ class Game {
     // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays
     let blight = null;
     { const bp = (rd.parts || []).find(p => p.k === 'blight'); if (bp) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (!(this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > bp.n)).length) return null; blight = { n: bp.n, cands }; } }
-    const plan = this.planPay(cost);
+    const plan = this.planPay(cost, { abilityOf: obj, rec });   // T122: an ability's cost (restricted floating mana that may pay it)
     return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight } : null;
   }
   /** T15: blight N as a cost: the controller puts N -1/-1 counters on a creature it controls (picked as the cost is paid). */
@@ -8329,7 +8348,7 @@ class Game {
       // Sneak casts the card (a spell: what taxes or cheapens spells applies); ninjutsu is an activated ability.
       let cost;
       if (sneak) cost = this.namedCost(obj, base); else { cost = cloneCost(base); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu')); }
-      const plan = this.planPay(cost);
+      const plan = this.planPay(cost, sneak ? obj : { abilityOf: obj, rec: null });   // T122: sneak casts the spell; ninjutsu is an ability
       if (plan) out.push({ obj, plan, cost, base, sneak });
     }
     return out;
