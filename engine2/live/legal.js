@@ -756,7 +756,7 @@ function whyNotAbility(g, obj, rec) {
   if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
     const RK = require('../sim/read/keyword'), q = RK.equipQualOf(obj.def, a.text);
     if (!q) return `Engine can't play ${name}'s equip ability (its wording is not read yet) — do it by hand`;
-    if (!g.bf.some(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && RK.equipFits(g, q, o))) {
+    if (!g.bf.some(o => o !== obj && o !== obj.attachedTo && RK.equipHost(g, q, o))) {
       const what = q.legendary ? 'legendary creature' : q.commander ? 'commander' : q.token ? 'creature token' : q.subs.length ? q.subs.map(x => x[0].toUpperCase() + x.slice(1)).join(' or ') : 'creature';
       return `${name}: you control no other ${what} to equip`;
     }

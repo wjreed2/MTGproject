@@ -2312,7 +2312,7 @@ class Game {
     this.turnDamage += n;
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
-    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost, nth: opp.game.lifeNth('loss') }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp, nth: 1 }); }
+    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost, nth: opp.game.lifeNth('loss'), lifeBatch: this.lifeBatch() }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp, nth: 1, lifeBatch: this.lifeBatch() }); }
     if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).linkGain(info.src, n, info.step);
     this.checkOpp(opp);
     return n;
@@ -2410,7 +2410,7 @@ class Game {
     if (!(n > 0)) return 0;
     const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
     if (!(k > 0)) return 0;
-    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss') });
+    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss'), lifeBatch: info && info.pay ? null : this.lifeBatch() });
     if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
     return k;
   }
@@ -2436,7 +2436,7 @@ class Game {
       if (src.zone !== 'battlefield' || src.phasedOut) continue;
       for (const rec of src.def.triggers) {
         if (!rec.a.trigger || !this.active(src, rec)) continue;
-        if (rec.a.trigger.event !== 'state_trigger' && !(TCTR.EVENTS.has(rec.a.trigger.event) && !rec.keyword && TCTR.read(rec, src.def).form === 'state')) continue;   // T8: Dark Depths, Darksteel Reactor
+        if (rec.a.trigger.event !== 'state_trigger' && !(TCTR.EVENTS.has(rec.a.trigger.event) && !rec.keyword && TCTR.read(rec, src.def).form === 'state') && !(rec.a.trigger.event === 'token_created' && !rec.keyword && P31F.token_created.read(rec, src.def).form === 'state')) continue;   // T73: Endrek Sahr   // T8: Dark Depths, Darksteel Reactor
         const st = ST.read(rec, src.def);
         if (!st) continue;
         if (this.queue.some(q => q.src === src && q.rec === rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec))) continue;
@@ -2973,6 +2973,7 @@ class Game {
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!TLIFE.fits(this, rdF, evt, src, F, event)) continue;
           if (tr.once_each_turn && !rdF.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+          if (rdF.batch && evt.lifeBatch != null && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.lifeBatch === evt.lifeBatch)) continue;   // T66: once per event (603.2c)
         }
         // P31d: a discard trigger decides from its reading only (read/trigger_discard.js): whose discard, cycled or not, made by an
         // opponent's spell or ability, the card itself or another, what kind of card, N or more of one batch, the first this turn.
@@ -3794,6 +3795,10 @@ class Game {
     if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
+  /** T66: which event a life loss belongs to (603.2c, "whenever one or more opponents lose life" triggers once per event): the
+   *  damage being dealt at the same time (Game#dmgBatch), else the effect resolving now (effects.js runList: Table#effSeq);
+   *  null = an event of its own. */
+  lifeBatch() { const T = this.table || this; if (T.dmgOpen) return T.dmgOpen; return T.resolving && T.effSeq ? 'e' + T.effSeq : null; }
   /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */
   dmgBatch(fn) {
     const T = this.table || this;
@@ -4579,6 +4584,7 @@ class Game {
     if (!rd) return env;
     const cols = o => (o && o.def && o.def.colors || []).join('');
     if (rd.colours === 'chosen') env.chosen = obj && obj.chosenColor || null;
+    else if (rd.colours === 'noted') env.noted = obj && obj.notedMana || null;   // T76: Jeweled Amulet's last noted type
     else if (rd.colours === 'imprinted') {
       const ex = obj ? (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o) : [];
       if (obj && obj.imprinted && !ex.includes(obj.imprinted)) ex.push(obj.imprinted);
@@ -4649,11 +4655,13 @@ class Game {
     return { units: out, same, from, freeze };
   }
   sources() {
+    // T76: a mana ability that counts cards in hand (read/add_mana.js revealHand) is rebuilt when the hand changes
+    const revealsHand = d => { if (!Object.prototype.hasOwnProperty.call(d, '_rvh')) Object.defineProperty(d, '_rvh', { value: (d.manaAbilities || []).some(r => r && r.a && !!(RM.ability(r.a) || {}).revealHand), enumerable: false, configurable: true }); return d._rvh; };
     LAY.fresh(this);
     const c = this._refresh();
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
-    const sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('');
+    const sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
     if (c.sources && c.sourcesSig === sig) return c.sources;
     c.sourcesSig = sig;
     const out = c.sources = [];
@@ -4777,6 +4785,10 @@ class Game {
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
           // with a condition replaces (rd.instead) or adds to what came before; a false one is passed over.
           if (e.condition && !(e.rd && e.rd.condRead)) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); if (r === false && units.length) continue; ok = false; break; } }
+          // T76: "Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way." (read/add_mana.js
+          // revealHand): the mana for every matching card in hand; they are revealed as the mana is made
+          if (rm.revealHand) { const shown = RM.revealHandCards(rm.revealHand, this.you.hand); if (!shown.length) { ok = false; break; } for (const _ of shown) units = units.concat(rm.revealHand.units);
+            const names = shown.map(o => o.def.name).join(', '); extra = () => this.note(`    ${d.name}: reveals ${names}`); continue; }
           let n = RM.kindOf(e, rec.a.text) === 'each_among' ? 1 : F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));     // "for each colour among …": the colours are the count
           if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
@@ -5309,10 +5321,13 @@ class Game {
     if (mode === 'back') {                                       // the other face of a modal double-faced card
       if (!obj.def.backDef || obj.frontDef) return null;
       const front = obj.def;
+      // T66: aftermath (702.127a): that half only from its owner's graveyard, and exiled as it leaves the stack
+      const after = !!(front.backDef.keywords && front.backDef.keywords.has('aftermath'));
+      if (after && (obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj))) return null;
       obj.def = front.backDef;
       const r = this.castable(obj, 'hand');
       obj.def = front;
-      return r ? Object.assign(r, { mode: 'back' }) : null;
+      return r ? Object.assign(r, { mode: 'back' }, after ? { exileAfter: true } : {}) : null;
     }
     // Morph / megamorph / disguise: face down from hand for {3}, as a 2/2 creature spell with no name or mana cost.
     if (mode === 'facedown') {
@@ -6731,7 +6746,7 @@ class Game {
     if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
       const q = RKW.equipQualOf(obj.def, a.text);
       if (!q) return null;
-      if (!this.bf.some(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && RKW.equipFits(this, q, o))) return null;
+      if (!this.bf.some(o => o !== obj && o !== obj.attachedTo && RKW.equipHost(this, q, o))) return null;
     }
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)
@@ -7120,6 +7135,9 @@ class Game {
     this.note(`activate ${obj.def.name}: ${(a.text || '').slice(0, 90)}`);
     this.pay(info.plan);
     this.turnMana += spent;
+    // T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet; read/add_mana.js notesMana): the type of the
+    // mana that paid it (a unit that could be more than one colour: the first it could be), for "this artifact's last noted type"
+    if (RM.notesMana(a.text)) { const u = ((info.plan && info.plan.spentUnits) || [])[0]; const c0 = u ? [...String(u.u)].find(ch => 'WUBRGC'.includes(ch)) : null; if (c0) { obj.notedMana = c0; this.note(`    ${obj.def.name}: notes {${c0}}`); } else this.skip(obj.def.name, 'no mana type to note'); }
     if (c.tap) { obj.tapped = true; this.dirty(); this.tappedNow(obj); }
     if (info.extra && info.extra.untapSelf && obj.tapped) { obj.tapped = false; this.dirty(); this.untappedNow([obj]); }     // {Q}
     // (the creatures tapped to pay, and their power as they were tapped: Station's "charge counters equal to its power")

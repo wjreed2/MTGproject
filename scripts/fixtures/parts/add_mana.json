@@ -1737,6 +1737,12 @@
     1,
     20
    ]
-  }
- ]
+  },
+{"card": "Metalworker", "variation": "T76 reveal any number of artifact cards in your hand: {C}{C} for each (two artifacts in hand: four)", "kind": "units", "hand": ["Sol Ring", "Ornithopter", "Opt"], "expect": {"units": "C,C,C,C"}},
+{"card": "Metalworker", "variation": "T76 reveal any number of artifact cards: one artifact in hand gives {C}{C} only", "kind": "units", "hand": ["Ornithopter", "Opt"], "expect": {"units": "C,C"}},
+{"card": "Metalworker", "variation": "T76 reveal any number of artifact cards: no artifact in hand, no mana", "kind": "units", "hand": ["Opt", "Hill Giant"], "expect": {"units": "-"}},
+{"card": "Sacellum Godspeaker", "variation": "T76 reveal creature cards with power 5 or greater from your hand: {G} for each (Hill Giant, power 3, does not count)", "kind": "units", "hand": ["Craterhoof Behemoth", "Hill Giant", "Opt"], "expect": {"units": "G"}},
+{"card": "Sacellum Godspeaker", "variation": "T76 reveal creature cards with power 5 or greater: none in hand, no mana", "kind": "units", "hand": ["Hill Giant", "Ornithopter"], "expect": {"units": "-"}},
+{"script": "jeweled", "variation": "T76 note the type of mana spent to pay the activation cost; add one mana of the last noted type (Jeweled Amulet)", "reads": "noted"}
+]
 }

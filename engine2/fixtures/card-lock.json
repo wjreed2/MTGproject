@@ -782,10 +782,6 @@
      "the engine can't yet do: For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying.",
      "the engine can't yet do: Prevent all combat damage that would be dealt to you this turn. For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying."
     ],
-    "Karazikar, the Eye Tyrant": [
-     "the deck check never saw this work: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life.",
-     "the engine can't yet do: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life."
-    ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
      "the engine can't yet do: Then goad all suspected creatures."
@@ -817,10 +813,6 @@
     "Cramped Vents // Access Maze": [
      "the deck check never saw this work: You gain life equal to the excess damage dealt this way.",
      "the engine can't yet do: You gain life equal to the excess damage dealt this way."
-    ],
-    "Defiled Crypt // Cadaver Lab": [
-     "the deck check never saw this work: When you unlock this door, return target creature card from your graveyard to your hand.",
-     "the engine can't yet do: When you unlock this door, return target creature card from your graveyard to your hand."
     ],
     "Derelict Attic // Widow's Walk": [
      "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
@@ -866,10 +858,6 @@
     "Meat Locker // Drowned Diner": [
      "the deck check never saw this work: When you unlock this door, draw three cards, then discard a card."
     ],
-    "Mirror Room // Fractured Realm": [
-     "the deck check never saw this work: When you unlock this door, create a token that's a copy of target creature you control, except it's a Reflection in addition to its other creature types.",
-     "the engine can't yet do: When you unlock this door, create a token that's a copy of target creature you control, except it's a Reflection in addition to its other creature types."
-    ],
     "Moldering Gym // Weight Room": [
      "the deck check never saw this work: When you unlock this door, manifest dread, then put three +1/+1 counters on that creature."
     ],
@@ -877,9 +865,7 @@
      "the deck check never saw this work: Whenever you attack, attacking creatures you control get +1/+0 until end of turn."
     ],
     "Roaring Furnace // Steaming Sauna": [
-     "the deck check never saw this work: At the beginning of your end step, draw a card.",
-     "the deck check never saw this work: When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls.",
-     "the engine can't yet do: When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls."
+     "the deck check never saw this work: At the beginning of your end step, draw a card."
     ],
     "Secret Arcade // Dusty Parlor": [
      "the deck check never saw this work: Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature."
@@ -1545,10 +1531,8 @@
      "the deck check never saw this work: II, III — Until your next turn, creatures can't attack you unless their controller pays {2} for each of those creatures."
     ],
     "Terra, Magical Adept": [
-     "the deck check never saw this work: Exile Esper Terra, then return it to the battlefield (front face up).",
      "the deck check never saw this work: I, II, III — Create a token that's a copy of target nonlegendary enchantment you control.",
-     "the deck check never saw this work: If it's a Saga, put up to three lore counters on it.",
-     "the engine can't yet do: Exile Esper Terra, then return it to the battlefield (front face up)."
+     "the deck check never saw this work: If it's a Saga, put up to three lore counters on it."
     ],
     "The Akroan War": [
      "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able."
@@ -1704,10 +1688,6 @@
     "Clout of the Dominus": [
      "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste."
     ],
-    "Finale of Revelation": [
-     "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
-     "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
-    ],
     "Thousand-Year Storm": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn."
     ]
@@ -1765,8 +1745,7 @@
      "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Emet-Selch of the Third Seat": [
-     "the deck check never saw this work: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard.",
-     "the engine can't yet do: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard."
+     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
     "Fandaniel, Telophoroi Ascian": [
      "the deck check never saw this work: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard.",

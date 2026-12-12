@@ -133,11 +133,14 @@ function untapRow(tag, r) {
 // ('me' | 'op'), after r.casts spells this turn). Refused casts: the plain reason (Table#cantCastWhy) goes to the person
 // (legal.whyNotCast) and Game#castable is null, so the AI never casts it.
 function lockRow(tag, r) {
-  const S = scene(Object.assign({}, r, { me: [], opp: [], extra: ['Opt'] })), { t, g } = S, op = t.games[1];
-  const side = w => (w === 'op' ? op : g);
+  const S = scene(Object.assign({}, r, { me: [], opp: [], extra: ['Opt', 'Think Twice'] })), { t, g } = S, op = t.games[1];
+  const side = w => (w === 'op' ? op : w === 'op2' ? t.games[2] : g);
   const a = side(r.actor);
-  const o = r.act === 'cast' ? S.put(a, 'Opt', 'hand') : null;      // first: Colfenor's Plans exiles the top of the library
-  S.put(side(r.owner), r.card);
+  // T73 r.from: the zone the spell is cast from ('graveyard': Think Twice by flashback; 'command': the commander)
+  const mode = r.from === 'graveyard' ? 'flashback' : r.from === 'command' ? 'command' : 'hand';
+  const o = r.act !== 'cast' ? null : r.from === 'command' ? a.you.command.find(x => x.isCommander) : r.from === 'graveyard' ? S.put(a, 'Think Twice', 'graveyard') : S.put(a, 'Opt', 'hand');      // first: Colfenor's Plans exiles the top of the library
+  const src = S.put(side(r.owner), r.card);
+  if (r.equipped) src.attachedTo = S.put(side(r.owner), 'Hill Giant');   // T73: an Equipment attached to its controller's creature
   for (const h of t.games) h.dirty();
   if (r.act === 'draw') { const n = a.you.hand.length; a.draw(1); check(`${tag}${r.ok ? 'draws' : 'draws nothing'}`, (a.you.hand.length - n) === (r.ok ? 1 : 0), a.you.hand.length - n); return; }
   if (r.act === 'gain') { const l = a.you.life; a.gainLife(3); check(`${tag}${r.ok ? 'gains 3 life' : 'gains no life'}`, (a.you.life - l) === (r.ok ? 3 : 0), a.you.life - l); return; }
@@ -146,12 +149,12 @@ function lockRow(tag, r) {
   t.active = tg; t.step = 'main1';
   if (r.casts) { const k = t.turnId(); a.turnCastLog = { key: k, list: Array.from({ length: r.casts }, () => o.def) }; }
   a.you.pool.push(...'WWWUUUBBBRRRGGGCCCC'); a.dirty();
-  const why = t.cantCastWhy(a, o);
-  if (r.ok) { check(`${tag}may cast Opt`, !why, why); check(`${tag}castable`, !!a.castable(o, 'hand'), L.whyNotCast(a, o, 'hand')); }
+  const why = t.cantCastWhy(a, o), nm = o.def.name + (r.from ? ' from ' + r.from : '');
+  if (r.ok) { check(`${tag}may cast ${nm}`, !why, why); check(`${tag}castable`, !!a.castable(o, mode), L.whyNotCast(a, o, mode)); }
   else {
     check(`${tag}refused: "${why}"`, !!why, why);
-    check(`${tag}the person is told so`, String(L.whyNotCast(a, o, 'hand') || '').includes(why), L.whyNotCast(a, o, 'hand'));
-    check(`${tag}not castable, so the AI never casts it`, !a.castable(o, 'hand'));
+    check(`${tag}the person is told so`, String(L.whyNotCast(a, o, mode) || '').includes(why), L.whyNotCast(a, o, mode));
+    check(`${tag}not castable, so the AI never casts it`, !a.castable(o, mode));
   }
 }
 

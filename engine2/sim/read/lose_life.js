@@ -48,6 +48,16 @@ function read(e, a, def, where) {
     if (/\bhalf (?:their|your) life\b/.test(wf)) { const p = G.partOfLife(wf, at); if (p && !p.unread) Object.assign(rd, p); else rd.unread = 'pay: ' + w.slice(0, 60); }
     return rd;
   }
+  // T73: "you and the attacking player each draw a card and lose 1 life" (Karazikar), filed as two losses: the one without
+  // words whose field says you is yours; "the attacking player loses N life" is the player whose attack fired the trigger
+  // (effects.js thatSeat, rd.thatIs 'attacker'). Only on an attack trigger, where that player is known.
+  const atkTrig = a && a.trigger && a.trigger.event === 'attack';
+  if (atkTrig && /^(?:and |then )?the attacking player loses (?:\w+|x) life$/.test(w.replace(/\.$/, ''))) {
+    G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
+    delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
+  }
+  if (atkTrig && !e.text && rd.dw === 'you' && /^you and the attacking player each\b[^.]*\blose (?:\w+|x) life\b/.test(w)
+    && sibling(a, e, 'lose_life', x => /^(?:and |then )?the attacking player loses\b/.test(lc(x.text)))) { rd.who = 'you'; return rd; }
   G.common(e, w, rd, at);
   if (rd.unread) return rd;
   // T30: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life …" (Brainstealer

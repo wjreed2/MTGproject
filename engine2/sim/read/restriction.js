@@ -70,6 +70,11 @@ function TAX_GROUPS(m, t) {
 const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
+  // T73: casting barred from some zones (Table#cantCastWhy, asked while the card is still in the zone it is cast from):
+  // "Players can't cast spells from graveyards [or libraries]" (Grafdigger's Cage, Kunoros, Weathered Runestone: every player),
+  // "Your opponents can't cast spells from anywhere other than their hands" (Drannith Magistrate: opponents, commanders too)
+  [/(?:^|\n|\. )players can'?t cast spells from (graveyards|libraries)(?: or (graveyards|libraries))?\.?(?:$|\n)/i, m => ({ kind: 'cast_from', from: [m[1], m[2]].filter(Boolean).map(z => lc(z) === 'libraries' ? 'library' : 'graveyard'), all: true })],
+  [/(?:^|\n|\. )your opponents can'?t cast spells from anywhere other than their hands\.?(?:$|\n)/i, () => ({ kind: 'cast_from', notFrom: 'hand' })],
   // T34: "unless their controller pays {W/P} for each of those creatures" (Norn's Annex): a Phyrexian pip per attacker (107.4f:
   // {W} or 2 life, the payer's choice; Table#attackTaxCost)
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{([wubrg])\/p\} for each\b/i, m => ({ kind: 'attack_tax', n: 0, phy: [m[1].toUpperCase()] })],
@@ -239,6 +244,7 @@ function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t
 // creatures can't attack you …" / "As long as this creature is attacking, creatures can't block unless …"): the lock carries the
 // state (untapped / attacking, Table#locksOn, Table#blockTax), so these "As long as" lines are locks; the block tax is about
 // other creatures, never this one's own "can't block".
+const ATTACHED_LOCK = /^as long as this equipment is attached to a creature, /i;
 const SELF_STATE_TAX = /^as long as (?:this creature|~) is (?:untapped, creatures can'?t attack you\b|attacking, creatures can'?t block unless (?:its|their) controller pays\b)/i;
 // T33: "As long as <this permanent> is tapped, no more than one creature can attack you each combat" (Mirri, Weatherlight Duelist):
 // the subject is the permanent itself (its name, its first name, "this creature", ~)
@@ -928,7 +934,12 @@ function printed(def) {
   return {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
-    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n')),
+    locks: (() => { const lines = (staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /);
+      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
+      // T73: "As long as this Equipment is attached to a creature, <lock>" (Conqueror's Flail): the lock with `attached`, which
+      // Table#locksOn applies only while the Equipment is attached
+      for (const x of lines) if (ATTACHED_LOCK.test(x.trim())) for (const l of locksIn(x.trim().replace(ATTACHED_LOCK, ''))) ls.push(Object.assign({}, l, { attached: true }));
+      return ls; })(),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
@@ -1153,6 +1164,12 @@ function untapCard(r, def) {
 // Table sees it; a lock under a condition ("as long as this Equipment is attached", "as long as this creature is attacking")
 // or a kind LOCKS has no rule for (playing lands, paying life to cast, casting from graveyards) is unread.
 function lockCard(r, def) {
+  // T73: "As long as this Equipment is attached to a creature, …": the lock after it, held with `attached` (rdr locks)
+  if (ATTACHED_LOCK.test(String(r.text || '').trim())) {
+    const rest = String(r.text).trim().replace(ATTACHED_LOCK, ''), ls = locksIn(rest), have = (rdr(def).locks || []).filter(l => l.attached).map(l => l.kind);
+    if (!/\b(?:as long as|if|unless|during combat|this way)\b/i.test(rest) && ls.length && ls.every(l => have.includes(l.kind))) return { form: 'lock', locks: ls.map(l => l.kind), attached: true };
+    return { unread: r.text };
+  }
   const text = String(r.text || ''), t = lc(text).trim();
   // (an attack tax's own "unless their controller pays {N} [for each of those creatures]" is the lock's words, not a condition)
   if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
