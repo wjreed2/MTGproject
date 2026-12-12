@@ -50,6 +50,10 @@ const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
+  // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
+  // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
+  // Only while the permanent itself attacks; War Cadence's one-shot "This turn, … for each blocking creature" is not this lock.
+  [/(?:^|\n)as long as (?:this creature|~) is attacking, creatures can'?t block unless (?:its|their) controller pays \{(\d+)\} for each of those creatures\.?(?:$|\n)/i, m => ({ kind: 'block_tax', n: +m[1], attacking: true })],
   // spell taxes that hold only on one player's turn or for spells cast from some zones (Table#spellTax): Paladin Class
   // ("during your turn"), Defense Grid ("except during its controller's turn"), Aven Interrupter ("from graveyards or from exile")
   [/(?:^|\n)spells your opponents cast during your turn cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], onTurn: 'lock' })],
@@ -189,6 +193,12 @@ function legendRuleOf(text) {
 function permTypes(w) { return (lc(w).match(/artifact|creature|enchantment|planeswalker|land/g) || []); }
 function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t.replace(/-/g, '')]; }   // 'noncreature', 'nonphyrexian', 'creature'
 /** The table-wide rules in some printed words: [{ kind, all, … }]. */
+// T28: the two taxes a permanent sets only in a state of its own (Archangel of Tithes: "As long as this creature is untapped,
+// creatures can't attack you …" / "As long as this creature is attacking, creatures can't block unless …"): the lock carries the
+// state (untapped / attacking, Table#locksOn, Table#blockTax), so these "As long as" lines are locks; the block tax is about
+// other creatures, never this one's own "can't block".
+const SELF_STATE_TAX = /^as long as (?:this creature|~) is (?:untapped, creatures can'?t attack you\b|attacking, creatures can'?t block unless (?:its|their) controller pays\b)/i;
+const SELF_STATE_TAX_G = /as long as (?:this creature|~) is attacking, creatures can'?t block unless (?:its|their) controller pays \{\d+\} for each of those creatures\.?/gi;
 function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); const l = m && fn(m, t); if (l) out.push(l); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
 // "… or block creatures you control" stays unread).
@@ -785,12 +795,12 @@ function printed(def) {
   return {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
-    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()))).join('\n')),
+    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()))).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
     // (K5: reminder text is not the card's rule: unleash's "(… It can't block as long as it has a +1/+1 counter on it.)" is Table#canBlock's)
-    cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(text.replace(/\([^)]*\)/g, '')) && !/can'?t block (creatures|more)/i.test(text),
+    cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(text.replace(/\([^)]*\)/g, '').replace(SELF_STATE_TAX_G, '')) && !/can'?t block (creatures|more)/i.test(text),
     unblockableSelf: !hasK('cant_be_blocked') && !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(text),          // a leveler's is a level-gated keyword (k7e.js)
     blockedPowerLe: pw && !hasK('cant_be_blocked') ? +pw[1] : null,
     blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),

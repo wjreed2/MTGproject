@@ -149,7 +149,7 @@
  *   choose    { what: 'targets'|'bottom'|'discard'|'sacrifice'|'aura_host'|…, purpose?: 'damage'|'player'|'counter_spell'|…,
  *               source?: CardRef, min, max, options: (CardOpt | { key: 'player:s', kind: 'player', seat, name, life })[] }
  *             → { choose: [key | ext | name] }                                                    default: the AI's pick
- *   yesno     { what: 'may'|'pay'|'attack_tax'|'dredge'|'echo'|…, card?, amount? }  → { yes: boolean }   default: per prompt
+ *   yesno     { what: 'may'|'pay'|'attack_tax'|'block_tax'|'dredge'|'echo'|…, card?, amount? }  → { yes: boolean }   default: per prompt
  *   x         { what: 'x', card, min, max }               → { value }                              default: max
  *   number    { what, card, min, max }                    → { value }                              default: the AI's pick
  *   modes     { card, min, max, options: [{ index, text }] }   → { modes: [index] }                default: the AI's pick
