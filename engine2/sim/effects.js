@@ -3561,7 +3561,7 @@ const OPS = {
       return true;
     }
     if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
-    if (rd.form === 'prepared') return prepareSelf(g, ctx);
+    if (rd.form === 'prepared' && !rd.target) return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
     // T26: "it gains …" in an ability whose words target nothing (Akiri: "tap that creature and it gains indestructible"): the
@@ -3574,6 +3574,12 @@ const OPS = {
       : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
+    // T39: "Target creature becomes prepared" (722.3a): only a creature with a prepare spell, not prepared already
+    if (rd.form === 'prepared') {
+      let did = false;
+      for (const o of targets) { if (o.zone !== 'battlefield' || !o.def.prepDef || o.prepared) { g.note(`    ${o.def.name} cannot become prepared`); continue; } o.prepared = true; (o.home || g).dirty(); did = true; g.note(`    ${o.def.name} becomes prepared`); }
+      return did;
+    }
     // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
     if (rd.form === 'suspect') {
       for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
@@ -3696,6 +3702,7 @@ const OPS = {
     // "This creature enters with N counters on it" (614.1c), as it enters: added to the one entering event (Game#_entered).
     if (rd.form === 'enters_with') {
       if (ctx.announcing) return false;
+      if (rd.ifCast && !(ctx.src && (rd.ifCast === 'hand' ? ctx.src.castFromHand : ctx.src.wasCast))) return false;   // T39: "if you cast it [from your hand]"
       const n = F.quantity(g, e.n, ctx, 1);
       const nn = n == null && e.n && e.n.kind === 'x' && !e.n.formula ? 0 : n;      // X when it was not cast: 0 (107.3m)
       if (nn == null || !Number.isFinite(nn)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -3831,6 +3838,9 @@ const OPS = {
     // "Another counter of that kind" — a kind already there (Dathon, Maulfist Revolutionary, Animation Module, Quarry Hauler,
     // Clockspinning, Aven Courier, Contractual Safeguard, Exotic Pets).
     if (rd.form === 'another_kind') return anotherKind(g, e, ctx, rd, by);
+    // T39: "with one fewer <kind> counter on it" (read/put_counter.js fewer): the return before this put them on as it entered
+    // (withCountersOf); with no return, there is nothing to put them on
+    if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -4291,7 +4301,7 @@ const OPS = {
           if (rd.toWhose === 'you' && lib !== g) { const p = g.borrow(lib, o, 'quiet'); if (p) { g.move(p, 'battlefield', { tapped }); ctx.last.push(p); } return; }
           lib.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));
         } else if (where === 'graveyard') lib.move(o, 'graveyard');
-        else if (where === 'exile') { lib.move(o, 'exile'); if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; }
+        else if (where === 'exile') { lib.move(o, 'exile'); if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; if (o.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(o); }   // T39: what this ability exiled ("the exiled card", Beseech the Mirror)
         else if (where === 'bottom') { const L = lib.you.library; L.splice(L.indexOf(o), 1); L.push(o); }
         ctx.last.push(o);
       };
@@ -7975,6 +7985,9 @@ function withCountersOf(g, ctx, rd) {
   const nx = ctx.next, nrd = nx && nx.op === 'put_counter' ? RD_PC.read(nx, null, ctx.src && ctx.src.def) : null;
   // the return's own words say "with N <kind> counters on it" (rd.withCounters): the put_counter op after it is that, whatever
   // that op's own (text-less) reading made of it
+  // T39: "with one fewer <kind> counter on it": as many as it had as it last left the battlefield (603.10a, Game#move obj.lki),
+  // minus one; none when that is not known or comes to less than one
+  if (rd && rd.fewer && nrd && nrd.fewer) { const o = (ctx.evt && ctx.evt.obj) || ctx.src, had = o && o.lki && o.lki.counters ? +o.lki.counters[rd.fewer] || 0 : 0, n = Math.max(0, had - 1); return { e: nx, kind: rd.fewer, n, map: n ? { [rd.fewer]: n } : {} }; }
   if (nrd && (nrd.form === 'with_return' || (rd && rd.withCounters))) { const kind = nrd.kind || '+1/+1', n = F.quantity(g, nx.n, ctx, 1) || 1; return { e: nx, kind, n, map: rd && rd.counters && rd.counters[kind] ? rd.counters : { [kind]: n } }; }   // (the words name every kind: Gilraen's two)
   // the counters are in the return's own words, no op after it (rd.counters)
   return rd && rd.counters ? { e: null, kind: Object.keys(rd.counters)[0], n: 0, map: rd.counters } : null;
@@ -8343,6 +8356,7 @@ function castPaidNow(g, o, rd, ctx) {
 }
 /** P15d: the X of "with mana value X or less": this spell's X, the trigger's damage, or the mana value of the spell cast (Sunbird's Invocation). */
 function mvCapOf(rd, ctx) {
+  if (rd.mvCap === 'fixed') return rd.mvMax;   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
   if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }

@@ -205,6 +205,10 @@ function read(e, a, def, where, ptext, prev) {
   let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
+  // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had
+  // as it last left the battlefield, minus one)
+  if (prev && prev.op === 'reanimate' && formula === 'one fewer' && !text && kind && new RegExp('\\bwith one fewer ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counters? on (?:it|him|her)\\b').test(lc(norm(prev.text)))) { rd.form = 'with_return'; rd.fewer = true; return rd; }
   // K8b: "… on each creature target player controls" runs as Contagion Engine's (effects.js wideCounterTargets: target.object
   // all, the player chosen as it goes on the stack). Where the data gives the player but no object (Requisition Raid) the
   // object is the sentence's; any other shape of it is unread (it would put nothing anywhere)
@@ -328,6 +332,9 @@ function read(e, a, def, where, ptext, prev) {
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }
     if (x) { rd.form = 'enters_extra'; rd.extra = x; rd.kind = x.kind; return rd; }
     rd.form = 'enters_with';
+    // T39: "… enters with eight revival counters on it if you cast it [from your hand]" (Nine-Lives Familiar, the Myojin):
+    // only when it entered as a resolving spell it was cast as (effects.js: obj.wasCast / obj.castFromHand)
+    { const ic = /\benters with [^.]*? counters? on it if you cast it( from your hand)?\.?$/.exec(aw); if (ic) rd.ifCast = ic[1] ? 'hand' : 'any'; }
     if (/\benters? with your choice of\b/.test(aw)) rd.choiceKinds = (/your choice of (.+?) counter on it/.exec(aw) || [, ''])[1].split(/,? or |, /).map(s => s.replace(/^(?:a|an) /, '').trim()).filter(Boolean);
     return rd;
   }

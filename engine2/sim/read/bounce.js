@@ -95,6 +95,9 @@ function classify(e, rd, w0, at, a, def) {
   // only in the words: it is the filter's (filter.js reads "except for <subtypes>", Whelming Wave)
   { const m = /^return all (?:creatures|permanents|nonland permanents) to their owners'? hands (except for (?:(?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+))$/.exec(w);
     if (m && e.target && e.target.object && !e.target.object.text && e.target.object.all) e.target.object.text = m[1]; }
+  // T39: "Put the exiled card into your hand if it wasn't cast this way." (Beseech the Mirror): the card this ability exiled,
+  // if it is still in exile (a spell cast from there has left it; effects.js 'exiled' takes only cards still exiled)
+  if (e.zone_from === 'exile' && /^put the exiled card into your hand if it wasn'?t cast this way$/.test(w) && /\byou may cast the exiled card\b/.test(at)) return set('exiled');
   // a spell on the stack
   { const types = f.types || [];
     if (types.includes('spell') && /\bthat spell\b/.test(w + ' ' + lc(f.text))) return set('that_spell');
