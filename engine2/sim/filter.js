@@ -1493,6 +1493,7 @@ function evalRd(g, rd, ctx, src) {
           return g.turnLog('perm').filter(x => fits(x.def) && !(rd.other && src && x.obj === src)).length >= rd.n;
         }
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
+        case 'crime': return g.crimeKey === (g.table ? g.table.turnId() : g.turnKey);   // Game: set as a spell or ability of yours targets an opponent or what they have
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;

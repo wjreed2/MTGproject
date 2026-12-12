@@ -337,6 +337,21 @@ console.log('Obstinate Gargoyle / Skyward Spider');
   check('with a counter: flying', me.hasKw(a, 'flying') && me.hasKw(b, 'flying'));
   for (const n of ['Obstinate Gargoyle', 'Skyward Spider']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
 }
+// ───────────── "as long as you've committed a crime this turn" (Omenport Vigilante, Slickshot Vault-Buster) (39, 11 Dec) ─────────────
+console.log('Omenport Vigilante / Slickshot Vault-Buster');
+{
+  const { t, g, put } = pod([['Omenport Vigilante', 'Slickshot Vault-Buster', "Ob Nixilis's Cruelty"], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 3);
+  const v = put(me, 'Omenport Vigilante'), s = put(me, 'Slickshot Vault-Buster'), w = put(op, 'Craw Wurm'); me.dirty();
+  check('no crime yet: no double strike, 1/4', !me.hasKw(v, 'double strike') && pt(s) === '1/4', pt(s));
+  cast(t, me, put, "Ob Nixilis's Cruelty", w); resolveAll(t, me); me.dirty();
+  check('after targeting an opponent\'s creature: double strike, 3/4', me.hasKw(v, 'double strike') && pt(s) === '3/4', pt(s));
+  t.active = op; me.dirty();
+  check('another turn: gone again', !me.hasKw(v, 'double strike') && pt(s) === '1/4', pt(s));
+  t.active = me;
+  for (const n of ['Omenport Vigilante', 'Slickshot Vault-Buster']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
