@@ -8467,7 +8467,7 @@ function gyReturn(g, e, ctx) {
       // "Return this card from your graveyard …": only while it is in a graveyard
       if (ctx.announcing) return false;
       const o = ctx.src;
-      if (!o || o.zone !== 'graveyard') return false;
+      if (!o || o.zone !== (rd.selfZone || 'graveyard')) return false;
       const owner = holderOf(g, o) || g;
       let flip = false;
       const nx = ctx.next;
