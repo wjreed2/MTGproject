@@ -1426,6 +1426,9 @@ function tokenDef(spec) {
   } else if (spec.abilities_text && !tokAbs && !spec._predefAbilities && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
     def.unmodelledText = spec.abilities_text;
   }
+  // T100: "tapped and attacking (that player)" kept as the token's abilities is how it ENTERS, not an ability: read/create_token.js
+  // reads it from the same words (rd.tapped, rd.attacking; 'that player' per opponent: rd.perOpp / each_opp)
+  if (def.unmodelledText && /^tapped and attacking(?: that (?:player|opponent))?\.?$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   // Volo's Journal: "Hexproof. Whenever you cast a creature spell, note one of its creature types …" — the noting is Game#cast's.
   if (def.unmodelledText && /^(?:hexproof\.\s*)?whenever you cast a creature spell, note one of its creature types that hasn'?t been noted for [^.]+\.$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   tokenCache.set(key, def);

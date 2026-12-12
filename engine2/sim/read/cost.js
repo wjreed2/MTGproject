@@ -569,7 +569,10 @@ function readReduction(e, a, def) {
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
   // "The second spell you cast each turn costs {1} less" (Uthros Psionicist): Game#spellCost asks you.spellsThisTurn
-  const nth = e.condition && /^the second spell you cast each turn\.?$/i.test(String(e.condition.text || '').trim());
+  // T100: the same words as the scope itself, no condition (Alisaie Leveilleur: applies_to "the second spell you cast each turn")
+  const NTH = /^the second spell you cast each turn\.?$/i;
+  const nthScope = !e.condition && filter && !filter.types && !filter.sub && NTH.test(String(filter.text || '').trim());
+  const nth = nthScope || (e.condition && NTH.test(String(e.condition.text || '').trim()));
   if (nth) { out.nth = 2; if (filter && filter.text && !filter.types && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
   else if (e.condition) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + String(e.condition.text).slice(0, 120) }; }
   const cs = cutSymbols(e, at);
