@@ -215,6 +215,7 @@ function runRow(r) {
       if (st.loyalty != null) { const rec = o.def.loyaltyAbilities[st.loyalty]; if (!g.loyaltyOptions(o).some(x => (x.rec || x) === rec)) { check(`${tag}loyalty ability ${st.loyalty} of ${st.activate} can be activated`, false); continue; } g.activateLoyalty(o, rec); settle(); continue; }
       const rec = o.def.activated[st.k || 0];
       const info = g.activatable(o, rec, st.x);
+      if (st.refused) { check(`${tag}ability ${st.k || 0} of ${st.activate} can't be activated (no legal target)`, !info, !!info); g.you.pool.length = 0; continue; }   // T82
       if (!info) { check(`${tag}ability ${st.k || 0} of ${st.activate} can be activated`, false); g.you.pool.length = 0; continue; }
       if (st.x != null) info.x = st.x;
       g.activate(o, rec, info); g.you.pool.length = 0; if (held || t.running) { t.collect(); t.settle(); } else settle();

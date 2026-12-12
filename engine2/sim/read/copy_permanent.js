@@ -163,6 +163,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     // "Choose target creature you control." before such an effect: the pick only
     const nx = (effs || [])[(effs || []).indexOf(e) + 1];
     if (/^choose target (?:[a-z]+ )?creature(?: you control)?$/.test(t) && e.target && e.target.n_targets && nx && /\beach other creature(?: you control)? becomes? a copy of that creature\b/i.test(nx.text || '')) { rd.form = 'pick'; return rd; } }
+  // T82: "Whenever you attack a player, choose target nontoken creature that's attacking that player. Create a token that's a
+  // copy of that creature, …" (Echoing Assault): only the target, which the next effect (create_token, copy of 'chosen') copies
+  { const nx = (effs || [])[(effs || []).indexOf(e) + 1];
+    if (/^choose target (?:nontoken )?creature that'?s attacking that player$/.test(t) && e.target && e.target.n_targets && nx && nx.op === 'create_token' && /^create a token that'?s a copy of that creature\b/i.test(nx.text || '')) { rd.form = 'pick'; rd.forToken = true; return rd; } }
   // ── other "becomes a copy of" wordings: not read yet (a tail) ──
   if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
   // ── a spell copy is copy_spell's ──

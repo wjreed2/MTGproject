@@ -8090,6 +8090,7 @@ function copyPermanent(g, e, ctx) {
     const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
     if (ctx.announcing) return false;
     ctx.copyPick = picks[0] || null;
+    if (rd.forToken) ctx.copyOrig = picks[0] || null;   // T82: the create_token after it copies 'chosen' (Echoing Assault)
     return !!picks[0];
   }
   if (rd.form === 'each_become') {

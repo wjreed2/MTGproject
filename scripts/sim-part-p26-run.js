@@ -173,6 +173,12 @@ function runRow(r) {
     } else if (st.shield) { const { g, o } = bfRef(st.shield); (o.home || g).addCounter(o, 'shield', 1);
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }
     } else if (st.untap) { for (const k of [].concat(st.untap)) { const { o } = bfRef(k); if (o) o.tapped = false; }   // (a permanent that entered tapped: Rotating Fireplace)
+    } else if (st.combat) {                  // T82: a real combat (Game#combatPhase): { "me:Card": "op", ... } each attacker at that player, no blocks
+      const ents = Object.entries(st.combat).map(([k, s]) => [bfRef(k), s]), g = ents[0][0].g, was = t.active; t.active = g;
+      g.attackPlan = new Map(); for (const [r, s] of ents) g.attackPlan.set(r.o, g.opps.find(p => p.game === G(s)));
+      g.pilot.chooseAttackers = () => ents.map(([r]) => r.o); g.pilot.chooseBlockers = () => [];
+      for (const h of t.games) if (h !== g) h.pilot.chooseBlockers = () => [];
+      g.combatPhase(0); settle(); t.active = was; g.phase = 'main2';
     } else if (st.attack) { for (const k of [].concat(st.attack)) { const { o } = bfRef(k); o.attacking = true; o.tapped = true; }
     } else if ('skipped' in st) { const got = t.games.flatMap(h => [...(h.skips || new Map())].filter(([n]) => n === r.card || n === r.card.split(' // ')[0]).flatMap(([, v]) => [...v])); check(`${tag}${st.skipped ? 'a gap is' : 'no gap is'} recorded`, st.skipped ? got.length > 0 : !got.length, got);
     } else if (st.sba) { for (const g of t.games) if (!g.eliminated) g.sba(); settle(); }
