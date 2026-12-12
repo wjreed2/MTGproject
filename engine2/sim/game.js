@@ -1532,6 +1532,18 @@ class Game {
     return false;
   }
   draw(n, opts) {
+    // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector,
+    // read/replacement.js effect 'share'): the draw of n cards as one event (121.2), replaced once (614.5)
+    if (n >= 2 && this.table && this.phase !== 'setup' && !(opts && (opts.raw || opts.rep))) {
+      for (const h of this.table.games) if (h !== this && !h.eliminated) for (const o of h.bf) {
+        const list = o.def.rdReps && o.def.rdReps.draw;
+        const d = list && !o.neutered && !o.phasedOut && !o.faceDown && list.find(x => x.effect === 'share' && n >= x.min);
+        if (!d) continue;
+        this.note(`    ${o.def.name}: instead of ${n} cards, ${h.name} and ${this.name} each draw a card`);
+        h.draw(1, { rep: true }); this.draw(1, Object.assign({}, opts, { rep: true }));
+        return;
+      }
+    }
     // "If you would draw a card except the first one in your draw step, draw two instead" (each
     // replacement gets one go at a draw; the cards it adds are not replaced again by the same card).
     if (!(opts && opts.raw)) {
@@ -1691,6 +1703,7 @@ class Game {
       if (!list || !list.length || o.neutered || o.phasedOut || o.faceDown) continue;
       for (const d of list) {
         if (d.who === 'you' && h !== this) continue;
+        if (d.effect === 'share') continue;   // T19: a whole draw of several cards (Game#draw)
         if (d.cond === 'no_hand' && this.you.hand.length) continue;
         if (d.cond === 'no_library' && this.you.library.length) continue;
         if (d.effect === 'skip') {

@@ -2576,7 +2576,8 @@ function makePilot(options) {
     },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
-      if (why === 'braids_answer') return cands.find(o => o.isToken) || null;
+      // T19: and when 2 life would kill it, the least valuable permanent rather than losing the game
+      if (why === 'braids_answer') return cands.find(o => o.isToken) || (g.you.life <= 2 && cands.length ? cands.slice().sort((a, b) => (a.def.cmc || 0) - (b.def.cmc || 0))[0] : null);
       const lands = g.bf.filter(o => o.def.isLand).length;
       const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
       return cands.filter(o => o !== src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0] || null;
@@ -2998,6 +2999,12 @@ function makePilot(options) {
     },
     /** "Choose a second player to draw a card" (Gluntch): any player, not a target; the AI picks itself. */
     choosePlayerFor(g, seats, why, ctx) { return seats.find(s => s === g) || seats[0] || null; },
+    /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): which of its creatures gets them (the best). */
+    /** T19: "An opponent separates those cards into two piles" (Fact or Fiction): the split that leaves the chooser least. */
+    chooseSeparatePiles(g, cards, forG, src) { return require('./effects').pileSplit(forG, cards); },
+    /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
+    choosePile(g, a, b, src) { const E = require('./effects'); return E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; },
+    chooseCounterHome(g, cs, n, kind, src) { return cs.length ? this.chooseKeep(g, cs) : null; },
     /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
     // "…pay any amount of {E}. It deals that much damage to that permanent" (Galvanic Discharge): enough to kill it, else all
     // "…an amount of damage of your choice to you and target creature" (Volcano Hellion): enough to kill the target, if it leaves
