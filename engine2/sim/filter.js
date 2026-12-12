@@ -1365,7 +1365,6 @@ function evalRd(g, rd, ctx, src) {
     case 'top_colour': { const c = g.you.library[0]; return !!c && (c.def.colors || []).includes(rd.c); }
     case 'self_equipped': return src ? (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment) : undefined;
     case 'any_control': { let any = false; for (const h of (g.table ? g.table.games : [g])) { const r = controlClause(h, rd.clause, src); if (r == null) return undefined; if (r) any = true; } return any; }
-    case 'opp_poison': return g.livingOpps().some(p => ((p.game ? p.game.you.poison : p.poison) || 0) >= rd.n);
     case 'self_kw': return src ? (src.home || g).hasKw(src, rd.kw) : undefined;
     case 'host_ctl_other': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; const r = hg.bf.some(o => o !== h && hg.isCreature(o)); return rd.neg ? !r : r; }
     case 'host_gy': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).you.graveyard.length >= rd.n; }
@@ -1375,7 +1374,8 @@ function evalRd(g, rd, ctx, src) {
     case 'ctr_kinds': return new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k))).size >= rd.n;
     case 'exile_adventure': return g.you.exile.some(o => o.def.layout === 'adventure');   // a player's exile holds the cards they own
     case 'eq_named': return g.bf.some(o => o.def.isEquipment && lc(o.def.name) === rd.name && o.attachedTo && g.isCreature(o.attachedTo) && (o.attachedTo.home || g) === g);
-    case 'opp_cast_colour': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.table.games : []).some(h => h !== g && (h.you.castLog || []).some(e => e.turn === tk && e.def && rd.colors.some(c => (e.def.colors || []).includes(c)))); }
+    case 'p11_by': return g.p11ByKey === g.dmgKey();
+    case 'ctr_put_self': { if (!src) return undefined; const c = src.ctrPut; return !!c && c.by === g && c.key === g.dmgKey() && (!rd.p11 || c.p11); }
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
