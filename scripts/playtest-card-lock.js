@@ -123,6 +123,26 @@ function useGame() {
 }
 const STATIC_FILTER_OPS = new Set(['pump', 'grant_keyword', 'set_pt']);
 /** The use-time gaps a card's data shows: [{ part, reason }] (reason = the words Game#skip records in play). */
+// T86 (Goblin Spymaster: its Goblin's "Creatures you control attack each combat if able."): a token whose ability text
+// cards.js tokenDef cannot build (def.unmodelledText) gets that text as a Game#skip only when the token is made in play;
+// --catalog never makes it. The same question at load: words:create_token.
+function tokenTextGaps(def) {
+  const out = [], seen = new Set(), { tokenDef, KEYWORDS_MODELLED } = require('../engine2/sim/cards'), KM = new Set([].concat(KEYWORDS_MODELLED instanceof Set ? [...KEYWORDS_MODELLED] : Array.isArray(KEYWORDS_MODELLED) ? KEYWORDS_MODELLED : Object.keys(KEYWORDS_MODELLED || {})));
+  // T88: a Role (read/create_token.js rd.role, read) is made from roles.js roleDef (the CR's own text), never from the spec's words
+  // T88: an amass's own Army (the no-Army branch's or the reminder's create_token) is made by the amass keyword action
+  // (effects.js runList, read/keyword.js amassOf), never from the spec's words
+  const RK = require('../engine2/sim/read/keyword'); let curA = null;
+  const walk = (es, inAmass) => { for (const e of [].concat(es || [])) { if (!e || typeof e !== 'object') continue;
+    const am = inAmass || !!RK.amassOf(e, curA);
+    if (e.op === 'create_token' && !am) { const spec = (e.rd && e.rd.token) || e.token;
+      // (copies and emblems are made by their own forms, never from the spec's words; a keyword list is the keyword's part)
+      const kwList = spec && /^[a-z ,]+$/i.test(String(spec.abilities_text || '').trim()) && String(spec.abilities_text).toLowerCase().split(/,\s*|\s+and\s+/).every(k => KM.has(k.trim()));
+      if (spec && typeof spec === 'object' && e.rd && e.rd.form === 'make' && !e.rd.everyBasic && !(e.rd.role && !e.rd.role.unread && require('../engine2/sim/roles').KINDS.includes(e.rd.role.kind)) && !kwList && !/^(?:tapped|attacking|tapped and attacking)\.?$/i.test(String(spec.abilities_text || '').trim())) { let d = null; try { d = tokenDef(spec); } catch (_) { d = null; }
+        const u = d && d.unmodelledText; if (u && !seen.has(u)) { seen.add(u); out.push({ part: 'words:create_token', reason: 'token ability not built: ' + String(u).slice(0, 90) }); } } }
+    walk(e.sub, am); walk(e.then, am); walk(e.else, am); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o); } };
+  for (const a of def.abilities || []) { curA = a; walk(a && a.effects); }
+  return out;
+}
 function useGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;
@@ -263,6 +283,7 @@ function useGaps(def) {
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
   for (const u of permCastBanGaps(def)) out.push(u);   // T73: a permanent's "can't cast" static no table lock holds
+  for (const u of tokenTextGaps(def)) out.push(u);   // T86: a token whose own ability no reader builds
   return out;
 }
 // D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
