@@ -1383,6 +1383,7 @@ function evalRd(g, rd, ctx, src) {
     case 'mv_cast': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).some(e => e.turn === tk && (e.mv || 0) >= rd.n); }
     case 'host_kw': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).hasKw(h, rd.kw); }
     case 'host_eq_on': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const on = h.attachedTo; return !!on && (on.home || g).isCreature(on); }
+    case 'coalition': { const ls = g.bf.filter(o => o.def.isLand || o.def.types.has('land')), cs = g.bf.filter(o => g.isCreature(o)); return ['plains', 'island', 'swamp', 'mountain', 'forest'].every(s => ls.some(o => hasSub(g, o, s))) && ['W', 'U', 'B', 'R', 'G'].every(c => cs.some(o => (g.chars(o).colors || o.def.colors || []).includes(c))); }
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
