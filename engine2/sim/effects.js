@@ -2286,6 +2286,16 @@ const OPS = {
       if (!item) return false;
       return bounceSpell(g, T, item);
     }
+    // T40: the card an "exile … until you exile a nonland card" stopped on, into its owner's hand if it is still in exile
+    // (cast, it has left: nothing to do). Not found: a gap, never a guess.
+    if (rd.form === 'until_hit') {
+      if (ctx.announcing) return false;
+      const c = ctx.untilHit;
+      if (!c) return skip(g, ctx, 'bounce: no card exiled to put into the hand: ' + (rd.words || ''));
+      if (c.zone !== 'exile' || !g.you.exile.includes(c)) return false;
+      g.move(c, 'hand'); g.note(`    into the hand: ${c.def.name}`); ctx.last = [c];
+      return true;
+    }
     // "Put one of them / that card into your hand": from the cards just looked at or revealed (121.1: not a draw)
     if (rd.form === 'pick') {
       if (ctx.announcing) return false;
@@ -6959,10 +6969,11 @@ function exileBy(g, e, ctx, rd) {
           mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
           else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }
-          if (rd.untilNonland && !c.def.isLand) break;
+          if (rd.untilNonland && !c.def.isLand) { if (h === g) ctx.untilHit = c; break; }   // T40: the card it stopped on (read/bounce.js 'until_hit')
           if (rd.untilMv && mvSum >= rd.untilMv) break;
         }
       }
+      if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
       if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => (rd.faceDown ? 'a card face down' : o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : ''))).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);
       return ctx.last.length > 0;
     }

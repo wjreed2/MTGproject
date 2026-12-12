@@ -101,6 +101,9 @@ function classify(e, rd, w0, at, a, def) {
     if (types.length && types.every(t => t === 'spell') && !/\b(?:activated|triggered) ability\b/.test(lc(f.text))) return set('spell');
     if (types.includes('spell') && types.some(t => t !== 'spell') && /^return target spell or [a-z ]+ to its owner'?s hand$/.test(w)) return set('spell_or_permanent');
     if (types.includes('spell')) return unread(w); }
+  // T40: "exile cards from the top of your library until you exile a nonland card. You may cast it … If you don't, put that
+  // card into your hand" (Breaching Dragonstorm): the card that exile stopped on (ctx.untilHit), if it is still in exile
+  if (e.zone_from === 'exile' && /^(?:if you don'?t,? )?put (?:that card|it) into your hand$/.test(w) && /\bexile cards from the top of your library until you exile a nonland card\b(?! with| that)/.test(at)) return set('until_hit');
   // picks from cards just looked at / revealed / exiled ("put one of them into your hand")
   if (e.zone_from === 'library' || e.zone_from === 'graveyard' || (e.zone_from === 'exile' && !/\bexiled with\b/.test(w))) {
     if (/\bthe rest\b|\bthe other\b/.test(w) && !/\binto your hand\b/.test(w)) return unread(w);
