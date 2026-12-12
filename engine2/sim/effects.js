@@ -2051,6 +2051,7 @@ function millOp(g, e, ctx) {
     const looked = (ctx.revealed || []).filter(o => o.zone === 'library');
     let cards = looked;
     if (rd.which === 'it') cards = ctx.revealHit && looked.includes(ctx.revealHit) ? [ctx.revealHit] : looked.length === 1 ? looked : [];
+    if (rd.which === 'hits') { if (!ctx.revealHits) return skip(g, ctx, 'mill: no reveal-until hits on record'); cards = ctx.revealHits.filter(o => looked.includes(o)); }   // T74 (Old Stickfingers)
     if (rd.which === 'pick') {
       const n = Math.min(rd.n, looked.length), h = looked.length ? libGame(g, looked[0]) || g : g;
       let picks = n && h.pilot.chooseCards ? h.pilot.chooseCards(h, looked, n, 'graveyard', 'Choose ' + n + ' to put into the graveyard') || [] : looked.slice(0, n);
@@ -2068,12 +2069,21 @@ function millOp(g, e, ctx) {
     if (!cards.length) { if (rd.which !== 'pick') ctx.revealed = null; return false; }
     if (rd.may && !ask(g, rd.words)) return false;
     const r = toGraveyards(g, cards, ctx);
-    ctx.revealed = rd.which === 'pick' ? looked.filter(o => !cards.includes(o) && o.zone === 'library') : null;
+    ctx.revealed = rd.which === 'pick' || rd.which === 'hits' ? looked.filter(o => !cards.includes(o) && o.zone === 'library') : null;
     return r;
   }
   if (rd.form === 'exiled') {
     // Valakut Exploration: the cards its own exile marked, wherever they are exiled; "that much" is how many went (ctx.amount)
     let n = 0;
+    if (rd.one) {   // T74 (read/mill.js one): one of them, its controller choosing; "it" afterwards (ctx.last)
+      if (ctx.announcing) return false;
+      const games = g.table ? g.table.games : [g], cands = games.flatMap(h => h.you.exile.filter(o => o.exiledWith && o.exiledWith === ctx.src));
+      const pick = cands.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, 'graveyard') : null) || [])[0] || cands[0] : null;
+      if (!pick) { ctx.last = []; ctx.cardIt = false; return false; }
+      const h = games.find(x => x.you.exile.includes(pick)); h.move(pick, 'graveyard'); ctx.last = [pick]; ctx.cardIt = pick; ctx.amount = 1;
+      g.note(`    ${pick.def.name} from exile into ${h === g ? 'its owner\'s' : h.name + '\'s'} graveyard`);
+      return true;
+    }
     for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
     ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
     return n > 0;
