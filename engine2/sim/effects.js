@@ -7177,7 +7177,7 @@ function removal(g, e, ctx, act) {
     if (ctx.announcing) return false;
     // a destroy's "all other" / "except": what it spares (read/destroy.js except / exceptKinds; dropText: the data kept the
     // except-words as the filter's text)
-    const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : anyone;
+    const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : xr && xr.tpWhose && xr.keepText !== undefined ? Object.assign({}, anyone, { text: xr.keepText || undefined }) : anyone;   // (T38 keepText: read/exile.js, the words other than "target player controls")
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
       || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
     // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents

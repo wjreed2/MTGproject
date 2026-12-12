@@ -268,6 +268,14 @@ function classify(e, rd, w, at, def, a) {
   // (the data keeps only the qualifier as the effect's text, the sentence on the card)
   if (who === 'each_opponent' && (f.types || []).join() === 'creature' && /^(?:each opponent exiles a creature )?with the greatest power among creatures that player controls$/.test(w)
     && /\beach opponent exiles a creature with the greatest power among creatures that player controls\b/.test(lc(def && def.text))) return set('edict', { whose: 'each_opponent', n: 1, greatest: 'power' });
+  // T38: "Exile all attacking creatures target player controls" (Settle the Wreckage): only the chosen player's (runList
+  // ctx.tpNow, read/destroy.js tpWhose); the filter's other words ("attacking creatures") stay the filter's (keepText)
+  if (f.all && (who === 'target_player' || who === 'target_opponent')) {
+    const m = /^(.*?)\s*\btarget (?:player|opponent) controls$/.exec(lc(f.text));
+    if (m) { rd.tpWhose = true; rd.keepText = m[1] || null;
+      const q = rd.keepText ? require('./filter').qualifierUnread(Object.assign({}, f, { text: rd.keepText })) : null;
+      if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
+      rd.ownQual = true; } }
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;

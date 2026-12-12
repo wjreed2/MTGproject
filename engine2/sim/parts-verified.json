@@ -291,7 +291,7 @@
     "unread_wordings": 18,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:add_mana on that card (never verified). The unread tail is parked under TAILS in QUEUE.md. P9c (11 Dec): rows for a condition on the mana ('... instead': Urza's lands, Leafkin Druid, Ilysian Caryatid, River of Tears), riders as the mana is made (rm.riders: life, counters, draw, depletion sacrifice; WHO rows Grove of the Burnwillows each opponent, Cryptolith Fragment each player), a permanent's other mana abilities offered as alternatives (Game#sources alts / Game#planAlts: Vivid lands, Starting Town, Hashep Oasis, Twilight Mire, Interplanar Beacon, net-zero filters) and the person naming which (legal.js tapForMana / payPlan). Riders it does not read (delayed, spend-time, control change, doesn't untap) stay words:add_mana (D10b): 32 cards, TAILS."
   },
-  "exile": {
+  "exile": {"t38_note": "T38 (12 Dec): 'Exile all attacking creatures target player controls' (Settle the Wreckage, Sudden Disappearance's form): read/exile.js tpWhose + keepText (the filter's other words); 3-seat row: that player's attackers only, not their other creatures, not the other opponent's attacker.", 
     "test": "scripts/sim-part-exile-test.js",
     "reader": "engine2/sim/read/exile.js",
     "verified": "2026-12-09",
