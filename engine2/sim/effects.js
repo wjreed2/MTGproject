@@ -5334,6 +5334,7 @@ const OPS = {
     } else {
       if (ctx.announcing) return false;
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
+      else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
         const ev = ctx.evt || {};
@@ -5345,6 +5346,21 @@ const OPS = {
       }
     }
     if (!items.length) return false;
+    // T66: a tempting offer's copy (Tempt with Mayhem): each opponent in turn order may copy the spell, the copy theirs (the AI
+    // copies when it has a target that hurts only someone else: thatCopyWorth); ctx.tempted counts those who did
+    if (rd.copier === 'tempt') {
+      const it = items[0]; ctx.temptItem = it; ctx.tempted = 0;
+      for (const p of g.livingOpps()) {
+        const h = p.game; if (!h || h.eliminated) continue;
+        const f = h.isHuman ? null : thatCopyWorth(h, it);
+        const yes = h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'copy ' + (it.obj ? it.obj.def.name : 'that spell'))) : !!f;
+        if (!yes) { h.note(`    ${h.name} does not copy ${it.obj ? it.obj.def.name : 'that spell'}`); continue; }
+        ctx.tempted++;
+        if (f) copyStackSpell(h, Object.assign({}, it, { g: h, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' });
+        else copyStackSpell(h, it, 1, null, { newTargets: 'may' });
+      }
+      return true;
+    }
     // T21 (Chain of Smog / Acid / Vapor / Silence): the other player is the copier: asked whether to copy, the copy theirs
     if (rd.copier === 'that_player' || rd.copier === 'that_ctl') {
       if (rd.did && !ctx.prevDid) return false;
@@ -5374,6 +5390,7 @@ const OPS = {
     let aims = null, n;
     if (rd.n.k === 'fixed') n = rd.n.n;
     else if (rd.n.k === 'commander') n = g.you.commanderCasts || 0;
+    else if (rd.n.k === 'tempted') n = 1 + (ctx.tempted || 0);   // T66
     else if (rd.n.k === 'storm_before') n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1);
     else if (rd.n.k === 'per_creature') {
       // one copy for each other creature you control the spell could target, each copy aimed at a different one
@@ -10749,6 +10766,7 @@ function runList0(g, list, ctx) {
       ctx.prevDid = made.size > 0; any = any || made.size > 0; continue;
     }
     const fn = OPS[e.op];
+    if (g.table && !ctx.announcing) g.table.effSeq = (g.table.effSeq || 0) + 1;   // T66: one effect = one event (603.2c batches: Game#lifeBatch)
     let did = false;
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.
     if (!fn && e.op === 'restriction' && e.target && e.target.object && e.target.object.controller === 'opp') { ctx.prevDid = false; continue; }
