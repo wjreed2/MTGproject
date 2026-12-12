@@ -921,6 +921,18 @@ console.log('Jason Bright, Glowing Prophet condition');
   check('…a Zombie with a +1/+1 counter (3 power, base 2) dies: a card', me.you.hand.length - h0 === 1, me.you.hand.length - h0);
 }
 
+// ───────────────────────────── Leader's Talent condition ─────────────────────────────
+console.log("Leader's Talent condition");
+for (const [lvl, ctrd, want] of [[2, true, 2], [2, false, 0], [1, true, 0]]) {
+  const { t, g, put } = pod([["Leader's Talent", 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const lt = put(me, "Leader's Talent"); lt.level = lvl;
+  const hg = put(me, 'Hill Giant'); if (ctrd) { hg.counters = Object.assign({}, hg.counters, { '+1/+1': 1 }); me.dirty && me.dirty(); }
+  const l0 = me.you.life;
+  me.destroy(hg); resolveAll(t, me);
+  check(`Leader's Talent at level ${lvl}: a creature ${ctrd ? 'with' : 'without'} a counter leaves — "Level 2; if it had a counter on it, you gain 2 life": ${want}`, me.you.life - l0 === want, me.you.life - l0);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
