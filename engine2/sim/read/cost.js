@@ -216,11 +216,15 @@ function freeAlt(a) {
   if (a.name === 'substitute_cost') return !(a.pay || []).length && (!a.cost || /^\{0\}$/.test(String(a.cost).trim())) && !!(a.condition && a.condition.text);
   return a.name === 'free_condition' && (!a.cost || /^\{0\}$/.test(a.cost)) && freeWording(a);
 }
+/** T22: "You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield"
+ *  (Blasphemous Edict): the data's 'other' alternative, a mana cost with its condition written after. */
+function otherManaAlt(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")); }
 /** A Trap-like mana cost paid instead ("If …, you may pay {U} rather than pay this spell's mana cost"). */
 function manaAlt(a) {
   const cost = trim(a.cost || '');
   if (a.name === 'free_condition' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && a.condition) return true;
   if (a.name === 'substitute_cost' && !(a.pay || []).length && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost)) return true;
+  if (otherManaAlt(a)) return true;   // T22
   return false;
 }
 function alternative(a, def) {
@@ -507,4 +511,4 @@ function parse(def) {
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
 const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread);
-module.exports = { aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

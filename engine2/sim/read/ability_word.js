@@ -287,14 +287,34 @@ function labelOf(def, k) {
   if (w in cache) return cache[w];
   const no = () => (cache[w] = false);
   if (!w || WORDS.includes(w) || LABEL_RULES.has(w) || kwSets().some(s => s.has(w))) return no();
-  const head = new RegExp('^' + esc(w) + ' \u2014 ', 'i');
+  // T25: a mode's name ("\u2022 Sell Contraband \u2014 Create a Treasure token. You lose 1 life.", Black Market Connections; "\u2022 Pray for
+  // Protection \u2014 \u2026", Your Temple Is Under Attack): a label of a modal spell's mode (700.2: the mode is chosen as any other;
+  // the name has no rules meaning). Read only when a modal record of the card holds that mode's words.
+  const head = new RegExp('^(?:[\u2022*] *)?' + esc(w) + ' \u2014 ', 'i');
   const named = new RegExp('(?:^|[^a-z])' + esc(w) + '(?![a-z])', 'i');
   const all = linesOf(def);
   const ls = all.filter(l => named.test(l));
   if (!ls.length || !ls.every(l => head.test(l))) return no();
   let unread = null;
+  const fullKey = s => lc(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const modalHolds = (body) => { const k = fullKey(body); if (!k) return false;
+    for (const d of [def, def.backDef].filter(Boolean)) for (const a of d.abilities || []) {
+      if (!a || !(a.effects || []).some(e => e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options))) continue;
+      // the modes of a "Choose one / two / one or more / any number —" (700.2); a Siege's "choose Mardu or Jeskai" (a choice
+      // as it enters, its options static abilities) is not a mode
+      if (!/\bchoose (?:one|two|three|one or more|any number|up to (?:one|two|three))(?: of them| that hasn't been chosen)?(?: at random)? ?—/i.test(String(a.text || ''))) continue;
+      if (fullKey(a.text).includes(fullKey(w) + ' ' + k)) return true;
+    }
+    return false; };
   for (const line of ls) {
     const body = line.replace(head, '');
+    if (/^[\u2022*]/.test(line)) {
+      if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { unread = w + ': voting is not modelled: ' + body.slice(0, 80); break; }
+      const u = lineUnread(def, w, line.replace(/^[\u2022*] */, ''));
+      if (u) { unread = w + ': ' + u; break; }
+      if (!modalHolds(body)) { unread = w + ': no modal record for the mode: ' + body.slice(0, 80); break; }
+      continue;
+    }
     // 701.38 voting: no engine path counts votes ("each player votes for …", "the most votes"): a silent wrong card otherwise
     if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { unread = w + ': voting is not modelled: ' + body.slice(0, 80); break; }
     const u = lineUnread(def, w, line);   // every condition in the line read by read/branch.js

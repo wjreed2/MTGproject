@@ -313,7 +313,9 @@ const mvOf = o => (o.def.mv || 0) + (o.castX || 0);           // 202.3e: X count
 /** Does the spell (object `o` on the stack, or a castLog entry's def) fit { alts, adj }? */
 function spellFits(G, f, o, src, F) {
   const d = o.def;
-  const types = d.types, subs = d.subLc || [];
+  // T22: types / subtypes an effect gives the spell off the battlefield (Biotransference, Encroaching Mycosynth, Arcane Adaptation)
+  const exT = F && G && F.offBfTypes ? F.offBfTypes(G, o) : [], exS = F && G && F.extraSubs && o.zone !== 'battlefield' ? F.extraSubs(G, o) : [];
+  const types = exT.length ? new Set([...d.types, ...exT]) : d.types, subs = exS.length ? (d.subLc || []).concat(exS) : d.subLc || [];
   const isW = w => (w === 'spell' ? true : w === 'permanent' ? !!d.isPermanent : TYPES.has(w) ? types.has(w) : subs.includes(w) || (F && G && o.zone === 'battlefield' && F.hasSub(G, o, w)));
   const altOk = a => isW(a.noun) && a.all.every(isW) && adjFits(a.adj || {}, o, src, G);
   if (f.alts && f.alts.length && !f.alts.some(altOk)) return false;
